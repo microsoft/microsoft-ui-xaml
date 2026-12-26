@@ -44,6 +44,8 @@ public:
     _Check_return_ HRESULT Neat(_In_ bool bBreak = false) override { m_items.clear(); RRETURN(S_OK); }
     const std::vector<float>& GetCollection() const { return m_items; }
 
+    void AddChangeCallback(_In_ const std::weak_ptr<ICollectionChangeCallback>& callback);
+
 protected:
     _Check_return_ HRESULT OnAddToCollection(_In_ const CValue& value) override;
     _Check_return_ HRESULT OnRemoveFromCollection(_In_ const CValue& value, _In_ INT32 iPreviousIndex) override;
@@ -54,6 +56,9 @@ protected:
 private:
     static _Check_return_ HRESULT EnsureValue(_In_ const CValue& vOriginal, _Out_ CValue& vCoerced);
     void SetChangedFlags();
+    void NotifyChangeCallbacks();
+
+    std::vector<std::weak_ptr<ICollectionChangeCallback>> m_changeCallbacks;
 };
 
 // Only exists for compat reasons... Not actively used by anything.

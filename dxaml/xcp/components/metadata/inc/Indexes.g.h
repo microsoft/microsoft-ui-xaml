@@ -2873,6 +2873,7 @@ enum class KnownPropertyIndex: UINT16
     Slider_ThumbToolTipValueConverter,
     Slider_TickFrequency,
     Slider_TickPlacement,
+    Slider_Ticks,
     SwapChainPanel_CompositionScaleX,
     SwapChainPanel_CompositionScaleY,
     ToolTip_HorizontalOffset,

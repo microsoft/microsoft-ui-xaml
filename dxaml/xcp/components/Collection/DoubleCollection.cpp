@@ -106,8 +106,8 @@ _Check_return_ HRESULT CDoubleCollection::Insert(_In_ XUINT32 nIndex, _In_ CValu
         return Append(vValue);
     }
 
-    ASSERT(value.GetType() == valueFloat);
-    m_items.insert(m_items.begin() + nIndex, value.AsFloat());
+    ASSERT(vValue.GetType() == valueFloat);
+    m_items.insert(m_items.begin() + nIndex, vValue.AsFloat());
 
     IFC_RETURN(OnAddToCollection(vValue));
 
@@ -311,6 +311,50 @@ CDoubleCollection::OnClear()
     RRETURN(S_OK);
 }
 
+void
+CDoubleCollection::AddChangeCallback(_In_ const std::weak_ptr<ICollectionChangeCallback>& callback)
+{
+    m_changeCallbacks.erase(
+        std::remove_if(
+            m_changeCallbacks.begin(),
+            m_changeCallbacks.end(),
+            [](const std::weak_ptr<ICollectionChangeCallback>& item) { return item.expired(); }),
+        m_changeCallbacks.end());
+    m_changeCallbacks.push_back(callback);
+}
+
+void
+CDoubleCollection::NotifyChangeCallbacks()
+{
+    if (m_changeCallbacks.empty())
+    {
+        return;
+    }
+
+    std::vector<std::shared_ptr<ICollectionChangeCallback>> liveCallbacks;
+    liveCallbacks.reserve(m_changeCallbacks.size());
+
+    m_changeCallbacks.erase(
+        std::remove_if(
+            m_changeCallbacks.begin(),
+            m_changeCallbacks.end(),
+            [&liveCallbacks](const std::weak_ptr<ICollectionChangeCallback>& item)
+            {
+                if (auto callback = item.lock())
+                {
+                    liveCallbacks.push_back(std::move(callback));
+                    return false;
+                }
+                return true;
+            }),
+        m_changeCallbacks.end());
+
+    for (const auto& callback : liveCallbacks)
+    {
+        IGNOREHR(callback->CollectionCleared());
+    }
+}
+
 //------------------------------------------------------------------------
 //
 //  When the collection is changed, flag ourselves dirty so the parent knows
@@ -322,6 +366,7 @@ CDoubleCollection::SetChangedFlags()
 {
     // The collection itself doesn't store any dirty state so just notify parents.
     NWPropagateDirtyFlag(DirtyFlags::None);
+    NotifyChangeCallbacks();
 }
 
 //------------------------------------------------------------------------

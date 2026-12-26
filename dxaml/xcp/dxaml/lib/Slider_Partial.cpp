@@ -15,12 +15,16 @@
 #include "Grid.g.h"
 #include "Rectangle.g.h"
 #include "TickBar.g.h"
+#include "DoubleCollection.g.h"
 #include "PointerRoutedEventArgs.g.h"
 #include "TextBlock.g.h"
 #include "Binding.g.h"
 #include "KeyRoutedEventArgs.g.h"
 #include "InputServices.h"
+#include <DoubleCollection.h>
+#include <ICollectionChangeCallback.h>
 #include <microsoft.ui.text.h>
+#include <algorithm>
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -35,6 +39,41 @@ using namespace std::placeholders;
 #define g_szTickBarDbgSliderLen 300
 WCHAR g_szTickBarDbgSlider[g_szTickBarDbgSliderLen];
 #endif // TICKBAR_DBG_SLIDER
+
+namespace
+{
+    class SliderTicksChangeCallback final : public ICollectionChangeCallback
+    {
+    public:
+        explicit SliderTicksChangeCallback(_In_ Slider* pSlider)
+            : m_pSliderNoRef(pSlider)
+        {
+        }
+
+        _Check_return_ HRESULT ElementInserted(_In_ UINT32) override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+        _Check_return_ HRESULT ElementRemoved(_In_ UINT32) override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+        _Check_return_ HRESULT ElementMoved(_In_ UINT32, _In_ UINT32) override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+        _Check_return_ HRESULT CollectionCleared() override
+        {
+            return m_pSliderNoRef->OnTicksCollectionChanged();
+        }
+
+    private:
+        Slider* m_pSliderNoRef;
+    };
+}
 
 // Initializes a new instance of the Slider class.
 Slider::Slider()
@@ -53,6 +92,7 @@ Slider::Slider()
 // Destroys an instance of the Slider class.
 Slider::~Slider()
 {
+    m_spTicksChangeCallback.reset();
 }
 
 // Sets up instances that are expected on this type.
@@ -134,6 +174,12 @@ Slider::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::Slider_TickFrequency:
             IFC_RETURN(InvalidateTickBarsArrange());
             break;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        case KnownPropertyIndex::Slider_Ticks:
+            IFC_RETURN(OnTicksChanged());
+            break;
+#endif
 
         case KnownPropertyIndex::Slider_Header:
         case KnownPropertyIndex::Slider_HeaderTemplate:
@@ -1199,7 +1245,6 @@ _Check_return_ HRESULT Slider::OnThumbDragDelta(
             BOOLEAN reversed = FALSE;
             DOUBLE newValue = 0;
             xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
-            DOUBLE tickFrequency = 0;
             DOUBLE stepFrequency = 0;
             DOUBLE closestStep = 0;
             DOUBLE value = 0;
@@ -1215,8 +1260,7 @@ _Check_return_ HRESULT Slider::OnThumbDragDelta(
             IFC(get_SnapsTo(&snapsTo));
             if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
             {
-                IFC(get_TickFrequency(&tickFrequency));
-                IFC(GetClosestStep(tickFrequency, newValue, &closestStep));
+                IFC(GetClosestTick(newValue, &closestStep));
             }
             else
             {
@@ -1729,6 +1773,94 @@ Slider::Step(
     IFC(get_SnapsTo(&snapsTo));
     if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
     {
+        std::vector<DOUBLE> validTicks;
+        bool hasTicksCollection = false;
+        IFC(GetValidTicks(validTicks, &hasTicksCollection));
+
+        if (!validTicks.empty())
+        {
+            IFC(get_Value(&value));
+            DOUBLE nextValue = value;
+            bool found = false;
+
+            if (bUseSmallChange)
+            {
+                if (bForward)
+                {
+                    for (DOUBLE tick : validTicks)
+                    {
+                        if (DoubleUtil::GreaterThan(tick, value))
+                        {
+                            nextValue = tick;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    for (auto it = validTicks.rbegin(); it != validTicks.rend(); ++it)
+                    {
+                        if (DoubleUtil::LessThan(*it, value))
+                        {
+                            nextValue = *it;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                DOUBLE largeChange = 0.0;
+                DOUBLE min = 0.0;
+                IFC(get_LargeChange(&largeChange));
+                IFC(get_Minimum(&min));
+                IFC(get_Maximum(&max));
+
+                const DOUBLE target = DoubleUtil::Max(min, DoubleUtil::Min(max, bForward ? (value + largeChange) : (value - largeChange)));
+                DOUBLE snapped = value;
+                IFC(GetClosestTick(target, &snapped));
+
+                if ((bForward && DoubleUtil::GreaterThan(snapped, value)) ||
+                    (!bForward && DoubleUtil::LessThan(snapped, value)))
+                {
+                    nextValue = snapped;
+                    found = true;
+                }
+                else if (bForward)
+                {
+                    for (DOUBLE tick : validTicks)
+                    {
+                        if (DoubleUtil::GreaterThan(tick, value))
+                        {
+                            nextValue = tick;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+                else
+                {
+                    for (auto it = validTicks.rbegin(); it != validTicks.rend(); ++it)
+                    {
+                        if (DoubleUtil::LessThan(*it, value))
+                        {
+                            nextValue = *it;
+                            found = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (found)
+            {
+                IFC(put_Value(nextValue));
+            }
+            goto Cleanup;
+        }
+
         if (bUseSmallChange)
         {
             IFC(get_TickFrequency(&stepDelta))
@@ -1816,6 +1948,148 @@ Slider::GetClosestStep(
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT Slider::OnTicksChanged()
+{
+    m_spTicksChangeCallback.reset();
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<wfc::IVector<DOUBLE>> spTicks;
+    IFC_RETURN(get_Ticks(&spTicks));
+    if (spTicks)
+    {
+        ctl::ComPtr<DoubleCollection> spDoubleCollection = spTicks.AsOrNull<DoubleCollection>();
+        if (spDoubleCollection)
+        {
+            auto pDoubleCollection = static_cast<CDoubleCollection*>(spDoubleCollection->GetHandle());
+            m_spTicksChangeCallback = std::make_shared<SliderTicksChangeCallback>(this);
+            pDoubleCollection->AddChangeCallback(m_spTicksChangeCallback);
+        }
+    }
+#endif
+
+    IFC_RETURN(InvalidateTickBarsArrange());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::OnTicksCollectionChanged()
+{
+    IFC_RETURN(InvalidateTickBarsArrange());
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::GetValidTicks(
+    _Out_ std::vector<DOUBLE>& validTicks,
+    _Out_ bool* pHasTicksCollection)
+{
+    validTicks.clear();
+    IFCPTR_RETURN(pHasTicksCollection);
+    *pHasTicksCollection = false;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    ctl::ComPtr<wfc::IVector<DOUBLE>> spTicks;
+    IFC_RETURN(get_Ticks(&spTicks));
+    if (spTicks)
+    {
+        UINT count = 0;
+        IFC_RETURN(spTicks->get_Size(&count));
+        if (count > 0)
+        {
+            *pHasTicksCollection = true;
+
+            DOUBLE min = 0.0;
+            DOUBLE max = 0.0;
+            IFC_RETURN(get_Minimum(&min));
+            IFC_RETURN(get_Maximum(&max));
+
+            validTicks.reserve(count);
+            for (UINT i = 0; i < count; ++i)
+            {
+                DOUBLE tick = 0.0;
+                IFC_RETURN(spTicks->GetAt(i, &tick));
+
+                if (DoubleUtil::IsNaN(tick) || DoubleUtil::IsInfinity(tick))
+                {
+                    continue;
+                }
+
+                if (DoubleUtil::LessThan(tick, min) || DoubleUtil::GreaterThan(tick, max))
+                {
+                    continue;
+                }
+
+                if (DoubleUtil::AreClose(tick, min))
+                {
+                    tick = min;
+                }
+                else if (DoubleUtil::AreClose(tick, max))
+                {
+                    tick = max;
+                }
+
+                validTicks.push_back(tick);
+            }
+
+            std::sort(validTicks.begin(), validTicks.end());
+
+            if (validTicks.size() > 1)
+            {
+                std::vector<DOUBLE> uniqueTicks;
+                uniqueTicks.reserve(validTicks.size());
+                uniqueTicks.push_back(validTicks[0]);
+                for (size_t i = 1; i < validTicks.size(); ++i)
+                {
+                    if (!DoubleUtil::AreClose(validTicks[i], uniqueTicks.back()))
+                    {
+                        uniqueTicks.push_back(validTicks[i]);
+                    }
+                }
+                validTicks.swap(uniqueTicks);
+            }
+        }
+    }
+#endif
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Slider::GetClosestTick(
+    _In_ DOUBLE fromValue,
+    _Out_ DOUBLE* pValue)
+{
+    IFCPTR_RETURN(pValue);
+
+    std::vector<DOUBLE> validTicks;
+    bool hasTicksCollection = false;
+    IFC_RETURN(GetValidTicks(validTicks, &hasTicksCollection));
+
+    if (!validTicks.empty())
+    {
+        DOUBLE bestTick = validTicks[0];
+        DOUBLE bestDist = std::abs(fromValue - bestTick);
+
+        for (size_t i = 1; i < validTicks.size(); ++i)
+        {
+            const DOUBLE dist = std::abs(fromValue - validTicks[i]);
+            // On an exact tie, snap to the greater tick (matching WPF Slider.SnapToTick).
+            if (DoubleUtil::LessThanOrClose(dist, bestDist))
+            {
+                bestDist = dist;
+                bestTick = validTicks[i];
+            }
+        }
+
+        *pValue = bestTick;
+        return S_OK;
+    }
+
+    DOUBLE tickFrequency = 0.0;
+    IFC_RETURN(get_TickFrequency(&tickFrequency));
+    IFC_RETURN(GetClosestStep(tickFrequency, fromValue, pValue));
+
+    return S_OK;
 }
 
 _Check_return_
@@ -1957,7 +2231,6 @@ Slider::MoveThumbToPoint(
     DOUBLE intermediateValue = 0;
     DOUBLE value = 0;
     xaml_primitives::SliderSnapsTo snapsTo = xaml_primitives::SliderSnapsTo_StepValues;
-    DOUBLE tickFrequency = 0;
     DOUBLE stepFrequency = 0;
     DOUBLE closestStep = 0;
 
@@ -2014,8 +2287,7 @@ Slider::MoveThumbToPoint(
         IFC(get_SnapsTo(&snapsTo));
         if (snapsTo == xaml_primitives::SliderSnapsTo_Ticks)
         {
-            IFC(get_TickFrequency(&tickFrequency));
-            IFC(GetClosestStep(tickFrequency, intermediateValue, &closestStep));
+            IFC(GetClosestTick(intermediateValue, &closestStep));
         }
         else
         {
