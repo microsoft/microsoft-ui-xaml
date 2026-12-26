@@ -1109,18 +1109,16 @@ HRESULT STDMETHODCALLTYPE CUIAWrapper::NavigateImpl(_In_ NavigateDirection direc
             // Windowed popups create their own CUIAHostWindow, and they should be rooted to that window. This CUIAWindow corresponds
             // to the main Xaml window.
             CUIAWindow* windowForNewWrapper = m_pWindow;
-            if (spAP->OfTypeByIndex<KnownTypeIndex::PopupAutomationPeer>())
+            // A derived Popup may supply its own automation peer. Choose the host from
+            // the peer's owner, not the peer's concrete type. The peer may outlive its owner.
+            auto owner = spAP->GetDONoRef();
+            if (owner && owner->OfTypeByIndex<KnownTypeIndex::Popup>())
             {
-                CPopupAutomationPeer* popupPeer = static_cast<CPopupAutomationPeer*>(spAP.get());
-                CPopup* popup = static_cast<CPopup*>(popupPeer->GetDONoRef());
-                // The UIA peer can outlive the element itself
-                if (popup != nullptr)
+                auto popup = static_cast<CPopup*>(owner);
+                popup->EnsureUIAWindow();
+                if (popup->GetUIAWindow() != nullptr)
                 {
-                    popup->EnsureUIAWindow();
-                    if (popup->GetUIAWindow() != nullptr)
-                    {
-                        windowForNewWrapper = popup->GetUIAWindow();
-                    }
+                    windowForNewWrapper = popup->GetUIAWindow();
                 }
             }
 
