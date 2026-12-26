@@ -35,6 +35,12 @@ namespace BindTestbed
         {
         }
 
+        public static bool ShouldLoad(string name) => !string.IsNullOrEmpty(name);
+
+        public static Microsoft.UI.Xaml.Media.FontFamily GetFontFamily(string name) => new Microsoft.UI.Xaml.Media.FontFamily("Segoe UI");
+
+        public static double GetFontSize(string name) => 16;
+
         private void UpdateValuesClick(object sender, RoutedEventArgs e)
         {
             this.Model.UpdateValues();
