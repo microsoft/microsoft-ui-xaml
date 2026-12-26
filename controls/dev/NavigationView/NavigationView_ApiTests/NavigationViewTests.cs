@@ -6720,6 +6720,99 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "A selected item that is too wide for the bar gets less room, so that the overflow button stays in view.")]
+        public void VerifyOverflowButtonStaysInViewWhenSelectedItemIsTooWide()
+        {
+            foreach (var flowDirection in new[] { FlowDirection.LeftToRight, FlowDirection.RightToLeft })
+            {
+                Log.Comment($"FlowDirection={flowDirection}");
+                NavigationView navView = null;
+                Button overflowButton = null;
+                NavigationViewItem wideItem = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    navView = new NavigationView
+                    {
+                        PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                        IsSettingsVisible = false,
+                        FlowDirection = flowDirection,
+                        Width = 240,
+                        Height = 300
+                    };
+                    wideItem = new NavigationViewItem { Content = "Wide", Width = 600 };
+                    navView.MenuItems.Add(new NavigationViewItem { Content = "AA" });
+                    navView.MenuItems.Add(new NavigationViewItem { Content = "BBBBBBB" });
+                    navView.MenuItems.Add(wideItem);
+                    Content = navView;
+                    Content.UpdateLayout();
+
+                    overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                    overflowButton.Flyout.ShowAt(overflowButton);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    wideItem.IsSelected = true;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyOverflowButtonIsInViewAfterItem(navView, overflowButton, wideItem);
+
+                    Log.Comment("The item gets its own width back when there is room for it.");
+                    navView.Width = 1000;
+                    Content.UpdateLayout();
+                    Verify.AreEqual(Visibility.Collapsed, overflowButton.Visibility);
+                    Verify.AreEqual(600.0, Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(wideItem).Width);
+
+                    navView.Width = 240;
+                    Content.UpdateLayout();
+                    VerifyOverflowButtonIsInViewAfterItem(navView, overflowButton, wideItem);
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A selected item that has room next to the overflow button keeps its width, also when the search box after the button does not fit.")]
+        public void VerifySelectedItemKeepsItsWidthWhenOnlySearchBoxDoesNotFit()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectedItem = new NavigationViewItem { Content = "Selected", Width = 120 };
+                var navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    AutoSuggestBox = new AutoSuggestBox(),
+                    Width = 300,
+                    Height = 300
+                };
+                navView.MenuItems.Add(new NavigationViewItem { Content = "AA" });
+                navView.MenuItems.Add(new NavigationViewItem { Content = "BBBBBBB" });
+                navView.MenuItems.Add(selectedItem);
+                navView.SelectedItem = selectedItem;
+                Content = navView;
+                Content.UpdateLayout();
+
+                var overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                VerifyOverflowButtonIsInViewAfterItem(navView, overflowButton, selectedItem);
+                Verify.AreEqual(120.0, Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(selectedItem).Width);
+            });
+        }
+
+        private static void VerifyOverflowButtonIsInViewAfterItem(NavigationView navView, Button overflowButton, NavigationViewItem item)
+        {
+            Verify.AreEqual(item, navView.SelectedItem);
+            Verify.AreEqual(Visibility.Visible, overflowButton.Visibility);
+            // The layout slots, because NavigationView animates the button to its new place.
+            var itemSlot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(item);
+            var buttonSlot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(overflowButton);
+            Log.Comment($"Item {itemSlot.Left} to {itemSlot.Right}, button {buttonSlot.Left} to {buttonSlot.Right}, NavigationView {navView.ActualWidth}");
+            Verify.IsTrue(itemSlot.Width > 1 && itemSlot.Right <= buttonSlot.Left + 0.5, "The item should end before the overflow button.");
+            Verify.IsTrue(buttonSlot.Right <= navView.ActualWidth, "The overflow button should be in view.");
+        }
+        [TestMethod]
         public void VerifyOverflowButtonToolTip()
         {
             RunOnUIThread.Execute(() =>
