@@ -107,6 +107,10 @@ private:
     tracker_ref<winrt::ContentPresenter> m_headerPresenter{ this };
     tracker_ref<winrt::Popup> m_popup{ this };
 
+    // The UIA Name and LabeledBy that were last forwarded to m_textBox. Only these are replaced or taken away.
+    winrt::hstring m_forwardedName{};
+    winrt::weak_ref<winrt::UIElement> m_forwardedLabel{ nullptr };
+
     winrt::RepeatButton::Click_revoker m_upButtonClickRevoker{};
     winrt::RepeatButton::Click_revoker m_downButtonClickRevoker{};
     winrt::FrameworkElement::Loaded_revoker m_textBoxLoadedRevoker{};

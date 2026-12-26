@@ -579,14 +579,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         {
             using (var setup = new TestSetupHelper("NumberBox Tests"))
             {
-                var headerBeforeApplyTemplate = FindElement.ByName<TextBlock>("HeaderBeforeApplyTemplateTest");
+                // The NumberBox has the name of its header, so the header itself is found by its id.
+                var headerBeforeApplyTemplate = FindElement.ById<TextBlock>("HeaderBeforeApplyTemplateTest");
                 Verify.IsNotNull(headerBeforeApplyTemplate); 
                 
                 var headerTemplateBeforeApplyTemplate = FindElement.ByName<TextBlock>("HeaderTemplateBeforeApplayTemplateTest");
                 Verify.IsNotNull(headerBeforeApplyTemplate);
 
                 var toggleHeaderButton = FindElement.ByName<Button>("ToggleHeaderValueButton");
-                var header = FindElement.ByName<TextBlock>("NumberBoxHeaderClippingDemoHeader");
+                var header = FindElement.ById<TextBlock>("NumberBoxHeaderClippingDemoHeader");
                 
                 Log.Comment("Check header is null");
                 Verify.IsNull(header);
@@ -595,7 +596,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 toggleHeaderButton.Invoke();
                 Wait.ForIdle();
                 
-                header = FindElement.ByName<TextBlock>("NumberBoxHeaderClippingDemoHeader");
+                header = FindElement.ById<TextBlock>("NumberBoxHeaderClippingDemoHeader");
                 Log.Comment("Check if header is present");
                 Verify.IsNotNull(header);
                 Log.Comment("Remove header");
@@ -604,7 +605,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 ElementCache.Clear();
 
                 Log.Comment("Check that header is null again");
-                header = FindElement.ByName<TextBlock>("NumberBoxHeaderClippingDemoHeader");
+                header = FindElement.ById<TextBlock>("NumberBoxHeaderClippingDemoHeader");
                 Verify.IsNull(header);
 
 

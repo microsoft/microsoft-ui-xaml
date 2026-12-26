@@ -39,7 +39,17 @@ hstring NumberBoxAutomationPeer::GetNameCore()
     {
         if (auto numberBox = Owner().try_as<winrt::NumberBox>())
         {
-            name = SharedHelpers::TryGetStringRepresentationFromObject(numberBox.Header());
+            const auto header = numberBox.Header();
+            if (const auto headerElement = header.try_as<winrt::UIElement>())
+            {
+                name = winrt::AutomationProperties::GetName(headerElement);
+            }
+
+            if (name.empty())
+            {
+                const auto textBlock = header.try_as<winrt::TextBlock>();
+                name = textBlock ? textBlock.Text() : SharedHelpers::TryGetStringRepresentationFromObject(header);
+            }
         }
     }
 

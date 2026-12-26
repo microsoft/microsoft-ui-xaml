@@ -9,6 +9,8 @@ using System.Linq;
 using System.Collections.Generic;
 using MUXControlsTestApp;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using MUXControls.TestAppUtils;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -155,6 +157,124 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyUIANameWithElementHeader()
+        {
+            NumberBox numberBox = null;
+            TextBlock header = null;
+            TextBlock label = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                header = new TextBlock { Text = "Weight" };
+                label = new TextBlock { Text = "Size" };
+                numberBox = new NumberBox { Header = header };
+
+                var panel = new StackPanel();
+                panel.Children.Add(label);
+                panel.Children.Add(numberBox);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyUIANames(numberBox, "Weight", "A TextBlock header gives its text.");
+
+                header.Text = "Height";
+                VerifyUIANames(numberBox, "Height", "The name follows the text of the header.");
+
+                var unit = new Run { Text = " (m)" };
+                header.Inlines.Add(unit);
+                unit.Text = " (cm)";
+                VerifyUIANames(numberBox, "Height (cm)", "The name follows the Runs of the header.");
+
+                AutomationProperties.SetName(header, "Height in centimeters");
+                VerifyUIANames(numberBox, "Height in centimeters", "The header's own name comes before its text.");
+
+                numberBox.Header = "Width";
+                VerifyUIANames(numberBox, "Width", "A string header gives the string.");
+
+                var panelHeader = new StackPanel();
+                numberBox.Header = panelHeader;
+                VerifyUIANames(numberBox, "", "A panel without a name gives none, and the string is gone.");
+
+                AutomationProperties.SetName(panelHeader, "Depth");
+                VerifyUIANames(numberBox, "Depth", "A panel that gets a name gives that name.");
+
+                numberBox.Header = "Width";
+                numberBox.Header = null;
+                VerifyUIANames(numberBox, "", "Headers that were removed leave no name behind.");
+
+                numberBox.Header = new TextBlock { Text = "Length" };
+                VerifyUIANames(numberBox, "Length", "A TextBlock header set after loading gives its text.");
+
+                AutomationProperties.SetLabeledBy(numberBox, label);
+                VerifyUIANames(numberBox, "Size", "The label from the app comes before the header.");
+
+                numberBox.ClearValue(AutomationProperties.LabeledByProperty);
+                VerifyUIANames(numberBox, "Length", "Without the label from the app, the header gives the name again.");
+
+                AutomationProperties.SetLabeledBy(numberBox, label);
+                AutomationProperties.SetName(numberBox, "Cargo length");
+                VerifyUIANames(numberBox, "Cargo length", "The name from the app comes before both.");
+
+                AutomationProperties.SetName(numberBox, "");
+                VerifyUIANames(numberBox, "Size", "Without the name from the app, its label gives the name again.");
+
+                numberBox.ClearValue(AutomationProperties.LabeledByProperty);
+                VerifyUIANames(numberBox, "Length", "Without both, the header gives the name again.");
+
+                // The InputBox keeps what it has on its own, for example from a custom template.
+                var inputBox = GetInputBox(numberBox);
+                AutomationProperties.SetName(inputBox, "Load");
+                inputBox.SetBinding(AutomationProperties.LabeledByProperty, new Binding());
+                numberBox.Header = new TextBlock { Text = "Distance" };
+                Verify.AreEqual("Load", GetPeerName(inputBox), "InputBox: A name of its own stays when the header changes.");
+
+                inputBox.ClearValue(AutomationProperties.NameProperty);
+                numberBox.DataContext = new TextBlock { Text = "Amount" };
+                Verify.AreEqual("Amount", GetPeerName(inputBox), "InputBox: A label of its own stays too, also a binding that gets its value later.");
+
+                var style = new Style(typeof(TextBox)) { BasedOn = inputBox.Style };
+                style.Setters.Add(new Setter(AutomationProperties.LabeledByProperty, new TextBlock { Text = "Mass" }));
+                inputBox.ClearValue(AutomationProperties.LabeledByProperty);
+                inputBox.Style = style;
+                numberBox.Header = new TextBlock { Text = "Volume" };
+                Verify.AreEqual("Mass", GetPeerName(inputBox), "InputBox: A label from its style stays as well.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyUIANameWithBoundHeaderText()
+        {
+            NumberBox numberBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var header = new TextBlock();
+                header.SetBinding(TextBlock.TextProperty, new Binding());
+                numberBox = new NumberBox { Header = header, DataContext = "", Minimum = 0, Maximum = 100 };
+                Content = numberBox;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyUIANames(numberBox, "", "The header has no text yet.");
+
+                numberBox.DataContext = "Weight";
+                VerifyUIANames(numberBox, "Weight", "The name follows text that arrives after the template was applied.");
+
+                numberBox.DataContext = "Height";
+                VerifyUIANames(numberBox, "Height", "The name follows the bound text.");
+            });
+        }
+
+        [TestMethod]
         public void VerifyUIANameBehavior()
         {
             NumberBox numberBox = null;
@@ -229,6 +349,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             return numberBox;
+        }
+
+        private static TextBox GetInputBox(NumberBox numberBox)
+        {
+            return TestUtilities.FindDescendents<TextBox>(numberBox).Single(e => e.Name == "InputBox");
+        }
+
+        private static string GetPeerName(UIElement element)
+        {
+            return FrameworkElementAutomationPeer.CreatePeerForElement(element).GetName();
+        }
+
+        private static void VerifyUIANames(NumberBox numberBox, string name, string message)
+        {
+            Verify.AreEqual(name, GetPeerName(numberBox), "NumberBox: " + message);
+            Verify.AreEqual(name, GetPeerName(GetInputBox(numberBox)), "InputBox: " + message);
         }
     }
 }

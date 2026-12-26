@@ -181,6 +181,10 @@ void NumberBox::OnApplyTemplate()
         return textBox;
     }());
 
+    // What was forwarded belongs to the old TextBox.
+    m_forwardedName.clear();
+    m_forwardedLabel = nullptr;
+
     if (const auto textBox = m_textBox.get())
     {
         m_textBoxLoadedRevoker = textBox.Loaded(winrt::auto_revoke, { this, &NumberBox::OnTextBoxLoaded });        
@@ -386,22 +390,42 @@ void NumberBox::ReevaluateForwardedUIAProperties()
         if (!name.empty())
         {
             // AutomationProperties.Name is a non empty string, we will use that value.
-            winrt::AutomationProperties::SetName(textBox, name + minimum + maximum );
+            m_forwardedName = name + minimum + maximum;
+            winrt::AutomationProperties::SetName(textBox, m_forwardedName);
         }
         else
         {
             if (const auto headerAsString = Header().try_as<winrt::IReference<winrt::hstring>>())
             {
                 // Header is a string, we can use that as our UIA name.
-                winrt::AutomationProperties::SetName(textBox, headerAsString.Value() + minimum + maximum );
+                m_forwardedName = headerAsString.Value() + minimum + maximum;
+                winrt::AutomationProperties::SetName(textBox, m_forwardedName);
+            }
+            else if (!m_forwardedName.empty() && winrt::get_abi(winrt::AutomationProperties::GetName(textBox)) == winrt::get_abi(m_forwardedName))
+            {
+                // Nothing gives this name any more. A name that the TextBox has on its own stays, also one with the same words.
+                m_forwardedName.clear();
+                textBox.ClearValue(winrt::AutomationProperties::NameProperty());
             }
         }
 
         // UIA LabeledBy
         const auto labeledBy = winrt::AutomationProperties::GetLabeledBy(*this);
-        if (labeledBy)
+        // A header that is an element is a label too.
+        const auto label = labeledBy ? labeledBy : Header().try_as<winrt::UIElement>();
+        const auto textBoxLabel = textBox.ReadLocalValue(winrt::AutomationProperties::LabeledByProperty());
+        const bool isForwardedLabel = textBoxLabel && textBoxLabel == m_forwardedLabel.get();
+        // Only a label from the app replaces one that the TextBox has on its own, for example from a binding or a style in a custom template.
+        const bool hasOwnLabel = textBoxLabel != winrt::DependencyProperty::UnsetValue() || winrt::AutomationProperties::GetLabeledBy(textBox);
+        if (label && (labeledBy || isForwardedLabel || !hasOwnLabel))
         {
-            winrt::AutomationProperties::SetLabeledBy(textBox, labeledBy);
+            m_forwardedLabel = winrt::make_weak(label);
+            winrt::AutomationProperties::SetLabeledBy(textBox, label);
+        }
+        else if (isForwardedLabel)
+        {
+            m_forwardedLabel = nullptr;
+            textBox.ClearValue(winrt::AutomationProperties::LabeledByProperty());
         }
     }
 }
@@ -735,11 +759,6 @@ void NumberBox::UpdateHeaderPresenterState()
         {
             // Header is not a string, so let's show header presenter
             shouldShowHeader = true;
-            // When our header isn't a string, we use the NumberBox's UIA name for the textbox's UIA name.
-            if (const auto textBox = m_textBox.get())
-            {
-                winrt::AutomationProperties::SetName(textBox, winrt::AutomationProperties::GetName(*this));
-            }
         }
     }
     if(const auto headerTemplate = HeaderTemplate())
