@@ -450,8 +450,6 @@ void TabView::ReleaseTabsFromListView()
             }
         }
 
-        listView.ItemsSource(nullptr);
-
         // Once the list has loaded, TabItems is the collection of the list. Until the next one has loaded, the tabs get a
         // collection that belongs to no list, as they had before the first one, so that the app always finds them in TabItems.
         if (auto const oldItems = TabItems(); oldItems == listView.Items())
@@ -464,9 +462,14 @@ void TabView::ReleaseTabsFromListView()
             }
 
             TabItems(items);
+            listView.ItemsSource(nullptr);
             oldItems.Clear();
 
             m_selectedIndexToRestore = SelectedIndex();
+        }
+        else
+        {
+            listView.ItemsSource(nullptr);
         }
     }
 }

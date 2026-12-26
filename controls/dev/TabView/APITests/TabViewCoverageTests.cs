@@ -431,6 +431,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             TabView tabView = null;
             TextBlock header = null;
             object[] items = null;
+            object[] tabsWithoutList = null;
             int selectionChangedCount = 0;
             int lowestTabCount = int.MaxValue;
 
@@ -476,6 +477,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     tabView.Template = LoadTabViewTemplate(hasList: false);
                     tabView.UpdateLayout();
+                    tabsWithoutList = tabView.TabItems.ToArray();
                     tabView.Template = LoadTabViewTemplate();
                 }),
             };
@@ -519,7 +521,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
             }
 
-            RunOnUI(() => tabView.SelectedIndex = 2);
+            RunOnUI(() =>
+            {
+                Verify.IsTrue(items.SequenceEqual(tabsWithoutList), "TabItems keeps the tabs while a template has no list.");
+                tabView.SelectedIndex = 2;
+            });
             IdleSynchronizer.Wait();
 
             Verify.AreEqual(1, selectionChangedCount, "Selecting another tab raises SelectionChanged.");
