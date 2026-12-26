@@ -183,6 +183,8 @@ namespace DirectUI
             // True when items are getting fetched from AcynLoadOperation for Increment Loading
             BOOLEAN m_isLoadAsyncInProgress;
             BOOLEAN m_isIncrementalLoadingCheckPending;
+            // Loads in a row that failed or were canceled.
+            UINT m_failedLoadsInARow;
 
             XDOUBLE m_maxContentWidth;
             XDOUBLE m_maxContentHeight;

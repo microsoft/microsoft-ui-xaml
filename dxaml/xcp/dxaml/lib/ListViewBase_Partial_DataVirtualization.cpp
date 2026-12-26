@@ -15,6 +15,9 @@
 using namespace DirectUI;
 using namespace DirectUISynonyms;
 
+// After this many failed loads in a row the list doesn't ask for more items by itself.
+static constexpr UINT c_maxFailedLoadsInARow = 3;
+
 // Called when the ScrollHost's scrolling offsets change.
 // Triggers a LoadMoreItems call if necessary.
 _Check_return_ HRESULT ListViewBase::ProcessDataVirtualizationScrollOffsets()
@@ -163,8 +166,11 @@ _Check_return_ HRESULT ListViewBase::OnLoadAsyncCompleted(wf::IAsyncOperation<xa
     HRESULT hr = S_OK;
     IFC(CheckThread());
     m_isLoadAsyncInProgress = FALSE;
+    m_failedLoadsInARow = (status == wf::AsyncStatus::Completed) ? 0 : m_failedLoadsInARow + 1;
 
-    if (IsInLiveTree())
+    // A failed load leaves the list at its end. To ask again right away each time would never stop while the data
+    // source can't load, so after a few failures the next scroll or arrange has to ask.
+    if (m_failedLoadsInARow < c_maxFailedLoadsInARow && IsInLiveTree())
     {
         // Re-try to see if we need to load more items if the listview,
         // We do that only as long as the ListView is in the live tree.
