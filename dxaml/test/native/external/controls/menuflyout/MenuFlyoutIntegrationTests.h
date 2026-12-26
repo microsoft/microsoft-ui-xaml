@@ -524,6 +524,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithStringsAndDynamicUpdates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with string items, live observable vector updates, and fallback to static Items when cleared.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithItemTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with ItemTemplate generating MenuFlyoutItemBase containers.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithItemTemplateSelector)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemsSource with ItemTemplateSelector producing heterogeneous containers and accurate PositionInSet/SizeOfSet.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateItemsSourceWithItemContainerStyleAndSelector)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyout.ItemContainerStyle (skipping separators) and ItemContainerStyleSelector.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateSubItemItemsSourceWithItemTemplateAndDynamicUpdates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates MenuFlyoutSubItem.ItemsSource with ItemTemplate and live observable vector updates.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
     private:
         enum class InputMethod
         {

@@ -90,6 +90,8 @@ namespace DirectUI
 
         _Check_return_ HRESULT DisconnectFrameworkPeerCore() override;
 
+        _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args) override;
+
         _Check_return_ HRESULT ChangeVisualState(
             _In_ bool bUseTransitions) override;
 
@@ -131,6 +133,12 @@ namespace DirectUI
         _Check_return_ HRESULT EnsureCloseExistingSubItems();
 
         _Check_return_ HRESULT RefreshItemsSource();
+
+        _Check_return_ HRESULT ForwardItemPropertiesToPresenter(
+            _In_ MenuFlyoutPresenter* pPresenter);
+
+        _Check_return_ HRESULT GetEffectiveItemsSource(
+            _Outptr_result_maybenull_ IInspectable** ppItemsSource);
 
     private:
         // Collection of the sub menu item

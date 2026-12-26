@@ -5,6 +5,7 @@
 #include "MenuFlyout.g.h"
 #include "MenuFlyoutItemBaseCollection.g.h"
 #include "MenuFlyoutPresenter.g.h"
+#include "ItemCollection.g.h"
 #include "AutomationPeer.g.h"
 #include "FrameworkApplication.g.h"
 #include "Rectangle.g.h"
@@ -97,22 +98,82 @@ Cleanup:
 // OnPropertyChanged2 methods.
 _Check_return_ HRESULT MenuFlyout::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
-    HRESULT hr = S_OK;
+    IFC_RETURN(MenuFlyoutGenerated::OnPropertyChanged2(args));
 
-    IFC(MenuFlyoutGenerated::OnPropertyChanged2(args));
-
-    if (KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle == args.m_pDP->GetIndex() &&
-        GetPresenter() != NULL)
+    ctl::ComPtr<IControl> spPresenter = GetPresenter();
+    if (spPresenter)
     {
-        ctl::ComPtr<IInspectable> spInspectable;
-        ctl::ComPtr<IStyle> spStyle;
-        IFC(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spInspectable));
-        IFC(spInspectable.As(&spStyle));
-        IFC(SetPresenterStyle(GetPresenter(), spStyle.Get()));
+        ctl::ComPtr<MenuFlyoutPresenter> spMenuFlyoutPresenter = spPresenter.AsOrNull<MenuFlyoutPresenter>();
+        switch (args.m_pDP->GetIndex())
+        {
+            case KnownPropertyIndex::MenuFlyout_MenuFlyoutPresenterStyle:
+            {
+                ctl::ComPtr<IInspectable> spInspectable;
+                ctl::ComPtr<IStyle> spStyle;
+                IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pNewValue, args.m_pDP->GetPropertyType(), &spInspectable));
+                IFC_RETURN(spInspectable.As(&spStyle));
+                IFC_RETURN(SetPresenterStyle(spPresenter.Get(), spStyle.Get()));
+                break;
+            }
+            case KnownPropertyIndex::MenuFlyout_ItemsSource:
+            {
+                if (spMenuFlyoutPresenter)
+                {
+                    BOOLEAN isOpen = FALSE;
+                    IFC_RETURN(get_IsOpen(&isOpen));
+                    if (isOpen)
+                    {
+                        ctl::ComPtr<IInspectable> spEffectiveItemsSource;
+                        IFC_RETURN(GetEffectiveItemsSource(&spEffectiveItemsSource));
+                        IFC_RETURN(spMenuFlyoutPresenter->put_ItemsSource(spEffectiveItemsSource.Get()));
+                    }
+                }
+                break;
+            }
+            case KnownPropertyIndex::MenuFlyout_ItemTemplate:
+            {
+                if (spMenuFlyoutPresenter)
+                {
+                    ctl::ComPtr<xaml::IDataTemplate> spItemTemplate;
+                    IFC_RETURN(get_ItemTemplate(&spItemTemplate));
+                    IFC_RETURN(spMenuFlyoutPresenter->put_ItemTemplate(spItemTemplate.Get()));
+                }
+                break;
+            }
+            case KnownPropertyIndex::MenuFlyout_ItemTemplateSelector:
+            {
+                if (spMenuFlyoutPresenter)
+                {
+                    ctl::ComPtr<xaml_controls::IDataTemplateSelector> spItemTemplateSelector;
+                    IFC_RETURN(get_ItemTemplateSelector(&spItemTemplateSelector));
+                    IFC_RETURN(spMenuFlyoutPresenter->put_ItemTemplateSelector(spItemTemplateSelector.Get()));
+                }
+                break;
+            }
+            case KnownPropertyIndex::MenuFlyout_ItemContainerStyle:
+            {
+                if (spMenuFlyoutPresenter)
+                {
+                    ctl::ComPtr<xaml::IStyle> spItemContainerStyle;
+                    IFC_RETURN(get_ItemContainerStyle(&spItemContainerStyle));
+                    IFC_RETURN(spMenuFlyoutPresenter->put_ItemContainerStyle(spItemContainerStyle.Get()));
+                }
+                break;
+            }
+            case KnownPropertyIndex::MenuFlyout_ItemContainerStyleSelector:
+            {
+                if (spMenuFlyoutPresenter)
+                {
+                    ctl::ComPtr<xaml_controls::IStyleSelector> spItemContainerStyleSelector;
+                    IFC_RETURN(get_ItemContainerStyleSelector(&spItemContainerStyleSelector));
+                    IFC_RETURN(spMenuFlyoutPresenter->put_ItemContainerStyleSelector(spItemContainerStyleSelector.Get()));
+                }
+                break;
+            }
+        }
     }
 
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }
 
 IFACEMETHODIMP MenuFlyout::CreatePresenter(
@@ -128,6 +189,8 @@ IFACEMETHODIMP MenuFlyout::CreatePresenter(
 
     IFC_RETURN(get_MenuFlyoutPresenterStyle(&style));
     IFC_RETURN(SetPresenterStyle(presenter.Get(), style.Get()));
+
+    IFC_RETURN(ForwardItemPropertiesToPresenter(presenter.Get()));
 
     IFC_RETURN(presenter.MoveTo(ppReturnValue));
 
@@ -175,12 +238,19 @@ _Check_return_ HRESULT MenuFlyout::OnOpening()
 
     IFC_RETURN(MenuFlyoutGenerated::OnOpening());
 
-    // Reset the presenter's ItemsSource.  Since MenuFlyout.Items is not an IObservableVector, we don't
-    // automatically respond to changes within the vector.  Clearing the property when the presenter
-    // unloads and resetting it before we reopen ensures any changes to MenuFlyout.Items are reflected
-    // when the MenuFlyoutPresenter shows.  It also allows sharing of MenuFlyouts; since MenuFlyoutItemBases
-    // are UIElements they must be unparented when leaving the tree before they can be inserted elsewhere.
-    IFC_RETURN(menuFlyoutPresenter->put_ItemsSource(ctl::as_iinspectable(m_tpItems.Get())));
+    if (menuFlyoutPresenter)
+    {
+        IFC_RETURN(ForwardItemPropertiesToPresenter(menuFlyoutPresenter.Get()));
+
+        // Reset the presenter's ItemsSource.  Since MenuFlyout.Items is not an IObservableVector, we don't
+        // automatically respond to changes within the vector.  Clearing the property when the presenter
+        // unloads and resetting it before we reopen ensures any changes to MenuFlyout.Items are reflected
+        // when the MenuFlyoutPresenter shows.  It also allows sharing of MenuFlyouts; since MenuFlyoutItemBases
+        // are UIElements they must be unparented when leaving the tree before they can be inserted elsewhere.
+        ctl::ComPtr<IInspectable> spEffectiveItemsSource;
+        IFC_RETURN(GetEffectiveItemsSource(&spEffectiveItemsSource));
+        IFC_RETURN(menuFlyoutPresenter->put_ItemsSource(spEffectiveItemsSource.Get()));
+    }
 
     // An Opening handler that called Hide() cancels the open, so no MenuClosed will follow.
     if (IsOpeningCanceled())
@@ -444,10 +514,43 @@ _Check_return_ HRESULT MenuFlyout::ShowAtStatic(
 
 _Check_return_ HRESULT MenuFlyout::OnProcessKeyboardAcceleratorsImpl(_In_ xaml_input::IProcessKeyboardAcceleratorEventArgs* pArgs)
 {
-    unsigned int itemCount = 0;
+    ctl::ComPtr<IInspectable> spItemsSource;
+    IFC_RETURN(get_ItemsSource(&spItemsSource));
 
-    if (m_tpItems != nullptr)
+    if (spItemsSource)
     {
+        ctl::ComPtr<IControl> spPresenter = GetPresenter();
+        ctl::ComPtr<MenuFlyoutPresenter> spMenuFlyoutPresenter = spPresenter.AsOrNull<MenuFlyoutPresenter>();
+        if (spMenuFlyoutPresenter)
+        {
+            ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spItems;
+            IFC_RETURN(spMenuFlyoutPresenter->get_Items(&spItems));
+
+            unsigned int itemCount = 0;
+            IFC_RETURN(spItems.Cast<ItemCollection>()->get_Size(&itemCount));
+
+            for (unsigned int i = 0; i < itemCount; i++)
+            {
+                ctl::ComPtr<IDependencyObject> spContainer;
+                IFC_RETURN(spMenuFlyoutPresenter->ContainerFromIndex(static_cast<INT>(i), &spContainer));
+                ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spItem = spContainer.AsOrNull<xaml_controls::IMenuFlyoutItemBase>();
+                if (spItem)
+                {
+                    IFC_RETURN(spItem.Cast<MenuFlyoutItemBase>()->TryInvokeKeyboardAccelerator(pArgs));
+
+                    BOOLEAN handled = FALSE;
+                    IFC_RETURN(pArgs->get_Handled(&handled));
+                    if (handled)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    else if (m_tpItems != nullptr)
+    {
+        unsigned int itemCount = 0;
         IFC_RETURN(m_tpItems->get_Size(&itemCount));
 
         for (unsigned int i = 0; i < itemCount; i++)
@@ -548,6 +651,14 @@ _Check_return_ HRESULT MenuFlyout::RefreshItemsSource()
 {
     m_itemsSourceRefreshPending = false;
 
+    ctl::ComPtr<IInspectable> spItemsSource;
+    IFC_RETURN(get_ItemsSource(&spItemsSource));
+    if (spItemsSource)
+    {
+        // When ItemsSource is explicitly set, MenuFlyout.Items changes do not control the presenter.
+        return S_OK;
+    }
+
     ctl::ComPtr<IControl> presenter = GetPresenter();
 
     ASSERT(presenter);
@@ -558,6 +669,49 @@ _Check_return_ HRESULT MenuFlyout::RefreshItemsSource()
     // Setting the items source to null and then back to Items causes the presenter to pick up any changes.
     IFC_RETURN(menuFlyoutPresenter->put_ItemsSource(nullptr));
     IFC_RETURN(menuFlyoutPresenter->put_ItemsSource(ctl::as_iinspectable(m_tpItems.Get())));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::ForwardItemPropertiesToPresenter(_In_ MenuFlyoutPresenter* pPresenter)
+{
+    IFCPTR_RETURN(pPresenter);
+
+    ctl::ComPtr<xaml::IDataTemplate> spItemTemplate;
+    IFC_RETURN(get_ItemTemplate(&spItemTemplate));
+    IFC_RETURN(pPresenter->put_ItemTemplate(spItemTemplate.Get()));
+
+    ctl::ComPtr<xaml_controls::IDataTemplateSelector> spItemTemplateSelector;
+    IFC_RETURN(get_ItemTemplateSelector(&spItemTemplateSelector));
+    IFC_RETURN(pPresenter->put_ItemTemplateSelector(spItemTemplateSelector.Get()));
+
+    ctl::ComPtr<xaml::IStyle> spItemContainerStyle;
+    IFC_RETURN(get_ItemContainerStyle(&spItemContainerStyle));
+    IFC_RETURN(pPresenter->put_ItemContainerStyle(spItemContainerStyle.Get()));
+
+    ctl::ComPtr<xaml_controls::IStyleSelector> spItemContainerStyleSelector;
+    IFC_RETURN(get_ItemContainerStyleSelector(&spItemContainerStyleSelector));
+    IFC_RETURN(pPresenter->put_ItemContainerStyleSelector(spItemContainerStyleSelector.Get()));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT MenuFlyout::GetEffectiveItemsSource(_Outptr_result_maybenull_ IInspectable** ppItemsSource)
+{
+    IFCPTR_RETURN(ppItemsSource);
+    *ppItemsSource = nullptr;
+
+    ctl::ComPtr<IInspectable> spItemsSource;
+    IFC_RETURN(get_ItemsSource(&spItemsSource));
+    if (spItemsSource)
+    {
+        *ppItemsSource = spItemsSource.Detach();
+    }
+    else if (m_tpItems)
+    {
+        ctl::ComPtr<IInspectable> spItems(ctl::as_iinspectable(m_tpItems.Get()));
+        *ppItemsSource = spItems.Detach();
+    }
 
     return S_OK;
 }

@@ -76,6 +76,10 @@ namespace DirectUI
         ctl::EventPtr<TimelineCompletedEventCallback> m_epLeftLandscapeCompletedHandler;
         ctl::EventPtr<TimelineCompletedEventCallback> m_epRightLandscapeCompletedHandler;
 
+        // Stores the current item between IsItemItsOwnContainerOverride and GetContainerForItemOverride
+        // so that ItemTemplate / ItemTemplateSelector can load a MenuFlyoutItemBase container for it.
+        TrackerPtr<IInspectable> m_tpCurrentItem;
+
     public:
         _Check_return_ HRESULT GetOwnerName(_Out_ HSTRING* pName);
 
@@ -123,6 +127,20 @@ namespace DirectUI
         IFACEMETHOD(OnKeyDown)(
             _In_ xaml_input::IKeyRoutedEventArgs* pArgs) override;
 
+        // Determines if the specified item is (or is eligible to be) its own container.
+        IFACEMETHOD(IsItemItsOwnContainerOverride)(
+            _In_ IInspectable* item,
+            _Out_ BOOLEAN* returnValue) override;
+
+        // Creates or identifies the element that is used to display the given item.
+        IFACEMETHOD(GetContainerForItemOverride)(
+            _Outptr_ xaml::IDependencyObject** returnValue) override;
+
+        // Disables container recycling for MenuFlyoutPresenter since menu items can be heterogeneous types.
+        IFACEMETHOD(CanRecycleContainer)(
+            _In_ xaml::IDependencyObject* pContainer,
+            _Out_ BOOLEAN* pCanRecycleContainer) override;
+
         // Prepares the specified element to display the specified item.
         IFACEMETHOD(PrepareContainerForItemOverride)(
             _In_ xaml::IDependencyObject* element,
@@ -136,6 +154,10 @@ namespace DirectUI
         // Called when the ItemsSource property changes.
         _Check_return_ HRESULT OnItemsSourceChanged(
             _In_ IInspectable* pNewValue) override;
+
+        // Called when the items collection changes.
+        IFACEMETHOD(OnItemsChanged)(
+            _In_ IInspectable* e) override;
 
         _Check_return_ HRESULT ChangeVisualState(
             // true to use transitions when updating the visual state, false
@@ -227,5 +249,11 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetSubPresenterBounds(_In_ xaml::IUIElement* pSubPresenterAsUIE, 
                                                      _Out_ XRECTF_RB *pSubPresenterBounds);
+
+        _Check_return_ HRESULT UpdateContainerMetadata(
+            _In_ xaml_controls::IMenuFlyoutItemBase* pItemBase,
+            _Out_ bool* pMetadataChanged);
+
+        _Check_return_ HRESULT UpdateSiblingVisualStates();
     };
 }

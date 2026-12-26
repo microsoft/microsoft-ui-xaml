@@ -401,12 +401,14 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls IMediaTransportControls;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControlsHelper IMediaTransportControlsHelper;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout IMenuFlyout;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFeature_ExperimentalApi IMenuFlyoutFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItem IMenuFlyoutItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemBase IMenuFlyoutItemBase;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutPresenter IMenuFlyoutPresenter;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutPresenter2 IMenuFlyoutPresenter2;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSeparator IMenuFlyoutSeparator;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItem IMenuFlyoutSubItem;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFeature_ExperimentalApi IMenuFlyoutSubItemFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IPage IPage;
     typedef ABI::Microsoft::UI::Xaml::Controls::IPageOverrides IPageOverrides;
     typedef ABI::Microsoft::UI::Xaml::Controls::IPanel IPanel;

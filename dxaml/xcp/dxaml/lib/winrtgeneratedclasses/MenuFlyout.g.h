@@ -12,19 +12,52 @@
 #pragma once
 
 #include "FlyoutBase.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __MenuFlyout_GUID "8eec1227-1eed-454b-baa3-6402349d57dd"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_ItemContainerStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override { return This()->get_ItemContainerStyle(ppValue); }
+        IFACEMETHOD(put_ItemContainerStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override { return This()->put_ItemContainerStyle(pValue); }
+        IFACEMETHOD(get_ItemContainerStyleSelector)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector** ppValue) override { return This()->get_ItemContainerStyleSelector(ppValue); }
+        IFACEMETHOD(put_ItemContainerStyleSelector)(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector* pValue) override { return This()->put_ItemContainerStyleSelector(pValue); }
+        IFACEMETHOD(get_ItemsSource)(_Outptr_result_maybenull_ IInspectable** ppValue) override { return This()->get_ItemsSource(ppValue); }
+        IFACEMETHOD(put_ItemsSource)(_In_opt_ IInspectable* pValue) override { return This()->put_ItemsSource(pValue); }
+        IFACEMETHOD(get_ItemTemplate)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue) override { return This()->get_ItemTemplate(ppValue); }
+        IFACEMETHOD(put_ItemTemplate)(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue) override { return This()->put_ItemTemplate(pValue); }
+        IFACEMETHOD(get_ItemTemplateSelector)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector** ppValue) override { return This()->get_ItemTemplateSelector(ppValue); }
+        IFACEMETHOD(put_ItemTemplateSelector)(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pValue) override { return This()->put_ItemTemplateSelector(pValue); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
     class MenuFlyout;
+    class DataTemplate;
+    class DataTemplateSelector;
     class Style;
+    class StyleSelector;
     class UIElement;
 
     class __declspec(novtable) MenuFlyoutGenerated:
         public DirectUI::FlyoutBase
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout
         , public ABI::Microsoft::UI::Xaml::Controls::IMenu
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFeature_ExperimentalApi, MenuFlyoutGenerated >
+#endif
     {
         friend class DirectUI::MenuFlyout;
 
@@ -33,6 +66,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(MenuFlyoutGenerated, DirectUI::FlyoutBase)
             INTERFACE_ENTRY(MenuFlyoutGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout)
             INTERFACE_ENTRY(MenuFlyoutGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenu)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(MenuFlyoutGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(MenuFlyoutGenerated, DirectUI::FlyoutBase)
 
     public:
@@ -52,8 +88,18 @@ namespace DirectUI
         }
 
         // Properties.
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ItemContainerStyle(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ItemContainerStyle(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ItemContainerStyleSelector(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ItemContainerStyleSelector(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IStyleSelector* pValue);
         IFACEMETHOD(get_Items)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>** ppValue) override;
         _Check_return_ HRESULT put_Items(_In_opt_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::MenuFlyoutItemBase*>* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ItemsSource(_Outptr_result_maybenull_ IInspectable** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ItemsSource(_In_opt_ IInspectable* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ItemTemplate(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IDataTemplate** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ItemTemplate(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ItemTemplateSelector(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector** ppValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ItemTemplateSelector(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::IDataTemplateSelector* pValue);
         IFACEMETHOD(get_MenuFlyoutPresenterStyle)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::IStyle** ppValue) override;
         IFACEMETHOD(put_MenuFlyoutPresenterStyle)(_In_opt_ ABI::Microsoft::UI::Xaml::IStyle* pValue) override;
         IFACEMETHOD(get_ParentMenu)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IMenu** ppValue) override;
@@ -89,10 +135,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(MenuFlyoutFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(MenuFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFactory)
             INTERFACE_ENTRY(MenuFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(MenuFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(MenuFlyoutFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -104,6 +156,11 @@ namespace DirectUI
         // Dependency properties.
         
         IFACEMETHOD(get_MenuFlyoutPresenterStyleProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_ItemsSourceProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_ItemTemplateProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_ItemTemplateSelectorProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_ItemContainerStyleProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_ItemContainerStyleSelectorProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Attached properties.
 

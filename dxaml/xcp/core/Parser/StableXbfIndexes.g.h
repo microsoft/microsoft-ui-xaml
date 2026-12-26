@@ -3500,6 +3500,16 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        MenuFlyout_ItemContainerStyle = 2492,
+        MenuFlyout_ItemContainerStyleSelector = 2493,
+        MenuFlyout_ItemsSource = 2494,
+        MenuFlyout_ItemTemplate = 2495,
+        MenuFlyout_ItemTemplateSelector = 2496,
+        MenuFlyoutSubItem_ItemContainerStyle = 2497,
+        MenuFlyoutSubItem_ItemContainerStyleSelector = 2498,
+        MenuFlyoutSubItem_ItemsSource = 2499,
+        MenuFlyoutSubItem_ItemTemplate = 2500,
+        MenuFlyoutSubItem_ItemTemplateSelector = 2501,
     };
 
     enum class StableEventIndex: UINT16
@@ -3849,6 +3859,6 @@ namespace Parser
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }
