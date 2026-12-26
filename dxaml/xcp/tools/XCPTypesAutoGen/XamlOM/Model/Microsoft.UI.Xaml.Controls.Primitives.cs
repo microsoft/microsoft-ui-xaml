@@ -893,7 +893,8 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [Implements(typeof(Microsoft.UI.Xaml.ComponentModel.ISupportInitialize))]
     [Guids(ClassGuid = "ea21182d-8ec7-468c-998f-2cd20f52f288")]
     [Platform(typeof(WinUIContract), 1)]
-    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, ConstructorOnly = true)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    [PartialFactory]
     public abstract class Selector
      : Microsoft.UI.Xaml.Controls.ItemsControl
     {

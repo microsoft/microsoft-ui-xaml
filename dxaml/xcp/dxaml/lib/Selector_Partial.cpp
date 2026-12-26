@@ -4067,7 +4067,7 @@ _Check_return_
     RRETURN(SetItemIsSelected(index, FALSE));
 }
 
-_Check_return_ HRESULT SelectorFactory::GetIsSelectionActiveImpl(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* returnValue)
+_Check_return_ HRESULT SelectorFactoryGenerated::GetIsSelectionActiveImpl(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* returnValue)
 {
     HRESULT hr = S_OK;
     Selector* pSelector;
@@ -4703,4 +4703,18 @@ _Check_return_ HRESULT Selector::IsSelectionPatternApplicable(
 void Selector::SetAllowCustomValues(bool allow)
 {
     m_customValuesAllowed = allow;
+}
+
+// The original WinUIContract 1 factory was an empty interface, but its IID
+// remains queryable by clients compiled against the shipped metadata.
+HRESULT SelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+{
+    if (InlineIsEqualGUID(iid, __uuidof(ISelectorLegacyFactory)))
+    {
+        *ppObject = static_cast<ISelectorLegacyFactory*>(this);
+        AddRefOuter();
+        return S_OK;
+    }
+
+    return SelectorFactoryGenerated::QueryInterfaceImpl(iid, ppObject);
 }

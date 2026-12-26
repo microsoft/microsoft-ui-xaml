@@ -330,7 +330,7 @@ namespace OM.Idl
                         // do, and derived classes do, even if empty
                         return (HasPublicInstanceMembers
                                 || _owner.ForcePrimaryInterfaceGeneration
-                                || (_owner.Version != ConstructorOnlyVersion && (IsComposable || IsActivatable))
+                                || (ComposableActivationVersion == 0 || _owner.Version == InitialVersion) && (IsComposable || IsActivatable)
                                 // WinRT classes have to implement something.  So if it doesn't have a constructor, or instance members
                                 // or static members, we'll have to create an empty instance interface.
                                 || !HasStaticMembers && _owner.Version <= 1
@@ -423,14 +423,17 @@ namespace OM.Idl
             }
         }
 
-        // A version that only introduces a constructor must not create an empty instance interface.
-        public int ConstructorOnlyVersion { get; set; }
+        // Version which first introduces a callable composable factory; zero retains the existing behavior.
+        public int ComposableActivationVersion { get; set; }
+
+        public bool PreserveDefaultActivation { get; set; }
 
         public bool IsComposable
         {
             get
             {
-                bool canBeComposable = (!_owner.IsVersionProjection || (_owner.Version == InitialVersion));
+                int firstComposableVersion = ComposableActivationVersion == 0 ? InitialVersion : ComposableActivationVersion;
+                bool canBeComposable = (!_owner.IsVersionProjection || (_owner.Version == firstComposableVersion));
                 return HasRuntimeClass && !IsSealed && (canBeComposable || HasCustomConstructors);
             }
         }

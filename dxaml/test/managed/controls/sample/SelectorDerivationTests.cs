@@ -1,6 +1,8 @@
 ﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System;
+using System.Runtime.InteropServices;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using Microsoft.UI.Xaml.Tests.Common;
@@ -26,6 +28,38 @@ namespace Microsoft.UI.Xaml.Tests.Controls
 
         [ClassCleanup]
         public void Cleanup() => base.CommonClassCleanup();
+
+        [DllImport("combase.dll", ExactSpelling = true)]
+        private static extern int RoGetActivationFactory(IntPtr activatableClassId, ref Guid iid, out IntPtr factory);
+
+        [DllImport("combase.dll", ExactSpelling = true)]
+        private static extern int WindowsCreateString([MarshalAs(UnmanagedType.LPWStr)] string sourceString, uint length, out IntPtr hstring);
+
+        [DllImport("combase.dll", ExactSpelling = true)]
+        private static extern int WindowsDeleteString(IntPtr hstring);
+
+        [TestMethod]
+        public void LegacyEmptyFactoryRemainsQueryable()
+        {
+            UIExecutor.Execute(() =>
+            {
+                const string className = "Microsoft.UI.Xaml.Controls.Primitives.Selector";
+                var iid = new Guid("21a42024-af07-58f9-8789-848d3324d901");
+                IntPtr name = IntPtr.Zero;
+                IntPtr factory = IntPtr.Zero;
+                try
+                {
+                    Marshal.ThrowExceptionForHR(WindowsCreateString(className, (uint)className.Length, out name));
+                    Marshal.ThrowExceptionForHR(RoGetActivationFactory(name, ref iid, out factory));
+                    Verify.AreNotEqual(IntPtr.Zero, factory);
+                }
+                finally
+                {
+                    if (factory != IntPtr.Zero) Marshal.Release(factory);
+                    if (name != IntPtr.Zero) WindowsDeleteString(name);
+                }
+            });
+        }
 
         [TestMethod]
         public void CanDerive()
