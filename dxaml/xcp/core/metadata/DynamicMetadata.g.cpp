@@ -6488,6 +6488,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &OnCoreCreateWindowInteractionState, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.WindowStyle
+    {
+        &OnCoreCreateWindowStyle, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Microsoft.UI.Xaml.Automation.WindowVisualState
     {
         &OnCoreCreateWindowVisualState, // Core constructor
@@ -9904,6 +9909,20 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Window.ShowActivated
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Window.ShowInTaskbar
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Window.SystemBackdrop
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -9918,6 +9937,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Window.Topmost
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Window.TransparentBackground
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -9926,6 +9952,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.Window.Width
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Window.WindowStyle
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

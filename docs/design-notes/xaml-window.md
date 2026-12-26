@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [How Window works](#how-window-works)
 - [What is AppWindow and how does it relate to Xaml Window?](#what-is-appwindow-and-how-does-it-relate-to-xaml-window)
+- [Top-level Window parity properties (Experimental)](#top-level-window-parity-properties-experimental)
 
 ## Overview
 
@@ -89,3 +90,20 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Top-level Window parity properties (Experimental)
+
+`Microsoft.UI.Xaml.Window` exposes four experimental desktop-only properties under `Feature_ExperimentalApi` (`WinUIContract`, version 12) for WPF `System.Windows.Window` parity (tool windows, borderless windows, always-on-top windows, and non-activating flyout-style windows). All four can be set from code or XAML `<Window ...>` markup via `CWindow::SetValue`, return `E_NOTIMPL` on UWP (`UWPWindowImpl`) or when `WindowImpl::AreNewWindowingApisEnabled()` is disabled, and return `E_INVALID_OPERATION` after `Close()` completes. When left at their defaults, no additional `AppWindow`, `OverlappedPresenter`, or Win32 style calls are made.
+
+| Property | Type | Default | Implementation & WPF parity notes |
+|---|---|---|---|
+| `ShowInTaskbar` | `Boolean` | `true` | Delegates to `AppWindow.IsShownInSwitchers`. Controls visibility in the Windows taskbar and Alt-Tab switcher. |
+| `Topmost` | `Boolean` | `false` | Delegates to `OverlappedPresenter.IsAlwaysOnTop` and re-applies on `AppWindow.Changed` when returning to an overlapped presenter. |
+| `ShowActivated` | `Boolean` | `true` | When `false` and the window is not yet visible, `Window.Activate()` shows the HWND with `SW_SHOWNOACTIVATE` and skips `SetActiveWindow`, avoiding foreground focus theft. Once visible, subsequent `Activate()` calls activate the window as usual. |
+| `WindowStyle` | `WindowStyle` | `SingleBorderWindow` | Supports `None`, `SingleBorderWindow`, `ThreeDBorderWindow`, and `ToolWindow`. Invalid enum values return `E_INVALIDARG`. |
+
+### `WindowStyle` details and differences from WPF
+
+* **`None`**: Configures `OverlappedPresenter.SetBorderAndTitleBar(false, false)` rather than mutating `GWL_STYLE` directly so `OverlappedPresenter` remains the owner of border/caption chrome. Leaving `None` restores `(true, true)` and resets `AppWindowTitleBar.ExtendsContentIntoTitleBar` back to `false` only if it was `false` before entering `None` and the app has not enabled `Window.ExtendsContentIntoTitleBar`.
+* **`SingleBorderWindow` / `ThreeDBorderWindow`**: Standard overlapped window chrome. Consistent with WPF on modern Windows DWM, `ThreeDBorderWindow` renders with standard overlapped chrome while preserving its exact enum value on round-trip.
+* **`ToolWindow`**: Applies `WS_EX_TOOLWINDOW` on `GWL_EXSTYLE` with `SWP_FRAMECHANGED` and sets `OverlappedPresenter.IsMinimizable = false` and `IsMaximizable = false`, saving and restoring the prior presenter and `WS_EX_TOOLWINDOW` state when switching back to another style. Because Windows hides `WS_EX_TOOLWINDOW` HWNDs from the taskbar/Alt-Tab switcher at the OS level, `ShowInTaskbar` is re-asserted on `AppWindow` when leaving `ToolWindow`.

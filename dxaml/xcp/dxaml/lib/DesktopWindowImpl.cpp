@@ -730,15 +730,24 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
         }
     }
 
+    const bool wasVisible = !!::IsWindowVisible(m_hwnd.get());
+    const bool suppressActivation =
+        AreNewWindowingApisEnabled() &&
+        !m_showActivated &&
+        !wasVisible;
+
     // Show the top-level win32 window
-    auto nCmdShow = SW_SHOW;
-    if (IsZoomed(m_hwnd.get()))
+    auto nCmdShow = suppressActivation ? SW_SHOWNOACTIVATE : SW_SHOW;
+    if (!suppressActivation)
     {
-        nCmdShow = SW_SHOWMAXIMIZED;
-    }
-    else if (IsIconic(m_hwnd.get()))
-    {
-        nCmdShow = SW_RESTORE;
+        if (IsZoomed(m_hwnd.get()))
+        {
+            nCmdShow = SW_SHOWMAXIMIZED;
+        }
+        else if (IsIconic(m_hwnd.get()))
+        {
+            nCmdShow = SW_RESTORE;
+        }
     }
 
     ::ShowWindow(m_hwnd.get(), nCmdShow);
@@ -749,9 +758,22 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
 
     ::UpdateWindow(m_hwnd.get());
 
-    // It is necessary to set the top-level win32 window as the active window after
-    // attaching DesktopWindowXamlSource.
-    ::SetActiveWindow(m_hwnd.get());
+    if (suppressActivation)
+    {
+        // SW_SHOWNOACTIVATE does not send WM_ACTIVATE, so complete initial visibility tracking
+        // without stealing focus or activating the window.
+        if (m_bInitialWindowActivation && !IsIconic(m_hwnd.get()))
+        {
+            m_bInitialWindowActivation = false;
+            IFC_RETURN(RaiseWindowVisibilityChangedEvent(TRUE));
+        }
+    }
+    else
+    {
+        // It is necessary to set the top-level win32 window as the active window after
+        // attaching DesktopWindowXamlSource.
+        ::SetActiveWindow(m_hwnd.get());
+    }
 
     if (applyInitialPlacement && !m_bIsClosed)
     {
@@ -1490,6 +1512,11 @@ _Check_return_ HRESULT DesktopWindowImpl::OnAppWindowChanged(_In_ ixp::IAppWindo
     // Min/Max size: re-apply the app's constraints now that we may be back on an OverlappedPresenter (they
     // may have been set while a different presenter was active). No-op if the app never set any.
     IFC_RETURN(ApplySizeConstraintsToPresenterIfOverlapped());
+
+    // Topmost and WindowStyle: re-apply presenter-owned settings when returning to an OverlappedPresenter.
+    // Both are no-ops when the app has not changed them from their defaults.
+    IFC_RETURN(ApplyTopmostToPresenterIfOverlapped());
+    IFC_RETURN(ApplyWindowStyleToPresenterIfOverlapped());
 
     return S_OK;
 }
@@ -2964,6 +2991,397 @@ _Check_return_ HRESULT DesktopWindowImpl::put_MaxHeightImpl(_In_ DOUBLE value)
     {
         IFC_RETURN(ApplySizeConstraintsToPresenterIfOverlapped(SizeConstraint::MaxHeight));
     }
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::TryGetOverlappedPresenterBase(_Outptr_result_maybenull_ ixp::IOverlappedPresenter** ppPresenter)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    *ppPresenter = nullptr;
+
+    ctl::ComPtr<ixp::IAppWindow> appWindow;
+    IFC_RETURN(get_AppWindowImpl(&appWindow));
+    if (!appWindow)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IAppWindowPresenter> presenter;
+    IFC_RETURN(appWindow->get_Presenter(&presenter));
+    if (!presenter)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IOverlappedPresenter> overlapped;
+    if (SUCCEEDED(presenter.As(&overlapped)))
+    {
+        *ppPresenter = overlapped.Detach();
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ApplyTopmostToPresenterIfOverlapped()
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (!m_topmost.has_value() || m_bIsClosed)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IOverlappedPresenter> presenter;
+    IFC_RETURN(TryGetOverlappedPresenterBase(&presenter));
+    if (presenter)
+    {
+        IFC_RETURN(presenter->put_IsAlwaysOnTop(*m_topmost));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ApplyWindowStyleToPresenterIfOverlapped()
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    if (m_bIsClosed)
+    {
+        return S_OK;
+    }
+
+    if (m_windowStyle != xaml::WindowStyle_None &&
+        m_windowStyle != xaml::WindowStyle_ToolWindow &&
+        !m_savedToolWindowPresenterState.has_value() &&
+        !m_needsBorderAndTitleBarRestore)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IOverlappedPresenter> presenter;
+    IFC_RETURN(TryGetOverlappedPresenterBase(&presenter));
+    if (!presenter)
+    {
+        return S_OK;
+    }
+
+    if (m_windowStyle == xaml::WindowStyle_None)
+    {
+        m_needsBorderAndTitleBarRestore = false;
+        IFC_RETURN(presenter->SetBorderAndTitleBar(false, false));
+    }
+    else
+    {
+        if (m_needsBorderAndTitleBarRestore)
+        {
+            m_needsBorderAndTitleBarRestore = false;
+            IFC_RETURN(presenter->SetBorderAndTitleBar(true, true));
+        }
+
+        if (m_windowStyle == xaml::WindowStyle_ToolWindow)
+        {
+            if (!m_savedToolWindowPresenterState.has_value())
+            {
+                boolean wasMin = true;
+                boolean wasMax = true;
+                IFC_RETURN(presenter->get_IsMinimizable(&wasMin));
+                IFC_RETURN(presenter->get_IsMaximizable(&wasMax));
+                m_savedToolWindowPresenterState = SavedToolWindowPresenterState{ !!wasMin, !!wasMax };
+            }
+            IFC_RETURN(presenter->put_IsMinimizable(false));
+            IFC_RETURN(presenter->put_IsMaximizable(false));
+        }
+        else if (m_savedToolWindowPresenterState.has_value())
+        {
+            const auto saved = *m_savedToolWindowPresenterState;
+            m_savedToolWindowPresenterState.reset();
+            IFC_RETURN(presenter->put_IsMinimizable(saved.isMinimizable));
+            IFC_RETURN(presenter->put_IsMaximizable(saved.isMaximizable));
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::ApplyWindowStyleTransition(
+    xaml::WindowStyle oldStyle,
+    xaml::WindowStyle newStyle)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    ctl::ComPtr<xaml::IWindow> spWindow;
+    IFC_RETURN(ResolveWindowWeakReference(&spWindow));
+
+    ctl::ComPtr<ixp::IAppWindow> appWindow;
+    IFC_RETURN(get_AppWindowImpl(&appWindow));
+
+    ctl::ComPtr<ixp::IOverlappedPresenter> presenter;
+    IFC_RETURN(TryGetOverlappedPresenterBase(&presenter));
+
+    if (oldStyle == xaml::WindowStyle_ToolWindow && newStyle != xaml::WindowStyle_ToolWindow)
+    {
+        if (m_appliedToolWindowExStyle && m_hwnd)
+        {
+            if (!m_hadToolWindowExStyle)
+            {
+                const LONG_PTR exStyle = ::GetWindowLongPtrW(m_hwnd.get(), GWL_EXSTYLE);
+                ::SetWindowLongPtrW(m_hwnd.get(), GWL_EXSTYLE, exStyle & ~WS_EX_TOOLWINDOW);
+                ::SetWindowPos(
+                    m_hwnd.get(),
+                    nullptr,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            m_appliedToolWindowExStyle = false;
+            m_hadToolWindowExStyle = false;
+        }
+
+        if (m_savedToolWindowPresenterState.has_value() && presenter)
+        {
+            const auto saved = *m_savedToolWindowPresenterState;
+            m_savedToolWindowPresenterState.reset();
+            IFC_RETURN(presenter->put_IsMinimizable(saved.isMinimizable));
+            IFC_RETURN(presenter->put_IsMaximizable(saved.isMaximizable));
+        }
+
+        if (m_showInTaskbar.has_value() && appWindow)
+        {
+            IFC_RETURN(appWindow->put_IsShownInSwitchers(*m_showInTaskbar));
+        }
+    }
+
+    if (oldStyle == xaml::WindowStyle_None && newStyle != xaml::WindowStyle_None)
+    {
+        if (presenter)
+        {
+            m_needsBorderAndTitleBarRestore = false;
+            IFC_RETURN(presenter->SetBorderAndTitleBar(true, true));
+        }
+        else
+        {
+            m_needsBorderAndTitleBarRestore = true;
+        }
+
+        // OverlappedPresenter::SetBorderAndTitleBar(false, false) sets AppWindowTitleBar.ExtendsContentIntoTitleBar
+        // to true and SetBorderAndTitleBar(true, true) does not reset it. Restore it only if we changed it and the
+        // app did not explicitly enable Window.ExtendsContentIntoTitleBar.
+        if (m_savedAppWindowExtendsContentIntoTitleBar.has_value())
+        {
+            const bool priorExtends = *m_savedAppWindowExtendsContentIntoTitleBar;
+            m_savedAppWindowExtendsContentIntoTitleBar.reset();
+
+            const bool appExtendedTitleBar = m_windowChrome && m_windowChrome->IsChromeActive();
+            if (!priorExtends && !appExtendedTitleBar && appWindow)
+            {
+                ctl::ComPtr<ixp::IAppWindowTitleBar> titleBar;
+                if (SUCCEEDED(appWindow->get_TitleBar(&titleBar)) && titleBar)
+                {
+                    IFC_RETURN(titleBar->put_ExtendsContentIntoTitleBar(false));
+                }
+            }
+        }
+    }
+
+    if (newStyle == xaml::WindowStyle_None)
+    {
+        if (!m_savedAppWindowExtendsContentIntoTitleBar.has_value() && appWindow)
+        {
+            ctl::ComPtr<ixp::IAppWindowTitleBar> titleBar;
+            if (SUCCEEDED(appWindow->get_TitleBar(&titleBar)) && titleBar)
+            {
+                boolean priorExtends = false;
+                if (SUCCEEDED(titleBar->get_ExtendsContentIntoTitleBar(&priorExtends)))
+                {
+                    m_savedAppWindowExtendsContentIntoTitleBar = !!priorExtends;
+                }
+            }
+        }
+
+        if (presenter)
+        {
+            IFC_RETURN(presenter->SetBorderAndTitleBar(false, false));
+        }
+    }
+    else if (newStyle == xaml::WindowStyle_ToolWindow)
+    {
+        if (presenter)
+        {
+            if (!m_savedToolWindowPresenterState.has_value())
+            {
+                boolean wasMin = true;
+                boolean wasMax = true;
+                IFC_RETURN(presenter->get_IsMinimizable(&wasMin));
+                IFC_RETURN(presenter->get_IsMaximizable(&wasMax));
+                m_savedToolWindowPresenterState = SavedToolWindowPresenterState{ !!wasMin, !!wasMax };
+            }
+            IFC_RETURN(presenter->put_IsMinimizable(false));
+            IFC_RETURN(presenter->put_IsMaximizable(false));
+        }
+
+        if (!m_appliedToolWindowExStyle && m_hwnd)
+        {
+            const LONG_PTR exStyle = ::GetWindowLongPtrW(m_hwnd.get(), GWL_EXSTYLE);
+            m_hadToolWindowExStyle = (exStyle & WS_EX_TOOLWINDOW) != 0;
+            if (!m_hadToolWindowExStyle)
+            {
+                ::SetWindowLongPtrW(m_hwnd.get(), GWL_EXSTYLE, exStyle | WS_EX_TOOLWINDOW);
+                ::SetWindowPos(
+                    m_hwnd.get(),
+                    nullptr,
+                    0,
+                    0,
+                    0,
+                    0,
+                    SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            m_appliedToolWindowExStyle = true;
+        }
+
+        if (m_showInTaskbar.has_value() && appWindow)
+        {
+            IFC_RETURN(appWindow->put_IsShownInSwitchers(*m_showInTaskbar));
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_ShowInTaskbarImpl(_Out_ BOOLEAN* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+    IFCPTR_RETURN(pValue);
+
+    if (m_showInTaskbar.has_value())
+    {
+        *pValue = *m_showInTaskbar ? TRUE : FALSE;
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IAppWindow> appWindow;
+    IFC_RETURN(get_AppWindowImpl(&appWindow));
+    if (appWindow)
+    {
+        boolean isShown = true;
+        IFC_RETURN(appWindow->get_IsShownInSwitchers(&isShown));
+        *pValue = isShown ? TRUE : FALSE;
+        return S_OK;
+    }
+
+    *pValue = TRUE;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_ShowInTaskbarImpl(_In_ BOOLEAN value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+
+    const bool showInTaskbar = !!value;
+    ctl::ComPtr<ixp::IAppWindow> appWindow;
+    IFC_RETURN(get_AppWindowImpl(&appWindow));
+    if (appWindow)
+    {
+        IFC_RETURN(appWindow->put_IsShownInSwitchers(showInTaskbar));
+    }
+
+    m_showInTaskbar = showInTaskbar;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_TopmostImpl(_Out_ BOOLEAN* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+    IFCPTR_RETURN(pValue);
+
+    if (m_topmost.has_value())
+    {
+        *pValue = *m_topmost ? TRUE : FALSE;
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IOverlappedPresenter> presenter;
+    IFC_RETURN(TryGetOverlappedPresenterBase(&presenter));
+    if (presenter)
+    {
+        boolean isAlwaysOnTop = false;
+        IFC_RETURN(presenter->get_IsAlwaysOnTop(&isAlwaysOnTop));
+        *pValue = isAlwaysOnTop ? TRUE : FALSE;
+        return S_OK;
+    }
+
+    *pValue = FALSE;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_TopmostImpl(_In_ BOOLEAN value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+
+    m_topmost = !!value;
+    IFC_RETURN(ApplyTopmostToPresenterIfOverlapped());
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_ShowActivatedImpl(_Out_ BOOLEAN* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+    IFCPTR_RETURN(pValue);
+
+    *pValue = m_showActivated ? TRUE : FALSE;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_ShowActivatedImpl(_In_ BOOLEAN value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+
+    m_showActivated = !!value;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_WindowStyleImpl(_Out_ xaml::WindowStyle* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+    IFCPTR_RETURN(pValue);
+
+    *pValue = m_windowStyle;
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_WindowStyleImpl(_In_ xaml::WindowStyle value)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    IFC_RETURN(CheckIsWindowClosed());
+
+    switch (value)
+    {
+    case xaml::WindowStyle_None:
+    case xaml::WindowStyle_SingleBorderWindow:
+    case xaml::WindowStyle_ThreeDBorderWindow:
+    case xaml::WindowStyle_ToolWindow:
+        break;
+    default:
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    if (value == m_windowStyle)
+    {
+        return S_OK;
+    }
+
+    const xaml::WindowStyle oldStyle = m_windowStyle;
+    m_windowStyle = value;
+    IFC_RETURN(ApplyWindowStyleTransition(oldStyle, value));
     return S_OK;
 }
 

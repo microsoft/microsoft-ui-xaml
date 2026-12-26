@@ -2114,6 +2114,10 @@ HRESULT OnCoreCreateWindowInteractionState(_Outptr_ CDependencyObject **ppObject
 {
     RRETURN(CWindowInteractionState::Create(ppObject, pCreate));
 }
+HRESULT OnCoreCreateWindowStyle(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CWindowStyle::Create(ppObject, pCreate));
+}
 HRESULT OnCoreCreateWindowVisualState(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CWindowVisualState::Create(ppObject, pCreate));

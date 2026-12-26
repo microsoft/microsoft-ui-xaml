@@ -30,6 +30,14 @@ namespace DirectUI
         _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value);
         _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value);
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value);
+        _Check_return_ HRESULT get_ShowInTaskbarImpl(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT put_ShowInTaskbarImpl(_In_ BOOLEAN value);
+        _Check_return_ HRESULT get_TopmostImpl(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT put_TopmostImpl(_In_ BOOLEAN value);
+        _Check_return_ HRESULT get_ShowActivatedImpl(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT put_ShowActivatedImpl(_In_ BOOLEAN value);
+        _Check_return_ HRESULT get_WindowStyleImpl(_Out_ xaml::WindowStyle* pValue);
+        _Check_return_ HRESULT put_WindowStyleImpl(_In_ xaml::WindowStyle value);
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;

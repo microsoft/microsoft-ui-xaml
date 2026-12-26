@@ -1004,6 +1004,7 @@ namespace Parser
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        WindowStyle = 989,
     };
 
     enum class StableXbfPropertyIndex: UINT16
@@ -3500,6 +3501,10 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        Window_ShowActivated = 2492,
+        Window_ShowInTaskbar = 2493,
+        Window_Topmost = 2494,
+        Window_WindowStyle = 2495,
     };
 
     enum class StableEventIndex: UINT16
@@ -3848,7 +3853,7 @@ namespace Parser
         GroupDescription_PropertyChanged = 341,
     };
 
-    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
+    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::WindowStyle) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Window_WindowStyle) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }

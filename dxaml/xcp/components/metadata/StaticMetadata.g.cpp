@@ -6126,6 +6126,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
     },
+    // Microsoft.UI.Xaml.WindowStyle
+    {
+        KnownTypeIndex::WindowStyle, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
+    },
     // Microsoft.UI.Xaml.Automation.WindowVisualState
     {
         KnownTypeIndex::WindowVisualState, // Index name
@@ -12161,6 +12167,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.WindowInteractionState"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Automation, // Declaring namespace index
     },
+    // Microsoft.UI.Xaml.WindowStyle
+    {
+        XSTRING_PTR_STORAGE(L"WindowStyle"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.WindowStyle"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
+    },
     // Microsoft.UI.Xaml.Automation.WindowVisualState
     {
         XSTRING_PTR_STORAGE(L"WindowVisualState"), // Name
@@ -14801,7 +14813,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        19, // Property slot count
+        23, // Property slot count
     },
     // Microsoft.UI.Xaml.WindowCreatedEventArgs
     {
@@ -21014,6 +21026,14 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.WindowStyle
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property
+        0, // First object property
+        0, // Property slot count
+    },
     // Microsoft.UI.Xaml.Automation.WindowVisualState
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -22066,6 +22086,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::System::VirtualKeyModifiers>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Visibility>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Automation::WindowInteractionState>),
+    __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::WindowStyle>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Automation::WindowVisualState>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Input::XYFocusKeyboardNavigationMode>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Input::XYFocusNavigationStrategy>),
@@ -22075,7 +22096,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[948] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22270,6 +22291,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::TriggerBase },
     { KnownTypeIndex::UserControl },
     { KnownTypeIndex::VisualState },
+    { KnownTypeIndex::WindowStyle },
     { KnownTypeIndex::AppBarButton },
     { KnownTypeIndex::BitmapSource },
     { KnownTypeIndex::CalendarView },
@@ -26893,6 +26915,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Window, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Window.ShowActivated
+    {
+        KnownPropertyIndex::Window_ShowActivated, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Window, // Declaring type
+        KnownTypeIndex::Window, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Window.ShowInTaskbar
+    {
+        KnownPropertyIndex::Window_ShowInTaskbar, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Window, // Declaring type
+        KnownTypeIndex::Window, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Window.SystemBackdrop
     {
         KnownPropertyIndex::Window_SystemBackdrop, // Index name
@@ -26909,6 +26947,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Window, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Window.Topmost
+    {
+        KnownPropertyIndex::Window_Topmost, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Window, // Declaring type
+        KnownTypeIndex::Window, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Window.TransparentBackground
     {
         KnownPropertyIndex::Window_TransparentBackground, // Index name
@@ -26921,6 +26967,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     {
         KnownPropertyIndex::Window_Width, // Index name
         KnownTypeIndex::Double, // Property type
+        KnownTypeIndex::Window, // Declaring type
+        KnownTypeIndex::Window, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Window.WindowStyle
+    {
+        KnownPropertyIndex::Window_WindowStyle, // Index name
+        KnownTypeIndex::WindowStyle, // Property type
         KnownTypeIndex::Window, // Declaring type
         KnownTypeIndex::Window, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
@@ -39292,11 +39346,15 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Window_MinHeight, // Window_MaxWidth
     KnownPropertyIndex::Window_MinWidth, // Window_MinHeight
     KnownPropertyIndex::Window_PlacementId, // Window_MinWidth
-    KnownPropertyIndex::Window_SystemBackdrop, // Window_PlacementId
+    KnownPropertyIndex::Window_ShowActivated, // Window_PlacementId
+    KnownPropertyIndex::Window_ShowInTaskbar, // Window_ShowActivated
+    KnownPropertyIndex::Window_SystemBackdrop, // Window_ShowInTaskbar
     KnownPropertyIndex::Window_Title, // Window_SystemBackdrop
-    KnownPropertyIndex::Window_TransparentBackground, // Window_Title
+    KnownPropertyIndex::Window_Topmost, // Window_Title
+    KnownPropertyIndex::Window_TransparentBackground, // Window_Topmost
     KnownPropertyIndex::Window_Width, // Window_TransparentBackground
-    KnownPropertyIndex::DependencyObject_Column, // Window_Width
+    KnownPropertyIndex::Window_WindowStyle, // Window_Width
+    KnownPropertyIndex::DependencyObject_Column, // Window_WindowStyle
     KnownPropertyIndex::XamlUICommand_Command, // XamlUICommand_AccessKey
     KnownPropertyIndex::XamlUICommand_Description, // XamlUICommand_Command
     KnownPropertyIndex::XamlUICommand_IconSource, // XamlUICommand_Description
@@ -41270,10 +41328,14 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     12, // Window_MinHeight
     13, // Window_MinWidth
     14, // Window_PlacementId
-    15, // Window_SystemBackdrop
-    16, // Window_Title
-    17, // Window_TransparentBackground
-    18, // Window_Width
+    15, // Window_ShowActivated
+    16, // Window_ShowInTaskbar
+    17, // Window_SystemBackdrop
+    18, // Window_Title
+    19, // Window_Topmost
+    20, // Window_TransparentBackground
+    21, // Window_Width
+    22, // Window_WindowStyle
     8, // XamlUICommand_AccessKey
     9, // XamlUICommand_Command
     10, // XamlUICommand_Description
@@ -43247,10 +43309,14 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"MinHeight"),
     XSTRING_PTR_STORAGE(L"MinWidth"),
     XSTRING_PTR_STORAGE(L"PlacementId"),
+    XSTRING_PTR_STORAGE(L"ShowActivated"),
+    XSTRING_PTR_STORAGE(L"ShowInTaskbar"),
     XSTRING_PTR_STORAGE(L"SystemBackdrop"),
     XSTRING_PTR_STORAGE(L"Title"),
+    XSTRING_PTR_STORAGE(L"Topmost"),
     XSTRING_PTR_STORAGE(L"TransparentBackground"),
     XSTRING_PTR_STORAGE(L"Width"),
+    XSTRING_PTR_STORAGE(L"WindowStyle"),
     XSTRING_PTR_STORAGE(L"AccessKey"),
     XSTRING_PTR_STORAGE(L"Command"),
     XSTRING_PTR_STORAGE(L"Description"),
@@ -44768,110 +44834,110 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 160;
             return 120;
         case 11:
-            *pnEndIndex = 193;
+            *pnEndIndex = 194;
             return 160;
         case 12:
-            *pnEndIndex = 231;
-            return 193;
+            *pnEndIndex = 232;
+            return 194;
         case 13:
-            *pnEndIndex = 261;
-            return 231;
+            *pnEndIndex = 262;
+            return 232;
         case 14:
-            *pnEndIndex = 299;
-            return 261;
+            *pnEndIndex = 300;
+            return 262;
         case 15:
-            *pnEndIndex = 346;
-            return 299;
+            *pnEndIndex = 347;
+            return 300;
         case 16:
-            *pnEndIndex = 385;
-            return 346;
+            *pnEndIndex = 386;
+            return 347;
         case 17:
-            *pnEndIndex = 419;
-            return 385;
+            *pnEndIndex = 420;
+            return 386;
         case 18:
-            *pnEndIndex = 459;
-            return 419;
+            *pnEndIndex = 460;
+            return 420;
         case 19:
-            *pnEndIndex = 512;
-            return 459;
+            *pnEndIndex = 513;
+            return 460;
         case 20:
-            *pnEndIndex = 560;
-            return 512;
+            *pnEndIndex = 561;
+            return 513;
         case 21:
-            *pnEndIndex = 594;
-            return 560;
+            *pnEndIndex = 595;
+            return 561;
         case 22:
-            *pnEndIndex = 645;
-            return 594;
+            *pnEndIndex = 646;
+            return 595;
         case 23:
-            *pnEndIndex = 685;
-            return 645;
+            *pnEndIndex = 686;
+            return 646;
         case 24:
-            *pnEndIndex = 719;
-            return 685;
+            *pnEndIndex = 720;
+            return 686;
         case 25:
-            *pnEndIndex = 754;
-            return 719;
+            *pnEndIndex = 755;
+            return 720;
         case 26:
-            *pnEndIndex = 782;
-            return 754;
+            *pnEndIndex = 783;
+            return 755;
         case 27:
-            *pnEndIndex = 797;
-            return 782;
+            *pnEndIndex = 798;
+            return 783;
         case 28:
-            *pnEndIndex = 818;
-            return 797;
+            *pnEndIndex = 819;
+            return 798;
         case 29:
-            *pnEndIndex = 838;
-            return 818;
+            *pnEndIndex = 839;
+            return 819;
         case 30:
-            *pnEndIndex = 860;
-            return 838;
+            *pnEndIndex = 861;
+            return 839;
         case 31:
-            *pnEndIndex = 872;
-            return 860;
+            *pnEndIndex = 873;
+            return 861;
         case 32:
-            *pnEndIndex = 889;
-            return 872;
+            *pnEndIndex = 890;
+            return 873;
         case 33:
-            *pnEndIndex = 903;
-            return 889;
+            *pnEndIndex = 904;
+            return 890;
         case 34:
-            *pnEndIndex = 916;
-            return 903;
+            *pnEndIndex = 917;
+            return 904;
         case 35:
-            *pnEndIndex = 922;
-            return 916;
+            *pnEndIndex = 923;
+            return 917;
         case 36:
-            *pnEndIndex = 928;
-            return 922;
+            *pnEndIndex = 929;
+            return 923;
         case 37:
-            *pnEndIndex = 933;
-            return 928;
+            *pnEndIndex = 934;
+            return 929;
         case 38:
-            *pnEndIndex = 936;
-            return 933;
+            *pnEndIndex = 937;
+            return 934;
         case 39:
-            *pnEndIndex = 941;
-            return 936;
-        case 40:
             *pnEndIndex = 942;
-            return 941;
-        case 41:
+            return 937;
+        case 40:
             *pnEndIndex = 943;
             return 942;
-        case 42:
+        case 41:
             *pnEndIndex = 944;
             return 943;
-        case 43:
+        case 42:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 43:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 49:
             *pnEndIndex = 947;
             return 946;
+        case 50:
+            *pnEndIndex = 948;
+            return 947;
         default:
             *pnEndIndex = 0;
             return 0;
@@ -45598,6 +45664,10 @@ _Check_return_ HRESULT GetEnumValueTable(_In_ KnownTypeIndex nTypeIndex, _Out_ U
         case KnownTypeIndex::WindowInteractionState:
             *pnCount = ARRAY_SIZE(satWindowInteractionState);
             *ppTable = satWindowInteractionState;
+            return S_OK;
+        case KnownTypeIndex::WindowStyle:
+            *pnCount = ARRAY_SIZE(satWindowStyle);
+            *ppTable = satWindowStyle;
             return S_OK;
         case KnownTypeIndex::WindowVisualState:
             *pnCount = ARRAY_SIZE(satWindowVisualState);

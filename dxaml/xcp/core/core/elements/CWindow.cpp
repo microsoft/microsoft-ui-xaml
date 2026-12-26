@@ -144,6 +144,55 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
             }
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
+
+    case KnownPropertyIndex::Window_ShowInTaskbar:
+    case KnownPropertyIndex::Window_Topmost:
+    case KnownPropertyIndex::Window_ShowActivated:
+        {
+            ctl::ComPtr<DirectUI::Window> window;
+            IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::Window>(this, &window));
+            IFCPTR_RETURN(window);
+
+            CValue convertedValue;
+            IFC_RETURN(convertedValue.CopyConverted(args.m_value));
+            bool boolValue = false;
+            IFC_RETURN(convertedValue.GetBool(boolValue));
+
+            const BOOLEAN abiValue = boolValue ? TRUE : FALSE;
+            switch (args.m_pDP->GetIndex())
+            {
+            case KnownPropertyIndex::Window_ShowInTaskbar:
+                IFC_RETURN(window->put_ShowInTaskbar(abiValue));
+                break;
+            case KnownPropertyIndex::Window_Topmost:
+                IFC_RETURN(window->put_Topmost(abiValue));
+                break;
+            case KnownPropertyIndex::Window_ShowActivated:
+                IFC_RETURN(window->put_ShowActivated(abiValue));
+                break;
+            }
+        }
+        return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
+
+    case KnownPropertyIndex::Window_WindowStyle:
+        {
+            ctl::ComPtr<DirectUI::Window> window;
+            IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->GetPeer<DirectUI::Window>(this, &window));
+            IFCPTR_RETURN(window);
+
+            CValue convertedValue;
+            IFC_RETURN(convertedValue.CopyConverted(args.m_value));
+            uint32_t enumValue = 0;
+            KnownTypeIndex enumTypeIndex = KnownTypeIndex::UnknownType;
+            IFC_RETURN(convertedValue.GetEnum(enumValue, enumTypeIndex));
+            if (enumTypeIndex != KnownTypeIndex::UnknownType && enumTypeIndex != KnownTypeIndex::WindowStyle)
+            {
+                IFC_RETURN(E_INVALIDARG);
+            }
+
+            IFC_RETURN(window->put_WindowStyle(static_cast<xaml::WindowStyle>(enumValue)));
+        }
+        return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
     }
 
     return CDependencyObject::SetValue(args);

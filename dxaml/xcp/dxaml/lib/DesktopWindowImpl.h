@@ -38,6 +38,14 @@ namespace DirectUI
         _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value) override;
         _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value) override;
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT get_ShowInTaskbarImpl(_Out_ BOOLEAN* pValue) override;
+        _Check_return_ HRESULT put_ShowInTaskbarImpl(_In_ BOOLEAN value) override;
+        _Check_return_ HRESULT get_TopmostImpl(_Out_ BOOLEAN* pValue) override;
+        _Check_return_ HRESULT put_TopmostImpl(_In_ BOOLEAN value) override;
+        _Check_return_ HRESULT get_ShowActivatedImpl(_Out_ BOOLEAN* pValue) override;
+        _Check_return_ HRESULT put_ShowActivatedImpl(_In_ BOOLEAN value) override;
+        _Check_return_ HRESULT get_WindowStyleImpl(_Out_ xaml::WindowStyle* pValue) override;
+        _Check_return_ HRESULT put_WindowStyleImpl(_In_ xaml::WindowStyle value) override;
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
@@ -216,6 +224,10 @@ namespace DirectUI
         static _Check_return_ HRESULT ValidateMinConstraint(double value);
         static _Check_return_ HRESULT ValidateMaxConstraint(double value);
         _Check_return_ HRESULT TryGetOverlappedPresenter(_Outptr_result_maybenull_ ixp::IOverlappedPresenter3** ppPresenter);
+        _Check_return_ HRESULT TryGetOverlappedPresenterBase(_Outptr_result_maybenull_ ixp::IOverlappedPresenter** ppPresenter);
+        _Check_return_ HRESULT ApplyTopmostToPresenterIfOverlapped();
+        _Check_return_ HRESULT ApplyWindowStyleToPresenterIfOverlapped();
+        _Check_return_ HRESULT ApplyWindowStyleTransition(xaml::WindowStyle oldStyle, xaml::WindowStyle newStyle);
         _Check_return_ HRESULT ApplySizeConstraintsToPresenterIfOverlapped(SizeConstraint constraint = SizeConstraint::All);
         _Check_return_ HRESULT ClearOwnedConstraintsOnPresenterIfOverlapped();
 
@@ -318,6 +330,24 @@ namespace DirectUI
         std::optional<double> m_minHeight;
         std::optional<double> m_maxWidth;
         std::optional<double> m_maxHeight;
+
+        // Top-level window properties (WPF Window parity). Optionals stay unset until the app writes
+        // them so default windows incur zero extra AppWindow/OverlappedPresenter/Win32 style calls.
+        std::optional<bool> m_showInTaskbar;
+        std::optional<bool> m_topmost;
+        bool m_showActivated = true;
+        xaml::WindowStyle m_windowStyle = xaml::WindowStyle_SingleBorderWindow;
+
+        struct SavedToolWindowPresenterState
+        {
+            bool isMinimizable = true;
+            bool isMaximizable = true;
+        };
+        std::optional<SavedToolWindowPresenterState> m_savedToolWindowPresenterState;
+        std::optional<bool> m_savedAppWindowExtendsContentIntoTitleBar;
+        bool m_needsBorderAndTitleBarRestore = false;
+        bool m_hadToolWindowExStyle = false;
+        bool m_appliedToolWindowExStyle = false;
 
         // The app can set a constraint while a non-overlapped presenter (FullScreen, CompactOverlay) is
         // active. With no OverlappedPresenter to push to, we keep the values stored and re-apply them from
