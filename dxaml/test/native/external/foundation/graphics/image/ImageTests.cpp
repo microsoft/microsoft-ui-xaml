@@ -1832,6 +1832,122 @@ void ImageTests::DecodeToRenderSizeUnderCollapsedSubtree()
     VERIFY_IS_TRUE(visuals2->Size == 1);
 }
 
+// Fills a rectangle with an ImageBrush whose RelativeTransform zooms and then rotates about the centre, and waits for the
+// image to be decoded at the expected size.
+void ImageTests::VerifyImageBrushDecodeSize(
+    Platform::String^ fileName,
+    wf::Size elementSize,
+    double elementScale,
+    double brushScale,
+    double brushAngle,
+    int expectedWidth,
+    int expectedHeight)
+{
+    LOG_OUTPUT(L"> Expecting %s to be decoded at %dx%d.", fileName->Data(), expectedWidth, expectedHeight);
+
+    ETWWaiterProxy decodeWaiter(
+        WINDOWS_UI_XAML_ETW_PROVIDER,
+        DecodeToRenderSizeBegin_value,
+        L"@DecodeWidth=" + expectedWidth + L" AND " +
+        L"@DecodeHeight=" + expectedHeight);
+
+    RunOnUIThread([&]()
+    {
+        auto zoom = ref new ScaleTransform();
+        zoom->ScaleX = brushScale;
+        zoom->ScaleY = brushScale;
+        zoom->CenterX = 0.5;
+        zoom->CenterY = 0.5;
+
+        auto rotation = ref new RotateTransform();
+        rotation->Angle = brushAngle;
+        rotation->CenterX = 0.5;
+        rotation->CenterY = 0.5;
+
+        auto brushTransform = ref new TransformGroup();
+        brushTransform->Children->Append(zoom);
+        brushTransform->Children->Append(rotation);
+
+        auto bitmapImage = ref new BitmapImage();
+        bitmapImage->CreateOptions = BitmapCreateOptions::IgnoreImageCache;
+        bitmapImage->UriSource = ref new Uri(GetResourcesPath() + fileName);
+
+        auto brush = ref new ImageBrush();
+        brush->ImageSource = bitmapImage;
+        brush->Stretch = Stretch::Fill;
+        brush->RelativeTransform = brushTransform;
+
+        auto elementTransform = ref new ScaleTransform();
+        elementTransform->ScaleX = elementScale;
+        elementTransform->ScaleY = elementScale;
+
+        auto rectangle = ref new xaml_shapes::Rectangle();
+        rectangle->Width = elementSize.Width;
+        rectangle->Height = elementSize.Height;
+        rectangle->Fill = brush;
+        rectangle->RenderTransform = elementTransform;
+
+        auto canvas = ref new Canvas();
+        canvas->Children->Append(rectangle);
+        TestServices::WindowHelper->WindowContent = canvas;
+    });
+
+    decodeWaiter.WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+}
+
+void ImageTests::ImageBrushDecodeSizeWithRotatedRelativeTransform()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
+
+    // The relative rotation maps the image's width to the element's height, so the 4x zoom draws it 4 * 200 wide and 4 * 50 high.
+    VerifyImageBrushDecodeSize(L"rainier_2048x1536.png", wf::Size(50, 200), 1.0, 4.0, 90.0, 800, 200);
+
+    // Without a rotation the zoom stays on its own axis.
+    VerifyImageBrushDecodeSize(L"rainier_2048x1536.png", wf::Size(50, 200), 1.0, 4.0, 0.0, 200, 800);
+}
+
+void ImageTests::ImageBrushDecodeSizeWithElementScaleBelowOne()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
+
+    // Drawn at 40 * 4 * 0.5 = 80 pixels, the image's natural size.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(40, 40), 0.5, 4.0, 0.0, 80, 80);
+
+    // Drawn at 120 * 0.5 = 60 pixels, below the natural size.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(120, 120), 0.5, 1.0, 0.0, 60, 60);
+
+    // Drawn at 200 * 0.5 = 100 pixels. The decode stops at the natural size.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(200, 200), 0.5, 1.0, 0.0, 80, 80);
+}
+
+void ImageTests::ImageBrushDecodeSizeOfCulledElementsWithSharedBrush()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
+    ETWWaiterProxy decodeWaiter(WINDOWS_UI_XAML_ETW_PROVIDER, DecodeToRenderSizeBegin_value, L"@DecodeWidth=80 AND @DecodeHeight=80");
+    RunOnUIThread([&]()
+    {
+        auto brush = ref new ImageBrush();
+        brush->ImageSource = ref new BitmapImage(ref new Uri(GetResourcesPath() + L"80x80Checker.png"));
+        auto canvas = ref new Canvas();
+        canvas->Clip = ref new RectangleGeometry();
+        // The wide rectangle needs the 80x80 natural size. The 40x40 ones must not replace its request.
+        for (const auto& size : { wf::Size(40, 40), wf::Size(160, 20), wf::Size(40, 40) })
+        {
+            auto rectangle = ref new xaml_shapes::Rectangle();
+            rectangle->Width = size.Width;
+            rectangle->Height = size.Height;
+            rectangle->Fill = brush;
+            canvas->Children->Append(rectangle);
+        }
+        TestServices::WindowHelper->WindowContent = canvas;
+    });
+    decodeWaiter.WaitForDefault();
+}
+
 void ImageTests::DontReloadImageFromStream()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
