@@ -16,6 +16,13 @@
 
 #define __RichTextBlockOverflow_GUID "28b1261a-787e-402c-8c99-70e0e5afa1f8"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RichTextBlockOverflow;
@@ -95,12 +102,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) RichTextBlockOverflowFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowFactory2
     {
         BEGIN_INTERFACE_MAP(RichTextBlockOverflowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(RichTextBlockOverflowFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowFactory)
             INTERFACE_ENTRY(RichTextBlockOverflowFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowStatics)
+            INTERFACE_ENTRY(RichTextBlockOverflowFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowFactory2)
         END_INTERFACE_MAP(RichTextBlockOverflowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
