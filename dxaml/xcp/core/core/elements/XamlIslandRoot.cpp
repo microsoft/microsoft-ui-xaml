@@ -722,8 +722,90 @@ _Check_return_ HRESULT CXamlIslandRoot::OnIslandGotFocus()
             }
         }
 
+        // UIA creates the island's provider lazily, on its first request. Until then, the focus event for the
+        // element that receives initial focus below has no UIA window to be raised on and is dropped, so screen
+        // readers never announce it. Create the provider now when a UIA client is listening.
+        if (CUIAWindow::AnyUIAClientsAreListening() && !GetUIAWindowNoRef(true /* onlyGet */))
+        {
+            GetUIAWindowNoRef();
+
+            // Creating the provider can pump messages. If the island was closed or given a new content root
+            // meanwhile, or focus moved somewhere this island doesn't keep focus for, this gain is stale.
+            if (m_contentRoot != contentRoot)
+            {
+                return S_OK;
+            }
+
+            if (!HasFocus())
+            {
+                bool focusKept = false;
+                if (HWND focusedHwnd = ::GetFocus())
+                {
+                    IFC_RETURN(IsFocusKeptForHwnd(contentRoot.get(), focusedHwnd, &focusKept));
+                }
+
+                if (!focusKept)
+                {
+                    return S_OK;
+                }
+            }
+        }
+
         IFC_RETURN(jupiterWindow->OnIslandGotFocus(contentRoot));
     }
+    return S_OK;
+}
+
+// Whether XAML keeps focus even though the island's bridge doesn't have it, because focusedHwnd belongs to a
+// hosted component or a windowed popup of this island.
+_Check_return_ HRESULT CXamlIslandRoot::IsFocusKeptForHwnd(
+    _In_ CContentRoot* contentRoot,
+    _In_ HWND focusedHwnd,
+    _Out_ bool* focusKept)
+{
+    *focusKept = false;
+
+    // In the case where we're losing focus to a hosted component, we don't want Xaml to think it lost focus
+    CDependencyObject* focusedObject = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
+    // For now, the only use of this is not wanting to lose focus to CoreWebView2
+    // WebView2 derives from Panel, scope to QI only on Panel elements
+    if (focusedObject && focusedObject->GetTypeIndex() == KnownTypeIndex::Panel)
+    {
+        ctl::ComPtr<DirectUI::DependencyObject> peer;
+        IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->TryGetPeer(focusedObject, &peer));
+        if (peer)
+        {
+            ctl::ComPtr<IHwndComponentHost> host;
+            HRESULT qiResult = ctl::iinspectable_cast(peer.Get())->QueryInterface(__uuidof(IHwndComponentHost), reinterpret_cast<void**>(host.ReleaseAndGetAddressOf()));
+            if (SUCCEEDED(qiResult) && host != nullptr)
+            {
+                // Check if focus actually went to the correct hosted hwnd
+                HWND hwndChild = host->GetComponentHwnd();
+                if (focusedHwnd == hwndChild)
+                {
+                    *focusKept = true;
+                    return S_OK;
+                }
+            }
+        }
+    }
+
+    // Like with WebView, we don't want Xaml to think it lost focus if focus shifted to a windowed popup.
+    // If there are open popups, check that we didn't focus one of them either.
+    CPopupRoot* popupRoot = GetPopupRootNoRef();
+    if (popupRoot && popupRoot->HasOpenOrUnloadingPopups())
+    {
+        std::vector<CPopup*> openPopups = popupRoot->GetOpenPopupList(true /* includeUnloadingPopups */);
+        for (CPopup* popup : openPopups)
+        {
+            if (popup->IsWindowed() && popup->WindowedPopupHasFocus())
+            {
+                *focusKept = true;
+                return S_OK;
+            }
+        }
+    }
+
     return S_OK;
 }
 
@@ -739,42 +821,11 @@ _Check_return_ HRESULT CXamlIslandRoot::OnIslandLostFocus()
         HWND focusedHwnd = ::GetFocus();
         if (focusedHwnd)
         {
-            // In the case where we're losing focus to a hosted component, we don't want Xaml to think it lost focus
-            CDependencyObject* focusedObject = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
-            // For now, the only use of this is not wanting to lose focus to CoreWebView2
-            // WebView2 derives from Panel, scope to QI only on Panel elements
-            if (focusedObject && focusedObject->GetTypeIndex() == KnownTypeIndex::Panel)
+            bool focusKept = false;
+            IFC_RETURN(IsFocusKeptForHwnd(contentRoot.get(), focusedHwnd, &focusKept));
+            if (focusKept)
             {
-                ctl::ComPtr<DirectUI::DependencyObject> peer;
-                IFC_RETURN(DirectUI::DXamlCore::GetCurrent()->TryGetPeer(focusedObject, &peer));
-                if (peer)
-                {
-                    ctl::ComPtr<IHwndComponentHost> host;
-                    HRESULT qiResult = ctl::iinspectable_cast(peer.Get())->QueryInterface(__uuidof(IHwndComponentHost), reinterpret_cast<void**>(host.ReleaseAndGetAddressOf()));
-                    if (SUCCEEDED(qiResult) && host != nullptr)
-                    {
-                        // Check if focus actually went to the correct hosted hwnd
-                        HWND hwndChild = host->GetComponentHwnd();
-                        if (focusedHwnd == hwndChild)
-                        {
-                            return S_OK;
-                        }
-                    }
-                }
-            }
-
-            // Like with WebView, we don't want Xaml to think it lost focus if focus shifted to a windowed popup.
-            // If there are open popups, check that we didn't focus one of them either.
-            if (popupRoot && popupRoot->HasOpenOrUnloadingPopups())
-            {
-                std::vector<CPopup*> openPopups = popupRoot->GetOpenPopupList(true /* includeUnloadingPopups */);
-                for (CPopup* popup : openPopups)
-                {
-                    if (popup->IsWindowed() && popup->WindowedPopupHasFocus())
-                    {
-                        return S_OK;
-                    }
-                }
+                return S_OK;
             }
 
             // There are cases in MUXControlsTestApp where Xaml seemingly loses focus to itself.
@@ -923,7 +974,8 @@ _Check_return_ HRESULT CXamlIslandRoot::OnContentAutomationProviderRequested(
 {
     if (!IsDisposed())
     {
-        // The island can be disposed while its UIA window is being initialized, in which case there's no provider.
+        // There's no provider if the island is disposed while its UIA window is being initialized, or if this request
+        // arrives while the UIA window is being created. In the latter case UIA requests the provider again.
         if (CUIAWindow* uiaWindow = GetUIAWindowNoRef())
         {
             IFC_RETURN(e->put_AutomationProvider(uiaWindow));
@@ -943,21 +995,25 @@ HRESULT CXamlIslandRoot::UIAClientsAreListening(_In_ UIAXcp::APAutomationEvents 
 }
 
 // Returns null once the island is disposed, including when it's disposed while the UIA window is initializing.
+// Also returns null for a request made while the UIA window is being created.
 CUIAWindow* CXamlIslandRoot::GetUIAWindowNoRef(bool onlyGet)
 {
-    if (!m_uiaWindow && !onlyGet && !IsDisposed())
+    // Initializing the UIA window can pump messages. A window created by a reentrant request while UIA is still
+    // initializing gets invalid event ids and never raises events, so don't create a second one.
+    if (!m_uiaWindow && !onlyGet && !IsDisposed() && !m_creatingUIAWindow)
     {
         xref_ptr<CUIAHostWindow> uiaWindow;
+        m_creatingUIAWindow = true;
         IFCFAILFAST(CUIAHostWindow::Create(
             UIAHostEnvironmentInfo(this),
             GetContext()->GetHostSite(),
             nullptr,    // We don't need to pass in the public root visual here because CUIAHostWindow will query the island for it.
             uiaWindow.ReleaseAndGetAddressOf()));
+        m_creatingUIAWindow = false;
 
-        // Initializing the UIA window can pump messages. If the island was disposed meanwhile, DisconnectUIA has
-        // already run, so don't attach a provider that would never be disconnected. If a reentrant request already
-        // created a UIA window, keep that one.
-        if (IsDisposed() || m_uiaWindow)
+        // If the island was disposed meanwhile, DisconnectUIA has already run, so don't attach a provider that would
+        // never be disconnected.
+        if (IsDisposed())
         {
             uiaWindow->Deinit();
         }

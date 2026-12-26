@@ -379,6 +379,7 @@ public:
     HRESULT ReleaseInterfaceOffThread(_In_ IObject *pObject);
 
     _Check_return_ HRESULT UIAClientsAreListening(_In_ UIAXcp::APAutomationEvents eAutomationEvent) const;
+    static bool AnyUIAClientsAreListening();
     _Check_return_ HRESULT UIARaiseAutomationEvent(_In_ CAutomationPeer *pAP,
         _In_ UIAXcp::APAutomationEvents eAutomationEvent);
     _Check_return_ HRESULT UIARaiseAutomationPropertyChangedEvent(_In_ CAutomationPeer *pAP,

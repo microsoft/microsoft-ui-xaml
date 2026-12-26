@@ -234,6 +234,11 @@ protected:
 
     _Check_return_ HRESULT OnIslandLostFocus();
 
+    _Check_return_ HRESULT IsFocusKeptForHwnd(
+        _In_ CContentRoot* contentRoot,
+        _In_ HWND focusedHwnd,
+        _Out_ bool* focusKept);
+
     _Check_return_ HRESULT OnIslandCharacterReceived(
         _In_ ixp::ICharacterReceivedEventArgs* e);
 
@@ -305,6 +310,7 @@ private:
 
     // Accessibility
     xref_ptr<CUIAHostWindow> m_uiaWindow;
+    bool m_creatingUIAWindow = false;
 
     bool m_screenOffsetOverrideIsValid = false;
     wf::Point m_screenOffsetOverride = {};
