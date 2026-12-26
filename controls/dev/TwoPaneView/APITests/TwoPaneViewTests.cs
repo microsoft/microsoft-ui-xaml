@@ -14,6 +14,7 @@ using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 
@@ -28,6 +29,165 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     {
         private const double c_defaultMinWideModeWidth = 641.0;
         private const double c_defaultMinTallModeHeight = 641.0;
+
+        [TestMethod]
+        [Description("Verifies that a new template shows the panes in the places that the size of the TwoPaneView needs.")]
+        public void VerifyNewTemplateShowsPanesForSize()
+        {
+            // There is room for one pane, for one above the other, and for both side by side.
+            VerifyPanesInNewTemplate(200, 200, "[Pane2 0,0 200x200]");
+            VerifyPanesInNewTemplate(200, 400, "[Pane1 0,0 200x80][Pane2 0,80 200x320]");
+            VerifyPanesInNewTemplate(400, 200, "[Pane1 320,0 80x200][Pane2 0,0 320x200]");
+        }
+
+        [TestMethod]
+        [Description("Verifies that a TwoPaneView that gets a new template while it isn't on the page shows its panes in the right places when it's back.")]
+        public void VerifyNewTemplateSetWhileUnloadedShowsPanesForSize()
+        {
+            VerifyPanesInNewTemplate(400, 200, "[Pane1 320,0 80x200][Pane2 0,0 320x200]", setWhileUnloaded: true);
+        }
+
+        [TestMethod]
+        [Description("Verifies that a new template without rows is used as it is, and not together with the rows of the old one.")]
+        public void VerifyNewTemplateWithoutRowsShowsPane()
+        {
+            VerifyPanesInNewTemplate(200, 200, "[Pane2 0,0 200x200]", hasRows: false);
+        }
+
+        private void VerifyPanesInNewTemplate(double width, double height, string expectedPanes, bool hasRows = true, bool setWhileUnloaded = false)
+        {
+            TwoPaneView twoPaneView = null;
+            int modeChangedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                twoPaneView = new TwoPaneView()
+                {
+                    Width = width,
+                    Height = height,
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300,
+                    PanePriority = TwoPaneViewPriority.Pane2,
+                    WideModeConfiguration = TwoPaneViewWideModeConfiguration.RightLeft,
+                    Pane1Length = new GridLength(80),
+                    Pane1 = new Border() { MinWidth = 50 },
+                    Pane2 = new Border(),
+                    Template = LoadTemplate(hasRows: true)
+                };
+                Content = twoPaneView;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(expectedPanes, GetShownPanes(twoPaneView), "The first template shows the panes.");
+                twoPaneView.ModeChanged += (sender, args) => modeChangedCount++;
+
+                if (setWhileUnloaded)
+                {
+                    Content = null;
+                }
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                twoPaneView.Template = LoadTemplate(hasRows);
+
+                if (setWhileUnloaded)
+                {
+                    Content = twoPaneView;
+                }
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(expectedPanes, GetShownPanes(twoPaneView), "The new template should show the panes in the same places.");
+                Verify.AreEqual(0, modeChangedCount, "ModeChanged should not be raised, because the mode is the same.");
+            });
+        }
+
+        // The panes that are on the page, each with its place and its size.
+        private static string GetShownPanes(TwoPaneView twoPaneView)
+        {
+            return Describe("Pane1", (FrameworkElement)twoPaneView.Pane1) + Describe("Pane2", (FrameworkElement)twoPaneView.Pane2);
+
+            string Describe(string name, FrameworkElement pane)
+            {
+                DependencyObject element = pane;
+                while (element is UIElement uiElement && !ReferenceEquals(element, twoPaneView) && uiElement.Visibility == Visibility.Visible)
+                {
+                    element = VisualTreeHelper.GetParent(element);
+                }
+
+                if (!ReferenceEquals(element, twoPaneView))
+                {
+                    return "";
+                }
+
+                var place = pane.TransformToVisual(twoPaneView).TransformPoint(new Point(0, 0));
+                return $"[{name} {place.X},{place.Y} {pane.ActualWidth}x{pane.ActualHeight}]";
+            }
+        }
+
+        // Like the default template, but with a ContentPresenter around each pane, because the next template can take a pane from there.
+        // Without rows, the second pane stays in its own column, which has all the width when the first pane is hidden.
+        private static ControlTemplate LoadTemplate(bool hasRows)
+        {
+            const string rows =
+                    @"<Grid.RowDefinitions>
+                        <RowDefinition x:Name='PART_RowTop' Height='*'/>
+                        <RowDefinition x:Name='PART_RowMiddle' Height='0'/>
+                        <RowDefinition x:Name='PART_RowBottom' Height='0'/>
+                      </Grid.RowDefinitions>";
+
+            return (ControlTemplate)XamlReader.Load(
+                @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                   xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                   xmlns:controls='using:Microsoft.UI.Xaml.Controls'
+                                   TargetType='controls:TwoPaneView'>
+                    <Grid>
+                      <VisualStateManager.VisualStateGroups>
+                        <VisualStateGroup x:Name='ModeStates'>
+                          <VisualState x:Name='ViewMode_RightLeft'>
+                            <VisualState.Setters>
+                              <Setter Target='PART_Pane1ScrollViewer.(Grid.Column)' Value='2'/>
+                              <Setter Target='PART_Pane2ScrollViewer.(Grid.Column)' Value='0'/>
+                            </VisualState.Setters>
+                          </VisualState>
+                          <VisualState x:Name='ViewMode_TopBottom'>
+                            <VisualState.Setters>
+                              <Setter Target='PART_Pane2ScrollViewer.(Grid.Column)' Value='0'/>
+                              <Setter Target='PART_Pane2ScrollViewer.(Grid.Row)' Value='2'/>
+                            </VisualState.Setters>
+                          </VisualState>
+                          <VisualState x:Name='ViewMode_TwoOnly'>
+                            <VisualState.Setters>
+                              <Setter Target='PART_Pane1ScrollViewer.Visibility' Value='Collapsed'/>" +
+                              (hasRows ? "<Setter Target='PART_Pane2ScrollViewer.(Grid.Column)' Value='0'/>" : "") +
+                          @"</VisualState.Setters>
+                          </VisualState>
+                        </VisualStateGroup>
+                      </VisualStateManager.VisualStateGroups>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name='PART_ColumnLeft' Width='Auto'/>
+                        <ColumnDefinition x:Name='PART_ColumnMiddle' Width='0'/>
+                        <ColumnDefinition x:Name='PART_ColumnRight' Width='*'/>
+                      </Grid.ColumnDefinitions>" +
+                      (hasRows ? rows : "") +
+                    @"<ScrollViewer x:Name='PART_Pane1ScrollViewer' VerticalScrollBarVisibility='Auto'>
+                        <ContentPresenter Content='{TemplateBinding Pane1}'/>
+                      </ScrollViewer>
+                      <ScrollViewer x:Name='PART_Pane2ScrollViewer' Grid.Column='2' VerticalScrollBarVisibility='Auto'>
+                        <ContentPresenter Content='{TemplateBinding Pane2}'/>
+                      </ScrollViewer>
+                    </Grid>
+                  </ControlTemplate>");
+        }
 
         [TestMethod]
         [Description("Verifies the TwoPaneView default properties.")]

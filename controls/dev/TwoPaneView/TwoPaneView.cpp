@@ -41,29 +41,18 @@ void TwoPaneView::OnApplyTemplate()
     SetScrollViewerProperties(c_pane1ScrollViewerName, m_pane1LoadedRevoker);
     SetScrollViewerProperties(c_pane2ScrollViewerName, m_pane2LoadedRevoker);
 
-    if (auto column = GetTemplateChildT<winrt::ColumnDefinition>(c_columnLeftName, controlProtected))
+    m_columnLeft.set(GetTemplateChildT<winrt::ColumnDefinition>(c_columnLeftName, controlProtected));
+    m_columnMiddle.set(GetTemplateChildT<winrt::ColumnDefinition>(c_columnMiddleName, controlProtected));
+    m_columnRight.set(GetTemplateChildT<winrt::ColumnDefinition>(c_columnRightName, controlProtected));
+    m_rowTop.set(GetTemplateChildT<winrt::RowDefinition>(c_rowTopName, controlProtected));
+    m_rowMiddle.set(GetTemplateChildT<winrt::RowDefinition>(c_rowMiddleName, controlProtected));
+    m_rowBottom.set(GetTemplateChildT<winrt::RowDefinition>(c_rowBottomName, controlProtected));
+
+    // The mode still has to be applied to this template. SizeChanged does that for a control that has no size yet.
+    m_currentMode = ViewMode::None;
+    if (ActualWidth() > 0 || ActualHeight() > 0)
     {
-        m_columnLeft.set(column);
-    }
-    if (auto column = GetTemplateChildT<winrt::ColumnDefinition>(c_columnMiddleName, controlProtected))
-    {
-        m_columnMiddle.set(column);
-    }
-    if (auto column = GetTemplateChildT<winrt::ColumnDefinition>(c_columnRightName, controlProtected))
-    {
-        m_columnRight.set(column);
-    }
-    if (auto row = GetTemplateChildT<winrt::RowDefinition>(c_rowTopName, controlProtected))
-    {
-        m_rowTop.set(row);
-    }
-    if (auto row = GetTemplateChildT<winrt::RowDefinition>(c_rowMiddleName, controlProtected))
-    {
-        m_rowMiddle.set(row);
-    }
-    if (auto row = GetTemplateChildT<winrt::RowDefinition>(c_rowBottomName, controlProtected))
-    {
-        m_rowBottom.set(row);
+        UpdateMode();
     }
 }
 
