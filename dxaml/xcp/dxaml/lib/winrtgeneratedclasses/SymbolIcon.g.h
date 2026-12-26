@@ -15,6 +15,13 @@
 
 #define __SymbolIcon_GUID "610584aa-9a0f-4a60-93bc-52bb48367145"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class SymbolIcon;
@@ -75,19 +82,20 @@ namespace DirectUI
     // CreateInstance functions with the same base factory generate the same assembly instructions and thus will
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
-    class __declspec(novtable) SymbolIconFactory:
-       public ctl::BetterCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory
+    class __declspec(novtable) SymbolIconFactoryGenerated:
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ISymbolIconStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory2
     {
-        BEGIN_INTERFACE_MAP(SymbolIconFactory, ctl::BetterCoreObjectActivationFactory)
-            INTERFACE_ENTRY(SymbolIconFactory, ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory)
-            INTERFACE_ENTRY(SymbolIconFactory, ABI::Microsoft::UI::Xaml::Controls::ISymbolIconStatics)
-        END_INTERFACE_MAP(SymbolIconFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(SymbolIconFactoryGenerated, ctl::BetterAggregableCoreObjectActivationFactory)
+            INTERFACE_ENTRY(SymbolIconFactoryGenerated, ABI::Microsoft::UI::Xaml::Controls::ISymbolIconStatics)
+            INTERFACE_ENTRY(SymbolIconFactoryGenerated, ABI::Microsoft::UI::Xaml::Controls::ISymbolIconFactory2)
+        END_INTERFACE_MAP(SymbolIconFactoryGenerated, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
-        IFACEMETHOD(CreateInstanceWithSymbol)(ABI::Microsoft::UI::Xaml::Controls::Symbol symbol, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance);
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance);
+        IFACEMETHOD(CreateInstanceWithSymbol)(ABI::Microsoft::UI::Xaml::Controls::Symbol symbol, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance);
 
         // Static properties.
 
@@ -110,10 +118,12 @@ namespace DirectUI
 
 
     private:
-        _Check_return_ HRESULT CreateInstanceWithSymbolImpl(ABI::Microsoft::UI::Xaml::Controls::Symbol symbol, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance);
+        _Check_return_ HRESULT CreateInstanceWithSymbolImpl(ABI::Microsoft::UI::Xaml::Controls::Symbol symbol, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ISymbolIcon** ppInstance);
 
         // Customized static properties.
 
         // Customized static  methods.
     };
 }
+
+#include "SymbolIconFactory_Partial.h"

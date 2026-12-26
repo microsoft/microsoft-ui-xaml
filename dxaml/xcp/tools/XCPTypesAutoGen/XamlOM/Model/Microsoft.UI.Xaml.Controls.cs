@@ -775,7 +775,10 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CSymbolIcon")]
     [ClassFlags(HasTypeConverter = true)]
     [Guids(ClassGuid = "610584aa-9a0f-4a60-93bc-52bb48367145")]
-    public sealed class SymbolIcon
+    [PartialFactory]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class SymbolIcon
      : Microsoft.UI.Xaml.Controls.IconElement
     {
         [NativeStorageType(ValueType.valueEnum)]
@@ -786,8 +789,10 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public SymbolIcon() { }
 
+        [Version(2)]
         [FactoryMethodName("CreateInstanceWithSymbol")]
         public SymbolIcon(Microsoft.UI.Xaml.Controls.Symbol symbol) { }
     }
