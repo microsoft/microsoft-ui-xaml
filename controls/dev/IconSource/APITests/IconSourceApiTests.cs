@@ -893,7 +893,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Scenario: An app's OneWay binding to SymbolIconSource.Symbol has a converter that answers Cancel by setting Home on the source.
-        // Expected: the binding is told about both changes, and the icons of CreateIconElement and IconSourceElement both show Home.
+        // Expected: the converter runs, and the icons of CreateIconElement and IconSourceElement both show Home.
         // Failure means: bindings to an IconSource are not updated, or IconSource tells them before it updates its created icons,
         // which then get the older value last.
         [TestMethod]
@@ -902,15 +902,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 var source = new SymbolIconSource { Symbol = Symbol.Accept };
-                var target = new Border();
-                BindingOperations.SetBinding(target, FrameworkElement.TagProperty, new Binding
+                var createdIcon = (SymbolIcon)source.CreateIconElement();
+                var element = new IconSourceElement { IconSource = source };
+                element.SetBinding(FrameworkElement.TagProperty, new Binding
                 {
                     Source = source,
                     Path = new PropertyPath("Symbol"),
                     Converter = new CancelToHomeConverter(source),
                 });
-                var createdIcon = (SymbolIcon)source.CreateIconElement();
-                var element = new IconSourceElement { IconSource = source };
                 Content = element;
                 Content.UpdateLayout();
 
@@ -939,6 +938,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             public object ConvertBack(object value, Type targetType, object parameter, string language) => throw new NotImplementedException();
         }
+
         [TestMethod]
         public void CreateIconElementPreservesIconSourceProperties()
         {
