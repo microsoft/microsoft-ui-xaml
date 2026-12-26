@@ -402,10 +402,7 @@ _Check_return_ HRESULT StyleCache::GetAppStyles(_Outptr_result_maybenull_ Resour
         IFC(m_resourceHelper.GetResourceUriPath(NULL, L"themes/generic.xaml", &strResourceUri));
 
         IFC(LoadStylesFromResourceUri(strResourceUri, &m_pAppStyles, &fResourceLocated));
-        if (!fResourceLocated)
-        {
-            m_fLoadedAppStyles = TRUE;
-        }
+        m_fLoadedAppStyles = TRUE;
     }
 
     *ppStyles = m_pAppStyles;
@@ -741,6 +738,15 @@ _Check_return_ HRESULT DefaultStyles::GetDefaultStyleByTypeName(
         &fFrameworkNamespace));
 
     IFC(ResolveStyle(strTypeName, pStyles, ppStyle));
+
+    // A derived control inherits the DefaultStyleResourceUri that its base class sets, but its own style is usually not in
+    // that file. Search for it like for a control without a DefaultStyleResourceUri.
+    if (pUri && !*ppStyle)
+    {
+        ctl::release_interface(pStyles);
+        IFC(m_cache.GetStyles(wszNamespace, strAssemblyName.GetBuffer(), nullptr, &pStyles));
+        IFC(ResolveStyle(strTypeName, pStyles, ppStyle));
+    }
 
 Cleanup:
     delete[] wszNamespace;
