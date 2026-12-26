@@ -27,6 +27,8 @@ void SelectedTreeNodeVector::UpdateSelection(winrt::TreeViewNode const& node, Tr
     {
         if (auto viewModel = m_viewModel.get())
         {
+            auto trackSelection = gsl::finally([&viewModel]() { viewModel->EndSelectionChanges(); });
+            viewModel->BeginSelectionChanges();
             viewModel->UpdateSelection(node, state);
             viewModel->NotifyContainerOfSelectionChange(node, winrt::get_self<TreeViewNode>(node)->SelectionState());
         }
@@ -51,6 +53,19 @@ void SelectedTreeNodeVector::InsertAt(unsigned int index, winrt::TreeViewNode co
 
 void SelectedTreeNodeVector::SetAt(unsigned int index, winrt::TreeViewNode const& node)
 {
+    auto viewModel = m_viewModel.get();
+    auto trackSelection = gsl::finally([&viewModel]()
+    {
+        if (viewModel)
+        {
+            viewModel->EndSelectionChanges();
+        }
+    });
+    if (viewModel)
+    {
+        viewModel->BeginSelectionChanges();
+    }
+
     RemoveAt(index);
     InsertAt(index, node);
 }
@@ -70,6 +85,19 @@ void SelectedTreeNodeVector::RemoveAtEnd()
 
 void SelectedTreeNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode const> nodes)
 {
+    auto viewModel = m_viewModel.get();
+    auto trackSelection = gsl::finally([&viewModel]()
+    {
+        if (viewModel)
+        {
+            viewModel->EndSelectionChanges();
+        }
+    });
+    if (viewModel)
+    {
+        viewModel->BeginSelectionChanges();
+    }
+
     Clear();
 
     for (auto const& node : nodes)
@@ -80,6 +108,19 @@ void SelectedTreeNodeVector::ReplaceAll(winrt::array_view<winrt::TreeViewNode co
 
 void SelectedTreeNodeVector::Clear()
 {
+    auto viewModel = m_viewModel.get();
+    auto trackSelection = gsl::finally([&viewModel]()
+    {
+        if (viewModel)
+        {
+            viewModel->EndSelectionChanges();
+        }
+    });
+    if (viewModel)
+    {
+        viewModel->BeginSelectionChanges();
+    }
+
     while (Size() > 0)
     {
         RemoveAtEnd();
@@ -146,7 +187,15 @@ void SelectedTreeNodeVector::InsertAtCore_NoContainsCheck(unsigned int index, wi
         if (!isNestedNotification && viewModel->SelectionMutationVersion() == versionBefore)
         {
             // Fast path: no re-entrant selection mutation occurred during VectorChanged.
-            if (!alreadyInsertedInSelectedItems)
+            viewModel->TrackNodeSelected(node);
+            if (alreadyInsertedInSelectedItems)
+            {
+                if (auto item = viewModel->ItemFromNode(node))
+                {
+                    viewModel->TrackItemSelected(item);
+                }
+            }
+            else
             {
                 if (auto item = viewModel->ItemFromNode(node))
                 {
@@ -170,6 +219,7 @@ void SelectedTreeNodeVector::InsertAtCore_NoContainsCheck(unsigned int index, wi
         if ((currentIndex < Size() && GetVectorInnerImpl()->GetAt(currentIndex) == node) ||
             GetVectorInnerImpl()->IndexOf(node, currentIndex))
         {
+            viewModel->TrackNodeSelected(node);
             if (auto item = viewModel->ItemFromNode(node))
             {
                 if (!selectedItemsImpl->Contains(item))
@@ -208,12 +258,21 @@ void SelectedTreeNodeVector::RemoveAtCore(unsigned int index)
 
         if (noReentrantMutation && alreadyRemovedFromSelectedItems)
         {
+            viewModel->TrackNodeUnselected(removedNode);
+            if (const auto item = viewModel->ItemFromNode(removedNode))
+            {
+                viewModel->TrackItemUnselected(item);
+            }
             return;
         }
 
         const auto item = viewModel->ItemFromNode(removedNode);
         if (!item)
         {
+            if (noReentrantMutation || !Contains(removedNode))
+            {
+                viewModel->TrackNodeUnselected(removedNode);
+            }
             return;
         }
 
@@ -235,6 +294,7 @@ void SelectedTreeNodeVector::RemoveAtCore(unsigned int index)
 
                 if (candidateIndex != UINT32_MAX)
                 {
+                    viewModel->TrackNodeUnselected(removedNode);
                     const uint64_t itemVersionBefore = viewModel->SelectionMutationVersion();
                     selectedItemsImpl->RemoveAtCore(candidateIndex, /*syncSelectedNodes*/ false);
                     if (viewModel->SelectionMutationVersion() == itemVersionBefore + 1 || !selectedItemsImpl->Contains(item))
@@ -249,6 +309,7 @@ void SelectedTreeNodeVector::RemoveAtCore(unsigned int index)
         // Slow path (re-entrant mutation, order drift, or duplicate Content in Content mode): reconcile by identity.
         if (noReentrantMutation || !Contains(removedNode))
         {
+            viewModel->TrackNodeUnselected(removedNode);
             bool itemStillSelected = false;
             if (viewModel->IsContentMode())
             {
@@ -304,6 +365,19 @@ void SelectedItemsVector::InsertAt(unsigned int index, winrt::IInspectable const
 {
     if (!Contains(item))
     {
+        auto viewModel = m_viewModel.get();
+        auto trackSelection = gsl::finally([&viewModel]()
+        {
+            if (viewModel)
+            {
+                viewModel->EndSelectionChanges();
+            }
+        });
+        if (viewModel)
+        {
+            viewModel->BeginSelectionChanges();
+        }
+
         InsertAt_NoContainsCheck(index, item);
     }
 }
@@ -366,12 +440,38 @@ void SelectedItemsVector::InsertAt_NoContainsCheck(unsigned int index, winrt::II
 
 void SelectedItemsVector::SetAt(unsigned int index, winrt::IInspectable const& item)
 {
+    auto viewModel = m_viewModel.get();
+    auto trackSelection = gsl::finally([&viewModel]()
+    {
+        if (viewModel)
+        {
+            viewModel->EndSelectionChanges();
+        }
+    });
+    if (viewModel)
+    {
+        viewModel->BeginSelectionChanges();
+    }
+
     RemoveAt(index);
     InsertAt(index, item);
 }
 
 void SelectedItemsVector::RemoveAt(unsigned int index)
 {
+    auto viewModel = m_viewModel.get();
+    auto trackSelection = gsl::finally([&viewModel]()
+    {
+        if (viewModel)
+        {
+            viewModel->EndSelectionChanges();
+        }
+    });
+    if (viewModel)
+    {
+        viewModel->BeginSelectionChanges();
+    }
+
     RemoveAtCore(index, /*syncSelectedNodes*/ true);
 }
 
@@ -450,6 +550,19 @@ void SelectedItemsVector::RemoveAtEnd()
 
 void SelectedItemsVector::ReplaceAll(winrt::array_view<winrt::IInspectable const> items)
 {
+    auto viewModel = m_viewModel.get();
+    auto trackSelection = gsl::finally([&viewModel]()
+    {
+        if (viewModel)
+        {
+            viewModel->EndSelectionChanges();
+        }
+    });
+    if (viewModel)
+    {
+        viewModel->BeginSelectionChanges();
+    }
+
     Clear();
 
     for (auto const& node : items)
@@ -460,6 +573,19 @@ void SelectedItemsVector::ReplaceAll(winrt::array_view<winrt::IInspectable const
 
 void SelectedItemsVector::Clear()
 {
+    auto viewModel = m_viewModel.get();
+    auto trackSelection = gsl::finally([&viewModel]()
+    {
+        if (viewModel)
+        {
+            viewModel->EndSelectionChanges();
+        }
+    });
+    if (viewModel)
+    {
+        viewModel->BeginSelectionChanges();
+    }
+
     while (Size() > 0)
     {
         RemoveAtEnd();
@@ -595,9 +721,12 @@ void ViewModel::BeginSelectionChanges()
     if (!IsInSingleSelectionMode())
     {
         m_selectionTrackingCounter++;
-        if (m_selectionTrackingCounter == 1) {
+        if (m_selectionTrackingCounter == 1)
+        {
             m_addedSelectedItems.clear();
             m_removedSelectedItems.clear();
+            m_addedSelectedNodes.clear();
+            m_removedSelectedNodes.clear();
         }
     }
 }
@@ -606,25 +735,61 @@ void ViewModel::EndSelectionChanges()
 {
     if (!IsInSingleSelectionMode())
     {
+        if (m_selectionTrackingCounter == 0)
+        {
+            return;
+        }
+
         m_selectionTrackingCounter--;
-        if (m_selectionTrackingCounter == 0 && (m_addedSelectedItems.size() > 0 || m_removedSelectedItems.size() > 0)) {
+        if (m_selectionTrackingCounter == 0 &&
+            (!m_addedSelectedItems.empty() || !m_removedSelectedItems.empty() || !m_addedSelectedNodes.empty() || !m_removedSelectedNodes.empty()))
+        {
             const auto treeView = m_TreeView.get();
             if (!treeView)
             {
+                m_addedSelectedItems.clear();
+                m_removedSelectedItems.clear();
+                m_addedSelectedNodes.clear();
+                m_removedSelectedNodes.clear();
                 return;
             }
 
             auto added = winrt::make<Vector<winrt::IInspectable>>();
-            for (unsigned int i = 0; i < m_addedSelectedItems.size(); i++)
+            for (auto const& weakItem : m_addedSelectedItems)
             {
-                added.Append(m_addedSelectedItems.at(i).get());
+                if (auto item = weakItem.get())
+                {
+                    added.Append(item);
+                }
             }
             auto removed = winrt::make<Vector<winrt::IInspectable>>();
-            for (unsigned int i = 0; i < m_removedSelectedItems.size(); i++)
+            for (auto const& item : m_removedSelectedItems)
             {
-                removed.Append(m_removedSelectedItems.at(i));
+                removed.Append(item);
             }
-            winrt::get_self<TreeView>(treeView)->RaiseSelectionChanged(added, removed);
+            auto addedNodes = winrt::make<Vector<winrt::TreeViewNode>>();
+            for (auto const& weakNode : m_addedSelectedNodes)
+            {
+                if (auto node = weakNode.get())
+                {
+                    addedNodes.Append(node);
+                }
+            }
+            auto removedNodes = winrt::make<Vector<winrt::TreeViewNode>>();
+            for (auto const& node : m_removedSelectedNodes)
+            {
+                removedNodes.Append(node);
+            }
+
+            m_addedSelectedItems.clear();
+            m_removedSelectedItems.clear();
+            m_addedSelectedNodes.clear();
+            m_removedSelectedNodes.clear();
+
+            if (added.Size() > 0 || removed.Size() > 0 || addedNodes.Size() > 0 || removedNodes.Size() > 0)
+            {
+                winrt::get_self<TreeView>(treeView)->RaiseSelectionChanged(added, removed, addedNodes, removedNodes);
+            }
         }
     }
 }
@@ -1202,7 +1367,7 @@ void ViewModel::NotifyContainerOfSelectionChange(winrt::TreeViewNode const& targ
         if (container)
         {
             winrt::TreeViewItem targetItem = container.as<winrt::TreeViewItem>();
-            winrt::get_self<TreeViewItem>(targetItem)->UpdateSelectionVisual(selectionState);
+            winrt::get_self<TreeViewItem>(targetItem)->UpdateSelectionVisual(selectionState, /*raiseSelectionEvents*/ true);
         }
     }
 }
@@ -1230,6 +1395,22 @@ void ViewModel::TrackItemUnselected(winrt::IInspectable item)
     if (m_selectionTrackingCounter > 0 && item != m_originNode.safe_get())
     {
         m_removedSelectedItems.push_back(item);
+    }
+}
+
+void ViewModel::TrackNodeSelected(winrt::TreeViewNode const& node)
+{
+    if (m_selectionTrackingCounter > 0 && node && node != m_originNode.safe_get())
+    {
+        m_addedSelectedNodes.push_back(winrt::make_weak(node));
+    }
+}
+
+void ViewModel::TrackNodeUnselected(winrt::TreeViewNode const& node)
+{
+    if (m_selectionTrackingCounter > 0 && node && node != m_originNode.safe_get())
+    {
+        m_removedSelectedNodes.push_back(node);
     }
 }
 

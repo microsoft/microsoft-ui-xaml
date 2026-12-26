@@ -71,6 +71,8 @@ public:
     void Expanding(winrt::event_token const& token);
     winrt::event_token ItemInvoked(winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewItemInvokedEventArgs> const& value);
     void ItemInvoked(winrt::event_token const& token);
+    winrt::event_token SelectedItemChanged(winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewSelectedItemChangedEventArgs> const& value);
+    void SelectedItemChanged(winrt::event_token const& token);
     winrt::event_token SelectionChanged(winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewSelectionChangedEventArgs> const& value);
     void SelectionChanged(winrt::event_token const& token);
 
@@ -79,6 +81,7 @@ public:
     event_source<winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewDragItemsStartingEventArgs>> m_dragItemsStartingEventSource;
     event_source<winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewExpandingEventArgs>> m_expandingEventSource;
     event_source<winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewItemInvokedEventArgs>> m_itemInvokedEventSource;
+    event_source<winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewSelectedItemChangedEventArgs>> m_selectedItemChangedEventSource;
     event_source<winrt::TypedEventHandler<winrt::TreeView, winrt::TreeViewSelectionChangedEventArgs>> m_selectionChangedEventSource;
 
     static void EnsureProperties();

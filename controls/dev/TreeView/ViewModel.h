@@ -90,6 +90,10 @@ public:
     winrt::IVector<winrt::IInspectable> GetSelectedItems();
     void TrackItemSelected(winrt::IInspectable item);
     void TrackItemUnselected(winrt::IInspectable item);
+    void TrackNodeSelected(winrt::TreeViewNode const& node);
+    void TrackNodeUnselected(winrt::TreeViewNode const& node);
+    void BeginSelectionChanges();
+    void EndSelectionChanges();
     void NotifyContainerOfSelectionChange(winrt::TreeViewNode const& targetNode, TreeNodeSelectionState const& selectionState);
 
     winrt::TreeViewNode GetAssociatedNode(winrt::IInspectable item);
@@ -122,6 +126,8 @@ private:
     tracker_ref<winrt::IVector<winrt::IInspectable>> m_selectedItems{ this };
     std::vector<winrt::weak_ref<winrt::IInspectable>> m_addedSelectedItems;
     std::vector<winrt::IInspectable> m_removedSelectedItems;
+    std::vector<winrt::weak_ref<winrt::TreeViewNode>> m_addedSelectedNodes;
+    std::vector<winrt::TreeViewNode> m_removedSelectedNodes;
     uint32_t m_selectionTrackingCounter{ 0 };
     uint64_t m_selectionMutationVersion{ 0 };
     uint32_t m_selectionVectorNotificationDepth{ 0 };
@@ -150,8 +156,6 @@ private:
     TreeNodeSelectionState SelectionStateBasedOnChildren(winrt::TreeViewNode const& node);
     void RemoveDetachedSelectedNodes();
     void ClearEventTokenVectors();
-    void BeginSelectionChanges();
-    void EndSelectionChanges();
 };
 
 

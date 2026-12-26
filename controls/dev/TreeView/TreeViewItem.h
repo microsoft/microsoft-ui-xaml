@@ -44,7 +44,9 @@ public:
     // IFrameworkElementOverrides
     void OnApplyTemplate();
     void UpdateSelection(bool isSelected);
-    void UpdateSelectionVisual(TreeNodeSelectionState const& state);
+    void UpdateSelectionVisual(TreeNodeSelectionState const& state, bool raiseSelectionEvents = false);
+    void SetIsPreparingContainer(bool value) { m_isPreparingContainer = value; }
+    void SyncSelectionEventState(bool isSelected) { m_lastNotifiedIsSelected = isSelected; }
 
 private:
     template <typename T> T GetAncestorView();
@@ -57,6 +59,8 @@ private:
     bool m_expansionCycled{ false };
     // True while UpdateSelectionVisual sets the CheckBox from the selection.
     bool m_isUpdatingSelectionBox{ false };
+    bool m_isPreparingContainer{ false };
+    bool m_lastNotifiedIsSelected{ false };
     tracker_ref<winrt::UIElement> m_expandCollapseChevron{ this };
     winrt::event_token m_expandCollapseChevronPointerPressedToken{};
 
@@ -84,6 +88,7 @@ private:
     TreeNodeSelectionState CheckBoxSelectionState(winrt::CheckBox const& checkBox);
     void UpdateTreeViewItemVisualState(TreeNodeSelectionState const& state);
     void RaiseSelectionChangeEvents(bool isSelected);
+    void UpdateSelectionEventState(bool isSelected);
 
     static bool constexpr IsDirectionalKey(winrt::VirtualKey key);
 };

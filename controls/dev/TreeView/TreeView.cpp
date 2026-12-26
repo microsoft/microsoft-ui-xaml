@@ -435,7 +435,53 @@ void TreeView::OnListControlSelectionChanged(const winrt::IInspectable& sender, 
 
         if (!shouldCoalesce)
         {
-            RaiseSelectionChanged(args.AddedItems(), args.RemovedItems());
+            auto addedNodes = winrt::make<Vector<winrt::TreeViewNode>>();
+            const auto addedItems = args.AddedItems();
+            if (addedItems && addedItems.Size() > 0)
+            {
+                if (finalNode)
+                {
+                    addedNodes.Append(finalNode);
+                }
+                else if (viewModel)
+                {
+                    if (auto addedNode = addedItems.GetAt(0).try_as<winrt::TreeViewNode>())
+                    {
+                        addedNodes.Append(addedNode);
+                    }
+                    else if (auto resolvedNode = viewModel->NodeFromItem(addedItems.GetAt(0)))
+                    {
+                        addedNodes.Append(resolvedNode);
+                    }
+                }
+            }
+
+            auto removedNodes = winrt::make<Vector<winrt::TreeViewNode>>();
+            const auto removedItems = args.RemovedItems();
+            if (removedItems && removedItems.Size() > 0)
+            {
+                if (hasKnownPreviousNode && previousNodeBeforeSync)
+                {
+                    removedNodes.Append(previousNodeBeforeSync);
+                }
+                else if (auto lastNode = m_lastNotifiedSelectedNode.get())
+                {
+                    removedNodes.Append(lastNode);
+                }
+                else if (auto removedNode = removedItems.GetAt(0).try_as<winrt::TreeViewNode>())
+                {
+                    removedNodes.Append(removedNode);
+                }
+                else if (viewModel)
+                {
+                    if (auto resolvedNode = viewModel->NodeFromItem(removedItems.GetAt(0)))
+                    {
+                        removedNodes.Append(resolvedNode);
+                    }
+                }
+            }
+
+            RaiseSelectionChanged(addedItems, removedItems, addedNodes, removedNodes);
             return;
         }
 
@@ -470,18 +516,43 @@ void TreeView::OnListControlSelectionChanged(const winrt::IInspectable& sender, 
         }
 
         auto addedItems = winrt::make<Vector<winrt::IInspectable>>();
+        auto addedNodes = winrt::make<Vector<winrt::TreeViewNode>>();
         if (hasFinalSelection)
         {
             addedItems.Append(finalItem);
+            addedNodes.Append(finalNode);
         }
 
         auto removedItems = winrt::make<Vector<winrt::IInspectable>>();
+        auto removedNodes = winrt::make<Vector<winrt::TreeViewNode>>();
         if (hadInitialSelection)
         {
             removedItems.Append(initialItem);
+            if (hasKnownPreviousNode && previousNodeBeforeSync)
+            {
+                removedNodes.Append(previousNodeBeforeSync);
+            }
+            else if (auto lastNode = m_lastNotifiedSelectedNode.get())
+            {
+                removedNodes.Append(lastNode);
+            }
+            else if (initialItem)
+            {
+                if (auto initialNode = initialItem.try_as<winrt::TreeViewNode>())
+                {
+                    removedNodes.Append(initialNode);
+                }
+                else if (viewModel)
+                {
+                    if (auto resolvedNode = viewModel->NodeFromItem(initialItem))
+                    {
+                        removedNodes.Append(resolvedNode);
+                    }
+                }
+            }
         }
 
-        RaiseSelectionChanged(addedItems, removedItems);
+        RaiseSelectionChanged(addedItems, removedItems, addedNodes, removedNodes);
     }
 }
 
@@ -523,10 +594,41 @@ void TreeView::UpdateItemsSelectionMode(bool isMultiSelect)
     }
 }
 
-void TreeView::RaiseSelectionChanged(const winrt::IVector<winrt::IInspectable> addedItems, const winrt::IVector<winrt::IInspectable> removedItems)
+void TreeView::RaiseSelectionChanged(
+    const winrt::IVector<winrt::IInspectable> addedItems,
+    const winrt::IVector<winrt::IInspectable> removedItems,
+    const winrt::IVector<winrt::TreeViewNode> addedNodes,
+    const winrt::IVector<winrt::TreeViewNode> removedNodes)
 {
-    const auto treeViewArgs = winrt::make_self<TreeViewSelectionChangedEventArgs>(addedItems, removedItems);
+    const auto treeViewArgs = winrt::make_self<TreeViewSelectionChangedEventArgs>(addedItems, removedItems, addedNodes, removedNodes);
     m_selectionChangedEventSource(*this, *treeViewArgs);
+    NotifySelectedItemChangedIfNeeded();
+}
+
+void TreeView::NotifySelectedItemChangedIfNeeded()
+{
+    if (SelectionMode() != winrt::TreeViewSelectionMode::Single)
+    {
+        return;
+    }
+
+    const auto currentNode = SelectedNode();
+    const auto currentItem = SelectedItem();
+    const auto oldNode = m_lastNotifiedSelectedNode.get();
+    const auto oldItem = m_lastNotifiedSelectedItem.get();
+
+    if (currentItem != oldItem || currentNode != oldNode)
+    {
+        m_lastNotifiedSelectedItem.set(currentItem);
+        m_lastNotifiedSelectedNode.set(currentNode);
+
+        const auto selectedItemChangedArgs = winrt::make_self<TreeViewSelectedItemChangedEventArgs>(
+            oldItem,
+            currentItem,
+            oldNode,
+            currentNode);
+        m_selectedItemChangedEventSource(*this, *selectedItemChangedArgs);
+    }
 }
 
 void TreeView::OnApplyTemplate()
@@ -588,6 +690,8 @@ void TreeView::OnApplyTemplate()
 
         if (m_pendingSelectedNodes && m_pendingSelectedNodes.get().Size() > 0)
         {
+            auto trackSelection = gsl::finally([&viewModel]() { viewModel->EndSelectionChanges(); });
+            viewModel->BeginSelectionChanges();
             const auto selectedNodes = viewModel->GetSelectedNodes();
             for (auto&& node : m_pendingSelectedNodes.get())
             {
