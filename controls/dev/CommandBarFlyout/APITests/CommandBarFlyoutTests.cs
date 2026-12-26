@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Windows.Foundation;
 using Windows.Foundation.Collections;
 using Windows.Foundation.Metadata;
 using Windows.System;
@@ -631,6 +632,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment("Having all labels set should not make things any wider or taller than only some labels set.");
                 Verify.AreEqual(Math.Round(finalWidth), Math.Round(commandBar.ActualWidth));
                 Verify.AreEqual(Math.Round(finalHeight), Math.Round(commandBar.ActualHeight));
+            });
+
+            CloseFlyout(flyout);
+        }
+
+        // Scenario: with the usual and the performance styles, open a CommandBarFlyout that has AppBarButtons and an
+        //           AppBarToggleButton with icons in its overflow menu.
+        // Expected: the icon of each command is in the vertical middle of its menu item.
+        // A failure means: the icon of a toggle command sits at the top edge of its menu item, higher than its label and
+        //           the icons of the other commands.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that the icons of secondary commands are vertically centered in the overflow menu.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        [TestProperty("IsolationLevel", "Method")] // This test switches the app's styles, so it's isolated from other tests.
+        public void VerifySecondaryCommandIconsAreVerticallyCentered()
+        {
+            CommandBarFlyout flyout = null;
+            Button flyoutTarget = null;
+            AppBarButton button = null;
+            AppBarToggleButton toggleButton = null;
+
+            SetupCommandBarFlyoutTest(out flyout, out flyoutTarget);
+
+            RunOnUIThread.Execute(() =>
+            {
+                button = (AppBarButton)flyout.SecondaryCommands[0];
+                toggleButton = new AppBarToggleButton() { Label = "Pin", Icon = new SymbolIcon(Symbol.Pin) };
+                flyout.SecondaryCommands.Add(toggleButton);
+                flyout.AlwaysExpanded = true;
+            });
+
+            OpenFlyout(flyout, flyoutTarget);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var styles = Application.Current.Resources.MergedDictionaries.OfType<XamlControlsResources>().First().Source;
+
+                VerifyIconIsCentered(button, button.Icon);
+                VerifyIconIsCentered(toggleButton, toggleButton.Icon);
+
+                void VerifyIconIsCentered(Control command, IconElement icon)
+                {
+                    string commandType = command.GetType().Name;
+
+                    if (!icon.IsLoaded)
+                    {
+                        Verify.Fail($"The icon of the {commandType} should be shown in the overflow menu.");
+                        return;
+                    }
+
+                    Rect bounds = icon.TransformToVisual(command).TransformBounds(new Rect(0, 0, icon.ActualWidth, icon.ActualHeight));
+                    double distance = Math.Abs((bounds.Top + bounds.Bottom) / 2 - command.ActualHeight / 2);
+                    Verify.IsLessThanOrEqual(distance, 1.0,
+                        $"The icon of the {commandType} should be in the middle of its menu item. It goes from {bounds.Top} to {bounds.Bottom} in an item that is {command.ActualHeight} high, with {styles}");
+                }
             });
 
             CloseFlyout(flyout);
