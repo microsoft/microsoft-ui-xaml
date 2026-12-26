@@ -6728,6 +6728,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment($"FlowDirection={flowDirection}");
                 NavigationView navView = null;
                 Button overflowButton = null;
+                NavigationViewItem firstItem = null;
                 NavigationViewItem wideItem = null;
                 RunOnUIThread.Execute(() =>
                 {
@@ -6739,33 +6740,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Width = 240,
                         Height = 300
                     };
-                    wideItem = new NavigationViewItem { Content = "Wide", Width = 600 };
-                    navView.MenuItems.Add(new NavigationViewItem { Content = "AA" });
+                    firstItem = new NavigationViewItem { Content = "AA" };
+                    wideItem = new NavigationViewItem { Content = new string('C', 100) };
+                    navView.MenuItems.Add(firstItem);
                     navView.MenuItems.Add(new NavigationViewItem { Content = "BBBBBBB" });
                     navView.MenuItems.Add(wideItem);
                     Content = navView;
                     Content.UpdateLayout();
 
                     overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
-                    overflowButton.Flyout.ShowAt(overflowButton);
                 });
                 IdleSynchronizer.Wait();
 
-                RunOnUIThread.Execute(() =>
+                foreach (var item in new[] { wideItem, firstItem, wideItem })
                 {
-                    wideItem.IsSelected = true;
-                });
-                IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => overflowButton.Flyout.ShowAt(overflowButton));
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => item.IsSelected = true);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        VerifyOverflowButtonIsInViewAfterItem(navView, overflowButton, item);
+                        var itemsHost = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                        Verify.AreEqual(item == wideItem, !double.IsInfinity(itemsHost.MaxWidth), "Only the item that is too wide should be limited.");
+                    });
+                }
 
                 RunOnUIThread.Execute(() =>
                 {
-                    VerifyOverflowButtonIsInViewAfterItem(navView, overflowButton, wideItem);
-
                     Log.Comment("The item gets its own width back when there is room for it.");
-                    navView.Width = 1000;
+                    navView.Width = 2000;
                     Content.UpdateLayout();
                     Verify.AreEqual(Visibility.Collapsed, overflowButton.Visibility);
-                    Verify.AreEqual(600.0, Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(wideItem).Width);
+                    Verify.IsTrue(Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(wideItem).Width > 240);
 
                     navView.Width = 240;
                     Content.UpdateLayout();
@@ -6805,13 +6812,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             Verify.AreEqual(item, navView.SelectedItem);
             Verify.AreEqual(Visibility.Visible, overflowButton.Visibility);
-            // The layout slots, because NavigationView animates the button to its new place.
-            var itemSlot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(item);
+            // The layout slots, because NavigationView animates the button to its new place. The slots of the button and of the items' host are
+            // relative to the grid of the bar, the slot of the item is relative to that host.
             var buttonSlot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(overflowButton);
-            Log.Comment($"Item {itemSlot.Left} to {itemSlot.Right}, button {buttonSlot.Left} to {buttonSlot.Right}, NavigationView {navView.ActualWidth}");
-            Verify.IsTrue(itemSlot.Width > 1 && itemSlot.Right <= buttonSlot.Left + 0.5, "The item should end before the overflow button.");
-            Verify.IsTrue(buttonSlot.Right <= navView.ActualWidth, "The overflow button should be in view.");
+            var hostSlot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(VisualTreeUtils.FindVisualParentByType<ItemsRepeaterScrollHost>(item));
+            var itemSlot = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot(item);
+            var itemRight = hostSlot.Left + itemSlot.Right;
+            var buttonRight = ((Grid)VisualTreeHelper.GetParent(overflowButton)).Margin.Left + buttonSlot.Right;
+            Log.Comment($"Item ends at {itemRight}, button from {buttonSlot.Left}, in the NavigationView to {buttonRight} of {navView.ActualWidth}");
+            Verify.IsTrue(itemSlot.Width > 1 && itemRight <= buttonSlot.Left + 0.5, "The item should end before the overflow button.");
+            Verify.IsTrue(buttonRight <= navView.ActualWidth, "The overflow button should be in view.");
         }
+
         [TestMethod]
         public void VerifyOverflowButtonToolTip()
         {
