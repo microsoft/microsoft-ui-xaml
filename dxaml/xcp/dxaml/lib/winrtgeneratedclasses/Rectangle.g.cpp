@@ -66,13 +66,13 @@ IFACEMETHODIMP DirectUI::Rectangle::put_RadiusY(DOUBLE value)
 
 HRESULT DirectUI::RectangleFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IRectangleStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IRectangleStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IRectangleStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory2*>(this);
     }
     else
     {

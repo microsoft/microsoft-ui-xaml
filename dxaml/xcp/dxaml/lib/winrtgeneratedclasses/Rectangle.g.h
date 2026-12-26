@@ -15,6 +15,13 @@
 
 #define __Rectangle_GUID "f08ddae9-8acc-4bf5-aa40-0e5431ec3409"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Rectangle;
@@ -80,12 +87,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) RectangleFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory
         , public ABI::Microsoft::UI::Xaml::Shapes::IRectangleStatics
+        , public ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory2
     {
         BEGIN_INTERFACE_MAP(RectangleFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(RectangleFactory, ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory)
             INTERFACE_ENTRY(RectangleFactory, ABI::Microsoft::UI::Xaml::Shapes::IRectangleStatics)
+            INTERFACE_ENTRY(RectangleFactory, ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory2)
         END_INTERFACE_MAP(RectangleFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
