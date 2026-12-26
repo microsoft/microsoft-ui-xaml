@@ -88,7 +88,10 @@ CItemCollection::RemoveAt(_In_ XUINT32 nIndex)
     // If somebody going to decide to use ItemCollection from native
     // we will assert in case of wrong index.
     ASSERT(pDO != NULL);
-    m_pItemsControl->RemoveLogicalChild(pDO);
+    if (m_pItemsControl)
+    {
+        m_pItemsControl->RemoveLogicalChild(pDO);
+    }
 
     {
         auto callback = m_wrChangeCallback.lock();
@@ -113,8 +116,6 @@ _Check_return_
 HRESULT
 CItemCollection::Append(_In_ CDependencyObject *pObject, _Out_opt_ XUINT32 *pnIndex)
 {
-    IFCEXPECT_RETURN(m_pItemsControl);
-
     if(!pObject)
     {
         return E_INVALIDARG;
@@ -122,8 +123,11 @@ CItemCollection::Append(_In_ CDependencyObject *pObject, _Out_opt_ XUINT32 *pnIn
 
     IFC_RETURN(CDOCollection::Append(pObject, pnIndex));
 
-    //set the logical parent of the new item to the itemscontrol
-    IFC_RETURN(m_pItemsControl->AddLogicalChild(pObject));
+    // Only collections owned by an ItemsControl participate in its logical tree.
+    if (m_pItemsControl)
+    {
+        IFC_RETURN(m_pItemsControl->AddLogicalChild(pObject));
+    }
 
     return S_OK;
 }
@@ -139,8 +143,6 @@ _Check_return_
 HRESULT
 CItemCollection::Insert(_In_ XUINT32 nIndex, _In_ CDependencyObject *pObject)
 {
-    IFCEXPECT_RETURN(m_pItemsControl);
-
     if(!pObject)
     {
         return E_INVALIDARG;
@@ -148,8 +150,11 @@ CItemCollection::Insert(_In_ XUINT32 nIndex, _In_ CDependencyObject *pObject)
 
     IFC_RETURN(CDOCollection::Insert(nIndex, pObject));
 
-    //set the logical parent of the new item to the itemscontrol
-    IFC_RETURN(m_pItemsControl->AddLogicalChild(pObject));
+    // Only collections owned by an ItemsControl participate in its logical tree.
+    if (m_pItemsControl)
+    {
+        IFC_RETURN(m_pItemsControl->AddLogicalChild(pObject));
+    }
 
     {
         auto callback = m_wrChangeCallback.lock();
@@ -171,12 +176,13 @@ CItemCollection::Insert(_In_ XUINT32 nIndex, _In_ CDependencyObject *pObject)
 _Check_return_
 HRESULT CItemCollection::Clear()
 {
-    IFCEXPECT_RETURN(m_pItemsControl);
-
     ClearLogicalParentForItems();
 
     IFC_RETURN( CDOCollection::Clear() );
-    IFC_RETURN( m_pItemsControl->InvalidateItemsHost(/*bHostIsReplaced*/ false) );
+    if (m_pItemsControl)
+    {
+        IFC_RETURN(m_pItemsControl->InvalidateItemsHost(/*bHostIsReplaced*/ false));
+    }
 
     {
         auto callback = m_wrChangeCallback.lock();
