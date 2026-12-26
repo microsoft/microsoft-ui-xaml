@@ -181,9 +181,12 @@ namespace Microsoft.UI.Xaml.Controls
     [FrameworkTypePattern]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.ISubMenuOwner))]
     [Guids(ClassGuid = "cb6688cb-2d2c-4270-9a0b-32cf8d447c9c")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class MenuFlyoutSubItem
      : Microsoft.UI.Xaml.Controls.MenuFlyoutItemBase
     {
+        [Version(2)]
         public MenuFlyoutSubItem() { }
 
         [CollectionType(CollectionKind.Vector)]
