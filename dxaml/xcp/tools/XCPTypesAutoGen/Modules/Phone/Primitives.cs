@@ -134,8 +134,13 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "6b1f247b-5cc4-480c-bf46-182dcd94c8da")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true, PreserveDefaultActivation = true)]
     public class PivotHeaderPanel : Controls.Canvas
     {
+        [Version(2)]
+        public PivotHeaderPanel() { }
+
     }
 
     [DXamlIdlGroup("Phone")]
