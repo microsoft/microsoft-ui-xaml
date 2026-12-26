@@ -404,16 +404,57 @@ const MemberInfo* GetMemberInfo(::winrt::hstring const& longMemberName)
 ");
       } 
   } // if (Model.TypeInfos.Count() > 0) 
-            this.Write("\r\nstd::vector<");
+            this.Write("\r\n");
+  if (ProjectInfo.GenerateProviderCode && SchemaInfo.OtherMetadataProviders.Any(p => IsChartsProvider(p) || IsTabularProvider(p))) { 
+            this.Write("template <typename TProvider>\r\nstruct DeferredXamlMetadataProvider : ::winrt::imp" +
+                    "lements<DeferredXamlMetadataProvider<TProvider>, ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlMarkup)));
+            this.Write("::IXamlMetadataProvider>\r\n{\r\n    explicit DeferredXamlMetadataProvider(bool (*mat" +
+                    "ches)(std::wstring_view)) : _matches(matches) {}\r\n\r\n    IXamlType GetXamlType(");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsXamlInterop)));
+            this.Write(@"::TypeName const& type)
+    {
+        if (!_matches(type.Name)) return nullptr;
+        if (!_provider) _provider = TProvider();
+        return _provider.GetXamlType(type);
+    }
+
+    IXamlType GetXamlType(::winrt::hstring const& fullName)
+    {
+        if (!_matches(fullName)) return nullptr;
+        if (!_provider) _provider = TProvider();
+        return _provider.GetXamlType(fullName);
+    }
+
+    ::winrt::com_array<");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlMarkup)));
+            this.Write("::XmlnsDefinition> GetXmlnsDefinitions()\r\n    {\r\n        return {};\r\n    }\r\n\r\npri" +
+                    "vate:\r\n    bool (*_matches)(std::wstring_view);\r\n    ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlMarkup)));
+            this.Write("::IXamlMetadataProvider _provider{ nullptr };\r\n};\r\n\r\n");
+  } 
+            this.Write("std::vector<");
             this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.XamlMarkup)));
             this.Write("::IXamlMetadataProvider> const& XamlTypeInfoProvider::OtherProviders()\r\n{\r\n");
       if (ProjectInfo.GenerateProviderCode && SchemaInfo.OtherMetadataProviders.Any()) { 
             this.Write("    std::lock_guard<std::recursive_mutex> lock(_xamlTypesCriticalSection);\r\n    i" +
                     "f (_otherProviders.empty())\r\n    {\r\n");
           foreach(var provider in SchemaInfo.OtherMetadataProviders) { 
+              if (IsChartsProvider(provider)) { 
+            this.Write("        _otherProviders.push_back(::winrt::make<DeferredXamlMetadataProvider<");
+            this.Write(this.ToStringHelper.ToStringWithCulture(provider.FullName));
+            this.Write(">>([](std::wstring_view name) { return name.find(L\"Microsoft.UI.Xaml.Controls.Cha" +
+                    "rts.\") != std::wstring_view::npos; }));\r\n");
+              } else if (IsTabularProvider(provider)) { 
+            this.Write("        _otherProviders.push_back(::winrt::make<DeferredXamlMetadataProvider<");
+            this.Write(this.ToStringHelper.ToStringWithCulture(provider.FullName));
+            this.Write(@">>([](std::wstring_view name) { return name.find(L""Microsoft.UI.Xaml.Controls.Tabular."") != std::wstring_view::npos || name == L""Microsoft.UI.Private.Controls.ResizeGripper"" || name == L""Microsoft.UI.Private.Controls.SortIndicator"" || name == L""Microsoft.UI.Private.Controls.SortIndicatorDirection""; }));
+");
+              } else { 
             this.Write("        _otherProviders.push_back(");
             this.Write(this.ToStringHelper.ToStringWithCulture(provider.FullName));
             this.Write("());\r\n");
+              } 
           } 
             this.Write("    }\r\n");
   } 
@@ -490,6 +531,8 @@ const MemberInfo* GetMemberInfo(::winrt::hstring const& longMemberName)
             this.Write("} // namespace\r\n\r\n");
             return this.GenerationEnvironment.ToString();
         }
+ private static bool IsChartsProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsChartsXamlMetaDataProvider"; 
+ private static bool IsTabularProvider(TypeForCodeGen xmp) => xmp.StandardName == "Microsoft.UI.Xaml.XamlTypeInfo.XamlControlsTabularXamlMetaDataProvider"; 
  HashSet<TypeGenInfo> staticAssertTypes = new HashSet<TypeGenInfo>();
  private void Output_StaticAssertTypeIsComplete(TypeGenInfo typeInfo, Indent indent = Indent.None)
  {
