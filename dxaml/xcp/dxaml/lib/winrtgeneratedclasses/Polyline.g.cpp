@@ -67,13 +67,13 @@ IFACEMETHODIMP DirectUI::Polyline::put_Points(_In_opt_ ABI::Windows::Foundation:
 
 HRESULT DirectUI::PolylineFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolylineFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IPolylineFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolylineStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolylineStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IPolylineStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolylineFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IPolylineFactory2*>(this);
     }
     else
     {
