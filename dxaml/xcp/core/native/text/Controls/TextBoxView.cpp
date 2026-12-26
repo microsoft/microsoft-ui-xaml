@@ -853,16 +853,17 @@ bool CTextBoxView::TxCreateCaret(
     const bool oldShouldShowRTLIndicator = m_shouldShowRTLIndicator;
     m_shouldShowRTLIndicator = ((reinterpret_cast<uintptr_t>(bitmap) & CARET_RTL) == CARET_RTL);
 
+    m_caretRect.Width = static_cast<XFLOAT>(width);
+    m_caretRect.Height = static_cast<XFLOAT>(height);
+
     // Only regenerate the caret shape when a caret has already been created.
     if (m_spCaretElement != nullptr && oldShouldShowRTLIndicator != m_shouldShowRTLIndicator)
     {
         ResetCaretElement();
 
         EnsureCaretElement();
+        return ShowOrHideCaret() == S_OK;
     }
-
-    m_caretRect.Width = static_cast<XFLOAT>(width);
-    m_caretRect.Height = static_cast<XFLOAT>(height);
 
     return UpdateCaretElement() == S_OK;
 }
@@ -2988,7 +2989,12 @@ _Check_return_ HRESULT CTextBoxView::GripperResumeCaretBlink()
     if (m_spCaretBlink)
     {
         m_fBlinkPausedForGripper = FALSE;
-        IFC_RETURN(ResumeCaretBlink());
+        bool shouldRenderCaret = false;
+        IFC_RETURN(GetShouldRenderCaret(&shouldRenderCaret));
+        if (shouldRenderCaret)
+        {
+            IFC_RETURN(ResumeCaretBlink());
+        }
     }
     return S_OK;
 }
@@ -3497,6 +3503,7 @@ CTextBoxView::GetShouldRenderCaret(_Out_ bool *pShouldRenderCaret)
     static auto runtimeEnabledFeatureDetector = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector();
     bool isCaretRendered = m_canShowCaret
         && !m_pTextControl->IsReadOnly()
+        && m_pTextControl->IsCaretVisible()
         && m_pTextControl->IsFocused()
         && contentRoot->GetFocusManagerNoRef()->IsPluginFocused()
         && !IsDMActive()

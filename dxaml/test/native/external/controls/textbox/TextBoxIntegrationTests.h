@@ -79,6 +79,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that changing TextBox.Text calls the ValidationCommand's CanValidateCore override and only calls ValidateCore when CanValidateCore returns true.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyIsCaretVisibleDefaultsClearValueAndXamlMarkup)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies TextBox.IsCaretVisible default value, ClearValue restoration, and XAML markup parsing.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsCaretVisibleHidesAndTogglesCaretWhileFocused)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies TextBox.IsCaretVisible hides the caret element when false and restores it when toggled true or cleared while focused.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsCaretVisibleFalseBeforeFocusAndTypingSelectionPreserved)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies setting TextBox.IsCaretVisible=false before focus keeps the caret hidden while preserving focus, typing, and selection.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
     private:
         void ClearButtonHelper(bool clearButtonExpected) const;
     };

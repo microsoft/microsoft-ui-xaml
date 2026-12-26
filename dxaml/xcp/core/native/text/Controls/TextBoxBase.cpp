@@ -4571,6 +4571,14 @@ _Check_return_ HRESULT CTextBoxBase::OnPropertyChanged(_In_ const PropertyChange
             }
             break;
         }
+        case KnownPropertyIndex::TextBox_IsCaretVisible:
+        {
+            if (GetView())
+            {
+                IFC_RETURN(GetView()->ShowOrHideCaret());
+            }
+            break;
+        }
         case KnownPropertyIndex::TextBox_CharacterCasing:
         case KnownPropertyIndex::RichEditBox_CharacterCasing:
         {

@@ -3504,6 +3504,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        TextBox_IsCaretVisible = 2492,
     }
 
     // Define the stable XBF event indices
@@ -6294,6 +6295,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.TextBox_InputScope, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.InputScope", StableXbfTypeIndex.InputScope, StableXbfTypeIndex.TextBox, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.TextBox_InputValidationKind, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.InputValidationKind", StableXbfTypeIndex.InputValidationKind, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_InputValidationMode, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.InputValidationMode", StableXbfTypeIndex.InputValidationMode, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TextBox_IsCaretVisible, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.IsCaretVisible", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_IsColorFontEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.IsColorFontEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_IsCoreDesktopPopupMenuEnabled, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.IsCoreDesktopPopupMenuEnabled", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextBox_IsReadOnly, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.TextBox.IsReadOnly", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.TextBox, XamlPropertyFlags.None) },

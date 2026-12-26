@@ -2611,6 +2611,7 @@ enum class KnownPropertyIndex: UINT16
     TextBox_InputScope,
     TextBox_InputValidationKind,
     TextBox_InputValidationMode,
+    TextBox_IsCaretVisible,
     TextBox_IsColorFontEnabled,
     TextBox_IsCoreDesktopPopupMenuEnabled,
     TextBox_IsReadOnly,

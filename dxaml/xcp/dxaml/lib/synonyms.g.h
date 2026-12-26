@@ -449,6 +449,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::ISymbolIconSource ISymbolIconSource;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextBlock ITextBlock;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextBox ITextBox;
+    typedef ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_ExperimentalApi ITextBoxFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement ITextBoxFeature_HeaderPlacement;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextBoxBeforeTextChangingEventArgs ITextBoxBeforeTextChangingEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ITextBoxSelectionChangingEventArgs ITextBoxSelectionChangingEventArgs;

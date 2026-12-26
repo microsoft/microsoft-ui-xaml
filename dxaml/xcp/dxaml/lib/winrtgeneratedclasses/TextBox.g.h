@@ -23,7 +23,26 @@
 #else
 #define FEATURE_INPUTVALIDATION_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __TextBox_GUID "67027aca-57cd-4690-85b9-823162cd6eff"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsCaretVisible)(_Out_ BOOLEAN* pValue) override { return This()->get_IsCaretVisible(pValue); }
+        IFACEMETHOD(put_IsCaretVisible)(BOOLEAN value) override { return This()->put_IsCaretVisible(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -41,6 +60,9 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBox
         , public ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_ExperimentalApi, TextBoxGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement
 #endif
@@ -57,6 +79,9 @@ namespace DirectUI
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBox)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement)
 #endif
@@ -130,6 +155,8 @@ namespace DirectUI
         IFACEMETHOD(put_InputValidationKind)(ABI::Microsoft::UI::Xaml::Controls::InputValidationKind value) FEATURE_INPUTVALIDATION_OVERRIDE;
         IFACEMETHOD(get_InputValidationMode)(_Out_ ABI::Microsoft::UI::Xaml::Controls::InputValidationMode* pValue) FEATURE_INPUTVALIDATION_OVERRIDE;
         IFACEMETHOD(put_InputValidationMode)(ABI::Microsoft::UI::Xaml::Controls::InputValidationMode value) FEATURE_INPUTVALIDATION_OVERRIDE;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsCaretVisible(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsCaretVisible(BOOLEAN value);
         IFACEMETHOD(get_IsColorFontEnabled)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsColorFontEnabled)(BOOLEAN value) override;
         _Check_return_ HRESULT get_IsCoreDesktopPopupMenuEnabled(_Out_ BOOLEAN* pValue);
@@ -269,6 +296,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement
 #endif
@@ -276,6 +306,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(TextBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxFactory)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement)
 #endif
@@ -320,6 +353,7 @@ namespace DirectUI
         IFACEMETHOD(get_ProofingMenuFlyoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_DescriptionProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
+        IFACEMETHOD(get_IsCaretVisibleProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         
         
         
