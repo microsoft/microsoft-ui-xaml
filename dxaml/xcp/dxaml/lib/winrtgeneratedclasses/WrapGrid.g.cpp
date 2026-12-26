@@ -106,13 +106,13 @@ IFACEMETHODIMP DirectUI::WrapGridGenerated::put_VerticalChildrenAlignment(ABI::M
 
 HRESULT DirectUI::WrapGridFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IWrapGridStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IWrapGridStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IWrapGridStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory2*>(this);
     }
     else
     {

@@ -16,6 +16,13 @@
 
 #define __WrapGrid_GUID "7892a18c-f5ca-4485-8b11-a1cd6462aa5b"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class WrapGrid;
@@ -92,12 +99,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) WrapGridFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IWrapGridStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory2
     {
         BEGIN_INTERFACE_MAP(WrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(WrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory)
             INTERFACE_ENTRY(WrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IWrapGridStatics)
+            INTERFACE_ENTRY(WrapGridFactory, ABI::Microsoft::UI::Xaml::Controls::IWrapGridFactory2)
         END_INTERFACE_MAP(WrapGridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
