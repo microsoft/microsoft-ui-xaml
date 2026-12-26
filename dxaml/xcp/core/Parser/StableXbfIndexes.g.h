@@ -3500,6 +3500,12 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        CollectionViewSource_CanChangeLiveFiltering = 2492,
+        CollectionViewSource_CanChangeLiveGrouping = 2493,
+        CollectionViewSource_CanChangeLiveSorting = 2494,
+        CollectionViewSource_IsLiveFiltering = 2495,
+        CollectionViewSource_IsLiveGrouping = 2496,
+        CollectionViewSource_IsLiveSorting = 2497,
     };
 
     enum class StableEventIndex: UINT16
@@ -3849,6 +3855,6 @@ namespace Parser
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_IsLiveSorting) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }
