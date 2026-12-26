@@ -119,7 +119,10 @@ _Check_return_ HRESULT LoopingSelectorItemAutomationPeer::GetDataAutomationPeer(
         {
             IFC_RETURN(pOwnerNoRef->GetParentNoRef(&pLoopingSelectorNoRef));
 
-            ASSERT(pLoopingSelectorNoRef);
+            if (!pLoopingSelectorNoRef)
+            {
+                return S_OK;
+            }
 
             IFC_RETURN(wf::GetActivationFactory(
                 wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Automation_Peers_FrameworkElementAutomationPeer).Get(),
