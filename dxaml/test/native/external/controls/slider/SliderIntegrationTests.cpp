@@ -18,6 +18,7 @@
 #include <TreeHelper.h>
 #include <WUCRenderingScopeGuard.h>
 #include <locale.h>
+#include <limits>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -1568,6 +1569,74 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_ARE_EQUAL(std::wstring(cases[i].expected), texts[i],
                 WEX::Common::String().Format(L"Value %f, regional format %s, Language %s", cases[i].value, cases[i].regionalFormat, cases[i].language));
+        }
+    }
+
+    void SliderIntegrationTests::VerifyThumbToolTipShowsVeryLargeValues()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Button x:Name="button" Content="Focus target" />
+                        <Slider x:Name="slider" Width="200" />
+                    </StackPanel>)"));
+
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            button = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"button"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        struct LargeValueCase
+        {
+            double value;
+            double stepFrequency;
+            const wchar_t* start;
+            size_t length;
+        };
+        const LargeValueCase cases[] = {
+            { 1E+32, 1, L"1000000000000000", 33 },
+            { 1E+26, 0.0001, L"1000000000000000", 32 }, // 27 digits, the '.' and 4 decimals
+            { (std::numeric_limits<double>::max)(), 1, L"1797693134862315", 309 },
+        };
+
+        LOG_OUTPUT(L"Open the thumb ToolTip. A text that is too long for its buffer would end the process.");
+        ControlHelper::EnsureFocused(button);
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        std::vector<std::wstring> texts;
+        for (const auto& largeValueCase : cases)
+        {
+            RunOnUIThread([&]()
+            {
+                slider->StepFrequency = largeValueCase.stepFrequency;
+                slider->Maximum = largeValueCase.value;
+                slider->Value = largeValueCase.value;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto text = SliderIntegrationTestTypes::GetThumbToolTipText(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
+                texts.push_back(text ? text->Data() : L"<no text>");
+            });
+        }
+
+        // Move focus away before checking the texts, so that the thumb ToolTip does not stay open if a check fails.
+        ControlHelper::EnsureFocused(button);
+
+        for (size_t i = 0; i < ARRAYSIZE(cases); ++i)
+        {
+            const std::wstring start = cases[i].start;
+            const WEX::Common::String message = WEX::Common::String().Format(L"Value %g, StepFrequency %g", cases[i].value, cases[i].stepFrequency);
+            VERIFY_ARE_EQUAL(start, texts[i].substr(0, start.length()), message);
+            VERIFY_ARE_EQUAL(cases[i].length, texts[i].length(), message);
         }
     }
 

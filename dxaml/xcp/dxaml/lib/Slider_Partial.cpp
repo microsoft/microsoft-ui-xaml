@@ -1929,8 +1929,9 @@ DefaultDisambiguationUIConverter::Convert(
 
     // The "C" locale always writes a '.'. An app can give the C runtime another locale with setlocale.
     static const _locale_t cLocale = _wcreate_locale(LC_ALL, L"C");
-    WCHAR szValue[32];
-    IFCEXPECT(_swprintf_s_l(szValue, 32, szFormat, cLocale, roundedValue) >= 0);
+    // Fits every double with 4 decimals. _swprintf_s_l ends the process if the text doesn't fit.
+    WCHAR szValue[_CVTBUFSIZE];
+    IFCEXPECT(_swprintf_s_l(szValue, ARRAYSIZE(szValue), szFormat, cLocale, roundedValue) >= 0);
     strValue = szValue;
 
     if (spSlider && numPlacesPastDecimalPoint > 0)
