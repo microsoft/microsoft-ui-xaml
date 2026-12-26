@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using WUX = Microsoft.UI.Xaml;
@@ -50,7 +52,31 @@ namespace Private.Infrastructure.Hosting.WPF
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             WindowState = WindowState.Maximized;
             WindowStyle = WindowStyle.SingleBorderWindow;
+            // Use an explicit local ControlTemplate instead of relying on the default ThemeStyle template.
+            // On WM_THEMECHANGED (e.g., broadcast during display DPI changes), WPF invalidates ThemeStyle
+            // and tears down the default Window template, transiently detaching WindowsXamlHost (HwndHost)
+            // and reparenting its DesktopChildSiteBridge HWND to SystemResourceNotifyWindow. Because
+            // DesktopChildSiteBridge closes itself when reparented away from its host window, re-attaching
+            // WindowsXamlHost into the rebuilt template fails in a loop with E_UNEXPECTED (0x8000FFFF).
+            Template = CreateStaticWindowTemplate();
             close = false;
+        }
+
+        private static ControlTemplate CreateStaticWindowTemplate()
+        {
+            var template = new ControlTemplate(typeof(Window));
+            var border = new FrameworkElementFactory(typeof(Border));
+            border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Control.BackgroundProperty));
+            border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Control.BorderBrushProperty));
+            border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Control.BorderThicknessProperty));
+
+            var adornerDecorator = new FrameworkElementFactory(typeof(AdornerDecorator));
+            adornerDecorator.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+            border.AppendChild(adornerDecorator);
+
+            template.VisualTree = border;
+            template.Seal();
+            return template;
         }
 
         internal IntPtr CurrentMainWindowHandle
