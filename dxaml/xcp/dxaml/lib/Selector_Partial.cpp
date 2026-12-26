@@ -1454,30 +1454,36 @@ IFACEMETHODIMP
     {
         UINT collectionIndex = 0;
 
-        // If the ISelectionInfo is implemented by the DataSource,
-        // we let the DataSource handle selection
-        if (m_tpDataSourceAsSelectionInfo)
-        {
-            // In this case, we only want to update the SelectorItem.IsSelected property
-            // We do not want to update selection (or call any of the selection interfaces to select or deselect)
-            // Changing IsSelected will call Selector::NotifyListItemSelected
-            // In NotifyListItemSelected, we will not call selection interface functions when the Selection is prevented
-            PreventSelectionReentrancy();
+        bool isSelectionPatternApplicable = true;
+        IFC(IsSelectionPatternApplicable(&isSelectionPatternApplicable));
 
-            IFC(m_tpDataSourceAsSelectionInfo->IsSelected(newIndex, &hasItem));
-        }
-        else
+        if (isSelectionPatternApplicable)
         {
-            IFC(m_selection.Has(newIndex, collectionIndex, hasItem));
-        }
+            // If the ISelectionInfo is implemented by the DataSource,
+            // we let the DataSource handle selection
+            if (m_tpDataSourceAsSelectionInfo)
+            {
+                // In this case, we only want to update the SelectorItem.IsSelected property
+                // We do not want to update selection (or call any of the selection interfaces to select or deselect)
+                // Changing IsSelected will call Selector::NotifyListItemSelected
+                // In NotifyListItemSelected, we will not call selection interface functions when the Selection is prevented
+                PreventSelectionReentrancy();
 
-        if (hasItem)
-        {
-            IFC(pSelectorItemNoRef->put_IsSelected(TRUE));
-        }
-        else
-        {
-            IFC(pSelectorItemNoRef->put_IsSelected(FALSE));
+                IFC(m_tpDataSourceAsSelectionInfo->IsSelected(newIndex, &hasItem));
+            }
+            else
+            {
+                IFC(m_selection.Has(newIndex, collectionIndex, hasItem));
+            }
+
+            if (hasItem)
+            {
+                IFC(pSelectorItemNoRef->put_IsSelected(TRUE));
+            }
+            else
+            {
+                IFC(pSelectorItemNoRef->put_IsSelected(FALSE));
+            }
         }
 
         // we cannot check for focus on every container here, since that is very expensive
@@ -1629,6 +1635,13 @@ _Check_return_
 
     INT newIndex = 0;
     SelectionChanger* pSelectionChanger = nullptr;
+
+    bool isSelectionPatternApplicable = true;
+    IFC(IsSelectionPatternApplicable(&isSelectionPatternApplicable));
+    if (!isSelectionPatternApplicable)
+    {
+        goto Cleanup;
+    }
 
     IFC(IndexFromContainer(pSelectorItem, &newIndex));
 
