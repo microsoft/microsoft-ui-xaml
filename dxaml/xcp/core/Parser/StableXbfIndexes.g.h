@@ -3500,6 +3500,8 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        CalendarDatePicker_IsEditable = 2492,
+        CalendarDatePicker_Text = 2493,
     };
 
     enum class StableEventIndex: UINT16
@@ -3846,9 +3848,10 @@ namespace Parser
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        CalendarDatePicker_DateValidationError = 342,
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CollectionViewSource_Culture) + 1;
-    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::CalendarDatePicker_Text) + 1;
+    static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::CalendarDatePicker_DateValidationError) + 1;
 }

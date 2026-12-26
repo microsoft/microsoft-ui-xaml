@@ -15067,6 +15067,86 @@
                 Text="{TemplateBinding PlaceholderText}"
                 Padding="12, 0, 0, 2"
                 VerticalAlignment="Center" />
+                        <TextBox x:Name="EditableText"
+                Grid.Row="1"
+                Grid.Column="1"
+                Grid.ColumnSpan="2"
+                Padding="12,5,32,6"
+                MinHeight="32"
+                BorderThickness="{TemplateBinding BorderThickness}"
+                BorderBrush="Transparent"
+                Background="Transparent"
+                Foreground="{TemplateBinding Foreground}"
+                CornerRadius="{TemplateBinding CornerRadius}"
+                PlaceholderText="{TemplateBinding PlaceholderText}"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Stretch"
+                Visibility="Collapsed"
+                x:Load="False">
+                            <TextBox.Template>
+                                <ControlTemplate TargetType="TextBox">
+                                    <Grid>
+                                        <VisualStateManager.VisualStateGroups>
+                                            <VisualStateGroup x:Name="CommonStates">
+                                                <VisualState x:Name="Normal" />
+                                                <VisualState x:Name="Disabled">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundDisabled}" />
+                                                        <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushDisabled}" />
+                                                        <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextControlForegroundDisabled}" />
+                                                        <Setter Target="PlaceholderTextContentPresenter.Foreground" Value="{ThemeResource TextControlPlaceholderForegroundDisabled}" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                                <VisualState x:Name="PointerOver">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundPointerOver}" />
+                                                        <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushPointerOver}" />
+                                                        <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextControlForegroundPointerOver}" />
+                                                        <Setter Target="PlaceholderTextContentPresenter.Foreground" Value="{ThemeResource TextControlPlaceholderForegroundPointerOver}" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                                <VisualState x:Name="Focused">
+                                                    <VisualState.Setters>
+                                                        <Setter Target="BorderElement.Background" Value="{ThemeResource TextControlBackgroundFocused}" />
+                                                        <Setter Target="BorderElement.BorderBrush" Value="{ThemeResource TextControlBorderBrushFocused}" />
+                                                        <Setter Target="BorderElement.BorderThickness" Value="{ThemeResource TextControlBorderThemeThickness}" />
+                                                        <Setter Target="ContentElement.Foreground" Value="{ThemeResource TextControlForegroundFocused}" />
+                                                        <Setter Target="PlaceholderTextContentPresenter.Foreground" Value="{ThemeResource TextControlPlaceholderForegroundFocused}" />
+                                                    </VisualState.Setters>
+                                                </VisualState>
+                                            </VisualStateGroup>
+                                        </VisualStateManager.VisualStateGroups>
+                                        <Border x:Name="BorderElement"
+                                            Background="{TemplateBinding Background}"
+                                            BorderBrush="{TemplateBinding BorderBrush}"
+                                            BorderThickness="{TemplateBinding BorderThickness}"
+                                            CornerRadius="{TemplateBinding CornerRadius}"
+                                            Control.IsTemplateFocusTarget="True" />
+                                        <ScrollViewer x:Name="ContentElement"
+                                            Margin="{TemplateBinding BorderThickness}"
+                                            Padding="{TemplateBinding Padding}"
+                                            HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}"
+                                            HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}"
+                                            VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}"
+                                            VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}"
+                                            IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}"
+                                            IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}"
+                                            IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}"
+                                            IsTabStop="False"
+                                            ZoomMode="Disabled"
+                                            AutomationProperties.AccessibilityView="Raw" />
+                                        <TextBlock x:Name="PlaceholderTextContentPresenter"
+                                            Foreground="{ThemeResource TextControlPlaceholderForeground}"
+                                            Margin="{TemplateBinding BorderThickness}"
+                                            Padding="{TemplateBinding Padding}"
+                                            Text="{TemplateBinding PlaceholderText}"
+                                            TextAlignment="{TemplateBinding TextAlignment}"
+                                            TextWrapping="{TemplateBinding TextWrapping}"
+                                            IsHitTestVisible="False" />
+                                    </Grid>
+                                </ControlTemplate>
+                            </TextBox.Template>
+                        </TextBox>
                         <FontIcon x:Name="CalendarGlyph"
                 Grid.Row="1"
                 Grid.Column="2"
@@ -15076,6 +15156,12 @@
                 FontSize="12"
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center" />
+                        <Border x:Name="CalendarButtonOverlay"
+                Grid.Row="1"
+                Grid.Column="2"
+                Background="Transparent"
+                Visibility="Collapsed"
+                x:Load="False" />
                         <ContentPresenter x:Name="DescriptionPresenter"
                 Grid.Row="2"
                 Grid.Column="1"

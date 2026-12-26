@@ -1010,10 +1010,47 @@ namespace Microsoft.UI.Xaml.Controls
         }
     }
 
+    [DXamlIdlGroup("Controls2")]
+    [TypeFlags(IsCreateableFromXAML = false)]
+    [FrameworkTypePattern]
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [Guids(ClassGuid = "a8c3f1d2-4b6e-4c9a-9e1f-7d2b5a8c3e41")]
+    public sealed class CalendarDatePickerDateValidationErrorEventArgs
+     : Microsoft.UI.Xaml.EventArgs
+    {
+        internal CalendarDatePickerDateValidationErrorEventArgs()
+        {
+        }
+
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Windows.Foundation.String Text
+        {
+            get;
+            internal set;
+        }
+
+        [TypeTable(IsExcludedFromDXaml = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Windows.Foundation.HRESULT Exception
+        {
+            get;
+            internal set;
+        }
+
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        public Windows.Foundation.Boolean ThrowException
+        {
+            get;
+            set;
+        }
+    }
+
     [FrameworkTypePattern]
     [CodeGen(partial: true)]
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [DXamlIdlGroup("Controls2")]
     [Guids(ClassGuid = "21fc60de-a985-4a7d-a422-cbe43b1627ec")]
     public class CalendarDatePicker
@@ -1021,6 +1058,9 @@ namespace Microsoft.UI.Xaml.Controls
     {
         public event Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventHandler CalendarViewDayItemChanging;
         public event Windows.Foundation.TypedEventHandler<CalendarDatePicker, CalendarDatePickerDateChangedEventArgs>  DateChanged;
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public event Windows.Foundation.TypedEventHandler<CalendarDatePicker, CalendarDatePickerDateValidationErrorEventArgs> DateValidationError;
 
         [EventHandlerType(EventHandlerKind.TypedArgs)]
         public event Microsoft.UI.Xaml.EventHandler Opened;
@@ -1045,6 +1085,12 @@ namespace Microsoft.UI.Xaml.Controls
         public Windows.Foundation.String DateFormat { get; set; }
 
         public Windows.Foundation.String PlaceholderText { get; set; }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Windows.Foundation.Boolean IsEditable { get; set; }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Windows.Foundation.String Text { get; set; }
 
         [VelocityFeature("Feature_HeaderPlacement")]
         [NativeStorageType(ValueType.valueEnum)]

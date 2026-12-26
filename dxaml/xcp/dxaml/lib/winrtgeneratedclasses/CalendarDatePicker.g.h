@@ -18,7 +18,30 @@
 #else
 #define FEATURE_HEADERPLACEMENT_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __CalendarDatePicker_GUID "21fc60de-a985-4a7d-a422-cbe43b1627ec"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_IsEditable)(_Out_ BOOLEAN* pValue) override { return This()->get_IsEditable(pValue); }
+        IFACEMETHOD(put_IsEditable)(BOOLEAN value) override { return This()->put_IsEditable(value); }
+        IFACEMETHOD(get_Text)(_Out_ HSTRING* pValue) override { return This()->get_Text(pValue); }
+        IFACEMETHOD(put_Text)(_In_opt_ HSTRING value) override { return This()->put_Text(value); }
+        IFACEMETHOD(add_DateValidationError)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_DateValidationError(pValue, pToken); }
+        IFACEMETHOD(remove_DateValidationError)(EventRegistrationToken token) override { return This()->remove_DateValidationError(token); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -29,6 +52,9 @@ namespace DirectUI
     class __declspec(novtable) CalendarDatePickerGenerated:
         public DirectUI::Control
         , public ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_ExperimentalApi, CalendarDatePickerGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_HeaderPlacement
 #endif
@@ -39,6 +65,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(CalendarDatePickerGenerated, DirectUI::Control)
             INTERFACE_ENTRY(CalendarDatePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(CalendarDatePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(CalendarDatePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_HeaderPlacement)
 #endif
@@ -51,6 +80,9 @@ namespace DirectUI
         // Event source typedefs.
         typedef CEventSource<ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventHandler, ABI::Microsoft::UI::Xaml::Controls::ICalendarView, ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItemChangingEventArgs> CalendarViewDayItemChangingEventSourceType;
         typedef CEventSource<ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateChangedEventArgs*>, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerDateChangedEventArgs> DateChangedEventSourceType;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        typedef CEventSource<ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateValidationErrorEventArgs*>, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerDateValidationErrorEventArgs> DateValidationErrorEventSourceType;
+#endif
         typedef CEventSource<ABI::Windows::Foundation::IEventHandler<IInspectable*>, IInspectable, IInspectable> OpenedEventSourceType;
         typedef CEventSource<ABI::Windows::Foundation::IEventHandler<IInspectable*>, IInspectable, IInspectable> ClosedEventSourceType;
 
@@ -89,6 +121,8 @@ namespace DirectUI
         IFACEMETHOD(put_HeaderTemplate)(_In_opt_ ABI::Microsoft::UI::Xaml::IDataTemplate* pValue) override;
         IFACEMETHOD(get_IsCalendarOpen)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsCalendarOpen)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsEditable(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsEditable(BOOLEAN value);
         IFACEMETHOD(get_IsGroupLabelVisible)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_IsGroupLabelVisible)(BOOLEAN value) override;
         IFACEMETHOD(get_IsOutOfScopeEnabled)(_Out_ BOOLEAN* pValue) override;
@@ -103,6 +137,8 @@ namespace DirectUI
         IFACEMETHOD(put_MinDate)(ABI::Windows::Foundation::DateTime value) override;
         IFACEMETHOD(get_PlaceholderText)(_Out_ HSTRING* pValue) override;
         IFACEMETHOD(put_PlaceholderText)(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Text(_Out_ HSTRING* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_Text(_In_opt_ HSTRING value);
 
         // Events.
         _Check_return_ HRESULT GetCalendarViewDayItemChangingEventSourceNoRef(_Outptr_ CalendarViewDayItemChangingEventSourceType** ppEventSource);
@@ -114,6 +150,11 @@ namespace DirectUI
         _Check_return_ HRESULT GetDateChangedEventSourceNoRef(_Outptr_ DateChangedEventSourceType** ppEventSource);
         IFACEMETHOD(add_DateChanged)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateChangedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_DateChanged)(EventRegistrationToken token) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT GetDateValidationErrorEventSourceNoRef(_Outptr_ DateValidationErrorEventSourceType** ppEventSource);
+        _Check_return_ HRESULT STDMETHODCALLTYPE add_DateValidationError(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT STDMETHODCALLTYPE remove_DateValidationError(EventRegistrationToken token);
+#endif
         _Check_return_ HRESULT GetOpenedEventSourceNoRef(_Outptr_ OpenedEventSourceType** ppEventSource);
         IFACEMETHOD(add_Opened)(_In_ ABI::Windows::Foundation::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) override;
         IFACEMETHOD(remove_Opened)(EventRegistrationToken token) override;
@@ -148,6 +189,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStaticsFeature_HeaderPlacement
 #endif
@@ -155,6 +199,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(CalendarDatePickerFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(CalendarDatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFactory)
             INTERFACE_ENTRY(CalendarDatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(CalendarDatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(CalendarDatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStaticsFeature_HeaderPlacement)
 #endif
@@ -171,6 +218,8 @@ namespace DirectUI
         IFACEMETHOD(get_IsCalendarOpenProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_DateFormatProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_PlaceholderTextProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_IsEditableProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_TextProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
         IFACEMETHOD(get_HeaderProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderTemplateProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;

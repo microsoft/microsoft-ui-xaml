@@ -833,6 +833,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "BrushTransition_Partial.h"
 #include "CacheMode.g.h"
 #include "CalendarDatePickerDateChangedEventArgs_Partial.h"
+#include "CalendarDatePickerDateValidationErrorEventArgs.g.h"
 #include "CalendarViewDayItemChangingEventArgs_Partial.h"
 #include "CalendarViewSelectedDatesChangedEventArgs.g.h"
 #include "CalendarViewTemplateSettings.g.h"
@@ -1984,6 +1985,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &ctl::CreateComObjectInstanceNoInit<DirectUI::CacheMode>, // Framework constructor
     },
     // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateChangedEventArgs
+    {
+        nullptr, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs
     {
         nullptr, // Core constructor
         nullptr, // Framework constructor
@@ -14664,6 +14670,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsEditable
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.CalendarDatePicker.IsGroupLabelVisible
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -14707,6 +14720,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.Controls.CalendarDatePicker.PlaceholderText
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.CalendarDatePicker.Text
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

@@ -40,6 +40,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates the AutomationControlType reported by CalendarDatePicker")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyEditableCalendarDatePickerUIAValuePattern)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates IValueProvider IsReadOnly and SetValue when CalendarDatePicker.IsEditable is true.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
 
     private: 
         // Verify the value by IValueProvider on AutomationPeer is the same with displayed DateText
