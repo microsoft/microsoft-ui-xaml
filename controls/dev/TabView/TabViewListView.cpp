@@ -72,15 +72,22 @@ void TabViewListView::PrepareContainerForItemOverride(const winrt::DependencyObj
         if (const auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
         {
             tvi->OnTabViewWidthModeChanged(tabView.TabWidthMode());
+            tvi->OnCloseButtonOverlayModeChanged(tabView.CloseButtonOverlayMode());
+            tvi->OnTabStripPlacementChanged(tabView.TabStripPlacement());
             tvi->SetParentTabView(tabView);
 
             parentTabView = tabView;
         }
     }
+    else
+    {
+        tvi->OnTabStripPlacementChanged(parentTabView.TabStripPlacement());
+    }
 
     if (parentTabView)
     {
         auto parentTabViewImpl = winrt::get_self<TabView>(parentTabView);
+        parentTabViewImpl->UpdateItemsPanelOrientation();
         parentTabViewImpl->UpdateTabWidths();
     }
 
@@ -98,13 +105,19 @@ void TabViewListView::OnContainerContentChanging(const winrt::IInspectable& send
 
 void TabViewListView::UpdateBottomBorderVisualState()
 {
+    bool isVertical = false;
+    if (const auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
+    {
+        isVertical = winrt::get_self<TabView>(tabView)->IsVerticalTabStrip();
+    }
+
     winrt::VisualStateManager::GoToState(
         *this,
-        (SelectedIndex() == 0) ? L"LeftBottomBorderLineShort" : L"LeftBottomBorderLineNormal",
+        (!isVertical && SelectedIndex() == 0) ? L"LeftBottomBorderLineShort" : L"LeftBottomBorderLineNormal",
         false /*useTransitions*/);
 
     winrt::VisualStateManager::GoToState(
         *this,
-        (SelectedIndex() == (int)(Items().Size() - 1)) ? L"RightBottomBorderLineShort" : L"RightBottomBorderLineNormal",
+        (!isVertical && SelectedIndex() == (int)(Items().Size() - 1)) ? L"RightBottomBorderLineShort" : L"RightBottomBorderLineNormal",
         false /*useTransitions*/);
 }

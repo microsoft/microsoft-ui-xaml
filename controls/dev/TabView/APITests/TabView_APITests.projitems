@@ -12,6 +12,7 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)TabViewCoverageTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TabViewItemShapeTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)TabViewTabStripPlacementTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TabViewTests.cs" />
   </ItemGroup>
 </Project>

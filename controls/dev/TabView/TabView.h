@@ -232,9 +232,13 @@ public:
     void OnCloseButtonOverlayModePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnTabItemsSourcePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnTabWidthModePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
+    void OnTabStripPlacementPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnSelectedIndexPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnSelectedItemPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
     void OnCanTearOutTabsPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args);
+
+    bool IsVerticalTabStrip();
+    void UpdateItemsPanelOrientation();
 
     void OnItemsChanged(winrt::IInspectable const& item);
     void UpdateTabContent();
@@ -263,6 +267,7 @@ private:
     void OnLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnUnloaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnScrollViewerLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnScrollViewerSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     void OnAddButtonClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnScrollDecreaseClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnScrollIncreaseClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
@@ -298,6 +303,9 @@ private:
 
     void UpdateScrollViewerDecreaseAndIncreaseButtonsViewState();
     void UpdateListViewItemContainerTransitions();
+    void UpdateTabStripPlacement();
+    void UpdateVerticalScrollButtonVisibility(bool visible);
+    std::wstring_view GetTabStripPlacementVisualStateName();
 
     void UnhookEventsAndClearFields();
 
@@ -341,6 +349,11 @@ private:
     tracker_ref<winrt::ColumnDefinition> m_addButtonColumn{ this };
     tracker_ref<winrt::ColumnDefinition> m_rightContentColumn{ this };
 
+    tracker_ref<winrt::RowDefinition> m_topContentRow{ this };
+    tracker_ref<winrt::RowDefinition> m_tabRow{ this };
+    tracker_ref<winrt::RowDefinition> m_addButtonRow{ this };
+    tracker_ref<winrt::RowDefinition> m_bottomContentRow{ this };
+
     tracker_ref<winrt::ListView> m_listView{ this };
     tracker_ref<winrt::ContentPresenter> m_tabContentPresenter{ this };
     tracker_ref<winrt::ContentPresenter> m_rightContentPresenter{ this };
@@ -348,6 +361,8 @@ private:
     tracker_ref<winrt::FxScrollViewer> m_scrollViewer{ this };
     tracker_ref<winrt::RepeatButton> m_scrollDecreaseButton{ this };
     tracker_ref<winrt::RepeatButton> m_scrollIncreaseButton{ this };
+    tracker_ref<winrt::Border> m_scrollDecreaseButtonContainer{ this };
+    tracker_ref<winrt::Border> m_scrollIncreaseButtonContainer{ this };
     tracker_ref<winrt::Button> m_addButton{ this };
     tracker_ref<winrt::ItemsPresenter> m_itemsPresenter{ this };
 
@@ -371,6 +386,7 @@ private:
 
     winrt::FxScrollViewer::Loaded_revoker m_scrollViewerLoadedRevoker{};
     winrt::FxScrollViewer::ViewChanged_revoker m_scrollViewerViewChangedRevoker{};
+    winrt::FrameworkElement::SizeChanged_revoker m_scrollViewerSizeChangedRevoker{};
 
     winrt::Button::Click_revoker m_addButtonClickRevoker{};
 
