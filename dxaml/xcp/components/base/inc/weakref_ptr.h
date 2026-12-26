@@ -34,8 +34,8 @@ namespace xref
         //static_assert(std::is_base_of<CDependencyObject, Ty>::value, "weakref_ptr only supported for types derived from CDependencyObject");
         typedef xref::details::control_block ref_count_type;
 
-        template <typename Ty>
-            friend weakref_ptr<Ty> get_weakref(_In_opt_ Ty* pTargetObject);
+        template <typename FriendType>
+            friend weakref_ptr<FriendType> get_weakref(_In_opt_ FriendType* pTargetObject);
 
         weakref_ptr() WI_NOEXCEPT
         {}

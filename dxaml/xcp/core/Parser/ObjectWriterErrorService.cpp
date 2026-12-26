@@ -135,7 +135,7 @@ _Check_return_ HRESULT ObjectWriterErrorService::ReportSetValueError(
 {
     switch (errorResult)
     {
-    case E_SV_NO_EVENT_ROOT:
+    case static_cast<HRESULT>(E_SV_NO_EVENT_ROOT):
         IFC_RETURN(ReportError(AG_E_PARSER2_NO_EVENT_ROOT, inLineInfo, inssPropertyName));
         break;
     default:

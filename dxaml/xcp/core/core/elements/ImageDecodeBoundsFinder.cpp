@@ -101,7 +101,7 @@ _Check_return_ HRESULT ImageDecodeBoundsFinder::ComputeDecodeBoundsForUIElement(
             // We now have the overall scale factor.  Convert from logical to physical size.
             UINT32 width = XcpRound(bounds.Width * scaleX);
             UINT32 height = XcpRound(bounds.Height * scaleY);
-            XSIZE size = {width, height};
+            XSIZE size = {static_cast<XINT32>(width), static_cast<XINT32>(height)};
 
             // If the result requires image tiling, then we currently have to fall back to natural size.
             // TODO:  Add support for this case

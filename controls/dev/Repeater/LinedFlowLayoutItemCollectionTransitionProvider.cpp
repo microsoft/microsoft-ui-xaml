@@ -190,7 +190,7 @@ void LinedFlowLayoutItemCollectionTransitionProvider::StartMoveTransitions(
             // kept its size is already clipped by its layout clip.
             const auto element = progress.Element();
             const auto elementAsFE = element.try_as<winrt::FrameworkElement>();
-            const winrt::Thickness margin = elementAsFE ? elementAsFE.Margin() : winrt::Thickness{ 0 };
+            const winrt::Thickness margin = elementAsFE ? elementAsFE.Margin() : winrt::Thickness{};
             const float rightInset = newBounds.Width - oldBounds.Width > Epsilon ?
                 std::max(0.0f, element.ActualSize().x + static_cast<float>(margin.Left + margin.Right) - oldBounds.Width) : 0.0f;
             const float bottomInset = newBounds.Height - oldBounds.Height > Epsilon ?

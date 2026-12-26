@@ -165,7 +165,7 @@ SnapPointBase* SnapPointWrapper<T>::GetSnapPointFromWrapper(const SnapPointWrapp
 {
     if (snapPointWrapper)
     {
-        winrt::SnapPointBase winrtPreviousSnapPoint = snapPointWrapper->SnapPoint().as<winrt::SnapPointBase>();
+        winrt::SnapPointBase winrtPreviousSnapPoint = snapPointWrapper->SnapPoint().template as<winrt::SnapPointBase>();
         return winrt::get_self<SnapPointBase>(winrtPreviousSnapPoint);
     }
     return nullptr;

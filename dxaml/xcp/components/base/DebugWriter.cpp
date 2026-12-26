@@ -81,40 +81,40 @@ void __stdcall WILResultMessageCallback(_Inout_ wil::FailureInfo* pFailure, _Ino
 
     switch (pFailure->hr)
     {
-    case 0x802b000a: // E_XAMLPARSEFAILED
+    case static_cast<HRESULT>(0x802b000a): // E_XAMLPARSEFAILED
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_XAMLPARSEFAILED\n");
         break;
-    case 0x802b0014: // E_LAYOUTCYCLE
+    case static_cast<HRESULT>(0x802b0014): // E_LAYOUTCYCLE
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_LAYOUTCYCLE\n");
         break;
-    case 0x88000fa8: // AG_E_LAYOUT_CYCLE
+    case static_cast<HRESULT>(0x88000fa8): // AG_E_LAYOUT_CYCLE
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"AG_E_LAYOUT_CYCLE\n");
         break;
-    case 0x800f1000: // E_NER_INVALID_OPERATION
+    case static_cast<HRESULT>(0x800f1000): // E_NER_INVALID_OPERATION
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_NER_INVALID_OPERATION\n");
         break;
-    case 0x800f1001: // E_NER_ARGUMENT_EXCEPTION
+    case static_cast<HRESULT>(0x800f1001): // E_NER_ARGUMENT_EXCEPTION
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_NER_ARGUMENT_EXCEPTION\n");
         break;
-    case 0x8001010E: // RPC_E_WRONG_THREAD
+    case static_cast<HRESULT>(0x8001010E): // RPC_E_WRONG_THREAD
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"RPC_E_WRONG_THREAD\n");
         break;
-    case 0x80070057: // E_INVALIDARG
+    case static_cast<HRESULT>(0x80070057): // E_INVALIDARG
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_INVALIDARG\n");
         break;
-    case 0x8000000B: // E_BOUNDS
+    case static_cast<HRESULT>(0x8000000B): // E_BOUNDS
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_BOUNDS\n");
         break;
-    case 0x80000019: // E_ASYNC_OPERATION_NOT_STARTED
+    case static_cast<HRESULT>(0x80000019): // E_ASYNC_OPERATION_NOT_STARTED
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_ASYNC_OPERATION_NOT_STARTED\n");
         break;
-    case 0x800710DD: // E_INVALID_OPERATION
+    case static_cast<HRESULT>(0x800710DD): // E_INVALID_OPERATION
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_INVALID_OPERATION\n");
         break;
-    case 0x8007000E: // E_OUTOFMEMORY
+    case static_cast<HRESULT>(0x8007000E): // E_OUTOFMEMORY
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_OUTOFMEMORY\n");
         break;
-    case 0x8000ffff: // E_UNEXPECTED
+    case static_cast<HRESULT>(0x8000ffff): // E_UNEXPECTED
         dest = wil::details::LogStringPrintf(dest, destEnd, L"%ws", L"E_UNEXPECTED\n");
         break;
     default:

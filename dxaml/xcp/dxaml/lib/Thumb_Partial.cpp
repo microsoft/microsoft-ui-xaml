@@ -69,6 +69,8 @@ Thumb::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
                 m_prePenDragManipulationMode = xaml_input::ManipulationModes_None;
             }
             break;
+        default:
+            break;
     }
 
 Cleanup:

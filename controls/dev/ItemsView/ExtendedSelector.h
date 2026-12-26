@@ -9,7 +9,7 @@ class ExtendedSelector : public SelectorBase
 {
 public:
     ExtendedSelector();
-    ~ExtendedSelector();
+    ~ExtendedSelector() override;
 
     void OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift, winrt::ItemContainerInteractionTrigger const& interactionTrigger) override;
     void OnFocusedAction(winrt::IndexPath const& index, bool ctrl, bool shift) override;

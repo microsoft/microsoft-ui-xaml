@@ -53,6 +53,8 @@ _Check_return_ HRESULT SelectorItem::OnPropertyChanged2(_In_ const PropertyChang
                 IFC(OnIsSelectedChanged(!!args.m_pNewValue->AsBool()));
                 break;
             }
+        default:
+            break;
     }
 
 Cleanup:

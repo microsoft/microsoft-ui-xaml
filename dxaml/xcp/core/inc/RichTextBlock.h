@@ -264,14 +264,14 @@ public:
         );
 
     _Check_return_ HRESULT HitTestLink(
-        _In_ XPOINTF* ptPointer,
+        _In_ XPOINTF ptPointer,
         _Outptr_ CHyperlink** ppLink
         );
 
     static _Check_return_ HRESULT HitTestLink(
         _In_ ITextContainer* pTextContainer,
         _In_ CUIElement* pSender,
-        _In_ XPOINTF* ptPointer,
+        _In_ XPOINTF ptPointer,
         _In_ ITextView* pTextView,
         _Outptr_ CHyperlink** ppLink
         );

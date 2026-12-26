@@ -114,7 +114,7 @@ _Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cd
 // errors for now.
 
 #pragma warning(suppress: 28301) // warning C28301: No annotations for first declaration
-void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress)
+void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress) noexcept
 {
     if (pAddress)
     {
@@ -123,7 +123,7 @@ void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress)
 }
 
 #pragma warning(suppress: 28301) // warning C28301: No annotations for first declaration
-void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress)
+void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress) noexcept
 {
     if (pAddress)
     {

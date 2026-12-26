@@ -11,6 +11,7 @@
 #include <wrl\module.h>
 #include <roapi.h>
 #include <atomic>
+#include <bit>
 #include "LifetimeHandler.h"
 #include <crtdbg.h>
 #include <stdlib.h>
@@ -102,7 +103,7 @@ DllGetActivationFactory_t GetMuxActivationFactoryFn()
                     }
                     else
                     {
-                        auto fn = reinterpret_cast<DllGetActivationFactory_t>(
+                        auto fn = std::bit_cast<DllGetActivationFactory_t>(
                             GetProcAddress(mod, "DllGetActivationFactory"));
                         if (!fn)
                         {
@@ -195,7 +196,7 @@ int32_t __stdcall MuxcActivationHandler(
             continue;
         }
 
-        auto getFactoryMethod = reinterpret_cast<HRESULT(WINAPI*)(HSTRING, IActivationFactory**)>(
+        auto getFactoryMethod = std::bit_cast<DllGetActivationFactory_t>(
             GetProcAddress(hModule, "DllGetActivationFactory"));
 
         if (!getFactoryMethod)
@@ -325,7 +326,7 @@ void* __stdcall winrt_get_activation_factory(std::wstring_view const& name);
 //
 // We don't need cppwinrt's WRL fallback here -- MUXC has no WRL ActivatableClass(...)
 // registrations, so every successful activation comes from winrt_get_activation_factory.
-extern "C" __control_entrypoint(DllExport)
+__control_entrypoint(DllExport)
 STDAPI DllTryGetActivationFactory(_In_ HSTRING activatableClassId, _Out_ ::IActivationFactory** factory) noexcept try
 {
     *factory = nullptr;

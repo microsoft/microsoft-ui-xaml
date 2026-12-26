@@ -48,7 +48,6 @@ class TypedFacadeAnimationHelperCallbacks : public FacadeAnimationHelperCallback
 private:
     T* m_object;
 public:
-    template <class T>
     TypedFacadeAnimationHelperCallbacks(T* object) : m_object(object)
     {
     }

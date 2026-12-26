@@ -181,6 +181,8 @@ _Check_return_ HRESULT CPasswordBox::SetValue(_In_ const SetValueParams& args)
             IFC(OnInputScopeChanged(m_pInputScope));
             break;
 
+        default:
+            break;
     }
 
 Cleanup:
@@ -500,6 +502,7 @@ _Check_return_ HRESULT CPasswordBox::ValidateSetValueArguments(
             break;
 
         case KnownPropertyIndex::PasswordBox_PasswordChar:
+        {
             xstring_ptr strPasswordChar;
             if (value.GetType() == valueString)
             {
@@ -519,6 +522,10 @@ _Check_return_ HRESULT CPasswordBox::ValidateSetValueArguments(
             {
                 IFC_RETURN(E_INVALIDARG);
             }
+            break;
+        }
+
+        default:
             break;
     }
 

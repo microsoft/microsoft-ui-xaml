@@ -27,14 +27,14 @@ const WCHAR DatePickerFlyoutPresenter::_contentPanelName[] = L"ContentPanel";
 const WCHAR DatePickerFlyoutPresenter::_titlePresenterName[] = L"TitlePresenter";
 
 DatePickerFlyoutPresenter::DatePickerFlyoutPresenter() :
+    _acceptDismissButtonsVisible(true),
+    _reactionToSelectionChangeAllowed(FALSE),
     _isInitializing(TRUE),
     _dayVisible(TRUE),
     _monthVisible(TRUE),
     _yearVisible(TRUE),
-    _reactionToSelectionChangeAllowed(FALSE),
     _minYear(wf::DateTime()),
-    _maxYear(wf::DateTime()),
-    _acceptDismissButtonsVisible(true)
+    _maxYear(wf::DateTime())
 {}
 
 _Check_return_ HRESULT
@@ -657,7 +657,6 @@ _Check_return_ HRESULT DatePickerFlyoutPresenter::SetDate(_In_ wf::DateTime newD
     // of where to place the user's position in the looping selectors.
     if (newDate.UniversalTime == 0)
     {
-        wf::DateTime dateTime = {};
         wrl::ComPtr<wg::ICalendar> calendar;
 
         IFC_RETURN(CreateNewCalendar(_calendarIdentifier.Get(), &calendar));

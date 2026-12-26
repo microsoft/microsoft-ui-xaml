@@ -30,6 +30,10 @@ struct ITextRange2;
 #include "PalAutomationServices.h"
 #include "xamlbehaviormode.h"
 
+#if !defined(NO_XCP_NEW_AND_DELETE)
+#include "XcpAllocation.h"
+#endif
+
 template <class T> class xvector;
 #include <vadefs.h>
 
@@ -276,9 +280,6 @@ struct IPALCoreServices
 _Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new(size_t cSize);
 _Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new[](size_t cSize);
 
-enum NoFailFastAllocationPolicy;
-enum ZeroMemAllocationPolicy;
-
 _Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new(size_t cSize, NoFailFastAllocationPolicy);
 _Ret_notnull_ _Post_writable_byte_size_(cSize) XCP_FORCEINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize, NoFailFastAllocationPolicy);
 
@@ -290,14 +291,11 @@ _Ret_notnull_ _Post_writable_byte_size_(cSize) XCP_FORCEINLINE __declspec(alloca
 // properly annotate it. We disable this warning to avoid inconsistent annotation
 // errors for now.
 #pragma warning(disable:28301)
-void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress);
-void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress);
+void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress) noexcept;
+void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress) noexcept;
 #pragma warning(pop)
 
 #elif !defined(NO_XCP_NEW_AND_DELETE)
-
-enum NoFailFastAllocationPolicy;
-enum ZeroMemAllocationPolicy;
 
 // In fre builds we use the pal memory services to perform a failfast
 // if a small allocation failed and report memory usage to the GC.
@@ -316,8 +314,8 @@ _Ret_notnull_ _Post_writable_byte_size_(cSize) XCP_FORCEINLINE __declspec(alloca
 // properly annotate it. We disable this warning to avoid inconsistent annotation
 // errors for now.
 #pragma warning(disable:28301)
-void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress);
-void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress);
+void __cdecl operator delete(_Frees_ptr_opt_ void *pAddress) noexcept;
+void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress) noexcept;
 #pragma warning(pop)
 
 #endif // #if DBG && !defined(NO_XCP_NEW_AND_DELETE)

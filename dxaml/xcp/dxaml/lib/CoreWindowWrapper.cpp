@@ -260,6 +260,8 @@ _Check_return_ HRESULT RaiseVisibilityChangedEvent(
     ctl::ComPtr<WindowVisibilityChangedEventArgs> windowVisibilityChangedEventArgs;
     ctl::ComPtr<xaml::IWindowVisibilityChangedEventArgs> iWindowVisibilityChangedEventArgs;
     ctl::ComPtr<wuc::ICoreWindowEventArgs> iCoreWindowEventArgs;
+    boolean isVisible;
+    boolean isHandled;
 
     auto pXamlCore = DXamlCore::GetCurrent();
     if (!pXamlCore)
@@ -269,11 +271,11 @@ _Check_return_ HRESULT RaiseVisibilityChangedEvent(
 
     // WUC event args must be copied to MUX event args before raising the event
     IFC(ctl::make(&windowVisibilityChangedEventArgs));
-    boolean isVisible = FALSE;
+    isVisible = FALSE;
     IFC(wucVisibilityChangedEventArgs->get_Visible(&isVisible));
     IFC(windowVisibilityChangedEventArgs->put_Visible(isVisible));
 
-    boolean isHandled = FALSE;
+    isHandled = FALSE;
     IFC(wucVisibilityChangedEventArgs->QueryInterface(IID_PPV_ARGS(&iCoreWindowEventArgs)));
     IFC(iCoreWindowEventArgs->get_Handled(&isHandled));
     IFC(windowVisibilityChangedEventArgs->put_Handled(isHandled));

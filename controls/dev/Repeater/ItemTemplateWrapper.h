@@ -5,8 +5,10 @@
 
 #include "common.h"
 
+struct __declspec(uuid("AEB6098B-F250-43C2-927D-7CAC90311F55")) IItemTemplateWrapperTag : ::IUnknown {};
+
 class ItemTemplateWrapper :
-    public winrt::implements<ItemTemplateWrapper, winrt::IElementFactory>
+    public winrt::implements<ItemTemplateWrapper, winrt::IElementFactory, IItemTemplateWrapperTag>
 {
 public:
     ItemTemplateWrapper(winrt::DataTemplate const& dataTemplate);
@@ -44,3 +46,13 @@ private:
 
     winrt::DataTemplateSelector m_dataTemplateSelector{ nullptr };
 };
+
+inline winrt::com_ptr<ItemTemplateWrapper> TryGetItemTemplateWrapper(winrt::IElementFactory const& value)
+{
+    if (auto tag = value.try_as<IItemTemplateWrapperTag>())
+    {
+        return winrt::get_self<ItemTemplateWrapper>(tag)->get_strong();
+    }
+
+    return nullptr;
+}

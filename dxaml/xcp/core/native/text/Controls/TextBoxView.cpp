@@ -2114,6 +2114,8 @@ CTextBoxView::GetViewportAndViewportTransform(
 _Check_return_ HRESULT CTextBoxView::UpdateVisibility()
 {
     HRESULT hr = S_OK;
+    bool hasTransformToRootChanged = false;
+    bool fMakeGrippersVisible = false;
 
     ASSERT(m_pTextControl->IsFocused());
 
@@ -2175,9 +2177,8 @@ _Check_return_ HRESULT CTextBoxView::UpdateVisibility()
     {
         m_pLastTransformToRoot = new CTransformToRoot();
     }
-    const bool hasTransformToRootChanged = !m_pLastTransformToRoot->IsSameAs(&transformToRoot);
+    hasTransformToRootChanged = !m_pLastTransformToRoot->IsSameAs(&transformToRoot);
 
-    bool fMakeGrippersVisible = false;
     if (isAncestorTransformAnimating && AreGrippersVisible())
     {
         // Hide the grippers if they are visible and text is animating.
@@ -2671,6 +2672,7 @@ CTextBoxView::GenerateRTLCaret(XFLOAT width, XFLOAT height)
 
     const bool shouldShowRTLIndicator = ShouldShowRTLIndicator();
     ASSERT(shouldShowRTLIndicator); // We should only end up in this method if we're in RTL.
+    UNREFERENCED_PARAMETER(shouldShowRTLIndicator);
 
     const float caretIndicatorSize = GetRTLIndicatorSize();
     const float caretSizeAndWidth = caretIndicatorSize + width;
@@ -3950,6 +3952,9 @@ _Check_return_ HRESULT CTextBoxView::OnPropertyChanged(_In_ const PropertyChange
             IFC_RETURN(OnHighContrastAdjustmentChanged(static_cast<DirectUI::ElementHighContrastAdjustment>(args.m_pNewValue->AsEnum())));
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;

@@ -363,7 +363,7 @@ namespace DirectUI
 
         IFACEMETHODIMP Invoke(
             _In_ xaml::IDependencyObject* pSender, 
-            _In_ const CDependencyProperty* pDP) override
+            _In_ const CDependencyProperty* pDP) noexcept override
         {
             HRESULT hr = S_OK;
 

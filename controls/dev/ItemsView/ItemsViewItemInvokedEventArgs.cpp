@@ -8,7 +8,7 @@
 
 ItemsViewItemInvokedEventArgs::ItemsViewItemInvokedEventArgs(const winrt::IInspectable& invokedItem)
 {
-    ITEMSVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, invokedItem);
+    ITEMSVIEW_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(invokedItem));
 
     m_invokedItem.set(invokedItem);
 }

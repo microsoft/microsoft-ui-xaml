@@ -79,7 +79,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
     template<typename T>
     struct AbiTypeHelper
     {
-        typedef typename T T_abi;
+        typedef T T_abi;
     };
 
     template<>
@@ -171,7 +171,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         InspectableClass(wf::IAsyncOperation<TResult>::z_get_rc_name_impl(), BaseTrust);
 
     public:
-        using T_abi = xaml_controls::AbiTypeHelper<TResult>::T_abi;
+        using T_abi = typename xaml_controls::AbiTypeHelper<TResult>::T_abi;
 
         PickerFlyoutAsyncOperation() { }
         ~PickerFlyoutAsyncOperation()

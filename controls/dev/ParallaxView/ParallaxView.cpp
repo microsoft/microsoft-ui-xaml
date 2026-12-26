@@ -116,6 +116,8 @@ winrt::Size ParallaxView::ArrangeOverride(winrt::Size const& finalSize)
 
             switch (childAsFE.HorizontalAlignment())
             {
+            case winrt::HorizontalAlignment::Left:
+                break;
             case winrt::HorizontalAlignment::Center:
                 offset = (finalSize.Width - finalRect.Width) / 2.0f;
                 break;
@@ -135,6 +137,8 @@ winrt::Size ParallaxView::ArrangeOverride(winrt::Size const& finalSize)
 
             switch (childAsFE.VerticalAlignment())
             {
+            case winrt::VerticalAlignment::Top:
+                break;
             case winrt::VerticalAlignment::Center:
                 offset = (finalSize.Height - finalRect.Height) / 2.0f;
                 break;

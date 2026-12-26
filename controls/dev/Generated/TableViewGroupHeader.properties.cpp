@@ -71,7 +71,7 @@ void TableViewGroupHeaderProperties::OnIsExpandedPropertyChanged(
 
 void TableViewGroupHeaderProperties::IsExpandable(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewGroupHeader*>(this)->SetValue(s_IsExpandableProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -84,7 +84,7 @@ bool TableViewGroupHeaderProperties::IsExpandable()
 
 void TableViewGroupHeaderProperties::IsExpanded(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewGroupHeader*>(this)->SetValue(s_IsExpandedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }

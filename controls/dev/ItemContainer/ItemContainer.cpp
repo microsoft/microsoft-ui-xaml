@@ -110,7 +110,6 @@ void ItemContainer::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs 
     }
     else if (dependencyProperty == s_MultiSelectModeProperty)
     {
-        const winrt::ItemContainerMultiSelectMode oldValue = unbox_value<winrt::ItemContainerMultiSelectMode>(args.OldValue());
         const winrt::ItemContainerMultiSelectMode newValue = unbox_value<winrt::ItemContainerMultiSelectMode>(args.NewValue());
 
         ITEMCONTAINER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_STR_STR, METH_NAME, this, L"MultiSelectMode", TypeLogging::ItemContainerMultiSelectModeToString(newValue).c_str());
@@ -357,6 +356,8 @@ void ItemContainer::ProcessPointerCanceled(winrt::PointerRoutedEventArgs const& 
                 m_pointerInfo->ResetIsMousePointerOver();
                 UpdateMousePointerOverInstance(false /*isPointerOver*/);
                 break;
+            case winrt::PointerDeviceType::Touchpad:
+                break;
             }
         }
     }
@@ -447,6 +448,8 @@ void ItemContainer::OnPointerPressed(winrt::PointerRoutedEventArgs const& args)
         canRaiseItemInvoked &= pointerUpdateKind == winrt::PointerUpdateKind::LeftButtonPressed;
         m_pointerInfo->SetIsMousePointerOver();
         UpdateMousePointerOverInstance(true /*isPointerOver*/);
+        break;
+    case winrt::PointerDeviceType::Touchpad:
         break;
     }
 

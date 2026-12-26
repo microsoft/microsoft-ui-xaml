@@ -80,14 +80,20 @@ SecondaryContentRelationshipFactory::CreateStickyHeaderRelationshipImpl(
     wrl_wrappers::HString strVerticalOffsetPropertyName;
     wrl_wrappers::HString strTranslateXPropertyName;
     wrl_wrappers::HString strTranslateYPropertyName;
+    DOUBLE primaryContentValues[3];
+    DOUBLE secondaryContentValues[3];
 
     IFC(strHorizontalOffsetPropertyName.Set(STR_LEN_PAIR(L"HorizontalOffset")));
     IFC(strVerticalOffsetPropertyName.Set(STR_LEN_PAIR(L"VerticalOffset")));
     IFC(strTranslateXPropertyName.Set(STR_LEN_PAIR(L"TranslateX")));
     IFC(strTranslateYPropertyName.Set(STR_LEN_PAIR(L"TranslateY")));
 
-    DOUBLE primaryContentValues[] = { DoubleUtil::Min(0.0, groupTopY - 1.0), groupTopY, groupBottomY - headerHeight };
-    DOUBLE secondaryContentValues[] = { 0, 0, -(groupBottomY - headerHeight - groupTopY) };
+    primaryContentValues[0] = DoubleUtil::Min(0.0, groupTopY - 1.0);
+    primaryContentValues[1] = groupTopY;
+    primaryContentValues[2] = groupBottomY - headerHeight;
+    secondaryContentValues[0] = 0;
+    secondaryContentValues[1] = 0;
+    secondaryContentValues[2] = -(groupBottomY - headerHeight - groupTopY);
 
     IFC(CreateNPointSecondaryContentRelationship(
         pScrollViewer,
@@ -160,14 +166,18 @@ SecondaryContentRelationshipFactory::CreateClipTransformRelationshipImpl(
     wrl_wrappers::HString strVerticalOffsetPropertyName;
     wrl_wrappers::HString strTranslateXPropertyName;
     wrl_wrappers::HString strTranslateYPropertyName;
+    DOUBLE primaryContentValues[2];
+    DOUBLE secondaryContentValues[2];
 
     IFC(strHorizontalOffsetPropertyName.Set(STR_LEN_PAIR(L"HorizontalOffset")));
     IFC(strVerticalOffsetPropertyName.Set(STR_LEN_PAIR(L"VerticalOffset")));
     IFC(strTranslateXPropertyName.Set(STR_LEN_PAIR(L"TranslateX")));
     IFC(strTranslateYPropertyName.Set(STR_LEN_PAIR(L"TranslateY")));
 
-    DOUBLE primaryContentValues[] = { 0, listExtentHeight - listViewportHeight };
-    DOUBLE secondaryContentValues[] = { 0, -(listExtentHeight - listViewportHeight) };
+    primaryContentValues[0] = 0;
+    primaryContentValues[1] = listExtentHeight - listViewportHeight;
+    secondaryContentValues[0] = 0;
+    secondaryContentValues[1] = -(listExtentHeight - listViewportHeight);
 
     IFC(CreateNPointSecondaryContentRelationship(
         pScrollViewer,

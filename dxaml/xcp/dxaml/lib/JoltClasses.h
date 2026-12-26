@@ -24,7 +24,7 @@ namespace DirectUI
     //------------------------------------------------------------------------
     // internal enum used across appbarservice and appbar
     //------------------------------------------------------------------------
-    enum AppBarMode
+    enum AppBarMode : int
     {
         AppBarMode_Floating,
         AppBarMode_Top,
@@ -404,7 +404,7 @@ namespace DirectUI
             m_isConnectedToCore = false;
 
             #if DBG
-            m_bStatic = bStatic;
+            this->m_bStatic = bStatic;
             #endif
         }
 

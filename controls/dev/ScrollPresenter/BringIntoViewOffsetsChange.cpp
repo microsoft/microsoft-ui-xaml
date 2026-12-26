@@ -19,13 +19,13 @@ BringIntoViewOffsetsChange::BringIntoViewOffsetsChange(
     double verticalAlignmentRatio,
     double horizontalOffset,
     double verticalOffset) :
+        OffsetsChange(zoomedHorizontalOffset, zoomedVerticalOffset, offsetsKind, options),
         m_owner(owner),
         m_elementRect(elementRect),
         m_horizontalAlignmentRatio(horizontalAlignmentRatio),
         m_verticalAlignmentRatio(verticalAlignmentRatio),
         m_horizontalOffset(horizontalOffset),
-        m_verticalOffset(verticalOffset),
-        OffsetsChange(zoomedHorizontalOffset, zoomedVerticalOffset, offsetsKind, options)
+        m_verticalOffset(verticalOffset)
 {
     SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH, METH_NAME, this);
 

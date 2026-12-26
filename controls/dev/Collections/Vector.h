@@ -55,7 +55,7 @@ template <int flag> struct VectorFlagHelper
 template <typename T, bool isNoTrackerRef = false> struct TStorageWrapperImpl;
 template <typename T, bool isNoTrackerRef> struct TStorageWrapperImpl
 {
-    using Holder = typename tracker_ref<T>;
+    using Holder = tracker_ref<T>;
 
     static Holder wrap(const T& value, const ITrackerHandleManager* trackerHandleManager)
     {
@@ -71,7 +71,7 @@ template <typename T, bool isNoTrackerRef> struct TStorageWrapperImpl
 };
 template <typename T> struct TStorageWrapperImpl<T, true>
 {
-    using Holder = typename T;
+    using Holder = T;
 
     static Holder wrap(const T& value, ITrackerHandleManager* trackerHandleManager)
     {
@@ -99,9 +99,9 @@ struct ObservableTraits
         winrt::IObservableVector<winrt::IInspectable>>::type SenderType;
     using EventToken = typename winrt::event_token;
 
-    static void RaiseEvent(...) { };
-    static winrt::event_token AddEventHandler(...) { return {}; };
-    static void RemoveEventHandler(...) { };
+    static void RaiseEvent(EventSource*, SenderType const&, winrt::CollectionChange, uint32_t) { };
+    static winrt::event_token AddEventHandler(EventSource*, EventHandler const&) { return {}; };
+    static void RemoveEventHandler(EventSource*, EventToken const&) { };
 };
 
 // IsObservable = true;
@@ -158,7 +158,7 @@ struct VectorInnerImpl
 private:
     using T_type = typename VectorOptions::T_type;
 
-    typename T_type GetAt(uint32_t const index, bool useSafeGet)
+    T_type GetAt(uint32_t const index, bool useSafeGet)
     {
         if (index < static_cast<uint32_t>(m_vector.size()))
         {
@@ -180,17 +180,17 @@ public:
         return static_cast<uint32_t>(m_vector.size());
     }
 
-    typename T_type GetAt(uint32_t const index)
+    T_type GetAt(uint32_t const index)
     {
         return GetAt(index, false);
     }
 
-    typename T_type SafeGetAt(uint32_t const index)
+    T_type SafeGetAt(uint32_t const index)
     {
         return GetAt(index, true);
     }
 
-    void SetAt(uint32_t const index, typename T_type const& value)
+    void SetAt(uint32_t const index, T_type const& value)
     {
         if (index < static_cast<uint32_t>(m_vector.size()))
         {
@@ -203,13 +203,13 @@ public:
         }
     }
 
-    void Append(typename T_type const& value)
+    void Append(T_type const& value)
     {
         m_vector.push_back(wrap(value));
         RaiseChildrenChanged(winrt::CollectionChange::ItemInserted, static_cast<uint32_t>(m_vector.size()) - 1);
     }
 
-    bool IndexOf(typename T_type const& value, uint32_t& index)
+    bool IndexOf(T_type const& value, uint32_t& index)
     {
         index = 0;
 
@@ -223,7 +223,7 @@ public:
         return false;
     }
 
-    bool IndexOf_OptimizedForRemove(typename T_type const& value, uint32_t& index)
+    bool IndexOf_OptimizedForRemove(T_type const& value, uint32_t& index)
     {
         index = 0;
 
@@ -291,7 +291,7 @@ public:
         return actual;
     }
 
-    void InsertAt(uint32_t const index, typename T_type const& value)
+    void InsertAt(uint32_t const index, T_type const& value)
     {
         if (index <= static_cast<uint32_t>(m_vector.size()))
         {
@@ -349,11 +349,11 @@ protected:
     using T_Storage = typename Wrapper::Holder;
 
     inline ITrackerHandleManager* GetTrackerHandlerManager() { return m_trackerHandleManager; }
-    inline T_Storage wrap(typename T_type value)
+    inline T_Storage wrap(T_type value)
     {
         return Wrapper::wrap(value, GetTrackerHandlerManager());
     }
-    inline typename T_type unwrap(T_Storage const& hold, bool useSafeGet = false)
+    inline T_type unwrap(T_Storage const& hold, bool useSafeGet = false)
     {
         return Wrapper::unwrap(hold, useSafeGet);
     }
@@ -413,7 +413,7 @@ public:
 
     void RaiseChildrenChanged(winrt::CollectionChange collectionChange, unsigned int index) override
     {
-        if (auto sender = m_pIVectorExternal->GetVectorEventSender().try_as< SenderType>()) {
+        if (auto sender = m_pIVectorExternal->GetVectorEventSender().template try_as< SenderType>()) {
             Traits::RaiseEvent(m_pIVectorExternal->GetVectorEventSource(), sender, collectionChange, index);
         }
     }
@@ -482,13 +482,13 @@ struct VectorOptionsBase: VectorInterfaceHelper<T, isBindable>, ComposableBasePo
     static constexpr bool NoTrackRef = isNoTrackerRef;
 
     //using type = typename VectorOptions<T, isObservable, isBindable, isDependencyObjectBase>;
-    using T_type = typename T;
-    using Traits = typename ObservableTraits<T, isObservable, isBindable>;
+    using T_type = T;
+    using Traits = ObservableTraits<T, isObservable, isBindable>;
     using SenderType = typename Traits::SenderType;
     using EventSource = typename Traits::EventSource;
     using EventHandler = typename Traits::EventHandler;
     using EventToken = typename Traits::EventToken;
-    using IVectorOwner = typename IVectorOwner<EventSource, T>;
+    using IVectorOwner = ::IVectorOwner<EventSource, T>;
 };
 
 template <typename T, bool isObservable, bool isBindable, bool isDependencyObjectBase, bool isNoTrackerRef>
@@ -511,12 +511,12 @@ struct VectorOptionsFromFlag :
 // Implement IObservable or IBindableObservable Interface
 #define Implement_IObservable(Options) \
     public: \
-        winrt::event_token VectorChanged(typename Options##::EventHandler const& value) \
+        winrt::event_token VectorChanged(typename Options::EventHandler const& value) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             return inner->AddEventHandler(value); \
         } \
-        void VectorChanged(typename Options##::EventToken const& token) \
+        void VectorChanged(typename Options::EventToken const& token) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             inner->RemoveEventHandler(token); \
@@ -526,7 +526,7 @@ struct VectorOptionsFromFlag :
 // Implement IVector or IBindableVector Interface which will not modify the data
 #define Implement_IVector_Read_Functions(Options) \
     public: \
-        typename Options##::VectorViewType GetView() \
+        typename Options::VectorViewType GetView() \
         { \
             throw winrt::hresult_not_implemented(); \
         } \
@@ -535,12 +535,12 @@ struct VectorOptionsFromFlag :
             auto inner = this->GetVectorInnerImpl(); \
             return inner->Size(); \
         } \
-        typename Options##::T_type GetAt(uint32_t index) \
+        typename Options::T_type GetAt(uint32_t index) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             return inner->GetAt(index); \
         } \
-        bool IndexOf(typename Options##::T_type const& value, uint32_t& index) \
+        bool IndexOf(typename Options::T_type const& value, uint32_t& index) \
         { \
             if (auto indexOfFunction = GetCustomIndexOfFunction()) \
             { \
@@ -552,7 +552,7 @@ struct VectorOptionsFromFlag :
                 return inner->IndexOf(value, index); \
             } \
         } \
-        uint32_t GetMany(uint32_t const startIndex, winrt::array_view<typename Options##::T_type> values) \
+        uint32_t GetMany(uint32_t const startIndex, winrt::array_view<typename Options::T_type> values) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             return inner->GetMany(startIndex, values); \
@@ -562,17 +562,17 @@ struct VectorOptionsFromFlag :
 // Implement IVector or IBindableVector Interface which will modify the data
 #define Implement_IVector_Modify_Functions(Options) \
     public: \
-        void SetAt(uint32_t const index, typename Options##::T_type const& value) \
+        void SetAt(uint32_t const index, typename Options::T_type const& value) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             inner->SetAt(index, value); \
         } \
-        void Append(typename Options##::T_type const& value) \
+        void Append(typename Options::T_type const& value) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             return inner->Append(value); \
         } \
-        void InsertAt(uint32_t index, typename Options##::T_type const& value) \
+        void InsertAt(uint32_t index, typename Options::T_type const& value) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             return inner->InsertAt(index, value); \
@@ -592,7 +592,7 @@ struct VectorOptionsFromFlag :
             auto inner = this->GetVectorInnerImpl(); \
             return inner->Clear(); \
         } \
-        void ReplaceAll(winrt::array_view<typename Options##::T_type const> value) \
+        void ReplaceAll(winrt::array_view<typename Options::T_type const> value) \
         { \
             auto inner = this->GetVectorInnerImpl(); \
             return inner->ReplaceAll(value); \
@@ -602,55 +602,55 @@ struct VectorOptionsFromFlag :
 // Implement IIterator or IBindableIterator Interface
 #define Implement_IIterator(Options) \
     public: \
-        typename Options##::IteratorType First() \
+        typename Options::IteratorType First() \
         { \
-            return winrt::make<VectorIterator<typename Options##::T_type, Options##::Bindable, Options::DependencyObjectBase>>(*this); \
+            return winrt::make<VectorIterator<typename Options::T_type, Options::Bindable, Options::DependencyObjectBase>>(*this); \
         } \
     private:
 
 // Implement IVectorOwner, also define the Inner Vector and Event Source
 #define Implement_Vector_External(Options) \
     private: \
-        using VectorInnerType = ObservableVectorInnerImpl<##Options##>; \
+        using VectorInnerType = ObservableVectorInnerImpl<Options>; \
     protected: \
-        typename VectorInnerType *GetVectorInnerImpl() { return &m_vectorInnerImpl; } \
+        VectorInnerType *GetVectorInnerImpl() { return &m_vectorInnerImpl; } \
         ITrackerHandleManager* GetExternalTrackerHandleManager() { return this; }; \
         winrt::IInspectable GetVectorEventSender() { return *this; }; \
-        typename Options##::EventSource *GetVectorEventSource() { return &m_vectorEventSource; }; \
+        typename Options::EventSource *GetVectorEventSource() { return &m_vectorEventSource; }; \
     private: \
-        typename VectorInnerType m_vectorInnerImpl{ this }; \
-        typename Options##::EventSource m_vectorEventSource{ this }; \
+        VectorInnerType m_vectorInnerImpl{ this }; \
+        typename Options::EventSource m_vectorEventSource{ this }; \
     private:
 
 // Implement all interfaces for IXXVector/IXXIterator/IXXObservable
 #define Implement_Vector(Options) \
-    Implement_IVector_Read_Functions(##Options##) \
-    Implement_IVector_Modify_Functions(##Options##) \
-    Implement_IIterator(##Options##) \
-    Implement_IObservable(##Options##) \
-    Implement_Vector_External(##Options##)
+    Implement_IVector_Read_Functions(Options) \
+    Implement_IVector_Modify_Functions(Options) \
+    Implement_IIterator(Options) \
+    Implement_IObservable(Options) \
+    Implement_Vector_External(Options)
 
 // Implement all interfaces for IXXVector/IXXIterator/IXXObservable except those which will modify the vector
 // Like TreeViewNode, we need do additional work before Add/Remove/Modify the vector
 #define Implement_Vector_Read(Options) \
-    Implement_IVector_Read_Functions(##Options##) \
-    Implement_IIterator(##Options##) \
-    Implement_IObservable(##Options##) \
-    Implement_Vector_External(##Options##)
+    Implement_IVector_Read_Functions(Options) \
+    Implement_IIterator(Options) \
+    Implement_IObservable(Options) \
+    Implement_Vector_External(Options)
 
 // Implement all interfaces for IXXVector/IXXIterator/IXXObservable except those which will modify the vector
 // Like TreeViewNode, we need do additional work before Add/Remove/Modify the vector
 #define Implement_Vector_Read_NoObservable(Options) \
-    Implement_IVector_Read_Functions(##Options##) \
-    Implement_IIterator(##Options##) \
-    Implement_Vector_External(##Options##)
+    Implement_IVector_Read_Functions(Options) \
+    Implement_IIterator(Options) \
+    Implement_Vector_External(Options)
 
 
 template <typename T, bool isObservable, bool isBindable, bool isDependencyObjectBase, bool isNoTrackerRef, typename Options = VectorOptions<T, isObservable, isBindable, isDependencyObjectBase, isNoTrackerRef>>
 class VectorBase :
     public ReferenceTracker<
     VectorBase<T, isObservable, isBindable, isDependencyObjectBase, isNoTrackerRef, Options>,
-    typename reference_tracker_implements_t<typename Options::VectorType>::type,
+    reference_tracker_implements_t<typename Options::VectorType>::template type,
     typename Options::IterableType,
     std::conditional_t<isObservable, typename Options::ObservableVectorType, void>>,
     public Options::IVectorOwner
@@ -701,7 +701,7 @@ public:
     //                      SplitDataSource calls A.IndexOf (C# provided it)
     //                      SpiltDataSource help to convert the indexInRawData to indexInC
     //                  return index in C
-    Vector(std::function<int(typename T const& value)> indexOfFunction) : m_indexOfFunction(indexOfFunction)
+    Vector(std::function<int(T const& value)> indexOfFunction) : m_indexOfFunction(indexOfFunction)
     {
         if (m_indexOfFunction)
         {

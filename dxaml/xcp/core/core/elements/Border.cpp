@@ -67,6 +67,8 @@ _Check_return_ HRESULT CBorder::SetValue(_In_ const SetValueParams& args)
 
             break;
         }
+        default:
+            break;
     }
 
     IFC_RETURN(CFrameworkElement::SetValue(args));

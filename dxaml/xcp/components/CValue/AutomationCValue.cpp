@@ -33,7 +33,9 @@ namespace Automation
                 case valueAny:
                 case valueFloat:
                 case valueSigned:
+                case valueUnsigned:
                 case valueInt64:
+                case valueUInt64:
                 case valueTypeHandle:
                 case valueBool:
                 case valueEnum:
@@ -41,7 +43,17 @@ namespace Automation
                 case valueColor:
                 case valueNull:
                 case valueDouble:
-                    // Wholly contained in CValue union, no memory to free.
+                case valueDateTime:
+                case valueTimeSpan:
+                case valueInternalHandler:
+                case valuePointer:
+                    // Wholly contained in the CValue union or explicitly non-owning.
+                    break;
+
+                case valueVO:
+                case valueTextRange:
+                case valueTypeSentinel:
+                    // Unsupported by Automation::CValue.
                     break;
 
                 case valueString:
@@ -79,6 +91,10 @@ namespace Automation
                     // So set to null.
                     SetNull();
 
+                    break;
+                case valuePointArray:
+                    delete[] reinterpret_cast<XPOINTF*>(m_peValue);
+                    SetNull();
                     break;
                 case valueObject:
                     ReleaseInterface(m_pdoValue);

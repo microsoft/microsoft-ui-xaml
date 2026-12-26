@@ -853,6 +853,8 @@ _Check_return_ HRESULT FrameworkElementAutomationPeer::GetAutomationPeerCollecti
     case UIAXcp::APFlowsFromProperty:
         IFC_RETURN(DirectUI::AutomationProperties::GetFlowsFromStatic(spOwner.Cast<UIElement>(), &spElements));
         break;
+    default:
+        break;
     }
 
     // AutomationProperties deals with UIElements but the peer world wants to work in AutomationPeers.

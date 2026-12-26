@@ -17,12 +17,12 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 #define PVTRACE(...)
 
 PivotHeaderManager::PivotHeaderManager(IPivotHeaderManagerCallbacks* pCallbacks, Private::ReferenceTrackerHelper<Pivot> referenceTrackerHelper)
-    : m_pCallbackPtr(pCallbacks)
+    : m_referenceTrackerHelper(referenceTrackerHelper)
+    , m_pCallbackPtr(pCallbacks)
     , m_currentIndex(0)
     , m_isLocked(FALSE)
     , m_useStaticHeaders(false)
     , m_shouldShowFocusStateOnSelectedItem(false)
-    , m_referenceTrackerHelper(referenceTrackerHelper)
 {}
 
 _Check_return_ HRESULT

@@ -52,8 +52,7 @@ using namespace ContentRootInput;
 static const XUINT32 sc_Mouse_Pointer_Id = 1;
 
 PointerInputProcessor::PointerInputProcessor(_In_ CInputManager& inputManager)
-    : m_inputManager(inputManager),
-      m_iPrimaryPointerId(-1)
+    : m_inputManager(inputManager)
 {
 }
 
@@ -98,12 +97,13 @@ _Check_return_ HRESULT PointerInputProcessor::TryGetPrimaryPointerLastPosition(_
         pLastPosition->x = 0;
         pLastPosition->y = 0;
 
-        if (m_iPrimaryPointerId >= 0)
+        if (m_primaryPointerId.has_value())
         {
             auto& mapPointerState = m_inputManager.m_coreServices.GetInputServices()->GetMapPointerState();
+            const XUINT32 pointerId = m_primaryPointerId.value();
 
-            ASSERT(mapPointerState.ContainsKey(m_iPrimaryPointerId));
-            IFC_RETURN(mapPointerState.Get(m_iPrimaryPointerId, pointerState));
+            ASSERT(mapPointerState.ContainsKey(pointerId));
+            IFC_RETURN(mapPointerState.Get(pointerId, pointerState));
 
             *pLastPosition = pointerState->GetLastPosition();
             *pSucceeded = true;
@@ -179,6 +179,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     CUIElement* pContactElement = nullptr;
     XUINT32 pointerId = 0;
     std::shared_ptr<CPointerState> pointerState;
+    xchainedmap<XUINT32, std::shared_ptr<CPointerState>>* pMapPointerState = nullptr;
     xref_ptr<CDependencyObject> pPointerEnterDO;
     xref_ptr<CDependencyObject> pPointerCaptureDO;
 
@@ -209,10 +210,10 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     IFC(m_inputManager.m_coreServices.SetPointerInputEvent());
 
     pointerId = pMsg->m_pointerInfo.m_pointerId;
-    auto& mapPointerState = m_inputManager.m_coreServices.GetInputServices()->GetMapPointerState();
-    if (mapPointerState.ContainsKey(pointerId))
+    pMapPointerState = &m_inputManager.m_coreServices.GetInputServices()->GetMapPointerState();
+    if (pMapPointerState->ContainsKey(pointerId))
     {
-        IFC(mapPointerState.Get(pointerId, pointerState));
+        IFC(pMapPointerState->Get(pointerId, pointerState));
     }
 
     // Set the last input device type.  If this is a replay message, don't set the last input
@@ -257,7 +258,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     if (!pointerState)
     {
         pointerState = std::make_shared<CPointerState>(pMsg->m_hWindow, pointerId, pMsg->m_pointerInfo.m_pointerInputType);
-        IFC(mapPointerState.Add(pointerId, pointerState));
+        IFC(pMapPointerState->Add(pointerId, pointerState));
 
         if (pMsg->m_msgID == XCP_POINTERUPDATE && (pMsg->m_pointerInfo).m_bInContact && !pointerState->IsPointerDown())
         {
@@ -272,7 +273,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     if (pPointerEnterDO == nullptr && pMsg->m_msgID == XCP_POINTERENTER)
     {
         std::shared_ptr<CPointerState> mousePointerState;
-        IFC(mapPointerState.Get(sc_Mouse_Pointer_Id, mousePointerState));
+        IFC(pMapPointerState->Get(sc_Mouse_Pointer_Id, mousePointerState));
         if (mousePointerState)
         {
             pPointerEnterDO = mousePointerState->GetEnterDO();
@@ -338,13 +339,12 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
     // Set the source with the contact element
     if (pMsg->m_msgID == XCP_POINTERDOWN)
     {
-        // Always update the m_iPrimaryPointerId to be the most-recent pointer down.
+        // Always update the primary pointer ID to be the most-recent pointer down.
         // NOTE: Even when we catch another pointer during a PointerDownThemeAnimation,
         // this will not cause undesired behavior (ie. changing the pivot to the new, secondary pointer).
         // Since PointerAnimationUsingKeyFrames caches the pointer in ComputeLocalProgressAndTime(),
         // it will not update its pivot point mid-animation.
-        m_iPrimaryPointerId = static_cast<XINT32>(pointerId);
-        ASSERT(m_iPrimaryPointerId != -1);
+        m_primaryPointerId = pointerId;
 
         // Removing the previous pointerId's interaction element if it still exists.
         // WinSimulator doesn't generate PointerEnter/Leave with touch simulation,
@@ -639,7 +639,7 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
             IFC(ProcessPointerLeave(pPointerEnterDO ? pPointerEnterDO : spDOContact, pointerId, pPointerArgs));
         }
 
-        if (mapPointerState.ContainsKey(pointerId) && pPointerCaptureDO)
+        if (pMapPointerState->ContainsKey(pointerId) && pPointerCaptureDO)
         {
             IFC(ReleasePointerCapture(pPointerCaptureDO, pPointerArgs->m_pPointer, pMsg->m_pPointerPointNoRef));
         }
@@ -727,30 +727,32 @@ _Check_return_ HRESULT PointerInputProcessor::ProcessPointerInput(
         }
     }
 
-    CXamlIslandRoot* xamlIslandRoot = contentRoot->GetXamlIslandRootNoRef();
-    const bool isPointerDownOnFocusableIsland = pMsg->m_msgID == XCP_POINTERDOWN && xamlIslandRoot;
-    if (isPointerDownOnFocusableIsland)
     {
-        // When running in DesktopWindowXamlSource, we don't get any notification that we've been "activated", since we're
-        // not running in a top-level window.  (When we're running in a CoreWindow or AppWindow, we get an activated
-        // notification and we understand that we should be active for TextBox input, for example).
-        // Most of the time, when a user clicks on a DesktopWindowXamlSource, we'll go through CFocusManager::UpdateFocus
-        // and set focus to our island when that focus change succeeds.  However, some elements (like TextBox) skip setting
-        // focus on themselves when they notice they already have focus (see CTextBoxBase::OnPointerPressed).  So here,
-        // we handle this case.  If we see that the hit-tested element is within the focused element and that the FocusManager
-        // tells us the island is still not focused, go ahead and take focus.  Note that when the user clicks on non-focusable
-        // elements, like a TextBlock, we don't want to steal focus in this case.
-
-        const bool islandHasFocus = contentRoot->GetFocusManagerNoRef()->IsPluginFocused() && contentRoot->GetVisualTreeNoRef()->GetActiveRootVisual() == xamlIslandRoot->GetPublicRootVisual();
-        if (!islandHasFocus && Focus::FocusSelection::GetAllowFocusOnInteraction(spDOContact.get()))
+        CXamlIslandRoot* xamlIslandRoot = contentRoot->GetXamlIslandRootNoRef();
+        const bool isPointerDownOnFocusableIsland = pMsg->m_msgID == XCP_POINTERDOWN && xamlIslandRoot;
+        if (isPointerDownOnFocusableIsland)
         {
-            CDependencyObject* focusedElement = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
-            const bool focusedElementContainsHitElement = focusedElement && (spDOContact.get() == focusedElement || focusedElement->IsAncestorOf(spDOContact));
-            if (focusedElementContainsHitElement)
+            // When running in DesktopWindowXamlSource, we don't get any notification that we've been "activated", since we're
+            // not running in a top-level window.  (When we're running in a CoreWindow or AppWindow, we get an activated
+            // notification and we understand that we should be active for TextBox input, for example).
+            // Most of the time, when a user clicks on a DesktopWindowXamlSource, we'll go through CFocusManager::UpdateFocus
+            // and set focus to our island when that focus change succeeds.  However, some elements (like TextBox) skip setting
+            // focus on themselves when they notice they already have focus (see CTextBoxBase::OnPointerPressed).  So here,
+            // we handle this case.  If we see that the hit-tested element is within the focused element and that the FocusManager
+            // tells us the island is still not focused, go ahead and take focus.  Note that when the user clicks on non-focusable
+            // elements, like a TextBlock, we don't want to steal focus in this case.
+
+            const bool islandHasFocus = contentRoot->GetFocusManagerNoRef()->IsPluginFocused() && contentRoot->GetVisualTreeNoRef()->GetActiveRootVisual() == xamlIslandRoot->GetPublicRootVisual();
+            if (!islandHasFocus && Focus::FocusSelection::GetAllowFocusOnInteraction(spDOContact.get()))
             {
-                boolean success = false;
-                VERIFYHR(xamlIslandRoot->TrySetFocus(&success));
-                ASSERT(success, L"Moving focus to xaml island root failed");
+                CDependencyObject* focusedElement = contentRoot->GetFocusManagerNoRef()->GetFocusedElementNoRef();
+                const bool focusedElementContainsHitElement = focusedElement && (spDOContact.get() == focusedElement || focusedElement->IsAncestorOf(spDOContact));
+                if (focusedElementContainsHitElement)
+                {
+                    boolean success = false;
+                    VERIFYHR(xamlIslandRoot->TrySetFocus(&success));
+                    ASSERT(success, L"Moving focus to xaml island root failed");
+                }
             }
         }
     }
@@ -767,11 +769,13 @@ Cleanup:
     // a given pointer-up message corresponds to a right button.
     if (pMsg->m_msgID == XCP_POINTERDOWN && pMsg->m_pointerInfo.m_bRightButtonPressed)
     {
-        m_iRightButtonPointerId = static_cast<XINT32>(pointerId);
+        m_rightButtonPointerId = pointerId;
     }
-    else if (pMsg->m_msgID == XCP_POINTERUP && m_iRightButtonPointerId == pointerId)
+    else if (pMsg->m_msgID == XCP_POINTERUP &&
+        m_rightButtonPointerId.has_value() &&
+        m_rightButtonPointerId.value() == pointerId)
     {
-        m_iRightButtonPointerId = -1;
+        m_rightButtonPointerId.reset();
     }
 
     m_messageBeingProcessed = previousMessageBeingProcessed;
@@ -928,7 +932,8 @@ bool PointerInputProcessor::ShouldEventAlwaysPassThroughPopupLightDismissLayer(_
             // A pointer-info object should always accompany a pointer-down event.
             ASSERT(pointerInfo != nullptr);
 
-            return pointerInfo->m_bRightButtonPressed || m_iRightButtonPointerId == pointerInfo->m_pointerId;
+            return pointerInfo->m_bRightButtonPressed ||
+                (m_rightButtonPointerId.has_value() && m_rightButtonPointerId.value() == pointerInfo->m_pointerId);
 
         case XCP_DRAGENTER:
         case XCP_DRAGLEAVE:
@@ -1190,9 +1195,9 @@ _Check_return_ HRESULT PointerInputProcessor::HitTestWithLightDismissAwareness(
     return S_OK;
 }
 
-_Check_return_ HRESULT PointerInputProcessor::ProcessPointerExitedState(_In_ XINT32 pointerId, _In_ CPointerEventArgs* pPointerEventArgs)
+_Check_return_ HRESULT PointerInputProcessor::ProcessPointerExitedState(_In_ XUINT32 pointerId, _In_ CPointerEventArgs* pPointerEventArgs)
 {
-    XINT32 pointerIdFromPointerExitedState = 0;
+    XUINT32 pointerIdFromPointerExitedState = 0;
     CPointerExitedState* pPointerExitedState = nullptr;
     CDependencyObject* pNewPointerEnteredDO = nullptr;
     CDependencyObject* pPointerExitedDO = nullptr;
@@ -1793,7 +1798,7 @@ _Check_return_ HRESULT PointerInputProcessor::ReleaseAllPointerCaptures(
     return S_OK;
 }
 
-_Check_return_ HRESULT PointerInputProcessor::ReleasePointerCaptureById(_In_ XINT32 releasePointerId, _In_ ixp::IPointerPoint* pointerPoint)
+_Check_return_ HRESULT PointerInputProcessor::ReleasePointerCaptureById(_In_ XUINT32 releasePointerId, _In_ ixp::IPointerPoint* pointerPoint)
 {
     std::shared_ptr<CPointerState> pointerState;
     CDependencyObject* pPointerCaptureDO = NULL;

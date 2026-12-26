@@ -75,7 +75,7 @@ winrt::UIElement RadioButtonsElementFactory::GetElementCore(const winrt::Element
     newRadioButton.Content(args.Data());
 
     // If a user provided item template exists, we pass the template down to the ContentPresenter of the RadioButton.
-    if (auto const itemTemplateWrapperImpl = itemTemplateWrapper.try_as<ItemTemplateWrapper>())
+    if (auto const itemTemplateWrapperImpl = TryGetItemTemplateWrapper(itemTemplateWrapper))
     {
         newRadioButton.ContentTemplate(itemTemplateWrapperImpl->Template());
     }

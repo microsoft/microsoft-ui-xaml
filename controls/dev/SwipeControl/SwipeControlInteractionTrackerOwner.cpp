@@ -8,7 +8,7 @@
 
 SwipeControlInteractionTrackerOwner::SwipeControlInteractionTrackerOwner(const winrt::SwipeControl& swipeControl)
 {
-    SWIPECONTROL_TRACE_VERBOSE(swipeControl, TRACE_MSG_METH_PTR, METH_NAME, this, swipeControl);
+    SWIPECONTROL_TRACE_VERBOSE(swipeControl, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(swipeControl));
 
     m_owner = swipeControl;
 }

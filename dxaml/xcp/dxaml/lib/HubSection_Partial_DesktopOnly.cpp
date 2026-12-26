@@ -157,6 +157,8 @@ HubSection::OnHeaderButtonKeyDown(
             }
         }
         break;
+    default:
+        break;
     }
 
     return S_OK;

@@ -450,7 +450,7 @@ void PagerControlProperties::OnTemplateSettingsPropertyChanged(
 
 void PagerControlProperties::ButtonPanelAlwaysShowFirstLastPageIndex(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_ButtonPanelAlwaysShowFirstLastPageIndexProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -463,7 +463,7 @@ bool PagerControlProperties::ButtonPanelAlwaysShowFirstLastPageIndex()
 
 void PagerControlProperties::DisplayMode(winrt::PagerControlDisplayMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_DisplayModeProperty, ValueHelper<winrt::PagerControlDisplayMode>::BoxValueIfNecessary(value));
     }
@@ -476,7 +476,7 @@ winrt::PagerControlDisplayMode PagerControlProperties::DisplayMode()
 
 void PagerControlProperties::FirstButtonCommand(winrt::ICommand const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_FirstButtonCommandProperty, ValueHelper<winrt::ICommand>::BoxValueIfNecessary(value));
     }
@@ -489,7 +489,7 @@ winrt::ICommand PagerControlProperties::FirstButtonCommand()
 
 void PagerControlProperties::FirstButtonStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_FirstButtonStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -502,7 +502,7 @@ winrt::Style PagerControlProperties::FirstButtonStyle()
 
 void PagerControlProperties::FirstButtonVisibility(winrt::PagerControlButtonVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_FirstButtonVisibilityProperty, ValueHelper<winrt::PagerControlButtonVisibility>::BoxValueIfNecessary(value));
     }
@@ -515,7 +515,7 @@ winrt::PagerControlButtonVisibility PagerControlProperties::FirstButtonVisibilit
 
 void PagerControlProperties::LastButtonCommand(winrt::ICommand const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_LastButtonCommandProperty, ValueHelper<winrt::ICommand>::BoxValueIfNecessary(value));
     }
@@ -528,7 +528,7 @@ winrt::ICommand PagerControlProperties::LastButtonCommand()
 
 void PagerControlProperties::LastButtonStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_LastButtonStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -541,7 +541,7 @@ winrt::Style PagerControlProperties::LastButtonStyle()
 
 void PagerControlProperties::LastButtonVisibility(winrt::PagerControlButtonVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_LastButtonVisibilityProperty, ValueHelper<winrt::PagerControlButtonVisibility>::BoxValueIfNecessary(value));
     }
@@ -554,7 +554,7 @@ winrt::PagerControlButtonVisibility PagerControlProperties::LastButtonVisibility
 
 void PagerControlProperties::NextButtonCommand(winrt::ICommand const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_NextButtonCommandProperty, ValueHelper<winrt::ICommand>::BoxValueIfNecessary(value));
     }
@@ -567,7 +567,7 @@ winrt::ICommand PagerControlProperties::NextButtonCommand()
 
 void PagerControlProperties::NextButtonStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_NextButtonStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -580,7 +580,7 @@ winrt::Style PagerControlProperties::NextButtonStyle()
 
 void PagerControlProperties::NextButtonVisibility(winrt::PagerControlButtonVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_NextButtonVisibilityProperty, ValueHelper<winrt::PagerControlButtonVisibility>::BoxValueIfNecessary(value));
     }
@@ -593,7 +593,7 @@ winrt::PagerControlButtonVisibility PagerControlProperties::NextButtonVisibility
 
 void PagerControlProperties::NumberOfPages(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_NumberOfPagesProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -606,7 +606,7 @@ int PagerControlProperties::NumberOfPages()
 
 void PagerControlProperties::PagerInputCommand(winrt::ICommand const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_PagerInputCommandProperty, ValueHelper<winrt::ICommand>::BoxValueIfNecessary(value));
     }
@@ -619,7 +619,7 @@ winrt::ICommand PagerControlProperties::PagerInputCommand()
 
 void PagerControlProperties::PrefixText(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_PrefixTextProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -632,7 +632,7 @@ winrt::hstring PagerControlProperties::PrefixText()
 
 void PagerControlProperties::PreviousButtonCommand(winrt::ICommand const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_PreviousButtonCommandProperty, ValueHelper<winrt::ICommand>::BoxValueIfNecessary(value));
     }
@@ -645,7 +645,7 @@ winrt::ICommand PagerControlProperties::PreviousButtonCommand()
 
 void PagerControlProperties::PreviousButtonStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_PreviousButtonStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -658,7 +658,7 @@ winrt::Style PagerControlProperties::PreviousButtonStyle()
 
 void PagerControlProperties::PreviousButtonVisibility(winrt::PagerControlButtonVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_PreviousButtonVisibilityProperty, ValueHelper<winrt::PagerControlButtonVisibility>::BoxValueIfNecessary(value));
     }
@@ -671,7 +671,7 @@ winrt::PagerControlButtonVisibility PagerControlProperties::PreviousButtonVisibi
 
 void PagerControlProperties::SelectedPageIndex(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_SelectedPageIndexProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -684,7 +684,7 @@ int PagerControlProperties::SelectedPageIndex()
 
 void PagerControlProperties::SuffixText(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_SuffixTextProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -697,7 +697,7 @@ winrt::hstring PagerControlProperties::SuffixText()
 
 void PagerControlProperties::TemplateSettings(winrt::PagerControlTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PagerControl*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::PagerControlTemplateSettings>::BoxValueIfNecessary(value));
     }

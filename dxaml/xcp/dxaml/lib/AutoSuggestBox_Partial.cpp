@@ -430,6 +430,9 @@ _Check_return_ HRESULT AutoSuggestBox::OnPropertyChanged2(_In_ const PropertyCha
             m_spPropertyPathListener = nullptr;
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -632,6 +635,7 @@ AutoSuggestBox::OnSuggestionListKeyDown(
         break;
 
     case wsy::VirtualKey_Escape:
+    {
         // Reset the text in the TextBox to what the user had typed.
         IFC_RETURN(UpdateTextBoxText(m_userTypedText.Get(), xaml_controls::AutoSuggestionBoxTextChangeReason_ProgrammaticChange));
         // Close the suggestion list.
@@ -641,6 +645,11 @@ AutoSuggestBox::OnSuggestionListKeyDown(
         IFC_RETURN(m_tpTextBoxPart.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
 
         wasHandledLocally = true;
+        break;
+    }
+
+    default:
+        break;
     }
 
     if (wasHandledLocally)
@@ -1147,6 +1156,7 @@ AutoSuggestBox::OnKeyDown(
         }
 
         case wsy::VirtualKey_Enter:
+        {
             ctl::ComPtr<IInspectable> spSelectedItem;
 
             // If the AutoSuggestBox supports QueryIcon, then pressing the Enter key
@@ -1157,6 +1167,10 @@ AutoSuggestBox::OnKeyDown(
 
             IFC_RETURN(put_IsSuggestionListOpen(FALSE));
             wasHandledLocally = true;
+            break;
+        }
+
+        default:
             break;
         }
 

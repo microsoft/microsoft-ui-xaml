@@ -147,7 +147,7 @@ void AcrylicBrushProperties::OnTintTransitionDurationPropertyChanged(
 
 void AcrylicBrushProperties::AlwaysUseFallback(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AcrylicBrush*>(this)->SetValue(s_AlwaysUseFallbackProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -160,7 +160,7 @@ bool AcrylicBrushProperties::AlwaysUseFallback()
 
 void AcrylicBrushProperties::TintColor(winrt::Color const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AcrylicBrush*>(this)->SetValue(s_TintColorProperty, ValueHelper<winrt::Color>::BoxValueIfNecessary(value));
     }
@@ -173,7 +173,7 @@ winrt::Color AcrylicBrushProperties::TintColor()
 
 void AcrylicBrushProperties::TintLuminosityOpacity(winrt::IReference<double> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     winrt::IReference<double> coercedValue = value;
     static_cast<AcrylicBrush*>(this)->CoerceToZeroOneRange_Nullable(coercedValue);
@@ -188,7 +188,7 @@ winrt::IReference<double> AcrylicBrushProperties::TintLuminosityOpacity()
 
 void AcrylicBrushProperties::TintOpacity(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     double coercedValue = value;
     static_cast<AcrylicBrush*>(this)->CoerceToZeroOneRange(coercedValue);
@@ -203,7 +203,7 @@ double AcrylicBrushProperties::TintOpacity()
 
 void AcrylicBrushProperties::TintTransitionDuration(winrt::TimeSpan const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AcrylicBrush*>(this)->SetValue(s_TintTransitionDurationProperty, ValueHelper<winrt::TimeSpan>::BoxValueIfNecessary(value));
     }

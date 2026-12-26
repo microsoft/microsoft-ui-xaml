@@ -42,7 +42,7 @@ void InfoBarTemplateSettingsProperties::ClearProperties()
 
 void InfoBarTemplateSettingsProperties::IconElement(winrt::IconElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBarTemplateSettings*>(this)->SetValue(s_IconElementProperty, ValueHelper<winrt::IconElement>::BoxValueIfNecessary(value));
     }

@@ -476,6 +476,8 @@ namespace Private
                     value1Rect.Height == value2Rect.Height;
                 break;
             }
+            default:
+                break;
         }
 
     Cleanup:

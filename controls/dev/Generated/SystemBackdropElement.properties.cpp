@@ -71,7 +71,7 @@ void SystemBackdropElementProperties::OnSystemBackdropPropertyChanged(
 
 void SystemBackdropElementProperties::CornerRadius(winrt::CornerRadius const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SystemBackdropElement*>(this)->SetValue(s_CornerRadiusProperty, ValueHelper<winrt::CornerRadius>::BoxValueIfNecessary(value));
     }
@@ -84,7 +84,7 @@ winrt::CornerRadius SystemBackdropElementProperties::CornerRadius()
 
 void SystemBackdropElementProperties::SystemBackdrop(winrt::SystemBackdrop const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SystemBackdropElement*>(this)->SetValue(s_SystemBackdropProperty, ValueHelper<winrt::SystemBackdrop>::BoxValueIfNecessary(value));
     }

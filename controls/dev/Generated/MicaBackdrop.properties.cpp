@@ -50,7 +50,7 @@ void MicaBackdropProperties::OnKindPropertyChanged(
 
 void MicaBackdropProperties::Kind(winrt::MicaKind const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MicaBackdrop*>(this)->SetValue(s_KindProperty, ValueHelper<winrt::MicaKind>::BoxValueIfNecessary(value));
     }

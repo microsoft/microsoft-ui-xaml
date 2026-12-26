@@ -36,7 +36,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         _Check_return_ HRESULT GetDate(_Out_ wf::DateTime* pDate);
 
     protected:
-        _Check_return_ HRESULT OnKeyDownImpl(_In_ xaml_input::IKeyRoutedEventArgs* pEventArgs) override sealed;
+        _Check_return_ HRESULT OnKeyDownImpl(_In_ xaml_input::IKeyRoutedEventArgs* pEventArgs) override final;
 
     private:
         ~DatePickerFlyoutPresenter() {}

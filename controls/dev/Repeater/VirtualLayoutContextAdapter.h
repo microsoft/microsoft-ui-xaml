@@ -29,7 +29,7 @@ private:
     template <typename T>
     class ChildrenCollection :
         public ReferenceTracker<ChildrenCollection<T>,
-        typename reference_tracker_implements_t<typename winrt::IVectorView<T>>::type,
+        reference_tracker_implements_t<typename winrt::IVectorView<T>>::template type,
         typename winrt::IIterable<T>>
     {
     public:
@@ -70,7 +70,7 @@ private:
 
     private:
         class Iterator :
-            public ReferenceTracker<Iterator, typename reference_tracker_implements_t<winrt::IIterator<T>>::type>
+            public ReferenceTracker<Iterator, reference_tracker_implements_t<winrt::IIterator<T>>::template type>
         {
         public:
             Iterator(const winrt::IVectorView<T>& childCollection)

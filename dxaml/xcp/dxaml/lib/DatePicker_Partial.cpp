@@ -1176,6 +1176,8 @@ Cleanup:
         case KnownPropertyIndex::DatePicker_YearFormat:
             VERIFYHR(put_YearFormat(strOldValue));
             break;
+        default:
+            break;
         }
     }
     RRETURN(hr);
@@ -1437,6 +1439,8 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             }
         }
         break;
+    default:
+        break;
     }
 
     // Except for the interaction between Date and SelectedDate, every other property change can wait
@@ -1502,6 +1506,8 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC_RETURN(UpdateVisualState());
             break;
 #endif
+        default:
+            break;
         }
     }
 

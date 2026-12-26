@@ -51,9 +51,9 @@ const WCHAR TimePickerFlyoutPresenter::_titlePresenterName[] = L"TitlePresenter"
 TimePickerFlyoutPresenter::TimePickerFlyoutPresenter()
     :_is12HourClock(FALSE),
      _reactionToSelectionChangeAllowed(FALSE),
+     _acceptDismissButtonsVisible(true),
      _minuteIncrement(0),
-     _time(wf::TimeSpan()),
-    _acceptDismissButtonsVisible(true)
+     _time(wf::TimeSpan())
 {}
 
 _Check_return_

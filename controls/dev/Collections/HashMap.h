@@ -7,7 +7,7 @@ template <typename K, typename V>
 class HashMap :
     public ReferenceTracker<
         HashMap<K, V>,
-        typename reference_tracker_implements_t<winrt::IMap<K, V>>::type,
+        reference_tracker_implements_t<winrt::IMap<K, V>>::template type,
         winrt::IMapView<K, V>,
         winrt::IIterable<winrt::IKeyValuePair<K, V>>>
 {
@@ -119,7 +119,7 @@ private:
     class Iterator :
         public ReferenceTracker<
             Iterator,
-            typename reference_tracker_implements_t<winrt::IIterator<KVP>>::type>
+            reference_tracker_implements_t<winrt::IIterator<KVP>>::template type>
     {
     public:
         Iterator(HashMap<K, V>* map)
@@ -196,7 +196,7 @@ private:
         class KeyValuePair :
             public ReferenceTracker<
                 KeyValuePair,
-                typename reference_tracker_implements_t<winrt::IKeyValuePair<K, V>>::type>
+                reference_tracker_implements_t<winrt::IKeyValuePair<K, V>>::template type>
         {
         public:
 

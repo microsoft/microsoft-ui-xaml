@@ -28,7 +28,7 @@ namespace SimpleProperty
 <# foreach (var property in Model.GetAllTypeTableSimpleProperties().Where((p) => p.SimpleStorage.Value == SimplePropertyStorage.Sparse || p.SimpleStorage.Value == SimplePropertyStorage.SparseGroup)) { #>
 
         template <>
-        static auto& PickSparseTable<<#= property.IndexName #>>(sparsetables& tables)
+        auto& PickSparseTable<<#= property.IndexName #>>(sparsetables& tables)
         {
 <#   if (property.SimpleStorage.Value == SimplePropertyStorage.Sparse) { #>
             return tables.m_<#= property.IndexNameWithoutPrefix #>;
@@ -42,7 +42,7 @@ namespace SimpleProperty
 <# foreach (var property in Model.GetAllTypeTableSimpleProperties()) { #>
 
         template <>
-        static auto& PickHandlersTable<<#= property.IndexName #>>(changehandlerstables& handlers)
+        auto& PickHandlersTable<<#= property.IndexName #>>(changehandlerstables& handlers)
         {
             return handlers.m_<#= property.IndexNameWithoutPrefix #>;
         }
@@ -70,10 +70,6 @@ namespace SimpleProperty
         id<<#= property.IndexName #>>::DestroyInstance(obj);
 <# } #>
     }
-<# } #>
-
-<# foreach (var type in Model.GetAllTypeTableClassesWithSimpleProperties()) { #>
-    template void Property::NotifyDestroyed<<#= type.CoreName #>>(objid_t);
 <# } #>
 
     void Property::DestroyAllProperties()

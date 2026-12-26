@@ -468,13 +468,13 @@ BindableObservableVectorWrapper::ProcessCollectionChange(_In_ INotifyCollectionC
 
     switch (action)
     {
-    case wxaml_interop::NotifyCollectionChangedAction_Add:
-    case wxaml_interop::NotifyCollectionChangedAction_Remove:
-    case wxaml_interop::NotifyCollectionChangedAction_Replace:
+    case xaml_interop::NotifyCollectionChangedAction_Add:
+    case xaml_interop::NotifyCollectionChangedAction_Remove:
+    case xaml_interop::NotifyCollectionChangedAction_Replace:
         IFC(ProcessCollectionItemsChange(action, pArgs));
         break;
 
-    case wxaml_interop::NotifyCollectionChangedAction_Move:
+    case xaml_interop::NotifyCollectionChangedAction_Move:
         if (OptionalChangeState::IsCollectionMoveNotificationsEnabled())
         {
             IFC(ProcessCollectionMove(pArgs));
@@ -485,7 +485,7 @@ BindableObservableVectorWrapper::ProcessCollectionChange(_In_ INotifyCollectionC
         }
         break;
 
-    case wxaml_interop::NotifyCollectionChangedAction_Reset:
+    case xaml_interop::NotifyCollectionChangedAction_Reset:
         IFC(RaiseVectorChanged(wfc::CollectionChange_Reset, 0));
         break;
     }
@@ -625,7 +625,7 @@ BindableObservableVectorWrapper::ProcessCollectionItemsChange(
             m_sourceChangedDuringProjection = false;
         });
 
-        if (action == wxaml_interop::NotifyCollectionChangedAction_Remove)
+        if (action == xaml_interop::NotifyCollectionChangedAction_Remove)
         {
             IFC(pArgs->get_OldStartingIndex(&index));
         }
@@ -633,7 +633,7 @@ BindableObservableVectorWrapper::ProcessCollectionItemsChange(
         {
             IFC(pArgs->get_NewStartingIndex(&index));
         }
-        if (action != wxaml_interop::NotifyCollectionChangedAction_Add)
+        if (action != xaml_interop::NotifyCollectionChangedAction_Add)
         {
             IFC(pArgs->get_OldItems(&oldItems));
             if (oldItems)
@@ -641,7 +641,7 @@ BindableObservableVectorWrapper::ProcessCollectionItemsChange(
                 IFC(oldItems->get_Size(&oldCount));
             }
         }
-        if (action != wxaml_interop::NotifyCollectionChangedAction_Remove)
+        if (action != xaml_interop::NotifyCollectionChangedAction_Remove)
         {
             IFC(pArgs->get_NewItems(&newItems));
             if (newItems)
@@ -659,14 +659,14 @@ BindableObservableVectorWrapper::ProcessCollectionItemsChange(
     // Single-item changes keep their original one-notification forwarding.
     switch (action)
     {
-    case wxaml_interop::NotifyCollectionChangedAction_Add:
+    case xaml_interop::NotifyCollectionChangedAction_Add:
         if (!newItems || newCount == 1)
         {
             return RaiseVectorChanged(wfc::CollectionChange_ItemInserted, index);
         }
         break;
 
-    case wxaml_interop::NotifyCollectionChangedAction_Remove:
+    case xaml_interop::NotifyCollectionChangedAction_Remove:
         if (!oldItems || oldCount == 1)
         {
             return RaiseVectorChanged(wfc::CollectionChange_ItemRemoved, index);

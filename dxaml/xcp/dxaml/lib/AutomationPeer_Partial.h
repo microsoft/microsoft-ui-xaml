@@ -302,9 +302,9 @@ _Check_return_ HRESULT Control##AutomationPeerFactory::CreateInstanceWithOwnerIm
     _Outptr_ xaml_automation_peers::I##Control##AutomationPeer** ppInstance) \
 { \
     return AutomationPeerHelper::CreateInstanceWithOwnerImplForAutomationPeerFactory< \
-        typename xaml_controls::I##Control, \
-        typename xaml_automation_peers::I##Control##AutomationPeer, \
-        typename Control, \
-        typename Control##AutomationPeer, \
-        typename Control##AutomationPeerFactory>(this, owner, pOuter, ppInner, ppInstance); \
+        xaml_controls::I##Control, \
+        xaml_automation_peers::I##Control##AutomationPeer, \
+        Control, \
+        Control##AutomationPeer, \
+        Control##AutomationPeerFactory>(this, owner, pOuter, ppInner, ppInstance); \
 }

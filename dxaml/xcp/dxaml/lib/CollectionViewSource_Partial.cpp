@@ -88,6 +88,9 @@ DirectUI::CollectionViewSource::OnPropertyChanged2(
     case KnownPropertyIndex::CollectionViewSource_Culture:
         IFC(OnCultureChanged(args));
         break;
+
+    default:
+        break;
     }
 
 Cleanup:

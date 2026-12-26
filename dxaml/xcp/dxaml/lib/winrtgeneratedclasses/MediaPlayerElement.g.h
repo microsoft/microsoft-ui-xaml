@@ -23,7 +23,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IMediaPlayerElement, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMediaPlayerElement, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_AreTransportControlsEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_AreTransportControlsEnabled(pValue); }
         IFACEMETHOD(put_AreTransportControlsEnabled)(BOOLEAN value) override { return This()->put_AreTransportControlsEnabled(value); }
         IFACEMETHOD(get_AutoPlay)(_Out_ BOOLEAN* pValue) override { return This()->get_AutoPlay(pValue); }

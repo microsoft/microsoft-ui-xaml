@@ -53,8 +53,8 @@ namespace Private
             wrl::ComPtr<IInspectable> spOldValue;
             wrl::ComPtr<IInspectable> spNewValue;
 
-            IFC(Private::ValueBoxer::CreatePropertyValue<T>(oldValue, &spOldValue));
-            IFC(Private::ValueBoxer::CreatePropertyValue<T>(newValue, &spNewValue));
+            IFC(Private::ValueBoxer::CreatePropertyValue(oldValue, &spOldValue));
+            IFC(Private::ValueBoxer::CreatePropertyValue(newValue, &spNewValue));
 
             IFC(RaisePropertyChanged(
                 pUIElement,

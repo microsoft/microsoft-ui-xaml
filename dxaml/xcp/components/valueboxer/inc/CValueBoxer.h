@@ -8,14 +8,6 @@
 #include <TypeTableStructs.h> // uses CDependencyProperty
 #include <Value.h> // uses PropertyValue
 
-#ifndef EXP_CLANG
-    // MSVC happily accepts static template specializations.
-    #define STATIC_SPEC static
-#else
-    // Clang does not and emits a warning.
-    #define STATIC_SPEC
-#endif
-
 class CClassInfo;
 class CDependencyObject;
 
@@ -220,12 +212,6 @@ namespace DirectUI
             return S_OK;
         }
 
-        // Box contents of IReference<TypeName>.  Needed because TypeName wraps in TypeNamePtr to manage type name lifetime.
-        template<> STATIC_SPEC _Check_return_ HRESULT BoxValue<wxaml_interop::TypeName>(
-            _In_ CValue* box,
-            _In_opt_ IInspectable* value,
-            _In_ BoxerBuffer* buffer);
-
         // Box intrinsic types.
 
         static _Check_return_ HRESULT BoxValue(
@@ -415,61 +401,6 @@ namespace DirectUI
             return UnboxReferenceValueHelper<T>(
                 box,
                 &PropertyValue::CreateEnumReference<T>,
-                result);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT UnboxValue(
-            _In_ const CValue* box,
-            _COM_Outptr_result_maybenull_ wf::IReference<bool>** result)
-        {
-            return UnboxReferenceValueHelper<BOOLEAN, bool>(
-                box,
-                &PropertyValue::CreateFromBoolean,
-                result);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT UnboxValue(
-            _In_ const CValue* box,
-            _COM_Outptr_result_maybenull_ wf::IReference<wf::TimeSpan>** result)
-        {
-            return UnboxReferenceValueHelper<wf::TimeSpan>(
-                box,
-                &PropertyValue::CreateFromTimeSpan,
-                result);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT UnboxValue(
-            _In_ const CValue* box,
-            _COM_Outptr_result_maybenull_ wf::IReference<wf::Point>** result)
-        {
-            return UnboxReferenceValueHelper<wf::Point>(
-                box,
-                &PropertyValue::CreateFromPoint,
-                result);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT UnboxValue(
-            _In_ const CValue* box,
-            _COM_Outptr_result_maybenull_ wf::IReference<DOUBLE>** result)
-        {
-            return UnboxReferenceValueHelper<DOUBLE>(
-                box,
-                &PropertyValue::CreateFromDouble,
-                result);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT UnboxValue(
-            _In_ const CValue* box,
-            _COM_Outptr_result_maybenull_ wf::IReference<INT32>** result)
-        {
-            return UnboxReferenceValueHelper<INT32>(
-                box,
-                &PropertyValue::CreateFromInt32,
                 result);
         }
 
@@ -773,4 +704,66 @@ namespace DirectUI
             return S_OK;
         }
     };
+
+    // Box contents of IReference<TypeName>. Needed because TypeName wraps in TypeNamePtr to manage type name lifetime.
+    template<>
+    _Check_return_ HRESULT CValueBoxer::BoxValue<wxaml_interop::TypeName>(
+        _In_ CValue* box,
+        _In_opt_ IInspectable* value,
+        _In_ BoxerBuffer* buffer);
+
+    template<>
+    inline _Check_return_ HRESULT CValueBoxer::UnboxValue<bool>(
+        _In_ const CValue* box,
+        _COM_Outptr_result_maybenull_ wf::IReference<bool>** result)
+    {
+        return UnboxReferenceValueHelper<BOOLEAN, bool>(
+            box,
+            &PropertyValue::CreateFromBoolean,
+            result);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT CValueBoxer::UnboxValue<wf::TimeSpan>(
+        _In_ const CValue* box,
+        _COM_Outptr_result_maybenull_ wf::IReference<wf::TimeSpan>** result)
+    {
+        return UnboxReferenceValueHelper<wf::TimeSpan>(
+            box,
+            &PropertyValue::CreateFromTimeSpan,
+            result);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT CValueBoxer::UnboxValue<wf::Point>(
+        _In_ const CValue* box,
+        _COM_Outptr_result_maybenull_ wf::IReference<wf::Point>** result)
+    {
+        return UnboxReferenceValueHelper<wf::Point>(
+            box,
+            &PropertyValue::CreateFromPoint,
+            result);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT CValueBoxer::UnboxValue<DOUBLE>(
+        _In_ const CValue* box,
+        _COM_Outptr_result_maybenull_ wf::IReference<DOUBLE>** result)
+    {
+        return UnboxReferenceValueHelper<DOUBLE>(
+            box,
+            &PropertyValue::CreateFromDouble,
+            result);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT CValueBoxer::UnboxValue<INT32>(
+        _In_ const CValue* box,
+        _COM_Outptr_result_maybenull_ wf::IReference<INT32>** result)
+    {
+        return UnboxReferenceValueHelper<INT32>(
+            box,
+            &PropertyValue::CreateFromInt32,
+            result);
+    }
 }

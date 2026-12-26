@@ -336,7 +336,9 @@ private:
         auto vecSize = vec.size();
         T* pResult = reinterpret_cast<T*>(CoTaskMemAlloc(sizeof(T) * vecSize));
         IFCOOMFAILFAST(pResult);
-        ZeroMemory(pResult, sizeof(T) * vecSize);
+        // Reinterpret as raw storage: this is an intentional byte-zero of a fresh
+        // allocation, not a typed object lifecycle operation.
+        ZeroMemory(static_cast<void*>(pResult), sizeof(T) * vecSize);
         auto guard = wil::scope_exit([&]()
         {
             CoTaskMemFree(pResult);

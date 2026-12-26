@@ -92,7 +92,7 @@ void StackLayoutProperties::OnSpacingPropertyChanged(
 
 void StackLayoutProperties::IsVirtualizationEnabled(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<StackLayout*>(this)->SetValue(s_IsVirtualizationEnabledProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -105,7 +105,7 @@ bool StackLayoutProperties::IsVirtualizationEnabled()
 
 void StackLayoutProperties::Orientation(winrt::Orientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<StackLayout*>(this)->SetValue(s_OrientationProperty, ValueHelper<winrt::Orientation>::BoxValueIfNecessary(value));
     }
@@ -118,7 +118,7 @@ winrt::Orientation StackLayoutProperties::Orientation()
 
 void StackLayoutProperties::Spacing(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<StackLayout*>(this)->SetValue(s_SpacingProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

@@ -241,7 +241,7 @@ void ItemsViewProperties::OnVerticalScrollControllerPropertyChanged(
 
 void ItemsViewProperties::CurrentItemIndex(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_CurrentItemIndexProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -254,7 +254,7 @@ int ItemsViewProperties::CurrentItemIndex()
 
 void ItemsViewProperties::IsItemInvokedEnabled(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_IsItemInvokedEnabledProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -267,7 +267,7 @@ bool ItemsViewProperties::IsItemInvokedEnabled()
 
 void ItemsViewProperties::ItemsSource(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_ItemsSourceProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -280,7 +280,7 @@ winrt::IInspectable ItemsViewProperties::ItemsSource()
 
 void ItemsViewProperties::ItemTemplate(winrt::IElementFactory const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_ItemTemplateProperty, ValueHelper<winrt::IElementFactory>::BoxValueIfNecessary(value));
     }
@@ -293,7 +293,7 @@ winrt::IElementFactory ItemsViewProperties::ItemTemplate()
 
 void ItemsViewProperties::ItemTransitionProvider(winrt::ItemCollectionTransitionProvider const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_ItemTransitionProviderProperty, ValueHelper<winrt::ItemCollectionTransitionProvider>::BoxValueIfNecessary(value));
     }
@@ -306,7 +306,7 @@ winrt::ItemCollectionTransitionProvider ItemsViewProperties::ItemTransitionProvi
 
 void ItemsViewProperties::Layout(winrt::Layout const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_LayoutProperty, ValueHelper<winrt::Layout>::BoxValueIfNecessary(value));
     }
@@ -319,7 +319,7 @@ winrt::Layout ItemsViewProperties::Layout()
 
 void ItemsViewProperties::ScrollView(winrt::ScrollView const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_ScrollViewProperty, ValueHelper<winrt::ScrollView>::BoxValueIfNecessary(value));
     }
@@ -332,7 +332,7 @@ winrt::ScrollView ItemsViewProperties::ScrollView()
 
 void ItemsViewProperties::SelectedItem(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_SelectedItemProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -345,7 +345,7 @@ winrt::IInspectable ItemsViewProperties::SelectedItem()
 
 void ItemsViewProperties::SelectionMode(winrt::ItemsViewSelectionMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_SelectionModeProperty, ValueHelper<winrt::ItemsViewSelectionMode>::BoxValueIfNecessary(value));
     }
@@ -358,7 +358,7 @@ winrt::ItemsViewSelectionMode ItemsViewProperties::SelectionMode()
 
 void ItemsViewProperties::VerticalScrollController(winrt::IScrollController const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemsView*>(this)->SetValue(s_VerticalScrollControllerProperty, ValueHelper<winrt::IScrollController>::BoxValueIfNecessary(value));
     }

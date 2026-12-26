@@ -556,6 +556,8 @@ _Check_return_ HRESULT CalendarView::OnPropertyChanged2(
 
         break;
     }
+    default:
+        break;
     }
 
     return S_OK;

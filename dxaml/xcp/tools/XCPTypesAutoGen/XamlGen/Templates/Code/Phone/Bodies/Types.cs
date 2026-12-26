@@ -35,8 +35,8 @@ namespace XamlGen.Templates.Code.Phone.Bodies
         if (classes.Count() > 0) { 
             this.Write("#if DBG\r\n");
           foreach (var c in classes.Where(t => t.IsADependencyObject)) { 
-            this.Write("const LPCWSTR ");
-            this.Write(this.ToStringHelper.ToStringWithCulture(c.Name));
+            this.Write("template<>\r\nconst LPCWSTR");
+            this.Write(this.ToStringHelper.ToStringWithCulture(" " + c.Name));
             this.Write("RuntimeClass::s_typeName = L\"");
             this.Write(this.ToStringHelper.ToStringWithCulture(c.Name));
             this.Write("\";\r\n");

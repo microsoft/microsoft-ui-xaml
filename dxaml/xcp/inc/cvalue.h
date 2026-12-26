@@ -10,12 +10,12 @@
 #include <CValueTraits.h>
 #include <type_traits>
 
-#ifndef EXP_CLANG
-    // MSVC happily accepts static template specializations.
-    #define STATIC_SPEC static
-#else
-    // Clang does not and emits a warning.
+#if defined(__clang__)
+    // Clang rejects storage classes on explicit specializations.
     #define STATIC_SPEC
+#else
+    // MSVC requires static on these in-class explicit specializations.
+    #define STATIC_SPEC static
 #endif
 
 namespace CValueDetails
@@ -180,7 +180,7 @@ namespace CValueDetails
     static constexpr typename ValueTypeInfo<valueType>::Store::StoredType& GetField(_In_ Value& value);
 
 #define DECLARE_STORAGE_FIELD_GETTER(typeEnum, field) \
-    template <> STATIC_SPEC constexpr typename ValueTypeInfo<typeEnum>::Store::StoredType& GetField<typeEnum>(_In_ Value& value) { return field; }
+    template <> constexpr typename ValueTypeInfo<typeEnum>::Store::StoredType& GetField<typeEnum>(_In_ Value& value) { return field; }
 
     DECLARE_STORAGE_FIELD_GETTER(valueAny, value.m_any);
     DECLARE_STORAGE_FIELD_GETTER(valueNull, value.m_null);
@@ -812,6 +812,9 @@ private:
                     ValueTypeInfo<vt1>::Store::Get(*this),
                     tag_value_type<vt1>());
                 return true;
+
+            default:
+                break;
         }
 
         return false;
@@ -845,6 +848,9 @@ private:
                     ValueTypeInfo<vt2>::Store::Get(*this),
                     tag_value_type<vt2>());
                 return true;
+
+            default:
+                break;
         }
 
         return false;

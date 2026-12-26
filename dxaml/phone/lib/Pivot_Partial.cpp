@@ -54,12 +54,7 @@ wrl::ComPtr<xaml_animation::IStoryboardStatics> Pivot::s_spStoryboardStatics;
 wrl::ComPtr<xaml_animation::IThemeAnimationBaseFactory> PivotSlideInThemeAnimation::s_spThemeAnimationBaseFactory;
 
 Pivot::Pivot()
-    : m_changeViewPreRenderToken()
-    , m_slideInPreRenderToken()
-    , m_stateMachine(this)
-    , m_animator(this, Private::ReferenceTrackerHelper<Pivot>(this))
-    , m_headerManager(this, Private::ReferenceTrackerHelper<Pivot>(this))
-    , m_pThisAsControlNoRef(nullptr)
+    : m_pThisAsControlNoRef(nullptr)
     , m_viewChangingToken()
     , m_viewChangedToken()
     , m_directManipulationStartedToken()
@@ -67,29 +62,34 @@ Pivot::Pivot()
     , m_scrollViewerLoadedToken()
     , m_headerKeyDownToken()
     , m_layoutElementKeyDownToken()
-    , m_fIndexChangeReentryGuard(FALSE)
-    , m_fItemChangeReentryGuard(FALSE)
-    , m_automationIsLocked(FALSE)
-    , m_automationItemCount(0)
-    , m_automationSelectedIndex(-1)
     , m_pointerEnteredHeaderToken()
     , m_pointerExitedHeaderToken()
-    , m_pointerEnteredNextButtonToken()
-    , m_pointerExitedNextButtonToken()
     , m_pointerEnteredPreviousButtonToken()
     , m_pointerExitedPreviousButtonToken()
+    , m_pointerEnteredNextButtonToken()
+    , m_pointerExitedNextButtonToken()
     , m_previousButtonClickedToken()
     , m_nextButtonClickedToken()
+    , m_stateMachine(this)
+    , m_animator(this, Private::ReferenceTrackerHelper<Pivot>(this))
+    , m_headerManager(this, Private::ReferenceTrackerHelper<Pivot>(this))
+    , m_fItemChangeReentryGuard(FALSE)
+    , m_fIndexChangeReentryGuard(FALSE)
+    , m_automationItemCount(0)
+    , m_automationIsLocked(FALSE)
+    , m_automationSelectedIndex(-1)
+    , m_changeViewPreRenderToken()
+    , m_slideInPreRenderToken()
     , m_usingStaticHeaders(false)
     , m_isControlKeyPressed(false)
     , m_isShiftKeyPressed(false)
     , m_isMouseOrPenPointerOverHeaders(false)
-    , m_keyboardFocusToNextPivotItemPending(false)
     , m_isHeaderItemsCarouselEnabled(true)
+    , m_navigationButtonsState(NavigationButtonsStates::NavigationButtonsHidden)
+    , m_keyboardFocusToNextPivotItemPending(false)
     , m_cachedSelectedItemHeaderBoundingRectangle()
     , m_previousSelectedIndex(-1)
     , m_itemCount(0u)
-    , m_navigationButtonsState(NavigationButtonsStates::NavigationButtonsHidden)
     , m_pivotDragDirection(PivotAnimationDirection_Center)
 {
     __RP_Marker_ClassByName("Pivot");
@@ -991,6 +991,9 @@ Pivot::OnKeyDownImpl(_In_ xaml_input::IKeyRoutedEventArgs* args)
           IFC_RETURN(MoveToNextItem(false /* shouldWrap */));
           IFC_RETURN(args->put_Handled(true));
           break;
+
+      default:
+          break;
     }
 
     // If the current pivot item has focus and we
@@ -1028,6 +1031,9 @@ Pivot::OnKeyUpImpl(_In_ xaml_input::IKeyRoutedEventArgs* args)
 
     case wsy::VirtualKey_Shift:
         m_isShiftKeyPressed = false;
+        break;
+
+    default:
         break;
     }
 
@@ -3045,6 +3051,9 @@ _Check_return_ HRESULT Pivot::OnHeaderKeyDown(_In_ IInspectable* /*sender*/, _In
                 IFC_RETURN(args->put_Handled(true));
             }
             break;
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -3098,6 +3107,9 @@ _Check_return_ HRESULT Pivot::OnLayoutElementKeyDown(_In_ IInspectable* sender, 
                 // We'll now mark the key press as handled to make sure the ScrollViewer doesn't handle it.
                 IFC_RETURN(args->put_Handled(true));
             }
+            break;
+
+        default:
             break;
     }
 

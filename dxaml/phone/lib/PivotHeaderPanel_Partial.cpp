@@ -27,8 +27,8 @@ const float PivotHeaderDesiredSizeRoundingTolerance = 0.001f;
 
 PivotHeaderPanel::PivotHeaderPanel()
     : m_pManagerNoRef(nullptr)
-    , m_currentOffset(0.0)
     , m_currentIdx(0)
+    , m_currentOffset(0.0)
     , m_clippedDesiredWidth(0.0f)
     , m_unclippedDesiredWidth(0.0f)
 {

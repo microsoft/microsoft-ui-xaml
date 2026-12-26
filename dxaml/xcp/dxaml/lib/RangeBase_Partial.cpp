@@ -115,6 +115,9 @@ _Check_return_ HRESULT RangeBase::OnPropertyChanged2(_In_ const PropertyChangedP
                 &RangeBaseAutomationPeer::RaiseValuePropertyChangedEvent,
                 &RangeBaseGenerated::OnValueChangedProtected));
             break;
+
+        default:
+            break;
     }
 
 Cleanup:

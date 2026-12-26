@@ -111,10 +111,10 @@ public:
         _Out_ XUINT32 *puWidth,
         _Out_ XUINT32 *puHeight)
     {
-        (ppAddress); // Ignore the parameter.
-        (pnStride);  // Ignore the parameter.
-        (puWidth);   // Ignore the parameter.
-        (puHeight);  // Ignore the parameter.
+        UNREFERENCED_PARAMETER(ppAddress);
+        UNREFERENCED_PARAMETER(pnStride);
+        UNREFERENCED_PARAMETER(puWidth);
+        UNREFERENCED_PARAMETER(puHeight);
         ASSERT( FALSE ); // This method should never be called
         return E_FAIL;
     }

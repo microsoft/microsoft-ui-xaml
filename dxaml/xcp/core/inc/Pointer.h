@@ -101,7 +101,7 @@ public:
 
 public:
     // CPointer fields
-    XINT32                          m_uiPointerId           = 0;
+    XUINT32                         m_uiPointerId           = 0;
     DirectUI::PointerDeviceType     m_pointerDeviceType     = DirectUI::PointerDeviceType::Touch;
     bool                            m_bInContact            = false;
     bool                            m_bInRange              = false;

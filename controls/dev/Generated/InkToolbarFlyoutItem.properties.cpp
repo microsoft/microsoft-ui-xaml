@@ -73,7 +73,7 @@ void InkToolbarFlyoutItemProperties::OnKindPropertyChanged(
 
 void InkToolbarFlyoutItemProperties::IsChecked(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarFlyoutItem*>(this)->SetValue(s_IsCheckedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -86,7 +86,7 @@ bool InkToolbarFlyoutItemProperties::IsChecked()
 
 void InkToolbarFlyoutItemProperties::Kind(winrt::InkToolbarFlyoutItemKind const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarFlyoutItem*>(this)->SetValue(s_KindProperty, ValueHelper<winrt::InkToolbarFlyoutItemKind>::BoxValueIfNecessary(value));
     }

@@ -7,6 +7,9 @@
 
 #include <FeatureFlags.h>
 #include <internaleventhandler.h>
+#include <PixelFormat.h>
+#include <ReferenceTrackerExtension.h>
+#include <UIAEnums.h>
 
 class CAutomationPeer;
 class CBitmapSource;
@@ -38,7 +41,6 @@ class VisualTree;
 class XamlServiceProviderContext;
 enum class DeferredElementStateChange;
 enum class KnownEventIndex : UINT16;
-enum PixelFormat;
 namespace Automation { class CValue; }
 namespace DirectUI { enum class ApplicationHighContrastAdjustment; }
 namespace DirectUI { enum class ElementSoundKind : uint8_t; }
@@ -46,10 +48,6 @@ namespace DirectUI { enum class FocusVisualKind : uint8_t; }
 namespace DirectUI { enum class InputPaneState : uint8_t; }
 namespace DirectUI { enum class ManagedEvent : uint8_t; }
 namespace DirectUI { enum class TransitionParent : uint8_t; }
-namespace DirectUI { enum EReferenceTrackerWalkType; }
-namespace UIAXcp { enum APAutomationProperties; }
-namespace UIAXcp { enum APPatternInterface; }
-namespace UIAXcp { enum AutomationNavigationDirection; }
 struct PropertyChangedParams;
 struct XamlPropertyToken;
 struct XamlQualifiedObject;

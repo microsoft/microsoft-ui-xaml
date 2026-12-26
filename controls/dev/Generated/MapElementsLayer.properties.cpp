@@ -51,7 +51,7 @@ void MapElementsLayerProperties::OnMapElementsPropertyChanged(
 
 void MapElementsLayerProperties::MapElements(winrt::IVector<winrt::MapElement> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MapElementsLayer*>(this)->SetValue(s_MapElementsProperty, ValueHelper<winrt::IVector<winrt::MapElement>>::BoxValueIfNecessary(value));
     }

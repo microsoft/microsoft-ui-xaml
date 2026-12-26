@@ -104,6 +104,8 @@ xaml_input::FocusNavigationDirection GetPageNavigationDirection(_In_ wsy::Virtua
     case wsy::VirtualKey_GamepadRightTrigger:
         gamepadDirection = xaml_input::FocusNavigationDirection::FocusNavigationDirection_Down;
         break;
+    default:
+        break;
     }
 
     return gamepadDirection;

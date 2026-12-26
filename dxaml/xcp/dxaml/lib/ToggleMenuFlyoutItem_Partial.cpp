@@ -178,6 +178,8 @@ ToggleMenuFlyoutItem::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         }
 
         break;
+    default:
+        break;
     }
 
 Cleanup:

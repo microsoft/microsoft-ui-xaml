@@ -448,6 +448,10 @@ xstring_ptr CDependencyObject::GetUIPathForTracing(bool followDOParentChain)
         if (followDOParentChain)
         {
             CDependencyObject* pParent = pCurrent->GetParent();
+            if (pParent == nullptr)
+            {
+                break;
+            }
             pCurrent = pParent->GetNamedSelfOrParent<CFrameworkElement>();
         }
         else
@@ -550,7 +554,7 @@ CPopup* CDependencyObject::GetFirstAncestorPopup(bool windowedPopupOnly)
 
 namespace AssociativeStorage
 {
-    template <> Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::OffsetLookupTable Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::s_lookupTable;
+    template <> Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::OffsetLookupTable Detail::VariableStorageBlock<Detail::Bitfield<CDOFields>>::s_lookupTable{};
 }
 
 ASSOCIATIVE_STORAGE_ACCESSORS_IMPL(CDependencyObject, ModifiedValuesList, CDOFields, ModifiedValues);

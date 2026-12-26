@@ -56,6 +56,8 @@ void TransitionManager::OnItemsSourceChanged(const winrt::IInspectable&, const w
     case winrt::NotifyCollectionChangedAction::Reset:
         m_hasRecordedResets = true;
         break;
+    case winrt::NotifyCollectionChangedAction::Move:
+        break;
     }
 }
 

@@ -14,7 +14,7 @@ ScrollPresenterTestHooks::ScrollPresenterTestHooks()
 
 com_ptr<ScrollPresenterTestHooks> ScrollPresenterTestHooks::EnsureGlobalTestHooks() 
 {
-    static bool s_initialized = []() {
+    [[maybe_unused]] static bool s_initialized = []() {
         s_testHooks = winrt::make_self<ScrollPresenterTestHooks>();
         return true;
     }();

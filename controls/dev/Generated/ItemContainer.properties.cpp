@@ -141,7 +141,7 @@ void ItemContainerProperties::OnMultiSelectModePropertyChanged(
 
 void ItemContainerProperties::CanUserInvoke(winrt::ItemContainerUserInvokeMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemContainer*>(this)->SetValue(s_CanUserInvokeProperty, ValueHelper<winrt::ItemContainerUserInvokeMode>::BoxValueIfNecessary(value));
     }
@@ -154,7 +154,7 @@ winrt::ItemContainerUserInvokeMode ItemContainerProperties::CanUserInvoke()
 
 void ItemContainerProperties::CanUserSelect(winrt::ItemContainerUserSelectMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemContainer*>(this)->SetValue(s_CanUserSelectProperty, ValueHelper<winrt::ItemContainerUserSelectMode>::BoxValueIfNecessary(value));
     }
@@ -167,7 +167,7 @@ winrt::ItemContainerUserSelectMode ItemContainerProperties::CanUserSelect()
 
 void ItemContainerProperties::Child(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemContainer*>(this)->SetValue(s_ChildProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -180,7 +180,7 @@ winrt::UIElement ItemContainerProperties::Child()
 
 void ItemContainerProperties::IsSelected(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemContainer*>(this)->SetValue(s_IsSelectedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -193,7 +193,7 @@ bool ItemContainerProperties::IsSelected()
 
 void ItemContainerProperties::MultiSelectMode(winrt::ItemContainerMultiSelectMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ItemContainer*>(this)->SetValue(s_MultiSelectModeProperty, ValueHelper<winrt::ItemContainerMultiSelectMode>::BoxValueIfNecessary(value));
     }

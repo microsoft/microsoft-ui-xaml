@@ -10,7 +10,7 @@
 // the storage type to be a TrackerPtr
 //
 
-extern __declspec(selectany) int64_t s_eventHandlerId = 0;
+__declspec(selectany) int64_t s_eventHandlerId = 0;
 
 template <typename ImplT, typename T, typename StorageT = T>
 class event_base

@@ -18,7 +18,6 @@
 
 static constexpr wstring_view c_closeButtonName{ L"CloseButton"sv };
 static constexpr wstring_view c_iconTextBlockName{ L"StandardIcon"sv };
-static constexpr wstring_view c_contentRootName{ L"ContentRoot"sv };
 
 InfoBar::InfoBar()
 {
@@ -226,6 +225,8 @@ void InfoBar::UpdateSeverity()
 
     switch (Severity())
     {
+        case winrt::InfoBarSeverity::Informational:
+            break;
         case winrt::InfoBarSeverity::Success:
             severityState = L"Success";
             break;
@@ -288,6 +289,7 @@ const winrt::hstring InfoBar::GetSeverityLevelResourceName(winrt::InfoBarSeverit
 {
     switch (severity)
     {
+    case winrt::InfoBarSeverity::Informational: return SR_InfoBarSeverityInformationalName;
     case winrt::InfoBarSeverity::Success: return SR_InfoBarSeveritySuccessName;
     case winrt::InfoBarSeverity::Warning: return SR_InfoBarSeverityWarningName;
     case winrt::InfoBarSeverity::Error: return SR_InfoBarSeverityErrorName;
@@ -299,6 +301,7 @@ const winrt::hstring InfoBar::GetIconSeverityLevelResourceName(winrt::InfoBarSev
 {
     switch (severity)
     {
+    case winrt::InfoBarSeverity::Informational: return SR_InfoBarIconSeverityInformationalName;
     case winrt::InfoBarSeverity::Success: return SR_InfoBarIconSeveritySuccessName;
     case winrt::InfoBarSeverity::Warning: return SR_InfoBarIconSeverityWarningName;
     case winrt::InfoBarSeverity::Error: return SR_InfoBarIconSeverityErrorName;

@@ -113,6 +113,9 @@ _Check_return_ HRESULT XamlNativeRuntime::CreateFromValue(
                 case KnownTypeIndex::Double:
                     IFC_RETURN(CDouble::CreateCValue(&cp, value));
                     break;
+
+                default:
+                    break;
             }
 
             if (!value.IsUnset())

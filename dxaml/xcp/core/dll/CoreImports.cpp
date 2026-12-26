@@ -1232,8 +1232,8 @@ _Check_return_ HRESULT DependencyObject_ShouldCreatePeerWithStrongRef(
         ||
         // If an object is being parsed (and it needs protection in the managed tree),
         // it requires a strong ref
-        (pObject->IsParsing() || pObject->ParserOwnsParent())
-        && pObject->ParticipatesInManagedTree() )
+        ((pObject->IsParsing() || pObject->ParserOwnsParent())
+        && pObject->ParticipatesInManagedTree()) )
     {
         *pbShouldCreate = true;
     }
@@ -1411,13 +1411,23 @@ _Check_return_ HRESULT Collection_RemoveAt(_In_ CCollection* collection, XUINT32
     }
     else
     {
-        // This is the absurd case where Double/PointCollection allocates a new float just
-        // to return to you to delete.
         void* removed = collection->RemoveAt(index);
-        if (removed)
+        switch (collection->GetTypeIndex())
         {
-            // BUG 41892250: CoreImports::Collection_RemoveAt deletes removed collection object through void*.
-            delete removed;
+            case KnownTypeIndex::DoubleCollection:
+                delete static_cast<XFLOAT*>(removed);
+                break;
+
+            case KnownTypeIndex::PointCollection:
+                delete static_cast<XPOINTF*>(removed);
+                break;
+
+            case KnownTypeIndex::TextRangeCollection:
+                delete static_cast<TextRangeData*>(removed);
+                break;
+
+            default:
+                FAIL_FAST_ASSERT(false);
         }
     }
 
@@ -1942,6 +1952,9 @@ _Check_return_ HRESULT WantsEvent(
 
         case DirectUI::ManagedEvent::ManagedEventInheritanceContextChanged:
             hElement->SetWantsInheritanceContextChanged(bWantsToHandleEvent);
+            break;
+
+        default:
             break;
     }
 

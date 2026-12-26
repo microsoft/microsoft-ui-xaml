@@ -786,6 +786,8 @@ void AnnotatedScrollBar::OnVerticalGridPointerPressed(const winrt::IInspectable&
             }
             break;
         }
+        case winrt::PointerDeviceType::Touchpad:
+            break;
     }
 }
 
@@ -828,6 +830,9 @@ void AnnotatedScrollBar::OnVerticalGridPointerReleased(const winrt::IInspectable
                 }
                 break;
             }
+            case winrt::PointerDeviceType::Pen:
+            case winrt::PointerDeviceType::Touchpad:
+                break;
         }
     }
 }
@@ -917,6 +922,9 @@ void AnnotatedScrollBar::ScrollTo(double offset, winrt::AnnotatedScrollBarScroll
             scrollOffset = std::min(scrollOffset, Maximum());
             break;
         }
+        case winrt::AnnotatedScrollBarScrollingEventKind::Click:
+        case winrt::AnnotatedScrollBarScrollingEventKind::Drag:
+            break;
     }
 
     if (RaiseScrolling(scrollOffset, scrollingEventKind))

@@ -196,7 +196,7 @@ void NavigationViewItemProperties::OnMenuItemsSourcePropertyChanged(
 
 void NavigationViewItemProperties::CompactPaneLength(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_CompactPaneLengthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -209,7 +209,7 @@ double NavigationViewItemProperties::CompactPaneLength()
 
 void NavigationViewItemProperties::HasUnrealizedChildren(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_HasUnrealizedChildrenProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -222,7 +222,7 @@ bool NavigationViewItemProperties::HasUnrealizedChildren()
 
 void NavigationViewItemProperties::Icon(winrt::IconElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_IconProperty, ValueHelper<winrt::IconElement>::BoxValueIfNecessary(value));
     }
@@ -235,7 +235,7 @@ winrt::IconElement NavigationViewItemProperties::Icon()
 
 void NavigationViewItemProperties::InfoBadge(winrt::InfoBadge const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_InfoBadgeProperty, ValueHelper<winrt::InfoBadge>::BoxValueIfNecessary(value));
     }
@@ -248,7 +248,7 @@ winrt::InfoBadge NavigationViewItemProperties::InfoBadge()
 
 void NavigationViewItemProperties::IsChildSelected(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_IsChildSelectedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -261,7 +261,7 @@ bool NavigationViewItemProperties::IsChildSelected()
 
 void NavigationViewItemProperties::IsExpanded(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_IsExpandedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -274,7 +274,7 @@ bool NavigationViewItemProperties::IsExpanded()
 
 void NavigationViewItemProperties::MenuItems(winrt::IVector<winrt::IInspectable> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_MenuItemsProperty, ValueHelper<winrt::IVector<winrt::IInspectable>>::BoxValueIfNecessary(value));
     }
@@ -287,7 +287,7 @@ winrt::IVector<winrt::IInspectable> NavigationViewItemProperties::MenuItems()
 
 void NavigationViewItemProperties::MenuItemsSource(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_MenuItemsSourceProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -300,7 +300,7 @@ winrt::IInspectable NavigationViewItemProperties::MenuItemsSource()
 
 void NavigationViewItemProperties::SelectsOnInvoked(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItem*>(this)->SetValue(s_SelectsOnInvokedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }

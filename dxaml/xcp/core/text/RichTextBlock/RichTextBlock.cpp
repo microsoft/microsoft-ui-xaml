@@ -289,6 +289,9 @@ _Check_return_ HRESULT CRichTextBlock::GetValue(
             }
             break;
         }
+
+        default:
+            break;
     }
 
     IFC_RETURN(CFrameworkElement::GetValue(pdp, pValue));
@@ -376,6 +379,9 @@ _Check_return_ HRESULT CRichTextBlock::SetValue(_In_ const SetValueParams& args)
             }
             break;
         }
+
+        default:
+            break;
     }
 
     // SetValue for OverflowContentTarget is a special case since we need the local field to be written, but not pass through the property system, otherwise the multiple association code
@@ -498,6 +504,9 @@ _Check_return_ HRESULT CRichTextBlock::SetValue(_In_ const SetValueParams& args)
 
             case KnownPropertyIndex::UIElement_HighContrastAdjustment:
                 IFC_RETURN(OnHighContrastAdjustmentChanged(static_cast<DirectUI::ElementHighContrastAdjustment>(args.m_value.AsEnum())));
+                break;
+
+            default:
                 break;
         }
     }
@@ -897,7 +906,7 @@ RichTextServices::Result::Enum CRichTextBlock::PreviousLinkDetached(
 }
 
 _Check_return_ HRESULT CRichTextBlock::HitTestLink(
-    _In_ XPOINTF *ptPointer,
+    _In_ XPOINTF ptPointer,
     _Outptr_ CHyperlink **ppLink
     )
 {
@@ -2653,7 +2662,7 @@ _Check_return_ HRESULT CRichTextBlock::GetFocusableChildren(
 _Check_return_ HRESULT CRichTextBlock::HitTestLink(
     _In_ ITextContainer *pTextContainer,
     _In_ CUIElement *pSender,
-    _In_ XPOINTF  *ptPointer,
+    _In_ XPOINTF ptPointer,
     _In_ ITextView *pTextView,
     _Outptr_ CHyperlink **ppLink
     )
@@ -2670,7 +2679,7 @@ _Check_return_ HRESULT CRichTextBlock::HitTestLink(
 
     // Retrieve the containing element for this position from TextContainer.
     IFC(pSender->TransformToRoot(&pTransformer));
-    IFC(pTransformer->ReverseTransform(ptPointer, &localPoint, 1));
+    IFC(pTransformer->ReverseTransform(&ptPointer, &localPoint, 1));
     IFC(pTextView->PixelPositionToTextPosition(localPoint, FALSE, &hittestOffset, &hittestGravity));
     IFC(pTextContainer->GetContainingElement(hittestOffset, &pTextElement));
 
@@ -2829,8 +2838,9 @@ _Check_return_ HRESULT CRichTextBlock::GetTextElementBoundRect(
             UnionRectF(pRectBound, &pBoundRects[i]);
         }
 
+        const XRECTF_RB localBounds = ToXRectFRB(*pRectBound);
         XRECTF_RB rtGlobalBounds = { };
-        IFC(pTextControl->TransformToWorldSpace(&(ToXRectFRB(*pRectBound)), &rtGlobalBounds, ignoreClip, false /* ignoreClippingOnScrollContentPresenters */, false /* useTargetInformation */));
+        IFC(pTextControl->TransformToWorldSpace(&localBounds, &rtGlobalBounds, ignoreClip, false /* ignoreClippingOnScrollContentPresenters */, false /* useTargetInformation */));
         *pRectBound = ToXRectF(rtGlobalBounds);
     }
 
@@ -2969,7 +2979,7 @@ _Check_return_ HRESULT CRichTextBlock::OnPointerMoved(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }
@@ -3078,7 +3088,7 @@ _Check_return_ HRESULT CRichTextBlock::OnPointerPressed(
                     IFC_RETURN(HitTestLink(
                         m_pBlocks->GetTextContainer(),
                         this,
-                        &pPointerArgs->GetGlobalPoint(),
+                        pPointerArgs->GetGlobalPoint(),
                         m_pTextView,
                         &pLink));
                 }
@@ -3151,7 +3161,7 @@ _Check_return_ HRESULT CRichTextBlock::OnPointerReleased(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
 
@@ -3298,7 +3308,7 @@ _Check_return_ HRESULT CRichTextBlock::OnTapped(
                 IFC(HitTestLink(
                     m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }

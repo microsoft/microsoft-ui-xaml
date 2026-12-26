@@ -658,6 +658,11 @@ _Check_return_ HRESULT VariableSizedWrapGrid::OccupancyMap:: GetTargetIndexFromN
                      IFC(MoveDownOrRight (m_currentColumnIndex, m_maxUsedCol, pActionValidForSourceIndex));
                      break;
                 }
+                case xaml_controls::KeyNavigationAction_Next:
+                case xaml_controls::KeyNavigationAction_Previous:
+                case xaml_controls::KeyNavigationAction_First:
+                case xaml_controls::KeyNavigationAction_Last:
+                    break;
             }
          }
          else
@@ -684,6 +689,11 @@ _Check_return_ HRESULT VariableSizedWrapGrid::OccupancyMap:: GetTargetIndexFromN
                      IFC(MoveDownOrRight (m_currentRowIndex, m_maxUsedRow, pActionValidForSourceIndex));
                      break;
                 }
+                case xaml_controls::KeyNavigationAction_Next:
+                case xaml_controls::KeyNavigationAction_Previous:
+                case xaml_controls::KeyNavigationAction_First:
+                case xaml_controls::KeyNavigationAction_Last:
+                    break;
             }
          }
     }

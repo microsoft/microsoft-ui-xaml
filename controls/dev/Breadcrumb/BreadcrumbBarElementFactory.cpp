@@ -82,7 +82,7 @@ winrt::UIElement BreadcrumbElementFactory::GetElementCore(const winrt::ElementFa
 
     // If a user provided item template exists, we pass the template down
     // to the ContentPresenter of the BreadcrumbBarItem.
-    if (auto const itemTemplateWrapper = m_itemTemplateWrapper.try_as<ItemTemplateWrapper>())
+    if (auto const itemTemplateWrapper = TryGetItemTemplateWrapper(m_itemTemplateWrapper))
     {
         winrt::get_self<BreadcrumbBarItem>(newBreadcrumbBarItem)->m_isContentTemplateSetByFactory = true;
         newBreadcrumbBarItem.ContentTemplate(itemTemplateWrapper->Template());

@@ -234,8 +234,8 @@ TextSelectionManager::TextSelectionManager() :
     m_pSelectionBackground(nullptr),
     m_pContainer(nullptr),
     m_strSelectedText(),
-    m_leftClickPointerId(-1),
-    m_penPointerId(-1),
+    m_leftClickPointerId(0),
+    m_penPointerId(0),
     m_hasPointerCapture(FALSE),
     m_leftClickPressed(FALSE),
     m_penPressed(FALSE),
@@ -811,7 +811,7 @@ _Check_return_ HRESULT TextSelectionManager::OnPointerReleased(
             pTextView));
 
         m_leftClickPressed = FALSE;
-        m_leftClickPointerId = -1;
+        m_leftClickPointerId = 0;
     }
     else if (pPointer->m_pointerDeviceType == DirectUI::PointerDeviceType::Pen
              && m_penPressed
@@ -822,7 +822,7 @@ _Check_return_ HRESULT TextSelectionManager::OnPointerReleased(
             pEventArgs,
             pTextView));
 
-        m_penPointerId = -1;
+        m_penPointerId = 0;
         m_penPressed = FALSE;
 
         ShowGrippers(TRUE /*animate*/);
@@ -1506,6 +1506,29 @@ _Check_return_ HRESULT TextSelectionManager::OnKeyDown(
         case XEDITKEY_SELECT_ALL:
             IFC_RETURN(SelectAll());
             handled = TRUE;
+            break;
+        case XEDITKEY_NONE:
+        case XEDITKEY_CUT:
+        case XEDITKEY_PASTE:
+        case XEDITKEY_CHAR_LEFT:
+        case XEDITKEY_CHAR_RIGHT:
+        case XEDITKEY_CHAR_DELETE_PREV:
+        case XEDITKEY_CHAR_DELETE_NEXT:
+        case XEDITKEY_WORD_LEFT:
+        case XEDITKEY_WORD_RIGHT:
+        case XEDITKEY_WORD_DELETE_PREV:
+        case XEDITKEY_WORD_DELETE_NEXT:
+        case XEDITKEY_PAGE_PREV:
+        case XEDITKEY_PAGE_NEXT:
+        case XEDITKEY_LINE_START:
+        case XEDITKEY_LINE_END:
+        case XEDITKEY_DOCUMENT_START:
+        case XEDITKEY_DOCUMENT_END:
+        case XEDITKEY_UNDO:
+        case XEDITKEY_REDO:
+        case XEDITKEY_LINE_UP:
+        case XEDITKEY_LINE_DOWN:
+        case XEDITKEY_HANJA:
             break;
         }
     }
@@ -2451,7 +2474,7 @@ Cleanup:
 _Check_return_ HRESULT TextSelectionManager::NotifyGripperPositionChanged(
     _In_ CTextSelectionGripper *pGripper,
     _In_ XPOINTF                worldPos,
-    _In_ int32_t                pointerId)
+    _In_ uint32_t               pointerId)
 {
     TraceNotifyGripperPositionChangedBegin();
     HRESULT     hr = S_OK;
@@ -3850,6 +3873,8 @@ void TextSelectionManager::CaretOnKeyDown(
         //     break;
         // case wsy::VirtualKey::VirtualKey_PageDown:
         //     break;
+        default:
+            break;
     }
     textPosition = CTextPosition(plainTextPosition);
 

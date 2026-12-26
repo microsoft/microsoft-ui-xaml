@@ -107,7 +107,7 @@ void RatingItemImageInfoProperties::ClearProperties()
 
 void RatingItemImageInfoProperties::DisabledImage(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RatingItemImageInfo*>(this)->SetValue(s_DisabledImageProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }
@@ -120,7 +120,7 @@ winrt::ImageSource RatingItemImageInfoProperties::DisabledImage()
 
 void RatingItemImageInfoProperties::Image(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RatingItemImageInfo*>(this)->SetValue(s_ImageProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }
@@ -133,7 +133,7 @@ winrt::ImageSource RatingItemImageInfoProperties::Image()
 
 void RatingItemImageInfoProperties::PlaceholderImage(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RatingItemImageInfo*>(this)->SetValue(s_PlaceholderImageProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }
@@ -146,7 +146,7 @@ winrt::ImageSource RatingItemImageInfoProperties::PlaceholderImage()
 
 void RatingItemImageInfoProperties::PointerOverImage(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RatingItemImageInfo*>(this)->SetValue(s_PointerOverImageProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }
@@ -159,7 +159,7 @@ winrt::ImageSource RatingItemImageInfoProperties::PointerOverImage()
 
 void RatingItemImageInfoProperties::PointerOverPlaceholderImage(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RatingItemImageInfo*>(this)->SetValue(s_PointerOverPlaceholderImageProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }
@@ -172,7 +172,7 @@ winrt::ImageSource RatingItemImageInfoProperties::PointerOverPlaceholderImage()
 
 void RatingItemImageInfoProperties::UnsetImage(winrt::ImageSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RatingItemImageInfo*>(this)->SetValue(s_UnsetImageProperty, ValueHelper<winrt::ImageSource>::BoxValueIfNecessary(value));
     }

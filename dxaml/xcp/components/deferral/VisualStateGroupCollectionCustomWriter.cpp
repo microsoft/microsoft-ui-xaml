@@ -65,6 +65,25 @@ _Check_return_ HRESULT VisualStateGroupCollectionCustomWriter::WriteObject(
 {
     switch (m_pendingOperations.back().second)
     {
+        case Operation::WritingVisualStateGroupName:
+        case Operation::WritingVisualState:
+        case Operation::WritingVisualStateName:
+        case Operation::WritingVisualTransition:
+        case Operation::WritingVisualTransitionFromName:
+        case Operation::WritingVisualTransitionToName:
+        case Operation::WritingVisualTransitionStoryboard:
+        case Operation::WritingVisualTransitionDurationOrEasingFunction:
+        case Operation::WritingVisualStateSetterContent:
+        case Operation::WritingStateTrigger:
+        case Operation::WritingStateTriggerMember:
+        case Operation::WritingAdaptiveTrigger:
+        case Operation::WritingAdaptiveTriggerMinWindowWidth:
+        case Operation::WritingAdaptiveTriggerMinWindowHeight:
+        case Operation::WritingStaticResourceTrigger:
+        case Operation::WritingStaticResourceTriggerResourceKey:
+        case Operation::WritingStyle:
+            break;
+
         case Operation::WritingVisualStateGroupCollection:
             if (spXamlType->get_TypeToken().Equals(XamlTypeToken(XamlTypeInfoProviderKind::tpkNative, KnownTypeIndex::VisualStateGroup)))
             {
@@ -190,6 +209,20 @@ _Check_return_ HRESULT VisualStateGroupCollectionCustomWriter::WriteEndObject(_O
 
     switch (m_pendingOperations.back().second)
     {
+        case Operation::WritingVisualStateGroupName:
+        case Operation::WritingVisualStateName:
+        case Operation::WritingVisualTransitionFromName:
+        case Operation::WritingVisualTransitionToName:
+        case Operation::WritingVisualTransitionStoryboard:
+        case Operation::WritingVisualTransitionDurationOrEasingFunction:
+        case Operation::WritingVisualStateStoryboard:
+        case Operation::WritingVisualStateSetters:
+        case Operation::WritingStateTriggerMember:
+        case Operation::WritingAdaptiveTriggerMinWindowWidth:
+        case Operation::WritingAdaptiveTriggerMinWindowHeight:
+        case Operation::WritingStaticResourceTriggerResourceKey:
+            break;
+
         case Operation::WritingVisualTransition:
             m_runtimeData->m_visualTransitionLookup->RecordTransitionGroup(
                 static_cast<unsigned int>(m_runtimeData->m_visualStateGroups.size() - 1),
@@ -256,6 +289,24 @@ _Check_return_ HRESULT VisualStateGroupCollectionCustomWriter::WriteMember(
 
     switch (m_pendingOperations.back().second)
     {
+        case Operation::WritingVisualStateGroupCollection:
+        case Operation::WritingVisualStateGroupName:
+        case Operation::WritingVisualStateName:
+        case Operation::WritingVisualTransitionFromName:
+        case Operation::WritingVisualTransitionToName:
+        case Operation::WritingVisualTransitionStoryboard:
+        case Operation::WritingVisualTransitionDurationOrEasingFunction:
+        case Operation::WritingVisualStateStoryboard:
+        case Operation::WritingVisualStateStoryboardContent:
+        case Operation::WritingVisualStateSetters:
+        case Operation::WritingStateTriggerCollection:
+        case Operation::WritingStateTriggerMember:
+        case Operation::WritingAdaptiveTriggerMinWindowWidth:
+        case Operation::WritingAdaptiveTriggerMinWindowHeight:
+        case Operation::WritingStaticResourceTriggerResourceKey:
+        case Operation::WritingStyle:
+            break;
+
         case Operation::WritingVisualStateGroup:
             if (XamlProperty::AreEqual(spProperty, nameDirective) ||
                 spProperty->get_PropertyToken().Equals(XamlPropertyToken(XamlTypeInfoProviderKind::tpkNative, KnownPropertyIndex::DependencyObject_Name)))
@@ -451,6 +502,18 @@ _Check_return_ HRESULT VisualStateGroupCollectionCustomWriter::WriteEndMember(_O
 
     switch (m_pendingOperations.back().second)
     {
+        case Operation::WritingVisualStateGroupCollection:
+        case Operation::WritingVisualStateGroup:
+        case Operation::WritingVisualState:
+        case Operation::WritingVisualTransition:
+        case Operation::WritingVisualStateStoryboardContent:
+        case Operation::WritingVisualStateSetterContent:
+        case Operation::WritingStateTrigger:
+        case Operation::WritingAdaptiveTrigger:
+        case Operation::WritingStaticResourceTrigger:
+        case Operation::WritingStyle:
+            break;
+
         case Operation::WritingVisualStateGroupName:
         case Operation::WritingVisualStateName:
         case Operation::WritingVisualStateSetters:

@@ -9,7 +9,7 @@ com_ptr<SwipeTestHooks> SwipeTestHooks::s_testHooks{};
 
 com_ptr<SwipeTestHooks> SwipeTestHooks::EnsureGlobalTestHooks()
 {
-    static bool s_initialized = []() {
+    [[maybe_unused]] static bool s_initialized = []() {
         s_testHooks = winrt::make_self<SwipeTestHooks>();
         return true;
     }();

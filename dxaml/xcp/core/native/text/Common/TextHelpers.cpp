@@ -19,11 +19,11 @@ void InitializeD2DBrush(
     if (pBrush->GetTypeIndex() == KnownTypeIndex::SolidColorBrush)
     {
         CSolidColorBrush *pSolidColorBrush = static_cast<CSolidColorBrush *>(pBrush);
-        pD2DSolidColorBrush->SetColor(&D2D1::ColorF(pSolidColorBrush->m_rgb));
+        pD2DSolidColorBrush->SetColor(D2D1::ColorF(pSolidColorBrush->m_rgb));
     }
     else
     {
-        pD2DSolidColorBrush->SetColor(&D2D1::ColorF(D2D1::ColorF::Black));
+        pD2DSolidColorBrush->SetColor(D2D1::ColorF(D2D1::ColorF::Black));
     }
 }
 

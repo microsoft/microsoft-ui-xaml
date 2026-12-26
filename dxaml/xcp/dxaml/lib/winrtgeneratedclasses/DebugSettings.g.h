@@ -21,7 +21,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IDebugSettings2, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IDebugSettings2, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_IsXamlResourceReferenceTracingEnabled)(_Out_ BOOLEAN* pValue) override { return This()->get_IsXamlResourceReferenceTracingEnabled(pValue); }
         IFACEMETHOD(put_IsXamlResourceReferenceTracingEnabled)(BOOLEAN value) override { return This()->put_IsXamlResourceReferenceTracingEnabled(value); }
         IFACEMETHOD(add_XamlResourceReferenceFailed)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::DebugSettings*, ABI::Microsoft::UI::Xaml::XamlResourceReferenceFailedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_XamlResourceReferenceFailed(pValue, pToken); }
@@ -31,7 +31,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::IDebugSettings3, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IDebugSettings3, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_LayoutCycleDebugBreakLevel)(_Out_ ABI::Microsoft::UI::Xaml::LayoutCycleDebugBreakLevel* pValue) override { return This()->get_LayoutCycleDebugBreakLevel(pValue); }
         IFACEMETHOD(put_LayoutCycleDebugBreakLevel)(ABI::Microsoft::UI::Xaml::LayoutCycleDebugBreakLevel value) override { return This()->put_LayoutCycleDebugBreakLevel(value); }
         IFACEMETHOD(get_LayoutCycleTracingLevel)(_Out_ ABI::Microsoft::UI::Xaml::LayoutCycleTracingLevel* pValue) override { return This()->get_LayoutCycleTracingLevel(pValue); }

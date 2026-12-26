@@ -625,6 +625,9 @@ CDMViewport::AddContent(_In_ CUIElement* pContentElement, _In_ XDMContentType co
 {
     HRESULT hr = S_OK;
     CDMContent* pContent = NULL;
+#ifdef DBG
+    CDMContent* pContentDbg = NULL;
+#endif // DBG
 
 #ifdef DM_DEBUG
     if (DM_TraceDbg())
@@ -646,7 +649,6 @@ CDMViewport::AddContent(_In_ CUIElement* pContentElement, _In_ XDMContentType co
     }
 
 #ifdef DBG
-    CDMContent* pContentDbg = NULL;
     IGNOREHR(GetContentNoRef(pContentElement, &pContentDbg, NULL /*pContentIndex*/));
     ASSERT(!pContentDbg);
 #endif // DBG
@@ -864,6 +866,9 @@ CDMViewport::AddClipContent(_In_ CUIElement* pContentElement, _In_ XDMContentTyp
 {
     HRESULT hr = S_OK;
     CDMContent* pContent = NULL;
+#ifdef DBG
+    CDMContent* pClipContentDbg = NULL;
+#endif // DBG
 
 #ifdef DM_DEBUG
     if (DM_TraceDbg())
@@ -885,7 +890,6 @@ CDMViewport::AddClipContent(_In_ CUIElement* pContentElement, _In_ XDMContentTyp
     }
 
 #ifdef DBG
-    CDMContent* pClipContentDbg = NULL;
     IGNOREHR(GetClipContentNoRef(pContentElement, &pClipContentDbg, NULL /*pContentIndex*/));
     ASSERT(!pClipContentDbg);
 #endif // DBG

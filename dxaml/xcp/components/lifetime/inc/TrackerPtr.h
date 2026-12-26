@@ -296,13 +296,13 @@ namespace DirectUI
 
         // This is the list of classes that one way or another are a collection
         // of tracker ptr, they will keep managing those with the old system.
-        template <typename T>
+        template <typename FriendType>
         friend class TrackerPtrVector;
 
-        template <typename T>
+        template <typename FriendType>
         friend class TrackerPropertySet;
 
-        template <typename T>
+        template <typename FriendType>
         friend class TrackerUniquePtr;
 
         // The following (sub)classes are not deriving from WeakReferenceSourceNoThreadId yet

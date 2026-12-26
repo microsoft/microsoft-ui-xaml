@@ -93,7 +93,7 @@ void SplitButtonProperties::OnFlyoutPropertyChanged(
 
 void SplitButtonProperties::Command(winrt::ICommand const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SplitButton*>(this)->SetValue(s_CommandProperty, ValueHelper<winrt::ICommand>::BoxValueIfNecessary(value));
     }
@@ -106,7 +106,7 @@ winrt::ICommand SplitButtonProperties::Command()
 
 void SplitButtonProperties::CommandParameter(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SplitButton*>(this)->SetValue(s_CommandParameterProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -119,7 +119,7 @@ winrt::IInspectable SplitButtonProperties::CommandParameter()
 
 void SplitButtonProperties::Flyout(winrt::FlyoutBase const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<SplitButton*>(this)->SetValue(s_FlyoutProperty, ValueHelper<winrt::FlyoutBase>::BoxValueIfNecessary(value));
     }

@@ -157,7 +157,7 @@ void InkToolbarPenButtonProperties::OnSelectedStrokeWidthPropertyChanged(
 
 void InkToolbarPenButtonProperties::MaxStrokeWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarPenButton*>(this)->SetValue(s_MaxStrokeWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -170,7 +170,7 @@ double InkToolbarPenButtonProperties::MaxStrokeWidth()
 
 void InkToolbarPenButtonProperties::MinStrokeWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarPenButton*>(this)->SetValue(s_MinStrokeWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -183,7 +183,7 @@ double InkToolbarPenButtonProperties::MinStrokeWidth()
 
 void InkToolbarPenButtonProperties::Palette(winrt::IVector<winrt::Brush> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarPenButton*>(this)->SetValue(s_PaletteProperty, ValueHelper<winrt::IVector<winrt::Brush>>::BoxValueIfNecessary(value));
     }
@@ -196,7 +196,7 @@ winrt::IVector<winrt::Brush> InkToolbarPenButtonProperties::Palette()
 
 void InkToolbarPenButtonProperties::SelectedBrush(winrt::Brush const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarPenButton*>(this)->SetValue(s_SelectedBrushProperty, ValueHelper<winrt::Brush>::BoxValueIfNecessary(value));
     }
@@ -209,7 +209,7 @@ winrt::Brush InkToolbarPenButtonProperties::SelectedBrush()
 
 void InkToolbarPenButtonProperties::SelectedBrushIndex(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarPenButton*>(this)->SetValue(s_SelectedBrushIndexProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -222,7 +222,7 @@ int InkToolbarPenButtonProperties::SelectedBrushIndex()
 
 void InkToolbarPenButtonProperties::SelectedStrokeWidth(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarPenButton*>(this)->SetValue(s_SelectedStrokeWidthProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

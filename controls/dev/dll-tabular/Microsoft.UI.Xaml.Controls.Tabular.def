@@ -1,8 +1,8 @@
 LIBRARY
 
 EXPORTS
-DllMain PRIVATE
-DllGetActivationFactory PRIVATE
-DllCanUnloadNow PRIVATE
-SendTelemetryOnSuspend PRIVATE
-DeinitializeTabular PRIVATE
+DllMain @4 PRIVATE
+DllGetActivationFactory @1 PRIVATE
+DllCanUnloadNow @3 PRIVATE
+SendTelemetryOnSuspend @5 PRIVATE
+DeinitializeTabular @2 PRIVATE

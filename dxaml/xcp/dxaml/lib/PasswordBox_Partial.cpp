@@ -1090,6 +1090,8 @@ PasswordBox::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             }
             break;
         }
+        default:
+            break;
     }
 
     // Update AutomationProperties::AcceleratorKey property for PasswordBox

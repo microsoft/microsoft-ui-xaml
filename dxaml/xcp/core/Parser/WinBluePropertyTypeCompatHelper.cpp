@@ -38,6 +38,9 @@ void WinBluePropertyTypeCompatHelper::IncreaseScopeDepth(_In_ const std::shared_
             ASSERT(m_scopeDepth == 0);
             break;
         }
+
+        default:
+            break;
     }
     if (m_spCurrentXamlObjectType)
     {
@@ -73,6 +76,9 @@ bool WinBluePropertyTypeCompatHelper::ShouldUseBlueMappingForObjectType(_In_ con
            case KnownPropertyIndex::ContentPresenter_VerticalContentAlignment:
            case KnownPropertyIndex::ContentPresenter_Padding:
                result = true;
+               break;
+
+           default:
                break;
        }
    }

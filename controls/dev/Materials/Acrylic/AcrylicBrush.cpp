@@ -83,7 +83,7 @@ winrt::CompositionAnimation AcrylicBrush::MakeColorAnimation(const winrt::Color&
     animation.InsertKeyFrame(1.0, color);
     if (SharedHelpers::IsAnimationsEnabled())
     {
-        animation.Duration(duration.count() == 0 ? winrt::TimeSpan::duration(1 * 10000) : duration);     // Zero duration KeyFrameAnimations not supported, use 1ms duration in that case.
+        animation.Duration(duration.count() == 0 ? winrt::TimeSpan(1 * 10000) : duration);     // Zero duration KeyFrameAnimations not supported, use 1ms duration in that case.
     }
     else
     {

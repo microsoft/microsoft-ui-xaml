@@ -558,6 +558,9 @@ _Check_return_ HRESULT CRichEditGripperChild::ShowPole(RichEditGripperCommon::Po
         // First, hide any pole that's currently visible (know we need to hide because new mode is different)
         switch (m_ePoleMode)
         {
+        case RichEditGripperCommon::PoleMode::Hidden:
+            break;
+
         case RichEditGripperCommon::PoleMode::Selection:
             // hide selection pole
             val.SetFloat(0.0f);
@@ -575,6 +578,9 @@ _Check_return_ HRESULT CRichEditGripperChild::ShowPole(RichEditGripperCommon::Po
         // Second, show the correct pole for the new mode
         switch (ePoleMode)
         {
+        case RichEditGripperCommon::PoleMode::Hidden:
+            break;
+
         case RichEditGripperCommon::PoleMode::Selection:
             // show selection-mode pole
             val.SetFloat(c_rPoleThickness);
@@ -632,7 +638,7 @@ _Check_return_ HRESULT CRichEditGripperChild::Hide()
     CValue val;
     bool bCaptureReleased = false;
 
-    INT32 pointerId;
+    XUINT32 pointerId = 0;
     IFC_RETURN(m_pRectHitTargetNoAddRef->ReleaseTouchRectPointerCapture(&bCaptureReleased, &pointerId));
 
     if (bCaptureReleased)
@@ -684,7 +690,7 @@ _Check_return_ HRESULT CRichEditGripperChild::OnManipulation(
     bool end,
     XINT32 x0,
     XINT32 y0,
-    INT32 pointerId)
+    XUINT32 pointerId)
 {
     SELHANDLETOUCHOPPARAMS params;
     LRESULT lres = 0;

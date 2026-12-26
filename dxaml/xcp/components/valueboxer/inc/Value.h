@@ -6,14 +6,6 @@
 #include <ComObject.h>
 #include <InterfaceForwarder.h>
 
-#ifndef EXP_CLANG
-    // MSVC happily accepts static template specializations.
-    #define STATIC_SPEC static
-#else
-    // Clang does not and emits a warning.
-    #define STATIC_SPEC
-#endif
-
 namespace DirectUI
 {
     enum class MarkupExtensionType : uint8_t;
@@ -41,13 +33,13 @@ XAML_ABI_NAMESPACE_BEGIN namespace Windows
         // These aren't actually used anywhere. They're just necessary for the time being to make DO::SetValueByKnownIndex/GetValueByKnownIndex to compile.
         // Eventually we should remove this code, and update SetValueByKnownIndex/GetValueByKnownIndex to properly deal with internal enums in such a way
         // that it doesn't require definitions for IReference<T>.
-        template <> struct __declspec(uuid("c328a07d-590e-4ca9-9e8e-1167e93c0988")) wf::IReference<DirectUI::MarkupExtensionType> : IReference_impl<DirectUI::MarkupExtensionType>{};
-        template <> struct __declspec(uuid("993b3b30-59a9-4944-8802-35f6c2ebb11d")) wf::IReference<DirectUI::PrintDocumentFormat> : IReference_impl<DirectUI::PrintDocumentFormat>{};
-        template <> struct __declspec(uuid("67a17862-e4ff-4ed5-82d4-8d7fd5705f4d")) wf::IReference<DirectUI::TextFormattingMode> : IReference_impl<DirectUI::TextFormattingMode>{};
-        template <> struct __declspec(uuid("693ca33f-29f1-4b8f-be6f-ffa15d50f243")) wf::IReference<DirectUI::TextHintingMode> : IReference_impl<DirectUI::TextHintingMode>{};
-        template <> struct __declspec(uuid("debcb27f-9355-4181-a6ea-a08aecc62b25")) wf::IReference<DirectUI::TextRenderingMode> : IReference_impl<DirectUI::TextRenderingMode>{};
-        template <> struct __declspec(uuid("d098eaf6-6b3f-4047-9273-137f9546fdb7")) wf::IReference<DirectUI::GestureModes> : IReference_impl<DirectUI::GestureModes>{};
-        template <> struct __declspec(uuid("d5893666-412f-450f-ad82-d2b482d50178")) wf::IReference<DirectUI::PointerDirection> : IReference_impl<DirectUI::PointerDirection>{};
+        template <> struct __declspec(uuid("c328a07d-590e-4ca9-9e8e-1167e93c0988")) IReference<DirectUI::MarkupExtensionType> : IReference_impl<DirectUI::MarkupExtensionType>{};
+        template <> struct __declspec(uuid("993b3b30-59a9-4944-8802-35f6c2ebb11d")) IReference<DirectUI::PrintDocumentFormat> : IReference_impl<DirectUI::PrintDocumentFormat>{};
+        template <> struct __declspec(uuid("67a17862-e4ff-4ed5-82d4-8d7fd5705f4d")) IReference<DirectUI::TextFormattingMode> : IReference_impl<DirectUI::TextFormattingMode>{};
+        template <> struct __declspec(uuid("693ca33f-29f1-4b8f-be6f-ffa15d50f243")) IReference<DirectUI::TextHintingMode> : IReference_impl<DirectUI::TextHintingMode>{};
+        template <> struct __declspec(uuid("debcb27f-9355-4181-a6ea-a08aecc62b25")) IReference<DirectUI::TextRenderingMode> : IReference_impl<DirectUI::TextRenderingMode>{};
+        template <> struct __declspec(uuid("d098eaf6-6b3f-4047-9273-137f9546fdb7")) IReference<DirectUI::GestureModes> : IReference_impl<DirectUI::GestureModes>{};
+        template <> struct __declspec(uuid("d5893666-412f-450f-ad82-d2b482d50178")) IReference<DirectUI::PointerDirection> : IReference_impl<DirectUI::PointerDirection>{};
     }
 } XAML_ABI_NAMESPACE_END
 
@@ -408,74 +400,74 @@ namespace DirectUI
 
         static bool IsNullOrEmpty(_In_ IInspectable *pValue);
 
-        // We provide template specilizations for primitive types since CreateReference will by default
-        // create a PropertyValue with type OtherType. This breaks debug tools that need to understand the type.
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ bool value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromBoolean(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ BYTE value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromUInt8(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ int16_t value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromInt16(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ uint16_t value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromUInt16(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ int32_t value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromInt32(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ uint32_t value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromUInt32(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ int64_t value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromInt64(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ uint64_t value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromUInt64(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ double value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromDouble(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ float value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromSingle(value, ppValue);
-        }
-
-        template<>
-        STATIC_SPEC _Check_return_ HRESULT CreateReference(_In_ HSTRING value, _Outptr_ IInspectable **ppValue)
-        {
-            return CreateFromString(value, ppValue);
-        }
     };
+
+    // CreateReference defaults to OtherType, so primitive specializations preserve their property type for debug tools.
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<bool>(_In_ bool value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromBoolean(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<BYTE>(_In_ BYTE value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromUInt8(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<int16_t>(_In_ int16_t value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromInt16(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<uint16_t>(_In_ uint16_t value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromUInt16(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<int32_t>(_In_ int32_t value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromInt32(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<uint32_t>(_In_ uint32_t value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromUInt32(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<int64_t>(_In_ int64_t value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromInt64(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<uint64_t>(_In_ uint64_t value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromUInt64(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<double>(_In_ double value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromDouble(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<float>(_In_ float value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromSingle(value, ppValue);
+    }
+
+    template<>
+    inline _Check_return_ HRESULT PropertyValue::CreateReference<HSTRING>(_In_ HSTRING value, _Outptr_ IInspectable **ppValue)
+    {
+        return CreateFromString(value, ppValue);
+    }
 
     MIDL_INTERFACE("a7a1f8c9-ddd1-4541-ac57-3f0dc02f4b89")
     IWeakInspectable : public IInspectable

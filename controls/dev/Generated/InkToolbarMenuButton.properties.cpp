@@ -50,7 +50,7 @@ void InkToolbarMenuButtonProperties::OnIsExtensionGlyphShownPropertyChanged(
 
 void InkToolbarMenuButtonProperties::IsExtensionGlyphShown(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarMenuButton*>(this)->SetValue(s_IsExtensionGlyphShownProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }

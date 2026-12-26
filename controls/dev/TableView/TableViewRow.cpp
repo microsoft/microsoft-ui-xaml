@@ -42,20 +42,6 @@ namespace
             visibility == winrt::TableViewGridLinesVisibility::All;
     }
 
-    // Failure path only: the element a column factory returned already sits in another parent. The logical
-    // parent is checked first: an element held by a container outside the live tree has no visual parent yet.
-    bool HasForeignParent(winrt::FrameworkElement const& element, winrt::DependencyObject const& host) noexcept
-    {
-        try
-        {
-            if (!element) { return false; }
-            auto parent = element.Parent();
-            if (!parent) { parent = winrt::VisualTreeHelper::GetParent(element); }
-            return parent && parent != host;
-        }
-        catch (...) { return false; }
-    }
-
     // These run from OnDataContextChanged inside the rows list measure. A redundant write still
     // invalidates measure, which repeated per row per pass trips the layout-cycle failfast, so every
     // layout-affecting write on that path must be a no-op when the value is already in place.

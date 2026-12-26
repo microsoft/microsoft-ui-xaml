@@ -1423,11 +1423,15 @@ CUIElement** doarray_to_elementarray_cast(CDependencyObject * const * doArray)
 
     // Now cast to CUIElement**, with a static assert to ensure no offset between CDO* and CUIElement*.
 
-#if !defined(EXP_CLANG)
-    // offset involves reinterpret_cast which strictly is not allowed in static_assert.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Winvalid-offsetof"
+#endif
     static_assert(offsetof(CUIElement, m_strName) == offsetof(CDependencyObject, m_strName),
       "static_cast between CUIElement and CDependencyObject must be a no-op for the following reinterpret_cast to be safe.");
-#endif // EXP_CLANG
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
     return reinterpret_cast<CUIElement**>(nonConstArray);
 }

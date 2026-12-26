@@ -776,12 +776,18 @@ namespace SafeIntInternal
         {
             SafeIntExceptionAssert();
             RaiseException( static_cast<DWORD>(EXCEPTION_INT_OVERFLOW), EXCEPTION_NONCONTINUABLE, 0, 0);
+#if SAFEINT_COMPILER == CLANG_COMPILER
+            __builtin_unreachable();
+#endif
         }
 
         static SAFEINT_NORETURN void SAFEINT_STDCALL SafeIntOnDivZero() SAFEINT_NOTHROW
         {
             SafeIntExceptionAssert();
             RaiseException( static_cast<DWORD>(EXCEPTION_INT_DIVIDE_BY_ZERO), EXCEPTION_NONCONTINUABLE, 0, 0);
+#if SAFEINT_COMPILER == CLANG_COMPILER
+            __builtin_unreachable();
+#endif
         }
     };
 
@@ -1351,7 +1357,7 @@ public:
     }
 
     template < typename E >
-    _CONSTEXPR14 static void CastThrow( bool b, T& t ) SAFEINT_CPP_THROW
+    _CONSTEXPR14 static void CastThrow( T t, bool& b ) SAFEINT_CPP_THROW
     {
         b = !!t;
     }

@@ -118,7 +118,7 @@ class CPointerState
     public:
         CPointerState(
             XHANDLE hWindow,
-            XINT32 pointerId,
+            XUINT32 pointerId,
             XPointerInputType pointerInputType
             )
         {
@@ -236,7 +236,7 @@ class CPointerState
             return m_hWindow;
         }
 
-        XINT32 GetPointerId()
+        XUINT32 GetPointerId()
         {
             return m_pointerId;
         }
@@ -269,7 +269,7 @@ class CPointerState
         CDependencyObject*      m_pPointerCaptureDO;
         CPointer*               m_pPointer;
         XHANDLE                 m_hWindow;
-        XINT32                  m_pointerId;
+        XUINT32                 m_pointerId;
         XPOINTF                 m_ptLastPosition;
         XPointerInputType       m_pointerInputType;
         bool                    m_bPointerDown;
@@ -280,7 +280,7 @@ class CPointerState
 class CPointerExitedState
 {
 public:
-    CPointerExitedState(_In_ XINT32 pointerId)
+    CPointerExitedState(_In_ XUINT32 pointerId)
     {
         m_pointerId = pointerId;
         m_pPointerEnteredDO = NULL;
@@ -341,7 +341,7 @@ public:
         return m_pPointerExitedDO;
     }
 
-    XINT32 GetPointerId()
+    XUINT32 GetPointerId()
     {
         return m_pointerId;
     }
@@ -352,7 +352,7 @@ public:
     }
 
 public:
-    XINT32                          m_pointerId;
+    XUINT32                         m_pointerId;
     CDependencyObject*              m_pPointerEnteredDO;
     CDependencyObject*              m_pPointerExitedDO;
     std::vector<xref::weakref_ptr<CDependencyObject>>  m_peggedPointerExitedDOs;
@@ -360,7 +360,7 @@ public:
 
 struct PointerExitedStateKey
 {
-    XINT32                          m_pointerId;
+    XUINT32                         m_pointerId;
     CDependencyObject*              m_pointerEnteredDO;
 };
 
@@ -1689,32 +1689,8 @@ private:
 class CUIElementHitTestDisabler final
 {
 public:
-    CUIElementHitTestDisabler(_In_ CUIElement *uiElement)
-        : m_uiElement(uiElement)
-    {
-        if (auto popupRoot = do_pointer_cast<CPopupRoot>(m_uiElement.get()))
-        {
-            popupRoot->SetIsRootHitTestingSuppressed(true);
-        }
-        else
-        {
-            m_uiElement->SetIsHitTestingSuppressed(true);
-        }
-    }
-
-    ~CUIElementHitTestDisabler()
-    {
-        if (auto popupRoot = do_pointer_cast<CPopupRoot>(m_uiElement.get()))
-        {
-            popupRoot->SetIsRootHitTestingSuppressed(false);
-        }
-        else
-        {
-            m_uiElement->SetIsHitTestingSuppressed(false);
-        }
-
-        m_uiElement = nullptr;
-    }
+    CUIElementHitTestDisabler(_In_ CUIElement *uiElement);
+    ~CUIElementHitTestDisabler();
 
 private:
     xref_ptr<CUIElement> m_uiElement;

@@ -153,7 +153,7 @@ _Check_return_ HRESULT CRichEditGripper::OnManipulation(
     bool end,
     XINT32 x0,
     XINT32 y0,
-    INT32 pointerId)
+    XUINT32 pointerId)
 {
     IFC_RETURN(m_pPopupChild->OnManipulation(
         begin,

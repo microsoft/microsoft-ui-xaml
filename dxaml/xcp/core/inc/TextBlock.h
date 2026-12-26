@@ -8,6 +8,7 @@
 #include "inline.h"
 #include "AlphaMask.h"
 #include "GraphicsUtility.h"
+#include <dwrite.h>
 
 class BlockNode;
 class IContentRenderer;
@@ -22,14 +23,8 @@ class TextBlockView;
 class CTextHighlighterCollection;
 #include "TextHighlightMerge.h"
 
-interface IDWriteTextLayout;
-interface IDWriteTextFormat;
-interface IDWriteFactory;
 class DWriteFontAndScriptServices;
 class D2DTextDrawingContext;
-enum DWRITE_READING_DIRECTION;
-enum DWRITE_TEXT_ALIGNMENT;
-struct DWRITE_TEXT_METRICS;
 
 namespace RichTextServices
 {
@@ -218,7 +213,7 @@ public:
         );
 
     _Check_return_ HRESULT HitTestLink(
-        _In_ XPOINTF* ptPointer,
+        _In_ XPOINTF ptPointer,
         _Outptr_ CHyperlink** ppLink
         );
 

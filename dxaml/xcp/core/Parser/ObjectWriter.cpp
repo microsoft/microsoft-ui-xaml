@@ -743,6 +743,11 @@ _Check_return_ HRESULT ObjectWriter::WriteEndMember()
                     }
                 }
                 break;
+
+                case dmOff:
+                case dmTemplateDeferring:
+                case dmResourceDictionaryDeferring:
+                    break;
             }
         }
     }
@@ -788,6 +793,9 @@ _Check_return_ HRESULT ObjectWriter::WriteEndMemberCore()
             break;
         case iptItems:
             m_spContext->Current().clear_Collection();
+            break;
+        case iptNone:
+        case iptPositionalParameters:
             break;
         }
     }
@@ -1971,6 +1979,9 @@ _Check_return_ HRESULT ObjectWriter::Logic_CreatePropertyValueFromText()
                 shouldSkipTypeConversion = true;
             }
             break;
+
+            default:
+                break;
         }
     }
 

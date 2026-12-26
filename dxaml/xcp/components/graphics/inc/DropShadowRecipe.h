@@ -57,8 +57,8 @@ inline DropShadowRecipe GetDropShadowRecipe(float translationZ, const DirectUI::
     // Here are the visuals that we produce:
     //
     //     ,---,--ambient-shadow--.---.  
-    //    /   / ,----------------. \   \  
-    //   /   | |                  | |   \ 
+    //    /   / ,----------------. \   \
+    //   /   | |                  | |   \
     //  |    | |                  | |    |
     //  |    | |                  | |    |
     //  |    | |      hollow      | |    |
@@ -77,8 +77,8 @@ inline DropShadowRecipe GetDropShadowRecipe(float translationZ, const DirectUI::
     //
     //           I              I
     //     ,---,-I--------------I-.---.  
-    //    /   / ,I--------------I. \   \  
-    //   /   | | I              I | |   \ 
+    //    /   / ,I--------------I. \   \
+    //   /   | | I              I | |   \
     // ==========+==============+==========
     //  |    | | I              I | |    |
     //  |    | | I              I | |    |

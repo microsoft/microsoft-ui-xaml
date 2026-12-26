@@ -18,7 +18,7 @@ enum class MathTokenType
 struct MathToken
 {
     MathToken(MathTokenType t, wchar_t c) : Type(t), Char(c), Value(std::numeric_limits<double>::quiet_NaN()) {}
-    MathToken(MathTokenType t, double d) : Type(t), Value(d), Char(0) {}
+    MathToken(MathTokenType t, double d) : Type(t), Char(0), Value(d) {}
 
     MathTokenType Type;
     wchar_t Char;

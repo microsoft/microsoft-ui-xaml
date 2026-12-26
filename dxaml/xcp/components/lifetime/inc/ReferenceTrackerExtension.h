@@ -14,7 +14,21 @@
 namespace DirectUI
 {
     interface IDXamlCore;
-    enum EReferenceTrackerWalkType;
+
+    enum EReferenceTrackerWalkType
+    {
+        RTW_Unpeg,
+        RTW_Find,
+        RTW_Peg,
+        RTW_Reachable,
+        RTW_GetElementCount,
+        RTW_TotalCompressedImageSize,
+        RTW_None,
+
+#if DBG
+        RTW_TrackerPtrTest
+#endif
+    };
 }
 
 XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { namespace Hosting {
@@ -26,8 +40,10 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         virtual bool TryGetSafeReference(_Outptr_ IUnknown** ppValue) = 0;
         virtual void ReferenceTrackerWalk(_In_ INT walkType) = 0;
 
-        virtual ~ITrackerPtrWrapper() = 0 { };
+        virtual ~ITrackerPtrWrapper() = 0;
     };
+
+    inline ITrackerPtrWrapper::~ITrackerPtrWrapper() {}
 
     struct __declspec(novtable) IReferenceTrackerGCLock
     {

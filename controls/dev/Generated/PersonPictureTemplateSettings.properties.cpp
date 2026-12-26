@@ -48,7 +48,7 @@ void PersonPictureTemplateSettingsProperties::ClearProperties()
 
 void PersonPictureTemplateSettingsProperties::ActualImageBrush(winrt::ImageBrush const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPictureTemplateSettings*>(this)->SetValue(s_ActualImageBrushProperty, ValueHelper<winrt::ImageBrush>::BoxValueIfNecessary(value));
     }
@@ -61,7 +61,7 @@ winrt::ImageBrush PersonPictureTemplateSettingsProperties::ActualImageBrush()
 
 void PersonPictureTemplateSettingsProperties::ActualInitials(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PersonPictureTemplateSettings*>(this)->SetValue(s_ActualInitialsProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }

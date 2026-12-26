@@ -282,7 +282,7 @@ void PipsPagerProperties::OnWrapModePropertyChanged(
 
 void PipsPagerProperties::MaxVisiblePips(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_MaxVisiblePipsProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -295,7 +295,7 @@ int PipsPagerProperties::MaxVisiblePips()
 
 void PipsPagerProperties::NextButtonStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_NextButtonStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -308,7 +308,7 @@ winrt::Style PipsPagerProperties::NextButtonStyle()
 
 void PipsPagerProperties::NextButtonVisibility(winrt::PipsPagerButtonVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_NextButtonVisibilityProperty, ValueHelper<winrt::PipsPagerButtonVisibility>::BoxValueIfNecessary(value));
     }
@@ -321,7 +321,7 @@ winrt::PipsPagerButtonVisibility PipsPagerProperties::NextButtonVisibility()
 
 void PipsPagerProperties::NormalPipStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_NormalPipStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -334,7 +334,7 @@ winrt::Style PipsPagerProperties::NormalPipStyle()
 
 void PipsPagerProperties::NumberOfPages(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_NumberOfPagesProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -347,7 +347,7 @@ int PipsPagerProperties::NumberOfPages()
 
 void PipsPagerProperties::Orientation(winrt::Orientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_OrientationProperty, ValueHelper<winrt::Orientation>::BoxValueIfNecessary(value));
     }
@@ -360,7 +360,7 @@ winrt::Orientation PipsPagerProperties::Orientation()
 
 void PipsPagerProperties::PreviousButtonStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_PreviousButtonStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -373,7 +373,7 @@ winrt::Style PipsPagerProperties::PreviousButtonStyle()
 
 void PipsPagerProperties::PreviousButtonVisibility(winrt::PipsPagerButtonVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_PreviousButtonVisibilityProperty, ValueHelper<winrt::PipsPagerButtonVisibility>::BoxValueIfNecessary(value));
     }
@@ -386,7 +386,7 @@ winrt::PipsPagerButtonVisibility PipsPagerProperties::PreviousButtonVisibility()
 
 void PipsPagerProperties::SelectedPageIndex(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_SelectedPageIndexProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }
@@ -399,7 +399,7 @@ int PipsPagerProperties::SelectedPageIndex()
 
 void PipsPagerProperties::SelectedPipStyle(winrt::Style const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_SelectedPipStyleProperty, ValueHelper<winrt::Style>::BoxValueIfNecessary(value));
     }
@@ -412,7 +412,7 @@ winrt::Style PipsPagerProperties::SelectedPipStyle()
 
 void PipsPagerProperties::TemplateSettings(winrt::PipsPagerTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::PipsPagerTemplateSettings>::BoxValueIfNecessary(value));
     }
@@ -425,7 +425,7 @@ winrt::PipsPagerTemplateSettings PipsPagerProperties::TemplateSettings()
 
 void PipsPagerProperties::WrapMode(winrt::PipsPagerWrapMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<PipsPager*>(this)->SetValue(s_WrapModeProperty, ValueHelper<winrt::PipsPagerWrapMode>::BoxValueIfNecessary(value));
     }

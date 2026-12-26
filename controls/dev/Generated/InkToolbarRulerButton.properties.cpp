@@ -42,7 +42,7 @@ void InkToolbarRulerButtonProperties::ClearProperties()
 
 void InkToolbarRulerButtonProperties::Ruler(winrt::InkPresenterRuler const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarRulerButton*>(this)->SetValue(s_RulerProperty, ValueHelper<winrt::InkPresenterRuler>::BoxValueIfNecessary(value));
     }

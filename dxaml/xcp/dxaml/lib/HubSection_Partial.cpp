@@ -227,6 +227,9 @@ HubSection::OnPropertyChanged2(
     case KnownPropertyIndex::HubSection_HeaderTemplate:
         IFC(UpdateHeaderPresenterVisibility());
         break;
+
+    default:
+        break;
     }
 
 Cleanup:

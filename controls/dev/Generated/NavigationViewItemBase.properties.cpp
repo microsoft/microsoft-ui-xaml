@@ -50,7 +50,7 @@ void NavigationViewItemBaseProperties::OnIsSelectedPropertyChanged(
 
 void NavigationViewItemBaseProperties::IsSelected(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NavigationViewItemBase*>(this)->SetValue(s_IsSelectedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }

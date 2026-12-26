@@ -563,7 +563,7 @@ void ScrollViewProperties::OnZoomModePropertyChanged(
 
 void ScrollViewProperties::CanContentRenderOutsideBounds(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_CanContentRenderOutsideBoundsProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -576,7 +576,7 @@ bool ScrollViewProperties::CanContentRenderOutsideBounds()
 
 void ScrollViewProperties::ComputedHorizontalScrollBarVisibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ComputedHorizontalScrollBarVisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }
@@ -589,7 +589,7 @@ winrt::Visibility ScrollViewProperties::ComputedHorizontalScrollBarVisibility()
 
 void ScrollViewProperties::ComputedHorizontalScrollMode(winrt::ScrollingScrollMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ComputedHorizontalScrollModeProperty, ValueHelper<winrt::ScrollingScrollMode>::BoxValueIfNecessary(value));
     }
@@ -602,7 +602,7 @@ winrt::ScrollingScrollMode ScrollViewProperties::ComputedHorizontalScrollMode()
 
 void ScrollViewProperties::ComputedVerticalScrollBarVisibility(winrt::Visibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ComputedVerticalScrollBarVisibilityProperty, ValueHelper<winrt::Visibility>::BoxValueIfNecessary(value));
     }
@@ -615,7 +615,7 @@ winrt::Visibility ScrollViewProperties::ComputedVerticalScrollBarVisibility()
 
 void ScrollViewProperties::ComputedVerticalScrollMode(winrt::ScrollingScrollMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ComputedVerticalScrollModeProperty, ValueHelper<winrt::ScrollingScrollMode>::BoxValueIfNecessary(value));
     }
@@ -628,7 +628,7 @@ winrt::ScrollingScrollMode ScrollViewProperties::ComputedVerticalScrollMode()
 
 void ScrollViewProperties::Content(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ContentProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -641,7 +641,7 @@ winrt::UIElement ScrollViewProperties::Content()
 
 void ScrollViewProperties::ContentOrientation(winrt::ScrollingContentOrientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ContentOrientationProperty, ValueHelper<winrt::ScrollingContentOrientation>::BoxValueIfNecessary(value));
     }
@@ -654,7 +654,7 @@ winrt::ScrollingContentOrientation ScrollViewProperties::ContentOrientation()
 
 void ScrollViewProperties::HorizontalAnchorRatio(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     double coercedValue = value;
     static_cast<ScrollView*>(this)->ValidateAnchorRatio(coercedValue);
@@ -669,7 +669,7 @@ double ScrollViewProperties::HorizontalAnchorRatio()
 
 void ScrollViewProperties::HorizontalScrollBarVisibility(winrt::ScrollingScrollBarVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_HorizontalScrollBarVisibilityProperty, ValueHelper<winrt::ScrollingScrollBarVisibility>::BoxValueIfNecessary(value));
     }
@@ -682,7 +682,7 @@ winrt::ScrollingScrollBarVisibility ScrollViewProperties::HorizontalScrollBarVis
 
 void ScrollViewProperties::HorizontalScrollChainMode(winrt::ScrollingChainMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_HorizontalScrollChainModeProperty, ValueHelper<winrt::ScrollingChainMode>::BoxValueIfNecessary(value));
     }
@@ -695,7 +695,7 @@ winrt::ScrollingChainMode ScrollViewProperties::HorizontalScrollChainMode()
 
 void ScrollViewProperties::HorizontalScrollMode(winrt::ScrollingScrollMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_HorizontalScrollModeProperty, ValueHelper<winrt::ScrollingScrollMode>::BoxValueIfNecessary(value));
     }
@@ -708,7 +708,7 @@ winrt::ScrollingScrollMode ScrollViewProperties::HorizontalScrollMode()
 
 void ScrollViewProperties::HorizontalScrollRailMode(winrt::ScrollingRailMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_HorizontalScrollRailModeProperty, ValueHelper<winrt::ScrollingRailMode>::BoxValueIfNecessary(value));
     }
@@ -721,7 +721,7 @@ winrt::ScrollingRailMode ScrollViewProperties::HorizontalScrollRailMode()
 
 void ScrollViewProperties::IgnoredInputKinds(winrt::ScrollingInputKinds const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_IgnoredInputKindsProperty, ValueHelper<winrt::ScrollingInputKinds>::BoxValueIfNecessary(value));
     }
@@ -734,7 +734,7 @@ winrt::ScrollingInputKinds ScrollViewProperties::IgnoredInputKinds()
 
 void ScrollViewProperties::MaxZoomFactor(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     double coercedValue = value;
     static_cast<ScrollView*>(this)->ValidateZoomFactoryBoundary(coercedValue);
@@ -749,7 +749,7 @@ double ScrollViewProperties::MaxZoomFactor()
 
 void ScrollViewProperties::MinZoomFactor(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     double coercedValue = value;
     static_cast<ScrollView*>(this)->ValidateZoomFactoryBoundary(coercedValue);
@@ -764,7 +764,7 @@ double ScrollViewProperties::MinZoomFactor()
 
 void ScrollViewProperties::ScrollPresenter(winrt::ScrollPresenter const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ScrollPresenterProperty, ValueHelper<winrt::ScrollPresenter>::BoxValueIfNecessary(value));
     }
@@ -777,7 +777,7 @@ winrt::ScrollPresenter ScrollViewProperties::ScrollPresenter()
 
 void ScrollViewProperties::VerticalAnchorRatio(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     double coercedValue = value;
     static_cast<ScrollView*>(this)->ValidateAnchorRatio(coercedValue);
@@ -792,7 +792,7 @@ double ScrollViewProperties::VerticalAnchorRatio()
 
 void ScrollViewProperties::VerticalScrollBarVisibility(winrt::ScrollingScrollBarVisibility const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_VerticalScrollBarVisibilityProperty, ValueHelper<winrt::ScrollingScrollBarVisibility>::BoxValueIfNecessary(value));
     }
@@ -805,7 +805,7 @@ winrt::ScrollingScrollBarVisibility ScrollViewProperties::VerticalScrollBarVisib
 
 void ScrollViewProperties::VerticalScrollChainMode(winrt::ScrollingChainMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_VerticalScrollChainModeProperty, ValueHelper<winrt::ScrollingChainMode>::BoxValueIfNecessary(value));
     }
@@ -818,7 +818,7 @@ winrt::ScrollingChainMode ScrollViewProperties::VerticalScrollChainMode()
 
 void ScrollViewProperties::VerticalScrollMode(winrt::ScrollingScrollMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_VerticalScrollModeProperty, ValueHelper<winrt::ScrollingScrollMode>::BoxValueIfNecessary(value));
     }
@@ -831,7 +831,7 @@ winrt::ScrollingScrollMode ScrollViewProperties::VerticalScrollMode()
 
 void ScrollViewProperties::VerticalScrollRailMode(winrt::ScrollingRailMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_VerticalScrollRailModeProperty, ValueHelper<winrt::ScrollingRailMode>::BoxValueIfNecessary(value));
     }
@@ -844,7 +844,7 @@ winrt::ScrollingRailMode ScrollViewProperties::VerticalScrollRailMode()
 
 void ScrollViewProperties::ZoomChainMode(winrt::ScrollingChainMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ZoomChainModeProperty, ValueHelper<winrt::ScrollingChainMode>::BoxValueIfNecessary(value));
     }
@@ -857,7 +857,7 @@ winrt::ScrollingChainMode ScrollViewProperties::ZoomChainMode()
 
 void ScrollViewProperties::ZoomMode(winrt::ScrollingZoomMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<ScrollView*>(this)->SetValue(s_ZoomModeProperty, ValueHelper<winrt::ScrollingZoomMode>::BoxValueIfNecessary(value));
     }

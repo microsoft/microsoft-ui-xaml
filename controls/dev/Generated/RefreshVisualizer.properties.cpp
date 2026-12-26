@@ -115,7 +115,7 @@ void RefreshVisualizerProperties::OnStatePropertyChanged(
 
 void RefreshVisualizerProperties::Content(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RefreshVisualizer*>(this)->SetValue(s_ContentProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -129,7 +129,7 @@ winrt::UIElement RefreshVisualizerProperties::Content()
 
 void RefreshVisualizerProperties::Orientation(winrt::RefreshVisualizerOrientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RefreshVisualizer*>(this)->SetValue(s_OrientationProperty, ValueHelper<winrt::RefreshVisualizerOrientation>::BoxValueIfNecessary(value));
     }
@@ -142,7 +142,7 @@ winrt::RefreshVisualizerOrientation RefreshVisualizerProperties::Orientation()
 
 void RefreshVisualizerProperties::State(winrt::RefreshVisualizerState const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RefreshVisualizer*>(this)->SetValue(s_StateProperty, ValueHelper<winrt::RefreshVisualizerState>::BoxValueIfNecessary(value));
     }

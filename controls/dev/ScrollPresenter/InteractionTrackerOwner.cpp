@@ -8,7 +8,7 @@
 
 InteractionTrackerOwner::InteractionTrackerOwner(const winrt::ScrollPresenter& scrollPresenter)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(scrollPresenter, TRACE_MSG_METH_PTR, METH_NAME, this, scrollPresenter);
+    SCROLLPRESENTER_TRACE_VERBOSE(scrollPresenter, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(scrollPresenter));
 
     m_owner = scrollPresenter;
 }

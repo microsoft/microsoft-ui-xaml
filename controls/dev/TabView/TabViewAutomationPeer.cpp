@@ -47,7 +47,7 @@ bool TabViewAutomationPeer::IsSelectionRequired()
 
 winrt::com_array<winrt::Microsoft::UI::Xaml::Automation::Provider::IRawElementProviderSimple> TabViewAutomationPeer::GetSelection()
 {
-    if (auto tabView = Owner().try_as<TabView>())
+    if (auto tabView = TryGetImplementation<TabView>(Owner()))
     {
         if (auto tabViewItem = tabView->ContainerFromIndex(tabView->SelectedIndex()).try_as<winrt::TabViewItem>())
         {

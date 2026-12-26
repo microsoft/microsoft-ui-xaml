@@ -78,7 +78,7 @@ void LinedFlowLayoutItemsInfoRequestedEventArgs::MaxWidth(double value)
 
 void LinedFlowLayoutItemsInfoRequestedEventArgs::SetDesiredAspectRatios(winrt::array_view<double const> const& values)
 {
-    if (auto linedFlowLayout = winrt::get_self<LinedFlowLayout>(m_linedFlowLayout.get()))
+    if (auto linedFlowLayout = TryGetSelf<LinedFlowLayout>(m_linedFlowLayout.get()))
     {
         SetItemsRangeEstablishedLength(values.size());
 
@@ -90,7 +90,7 @@ void LinedFlowLayoutItemsInfoRequestedEventArgs::SetDesiredAspectRatios(winrt::a
 
 void LinedFlowLayoutItemsInfoRequestedEventArgs::SetMinWidths(winrt::array_view<double const> const& values)
 {
-    if (auto linedFlowLayout = winrt::get_self<LinedFlowLayout>(m_linedFlowLayout.get()))
+    if (auto linedFlowLayout = TryGetSelf<LinedFlowLayout>(m_linedFlowLayout.get()))
     {
         SetItemsRangeEstablishedLength(values.size());
 
@@ -100,7 +100,7 @@ void LinedFlowLayoutItemsInfoRequestedEventArgs::SetMinWidths(winrt::array_view<
 
 void LinedFlowLayoutItemsInfoRequestedEventArgs::SetMaxWidths(winrt::array_view<double const> const& values)
 {
-    if (auto linedFlowLayout = winrt::get_self<LinedFlowLayout>(m_linedFlowLayout.get()))
+    if (auto linedFlowLayout = TryGetSelf<LinedFlowLayout>(m_linedFlowLayout.get()))
     {
         SetItemsRangeEstablishedLength(values.size());
 

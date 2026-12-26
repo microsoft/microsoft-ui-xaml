@@ -2332,6 +2332,7 @@ _Check_return_ HRESULT FlyoutBase::OnPresenterUnloaded(
 
     bool wasTargetPositionSet = m_isTargetPositionSet;
     wf::Point targetPoint{ m_targetPoint.X, m_targetPoint.Y };
+    UNREFERENCED_PARAMETER(targetPoint);
 
     IFC_RETURN(OnClosed());
 
@@ -3327,6 +3328,9 @@ _Check_return_ HRESULT FlyoutBase::UpdateTargetPosition(
             case xaml_primitives::FlyoutPlacementMode_LeftEdgeAlignedTop:
                 horizontalOffset -= presenterSize.Width;
                 break;
+            case xaml_primitives::FlyoutPlacementMode_Full:
+            case xaml_primitives::FlyoutPlacementMode_Auto:
+                break;
         }
     }
 
@@ -3376,6 +3380,8 @@ _Check_return_ HRESULT FlyoutBase::UpdateTargetPosition(
                 break;
             case FlyoutBase::MajorPlacementMode::Right:
                 horizontalOffset = m_exclusionRect.X + m_exclusionRect.Width;
+                break;
+            case FlyoutBase::MajorPlacementMode::Full:
                 break;
             }
 

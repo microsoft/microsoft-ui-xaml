@@ -9,7 +9,7 @@ com_ptr<ItemsViewTestHooks> ItemsViewTestHooks::s_testHooks{};
 
 com_ptr<ItemsViewTestHooks> ItemsViewTestHooks::EnsureGlobalTestHooks()
 {
-    static bool s_initialized = []()
+    [[maybe_unused]] static bool s_initialized = []()
     {
         s_testHooks = winrt::make_self<ItemsViewTestHooks>();
         return true;

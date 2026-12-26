@@ -372,7 +372,7 @@ void TitleBar::OnIsDragRegionPropertyChanged(
     {
         if (auto titleBar = current.try_as<winrt::TitleBar>())
         {
-            if (auto titleBarImpl = winrt::get_self<TitleBar>(titleBar))
+            if (auto titleBarImpl = TryGetSelf<TitleBar>(titleBar))
             {
                 titleBarImpl->UpdateInteractableElementsList();
                 titleBarImpl->UpdateDragRegion();

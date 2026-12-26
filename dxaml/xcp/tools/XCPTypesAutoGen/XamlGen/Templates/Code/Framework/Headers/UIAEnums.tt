@@ -15,7 +15,7 @@
 //  Enum:  <#=e.UIAName#>
 //
 //------------------------------------------------------------------------
-enum <#=e.UIAName#>
+enum <#=e.UIAName#> : int32_t
 {
 <#          foreach (var value in e.Values) { #>
     <#= value.UIAName #>,

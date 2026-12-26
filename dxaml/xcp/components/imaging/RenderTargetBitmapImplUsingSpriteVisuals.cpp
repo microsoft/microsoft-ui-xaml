@@ -338,8 +338,8 @@ RenderTargetBitmapImplUsingSpriteVisuals::ProcessCaptureThreaded(
     {
         0,
         0,
-        outputHwTexture->GetWidth(),
-        outputHwTexture->GetHeight(),
+        static_cast<XINT32>(outputHwTexture->GetWidth()),
+        static_cast<XINT32>(outputHwTexture->GetHeight()),
     };
     void* destAddress = nullptr;
     auto destStride = int32_t{ 0 };

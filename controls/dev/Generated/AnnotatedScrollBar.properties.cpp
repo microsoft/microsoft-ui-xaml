@@ -115,7 +115,7 @@ void AnnotatedScrollBarProperties::OnSmallChangePropertyChanged(
 
 void AnnotatedScrollBarProperties::DetailLabelTemplate(winrt::IElementFactory const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AnnotatedScrollBar*>(this)->SetValue(s_DetailLabelTemplateProperty, ValueHelper<winrt::IElementFactory>::BoxValueIfNecessary(value));
     }
@@ -128,7 +128,7 @@ winrt::IElementFactory AnnotatedScrollBarProperties::DetailLabelTemplate()
 
 void AnnotatedScrollBarProperties::Labels(winrt::IVector<winrt::AnnotatedScrollBarLabel> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AnnotatedScrollBar*>(this)->SetValue(s_LabelsProperty, ValueHelper<winrt::IVector<winrt::AnnotatedScrollBarLabel>>::BoxValueIfNecessary(value));
     }
@@ -141,7 +141,7 @@ winrt::IVector<winrt::AnnotatedScrollBarLabel> AnnotatedScrollBarProperties::Lab
 
 void AnnotatedScrollBarProperties::LabelTemplate(winrt::IElementFactory const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AnnotatedScrollBar*>(this)->SetValue(s_LabelTemplateProperty, ValueHelper<winrt::IElementFactory>::BoxValueIfNecessary(value));
     }
@@ -154,7 +154,7 @@ winrt::IElementFactory AnnotatedScrollBarProperties::LabelTemplate()
 
 void AnnotatedScrollBarProperties::SmallChange(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<AnnotatedScrollBar*>(this)->SetValue(s_SmallChangeProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

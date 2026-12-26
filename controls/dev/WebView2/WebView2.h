@@ -21,7 +21,14 @@
 #include <webview2.h>
 #include <WebView2EnvironmentOptions.h>
 #pragma warning( pop )
+#ifdef __clang__
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wmicrosoft-include"
+#endif
 #include <WebView2Interop.h>
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
 
 MIDL_INTERFACE("2EE738F4-402C-4F6E-9F93-DEDD89F09B49")
 IHwndComponentHost : public IUnknown
@@ -222,7 +229,6 @@ private:
     bool m_hasPenCapture{};
     HWND m_xamlHostHwnd{ nullptr };
     HWND m_tempHostHwnd{ nullptr };
-    HWND m_inputWindowHwnd{ nullptr };
     winrt::hstring m_stopNavigateOnUriChanged{};
     bool m_canGoPropSetInternally{};
     ContentExternalLinkHelper::OutputLink m_systemVisualBridge;
