@@ -98,6 +98,39 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
         
         [TestMethod]
+        public void VerifyCompactNavigationViewLayoutAfterThemeChangeWhileTabNotSelected()
+        {
+            // Regression test for https://github.com/microsoft/microsoft-ui-xaml/issues/10546
+            using (var setup = new TestSetupHelper("TabView Theme Change Tests"))
+            {
+                var selectFirstTabButton = FindElement.ByName<Button>("SelectFirstTabButton");
+                var selectSecondTabButton = FindElement.ByName<Button>("SelectSecondTabButton");
+                var toggleThemeButton = FindElement.ByName<Button>("ToggleThemeButton");
+                var getColumnWidthButton = FindElement.ByName<Button>("GetCompactPaneColumnWidthButton");
+                var columnWidthTextBlock = FindElement.ByName<TextBlock>("CompactPaneColumnWidthTextBlock");
+
+                Log.Comment("Verify the compact pane column of the first tab's NavigationView before any theme change.");
+                getColumnWidthButton.InvokeAndWait();
+                Verify.AreEqual("48;48", columnWidthTextBlock.DocumentText);
+
+                Log.Comment("Select the second tab so the first tab's content leaves the tree, then change the theme.");
+                selectSecondTabButton.InvokeAndWait();
+                toggleThemeButton.InvokeAndWait();
+
+                Log.Comment("The second tab's NavigationView was in the tree during the theme change.");
+                getColumnWidthButton.InvokeAndWait();
+                Verify.AreEqual("48;48", columnWidthTextBlock.DocumentText);
+
+                Log.Comment("Select the first tab again; its content re-enters the tree with the new theme.");
+                selectFirstTabButton.InvokeAndWait();
+
+                Log.Comment("The compact pane column should still be CompactPaneLength wide.");
+                getColumnWidthButton.InvokeAndWait();
+                Verify.AreEqual("48;48", columnWidthTextBlock.DocumentText);
+            }
+        }
+
+        [TestMethod]
         public void TabEntryUsesSelectionBeforeAnyTabReceivesFocus()
         {
             VerifySelectionBeforeAnyTabReceivesFocus(reverse: false);

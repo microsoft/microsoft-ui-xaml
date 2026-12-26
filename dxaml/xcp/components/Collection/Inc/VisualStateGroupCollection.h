@@ -147,5 +147,9 @@ private:
     // performed that could require a storyboard be skipped to end.
     bool m_vsmActivitySinceLastLeave;
 
+    // Set when the theme changes while this collection is not in the live tree and a visual state
+    // is applied. The applied setters are refreshed when the collection enters the live tree.
+    bool m_refreshAppliedSettersOnEnter;
+
     std::vector<std::shared_ptr<StateTriggerVariantMap>> m_stateTriggerVariantMaps;
 };
