@@ -954,8 +954,11 @@ _Check_return_
         {
             ctl::ComPtr<xaml_automation_peers::ISelectorAutomationPeer> spSelectorAutomationPeer;
 
-            IFC(spAutomationPeer.As(&spSelectorAutomationPeer));
-            IFC(spSelectorAutomationPeer.Cast<SelectorAutomationPeer>()->RaiseSelectionEvents(spArgs.Get()));
+            spSelectorAutomationPeer = spAutomationPeer.AsOrNull<xaml_automation_peers::ISelectorAutomationPeer>();
+            if (spSelectorAutomationPeer)
+            {
+                IFC(spSelectorAutomationPeer.Cast<SelectorAutomationPeer>()->RaiseSelectionEvents(spArgs.Get()));
+            }
         }
     }
 
@@ -1041,9 +1044,9 @@ _Check_return_
         IFC(e->get_Index(&itemIndex));
 
         IFC(ContainerFromIndex(itemIndex, &spContainer));
-        IFC(spContainer.As<ISelectorItem>(&spSelectorItem));
+        spSelectorItem = spContainer.AsOrNull<ISelectorItem>();
 
-        if (spContainer)
+        if (spSelectorItem)
         {
             IFC(spSelectorItem.Cast<SelectorItem>()->SetParentSelector(nullptr));
         }
@@ -1439,7 +1442,12 @@ IFACEMETHODIMP
 
     IFC(SelectorGenerated::PrepareContainerForItemOverride(pElement, pItem));
 
-    IFC(ctl::do_query_interface(spSelectorItem, pElement));
+    spSelectorItem = ctl::query_interface_cast<ISelectorItem>(pElement);
+    if (!spSelectorItem)
+    {
+        // A derived Selector can use ordinary ItemsControl containers.
+        goto Cleanup;
+    }
     pSelectorItemNoRef = spSelectorItem.Cast<SelectorItem>();
 
     // Clear the mouse-over state, as the item may still have this set.
@@ -1515,7 +1523,11 @@ IFACEMETHODIMP
 
     IFC(SelectorGenerated::ClearContainerForItemOverride(pElement, pItem));
 
-    IFC(ctl::do_query_interface(spSelectorItem, pElement));
+    spSelectorItem = ctl::query_interface_cast<ISelectorItem>(pElement);
+    if (!spSelectorItem)
+    {
+        goto Cleanup;
+    }
     spStoredItem = ctl::query_interface_cast<xaml::IDependencyObject>(pItem);
 
     if (spStoredItem.Get() != pElement)
@@ -4055,7 +4067,7 @@ _Check_return_
     RRETURN(SetItemIsSelected(index, FALSE));
 }
 
-_Check_return_ HRESULT SelectorFactory::GetIsSelectionActiveImpl(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* returnValue)
+_Check_return_ HRESULT SelectorFactoryGenerated::GetIsSelectionActiveImpl(_In_ xaml::IDependencyObject* element, _Out_ BOOLEAN* returnValue)
 {
     HRESULT hr = S_OK;
     Selector* pSelector;
@@ -4700,4 +4712,18 @@ _Check_return_ HRESULT Selector::IsSelectionPatternApplicable(
 void Selector::SetAllowCustomValues(bool allow)
 {
     m_customValuesAllowed = allow;
+}
+
+// The original WinUIContract 1 factory was an empty interface, but its IID
+// remains queryable by clients compiled against the shipped metadata.
+HRESULT SelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+{
+    if (InlineIsEqualGUID(iid, __uuidof(ISelectorLegacyFactory)))
+    {
+        *ppObject = static_cast<ISelectorLegacyFactory*>(this);
+        AddRefOuter();
+        return S_OK;
+    }
+
+    return SelectorFactoryGenerated::QueryInterfaceImpl(iid, ppObject);
 }

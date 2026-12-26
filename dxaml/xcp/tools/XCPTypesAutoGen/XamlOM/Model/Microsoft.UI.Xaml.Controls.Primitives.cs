@@ -892,6 +892,9 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [ClassFlags(IsISupportInitialize = true)]
     [Implements(typeof(Microsoft.UI.Xaml.ComponentModel.ISupportInitialize))]
     [Guids(ClassGuid = "ea21182d-8ec7-468c-998f-2cd20f52f288")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    [PartialFactory]
     public abstract class Selector
      : Microsoft.UI.Xaml.Controls.ItemsControl
     {
@@ -944,8 +947,8 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         public event Microsoft.UI.Xaml.Controls.SelectionChangedEventHandler SelectionChanged;
 
 
-        [CodeGen(CodeGenLevel.Excluded)]
-        internal Selector() { }
+        [Version(2)]
+        public Selector() { }
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         public static Windows.Foundation.Boolean GetIsSelectionActive(Microsoft.UI.Xaml.DependencyObject element)

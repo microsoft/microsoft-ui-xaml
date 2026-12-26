@@ -35,6 +35,11 @@ namespace XamlOM
             set;
         }
 
+        // Opt-in for a runtime class receiving a callable composable constructor in a new version.
+        public bool IntroducesComposableActivation { get; set; }
+
+        public bool PreserveDefaultActivation { get; set; }
+
         public Type ContractType
         {
             get { return _contract; }
@@ -90,6 +95,16 @@ namespace XamlOM
 
         public void BuildNewClass(ClassDefinition definition, Type source)
         {
+            if (IntroducesComposableActivation)
+            {
+                if (Version <= 1 || definition.IdlClassInfo.ComposableActivationVersion != 0)
+                {
+                    throw new InvalidOperationException("Composable activation must be introduced once in a new version.");
+                }
+                definition.IdlClassInfo.ComposableActivationVersion = Version;
+                definition.IdlClassInfo.PreserveDefaultActivation = PreserveDefaultActivation;
+            }
+
             // Create version objects that will hold projection information for just this specific version.
             ClassVersion version = definition.Versions.SingleOrDefault(v => v.Version == Version);
             if (version == null)
