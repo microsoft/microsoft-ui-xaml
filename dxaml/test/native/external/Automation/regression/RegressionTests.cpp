@@ -132,6 +132,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void RegressionTests::ValidateRatingControlValueInArabic()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The other RatingControl tests can't do this: their test app has no package identity, which it needs to override its language.
+        Platform::String^ previousLanguage = wg::ApplicationLanguages::PrimaryLanguageOverride;
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"ar-SA";
+        auto restoreLanguage = wil::scope_exit([previousLanguage]()
+        {
+            try
+            {
+                wg::ApplicationLanguages::PrimaryLanguageOverride = previousLanguage;
+            }
+            catch (...)
+            {
+                LOG_ERROR(L"Restoring PrimaryLanguageOverride failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            // The spaces are part of the expected rating, so that a rating with needless decimals fails too.
+            const auto validateValue = [](xaml_controls::RatingControl^ ratingControl, const wchar_t* expectedRating)
+            {
+                ratingControl->MaxRating = 12;
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(ratingControl);
+                auto valueProvider = safe_cast<xaml_automation::Provider::IValueProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Value));
+                std::wstring value(valueProvider->Value->Data());
+                LOG_OUTPUT(L"Value: %s", value.c_str());
+                VERIFY_IS_TRUE(value.find(expectedRating) != std::wstring::npos, L"The rating should be in Arabic digits, with only the decimals it has.");
+                VERIFY_IS_TRUE(value.find(L"\u0661\u0662") != std::wstring::npos, L"The maximum, 12, should be in Arabic digits like the rating.");
+            };
+
+            auto rated = ref new xaml_controls::RatingControl();
+            rated->Value = 4.5;
+            validateValue(rated, L" \u0664\u066b\u0665 ");
+
+            auto unrated = ref new xaml_controls::RatingControl();
+            unrated->PlaceholderValue = 3;
+            validateValue(unrated, L" \u0663 ");
+        });
+    }
+
     void RegressionTests::ValidateListViewDuplicateItemPeers()
     {
         ValidateDuplicateItemPeers(ItemPeerControl::ListView, false, false);
