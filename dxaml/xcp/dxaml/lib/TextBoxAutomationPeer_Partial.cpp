@@ -8,6 +8,8 @@
 #include "FrameworkElementAutomationPeer_partial.h"
 #include "AutoSuggestBox.g.h"
 #include "AutoSuggestBox_Partial.h"
+#include "AutomationProperties.h"
+#include "ComboBox.g.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -120,6 +122,64 @@ IFACEMETHODIMP TextBoxAutomationPeer::GetAccessKeyCore(_Out_ HSTRING* returnValu
     }
 
     return FrameworkElementAutomationPeer::GetAccessKeyCore(returnValue);
+}
+
+IFACEMETHODIMP TextBoxAutomationPeer::GetLabeledByCore(_Outptr_ xaml_automation_peers::IAutomationPeer** returnValue)
+{
+    *returnValue = nullptr;
+    IFC_RETURN(FrameworkElementAutomationPeer::GetLabeledByCore(returnValue));
+
+    if (!*returnValue)
+    {
+        ctl::ComPtr<IUIElement> owner;
+        IFC_RETURN(get_Owner(owner.GetAddressOf()));
+
+        ctl::ComPtr<DependencyObject> templatedParent;
+        IFC_RETURN(owner.Cast<TextBox>()->get_TemplatedParent(&templatedParent));
+
+        ctl::ComPtr<IUIElement> label;
+
+        // An editable ComboBox moves the focus to its TextBox, so a label of the ComboBox has to name the TextBox too.
+        auto comboBox = templatedParent.AsOrNull<xaml_controls::IComboBox>();
+        BOOLEAN isEditable = FALSE;
+        if (comboBox)
+        {
+            IFC_RETURN(comboBox.Cast<ComboBox>()->get_IsEditable(&isEditable));
+        }
+
+        if (isEditable)
+        {
+            ctl::ComPtr<IUIElement> editableTextPart;
+            IFC_RETURN(comboBox.Cast<ComboBox>()->GetEditableTextPart(&editableTextPart));
+            if (ctl::are_equal(editableTextPart.Get(), owner.Get()))
+            {
+                IFC_RETURN(AutomationProperties::GetLabeledByStatic(comboBox.Cast<ComboBox>(), &label));
+            }
+        }
+
+        // A label that is the TextBox or around it can ask the TextBox for its name in turn: GetName would never return.
+        if (label &&
+            !ctl::are_equal(label.Get(), owner.Get()) &&
+            !label.Cast<UIElement>()->GetHandle()->IsAncestorOf(owner.Cast<TextBox>()->GetHandle()))
+        {
+            // FrameworkElementAutomationPeer gives up if a label fails, and the TextBox would lose the name it has without
+            // one. So ask the label here first, and only return it if it answers.
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> labelPeer;
+            wrl_wrappers::HString labelName;
+            if (SUCCEEDED(label.Cast<UIElement>()->GetOrCreateAutomationPeer(&labelPeer)) &&
+                labelPeer &&
+                SUCCEEDED(labelPeer->GetName(labelName.GetAddressOf())))
+            {
+                *returnValue = labelPeer.Detach();
+            }
+            else
+            {
+                IFC_RETURN(ErrorHelper::ClearError());
+            }
+        }
+    }
+
+    return S_OK;
 }
 
 _Check_return_ HRESULT TextBoxAutomationPeer::GetDescribedByCoreImpl(_Outptr_ wfc::IIterable<xaml_automation_peers::AutomationPeer*>** returnValue)

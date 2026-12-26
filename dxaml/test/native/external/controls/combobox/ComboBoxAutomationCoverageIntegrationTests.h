@@ -37,6 +37,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a ComboBox peer's help text is AutomationProperties.HelpText when set, else the PlaceholderText while nothing is selected.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(EditableComboBoxLabelNamesTextBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the TextBox in an editable ComboBox is named by the ComboBox's AutomationProperties.LabeledBy, in the default and in an app's template, also when the label is set, changed or cleared later, and that a name comes before the label, the header and the placeholder after it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EditableComboBoxTextBoxIgnoresUnusableLabel)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the TextBox in an editable ComboBox has the same name as without a label if the label fails, or if it is the ComboBox itself or a panel around it.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(SelectionPatternReportsSelectionRequired)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a ComboBox peer's Selection pattern requires a selection and disallows multiple selection with and without a selected item and when editable, and returns one selected element only while an item is selected.")
         END_TEST_METHOD()
