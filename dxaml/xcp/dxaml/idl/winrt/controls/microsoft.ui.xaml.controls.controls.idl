@@ -1346,7 +1346,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ColumnDefinition
         : Microsoft.UI.Xaml.DependencyObject
     {
-        [method_name("CreateInstance")] ColumnDefinition();
         Microsoft.UI.Xaml.GridLength Width;
         Double MaxWidth;
         Double MinWidth;
@@ -1354,6 +1353,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty WidthProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MaxWidthProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MinWidthProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IColumnDefinitionFactory2")]
+        {
+            [method_name("CreateInstance")] ColumnDefinition();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

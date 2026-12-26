@@ -79,13 +79,13 @@ IFACEMETHODIMP DirectUI::ColumnDefinition::put_Width(ABI::Microsoft::UI::Xaml::G
 
 HRESULT DirectUI::ColumnDefinitionFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFactory2*>(this);
     }
     else
     {
