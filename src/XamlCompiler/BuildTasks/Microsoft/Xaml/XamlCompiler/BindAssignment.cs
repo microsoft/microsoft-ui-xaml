@@ -540,6 +540,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                         XamlCompilerResources.BindAssignment_BindBack_InvalidMethod, this.MemberType)));
                     return false;
                 }
+
+                // The generated BindBack call passes a value of the member type.
+                if (bindBackMethodStep.MayPinCall)
+                {
+                    this.BindBackStep = bindBackMethodStep.WithArgumentTypes(new[] { this.MemberType.UnderlyingType });
+                }
             }
             else
             {
