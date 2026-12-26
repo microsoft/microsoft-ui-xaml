@@ -6849,6 +6849,8 @@ namespace Microsoft.UI.Xaml.Controls
     [Comment("WrapGrid provides the default layout experience for the GridView control.")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IKeyboardNavigationPanel))]
     [Guids(ClassGuid = "7892a18c-f5ca-4485-8b11-a1cd6462aa5b")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class WrapGrid
      : Microsoft.UI.Xaml.Controls.Primitives.OrientedVirtualizingPanel
     {
@@ -6894,6 +6896,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public WrapGrid() { }
     }
 
