@@ -1009,6 +1009,8 @@ namespace Microsoft.UI.Xaml.Controls
     [ContentProperty("Header")]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
     [Guids(ClassGuid = "4a16430c-8a1b-435a-9100-17795a709d05")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ToggleSwitch
      : Microsoft.UI.Xaml.Controls.Control
     {
@@ -1052,6 +1054,7 @@ namespace Microsoft.UI.Xaml.Controls
 
         #endregion
 
+        [Version(2)]
         public ToggleSwitch() { }
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
