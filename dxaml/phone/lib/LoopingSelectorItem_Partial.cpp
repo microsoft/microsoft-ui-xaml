@@ -15,21 +15,21 @@ LoopingSelectorItem::LoopingSelectorItem()
 
 _Check_return_
 HRESULT
-LoopingSelectorItem::InitializeImpl()
+LoopingSelectorItem::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IContentControlFactory> spInnerFactory;
     wrl::ComPtr<xaml_controls::IContentControl> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
-    IFC(LoopingSelectorItemGenerated::InitializeImpl());
+    IFC(LoopingSelectorItemGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_ContentControl).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<ILoopingSelectorItem*>(this)),
+        pOuter ? pOuter : static_cast<ILoopingSelectorItem*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 
@@ -176,6 +176,10 @@ _Check_return_ HRESULT LoopingSelectorItem::AutomationSelect()
 
     LoopingSelector* pLoopingSelectorNoRef = nullptr;
     IFC(GetParentNoRef(&pLoopingSelectorNoRef));
+    if (!pLoopingSelectorNoRef)
+    {
+        return UIA_E_INVALIDOPERATION;
+    }
     IFC(pLoopingSelectorNoRef->AutomationScrollToVisualIdx(_visualIndex, true /* ignoreScrollingState */));
 
 Cleanup:
@@ -191,7 +195,12 @@ _Check_return_ HRESULT LoopingSelectorItem::AutomationGetSelectionContainerUIAPe
     wrl::ComPtr<xaml::IUIElement> spLoopingSelectorAsUI;
     LoopingSelector* pLoopingSelectorNoRef = nullptr;
 
+    *ppPeer = nullptr;
     IFC(GetParentNoRef(&pLoopingSelectorNoRef));
+    if (!pLoopingSelectorNoRef)
+    {
+        return S_OK;
+    }
     IFC(pLoopingSelectorNoRef->QueryInterface(
         __uuidof(xaml::IUIElement),
         &spLoopingSelectorAsUI));
@@ -211,7 +220,12 @@ _Check_return_ HRESULT LoopingSelectorItem::AutomationGetIsSelected(_Out_ BOOLEA
     LoopingSelector* loopingSelectorNoRef = nullptr;
     INT selectedIdx;
 
+    *value = FALSE;
     IFC_RETURN(GetParentNoRef(&loopingSelectorNoRef));
+    if (!loopingSelectorNoRef)
+    {
+        return S_OK;
+    }
     IFC_RETURN(loopingSelectorNoRef->get_SelectedIndex(&selectedIdx));
 
     UINT32 itemIndex = 0;
