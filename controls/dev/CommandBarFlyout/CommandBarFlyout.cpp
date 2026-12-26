@@ -152,6 +152,8 @@ CommandBarFlyout::CommandBarFlyout()
                 default:
                     MUX_ASSERT(false);
                 }
+
+                SetSecondaryCommandMenusToCloseWhenItemsInvoked();
             }
         }
     });
@@ -222,6 +224,9 @@ CommandBarFlyout::CommandBarFlyout()
             {
                 commandBarPeer.RaiseAutomationEvent(winrt::AutomationEvents::MenuOpened);
             }
+
+            // The app can have replaced the menu of a command since we last looked.
+            SetSecondaryCommandMenusToCloseWhenItemsInvoked();
         }
     });
 
@@ -322,6 +327,7 @@ winrt::Control CommandBarFlyout::CreatePresenter()
     SharedHelpers::CopyVector(m_secondaryCommands, commandBar->SecondaryCommands());
 
     SetSecondaryCommandsToCloseWhenExecuted();
+    SetSecondaryCommandMenusToCloseWhenItemsInvoked();
     HookAllCommandBarElementDependencyPropertyChanges();
 
     winrt::FlyoutPresenter presenter;
@@ -419,6 +425,121 @@ void CommandBarFlyout::SetSecondaryCommandsToCloseWhenExecuted()
         {
             m_secondaryToggleButtonCheckedRevokerByIndexMap[i] = toggleButton.Checked(winrt::auto_revoke, closeFlyoutFunc);
             m_secondaryToggleButtonUncheckedRevokerByIndexMap[i] = toggleButton.Unchecked(winrt::auto_revoke, closeFlyoutFunc);
+        }
+    }
+}
+
+// Invoking an item in the menu of a secondary command only collapses the CommandBar,
+// so we'll close the flyout ourselves, same as for the secondary commands without a menu.
+void CommandBarFlyout::SetSecondaryCommandMenusToCloseWhenItemsInvoked()
+{
+    m_secondaryMenuOpenedRevokers.clear();
+    m_secondaryMenuItemClickRevokers.clear();
+
+    // The app can share the menu and release this flyout in an earlier handler of the same event. Our handler
+    // is still called then, even though it was revoked, so it can only hold the flyout weakly.
+    // get_weak() is not an option, it can over-release a derived flyout (cppwinrt #1431).
+    const auto weakThis = winrt::make_weak(static_cast<winrt::CommandBarFlyout>(*this));
+
+    for (auto const& element : m_secondaryCommands)
+    {
+        const auto button = element.try_as<winrt::AppBarButton>();
+        const auto menuFlyout = button ? button.Flyout().try_as<winrt::MenuFlyout>() : nullptr;
+
+        if (menuFlyout)
+        {
+            HookSecondaryMenuItems(menuFlyout);
+
+            // MenuFlyout.Items doesn't raise change notifications, and apps can fill it as late as in Opening,
+            // so we'll look at the items again each time the menu has opened.
+            m_secondaryMenuOpenedRevokers.push_back(menuFlyout.Opened(winrt::auto_revoke,
+                [weakThis](auto const&, auto const&)
+                {
+                    if (const auto strongThis = weakThis.get())
+                    {
+                        const auto self = winrt::get_self<CommandBarFlyout>(strongThis);
+                        self->m_secondaryMenuClosingRevoker.revoke();
+                        self->SetSecondaryCommandMenusToCloseWhenItemsInvoked();
+                    }
+                }));
+        }
+    }
+}
+
+void CommandBarFlyout::HookSecondaryMenuItems(winrt::MenuFlyout const& menuFlyout)
+{
+    const auto weakThis = winrt::make_weak(static_cast<winrt::CommandBarFlyout>(*this));
+    const auto itemClickFunc = [weakThis, weakMenuFlyout = winrt::make_weak(menuFlyout)](winrt::IInspectable const& sender, auto const&)
+    {
+        const auto strongThis = weakThis.get();
+
+        // The app can already have closed the flyout in its own Click handler.
+        if (!strongThis || !strongThis.IsOpen())
+        {
+            return;
+        }
+
+        const auto menuFlyout = weakMenuFlyout.get();
+
+        // If the app shares the menu, it can also be opened by something other than a secondary command.
+        uint32_t index{};
+        if (menuFlyout && menuFlyout.IsOpen() &&
+            !strongThis.SecondaryCommands().IndexOf(menuFlyout.Target().try_as<winrt::ICommandBarElement>(), index))
+        {
+            return;
+        }
+
+        if (menuFlyout && sender.as<winrt::FrameworkElement>().IsLoaded())
+        {
+            // The item closes its menu before the click ends. We'll close the flyout at that point rather than right away,
+            // because apps can cancel Closing to keep the menu open, for example to let the user check several items in a row.
+            winrt::get_self<CommandBarFlyout>(strongThis)->m_secondaryMenuClosingRevoker = menuFlyout.Closing(winrt::auto_revoke,
+                [weakThis](auto const&, winrt::FlyoutBaseClosingEventArgs const& args)
+                {
+                    if (const auto strongThis = weakThis.get())
+                    {
+                        winrt::get_self<CommandBarFlyout>(strongThis)->m_secondaryMenuClosingRevoker.revoke();
+
+                        if (!args.Cancel())
+                        {
+                            strongThis.Hide();
+                        }
+                    }
+                });
+        }
+        else
+        {
+            // The item is in a menu that isn't open, e.g. it was invoked by its keyboard accelerator.
+            // Such an item doesn't close its menu.
+            strongThis.Hide();
+        }
+    };
+
+    // We might encounter items with a sub menu, so we'll add them to this list
+    // in order to ensure that we hook up handlers to their entries as well.
+    std::list<winrt::IVector<winrt::MenuFlyoutItemBase>> itemsList;
+    itemsList.push_back(menuFlyout.Items());
+
+    while (!itemsList.empty())
+    {
+        const auto currentItems = itemsList.front();
+        itemsList.pop_front();
+
+        for (auto const& item : currentItems)
+        {
+            if (const auto menuFlyoutItem = item.try_as<winrt::MenuFlyoutItem>())
+            {
+                m_secondaryMenuItemClickRevokers.push_back(menuFlyoutItem.Click(winrt::auto_revoke, itemClickFunc));
+            }
+
+            if (const auto menuFlyoutSubItem = item.try_as<winrt::MenuFlyoutSubItem>())
+            {
+                itemsList.push_back(menuFlyoutSubItem.Items());
+            }
+            else if (const auto splitMenuFlyoutItem = item.try_as<winrt::SplitMenuFlyoutItem>())
+            {
+                itemsList.push_back(splitMenuFlyoutItem.Items());
+            }
         }
     }
 }
