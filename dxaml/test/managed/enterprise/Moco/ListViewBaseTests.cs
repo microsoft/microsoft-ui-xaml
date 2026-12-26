@@ -2473,6 +2473,78 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
         }
 
         [TestMethod]
+        [TestProperty("Description", "Validates that tabbing between items with TabNavigation Local or Cycle selects the focused item only when SelectionMode is Single and SingleSelectionFollowsFocus is True.")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        public void TabbingBetweenItemsSelectsFocusedItemOnlyWhenSingleSelectionFollowsFocus()
+        {
+            const int numItems = 3;
+            const int initialSelectedIndex = 2;
+
+            Action<KeyboardNavigationMode, ListViewSelectionMode, bool> runScenario = (tabNavigation, selectionMode, singleSelectionFollowsFocus) =>
+            {
+                Log.Comment("TabNavigation={0}, SelectionMode={1}, SingleSelectionFollowsFocus={2}", tabNavigation, selectionMode, singleSelectionFollowsFocus);
+
+                bool selectionFollowsFocus = selectionMode == ListViewSelectionMode.Single && singleSelectionFollowsFocus;
+                ListView listView = null;
+                Button button = null;
+
+                UIExecutor.Execute(() =>
+                {
+                    listView = new ListView()
+                    {
+                        SelectionMode = selectionMode,
+                        SingleSelectionFollowsFocus = singleSelectionFollowsFocus,
+                        TabNavigation = tabNavigation
+                    };
+                    for (int i = 0; i < numItems; ++i)
+                    {
+                        listView.Items.Add(new ListViewItem() { Content = string.Format("Item {0}", i + 1) });
+                    }
+                    listView.SelectedIndex = initialSelectedIndex;
+
+                    button = new Button() { Content = "button" };
+
+                    var root = new StackPanel();
+                    root.Children.Add(button);
+                    root.Children.Add(listView);
+
+                    TestServices.WindowHelper.WindowContent = root;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    button.Focus(FocusState.Keyboard);
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                // Stop before the initially selected item, where both outcomes would look the same.
+                for (int i = 0; i < initialSelectedIndex; ++i)
+                {
+                    TestServices.KeyboardHelper.Tab();
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        var focusedElement = FocusManager.GetFocusedElement(TestServices.WindowHelper.WindowContent.XamlRoot);
+                        Verify.AreEqual(listView.Items[i], focusedElement);
+
+                        int expectedSelectedIndex = selectionFollowsFocus ? i : initialSelectedIndex;
+                        Verify.AreEqual(expectedSelectedIndex, listView.SelectedIndex);
+                        Verify.AreEqual(1, listView.SelectedItems.Count);
+                    });
+                }
+            };
+
+            foreach (var tabNavigation in new[] { KeyboardNavigationMode.Local, KeyboardNavigationMode.Cycle })
+            {
+                runScenario(tabNavigation, ListViewSelectionMode.Single, true);
+                runScenario(tabNavigation, ListViewSelectionMode.Single, false);
+                runScenario(tabNavigation, ListViewSelectionMode.Multiple, true);
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Hosting:Mode", "WPF")]
         public void DoesTabNavigationLocalSkipOverDisabledItems()
         {
