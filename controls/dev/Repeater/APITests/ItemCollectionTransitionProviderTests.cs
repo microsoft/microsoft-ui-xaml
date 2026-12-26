@@ -3,7 +3,6 @@
 
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common;
 using MUXControlsTestApp.Utilities;
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -11,7 +10,6 @@ using Windows.Foundation;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
-using System.Threading.Tasks;
 using System.Threading;
 using Microsoft.UI.Xaml.Media;
 using Common;
@@ -19,14 +17,20 @@ using Common;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using WEX.Logging.Interop;
-using System.Xml.Linq;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 {
     [TestClass]
     public class ItemCollectionTransitionProviderTests : ApiTestBase
     {
-        
+        private sealed class DerivedItemCollectionTransitionProgress : ItemCollectionTransitionProgress
+        {
+            public DerivedItemCollectionTransitionProgress(ItemCollectionTransition transition)
+                : base(transition)
+            {
+            }
+        }
+
         [TestMethod]
         [TestProperty("Ignore", "True")] // Task 35797826: ElementAnimatorTests.ValidateElementAnimator test disabled
         public void ValidateItemCollectionTransitionProvider()
@@ -218,6 +222,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.IsFalse(transition.HasStarted, "A transition that was not animated was never started.");
                 Verify.AreEqual("Microsoft.UI.Xaml.Controls.ItemCollectionTransition", SharedHelpers.GetNativeRuntimeClassName(transition));
                 Verify.AreEqual("Microsoft.UI.Xaml.Controls.ItemCollectionTransitionCompletedEventArgs", SharedHelpers.GetNativeRuntimeClassName(add));
+
+                // Use a real transition from the repeater to exercise the composable factory.
+                var derivedProgress = new DerivedItemCollectionTransitionProgress(transition);
+                Verify.AreSame(transition, derivedProgress.Transition);
+                Verify.AreSame(element, derivedProgress.Element);
 
                 var progress = transition.Start();
                 Verify.IsTrue(transition.HasStarted);
