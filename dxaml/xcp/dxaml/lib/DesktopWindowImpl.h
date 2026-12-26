@@ -144,6 +144,7 @@ namespace DirectUI
         _Check_return_ HRESULT SaveWindowPlacement();
 
         LRESULT OnDpiChanged(WPARAM wParam, LPARAM lParam);
+        _Check_return_ HRESULT UpdateWindowVisibility();
         _Check_return_ HRESULT OnSizeChanged(WPARAM wParam, LPARAM lParam);
         _Check_return_ HRESULT OnMoved(WPARAM wParam, LPARAM lParam);
         _Check_return_ HRESULT OnActivate(WPARAM wParam, LPARAM lParam);
@@ -235,7 +236,9 @@ namespace DirectUI
         // cannot detect. It's weak so the window doesn't extend the queue's lifetime: a DispatcherQueue keeps its event
         // handlers until it's destroyed, so a handler that captures the window would otherwise form a reference cycle.
         const wrl::WeakRef m_weakDispatcherQueue;
-        bool m_bMinimizedOrHidden = false;
+        // Last published effective visibility, using the same minimized +
+        // native-visible definition as Window.Visible.
+        bool m_bWindowVisible = false;
         bool m_bInitialWindowActivation = true;
 
         // Tracks initial placement progress, presenter eligibility, and saving during window destruction.
@@ -251,6 +254,9 @@ namespace DirectUI
         };
         WindowPlacement m_windowPlacement;
         PlacementState m_placementState = PlacementState::NotStarted;
+        // Native placement can reenter visibility messages. Publish only the
+        // settled effective state after Window.Activate finishes that sequence.
+        bool m_bInitialPlacementVisibilityPending = false;
 
         // --------------------------------------------------
         // Window sizing support
