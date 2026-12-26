@@ -25,6 +25,13 @@
 #endif
 #define __PasswordBox_GUID "00be1d81-4ab1-4c64-8507-dd8387fc3cfa"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class PasswordBox;
@@ -181,21 +188,24 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) PasswordBoxFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IPasswordBoxStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IPasswordBoxFactory2
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IPasswordBoxStaticsFeature_HeaderPlacement
 #endif
     {
-        BEGIN_INTERFACE_MAP(PasswordBoxFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(PasswordBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(PasswordBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IPasswordBoxStatics)
+            INTERFACE_ENTRY(PasswordBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IPasswordBoxFactory2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(PasswordBoxFactory, ABI::Microsoft::UI::Xaml::Controls::IPasswordBoxStaticsFeature_HeaderPlacement)
 #endif
-        END_INTERFACE_MAP(PasswordBoxFactory, ctl::BetterCoreObjectActivationFactory)
+        END_INTERFACE_MAP(PasswordBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IPasswordBox** ppInstance);
 
         // Static properties.
 
