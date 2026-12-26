@@ -440,9 +440,12 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "d44de20b-6ea6-450d-a487-fc55ba279531")]
-    public sealed class TimePickerFlyoutPresenter : Controls.Control
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class TimePickerFlyoutPresenter : Controls.Control
     {
-        internal TimePickerFlyoutPresenter() { }
+        [Version(2)]
+        public TimePickerFlyoutPresenter() { }
 
         [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
         public Windows.Foundation.Boolean IsDefaultShadowEnabled { get; set; }
