@@ -1415,7 +1415,12 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ItemsPanelTemplate
         : Microsoft.UI.Xaml.FrameworkTemplate
     {
-        [method_name("CreateInstance")] ItemsPanelTemplate();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IItemsPanelTemplateFactory2")]
+        {
+            [method_name("CreateInstance")] ItemsPanelTemplate();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

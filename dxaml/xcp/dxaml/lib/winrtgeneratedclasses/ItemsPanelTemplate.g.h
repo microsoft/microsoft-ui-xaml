@@ -15,6 +15,13 @@
 
 #define __ItemsPanelTemplate_GUID "421f4b9a-6327-4501-a8f2-1a53f8b0387d"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ItemsPanelTemplate;
@@ -76,10 +83,10 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ItemsPanelTemplateFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory2
     {
         BEGIN_INTERFACE_MAP(ItemsPanelTemplateFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ItemsPanelTemplateFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory)
+            INTERFACE_ENTRY(ItemsPanelTemplateFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory2)
         END_INTERFACE_MAP(ItemsPanelTemplateFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

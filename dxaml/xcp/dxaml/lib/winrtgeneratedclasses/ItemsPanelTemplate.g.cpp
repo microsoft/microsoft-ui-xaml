@@ -48,9 +48,9 @@ HRESULT DirectUI::ItemsPanelTemplate::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
 
 HRESULT DirectUI::ItemsPanelTemplateFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory2)))
     {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory*>(this);
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsPanelTemplateFactory2*>(this);
     }
     else
     {
