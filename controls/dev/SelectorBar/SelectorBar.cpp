@@ -28,6 +28,9 @@ SelectorBar::SelectorBar()
     auto items = winrt::make<ObservableVector<winrt::SelectorBarItem>>();
     SetValue(s_ItemsProperty, items);
 
+    const auto observableVector = Items().try_as<winrt::IObservableVector<winrt::SelectorBarItem>>();
+    m_itemsVectorChangedRevoker = observableVector.VectorChanged(winrt::auto_revoke, { this, &SelectorBar::OnItemsVectorChanged });
+
     m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &SelectorBar::OnLoaded });
 }
 
@@ -74,9 +77,10 @@ void SelectorBar::OnApplyTemplate()
         winrt::get_self<StackLayout>(stackLayout)->IsVirtualizationEnabled(false);
     }
 
-    if (SelectedItem() != nullptr)
+    // SelectedItem can hold an item that was rejected because it isn't in Items. An exception in the middle of the layout would
+    // end the app.
+    if (IsSelectedItemInItems())
     {
-        ValidateSelectedItem();
         UpdateItemsViewSelectionFromSelectedItem();
     }
 }
@@ -92,6 +96,22 @@ void SelectorBar::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs co
         ValidateSelectedItem();
         UpdateItemsViewSelectionFromSelectedItem();
         RaiseSelectionChanged();
+    }
+}
+
+void SelectorBar::OnItemsVectorChanged(
+    const winrt::IObservableVector<winrt::SelectorBarItem>& sender,
+    const winrt::IVectorChangedEventArgs& args)
+{
+    SELECTORBAR_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    const bool wasSelectedItemInItems = m_isSelectedItemInItems;
+    m_isSelectedItemInItems = IsSelectedItemInItems();
+
+    // Once the template is applied, the list in it clears the selection when the selected item leaves Items.
+    if (wasSelectedItemInItems && !m_isSelectedItemInItems && !m_itemsView)
+    {
+        SelectedItem(nullptr);
     }
 }
 
@@ -145,6 +165,14 @@ void SelectorBar::OnLoaded(
     {
         UpdateSelectedItemFromItemsView();
     }
+}
+
+bool SelectorBar::IsSelectedItemInItems()
+{
+    const auto selectedItem = SelectedItem();
+    uint32_t selectedIndex{};
+
+    return selectedItem && Items().IndexOf(selectedItem, selectedIndex);
 }
 
 void SelectorBar::RaiseSelectionChanged()
@@ -222,16 +250,10 @@ void SelectorBar::ValidateSelectedItem()
 {
     SELECTORBAR_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    const auto selectedItem = SelectedItem();
+    m_isSelectedItemInItems = IsSelectedItemInItems();
 
-    if (selectedItem)
+    if (SelectedItem() && !m_isSelectedItemInItems)
     {
-        uint32_t selectedIndex{};
-        const bool result = Items().IndexOf(selectedItem, selectedIndex);
-
-        if (!result)
-        {
-            throw winrt::hresult_invalid_argument(L"SelectedItem must be an element of Items.");
-        }
+        throw winrt::hresult_invalid_argument(L"SelectedItem must be an element of Items.");
     }
 }
