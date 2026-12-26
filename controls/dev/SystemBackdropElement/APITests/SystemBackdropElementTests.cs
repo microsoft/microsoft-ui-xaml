@@ -265,6 +265,68 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void BackdropKeepsElementThemeWhenWindowThemeChanges()
+        {
+            SystemBackdropElement lightElement = null;
+            SystemBackdropElement darkElement = null;
+            FrameworkElement windowContent = null;
+            ElementTheme originalTheme = ElementTheme.Default;
+
+            RunOnUIThread.Execute(() =>
+            {
+                lightElement = new SystemBackdropElement { Width = 200, Height = 100, RequestedTheme = ElementTheme.Light };
+                darkElement = new SystemBackdropElement { Width = 200, Height = 100, RequestedTheme = ElementTheme.Dark };
+
+                var stackPanel = new StackPanel();
+                stackPanel.Children.Add(lightElement);
+                stackPanel.Children.Add(darkElement);
+
+                Content = stackPanel;
+                Content.UpdateLayout();
+
+                windowContent = (FrameworkElement)stackPanel.XamlRoot.Content;
+                originalTheme = windowContent.RequestedTheme;
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                foreach (var firstTheme in new[] { ElementTheme.Light, ElementTheme.Dark })
+                {
+                    ThemeRecordingBackdrop lightBackdrop = null;
+                    ThemeRecordingBackdrop darkBackdrop = null;
+
+                    RunOnUIThread.Execute(() => windowContent.RequestedTheme = firstTheme);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        lightElement.SystemBackdrop = lightBackdrop = new ThemeRecordingBackdrop();
+                        darkElement.SystemBackdrop = darkBackdrop = new ThemeRecordingBackdrop();
+                    });
+
+                    var otherTheme = firstTheme == ElementTheme.Light ? ElementTheme.Dark : ElementTheme.Light;
+                    foreach (var windowTheme in new[] { otherTheme, firstTheme })
+                    {
+                        RunOnUIThread.Execute(() => windowContent.RequestedTheme = windowTheme);
+                        IdleSynchronizer.Wait();
+
+                        RunOnUIThread.Execute(() =>
+                        {
+                            Verify.AreEqual(SystemBackdropTheme.Light, lightBackdrop.Theme, $"Window {firstTheme}, now {windowTheme}: the Light element's backdrop should be Light");
+                            Verify.AreEqual(SystemBackdropTheme.Dark, darkBackdrop.Theme, $"Window {firstTheme}, now {windowTheme}: the Dark element's backdrop should be Dark");
+                        });
+                    }
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => windowContent.RequestedTheme = originalTheme);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
         public void CanSetAlignment()
         {
             RunOnUIThread.Execute(() =>
