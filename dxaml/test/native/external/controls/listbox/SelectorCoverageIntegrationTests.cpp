@@ -90,6 +90,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         }
 
+
         std::wstring TakeCalls()
         {
             std::wstring calls;
@@ -170,6 +171,77 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Platform::Collections::Vector<Platform::Object^>^ m_items;
         std::vector<bool> m_selected;
         std::wstring m_calls;
+    };
+    // Observable items source that owns its selection (ISelectionInfo), so items can be added while it is the ItemsSource.
+    private ref class ObservableSelectionSource sealed
+        : public wfc::IObservableVector<Platform::Object^>
+        , public xaml_data::ISelectionInfo
+    {
+    internal:
+        ObservableSelectionSource()
+            : m_items(ref new Platform::Collections::Vector<Platform::Object^>())
+        {
+            Platform::WeakReference weakThis(this);
+            m_items->VectorChanged += ref new wfc::VectorChangedEventHandler<Platform::Object^>(
+                [weakThis](wfc::IObservableVector<Platform::Object^>^, wfc::IVectorChangedEventArgs^ args)
+            {
+                if (auto self = weakThis.Resolve<ObservableSelectionSource>())
+                {
+                    self->RaiseVectorChanged(args);
+                }
+            });
+        }
+
+    public:
+        virtual event wfc::VectorChangedEventHandler<Platform::Object^>^ VectorChanged;
+
+        virtual void SelectRange(xaml_data::ItemIndexRange^ range) { SetRange(range, true); }
+        virtual void DeselectRange(xaml_data::ItemIndexRange^ range) { SetRange(range, false); }
+        virtual bool IsSelected(int index) { return index >= 0 && static_cast<size_t>(index) < m_selected.size() && m_selected[index]; }
+
+        virtual wfc::IVectorView<xaml_data::ItemIndexRange^>^ GetSelectedRanges()
+        {
+            auto ranges = ref new Platform::Collections::Vector<xaml_data::ItemIndexRange^>();
+            for (size_t i = 0; i < m_selected.size(); ++i)
+            {
+                if (m_selected[i])
+                {
+                    ranges->Append(ref new xaml_data::ItemIndexRange(static_cast<int>(i), 1));
+                }
+            }
+            return ranges->GetView();
+        }
+
+        virtual wfc::IIterator<Platform::Object^>^ First() { return m_items->First(); }
+        property unsigned int Size { virtual unsigned int get() { return m_items->Size; } }
+        virtual Platform::Object^ GetAt(unsigned int index) { return m_items->GetAt(index); }
+        virtual wfc::IVectorView<Platform::Object^>^ GetView() { return m_items->GetView(); }
+        virtual bool IndexOf(Platform::Object^ value, unsigned int* index) { return m_items->IndexOf(value, index); }
+        virtual unsigned int GetMany(unsigned int startIndex, Platform::WriteOnlyArray<Platform::Object^>^ items) { return m_items->GetMany(startIndex, items); }
+        virtual void Append(Platform::Object^ value) { m_selected.push_back(false); m_items->Append(value); }
+        virtual void SetAt(unsigned int, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void InsertAt(unsigned int, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void RemoveAt(unsigned int) { throw ref new Platform::NotImplementedException(); }
+        virtual void RemoveAtEnd() { throw ref new Platform::NotImplementedException(); }
+        virtual void Clear() { throw ref new Platform::NotImplementedException(); }
+        virtual void ReplaceAll(const Platform::Array<Platform::Object^>^) { throw ref new Platform::NotImplementedException(); }
+
+    private:
+        void RaiseVectorChanged(wfc::IVectorChangedEventArgs^ args) { VectorChanged(this, args); }
+
+        void SetRange(xaml_data::ItemIndexRange^ range, bool select)
+        {
+            for (int i = range->FirstIndex; i <= range->LastIndex; ++i)
+            {
+                if (i >= 0 && static_cast<size_t>(i) < m_selected.size())
+                {
+                    m_selected[i] = select;
+                }
+            }
+        }
+
+        Platform::Collections::Vector<Platform::Object^>^ m_items;
+        std::vector<bool> m_selected;
     };
 
     namespace
@@ -2606,6 +2678,89 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         read();
         VERIFY_ARE_EQUAL(1, selectedIndex);
         VERIFY_IS_FALSE(isOpen);
+    }
+
+    void SelectorCoverageIntegrationTests::VerifyListViewSelectedValueSetBeforeItemsSourceSelectsItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ListView^ list = nullptr;
+        RunOnUIThread([&]()
+        {
+            list = ref new xaml_controls::ListView();
+            TestServices::WindowHelper->WindowContent = list;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            list->SelectedValue = Str(L"c");
+
+            auto items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"a");
+            items->Append(L"b");
+            items->Append(L"c");
+            list->ItemsSource = items;
+
+            VERIFY_ARE_EQUAL(2, list->SelectedIndex);
+            VerifyText(L"c", ItemText(list->SelectedItem));
+            VerifyText(L"c", ItemText(list->SelectedValue));
+        });
+    }
+
+    void SelectorCoverageIntegrationTests::VerifySelectionInfoPathSelectionClearsPendingSelectedValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto makeItem = [](const wchar_t* value)
+        {
+            auto item = ref new wfc::PropertySet();
+            item->Insert(L"Value", ref new Platform::String(value));
+            return item;
+        };
+
+        xaml_controls::ListView^ list = nullptr;
+        ObservableSelectionSource^ source = nullptr;
+        auto releaseSource = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { source = nullptr; list = nullptr; }); } catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            list = ref new xaml_controls::ListView();
+            list->Width = 200;
+            list->Height = 300;
+            TestServices::WindowHelper->WindowContent = list;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // SelectedValue first, then an ISelectionInfo ItemsSource whose items match only through SelectedValuePath.
+            list->SelectedValue = Str(L"b");
+            source = ref new ObservableSelectionSource();
+            source->Append(makeItem(L"a"));
+            source->Append(makeItem(L"b"));
+            source->Append(makeItem(L"c"));
+            list->ItemsSource = source;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(-1, list->SelectedIndex);
+            list->SelectedValuePath = L"Value";
+            LOG_OUTPUT(L"After SelectedValuePath: SelectedIndex=%d", list->SelectedIndex);
+            VERIFY_ARE_EQUAL(1, list->SelectedIndex);
+
+            // The source selected the item for the value, so another item with that value must not take the selection.
+            source->Append(makeItem(L"b"));
+            LOG_OUTPUT(L"After inserting a match: SelectedIndex=%d", list->SelectedIndex);
+            VERIFY_ARE_EQUAL(1, list->SelectedIndex);
+            VERIFY_IS_TRUE(source->IsSelected(1));
+            VERIFY_IS_FALSE(source->IsSelected(3));
+        });
     }
 
 } } } } } }

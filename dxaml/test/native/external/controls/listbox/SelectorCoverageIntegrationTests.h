@@ -127,6 +127,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyPressAndHoldOnItemSelectsInComboBox)
             TEST_METHOD_PROPERTY(L"Description", L"In an open ComboBox, a press-and-hold (right tap) on an item selects it and closes the drop-down, while a press-and-hold whose RightTapped an app handler marks handled, or that a MenuFlyoutItem inside the item takes, neither selects the item nor closes the drop-down.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyListViewSelectedValueSetBeforeItemsSourceSelectsItem)
+            TEST_METHOD_PROPERTY(L"Description", L"A ListView SelectedValue set before ItemsSource (the x:Bind order) selects the matching item once ItemsSource is set.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySelectionInfoPathSelectionClearsPendingSelectedValue)
+            TEST_METHOD_PROPERTY(L"Description", L"With an ISelectionInfo ItemsSource, a SelectedValue set before the items and resolved by a later SelectedValuePath change no longer moves the selection when another item with that value is added to the source.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
