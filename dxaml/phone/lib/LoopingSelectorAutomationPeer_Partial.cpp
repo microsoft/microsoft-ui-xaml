@@ -147,7 +147,10 @@ LoopingSelectorAutomationPeer::GetChildrenCoreImpl(
         UINT count = 0;
 
         IFC_RETURN(pOwnerNoRef->get_Items(&spItems));
-        IFC_RETURN(spItems->get_Size(&count));
+        if (spItems)
+        {
+            IFC_RETURN(spItems->get_Size(&count));
+        }
 
         for (UINT itemIdx = 0; itemIdx < count; itemIdx++)
         {

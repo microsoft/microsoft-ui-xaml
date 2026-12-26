@@ -456,7 +456,7 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass LoopingSelector
+    unsealed runtimeclass LoopingSelector
         : Microsoft.UI.Xaml.Controls.Control
     {
         Boolean ShouldLoop;
@@ -474,6 +474,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         static Microsoft.UI.Xaml.DependencyProperty ItemWidthProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ItemHeightProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ItemTemplateProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ILoopingSelectorFactory2")]
+        {
+            [method_name("CreateInstance")] LoopingSelector();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
