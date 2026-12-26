@@ -1527,12 +1527,11 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass ItemsPresenter
+    unsealed runtimeclass ItemsPresenter
         : Microsoft.UI.Xaml.FrameworkElement
         , [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         Microsoft.UI.Xaml.Controls.Primitives.IScrollSnapPointsInfo
     {
-        ItemsPresenter();
         Object Header;
         Microsoft.UI.Xaml.DataTemplate HeaderTemplate;
         Microsoft.UI.Xaml.Media.Animation.TransitionCollection HeaderTransitions;
@@ -1547,6 +1546,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty FooterTemplateProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty FooterTransitionsProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty PaddingProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IItemsPresenterFactory2")]
+        {
+            [method_name("CreateInstance")] ItemsPresenter();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

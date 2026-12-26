@@ -17,6 +17,13 @@
 
 #define __ItemsPresenter_GUID "83545f9b-b339-4858-8756-f550c38f39af"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ItemsPresenter;
@@ -143,15 +150,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) ItemsPresenterFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory2
     {
-        BEGIN_INTERFACE_MAP(ItemsPresenterFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(ItemsPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ItemsPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterStatics)
-        END_INTERFACE_MAP(ItemsPresenterFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(ItemsPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory2)
+        END_INTERFACE_MAP(ItemsPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IItemsPresenter** ppInstance);
 
         // Static properties.
 
