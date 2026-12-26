@@ -364,7 +364,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             LOG_OUTPUT(L"Validate PasswordBox");
             THROW_IF_FAILED(wf::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Controls.PasswordBox").Get(), reinterpret_cast<IInspectable**>(&factory)));
-            safe_cast<xaml_controls::IPasswordBoxFactory^>(factory)->CreateInstance(reinterpret_cast<Platform::Object^>(static_cast<IInspectable*>(countingOuter.Get())), &inner);
+            safe_cast<xaml_controls::IPasswordBoxFactory2^>(factory)->CreateInstance(reinterpret_cast<Platform::Object^>(static_cast<IInspectable*>(countingOuter.Get())), &inner);
             VERIFY_ARE_EQUAL(0, countingOuter.Get()->GetQueryInterfaceCallCount());
 
             LOG_OUTPUT(L"Validate ToolTip");

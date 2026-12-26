@@ -31,6 +31,8 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IInputValidationControl), Velocity = "Feature_InputValidation")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IInputValidationControl2), Velocity = "Feature_InputValidation")]
     [InputProperty("Password")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class PasswordBox
         : Microsoft.UI.Xaml.Controls.Control
     {
@@ -207,6 +209,7 @@ namespace Microsoft.UI.Xaml.Controls
 
         #endregion
 
+        [Version(2)]
         public PasswordBox() { }
     }
 
