@@ -739,7 +739,9 @@ ModernCollectionBasePanel::TrackLastElement()
 
         m_viewportBehavior.currentExtent = panelExtent.*PointFromSizeInVirtualizingDirection();
 
-        if (requiredViewportShift > 0.0)
+        // Two computations of the same extent can differ by float rounding noise. Following such a difference would
+        // move the ScrollViewer offset by a fraction of a pixel and re-invalidate our measure (see CorrectForEstimationErrors).
+        if (requiredViewportShift > EdgeOverlayDisambiguationDelta)
         {
             auto func = [this, requiredViewportShift](wf::Rect* pNewVisibleWindow)
             {
