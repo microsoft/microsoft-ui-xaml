@@ -791,10 +791,15 @@ namespace Microsoft.UI.Xaml.Controls
     [webhosthidden]
     unsealed runtimeclass ScrollViewerView
     {
-        [method_name("CreateInstance")] ScrollViewerView();
         Double HorizontalOffset{ get; };
         Double VerticalOffset{ get; };
         Single ZoomFactor{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IScrollViewerViewFactory2")]
+        {
+            [method_name("CreateInstance")] ScrollViewerView();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
