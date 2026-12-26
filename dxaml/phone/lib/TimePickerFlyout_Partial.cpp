@@ -23,7 +23,7 @@ TimePickerFlyout::~TimePickerFlyout()
 }
 
 _Check_return_ HRESULT
-TimePickerFlyout::InitializeImpl()
+TimePickerFlyout::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     EventRegistrationToken openingToken = { };
@@ -34,13 +34,13 @@ TimePickerFlyout::InitializeImpl()
     wrl::ComPtr<IInspectable> spInnerInspectable;
     wrl::ComPtr<xaml_primitives::IFlyoutBase> spFlyoutBase;
 
-    IFC(TimePickerFlyoutGenerated::InitializeImpl());
+    IFC(TimePickerFlyoutGenerated::InitializeImpl(pOuter));
 
    IFC(wf::GetActivationFactory(
             wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Primitives_PickerFlyoutBase).Get(),
             &spInnerFactory));
    IFC(spInnerFactory->CreateInstance(
-            static_cast<ITimePickerFlyout*>(this),
+            pOuter ? pOuter : static_cast<ITimePickerFlyout*>(this),
             &spInnerInspectable,
             &spInnerInstance));
 
@@ -48,9 +48,7 @@ TimePickerFlyout::InitializeImpl()
             spInnerInspectable.Get(),
             spInnerFactory.Get()));
 
-    IFC(QueryInterface(
-        __uuidof(xaml_primitives::IFlyoutBase),
-        &spFlyoutBase));
+    IFC(spInnerInspectable.As(&spFlyoutBase));
 
     IFC(spFlyoutBase->add_Opening(
         wrl::Callback<wf::IEventHandler<IInspectable*>>
