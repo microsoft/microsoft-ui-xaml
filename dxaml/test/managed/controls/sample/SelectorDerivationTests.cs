@@ -4,6 +4,8 @@
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using Microsoft.UI.Xaml.Tests.Common;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Markup;
 using XamlPrimitives = Microsoft.UI.Xaml.Controls.Primitives;
 
 namespace Microsoft.UI.Xaml.Tests.Controls
@@ -36,6 +38,27 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                 };
 
                 Verify.AreEqual(-1, selector.SelectedIndex);
+
+                selector.Template = (ControlTemplate)XamlReader.Load(
+                    "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ItemsControl'><ItemsPresenter/></ControlTemplate>");
+                selector.Items.Add("First");
+                selector.Items.Add("Second");
+                var previousContent = TestServices.WindowHelper.WindowContent;
+                try
+                {
+                    TestServices.WindowHelper.WindowContent = selector;
+                    selector.UpdateLayout();
+                    Verify.IsNotNull(selector.ContainerFromIndex(0));
+                    selector.SelectedIndex = 0;
+                    Verify.AreEqual("First", selector.SelectedItem);
+                    selector.Items.RemoveAt(0);
+                    selector.UpdateLayout();
+                    Verify.AreEqual(1, selector.Items.Count);
+                }
+                finally
+                {
+                    TestServices.WindowHelper.WindowContent = previousContent;
+                }
             });
         }
     }
