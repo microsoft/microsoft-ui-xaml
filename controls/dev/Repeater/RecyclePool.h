@@ -82,17 +82,24 @@ private:
 
     winrt::Panel EnsureOwnerIsPanelOrNull(const winrt::UIElement& owner);
 
+    // An element that has an owner is still one of the owner's children, so the owner keeps it alive.
+    // The pool only holds weak references to the element and its owner then. Strong references would
+    // create cycles such as DataTemplate -> pool -> owner -> ItemTemplate -> DataTemplate that are
+    // never broken in apps without a garbage collector.
     struct ElementInfo
     {
         ElementInfo(const ITrackerHandleManager* refManager, const winrt::UIElement& element, const winrt::Panel& owner)
-            :m_element(refManager, element), m_owner(refManager, owner) {}
+            :m_element(refManager, owner ? nullptr : element),
+            m_weakElement(owner ? winrt::make_weak(element) : nullptr),
+            m_owner(owner ? winrt::make_weak(owner) : nullptr) {}
 
-        winrt::UIElement Element() const { return m_element.get(); };
+        winrt::UIElement Element() const { return m_element ? m_element.get() : m_weakElement.get(); };
         winrt::Panel Owner() const { return m_owner.get(); };
 
     private:
         tracker_ref<winrt::UIElement> m_element;
-        tracker_ref<winrt::Panel> m_owner;
+        winrt::weak_ref<winrt::UIElement> m_weakElement{ nullptr };
+        winrt::weak_ref<winrt::Panel> m_owner{ nullptr };
     };
 
     std::map<winrt::hstring /*key*/, std::vector<ElementInfo>> m_elements;
