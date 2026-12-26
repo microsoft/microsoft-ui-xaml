@@ -1166,7 +1166,12 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ItemCollection
         :[default] Windows.Foundation.Collections.IObservableVector<Object>
     {
-        [method_name("CreateInstance")] ItemCollection();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IItemCollectionFactory2")]
+        {
+            [method_name("CreateInstance")] ItemCollection();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

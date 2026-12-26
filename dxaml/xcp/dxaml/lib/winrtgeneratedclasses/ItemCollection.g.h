@@ -14,6 +14,13 @@
 
 #define __ItemCollection_GUID "39c26b2c-d5be-4ba8-a808-61f166b9a63f"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ItemCollection;
@@ -70,10 +77,10 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ItemCollectionFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IItemCollectionFactory
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemCollectionFactory2
     {
         BEGIN_INTERFACE_MAP(ItemCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ItemCollectionFactory, ABI::Microsoft::UI::Xaml::Controls::IItemCollectionFactory)
+            INTERFACE_ENTRY(ItemCollectionFactory, ABI::Microsoft::UI::Xaml::Controls::IItemCollectionFactory2)
         END_INTERFACE_MAP(ItemCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
