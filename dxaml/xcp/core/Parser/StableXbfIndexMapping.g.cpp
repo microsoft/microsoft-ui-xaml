@@ -4514,6 +4514,7 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Slider_Ticks,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -6310,6 +6311,7 @@ namespace Parser
         StableXbfPropertyIndex::Slider_ThumbToolTipValueConverter,
         StableXbfPropertyIndex::Slider_TickFrequency,
         StableXbfPropertyIndex::Slider_TickPlacement,
+        StableXbfPropertyIndex::Slider_Ticks,
         StableXbfPropertyIndex::SwapChainPanel_CompositionScaleX,
         StableXbfPropertyIndex::SwapChainPanel_CompositionScaleY,
         StableXbfPropertyIndex::ToolTip_HorizontalOffset,
