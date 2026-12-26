@@ -1817,6 +1817,19 @@ AppBar::PositionLTEs()
         wf::Point offset = {};
         IFC_RETURN(transform->TransformPoint({ 0, 0 }, &offset));
 
+        // The LTE applies the same RTL flip as we do (CLayoutTransitionElement::GetShouldFlipRTL forwards to us).
+        // When our flow direction differs from our parent's, we are mirrored in place: the flip adds our width to X
+        // in our parent's space, so remove it here or the LTE would add it a second time.
+        bool shouldFlipRTL = false;
+        bool shouldFlipRTLInPlace = false;
+        CUIElement* element = static_cast<CUIElement*>(GetHandle());
+        element->GetShouldFlipRTL(&shouldFlipRTL, &shouldFlipRTLInPlace);
+
+        if (shouldFlipRTL && shouldFlipRTLInPlace)
+        {
+            offset.X -= element->GetActualWidth();
+        }
+
         IFC_RETURN(CoreImports::LayoutTransitionElement_SetDestinationOffset(m_layoutTransitionElement, offset.X, offset.Y));
     }
 
