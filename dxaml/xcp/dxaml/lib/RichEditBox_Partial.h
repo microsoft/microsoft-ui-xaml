@@ -69,6 +69,18 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetLinguisticAlternativesAsyncImpl(_Outptr_ wf::IAsyncOperation<wfc::IVectorView<HSTRING>*>** ppReturnValue);
 
+        _Check_return_ HRESULT InsertInlineUIElementImpl(_In_ xaml::IUIElement* pElement);
+        _Check_return_ HRESULT InsertInlineUIElementAtImpl(_In_ INT32 position, _In_ xaml::IUIElement* pElement);
+        _Check_return_ HRESULT RemoveInlineUIElementImpl(_In_ xaml::IUIElement* pElement, _Out_ BOOLEAN* pReturnValue);
+        _Check_return_ HRESULT GetInlineUIElementsImpl(_Outptr_ wfc::IVectorView<xaml::UIElement*>** ppReturnValue);
+
+        _Check_return_ HRESULT GetSpellingErrorSuggestionsImpl(_In_ INT32 position, _Outptr_ wfc::IVectorView<HSTRING>** ppReturnValue);
+        _Check_return_ HRESULT GetSpellingErrorRangeImpl(_In_ INT32 position, _Out_ xaml_docs::TextRange* pReturnValue);
+        _Check_return_ HRESULT GetNextSpellingErrorPositionImpl(_In_ INT32 position, _In_ BOOLEAN forward, _Out_ INT32* pReturnValue);
+
+        _Check_return_ HRESULT LoadFromXamlImpl(_In_ HSTRING xaml);
+        _Check_return_ HRESULT SaveToXamlImpl(_Out_ HSTRING* pReturnValue);
+
         ctl::ComPtr<RichEditBoxTextChangingEventArgs> m_textChangingEventArgs;
         ctl::ComPtr<RichEditBoxSelectionChangingEventArgs> m_selectionChangingEventArgs;
 
@@ -116,5 +128,35 @@ namespace DirectUI
             _In_ xaml::ISizeChangedEventArgs* pArgs);
 
         void ReleaseTemplateParts();
+
+        struct InlineUIElementEntry
+        {
+            UINT32 id = 0;
+            std::wstring tag;
+            ctl::WeakRefPtr elementWeakRef;
+            ctl::WeakRefPtr hostBorderWeakRef;
+            FLOAT width = 0.0f;
+            FLOAT height = 0.0f;
+        };
+
+        TrackerPtr<xaml_controls::ICanvas> m_tpInlineOverlayCanvas;
+        TrackerPtr<xaml_controls::IScrollViewer> m_tpContentScrollViewer;
+        TrackerPtr<xaml_media::IRectangleGeometry> m_tpInlineOverlayClip;
+        std::vector<InlineUIElementEntry> m_inlineUIElements;
+        UINT32 m_nextInlineUIElementId = 1;
+        EventRegistrationToken m_inlineTextChangedToken{};
+        EventRegistrationToken m_inlineLayoutUpdatedToken{};
+        EventRegistrationToken m_inlineScrollViewChangedToken{};
+        EventRegistrationToken m_inlineScrollSizeChangedToken{};
+        bool m_isSyncingInlineElements = false;
+
+        _Check_return_ HRESULT EnsureInlineUIElementHost();
+        _Check_return_ HRESULT InsertInlineUIElementInternal(_In_opt_ INT32* pPosition, _In_ xaml::IUIElement* pElement);
+        _Check_return_ HRESULT SyncInlineUIElements();
+        _Check_return_ HRESULT UpdateInlineUIElementHitTesting();
+        _Check_return_ HRESULT UpdateInlineOverlayClip();
+        void DetachInlineUIElementEntry(_Inout_ InlineUIElementEntry& entry);
+        void CleanupInlineUIElements(_In_ bool removeFromDocument);
+        void UnsubscribeInlineEvents();
     };
 }

@@ -4514,6 +4514,7 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::RichEditBox_IsDocumentEnabled,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5992,6 +5993,7 @@ namespace Parser
         StableXbfPropertyIndex::RichEditBox_HorizontalTextAlignment,
         StableXbfPropertyIndex::RichEditBox_InputScope,
         StableXbfPropertyIndex::RichEditBox_IsColorFontEnabled,
+        StableXbfPropertyIndex::RichEditBox_IsDocumentEnabled,
         StableXbfPropertyIndex::RichEditBox_IsReadOnly,
         StableXbfPropertyIndex::RichEditBox_IsSpellCheckEnabled,
         StableXbfPropertyIndex::RichEditBox_IsTelemetryCollectionEnabled,

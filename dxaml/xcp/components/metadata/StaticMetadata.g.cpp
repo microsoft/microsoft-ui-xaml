@@ -18626,7 +18626,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         163, // First enter property = Microsoft.UI.Xaml.Controls.RichEditBox.InputScope
         150, // First render property = Microsoft.UI.Xaml.Controls.RichEditBox.InputScope
         162, // First object property = Microsoft.UI.Xaml.Controls.RichEditBox.InputScope
-        186, // Property slot count
+        187, // Property slot count
     },
     // Microsoft.UI.Xaml.RootVisual
     {
@@ -34813,6 +34813,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::RichEditBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.RichEditBox.IsDocumentEnabled
+    {
+        KnownPropertyIndex::RichEditBox_IsDocumentEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::RichEditBox, // Declaring type
+        KnownTypeIndex::RichEditBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.RichEditBox.IsReadOnly
     {
         KnownPropertyIndex::RichEditBox_IsReadOnly, // Index name
@@ -40282,7 +40290,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::RichEditBox_HorizontalTextAlignment, // RichEditBox_HeaderTemplate
     KnownPropertyIndex::RichEditBox_InputScope, // RichEditBox_HorizontalTextAlignment
     KnownPropertyIndex::RichEditBox_IsColorFontEnabled, // RichEditBox_InputScope
-    KnownPropertyIndex::RichEditBox_IsReadOnly, // RichEditBox_IsColorFontEnabled
+    KnownPropertyIndex::RichEditBox_IsDocumentEnabled, // RichEditBox_IsColorFontEnabled
+    KnownPropertyIndex::RichEditBox_IsReadOnly, // RichEditBox_IsDocumentEnabled
     KnownPropertyIndex::RichEditBox_IsSpellCheckEnabled, // RichEditBox_IsReadOnly
     KnownPropertyIndex::RichEditBox_IsTelemetryCollectionEnabled, // RichEditBox_IsSpellCheckEnabled
     KnownPropertyIndex::RichEditBox_IsTextPredictionEnabled, // RichEditBox_IsTelemetryCollectionEnabled
@@ -42260,20 +42269,21 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     169, // RichEditBox_HorizontalTextAlignment
     170, // RichEditBox_InputScope
     171, // RichEditBox_IsColorFontEnabled
-    172, // RichEditBox_IsReadOnly
-    173, // RichEditBox_IsSpellCheckEnabled
-    174, // RichEditBox_IsTelemetryCollectionEnabled
-    175, // RichEditBox_IsTextPredictionEnabled
-    176, // RichEditBox_MaxLength
-    177, // RichEditBox_PlaceholderText
-    178, // RichEditBox_PreventKeyboardDisplayOnProgrammaticFocus
-    179, // RichEditBox_ProofingMenuFlyout
-    180, // RichEditBox_SelectionFlyout
-    181, // RichEditBox_SelectionHighlightColor
-    182, // RichEditBox_SelectionHighlightColorWhenNotFocused
-    183, // RichEditBox_TextAlignment
-    184, // RichEditBox_TextReadingOrder
-    185, // RichEditBox_TextWrapping
+    172, // RichEditBox_IsDocumentEnabled
+    173, // RichEditBox_IsReadOnly
+    174, // RichEditBox_IsSpellCheckEnabled
+    175, // RichEditBox_IsTelemetryCollectionEnabled
+    176, // RichEditBox_IsTextPredictionEnabled
+    177, // RichEditBox_MaxLength
+    178, // RichEditBox_PlaceholderText
+    179, // RichEditBox_PreventKeyboardDisplayOnProgrammaticFocus
+    180, // RichEditBox_ProofingMenuFlyout
+    181, // RichEditBox_SelectionFlyout
+    182, // RichEditBox_SelectionHighlightColor
+    183, // RichEditBox_SelectionHighlightColorWhenNotFocused
+    184, // RichEditBox_TextAlignment
+    185, // RichEditBox_TextReadingOrder
+    186, // RichEditBox_TextWrapping
     161, // ScrollContentPresenter_CanContentRenderOutsideBounds
     162, // ScrollContentPresenter_SizesContentToTemplatedParent
     160, // SemanticZoom_CanChangeViews
@@ -44237,6 +44247,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"HorizontalTextAlignment"),
     XSTRING_PTR_STORAGE(L"InputScope"),
     XSTRING_PTR_STORAGE(L"IsColorFontEnabled"),
+    XSTRING_PTR_STORAGE(L"IsDocumentEnabled"),
     XSTRING_PTR_STORAGE(L"IsReadOnly"),
     XSTRING_PTR_STORAGE(L"IsSpellCheckEnabled"),
     XSTRING_PTR_STORAGE(L"IsTelemetryCollectionEnabled"),

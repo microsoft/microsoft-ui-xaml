@@ -1560,6 +1560,24 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty TextReadingOrderProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ClipboardCopyFormatProperty{ get; };
     
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IRichEditBoxStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IRichEditBoxFeature_ExperimentalApi")]
+        {
+            Boolean IsDocumentEnabled;
+            void InsertInlineUIElement(Microsoft.UI.Xaml.UIElement element);
+            void InsertInlineUIElementAt(Int32 position, Microsoft.UI.Xaml.UIElement element);
+            Boolean RemoveInlineUIElement(Microsoft.UI.Xaml.UIElement element);
+            Windows.Foundation.Collections.IVectorView<Microsoft.UI.Xaml.UIElement> GetInlineUIElements();
+            Windows.Foundation.Collections.IVectorView<String> GetSpellingErrorSuggestions(Int32 position);
+            Microsoft.UI.Xaml.Documents.TextRange GetSpellingErrorRange(Int32 position);
+            Int32 GetNextSpellingErrorPosition(Int32 position, Boolean forward);
+            void LoadFromXaml(String xaml);
+            String SaveToXaml();
+            static Microsoft.UI.Xaml.DependencyProperty IsDocumentEnabledProperty{ get; };
+        }
+    
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
         [static_name("Microsoft.UI.Xaml.Controls.IRichEditBoxStaticsFeature_HeaderPlacement")]

@@ -539,9 +539,9 @@ _Check_return_ HRESULT CRichEditBox::HandleLinkNavigation(_In_ UINT32 linkType, 
 //---------------------------------------------------------------------------
 _Check_return_ HRESULT CRichEditBox::ShouldNavigateLinkOnMouseClick(_Out_ bool *pfNavigate)
 {
-    // For mouse input, hyperlink navigated with click in readonly mode and
-    // Ctrl+Click in editable mode.
-    if (IsReadOnly())
+    // For mouse input, hyperlink navigated with click in readonly mode or when
+    // IsDocumentEnabled is true, and Ctrl+Click in editable mode otherwise.
+    if (IsReadOnly() || IsDocumentEnabled())
     {
         *pfNavigate = true;
     }
@@ -573,6 +573,7 @@ _Check_return_ HRESULT CRichEditBox::OnKeyDown(_In_ CEventArgs* pEventArgs)
     if (pKeyEventArgs
         && m_linkHoverTarget == LinkMouseHoverTarget::HyperLink
         && !IsReadOnly()
+        && !IsDocumentEnabled()
         && pView
         && pKeyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Control)
     {
@@ -600,6 +601,7 @@ _Check_return_ HRESULT CRichEditBox::OnKeyUp(_In_ CEventArgs* pEventArgs)
     if (pKeyEventArgs
         && m_linkHoverTarget == LinkMouseHoverTarget::HyperLink
         && !IsReadOnly()
+        && !IsDocumentEnabled()
         && pView
         && pKeyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Control)
     {
