@@ -336,13 +336,13 @@ _Check_return_ HRESULT DirectUI::SemanticZoomGenerated::EventRemoveHandlerByInde
 
 HRESULT DirectUI::SemanticZoomFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory2*>(this);
     }
     else
     {

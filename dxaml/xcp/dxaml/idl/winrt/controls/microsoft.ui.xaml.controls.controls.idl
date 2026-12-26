@@ -2086,7 +2086,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass SemanticZoom
         : Microsoft.UI.Xaml.Controls.Control
     {
-        [method_name("CreateInstance")] SemanticZoom();
         Microsoft.UI.Xaml.Controls.ISemanticZoomInformation ZoomedInView;
         Microsoft.UI.Xaml.Controls.ISemanticZoomInformation ZoomedOutView;
         Boolean IsZoomedInViewActive;
@@ -2100,6 +2099,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty IsZoomedInViewActiveProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty CanChangeViewsProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IsZoomOutButtonEnabledProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.ISemanticZoomFactory2")]
+        {
+            [method_name("CreateInstance")] SemanticZoom();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

@@ -15,6 +15,13 @@
 
 #define __SemanticZoom_GUID "ce486330-0cc2-400f-8a75-945c018a8506"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class SemanticZoom;
@@ -99,12 +106,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) SemanticZoomFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory2
     {
         BEGIN_INTERFACE_MAP(SemanticZoomFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(SemanticZoomFactory, ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory)
             INTERFACE_ENTRY(SemanticZoomFactory, ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomStatics)
+            INTERFACE_ENTRY(SemanticZoomFactory, ABI::Microsoft::UI::Xaml::Controls::ISemanticZoomFactory2)
         END_INTERFACE_MAP(SemanticZoomFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
