@@ -29,6 +29,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"When neither Top nor Bottom fits, a keyboard-opened ToolTip goes to the left of a vertical PlacementRect strip for left-aligned menus and to its right for right-aligned menus (SPI_SETMENUDROPALIGNMENT), and uses the other side when that one does not fit.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyToolTipAnimationSettingOnlySkipsThemeFades)
+            TEST_METHOD_PROPERTY(L"Description", L"With 'Fade or slide ToolTips into view' off (SPI_SETTOOLTIPANIMATION), a ToolTip with the default template closes without waiting for a fade and can be reopened immediately, while a custom template still plays its Closed storyboard, even one with only the theme fades.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyToolTipRegistrationFollowsOwnerReentryAndReplacement)
             TEST_METHOD_PROPERTY(L"Description", L"A Hyperlink shows only its current ToolTipService.ToolTip after the value is replaced, still shows it after re-entering the tree and shows none after it is cleared; a KeyboardAccelerator ToolTip shows the new key after its owner re-enters the tree.")
         END_TEST_METHOD()

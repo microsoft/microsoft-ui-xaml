@@ -248,6 +248,13 @@ namespace DirectUI
 
             _Check_return_ HRESULT PerformPlacementInternal();
             
+            // True unless the user turned off "Fade or slide ToolTips into view" in Windows.
+            static bool AreToolTipAnimationsEnabled();
+
+            // Sets *skipFade to true if the user turned ToolTip animations off and this ToolTip uses the stock template.
+            // Nothing from a custom template is ever skipped.
+            _Check_return_ HRESULT ShouldSkipStockFade(_Out_ bool* skipFade);
+
             static bool IsControlKeyOnly(
                 _In_ wsy::VirtualKey key);
 

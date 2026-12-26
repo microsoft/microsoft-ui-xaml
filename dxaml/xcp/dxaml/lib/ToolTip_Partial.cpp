@@ -33,6 +33,34 @@ ToolTip::ToolTip()
     m_isSliderThumbToolTip = FALSE;
 }
 
+// Reads the "Fade or slide ToolTips into view" setting (SPI_GETTOOLTIPANIMATION).
+// The VisualStateManager already honors the system-wide "Animation effects" setting,
+// but nothing checked this ToolTip-specific one.
+bool ToolTip::AreToolTipAnimationsEnabled()
+{
+    BOOL toolTipAnimationsEnabled = TRUE;
+    if (!::SystemParametersInfo(SPI_GETTOOLTIPANIMATION, 0, &toolTipAnimationsEnabled, 0))
+    {
+        // Keep the current behavior if the setting can't be read.
+        toolTipAnimationsEnabled = TRUE;
+    }
+    return !!toolTipAnimationsEnabled;
+}
+
+_Check_return_ HRESULT ToolTip::ShouldSkipStockFade(_Out_ bool* skipFade)
+{
+    *skipFade = false;
+
+    if (!AreToolTipAnimationsEnabled())
+    {
+        // The stock template only has theme fades. Whatever a custom template plays is the app's choice, even if it uses
+        // the same theme fades, so let it finish.
+        IFC_RETURN(static_cast<CControl*>(GetHandle())->HasStockTemplate(skipFade));
+    }
+
+    return S_OK;
+}
+
 ToolTip::~ToolTip()
 {
     VERIFYHR(UnhookOwnerLayoutChangedEvent());
@@ -760,7 +788,9 @@ _Check_return_ HRESULT ToolTip::PerformPlacement(
             //IFC(UpdateVisualState());
             BOOLEAN bIgnored = FALSE;
             IFC(GoToState(FALSE, L"Closed", &bIgnored));
-            IFC(GoToState(TRUE, L"Opened", &bIgnored));
+            bool skipFade = false;
+            IFC(ShouldSkipStockFade(&skipFade));
+            IFC(GoToState(!skipFade, L"Opened", &bIgnored));
         }
     }
 
@@ -2110,12 +2140,15 @@ _Check_return_ HRESULT ToolTip::ChangeVisualState(
     HRESULT hr = S_OK;
     BOOLEAN bIsOpen = FALSE;
     BOOLEAN bWentToState = FALSE;
+    // True if the user turned ToolTip animations off and we're using the stock template, which only has fades.
+    bool skipFade = false;
 
     IFC(get_IsOpen(&bIsOpen));
 
     if (bIsOpen && m_bIsPopupPositioned)
     {
-        IFC(GoToState(bUseTransitions, L"Opened", &bWentToState));
+        IFC(ShouldSkipStockFade(&skipFade));
+        IFC(GoToState(bUseTransitions && !skipFade, L"Opened", &bWentToState));
     }
     else
     {
@@ -2135,7 +2168,8 @@ _Check_return_ HRESULT ToolTip::ChangeVisualState(
 
         m_bClosing = TRUE;
 
-        IFC(GoToState(bUseTransitions, L"Closed", &bWentToState));
+        IFC(ShouldSkipStockFade(&skipFade));
+        IFC(GoToState(bUseTransitions && !skipFade, L"Closed", &bWentToState));
 
         if (!bWentToState || alreadyInClosedState)
         {
