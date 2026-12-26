@@ -918,6 +918,7 @@ namespace Microsoft.UI.Xaml
             Double MaxWidth;
             Double MaxHeight;
             String PlacementId;
+            event Windows.Foundation.TypedEventHandler<Object,Microsoft.UI.Xaml.WindowClosingEventArgs> Closing;
         }
     };
 
@@ -927,6 +928,14 @@ namespace Microsoft.UI.Xaml
     {
         Boolean Handled;
         Microsoft.UI.Xaml.WindowActivationState WindowActivationState{ get; };
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass WindowClosingEventArgs
+    {
+        Boolean Cancel;
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

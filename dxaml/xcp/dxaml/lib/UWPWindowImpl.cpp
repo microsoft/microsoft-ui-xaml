@@ -151,6 +151,26 @@ Cleanup:
     RRETURN(hr);
 }
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+IFACEMETHODIMP UWPWindowImpl::add_Closing(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowClosingEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
+{
+    UNREFERENCED_PARAMETER(pHandler);
+    if (pToken)
+    {
+        *pToken = {};
+    }
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
+IFACEMETHODIMP UWPWindowImpl::remove_Closing(EventRegistrationToken token)
+{
+    UNREFERENCED_PARAMETER(token);
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+#endif
+
 IFACEMETHODIMP UWPWindowImpl::add_SizeChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pHandler, _Out_ EventRegistrationToken* pToken)
 {
     HRESULT hr = S_OK;

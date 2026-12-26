@@ -554,6 +554,7 @@
     <ClCompile Include="variablesizedwrapgrid\VariableSizedWrapGridOccupancyIntegrationTests.cpp" />
     <ClCompile Include="virtualizingstackpanel\VirtualizingStackPanelSnapPointNotificationIntegrationTests.cpp" />
     <ClCompile Include="window\WindowIntegrationTests.cpp" />
+    <ClCompile Include="window\WindowIntegrationTests_Closing.cpp" />
     <ClCompile Include="window\WindowIntegrationTests_Placement.cpp" />
     <ClCompile Include="window\WindowCoverageTests.cpp" />
     <ClCompile Include="window\WindowChromeCoverageTitleBarTests.cpp" />

@@ -7,6 +7,9 @@
 #include <DesktopWindowImpl.h>
 #include "WindowActivatedEventArgs.g.h"
 #include "WindowEventArgs.g.h"
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+#include "WindowClosingEventArgs.g.h"
+#endif
 #include "WindowSizeChangedEventArgs.g.h"
 #include "WindowVisibilityChangedEventArgs.g.h"
 #include "WRLHelper.h"
@@ -462,6 +465,23 @@ IFACEMETHODIMP DesktopWindowImpl::remove_Closed(EventRegistrationToken token)
     return S_OK;
 }
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+IFACEMETHODIMP DesktopWindowImpl::add_Closing(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowClosingEventArgs*>* pHandler, _Out_ EventRegistrationToken* pToken)
+{
+    IFC_RETURN(UpdateWindowWeakReference());
+    IFC_RETURN(m_closingEventSource.Add(pHandler, pToken));
+
+    return S_OK;
+}
+
+IFACEMETHODIMP DesktopWindowImpl::remove_Closing(EventRegistrationToken token)
+{
+    IFC_RETURN(m_closingEventSource.Remove(token));
+
+    return S_OK;
+}
+#endif
+
 IFACEMETHODIMP DesktopWindowImpl::add_SizeChanged(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowSizeChangedEventArgs*> * pHandler, _Out_ EventRegistrationToken* pToken)
 {
     IFC_RETURN(UpdateWindowWeakReference());
@@ -779,6 +799,26 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
         });
 
         m_bIsClosing = true;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        if (AreNewWindowingApisEnabled() && m_closingEventSource.HasHandlers())
+        {
+            ctl::ComPtr<WindowClosingEventArgs> windowClosingEventArgs;
+            IFC_RETURN(ctl::make(&windowClosingEventArgs));
+            IFC_RETURN(windowClosingEventArgs->put_Cancel(FALSE));
+            IFC_RETURN(m_closingEventSource.Raise(m_dxamlWindowInstance, windowClosingEventArgs.Get()));
+
+            BOOLEAN cancel = FALSE;
+            IFC_RETURN(windowClosingEventArgs->get_Cancel(&cancel));
+            if (cancel)
+            {
+                // Don't proceed to close if Window.Closing canceled it;
+                // the scope_exit guard resets m_bIsClosing and m_bIsClosed.
+                return S_OK;
+            }
+        }
+#endif
+
         // Create and populate the window closed event args
         ctl::ComPtr<WindowEventArgs> windowClosedEventArgs;
         IFC_RETURN(ctl::make(&windowClosedEventArgs));
@@ -839,6 +879,9 @@ _Check_return_ HRESULT DesktopWindowImpl::CloseImpl()
         m_sizeChangedEventSource.Clear();
         m_activatedEventSource.Clear();
         m_closedEventSource.Clear();
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        m_closingEventSource.Clear();
+#endif
         m_visibilityChangedEventSource.Clear();
 
         // Close win32 window, cleanup, and unregister from hwnd mapping from DXamlCore
