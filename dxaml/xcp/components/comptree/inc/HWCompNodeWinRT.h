@@ -124,6 +124,7 @@ protected:
 
     WUComp::IVisual* EnsureBottomClipVisual(_In_ DCompTreeHost* dcompTreeHost, int visualID, const wchar_t* visualTag);
     void CleanupBottomClipVisual(int visualID);
+    void UnwindBottomClipVisualsFromHandOffVisual();
 
     void ReparentVisualChildrenHelper(_In_ WUComp::IVisual* oldParent, _In_ WUComp::IVisual* newParent);
 
