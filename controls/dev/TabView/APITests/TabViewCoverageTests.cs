@@ -467,6 +467,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "When a TabView that is shown gets other templates, each of them shows the same tabs and the content of the selected one. The selected tab stays selected, and SelectionChanged is not raised.")]
+        public void VerifyNewTemplatesShowSameTabs()
+        {
+            VerifyTabsWithNewTemplates(CreateTabs, (tabView, tabs) =>
+            {
+                foreach (var tab in tabs)
+                {
+                    tabView.TabItems.Add(tab);
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "New templates show the same tabs also with a TabItemsSource, once of strings and once of TabViewItems.")]
+        public void VerifyNewTemplatesShowSameTabsFromTabItemsSource()
+        {
+            VerifyTabsWithNewTemplates(() => new object[] { "A", "B", "C" }, (tabView, items) => tabView.TabItemsSource = new ObservableCollection<object>(items));
+            VerifyTabsWithNewTemplates(CreateTabs, (tabView, tabs) => tabView.TabItemsSource = new ObservableCollection<object>(tabs));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "New templates show the same content also when TabItemTemplate makes the tabs from data of the app, and that data holds the elements to show.")]
+        public void VerifyNewTemplatesShowSameElementsFromData()
+        {
+            VerifyTabsWithNewTemplates(
+                () => Enumerable.Range(0, 3).Select(i => new TabData { Name = "Tab " + i, Content = new Button { Content = "Content " + i } }).ToArray(),
+                (tabView, items) =>
+                {
+                    tabView.TabItemTemplate = (DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                        "<TabViewItem Header='{Binding Name}' Content='{Binding Content}' /></DataTemplate>");
+                    tabView.TabItemsSource = new ObservableCollection<object>(items);
+                });
+        }
+
+        private void VerifyTabsWithNewTemplates(Func<object[]> createItems, Action<TabView, object[]> addItems)
+        {
+            TabView tabView = null;
+            TextBlock header = null;
+            object[] items = null;
+            object[] tabsWithoutList = null;
+            int selectionChangedCount = 0;
+            int lowestTabCount = int.MaxValue;
+
+            RunOnUI(() =>
+            {
+                header = new TextBlock { Text = "Header" };
+                tabView = new TabView { TabStripHeader = header };
+                items = createItems();
+                addItems(tabView, items);
+                tabView.SelectedIndex = 1;
+                Content = tabView;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                // As after a click on the tab.
+                (items[1] as TabViewItem)?.Focus(FocusState.Pointer);
+
+                tabView.SelectionChanged += (sender, args) => selectionChangedCount++;
+                tabView.TabItemsChanged += (sender, args) => lowestTabCount = Math.Min(lowestTabCount, sender.TabItems.Count);
+            });
+
+            var changes = new (string Name, Action Change)[]
+            {
+                ("another template", () => tabView.Template = LoadTabViewTemplate()),
+                ("the default template again", () => tabView.ClearValue(Control.TemplateProperty)),
+                ("a style with another template", () =>
+                {
+                    var style = new Style(typeof(TabView));
+                    style.Setters.Add(new Setter(Control.TemplateProperty, LoadTabViewTemplate()));
+                    tabView.Style = style;
+                }),
+                ("two templates, one right after the other", () =>
+                {
+                    tabView.Template = LoadTabViewTemplate();
+                    tabView.UpdateLayout();
+                    tabView.Template = LoadTabViewTemplate();
+                }),
+                ("a template without a list and then one with a list", () =>
+                {
+                    tabView.Template = LoadTabViewTemplate(hasList: false);
+                    tabView.UpdateLayout();
+                    tabsWithoutList = tabView.TabItems.ToArray();
+                    tabView.Template = LoadTabViewTemplate();
+                }),
+            };
+
+            foreach (var (name, change) in changes)
+            {
+                var error = ChangeAndUpdateLayout(tabView, change);
+                Verify.IsNull(error, $"No error when the TabView gets {name}. Error: {error}");
+                if (error != null)
+                {
+                    return;
+                }
+
+                RunOnUI(() =>
+                {
+                    Verify.IsTrue(items.SequenceEqual(tabView.TabItems), $"TabItems has the same tabs after {name}.");
+                    Verify.AreEqual(1, tabView.SelectedIndex, $"SelectedIndex after {name}");
+                    Verify.AreEqual(items[1], tabView.SelectedItem, $"SelectedItem after {name}");
+                    Verify.AreEqual(0, selectionChangedCount, $"Number of SelectionChanged events after {name}");
+
+                    var listView = tabView.FindVisualChildByName("TabListView") as TabViewListView;
+                    for (int i = 0; i < items.Length; i++)
+                    {
+                        var tab = listView?.ContainerFromIndex(i) as TabViewItem;
+                        Verify.IsNotNull(tab, $"Tab {i} is shown after {name}.");
+                        if (items[i] is TabViewItem)
+                        {
+                            Verify.AreSame(items[i], tab, $"Tab {i} is still the same one after {name}.");
+                        }
+                    }
+
+                    var content = items[1] switch
+                    {
+                        TabViewItem selectedTab => selectedTab.Content,
+                        TabData data => data.Content,
+                        var text => text,
+                    };
+                    var contentPresenter = tabView.FindVisualChildByName("TabContentPresenter") as ContentPresenter;
+                    Verify.AreEqual(content, contentPresenter?.Content, $"The content of the selected tab is shown after {name}.");
+                    Verify.AreSame(tabView, header.FindVisualParentByType<TabView>(), $"The header is shown after {name}.");
+                });
+            }
+
+            RunOnUI(() =>
+            {
+                Verify.IsTrue(items.SequenceEqual(tabsWithoutList), "TabItems keeps the tabs while a template has no list.");
+                tabView.SelectedIndex = 2;
+            });
+            IdleSynchronizer.Wait();
+
+            Verify.AreEqual(1, selectionChangedCount, "Selecting another tab raises SelectionChanged.");
+            Verify.IsGreaterThanOrEqual(lowestTabCount, items.Length, "TabItems has all the tabs whenever TabItemsChanged is raised.");
+        }
+
+        [TestMethod]
         [TestProperty("Description", "In Compact width mode unselected tabs use the Compact state and hide their header; the selected tab keeps the standard width. Also set before the template is applied.")]
         public void VerifyCompactWidthModeVisualStates()
         {
@@ -1517,6 +1659,72 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 g => g.Name == stateNameInGroup || g.States.Any(s => s.Name == stateNameInGroup));
             Verify.IsNotNull(group, $"Visual state group containing '{stateNameInGroup}'");
             return group?.CurrentState?.Name;
+        }
+
+        private class TabData
+        {
+            public string Name { get; set; }
+            public UIElement Content { get; set; }
+        }
+
+        private static object[] CreateTabs()
+        {
+            return Enumerable.Range(0, 3)
+                .Select(i => new TabViewItem { Header = "Tab " + i, Content = new Button { Content = "Content " + i } })
+                .ToArray();
+        }
+
+        private static ControlTemplate LoadTabViewTemplate(bool hasList = true)
+        {
+            return (ControlTemplate)XamlReader.Load(
+                "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' " +
+                "xmlns:primitives='using:Microsoft.UI.Xaml.Controls.Primitives' TargetType='TabView'><StackPanel>" +
+                "<ContentPresenter Content='{TemplateBinding TabStripHeader}' />" +
+                (hasList ? "<primitives:TabViewListView x:Name='TabListView' ItemsSource='{TemplateBinding TabItemsSource}' ItemTemplate='{TemplateBinding TabItemTemplate}' />" : "") +
+                "<ContentPresenter x:Name='TabContentPresenter' />" +
+                "</StackPanel></ControlTemplate>");
+        }
+
+        // Runs the change and lays out. Returns the message of the error that this causes, if any. An error in a Loaded handler
+        // of the product only shows up in Application.UnhandledException.
+        private string ChangeAndUpdateLayout(FrameworkElement element, Action change)
+        {
+            string error = null;
+            Microsoft.UI.Xaml.UnhandledExceptionEventHandler onUnhandledException = (sender, args) =>
+            {
+                error = error ?? args.Message;
+                args.Handled = true;
+            };
+
+            RunOnUI(() =>
+            {
+                Application.Current.UnhandledException += onUnhandledException;
+                try
+                {
+                    change();
+                    element.UpdateLayout();
+                }
+                catch (Exception e)
+                {
+                    // The next layout pass would fail too, and take down the test app.
+                    error = e.Message;
+                    Content = null;
+                }
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                Application.Current.UnhandledException -= onUnhandledException;
+                if (error != null)
+                {
+                    Content = null;
+                }
+            });
+
+            return error;
         }
 
         // Sets Content and runs layout synchronously; returns the exception thrown while realizing items, if any.
