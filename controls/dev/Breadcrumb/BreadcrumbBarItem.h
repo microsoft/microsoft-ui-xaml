@@ -57,7 +57,11 @@ private:
 
     bool m_isFactoryCreated{};
     bool m_isContentTemplateSetByFactory{};
+    bool m_isContentSetByFactory{};
+    // The element from the ItemsSource that this item stands for, if another item has it already.
+    tracker_ref<winrt::FrameworkElement> m_representedElement{ this };
 
+    winrt::IInspectable GetClickedContent();
     void OnLoadedEvent(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnEllipsisItemClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
     void OnBreadcrumbBarItemClick(const winrt::IInspectable& sender, const winrt::RoutedEventArgs & args);

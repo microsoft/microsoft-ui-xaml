@@ -1768,6 +1768,341 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             GC.KeepAlive(source);
         }
 
+        [TestMethod]
+        public void VerifyBreadcrumbBarItemsFromSourceAreUsed()
+        {
+            BreadcrumbBar bar = null;
+            BreadcrumbBar secondBar = null;
+            BreadcrumbBarItem home = null;
+            BreadcrumbBarItem documents = null;
+            ObservableCollection<object> source = null;
+            object clickedItem = null;
+            int clickedIndex = -1;
+            bool canContinue = false;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 800 };
+                bar.ItemClicked += (sender, args) => { clickedItem = args.Item; clickedIndex = args.Index; };
+                secondBar = new BreadcrumbBar { Width = 800 };
+                var panel = new StackPanel();
+                panel.Children.Add(bar);
+                panel.Children.Add(secondBar);
+                Content = panel;
+                Content.UpdateLayout();
+
+                home = new BreadcrumbBarItem { Content = "Home" };
+                documents = new BreadcrumbBarItem { Content = "Documents" };
+                canContinue = GetItemFromFactory(GetBreadcrumbRepeater(bar), home) == home;
+                Verify.IsTrue(canContinue, "The bar should use the item from the source.");
+                if (canContinue)
+                {
+                    source = new ObservableCollection<object> { home, documents };
+                    bar.ItemsSource = source;
+                    Content.UpdateLayout();
+                }
+            });
+            if (!canContinue) { return; }
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyShownBreadcrumb(bar, 1, "Home", false /* isLast */, home);
+                VerifyShownBreadcrumb(bar, 2, "Documents", true /* isLast */, documents);
+                InvokeBreadcrumbBarItem(home);
+                Verify.AreEqual("Home", clickedItem);
+                Verify.AreEqual(0, clickedIndex);
+
+                // An item gets a follower, leaves the path and comes back.
+                source.Add("Pictures");
+                Content.UpdateLayout();
+                VerifyShownBreadcrumb(bar, 2, "Documents", false /* isLast */, documents);
+                VerifyShownBreadcrumb(bar, 3, "Pictures", true /* isLast */);
+                source.RemoveAt(2);
+                source.RemoveAt(1);
+                Content.UpdateLayout();
+                VerifyShownBreadcrumb(bar, 1, "Home", true /* isLast */, home);
+                source.Add(documents);
+                Content.UpdateLayout();
+                VerifyShownBreadcrumb(bar, 1, "Home", false /* isLast */, home);
+                VerifyShownBreadcrumb(bar, 2, "Documents", true /* isLast */, documents);
+
+                // The same item twice in a path.
+                source.Add(home);
+                Content.UpdateLayout();
+                VerifyShownBreadcrumb(bar, 1, "Home", false /* isLast */);
+                VerifyShownBreadcrumb(bar, 3, "Home", true /* isLast */);
+                source.RemoveAt(2);
+                Content.UpdateLayout();
+
+                // The first bar keeps the items, so the second one has to show the same path with others.
+                secondBar.ItemsSource = source;
+                Content.UpdateLayout();
+                VerifyShownBreadcrumb(secondBar, 1, "Home", false /* isLast */);
+                VerifyShownBreadcrumb(secondBar, 2, "Documents", true /* isLast */);
+
+                bar.Template = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <ItemsRepeater x:Name='PART_ItemsRepeater'/>
+                    </ControlTemplate>");
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyShownBreadcrumb(bar, 1, "Home", false /* isLast */, home);
+                VerifyShownBreadcrumb(bar, 2, "Documents", true /* isLast */, documents);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyBreadcrumbBarItemsFromSourceInOverflow()
+        {
+            BreadcrumbBar bar = null;
+            BreadcrumbBarItem[] items = null;
+            object clickedItem = null;
+            int clickedIndex = -1;
+            bool canContinue = false;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar
+                {
+                    Width = 140,
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <TextBlock Text='{Binding}'/>
+                        </DataTemplate>")
+                };
+                SetFixedBreadcrumbItemWidth(bar);
+                bar.ItemClicked += (sender, args) => { clickedItem = args.Item; clickedIndex = args.Index; };
+                Content = bar;
+                Content.UpdateLayout();
+
+                items = new[] { "Home", "Documents", "Pictures", "Vacation" }.Select(text => new BreadcrumbBarItem { Content = text }).ToArray();
+                items[1].IsEnabled = false;
+                items[2].ContentTemplate = (DataTemplate)bar.ItemTemplate;
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(items[2], "Pictures folder");
+                canContinue = GetItemFromFactory(GetBreadcrumbRepeater(bar), items[0]) == items[0];
+                Verify.IsTrue(canContinue, "The bar should use the item from the source.");
+                if (canContinue)
+                {
+                    bar.ItemsSource = new List<object>(items);
+                    Content.UpdateLayout();
+                }
+            });
+            if (!canContinue) { return; }
+            IdleSynchronizer.Wait();
+
+            // The second time, the drop-down recycles the items of the first time.
+            for (int attempt = 0; attempt < 2; ++attempt)
+            {
+                OpenBreadcrumbOverflow(bar);
+                CloseBreadcrumbOverflow(bar, () =>
+                {
+                    var dropdown = GetBreadcrumbOverflow(bar);
+                    Verify.AreEqual(3, dropdown.ItemsSourceView.Count);
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        var item = (BreadcrumbBarItem)dropdown.TryGetElement(i);
+                        Verify.AreEqual(items[2 - i].Content, GetShownText(item, "PART_EllipsisDropDownItemContentPresenter"));
+                        Verify.AreEqual(items[2 - i].IsEnabled, item.IsEnabled);
+                        Verify.AreEqual(items[2 - i].ContentTemplate, item.ContentTemplate);
+                        Verify.AreEqual(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(items[2 - i]),
+                            Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(item));
+                        Verify.AreEqual(items[2 - i], GetBreadcrumbRepeater(bar).TryGetElement(3 - i), "The item should stay in the bar.");
+                    }
+                    clickedItem = null;
+                    InvokeBreadcrumbBarItem((BreadcrumbBarItem)dropdown.TryGetElement(2));
+                    Verify.AreEqual("Home", clickedItem);
+                    Verify.AreEqual(0, clickedIndex);
+                });
+            }
+
+            // The bar and the drop-down share the items that the drop-down gave back to the item template.
+            RunOnUIThread.Execute(() =>
+            {
+                bar.ItemsSource = new[] { "One", "Two", "Three", "Four" };
+                Content.UpdateLayout();
+                foreach (var item in GetNormalBreadcrumbItems(GetBreadcrumbRepeater(bar), 4))
+                {
+                    Verify.AreEqual(bar.ItemTemplate, item.ContentTemplate, "An item that stood for another one must not come back.");
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyBreadcrumbBarItemWithElementAsContent()
+        {
+            BreadcrumbBar bar = null;
+            BreadcrumbBarItem documents = null;
+            TextBlock documentsText = null;
+            object clickedItem = null;
+            int clickedIndex = -1;
+            bool canContinue = false;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 800 };
+                SetFixedBreadcrumbItemWidth(bar);
+                bar.ItemClicked += (sender, args) => { clickedItem = args.Item; clickedIndex = args.Index; };
+                Content = bar;
+                Content.UpdateLayout();
+
+                documentsText = new TextBlock { Text = "Documents" };
+                documents = new BreadcrumbBarItem { Content = documentsText };
+                canContinue = GetItemFromFactory(GetBreadcrumbRepeater(bar), documents) == documents;
+                Verify.IsTrue(canContinue, "The bar should use the item from the source.");
+                if (canContinue)
+                {
+                    // The last item shows its content in another part than the others, and an element can only be in one.
+                    var source = new ObservableCollection<object> { "Home", documents };
+                    bar.ItemsSource = source;
+                    Content.UpdateLayout();
+                    VerifyShownBreadcrumb(bar, 2, "Documents", true /* isLast */, documents);
+                    source.Add("Pictures");
+                    Content.UpdateLayout();
+                    VerifyShownBreadcrumb(bar, 2, "Documents", false /* isLast */, documents);
+                    source.RemoveAt(2);
+                    Content.UpdateLayout();
+                    VerifyShownBreadcrumb(bar, 2, "Documents", true /* isLast */, documents);
+                    source.Add("Pictures");
+                    bar.Width = 140;
+                    Content.UpdateLayout();
+                }
+            });
+            if (!canContinue) { return; }
+            IdleSynchronizer.Wait();
+            OpenBreadcrumbOverflow(bar);
+            CloseBreadcrumbOverflow(bar, () =>
+            {
+                var item = (BreadcrumbBarItem)GetBreadcrumbOverflow(bar).TryGetElement(0);
+                Verify.AreEqual("Documents", GetShownText(item, "PART_EllipsisDropDownItemContentPresenter"));
+                InvokeBreadcrumbBarItem(item);
+                Verify.AreEqual(documentsText, clickedItem);
+                Verify.AreEqual(1, clickedIndex);
+                Verify.AreEqual(documentsText, documents.Content);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyElementsFromSource()
+        {
+            foreach (bool useItemTemplate in new[] { false, true })
+            {
+                BreadcrumbBar bar = null;
+                FrameworkElement[] elements = null;
+                object clickedItem = null;
+                int clickedIndex = -1;
+                bool canContinue = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    bar = new BreadcrumbBar { Width = 140 };
+                    if (useItemTemplate)
+                    {
+                        bar.ItemTemplate = (DataTemplate)XamlReader.Load(
+                            @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                            xmlns:controls='using:Microsoft.UI.Xaml.Controls'>
+                                <controls:BreadcrumbBarItem/>
+                            </DataTemplate>");
+                    }
+                    SetFixedBreadcrumbItemWidth(bar);
+                    bar.ItemClicked += (sender, args) => { clickedItem = args.Item; clickedIndex = args.Index; };
+                    elements = new FrameworkElement[]
+                    {
+                        new TextBlock { Text = "Home" },
+                        new StackPanel { Children = { new SymbolIcon(Symbol.Folder), new TextBlock { Text = "Documents" } } },
+                        new TextBlock { Text = "Pictures" }
+                    };
+                    try
+                    {
+                        Content = bar;
+                        bar.ItemsSource = new List<object>(elements);
+                        Content.UpdateLayout();
+                        // The bar makes new items for a new path, as it also does when it's loaded.
+                        bar.ItemsSource = new List<object>(elements);
+                        Content.UpdateLayout();
+                        canContinue = true;
+                    }
+                    catch (Exception e)
+                    {
+                        Content = null;
+                        Verify.Fail($"The bar should show the elements again. ItemTemplate: {useItemTemplate}. {e.Message}");
+                    }
+                });
+                if (!canContinue) { continue; }
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyShownBreadcrumb(bar, 3, "Pictures", true /* isLast */);
+                    var dropdown = (ItemsRepeater)GetBreadcrumbFlyout(bar).Content;
+                    canContinue = GetItemFromFactory(dropdown, elements[0]) != null;
+                    Verify.IsTrue(canContinue, "The drop-down should have an item for the element.");
+                });
+                if (!canContinue) { continue; }
+                OpenBreadcrumbOverflow(bar);
+                CloseBreadcrumbOverflow(bar, () =>
+                {
+                    var dropdown = GetBreadcrumbOverflow(bar);
+                    Verify.AreEqual("Documents", GetShownText((BreadcrumbBarItem)dropdown.TryGetElement(0), "PART_EllipsisDropDownItemContentPresenter"));
+                    var item = (BreadcrumbBarItem)dropdown.TryGetElement(1);
+                    Verify.AreEqual("Home", GetShownText(item, "PART_EllipsisDropDownItemContentPresenter"));
+                    InvokeBreadcrumbBarItem(item);
+                    Verify.AreEqual(elements[0], clickedItem);
+                    Verify.AreEqual(0, clickedIndex);
+                });
+            }
+        }
+
+        // Asks the factory of a list for the item of an entry before a layout does: with an item that has itself as its
+        // content a layout never ends, and an exception in the layout of a flyout ends the test app.
+        private static BreadcrumbBarItem GetItemFromFactory(ItemsRepeater repeater, object entry)
+        {
+            BreadcrumbBarItem item = null;
+            try
+            {
+                item = ((IElementFactory)repeater.ItemTemplate).GetElement(
+                    new ElementFactoryGetArgs { Data = entry, Parent = repeater }) as BreadcrumbBarItem;
+            }
+            catch (Exception e)
+            {
+                Verify.Fail($"The list can't make an item for its entry: {e.Message}");
+            }
+
+            if (item != null && item.Content is BreadcrumbBarItem)
+            {
+                item.Content = null;
+                item = null;
+                Verify.Fail("The item must not get itself as its content.");
+            }
+            return item;
+        }
+
+        private static void InvokeBreadcrumbBarItem(BreadcrumbBarItem item)
+        {
+            var peer = FrameworkElementAutomationPeer.CreatePeerForElement(item);
+            ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+        }
+
+        private static string GetShownText(BreadcrumbBarItem item, string presenterName)
+        {
+            var presenter = item.FindVisualChildByName(presenterName);
+            Verify.IsNotNull(presenter);
+            return presenter == null ? null : TestUtilities.FindDescendents<TextBlock>(presenter).FirstOrDefault()?.Text;
+        }
+
+        private static void VerifyShownBreadcrumb(BreadcrumbBar bar, int index, string text, bool isLast, BreadcrumbBarItem itemFromSource = null)
+        {
+            var item = GetBreadcrumbRepeater(bar).TryGetElement(index) as BreadcrumbBarItem;
+            Verify.IsNotNull(item);
+            if (item == null) { return; }
+            if (itemFromSource != null)
+            {
+                Verify.AreEqual(itemFromSource, item, "The bar should use the item from the source.");
+            }
+            Verify.IsGreaterThan(LayoutInformation.GetLayoutSlot(item).Width, 0.0);
+            Verify.AreEqual(isLast ? Visibility.Visible : Visibility.Collapsed,
+                item.FindVisualChildByName("PART_LastItemContentPresenter").Visibility);
+            Verify.AreEqual(text, GetShownText(item, isLast ? "PART_LastItemContentPresenter" : "PART_ItemContentPresenter"));
+        }
+
         private static ItemsRepeater GetBreadcrumbRepeater(BreadcrumbBar bar)
         {
             var repeater = bar.FindVisualChildByName("PART_ItemsRepeater") as ItemsRepeater;

@@ -35,15 +35,68 @@ void BreadcrumbElementFactory::UserElementFactory(const winrt::IInspectable& new
     }
 }
 
+// Creates another item with the content of the given one, for an element that has to stay where it is.
+winrt::BreadcrumbBarItem BreadcrumbElementFactory::CreateStandIn(const winrt::FrameworkElement& element, const winrt::BreadcrumbBarItem& item)
+{
+    auto const standIn = winrt::BreadcrumbBarItem{};
+    winrt::get_self<BreadcrumbBarItem>(standIn)->m_representedElement.set(element);
+
+    auto const content = item.Content();
+    if (auto const contentElement = content.try_as<winrt::FrameworkElement>())
+    {
+        // The content can't be in both items either, so show the first text in it, or else its automation name.
+        // The glyph of an icon is a text too, but one that isn't there for reading.
+        auto const textBlock = SharedHelpers::FindInVisualTree(contentElement, [](const winrt::FrameworkElement& part)
+            {
+                auto const candidate = part.try_as<winrt::TextBlock>();
+                return candidate && !candidate.Text().empty() &&
+                    winrt::AutomationProperties::GetAccessibilityView(candidate) != winrt::AccessibilityView::Raw;
+            }).try_as<winrt::TextBlock>();
+        auto text = textBlock ? textBlock.Text() : winrt::AutomationProperties::GetName(contentElement);
+        if (text.empty())
+        {
+            if (auto const peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(item))
+            {
+                text = peer.GetName();
+            }
+        }
+        standIn.Content(box_value(text));
+    }
+    else
+    {
+        standIn.Content(content);
+        standIn.ContentTemplate(item.ContentTemplate());
+        standIn.ContentTemplateSelector(item.ContentTemplateSelector());
+    }
+
+    standIn.IsEnabled(item.IsEnabled());
+    standIn.Visibility(item.Visibility());
+    winrt::AutomationProperties::SetName(standIn, winrt::AutomationProperties::GetName(item));
+
+    return standIn;
+}
+
 winrt::UIElement BreadcrumbElementFactory::GetElementCore(const winrt::ElementFactoryGetArgs& args)
 {
-    auto const newContent = [itemTemplateWrapper = m_itemTemplateWrapper, args]()
+    if (auto const element = args.Data().try_as<winrt::FrameworkElement>())
     {
-        if (args.Data().try_as<winrt::BreadcrumbBarItem>())
+        // The item that has the element: the element itself, or an item that shows it as its content.
+        auto const ownItem = element.try_as<winrt::BreadcrumbBarItem>();
+        auto const item = ownItem ? ownItem : element.Parent().try_as<winrt::BreadcrumbBarItem>();
+        if (item && winrt::VisualTreeHelper::GetParent(item))
         {
-            return args.Data();
+            // An element can only be in one place, and the bar keeps the items that the ellipsis drop-down lists.
+            return CreateStandIn(element, item);
         }
 
+        if (ownItem)
+        {
+            return ownItem;
+        }
+    }
+
+    auto const newContent = [itemTemplateWrapper = m_itemTemplateWrapper, args]()
+    {
         if (itemTemplateWrapper)
         {
             return itemTemplateWrapper.GetElement(args).as<winrt::IInspectable>();
@@ -57,6 +110,7 @@ winrt::UIElement BreadcrumbElementFactory::GetElementCore(const winrt::ElementFa
         // When the list has not changed the returned item is still a BreadcrumbBarItem but the
         // item is not reset, so we set the content here
         breadcrumbItem.Content(args.Data());
+        winrt::get_self<BreadcrumbBarItem>(breadcrumbItem)->m_isContentSetByFactory = true;
         return breadcrumbItem;
     }
 
@@ -101,6 +155,12 @@ void BreadcrumbElementFactory::RecycleElementCore(const winrt::ElementFactoryRec
         if (auto breadcrumbItem = element.try_as<winrt::BreadcrumbBarItem>())
         {
             auto breadcrumbItemImpl = winrt::get_self<BreadcrumbBarItem>(breadcrumbItem);
+            if (breadcrumbItemImpl->m_representedElement)
+            {
+                // A stand-in is used only once. The pool of the item template must not get it.
+                return;
+            }
+
             isEllipsisDropDownItem = breadcrumbItemImpl->IsEllipsisDropDownItem();
             const bool canRecycle = m_recycleItems && breadcrumbItemImpl->m_isFactoryCreated &&
                 !breadcrumbItemImpl->m_isEllipsisItem && !isEllipsisDropDownItem;
@@ -128,6 +188,17 @@ void BreadcrumbElementFactory::RecycleElementCore(const winrt::ElementFactoryRec
                     }
                     recyclePool.PutElement(breadcrumbItem, L"" /* key */);
                     ++m_recyclePoolSize;
+                }
+            }
+            else if (auto const contentElement = breadcrumbItem.Content().try_as<winrt::FrameworkElement>())
+            {
+                // Take the element out, so that it's free for the next item that gets it.
+                breadcrumbItem.Content(nullptr);
+                if (!breadcrumbItemImpl->m_isContentSetByFactory)
+                {
+                    // An item of the app keeps its content. It can come back as the last item, which shows its content
+                    // in another part than the others, so the part that had the element must not hold on to it.
+                    breadcrumbItem.Content(contentElement);
                 }
             }
         }
