@@ -4099,12 +4099,20 @@ DXamlCore::GetIsKeyboardPresent()
 {
     INT32 isKeyboardPresent = 0;
 
+    // This only decides whether keyboard accelerator text is shown, so treat a failure as no keyboard.
     if (!m_keyboardCapabilities)
     {
-        IFCFAILFAST(wf::ActivateInstance(wrl_wrappers::HStringReference(RuntimeClass_Windows_Devices_Input_KeyboardCapabilities).Get(), m_keyboardCapabilities.ReleaseAndGetAddressOf()));
+        if (FAILED(wf::ActivateInstance(wrl_wrappers::HStringReference(RuntimeClass_Windows_Devices_Input_KeyboardCapabilities).Get(), m_keyboardCapabilities.ReleaseAndGetAddressOf())))
+        {
+            return false;
+        }
     }
 
-    IFCFAILFAST(m_keyboardCapabilities->get_KeyboardPresent(&isKeyboardPresent));
+    if (FAILED(m_keyboardCapabilities->get_KeyboardPresent(&isKeyboardPresent)))
+    {
+        return false;
+    }
+
     return !!isKeyboardPresent;
 }
 
