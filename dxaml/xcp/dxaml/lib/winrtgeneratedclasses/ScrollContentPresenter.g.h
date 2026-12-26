@@ -16,6 +16,13 @@
 
 #define __ScrollContentPresenter_GUID "0d51bece-96e7-4469-bdfe-6fbe071c3d7c"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ScrollContentPresenter;
@@ -117,12 +124,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ScrollContentPresenterFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenterFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenterStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenterFactory2
     {
         BEGIN_INTERFACE_MAP(ScrollContentPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ScrollContentPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenterFactory)
             INTERFACE_ENTRY(ScrollContentPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenterStatics)
+            INTERFACE_ENTRY(ScrollContentPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenterFactory2)
         END_INTERFACE_MAP(ScrollContentPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

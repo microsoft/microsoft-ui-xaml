@@ -1575,7 +1575,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ScrollContentPresenter
         : Microsoft.UI.Xaml.Controls.ContentPresenter
     {
-        [method_name("CreateInstance")] ScrollContentPresenter();
         Boolean CanVerticallyScroll;
         Boolean CanHorizontallyScroll;
         Double ExtentWidth{ get; };
@@ -1604,6 +1603,12 @@ namespace Microsoft.UI.Xaml.Controls
         Windows.Foundation.Rect MakeVisible(Microsoft.UI.Xaml.UIElement visual, Windows.Foundation.Rect rectangle);
         static Microsoft.UI.Xaml.DependencyProperty CanContentRenderOutsideBoundsProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SizesContentToTemplatedParentProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IScrollContentPresenterFactory2")]
+        {
+            [method_name("CreateInstance")] ScrollContentPresenter();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
