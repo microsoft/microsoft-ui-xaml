@@ -129,6 +129,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& redTextBox = m_redTextBox.get())
     {
         redTextBox.TextChanging({ this, &ColorPicker::OnRgbTextChanging });
+        redTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         redTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         redTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -138,6 +139,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& greenTextBox = m_greenTextBox.get())
     {
         greenTextBox.TextChanging({ this, &ColorPicker::OnRgbTextChanging });
+        greenTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         greenTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         greenTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -147,6 +149,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& blueTextBox = m_blueTextBox.get())
     {
         blueTextBox.TextChanging({ this, &ColorPicker::OnRgbTextChanging });
+        blueTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         blueTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         blueTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -156,6 +159,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& hueTextBox = m_hueTextBox.get())
     {
         hueTextBox.TextChanging({ this, &ColorPicker::OnHueTextChanging });
+        hueTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         hueTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         hueTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -165,6 +169,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& saturationTextBox = m_saturationTextBox.get())
     {
         saturationTextBox.TextChanging({ this, &ColorPicker::OnSaturationTextChanging });
+        saturationTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         saturationTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         saturationTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -174,6 +179,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& valueTextBox = m_valueTextBox.get())
     {
         valueTextBox.TextChanging({ this, &ColorPicker::OnValueTextChanging });
+        valueTextBox.BeforeTextChanging({ this, &ColorPicker::OnNumericTextBoxBeforeTextChanging });
         valueTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         valueTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -183,6 +189,7 @@ void ColorPicker::OnApplyTemplate()
     if (auto&& alphaTextBox = m_alphaTextBox.get())
     {
         alphaTextBox.TextChanging({ this, &ColorPicker::OnAlphaTextChanging });
+        alphaTextBox.BeforeTextChanging({ this, &ColorPicker::OnAlphaTextBoxBeforeTextChanging });
         alphaTextBox.GotFocus({ this, &ColorPicker::OnTextBoxGotFocus });
         alphaTextBox.LostFocus({ this, &ColorPicker::OnTextBoxLostFocus });
 
@@ -817,6 +824,91 @@ void ColorPicker::OnTextBoxLostFocus(winrt::IInspectable const& sender, winrt::R
     UpdateColorControls(ColorUpdateReason::ColorPropertyChanged);
 }
 
+namespace
+{
+    // True if TryParseInt accepts the text, or if it's the beginning of such text: empty, white space or a lone sign.
+    // TryParseInt decides which digits count, so this also takes full-width or Arabic-Indic digits, for example.
+    // If allowTrailingPercent is true, the text may also end in a single '%'.
+    bool IsWholeNumberOrPrefix(std::wstring_view text, bool allowTrailingPercent)
+    {
+        if (allowTrailingPercent && !text.empty() && text.back() == L'%')
+        {
+            text.remove_suffix(1);
+        }
+
+        auto it = std::find_if_not(text.begin(), text.end(), [](wchar_t ch) { return iswspace(ch) != 0; });
+        if (it != text.end() && (*it == L'+' || *it == L'-'))
+        {
+            ++it;
+        }
+
+        // TryParseInt needs null-terminated text, so give it a copy.
+        return it == text.end() || TryParseInt(std::wstring{ text }).has_value();
+    }
+
+    // True if newText is currentText with one run of characters removed and nothing added.
+    bool IsDeletion(std::wstring_view currentText, std::wstring_view newText)
+    {
+        if (newText.size() >= currentText.size())
+        {
+            return false;
+        }
+
+        // Whatever follows the common beginning has to be the end of the current text.
+        const auto afterCommonStart = std::mismatch(newText.begin(), newText.end(), currentText.begin()).first;
+        return std::equal(afterCommonStart, newText.end(), currentText.end() - (newText.end() - afterCommonStart));
+    }
+
+    void RejectInvalidNumber(winrt::TextBox const& textBox, winrt::TextBoxBeforeTextChangingEventArgs const& args, bool allowTrailingPercent)
+    {
+        const auto newText = args.NewText();
+        if (IsWholeNumberOrPrefix(newText, allowTrailingPercent))
+        {
+            return;
+        }
+
+        // An IME composition can leave invalid text behind, because it isn't validated while it's in progress.
+        // Let the user delete that text one character at a time, but not replace it with other invalid text.
+        const auto currentText = textBox.Text();
+        if (!IsWholeNumberOrPrefix(currentText, allowTrailingPercent) && IsDeletion(currentText, newText))
+        {
+            return;
+        }
+
+        args.Cancel(true);
+
+        // The text doesn't change, so tell screen reader users why.
+        if (const auto peer = winrt::FrameworkElementAutomationPeer::FromElement(textBox))
+        {
+            peer.RaiseNotificationEvent(
+                winrt::AutomationNotificationKind::ActionAborted,
+                winrt::AutomationNotificationProcessing::ImportantMostRecent,
+                ResourceAccessor::GetLocalizedStringResource(SR_ColorPickerInvalidNumberNotification),
+                L"ColorPickerInvalidNumberNotificationActivityId");
+        }
+    }
+}
+
+// The RGB and HSV text boxes only take whole numbers. Reject letters and other characters as they're typed or pasted,
+// instead of accepting them and rolling them back on LostFocus. This way Narrator never announces a value
+// the ColorPicker is going to throw away.
+void ColorPicker::OnNumericTextBoxBeforeTextChanging(winrt::TextBox const& sender, winrt::TextBoxBeforeTextChangingEventArgs const& args)
+{
+    if (!m_updatingControls)
+    {
+        RejectInvalidNumber(sender, args, false /* allowTrailingPercent */);
+    }
+}
+
+// Same as OnNumericTextBoxBeforeTextChanging, but the alpha text box keeps a trailing '%'.
+void ColorPicker::OnAlphaTextBoxBeforeTextChanging(winrt::TextBox const& sender, winrt::TextBoxBeforeTextChangingEventArgs const& args)
+{
+    if (!m_updatingControls)
+    {
+        RejectInvalidNumber(sender, args, true /* allowTrailingPercent */);
+    }
+}
+
 void ColorPicker::OnRgbTextChanging(winrt::TextBox const& sender, winrt::TextBoxTextChangingEventArgs const& /*args*/)
 {
     // If we're in the process of updating controls in response to a color change,
@@ -940,7 +1032,11 @@ void ColorPicker::OnAlphaTextChanging(winrt::TextBox const& /*sender*/, winrt::T
         const auto text = alphaTextBox.Text();
         if (text.empty() || text.begin()[text.size() - 1] != '%')
         {
+            // This isn't user input, so don't validate it. A TextBox doesn't raise BeforeTextChanging for text that is set
+            // during TextChanging, but this way the ColorPicker doesn't depend on that.
+            m_updatingControls = true;
             alphaTextBox.Text(static_cast<wstring>(text) + wstring(L"%"));
+            m_updatingControls = false;
             alphaTextBox.SelectionStart(cursorPosition);
         }
 

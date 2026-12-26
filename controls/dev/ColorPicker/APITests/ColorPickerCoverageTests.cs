@@ -33,6 +33,169 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private const int AsyncTimeoutMs = 30000;
         private const int CheckerSize = 4;
 
+        // Scenario: replace the whole text of the Red and Alpha text boxes in one step, as a paste does, with numbers in every
+        //     format the ColorPicker parses (leading space, sign, non-ASCII digits) and with text that contains letters.
+        // Expected: the numbers are kept and change the colour; text with letters is rejected and changes nothing.
+        // Failure means: ColorPicker's BeforeTextChanging filter rejects input that TryParseInt accepts, or lets letters in.
+        [TestMethod]
+        public void VerifyNumericTextBoxesAcceptParseableTextAndRejectLetters()
+        {
+            ColorPicker picker = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                picker = new ColorPicker() { IsAlphaEnabled = true, Color = Color.FromArgb(255, 10, 20, 30) };
+                Content = picker;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            VerifyTextBoxInput(picker, "RedTextBox", "+128", "+128", () => picker.Color.R, 128);
+            VerifyTextBoxInput(picker, "RedTextBox", " 64", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "RedTextBox", "12a", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "RedTextBox", "\uFF19\uFF16", "\uFF19\uFF16", () => picker.Color.R, 96); // Full-width 96
+            VerifyTextBoxInput(picker, "RedTextBox", "\u0663\u0662", "\u0663\u0662", () => picker.Color.R, 32); // Arabic-Indic 32
+            VerifyTextBoxInput(picker, "RedTextBox", "-", "-", () => picker.Color.R, 32); // The beginning of a number
+            VerifyTextBoxInput(picker, "RedTextBox", " 64", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "RedTextBox", "foo", " 64", () => picker.Color.R, 64);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "+100%", "+100%", () => picker.Color.A, 255);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0%", "0%", () => picker.Color.A, 0);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "foo%", "0%", () => picker.Color.A, 0);
+        }
+
+        // Scenario: invalid text is already in the Red text box, as an IME composition can leave it there. The test gets it in
+        //     by overruling the filter once. Then the text is changed to other text that isn't a number.
+        // Expected: removing characters works, wherever they are. Shorter text that adds other characters is rejected.
+        // Failure means: the user can't clear invalid text one character at a time, or can paste new invalid text over it.
+        [TestMethod]
+        public void VerifyInvalidTextCanOnlyBeDeleted()
+        {
+            ColorPicker picker = null;
+            bool overruleFilter = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                picker = new ColorPicker() { Color = Color.FromArgb(255, 10, 20, 30) };
+                Content = picker;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, "RedTextBox") as TextBox;
+                Verify.IsNotNull(textBox, "RedTextBox");
+                if (textBox != null)
+                {
+                    // This handler runs after the one of the ColorPicker.
+                    textBox.BeforeTextChanging += (sender, args) =>
+                    {
+                        if (overruleFilter)
+                        {
+                            args.Cancel = false;
+                        }
+                    };
+                }
+
+                overruleFilter = true;
+            });
+            VerifyTextBoxInput(picker, "RedTextBox", "1abc2", "1abc2", () => picker.Color.R, 10);
+            RunOnUIThread.Execute(() => overruleFilter = false);
+
+            VerifyTextBoxInput(picker, "RedTextBox", "xy", "1abc2", () => picker.Color.R, 10); // Shorter, but new text
+            VerifyTextBoxInput(picker, "RedTextBox", "1ax2", "1abc2", () => picker.Color.R, 10); // Shorter, but adds an x
+            VerifyTextBoxInput(picker, "RedTextBox", "1abcd", "1abc2", () => picker.Color.R, 10); // Same length
+            VerifyTextBoxInput(picker, "RedTextBox", "1ac2", "1ac2", () => picker.Color.R, 10); // Removed from the middle
+            VerifyTextBoxInput(picker, "RedTextBox", "1ac", "1ac", () => picker.Color.R, 10); // Removed from the end
+            VerifyTextBoxInput(picker, "RedTextBox", "ac", "ac", () => picker.Color.R, 10); // Removed from the start
+            VerifyTextBoxInput(picker, "RedTextBox", "a", "a", () => picker.Color.R, 10);
+            VerifyTextBoxInput(picker, "RedTextBox", "", "", () => picker.Color.R, 10);
+            VerifyTextBoxInput(picker, "RedTextBox", "b", "", () => picker.Color.R, 10);
+            VerifyTextBoxInput(picker, "RedTextBox", "64", "64", () => picker.Color.R, 64);
+        }
+
+        // Scenario: invalid text is already in the Alpha text box, as an IME composition can leave it there. Then characters are
+        //     removed from the end, including the '%', until a number is left.
+        // Expected: the ColorPicker adds the '%' again each time, no change is rejected, and alpha only changes once the
+        //     text is a number.
+        // Failure means: the '%' that the ColorPicker adds is validated as if the user had typed it. It would then be rejected
+        //     and announced as an error on every deletion.
+        [TestMethod]
+        public void VerifyInvalidAlphaTextKeepsPercentSignWhileDeleting()
+        {
+            ColorPicker picker = null;
+            bool overruleFilter = true;
+            int rejectedCount = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                picker = new ColorPicker() { IsAlphaEnabled = true, Color = Color.FromArgb(255, 10, 20, 30) };
+                Content = picker;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, "AlphaTextBox") as TextBox;
+                Verify.IsNotNull(textBox, "AlphaTextBox");
+                if (textBox != null)
+                {
+                    // This handler runs after the one of the ColorPicker.
+                    textBox.BeforeTextChanging += (sender, args) =>
+                    {
+                        if (overruleFilter)
+                        {
+                            args.Cancel = false;
+                        }
+                        else if (args.Cancel)
+                        {
+                            rejectedCount++;
+                        }
+                    };
+                }
+            });
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0abc%", "0abc%", () => picker.Color.A, 255);
+            RunOnUIThread.Execute(() => overruleFilter = false);
+
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0abc", "0abc%", () => picker.Color.A, 255); // Removed the '%'
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0ab", "0ab%", () => picker.Color.A, 255); // Removed 'c%'
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0a", "0a%", () => picker.Color.A, 255);
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0", "0%", () => picker.Color.A, 0);
+            RunOnUIThread.Execute(() => Verify.AreEqual(0, rejectedCount, "Rejected changes"));
+
+            VerifyTextBoxInput(picker, "AlphaTextBox", "0a", "0%", () => picker.Color.A, 0);
+            RunOnUIThread.Execute(() => Verify.AreEqual(1, rejectedCount, "New invalid text is still rejected"));
+        }
+
+        private static void VerifyTextBoxInput(ColorPicker picker, string textBoxName, string input, string expectedText, Func<byte> getChannel, byte expectedChannel)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, textBoxName) as TextBox;
+                Verify.IsNotNull(textBox, textBoxName);
+                if (textBox == null)
+                {
+                    return;
+                }
+
+                textBox.Text = input;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var textBox = VisualTreeUtils.FindVisualChildByName(picker, textBoxName) as TextBox;
+                if (textBox == null)
+                {
+                    return;
+                }
+
+                Verify.AreEqual(expectedText, textBox.Text, $"Text of {textBoxName} after '{input}'");
+                Verify.AreEqual(expectedChannel, getChannel(), $"Colour channel after '{input}'");
+            });
+        }
+
         // Scenario: a ColorPicker whose template has an AlphaSlider but no AlphaSliderGradientBrush part, next to the same
         //     template with the gradient part. The colour changes from half-transparent red to opaque blue.
         // Expected: without the gradient part the alpha slider is left exactly as the template configured it (range
