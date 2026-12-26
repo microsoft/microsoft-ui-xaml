@@ -8173,6 +8173,11 @@ Entry c_typeEntries[] =
                         xamlType.AddDPMember(L"TintLuminosityOpacity", L"Windows.Foundation.IReference`1<Double>", statics2.TintLuminosityOpacityProperty(), false /* isContent */);
                     }
 
+                    winrt::IAcrylicBrushStatics3 statics3 = GetFactory<winrt::IAcrylicBrushStatics3>(L"Microsoft.UI.Xaml.Media.AcrylicBrush");
+                    {
+                        xamlType.AddDPMember(L"IsNoiseEnabled", L"Boolean", statics3.IsNoiseEnabledProperty(), false /* isContent */);
+                    }
+
                 });
 
             return static_cast<winrt::IXamlType>(*xamlType);

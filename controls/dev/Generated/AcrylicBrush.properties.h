@@ -12,6 +12,9 @@ public:
     void AlwaysUseFallback(bool value);
     bool AlwaysUseFallback();
 
+    void IsNoiseEnabled(bool value);
+    bool IsNoiseEnabled();
+
     void TintColor(winrt::Color const& value);
     winrt::Color TintColor();
 
@@ -25,12 +28,14 @@ public:
     winrt::TimeSpan TintTransitionDuration();
 
     static winrt::DependencyProperty AlwaysUseFallbackProperty() { return s_AlwaysUseFallbackProperty; }
+    static winrt::DependencyProperty IsNoiseEnabledProperty() { return s_IsNoiseEnabledProperty; }
     static winrt::DependencyProperty TintColorProperty() { return s_TintColorProperty; }
     static winrt::DependencyProperty TintLuminosityOpacityProperty() { return s_TintLuminosityOpacityProperty; }
     static winrt::DependencyProperty TintOpacityProperty() { return s_TintOpacityProperty; }
     static winrt::DependencyProperty TintTransitionDurationProperty() { return s_TintTransitionDurationProperty; }
 
     static GlobalDependencyProperty s_AlwaysUseFallbackProperty;
+    static GlobalDependencyProperty s_IsNoiseEnabledProperty;
     static GlobalDependencyProperty s_TintColorProperty;
     static GlobalDependencyProperty s_TintLuminosityOpacityProperty;
     static GlobalDependencyProperty s_TintOpacityProperty;
@@ -40,6 +45,10 @@ public:
     static void ClearProperties();
 
     static void OnAlwaysUseFallbackPropertyChanged(
+        winrt::DependencyObject const& sender,
+        winrt::DependencyPropertyChangedEventArgs const& args);
+
+    static void OnIsNoiseEnabledPropertyChanged(
         winrt::DependencyObject const& sender,
         winrt::DependencyPropertyChangedEventArgs const& args);
 
