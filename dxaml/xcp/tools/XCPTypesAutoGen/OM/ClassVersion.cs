@@ -160,6 +160,10 @@ namespace OM
         {
             int version = 0;
             bool currentVersionHasMembers = func(currentProjection);
+            if (isFactory && currentVersionHasMembers && currentProjection.IdlClassInfo.ConstructorOnlyVersion == Version)
+            {
+                return true;
+            }
             if (!int.TryParse(_postfix, out version))
             {
                 // If someone wants to postfix this with a non-integer variable, then let them, they shouldn't have to fight code-gen. This will mean

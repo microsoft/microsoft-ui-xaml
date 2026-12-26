@@ -35,6 +35,8 @@ namespace XamlOM
             set;
         }
 
+        public bool ConstructorOnly { get; set; }
+
         public Type ContractType
         {
             get { return _contract; }
@@ -90,6 +92,15 @@ namespace XamlOM
 
         public void BuildNewClass(ClassDefinition definition, Type source)
         {
+            if (ConstructorOnly)
+            {
+                if (Version <= 1 || definition.IdlClassInfo.ConstructorOnlyVersion != 0)
+                {
+                    throw new InvalidOperationException("ConstructorOnly must identify one new version.");
+                }
+                definition.IdlClassInfo.ConstructorOnlyVersion = Version;
+            }
+
             // Create version objects that will hold projection information for just this specific version.
             ClassVersion version = definition.Versions.SingleOrDefault(v => v.Version == Version);
             if (version == null)
