@@ -21,6 +21,7 @@ internal static class GpuViewTests
 
     internal static void Run()
     {
+        MemoryTimeline();
         SharedTexture();
         PeerAndCompNode();
         LatestPeerAndCompNode();
@@ -44,6 +45,77 @@ internal static class GpuViewTests
         Cancellation();
         Cli();
         Console.WriteLine("Passed: GPU views link elements to surfaces, shared textures and allocations, on new and older files.");
+    }
+
+    private static void MemoryTimeline()
+    {
+        ProfilerEvent Memory(int id, ulong adapter, ushort physical, byte segment, object value, long qpc = 0) =>
+            new(qpc, 0, 1, 7, XamlProvider.DxgKrnl, false, "Memory", 0,
+                [new("pDxgAdapter", adapter), new("PhysicalAdapterIndex", physical), new("MemorySegmentGroup", segment),
+                    new(id == 366 ? "NewBudget" : "NewUsage", value)], EventId: id);
+        WithRecording(
+        [
+            Memory(367, ulong.MaxValue, 0, 0, 100UL, 4000),
+            Memory(366, ulong.MaxValue, 0, 0, ulong.MaxValue, 2000),
+            Memory(367, ulong.MaxValue, 0, 0, 0UL, 5000),
+            Memory(367, ulong.MaxValue, 0, 0, 50UL, 5000),
+            Memory(367, ulong.MaxValue, 0, 1, 200UL),
+            Memory(366, ulong.MaxValue, 1, 0, 300UL),
+            Memory(367, 0x3500, 0, 0, 400UL),
+            Memory(367, 0x3500, 0, 0, -1L),
+            Memory(367, 0, 0, 0, 500UL),
+            Memory(367, 0x3500, 0, 0, 600UL) with { Provider = XamlProvider.Xaml },
+            Memory(367, 0x3500, 0, 0, 650UL) with { ProcessId = 2 },
+            Memory(33, 0x3500, 0, 0, 700UL)
+        ], path =>
+        {
+            var report = SessionFile.ReadGpuMemory(path);
+            Equal(4, report.Series.Count, "GPU memory adapter/physical/segment isolation");
+            Equal(2L, report.InvalidEvents, "Malformed memory samples are counted, not zero-filled");
+            var local = report.Series.Single(series => series.Adapter == MaxHandle &&
+                series.PhysicalAdapterIndex == 0 && series.MemorySegmentGroup == 0);
+            Expect(local.Usage.Select(point => point.Bytes).SequenceEqual([100UL, 0UL, 50UL]),
+                "Memory usage preserves zero and sorts by timestamp then sequence.");
+            Equal(ulong.MaxValue, local.Budget.Single().Bytes, "Unsigned memory bytes retain their full range");
+            Expect(local.Budget[0].Milliseconds < local.Usage[0].Milliseconds,
+                "A budget observed earlier does not synthesize an earlier usage value.");
+            var budgetOnly = report.Series.Single(series => series.PhysicalAdapterIndex == 1);
+            Equal(0, budgetOnly.Usage.Count, "An adapter with only budget has no fabricated usage");
+            Expect(!report.Limited, "A complete small memory history isn't marked limited.");
+            var latest = SessionFile.ReadGpuMemory(path, maxEvents: 2);
+            Expect(latest.Limited && latest.InvalidEvents == 2 && latest.Series.Count == 0,
+                "The memory display limit counts invalid events too, without pulling older valid values forward.");
+            var recent = SessionFile.ReadGpuMemory(path, maxEvents: 4);
+            Expect(recent.Limited && recent.InvalidEvents == 2 &&
+                recent.Series.Single(series => series.Adapter == "0x0000000000003500").Usage.Single().Bytes == 400UL,
+                "Limited memory reads keep the newest events and discard the look-ahead event.");
+            ExpectThrows<OperationCanceledException>(() => SessionFile.ReadGpuMemory(path,
+                cancellationToken: new CancellationToken(canceled: true)), "Cancelled GPU memory read");
+            ExpectThrows<ArgumentOutOfRangeException>(() => SessionFile.ReadGpuMemory(path, maxEvents: 0),
+                "Zero GPU memory event limit");
+        });
+        WithRecording(
+        [
+            Memory(367, 0x3500, 0, 0, 100UL) with { EventId = null, Name = "VidMmProcessUsageChange" },
+            Memory(366, 0x3500, 0, 0, 200UL) with { EventId = null, Name = "VidMmProcessBudgetChange" }
+        ], path =>
+        {
+            var report = SessionFile.ReadGpuMemory(path);
+            Equal(100UL, report.Series.Single().Usage.Single().Bytes, "Legacy event-name memory usage");
+            Equal(200UL, report.Series.Single().Budget.Single().Bytes, "Legacy event-name memory budget");
+        });
+        WithRecording([], path => Equal(0, SessionFile.ReadGpuMemory(path).Series.Count, "No GPU memory events"));
+        WithRecording(
+        [
+            Memory(367, 0x3500, 0, 0, 100UL) with { Fields = [] },
+            Memory(367, 0x3500, 0, 0, 100UL) with
+                { Fields = [new("pDxgAdapter", 0x3500UL), new("NewUsage", 100UL)] }
+        ], path =>
+        {
+            var report = SessionFile.ReadGpuMemory(path);
+            Equal(2L, report.InvalidEvents, "Missing memory payload fields are counted");
+            Equal(0, report.Series.Count, "Missing identities are not assigned a default memory segment");
+        });
     }
 
     // One texture with an adapter and a device allocation (Seq 1-3), shown through surfaces 0x5000 (Seq 4-5) and 0x5010
