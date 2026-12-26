@@ -492,6 +492,249 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    // Catches a check of LineHeight or MaxLines that takes the value of a key frame for a number before it is converted.
+    void RichTextBlockCoverageIntegrationTests::VerifyVisualStateKeyFramesSetLineHeightAndMaxLines()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::UserControl^ root = nullptr;
+        xaml_controls::TextBlock^ textBlock = nullptr;
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        xaml_controls::RichTextBlockOverflow^ overflow = nullptr;
+        RunOnUIThread([&]()
+        {
+            root = safe_cast<xaml_controls::UserControl^>(xaml_markup::XamlReader::Load(
+                L"<UserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel Width='300' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"    <VisualStateManager.VisualStateGroups>"
+                L"      <VisualStateGroup x:Name='widths'>"
+                L"        <VisualState x:Name='wide'/>"
+                L"        <VisualState x:Name='narrow'>"
+                L"          <Storyboard>"
+                L"            <ObjectAnimationUsingKeyFrames Storyboard.TargetName='textBlock' Storyboard.TargetProperty='LineHeight'>"
+                L"              <DiscreteObjectKeyFrame KeyTime='0' Value='40'/>"
+                L"            </ObjectAnimationUsingKeyFrames>"
+                L"            <ObjectAnimationUsingKeyFrames Storyboard.TargetName='textBlock' Storyboard.TargetProperty='MaxLines'>"
+                L"              <DiscreteObjectKeyFrame KeyTime='0' Value='2'/>"
+                L"            </ObjectAnimationUsingKeyFrames>"
+                L"            <ObjectAnimationUsingKeyFrames Storyboard.TargetName='richTextBlock' Storyboard.TargetProperty='LineHeight'>"
+                L"              <DiscreteObjectKeyFrame KeyTime='0' Value='40'/>"
+                L"            </ObjectAnimationUsingKeyFrames>"
+                L"            <ObjectAnimationUsingKeyFrames Storyboard.TargetName='richTextBlock' Storyboard.TargetProperty='MaxLines'>"
+                L"              <DiscreteObjectKeyFrame KeyTime='0' Value='2'/>"
+                L"            </ObjectAnimationUsingKeyFrames>"
+                L"            <ObjectAnimationUsingKeyFrames Storyboard.TargetName='overflow' Storyboard.TargetProperty='MaxLines'>"
+                L"              <DiscreteObjectKeyFrame KeyTime='0' Value='1'/>"
+                L"            </ObjectAnimationUsingKeyFrames>"
+                L"          </Storyboard>"
+                L"        </VisualState>"
+                L"      </VisualStateGroup>"
+                L"    </VisualStateManager.VisualStateGroups>"
+                L"    <TextBlock x:Name='textBlock' FontSize='14' LineStackingStrategy='BlockLineHeight'>One<LineBreak/>Two<LineBreak/>Three<LineBreak/>Four</TextBlock>"
+                L"    <RichTextBlock x:Name='richTextBlock' FontSize='14' LineStackingStrategy='BlockLineHeight'>"
+                L"      <Paragraph>One</Paragraph><Paragraph>Two</Paragraph><Paragraph>Three</Paragraph><Paragraph>Four</Paragraph>"
+                L"    </RichTextBlock>"
+                L"    <RichTextBlockOverflow x:Name='overflow'/>"
+                L"  </StackPanel>"
+                L"</UserControl>"));
+            textBlock = safe_cast<xaml_controls::TextBlock^>(root->FindName(L"textBlock"));
+            richTextBlock = safe_cast<xaml_controls::RichTextBlock^>(root->FindName(L"richTextBlock"));
+            overflow = safe_cast<xaml_controls::RichTextBlockOverflow^>(root->FindName(L"overflow"));
+            richTextBlock->OverflowContentTarget = overflow;
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        float textBlockHeight = 0;
+        float richTextBlockHeight = 0;
+        RunOnUIThread([&]()
+        {
+            textBlockHeight = textBlock->DesiredSize.Height;
+            richTextBlockHeight = richTextBlock->DesiredSize.Height;
+            VERIFY_IS_TRUE(xaml::VisualStateManager::GoToState(root, L"narrow", false));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The key frames limit the texts to two lines of 40 px, and the overflow to one.");
+            VERIFY_ARE_EQUAL(40.0, textBlock->LineHeight);
+            VERIFY_ARE_EQUAL(2, textBlock->MaxLines);
+            VerifyAreClose(80, textBlock->DesiredSize.Height, L"Height of the TextBlock");
+            VERIFY_ARE_EQUAL(40.0, richTextBlock->LineHeight);
+            VERIFY_ARE_EQUAL(2, richTextBlock->MaxLines);
+            VerifyAreClose(80, richTextBlock->DesiredSize.Height, L"Height of the RichTextBlock");
+            VERIFY_ARE_EQUAL(1, overflow->MaxLines);
+            VerifyAreClose(40, overflow->DesiredSize.Height, L"Height of the RichTextBlockOverflow");
+            VERIFY_IS_TRUE(xaml::VisualStateManager::GoToState(root, L"wide", false));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"When the state ends, the texts have no limit again.");
+            VERIFY_ARE_EQUAL(0.0, textBlock->LineHeight);
+            VERIFY_ARE_EQUAL(0, textBlock->MaxLines);
+            VerifyAreClose(textBlockHeight, textBlock->DesiredSize.Height, L"Height of the TextBlock");
+            VERIFY_ARE_EQUAL(0.0, richTextBlock->LineHeight);
+            VERIFY_ARE_EQUAL(0, richTextBlock->MaxLines);
+            VerifyAreClose(richTextBlockHeight, richTextBlock->DesiredSize.Height, L"Height of the RichTextBlock");
+            VERIFY_ARE_EQUAL(0, overflow->MaxLines);
+            root = nullptr;
+            textBlock = nullptr;
+            richTextBlock = nullptr;
+            overflow = nullptr;
+        });
+    }
+
+    // Catches key frames of LineHeight or MaxLines that end the app, or that set a wrong value without an error. Width is
+    // the reference for the error, because it was always checked after the conversion.
+    void RichTextBlockCoverageIntegrationTests::VerifyLineHeightAndMaxLinesKeyFramesAreValidated()
+    {
+        TestCleanupWrapper cleanup;
+
+        struct Target
+        {
+            const wchar_t* name;
+            const wchar_t* propertyName;
+            xaml::FrameworkElement^ element;
+            xaml::DependencyProperty^ dependencyProperty;
+            Platform::Object^ otherNumber;
+        };
+        std::vector<Target> targets;
+        RunOnUIThread([&]()
+        {
+            auto textBlock = ref new xaml_controls::TextBlock();
+            textBlock->Text = L"Text";
+            textBlock->LineHeight = 3;
+            textBlock->MaxLines = 3;
+            auto richTextBlock = CreateRichTextBlock(300, 14);
+            AppendParagraph(richTextBlock, L"Text");
+            richTextBlock->LineHeight = 3;
+            richTextBlock->MaxLines = 3;
+            auto overflow = ref new xaml_controls::RichTextBlockOverflow();
+            overflow->MaxLines = 3;
+
+            targets.push_back({ L"TextBlock", L"LineHeight", textBlock, xaml_controls::TextBlock::LineHeightProperty, ref new Platform::Box<int>(5) });
+            targets.push_back({ L"TextBlock", L"MaxLines", textBlock, xaml_controls::TextBlock::MaxLinesProperty, ref new Platform::Box<double>(5) });
+            targets.push_back({ L"RichTextBlock", L"LineHeight", richTextBlock, xaml_controls::RichTextBlock::LineHeightProperty, ref new Platform::Box<int>(5) });
+            targets.push_back({ L"RichTextBlock", L"MaxLines", richTextBlock, xaml_controls::RichTextBlock::MaxLinesProperty, ref new Platform::Box<double>(5) });
+            targets.push_back({ L"RichTextBlockOverflow", L"MaxLines", overflow, xaml_controls::RichTextBlockOverflow::MaxLinesProperty, ref new Platform::Box<double>(5) });
+
+            auto panel = CreateTopLeftPanel();
+            panel->Children->Append(textBlock);
+            panel->Children->Append(richTextBlock);
+            panel->Children->Append(overflow);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto readValue = [](const Target& target)
+        {
+            auto value = safe_cast<wf::IPropertyValue^>(target.element->GetValue(target.dependencyProperty));
+            return value->Type == wf::PropertyType::Int32 ? static_cast<double>(value->GetInt32()) : value->GetDouble();
+        };
+
+        // Applies a key frame at once, as a visual state does, and reads the property while the storyboard holds the value.
+        // The storyboard is stopped before the next frame, which would raise the error again.
+        auto animate = [&](const Target& target, Platform::String^ propertyName, Platform::Object^ value, double* animatedValue)
+        {
+            auto keyFrame = ref new xaml_animation::DiscreteObjectKeyFrame();
+            keyFrame->KeyTime = xaml_animation::KeyTimeHelper::FromTimeSpan(wf::TimeSpan{ 0 });
+            keyFrame->Value = value;
+            auto animation = ref new xaml_animation::ObjectAnimationUsingKeyFrames();
+            animation->KeyFrames->Append(keyFrame);
+            xaml_animation::Storyboard::SetTarget(animation, target.element);
+            xaml_animation::Storyboard::SetTargetProperty(animation, propertyName);
+            auto storyboard = ref new xaml_animation::Storyboard();
+            storyboard->Children->Append(animation);
+            storyboard->Begin();
+            HRESULT hr = S_OK;
+            try
+            {
+                storyboard->SeekAlignedToLastTick(wf::TimeSpan{ 0 });
+            }
+            catch (Platform::Exception^ e)
+            {
+                hr = e->HResult;
+            }
+            *animatedValue = readValue(target);
+            storyboard->Stop();
+            return hr;
+        };
+
+        {
+            DisableErrorReportingScopeGuard disableErrors;
+            RunOnUIThread([&]()
+            {
+                for (const Target& target : targets)
+                {
+                    double animatedValue = 0;
+                    HRESULT hr = animate(target, ref new Platform::String(target.propertyName), target.otherNumber, &animatedValue);
+                    LOG_OUTPUT(L"%s.%s from a number of another type: 0x%08X, value %f", target.name, target.propertyName, static_cast<unsigned int>(hr), animatedValue);
+                    VERIFY_ARE_EQUAL(S_OK, hr);
+                    VERIFY_ARE_EQUAL(5.0, animatedValue);
+                    VERIFY_ARE_EQUAL(3.0, readValue(target));
+
+                    for (const wchar_t* text : { L"abc", L"-1" })
+                    {
+                        auto value = ref new Platform::String(text);
+                        const HRESULT widthHr = animate(target, L"Width", value, &animatedValue);
+                        hr = animate(target, ref new Platform::String(target.propertyName), value, &animatedValue);
+                        LOG_OUTPUT(L"%s.%s from '%s': 0x%08X, Width 0x%08X", target.name, target.propertyName, text, static_cast<unsigned int>(hr), static_cast<unsigned int>(widthHr));
+                        VERIFY_FAILED(widthHr);
+                        VERIFY_ARE_EQUAL(widthHr, hr);
+                        VERIFY_ARE_EQUAL(3.0, animatedValue, L"A value that is refused changes nothing");
+                        VERIFY_ARE_EQUAL(3.0, readValue(target));
+                    }
+
+                    LOG_OUTPUT(L"%s.%s cannot be null.", target.name, target.propertyName);
+                    VERIFY_THROWS_WINRT(target.element->SetValue(target.dependencyProperty, nullptr), Platform::Exception^);
+                    VERIFY_ARE_EQUAL(3.0, readValue(target));
+                }
+            });
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            for (const Target& target : targets)
+            {
+                VERIFY_ARE_EQUAL(3.0, readValue(target));
+            }
+            targets.clear();
+        });
+    }
+
+    // Catches a check of Paragraph.Margin that reads a non-Thickness resource object as a Thickness and ends the app.
+    void RichTextBlockCoverageIntegrationTests::VerifyParagraphMarginAppliesStringResourceAndRejectsBrushThemeResource()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        auto load = [](const std::wstring& resource, const std::wstring& marginMarkup)
+        {
+            const std::wstring markup =
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>" + resource + L"</StackPanel.Resources>"
+                L"  <RichTextBlock><Paragraph x:Name='paragraph' Margin='" + marginMarkup + L"'>Text</Paragraph></RichTextBlock>"
+                L"</StackPanel>";
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+            return safe_cast<xaml_docs::Paragraph^>(root->FindName(L"paragraph"));
+        };
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"A String resource sets the Margin of a Paragraph on all sides. A Brush through ThemeResource fails to load.");
+            auto margin = load(L"<x:String x:Key='space'>12</x:String>", L"{StaticResource space}")->Margin;
+            VERIFY_ARE_EQUAL(12.0, margin.Left);
+            VERIFY_ARE_EQUAL(12.0, margin.Top);
+            VERIFY_ARE_EQUAL(12.0, margin.Right);
+            VERIFY_ARE_EQUAL(12.0, margin.Bottom);
+            VERIFY_THROWS_WINRT(load(L"<SolidColorBrush x:Key='brush' Color='Red'/>", L"{ThemeResource brush}"), Platform::Exception^);
+        });
+    }
+
     void RichTextBlockCoverageIntegrationTests::VerifyParagraphMarginAndTextIndentChangesRemeasure()
     {
         TestCleanupWrapper cleanup;

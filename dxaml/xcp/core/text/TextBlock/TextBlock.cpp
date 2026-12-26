@@ -394,6 +394,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
 
     case KnownPropertyIndex::TextBlock_LineHeight:
         // Validate LineHeight property setting is > 0.
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateFloatValue after its conversion.
         {
             if (args.m_value.GetType() == valueFloat || args.m_value.GetType() == valueDouble)
             {
@@ -402,7 +403,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CDouble* pDouble = nullptr;
                 if (FAILED(DoPointerCast(pDouble, args.m_value)) ||
@@ -415,6 +416,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
         }
 
     case KnownPropertyIndex::TextBlock_MaxLines:
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateSignedValue after its conversion.
         {
             if (args.m_value.GetType() == valueSigned)
             {
@@ -423,7 +425,7 @@ _Check_return_ HRESULT CTextBlock::SetValue(_In_ const SetValueParams& args)
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CInt32* pInt32 = nullptr;
                 if (FAILED(DoPointerCast(pInt32, args.m_value)) ||
