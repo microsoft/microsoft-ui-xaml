@@ -34,5 +34,7 @@ private:
     com_ptr<Expander> GetImpl();
 
     winrt::AutomationPeer GetExpanderToggleButtonPeer();
+
+    bool m_isGettingName{ false };
 };
 
