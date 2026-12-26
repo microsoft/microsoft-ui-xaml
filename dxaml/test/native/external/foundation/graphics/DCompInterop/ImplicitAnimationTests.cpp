@@ -8286,4 +8286,116 @@ void ImplicitAnimationTests::HideAnimationOnDetachedElementKeepsOnlyItsOwnSubtre
     VERIFY_IS_FALSE(animatedKeptVisibleAfterStop);
 }
 
+void ImplicitAnimationTests::ClearedAnimationIsCanceledWhenElementLeavesScene()
+{
+    TestCleanupWrapper cleanup;
+    RuntimeEnabledFeatureScopeGuard<RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations> enableAnimations;
+    auto wh = TestServices::WindowHelper;
+
+    enum class Action { Remove, Collapse, CullAncestor, StartTransition };
+    for (bool show : { true, false })
+    {
+        for (Action action : { Action::Remove, Action::Collapse, Action::CullAncestor, Action::StartTransition })
+        {
+            if (!show && action == Action::Collapse)
+            {
+                // The Hide animation runs because its parent is collapsed already.
+                continue;
+            }
+            LOG_OUTPUT(L"> Clear a running %s animation, then do action %d.", show ? L"Show" : L"Hide", static_cast<int>(action));
+
+            Canvas^ root;
+            StackPanel^ ancestor;
+            Border^ parent;
+            xaml_shapes::Rectangle^ animated;
+            UIElement^ lte;
+            auto setAnimation = [&](ICompositionAnimationBase^ animation)
+            {
+                if (show)
+                {
+                    ElementCompositionPreview::SetImplicitShowAnimation(animated, animation);
+                }
+                else
+                {
+                    ElementCompositionPreview::SetImplicitHideAnimation(animated, animation);
+                }
+            };
+
+            RunOnUIThread([&]()
+            {
+                // Don't call GetElementVisual on this element. That would keep its comp node after the animation is cleared.
+                animated = ref new xaml_shapes::Rectangle();
+                animated->Width = 50;
+                animated->Height = 50;
+                animated->Fill = ref new SolidColorBrush(mu::Colors::Blue);
+                auto animation = CreateOpacityKFA(1000);
+                animation->InsertKeyFrame(1.0f, 0.5f);
+                setAnimation(animation);
+
+                parent = ref new Border();
+                parent->Child = animated;
+                parent->Visibility = show ? Visibility::Collapsed : Visibility::Visible;
+                ancestor = ref new StackPanel();
+                ancestor->Children->Append(parent);
+                root = ref new Canvas();
+                root->Children->Append(ancestor);
+                wh->WindowContent = root;
+            });
+            wh->WaitForIdle();
+
+            RunOnUIThread([&]() { parent->Visibility = show ? Visibility::Visible : Visibility::Collapsed; });
+            wh->WaitForIdle();
+
+            RunOnUIThread([&]() { setAnimation(nullptr); });
+            VERIFY_IS_TRUE(wh->IsTrackingEffectiveVisibility(animated), L"The animation is running, so the clear is postponed");
+
+            RunOnUIThread([&]()
+            {
+                switch (action)
+                {
+                case Action::Remove:
+                    ancestor->Children->RemoveAt(0);
+                    break;
+
+                case Action::Collapse:
+                    parent->Visibility = Visibility::Collapsed;
+                    break;
+
+                case Action::CullAncestor:
+                    ancestor->Opacity = 0;
+                    break;
+
+                case Action::StartTransition:
+                    lte = wh->AddTestLTE(ancestor, root, LTEParentMode::NormalTree, false /* isAbsolutelyPositioned */);
+                    break;
+                }
+            });
+            wh->WaitForIdle();
+            VERIFY_IS_FALSE(wh->IsTrackingEffectiveVisibility(animated), L"The animation was canceled and the clear is applied");
+
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"> Render the element again.");
+                switch (action)
+                {
+                case Action::Remove:
+                    ancestor->Children->Append(parent);
+                    break;
+
+                case Action::CullAncestor:
+                    ancestor->Opacity = 1;
+                    break;
+
+                case Action::StartTransition:
+                    wh->RemoveTestLTE(lte);
+                    lte = nullptr;
+                    break;
+                }
+                parent->Visibility = Visibility::Visible;
+            });
+            wh->WaitForIdle();
+        }
+    }
+}
+
 }}}}}}
