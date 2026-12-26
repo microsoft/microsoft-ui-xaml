@@ -47,6 +47,7 @@ private:
     void UpdateStates();
     void ApplyTemplateSettings();
     void UpdateLottieProgress();
+    void RaiseValuePropertyChangedEvent(double oldValue);
 
     void CoerceMinimum();
     void CoerceMaximum();
@@ -64,4 +65,5 @@ private:
 
     double m_oldValue{ 0 };
     bool m_rangeBasePropertyUpdating{ false };
+    bool m_raisingValueEvent{ false };
 };
