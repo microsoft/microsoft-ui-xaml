@@ -46,6 +46,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"A full-window MediaPlayerPresenter that plays local video from a source that buffers by itself (nonzero BufferTime) keeps the display and system required (flags another process already holds are not observed) while the source holds back a sample (the playback session reports Playing or Buffering, depending on the OS) and after BufferingEnded when playback continues past it; pausing releases it.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(NormalizedSourceRectPreservedBeforeOpenAndResetAfterUniformToFill)
+                TEST_METHOD_PROPERTY(L"Description", L"A MediaPlayerPresenter with Stretch=Uniform preserves a NormalizedSourceRect configured before media opens, still crops and uncrops when toggling UniformToFill, and resets a prior UniformToFill crop when the same MediaPlayer switches to an uncropped source.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(MovingLoadedPlayerBetweenPresentersRestoresOnlyOwnedCrop)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving a loaded MediaPlayer from a UniformToFill presenter to a Uniform presenter restores the old presenter's owned crop to full frame (both on detach-before-attach and attach-before-detach), while preserving a caller-configured NormalizedSourceRect that replaced the presenter's crop.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(UniformToFillSourceChangeCropsPrerollBreakSession)
+                TEST_METHOD_PROPERTY(L"Description", L"When a MediaPlayer attached to a UniformToFill presenter switches to a new Source that starts a preroll MediaBreak requiring the same crop, the presenter revalidates the active playback session and crops the break session; switching to Uniform restores both the break and main sessions.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
         };
 
     } } }

@@ -24,8 +24,7 @@ public:
         m_fRegisteredForUpdate(false),
         m_suspended(false),
         m_hasFirstFrameBasedOnState(false),
-        m_previousDestSize({}),
-        m_previousNormalizedRect({})
+        m_previousDestSize({})
     {
         m_requiresThreadSafeAddRefRelease = true;
 
@@ -45,6 +44,7 @@ public:
 
     ~CMediaPlayerPresenter() override
     {
+        RestoreOwnedNormalizedSourceRects();
         VERIFYHR(RemoveEventRegistrations());
         // Sanity check to make sure we restore power saving when ME is destroyed.
         // (This should normally be handled by transition to Closed state).
@@ -133,6 +133,35 @@ private:
 
     _Check_return_ HRESULT UpdateVideoStream(_In_ const XRECTF_RB &normalizedSourceRect);
 
+    static constexpr wf::Rect c_defaultNormalizedSourceRect = { 0.0f, 0.0f, 1.0f, 1.0f };
+
+    struct AppliedNormalizedRect
+    {
+        ctl::ComPtr<wmp::IMediaPlaybackSession> spSession;
+        wf::Rect requestedRect = c_defaultNormalizedSourceRect;
+        wf::Rect appliedRect = c_defaultNormalizedSourceRect;
+        bool hasAppliedCrop = false;
+        bool needsRevalidation = false;
+    };
+
+    static bool RectsEqual(_In_ const wf::Rect& lhs, _In_ const wf::Rect& rhs)
+    {
+        return lhs.X == rhs.X &&
+            lhs.Y == rhs.Y &&
+            lhs.Width == rhs.Width &&
+            lhs.Height == rhs.Height;
+    }
+
+    bool HasOwnedNormalizedSourceRect() const;
+    AppliedNormalizedRect* FindNormalizedRectEntry(_In_ wmp::IMediaPlaybackSession* pPlaybackSession);
+    AppliedNormalizedRect& GetOrCreateNormalizedRectEntry(_In_ wmp::IMediaPlaybackSession* pPlaybackSession);
+    _Check_return_ HRESULT ApplyNormalizedSourceRect(
+        _In_ wmp::IMediaPlaybackSession* pPlaybackSession,
+        _In_ const wf::Rect& sourceRect);
+    void RestoreOwnedNormalizedSourceRect(_Inout_ AppliedNormalizedRect& entry);
+    void RestoreOwnedNormalizedSourceRects();
+    void MarkAppliedNormalizedRectsForRevalidation();
+
     bool HasFirstFrameBasedOnState();
 
     _Check_return_ HRESULT AddEventRegistrations();
@@ -191,7 +220,8 @@ private:
     XUINT32 m_nNaturalVideoHeight;
     XUINT32 m_nNaturalVideoWidth;
     wf::Size m_previousDestSize;
-    wf::Rect m_previousNormalizedRect;
+    AppliedNormalizedRect m_appliedNormalizedRects[2];
+    ctl::ComPtr<wmp::IMediaPlaybackSession> m_spLastActivePlaybackSession;
 
     //Events
     EventRegistrationToken m_mediaOpenedToken;
