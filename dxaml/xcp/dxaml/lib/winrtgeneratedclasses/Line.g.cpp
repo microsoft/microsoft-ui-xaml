@@ -84,13 +84,13 @@ IFACEMETHODIMP DirectUI::Line::put_Y2(DOUBLE value)
 
 HRESULT DirectUI::LineFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::ILineFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::ILineFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::ILineStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::ILineStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::ILineStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::ILineFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::ILineFactory2*>(this);
     }
     else
     {

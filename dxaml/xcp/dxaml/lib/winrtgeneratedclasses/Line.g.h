@@ -15,6 +15,13 @@
 
 #define __Line_GUID "d0d8a3d1-7559-4055-b841-4dd9684e2438"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Line;
@@ -84,12 +91,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) LineFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Shapes::ILineFactory
         , public ABI::Microsoft::UI::Xaml::Shapes::ILineStatics
+        , public ABI::Microsoft::UI::Xaml::Shapes::ILineFactory2
     {
         BEGIN_INTERFACE_MAP(LineFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(LineFactory, ABI::Microsoft::UI::Xaml::Shapes::ILineFactory)
             INTERFACE_ENTRY(LineFactory, ABI::Microsoft::UI::Xaml::Shapes::ILineStatics)
+            INTERFACE_ENTRY(LineFactory, ABI::Microsoft::UI::Xaml::Shapes::ILineFactory2)
         END_INTERFACE_MAP(LineFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
