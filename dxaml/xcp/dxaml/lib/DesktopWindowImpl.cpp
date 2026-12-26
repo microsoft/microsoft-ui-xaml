@@ -728,6 +728,14 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
         m_placementState = PlacementState::ApplyingInitialPlacement;
         IFC_RETURN(ApplyInitialWindowPlacement());
 
+        // Placement application is complete at this point. Publish its settled
+        // result before ShowWindow and activation callbacks. In particular, this
+        // prevents an ordinary first Activate (including one without a saved
+        // PlacementId) from suppressing visibility transitions raised by those
+        // callbacks.
+        m_bInitialPlacementVisibilityPending = false;
+        IFC_RETURN(UpdateWindowVisibility());
+
         if (m_bIsClosed)
         {
             return S_OK;
