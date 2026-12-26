@@ -132,6 +132,10 @@ private:
 
     bool m_fSortedElementsDirty = false;
 
+    // A directly constructed collection has no visual owner. Distinguish that from an owned
+    // collection temporarily disconnected from its owner during teardown.
+    bool m_hasHadOwner = false;
+
     std::weak_ptr<ICollectionChangeCallback> m_wrChangeCallback;
     std::function<HRESULT(CUIElement*)> m_toolbarAddedCallback;
 };

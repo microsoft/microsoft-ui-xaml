@@ -2946,7 +2946,9 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CUIElementCollection")]
     [Platform(2, typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
     [Guids(ClassGuid = "afdb2a69-86a2-4fac-8be7-2daa120c090d")]
-    public sealed class UIElementCollection
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(3, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class UIElementCollection
      : Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection<UIElement>
     {
         [NativeStorageType(ValueType.valueObject)]
@@ -2958,7 +2960,8 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
-        internal UIElementCollection() { }
+        [Version(3)]
+        public UIElementCollection() { }
 
         [PInvoke]
         [Version(2)]

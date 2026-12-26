@@ -74,6 +74,11 @@ _Check_return_ HRESULT
     IFCPTR_RETURN(pUIElement);
     IFCPTR_RETURN(pContext);
 
+    if (!m_hasHadOwner)
+    {
+        return CDOCollection::OnAddToCollection(pDO);
+    }
+
     // Release our hold on the core; since we are being added into the tree we no longer need to
     // keep our own addref on the core
     pUIElement->ContextRelease();
@@ -148,6 +153,11 @@ CUIElementCollection::OnRemoveFromCollection(
 
     IFCPTR_RETURN(pUIElement);
 
+    if (!m_hasHadOwner)
+    {
+        return CDOCollection::OnRemoveFromCollection(pDO, iPreviousIndex);
+    }
+
     // If we are actively unloading, we do not want to execute the code below, but we will schedule
     // that to happen later.
     if (HasUnloadingStorage() && m_pUnloadingStorage->ContainsKey(pUIElement))
@@ -197,6 +207,14 @@ CUIElementCollection::SetOwner(_In_opt_ CDependencyObject *pOwner, _In_opt_ REND
         RRETURN(E_INVALIDARG);
     }
 
+    // Standalone collections cannot be assigned as a Panel.Children collection; only the
+    // framework creates and attaches owned collections. Do not attach populated standalone
+    // collections without establishing the visual parent relationships of their existing elements.
+    if (pOwner && !m_hasHadOwner && GetCount() != 0)
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
     // Update the parent on the transition root.
     if (m_pLocalTransitionRoot)
     {
@@ -205,6 +223,7 @@ CUIElementCollection::SetOwner(_In_opt_ CDependencyObject *pOwner, _In_opt_ REND
     }
 
     IFC_RETURN(CCollection::SetOwner(pOwner, pfnOwnerDirtyFlag));
+    m_hasHadOwner = m_hasHadOwner || pOwner != nullptr;
 
     return S_OK;
 }
@@ -267,7 +286,7 @@ CUIElementCollection::GetChildrenInRenderOrderInternal(
 
     if (additionalElements.size() > 0)
     {
-        bool isParentPanel = GetOwner()->OfTypeByIndex<KnownTypeIndex::Panel>();
+        bool isParentPanel = GetOwner() && GetOwner()->OfTypeByIndex<KnownTypeIndex::Panel>();
         *puiChildCount = SortChildren(additionalElements, isParentPanel);
         *pppUIElements = m_ppSortedUIElements;
     }
@@ -425,6 +444,12 @@ CUIElementCollection::Append(_In_ CDependencyObject *pObject, _Out_opt_ XUINT32 
     CUIElement* const pOwner = static_cast<CUIElement* const>(GetOwner());
 
     IFCPTR_RETURN(pUIElement);
+    if (!m_hasHadOwner)
+    {
+        // Standalone collections use the normal dependency-object storage, without layout or
+        // visual-tree work that requires a parent element.
+        return CDOCollection::Append(pObject, pnIndex);
+    }
     IFCPTR_RETURN(pOwner);
 
     if (pOwner == pUIElement)
@@ -465,6 +490,15 @@ _Check_return_ HRESULT CUIElementCollection::Insert(_In_ XUINT32 nIndex, _In_ CD
     CUIElement * const pOwner = static_cast<CUIElement * const>(GetOwner());
 
     IFCPTR_RETURN(pUIElement);
+    if (!m_hasHadOwner)
+    {
+        IFC_RETURN(CDOCollection::Insert(nIndex, pObject));
+        if (auto callback = m_wrChangeCallback.lock())
+        {
+            IFC_RETURN(callback->ElementInserted(nIndex));
+        }
+        return S_OK;
+    }
     IFCPTR_RETURN(pOwner);
     if (pOwner == pUIElement)
     {
@@ -510,7 +544,7 @@ _Check_return_ HRESULT CUIElementCollection::Insert(_In_ XUINT32 nIndex, _In_ CD
 _Check_return_ HRESULT
 CUIElementCollection::ValidateItem(_In_ CDependencyObject *pObject)
 {
-    ASSERT(GetOwner() && pObject);
+    ASSERT((GetOwner() || !m_hasHadOwner) && pObject);
     IFC_RETURN(CDOCollection::ValidateItem(pObject));
     return S_OK;
 }
@@ -529,7 +563,10 @@ CUIElementCollection::MoveInternal(_In_ XINT32 nIndex, _In_ XINT32 nPosition)
     CUIElement *pMover = static_cast<CUIElement*>(GetItemWithAddRef(nIndex));
     ASSERT(pMover != NULL && pMover->OfTypeByIndex<KnownTypeIndex::UIElement>());
 
-    IFC(pMover->OnZOrderChanged());
+    if (m_hasHadOwner)
+    {
+        IFC(pMover->OnZOrderChanged());
+    }
 
     IFC(CDOCollection::MoveInternal(nIndex, nPosition));
 
@@ -1201,7 +1238,7 @@ CUIElementCollection::Remove(_In_ XUINT32 nIndex, _In_ CDependencyObject *pObjec
     CUIElement* pRemove = do_pointer_cast<CUIElement>(pObject);
     CUIElement * const pOwner = static_cast<CUIElement * const>(GetOwner());
 
-    if (!pRemove || !UnloadElement(nIndex, pRemove, UC_Null))
+    if (!m_hasHadOwner || !pRemove || !UnloadElement(nIndex, pRemove, UC_Null))
     {
         // let base implementation take care of everything
         pObject = static_cast<CDependencyObject*>(CDOCollection::RemoveAt(nIndex));
@@ -1274,6 +1311,16 @@ CUIElementCollection::RemoveAllElements(_In_ bool bTryUnloadingElements)
     CUIElement* const pOwner = static_cast<CUIElement* const>(GetOwner());
 
     DestroySortedCollection();
+
+    if (!m_hasHadOwner)
+    {
+        IFC_RETURN(CDOCollection::Clear());
+        if (auto callback = m_wrChangeCallback.lock())
+        {
+            IFC_RETURN(callback->CollectionCleared());
+        }
+        return S_OK;
+    }
 
     // do the pre work that is needed
     // shutdown regular elements, and start unloading eligible elements.
