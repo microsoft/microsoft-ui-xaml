@@ -26,6 +26,11 @@ winrt::IInspectable NavigationViewAutomationPeer::GetPatternCore(winrt::PatternI
     return __super::GetPatternCore(patternInterface);
 }
 
+winrt::hstring NavigationViewAutomationPeer::GetClassNameCore()
+{
+    return winrt::hstring_name_of<winrt::NavigationView>();
+}
+
 bool NavigationViewAutomationPeer::CanSelectMultiple()
 {
     return false;

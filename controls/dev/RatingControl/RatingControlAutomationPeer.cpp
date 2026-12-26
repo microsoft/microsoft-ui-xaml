@@ -119,6 +119,11 @@ winrt::AutomationControlType RatingControlAutomationPeer::GetAutomationControlTy
     return winrt::AutomationControlType::Slider;
 }
 
+hstring RatingControlAutomationPeer::GetClassNameCore()
+{
+    return winrt::hstring_name_of<winrt::RatingControl>();
+}
+
 // Protected methods
 void RatingControlAutomationPeer::RaisePropertyChangedEvent(double newValue)
 {
