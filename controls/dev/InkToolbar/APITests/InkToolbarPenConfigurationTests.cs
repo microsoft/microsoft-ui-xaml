@@ -1149,7 +1149,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             RunOnUIThread.Execute(() =>
             {
-                using var english = new ThreadLocaleScope("en-US");
+                using var english = new ThreadLocaleScope("en-US", "en-GB");
                 var slider = new InkToolbarStrokeWidthSlider { Minimum = 0.5, Maximum = 9, Value = 2.5 };
                 AutomationProperties.SetName(slider, "Size");
                 Content = slider;
@@ -1234,7 +1234,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     return;
                 }
 
-                using (new ThreadLocaleScope("de-DE"))
+                using (new ThreadLocaleScope("de-DE", "de-AT"))
                 {
                     Verify.AreEqual("1,5", value.Value, "A German format should announce the width with a comma.");
                     Verify.AreEqual("Size, Minimum 0,5, maximum 9", peer.GetName(), "The range in the name should have the comma too.");
@@ -1247,10 +1247,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }
 
-                using (new ThreadLocaleScope("fa-IR"))
+                using (new ThreadLocaleScope("fa-IR", "ps-AF"))
                 {
                     Verify.AreEqual("2.5", value.Value, "A Persian format should keep the '.' in the width.");
                     Verify.AreEqual("Size, Minimum 0.5, maximum 9", peer.GetName(), "A Persian format should keep the '.' in the range.");
+                }
+
+                Content = null;
+            });
+        }
+
+        // An app can give the C runtime, which it shares with the controls, a locale that has a ','. The size slider's peer
+        // still writes widths in the regional format, and still reads both its decimal symbol and a '.'.
+        [TestMethod]
+        public void StrokeWidthSliderPeerIgnoresTheLocaleOfTheCRuntime()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var slider = new InkToolbarStrokeWidthSlider { Minimum = 0.5, Maximum = 9, Value = 1.5 };
+                Content = slider;
+                Content.UpdateLayout();
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(slider);
+                var value = peer?.GetPattern(PatternInterface.Value) as IValueProvider;
+                Verify.IsNotNull(value, "The size slider peer should expose Value.");
+                if (value == null)
+                {
+                    return;
+                }
+
+                using (new CRuntimeLocaleScope("de-DE"))
+                using (new ThreadLocaleScope("en-US", "en-GB"))
+                {
+                    Verify.AreEqual("1.5", value.Value, "An English format should announce the width with a '.'.");
+                    slider.Value = 2.0000001;
+                    Verify.AreEqual("2", value.Value, "A width that prints as a whole number should have no decimal symbol.");
+                }
+
+                using (new CRuntimeLocaleScope("de-DE"))
+                using (new ThreadLocaleScope("de-DE", "de-AT"))
+                {
+                    foreach (var text in new[] { "2,5", "2.5" })
+                    {
+                        slider.Value = 1.5;
+                        value.SetValue(text);
+                        Verify.AreEqual(2.5, slider.Value, Inv("SetValue('{0}') should set 2.5 with a German format.", text));
+                    }
                 }
 
                 Content = null;
@@ -1664,13 +1706,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Gives the calling thread the regional format of a locale, and its own one back when disposed. The settings of
-        // the Windows user stay as they are.
+        // the Windows user stay as they are. What the user has changed there, such as the decimal symbol, applies only to
+        // the user's own format, so the thread gets the second locale if the first one is that format.
         private sealed class ThreadLocaleScope : IDisposable
         {
             private readonly uint _previousLocale = GetThreadLocale();
 
-            public ThreadLocaleScope(string localeName)
+            public ThreadLocaleScope(string localeName, string otherLocaleName)
             {
+                if (LocaleNameToLCID(localeName, 0) == GetUserDefaultLCID())
+                {
+                    localeName = otherLocaleName;
+                }
                 Verify.IsTrue(SetThreadLocale(LocaleNameToLCID(localeName, 0)), Inv("The thread should take the locale {0}.", localeName));
             }
 
@@ -1685,8 +1732,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             [DllImport("kernel32.dll")]
             private static extern bool SetThreadLocale(uint locale);
 
+            [DllImport("kernel32.dll")]
+            private static extern uint GetUserDefaultLCID();
+
             [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
             private static extern uint LocaleNameToLCID(string localeName, uint flags);
+        }
+
+        // Gives the C runtime of the app and the controls the numbers of a locale, and the "C" locale back when disposed.
+        private sealed class CRuntimeLocaleScope : IDisposable
+        {
+            private const int LC_NUMERIC = 4;
+
+            public CRuntimeLocaleScope(string localeName)
+            {
+                Verify.IsTrue(setlocale(LC_NUMERIC, localeName) != IntPtr.Zero, Inv("The C runtime should take the locale {0}.", localeName));
+            }
+
+            public void Dispose()
+            {
+                setlocale(LC_NUMERIC, "C");
+            }
+
+            [DllImport("ucrtbase.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
+            private static extern IntPtr setlocale(int category, string locale);
         }
 
         // Turns Windows high contrast on/off for the session. Call from the test thread only.

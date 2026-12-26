@@ -7,8 +7,11 @@
 #include "InkToolbarStrokeWidthSliderAutomationPeer.h"
 
 #include <algorithm>
+#include <cerrno>
 #include <clocale>
 #include <cmath>
+#include <cstdlib>
+#include <format>
 #include <string>
 
 #include "ResourceAccessor.h"
@@ -107,20 +110,21 @@ void InkToolbarStrokeWidthSliderAutomationPeer::SetValue(winrt::hstring const& v
         return;
     }
 
-    double parsed = 0.0;
-    try
+    // Read the decimal symbol that Value writes. A '.' is read in every regional format.
+    std::wstring text{ value };
+    const auto decimalSymbol = GetDecimalSymbol();
+    if (const auto position = text.find(decimalSymbol); position != std::wstring::npos)
     {
-        // Read the decimal symbol that Value writes. It doesn't become a plain '.', because std::stod reads the
-        // decimal point of the C runtime's locale. A '.' is still read in every regional format.
-        std::wstring text{ value };
-        const auto decimalSymbol = GetDecimalSymbol();
-        if (const auto position = text.find(decimalSymbol); position != std::wstring::npos)
-        {
-            text.replace(position, decimalSymbol.size(), winrt::to_hstring(localeconv()->decimal_point));
-        }
-        parsed = std::stod(winrt::to_string(text));
+        text.replace(position, decimalSymbol.size(), L".");
     }
-    catch (...)
+
+    // The "C" locale always reads a '.'. An app can give the C runtime another locale with setlocale, and std::stod follows it.
+    static const _locale_t cLocale = _wcreate_locale(LC_ALL, L"C");
+    const auto number = winrt::to_string(text);
+    char* end = nullptr;
+    errno = 0;
+    const double parsed = _strtod_l(number.c_str(), &end, cLocale);
+    if (end == number.c_str() || errno == ERANGE)
     {
         // UIA SetValue contract: a value that is not a number is rejected.
         throw winrt::hresult_invalid_argument();
@@ -146,7 +150,7 @@ winrt::hstring InkToolbarStrokeWidthSliderAutomationPeer::ValueToString(double v
         return winrt::to_hstring(static_cast<int>(value));
     }
 
-    std::wstring text = std::to_wstring(value);
+    std::wstring text = std::format(L"{:f}", value); // always with a '.', std::to_wstring follows the C runtime's locale
     text.erase(text.find_last_not_of(L'0') + 1);
     if (!text.empty() && text.back() == L'.')
     {
