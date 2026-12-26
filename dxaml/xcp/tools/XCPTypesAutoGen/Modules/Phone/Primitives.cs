@@ -105,8 +105,11 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [TypeFlags(IsCreateableFromXAML = false)]
     [CodeGen(partial: true)]
     [Guids(ClassGuid = "2c512cfe-9f07-418d-a175-db1c13aa1920")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class LoopingSelectorItem : Controls.ContentControl
     {
+        [Version(2)]
         public LoopingSelectorItem() { }
     }
 
