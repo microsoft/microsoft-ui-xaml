@@ -25,16 +25,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         using TextIntegrationTestHelpers::MakeRun;
         using TextIntegrationTestHelpers::WaitForCount;
 
-        // Window point a third into the character at 'index' of 'run', vertically centered on its line. UI thread.
-        // Known product issue: a double-click on the right half of the last character of the last word selects an empty
-        // hidden range (the hit lands after the last character and CSelectionWordBreaker::GetAdjacentWordSelectionBoundary
-        // searches forward from there) instead of the word, so the tests click into the left part of a character. Once
-        // fixed, also double-click two thirds into the last character and expect the same word selection.
-        wf::Point CharacterPoint(xaml::UIElement^ owner, xaml_docs::Run^ run, int index)
+        // Window point 'fraction' into the character at 'index' of 'run', vertically centered on its line. UI thread.
+        wf::Point CharacterPoint(xaml::UIElement^ owner, xaml_docs::Run^ run, int index, float fraction)
         {
             const wf::Rect left = run->ContentStart->GetPositionAtOffset(index, LogicalDirection::Forward)->GetCharacterRect(LogicalDirection::Forward);
             const wf::Rect right = run->ContentStart->GetPositionAtOffset(index + 1, LogicalDirection::Forward)->GetCharacterRect(LogicalDirection::Backward);
-            const wf::Point local(left.X + (right.X - left.X) / 3, left.Y + left.Height / 2);
+            const wf::Point local(left.X + (right.X - left.X) * fraction, left.Y + left.Height / 2);
             return owner->TransformToVisual(nullptr)->TransformPoint(local);
         }
 
@@ -70,7 +66,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     // Catches a punctuation run that is not extended forward or backward over its other characters, a backward
     // search that does not step back onto the first punctuation character (the space before it would be selected,
     // or the first character dropped when the run starts the text), punctuation selected with the trailing space,
-    // and a last-word search that runs past the end of a nested Run or of a paragraph.
+    // a last-word search that runs past the end of a nested Run or of a paragraph, and a word search that starts after
+    // a Run's last character, where a click on that character's latter half lands.
     void TextSelectionWordBreakIntegrationTests::VerifyDoubleClickSelectsPunctuationRunsAndLastWord()
     {
         TestCleanupWrapper cleanup;
@@ -174,14 +171,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        // Double-clicks the character at 'index' of 'run' and checks the selected range and text.
-        auto doubleClickAndVerify = [&](auto element, xaml_docs::Run^ run, int index, int expectedStart, int expectedEnd, const wchar_t* expectedText, const std::wstring& what)
+        // Double-clicks 'fraction' into the character at 'index' of 'run' and checks the selected range and text.
+        auto doubleClickAndVerify = [&](auto element, xaml_docs::Run^ run, int index, float fraction, int expectedStart, int expectedEnd, const wchar_t* expectedText, const std::wstring& what)
         {
             wf::Point point{};
             int runStart = -1;
             RunOnUIThread([&]()
             {
-                point = CharacterPoint(element, run, index);
+                point = CharacterPoint(element, run, index, fraction);
                 runStart = run->ContentStart->Offset;
             });
             // Let the double-click time pass, so the first click starts a new click sequence.
@@ -210,11 +207,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             const WordCase& wordCase = cases[i];
             const std::wstring what = std::wstring(L"'") + wordCase.text + L"' at index " + std::to_wstring(wordCase.clicked);
-            doubleClickAndVerify(textBlocks[i], runs[i], wordCase.clicked, wordCase.expectedStart, wordCase.expectedEnd, wordCase.expectedText, what);
+            doubleClickAndVerify(textBlocks[i], runs[i], wordCase.clicked, 1.0f / 3, wordCase.expectedStart, wordCase.expectedEnd, wordCase.expectedText, what);
         }
 
-        doubleClickAndVerify(nestedBlock, nestedRun, 1, 0, 3, L"end", L"Last word in Bold(Italic(Run))");
-        doubleClickAndVerify(richTextBlock, paragraphRun, 7, 6, 10, L"last", L"Last word of the first paragraph");
+        doubleClickAndVerify(nestedBlock, nestedRun, 1, 1.0f / 3, 0, 3, L"end", L"Last word in Bold(Italic(Run))");
+        doubleClickAndVerify(richTextBlock, paragraphRun, 7, 1.0f / 3, 6, 10, L"last", L"Last word of the first paragraph");
+
+        // Two thirds into the last character of a Run, the hit position is after that character. The word is selected
+        // all the same.
+        const std::vector<WordCase> lastCharacterCases = {
+            { L"abc !!! def", 10, 8, 11, L"def" },
+            { L"!!! abc", 6, 4, 7, L"abc" },
+            { L"abc ! def", 8, 6, 9, L"def" },
+            { L"abc def!!!", 9, 7, 10, L"!!!" },
+            { L"x !? y", 5, 5, 6, L"y" },
+        };
+        for (const WordCase& wordCase : lastCharacterCases)
+        {
+            size_t i = 0;
+            while (std::wstring(cases[i].text) != wordCase.text)
+            {
+                i++;
+            }
+            const std::wstring what = std::wstring(L"'") + wordCase.text + L"' two thirds into index " + std::to_wstring(wordCase.clicked);
+            doubleClickAndVerify(textBlocks[i], runs[i], wordCase.clicked, 2.0f / 3, wordCase.expectedStart, wordCase.expectedEnd, wordCase.expectedText, what);
+        }
+        doubleClickAndVerify(nestedBlock, nestedRun, 2, 2.0f / 3, 0, 3, L"end", L"Last word in Bold(Italic(Run)), two thirds into its last character");
+        doubleClickAndVerify(richTextBlock, paragraphRun, 9, 2.0f / 3, 6, 10, L"last", L"Last word of the first paragraph, two thirds into its last character");
     }
 
 } } } } } }
