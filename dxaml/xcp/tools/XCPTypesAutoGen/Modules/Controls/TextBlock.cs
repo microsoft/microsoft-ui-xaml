@@ -10,6 +10,8 @@ namespace Microsoft.UI.Xaml.Controls
     [Guids(ClassGuid = "084b23b7-41a9-44c6-a55d-f16b809e0dcf")]
     [NativeName("CTextBlock")]
     [ContentProperty("Inlines")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class TextBlock
         : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -408,6 +410,7 @@ namespace Microsoft.UI.Xaml.Controls
 
         #endregion
 
+        [Version(2)]
         public TextBlock() { }
     }
 }
