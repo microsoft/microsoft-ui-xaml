@@ -15,6 +15,13 @@
 
 #define __Line_GUID "d0d8a3d1-7559-4055-b841-4dd9684e2438"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Line;
@@ -83,15 +90,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) LineFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Shapes::ILineStatics
+        , public ABI::Microsoft::UI::Xaml::Shapes::ILineFactory2
     {
-        BEGIN_INTERFACE_MAP(LineFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(LineFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(LineFactory, ABI::Microsoft::UI::Xaml::Shapes::ILineStatics)
-        END_INTERFACE_MAP(LineFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(LineFactory, ABI::Microsoft::UI::Xaml::Shapes::ILineFactory2)
+        END_INTERFACE_MAP(LineFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Shapes::ILine** ppInstance);
 
         // Static properties.
 
