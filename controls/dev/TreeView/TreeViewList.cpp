@@ -358,6 +358,14 @@ void TreeViewList::PrepareContainerForItemOverride(winrt::DependencyObject const
     templateSettings->ExpandedGlyphVisibility(itemNode.IsExpanded() ? winrt::Visibility::Visible : winrt::Visibility::Collapsed);
     templateSettings->CollapsedGlyphVisibility(!itemNode.IsExpanded() ? winrt::Visibility::Visible : winrt::Visibility::Collapsed);
 
+    auto itemContainerImpl = winrt::get_self<TreeViewItem>(itemContainer);
+    itemContainerImpl->SetIsPreparingContainer(true);
+    auto resetPreparingContainer = gsl::finally([itemContainerImpl, itemNodeImplNoRef]()
+    {
+        itemContainerImpl->SyncSelectionEventState(itemNodeImplNoRef->SelectionState() == TreeNodeSelectionState::Selected);
+        itemContainerImpl->SetIsPreparingContainer(false);
+    });
+
     __super::PrepareContainerForItemOverride(element, item);
 
     
