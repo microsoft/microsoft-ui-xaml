@@ -319,6 +319,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             bool animationsEnabled = new UISettings().AnimationsEnabled;
             Exception uiException = null;
 
+            // The ScrollView updates its visual states when IsEnabledChanged is raised. That event is raised asynchronously, sometimes after
+            // IdleSynchronizer.Wait() has returned, so it needs to be awaited before the states are read.
+            AutoResetEvent isEnabledChangedEvent = new AutoResetEvent(false);
+            DependencyPropertyChangedEventHandler isEnabledChangedHandler = (object sender, DependencyPropertyChangedEventArgs args) =>
+            {
+                Log.Comment($"ScrollView.IsEnabledChanged event handler - NewValue={args.NewValue}");
+                isEnabledChangedEvent.Set();
+            };
+
             string GetSeparatorState()
             {
                 Grid root = VisualTreeHelper.GetChild(scrollView, 0) as Grid;
@@ -394,6 +403,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     try
                     {
+                        scrollView.IsEnabledChanged += isEnabledChangedHandler;
+
                         Log.Comment($"OS animations enabled: {animationsEnabled}");
                         var verticalScrollBar = VisualTreeUtils.FindVisualChildByName(scrollView, "PART_VerticalScrollBar") as Microsoft.UI.Xaml.Controls.Primitives.ScrollBar;
                         Verify.IsNotNull(verticalScrollBar, "PART_VerticalScrollBar");
@@ -419,8 +430,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         uiException = e;
                     }
                 });
-                IdleSynchronizer.Wait();
                 Verify.IsNull(uiException, "Loading a ScrollView without a horizontal scroll bar part must not throw: " + uiException);
+                WaitForEvent("Waiting for IsEnabledChanged event after disabling the ScrollView", isEnabledChangedEvent);
+                IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -438,8 +450,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         uiException = e;
                     }
                 });
-                IdleSynchronizer.Wait();
                 Verify.IsNull(uiException, "Disabling the ScrollView must not throw: " + uiException);
+                WaitForEvent("Waiting for IsEnabledChanged event after enabling the ScrollView", isEnabledChangedEvent);
+                IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -454,6 +467,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                     finally
                     {
+                        scrollView.IsEnabledChanged -= isEnabledChangedHandler;
                         Content = null;
                     }
                 });
