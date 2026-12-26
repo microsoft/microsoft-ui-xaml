@@ -1793,6 +1793,8 @@ namespace Microsoft.UI.Xaml.Controls
     [TypeFlags(IsCreateableFromXAML = false)]
     [FrameworkTypePattern]
     [Guids(ClassGuid = "2c093ebc-8a2c-4454-bc76-2cae494bc0ac")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ScrollViewerView
     {
         [Comment("Gets the HorizontalOffset property.")]
@@ -1819,6 +1821,7 @@ namespace Microsoft.UI.Xaml.Controls
             internal set;
         }
 
+        [Version(2)]
         public ScrollViewerView() { }
     }
 
