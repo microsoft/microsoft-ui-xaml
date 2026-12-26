@@ -220,6 +220,8 @@ namespace Microsoft.UI.Xaml.Shapes
 
     [NativeName("CPolygon")]
     [Guids(ClassGuid = "2a3756f2-801e-4947-865e-06041fbecf7c")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class Polygon
      : Microsoft.UI.Xaml.Shapes.Shape
     {
@@ -246,6 +248,7 @@ namespace Microsoft.UI.Xaml.Shapes
             set;
         }
 
+        [Version(2)]
         public Polygon() { }
     }
 
