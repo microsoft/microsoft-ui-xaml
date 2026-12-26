@@ -165,7 +165,37 @@ _Check_return_ HRESULT AppBarButtonAutomationPeer::ExpandImpl()
 
     if (owner->m_menuHelper)
     {
-        IFC_RETURN(owner->m_menuHelper->OpenSubMenu());
+        BOOLEAN isOpen = FALSE;
+        BOOLEAN isInOverflow = FALSE;
+        IFC_RETURN(owner->get_IsSubMenuOpen(&isOpen));
+        IFC_RETURN(owner->get_IsInOverflow(&isInOverflow));
+
+        if (!isOpen)
+        {
+            if (isInOverflow)
+            {
+                // The menu helper opens the flyout as a submenu, and tells UI Automation clients about it.
+                IFC_RETURN(owner->m_menuHelper->OpenSubMenu());
+            }
+            else
+            {
+                // Show the flyout like a click does. OpenAssociatedFlyout isn't right here: pointer input over the button while
+                // its flyout is open makes it skip the next opening, so that a click only closes the flyout.
+                ctl::ComPtr<xaml_primitives::IFlyoutBase> flyout;
+                IFC_RETURN(owner->get_Flyout(&flyout));
+                if (flyout)
+                {
+                    IFC_RETURN(flyout->ShowAt(owner.Get()));
+                }
+
+                // The app can cancel the opening, so tell UI Automation clients only if the flyout is open now.
+                IFC_RETURN(owner->get_IsSubMenuOpen(&isOpen));
+                if (isOpen)
+                {
+                    IFC_RETURN(owner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
+                }
+            }
+        }
     }
 
     return S_OK;

@@ -587,4 +587,327 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    namespace
+    {
+        // A UIA client that counts how often it is told that a button is Expanded or Collapsed. Use one for each count.
+        class ExpandCollapseCounter
+        {
+        public:
+            struct Told
+            {
+                int expanded;
+                int collapsed;
+            };
+
+            explicit ExpandCollapseCounter(xaml_controls::AppBarButton^ button)
+                : m_button(button)
+            {
+                UIAutomationHelper::RunOnCorrectThreadForUIA([this]()
+                {
+                    auto manager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromWindow();
+                    m_recorder.Attach(new ExpandCollapseStateRecorder(manager, m_notifications));
+                    m_recorder->AttachEventHandler();
+                });
+                VERIFY_IS_NOT_NULL(m_recorder.Get());
+            }
+
+            ~ExpandCollapseCounter()
+            {
+                try
+                {
+                    UIAutomationHelper::RunOnCorrectThreadForUIA([this]() { m_recorder->RemoveEventHandler(); });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: removing the property changed handler failed.");
+                }
+            }
+
+            // Runs the action and returns what the client was told until the window was idle again. The test marks the start
+            // and the end with states that no AppBarButton has. A client in this process can get every notification more than
+            // once, so the copies of the first mark show how many of them stand for one.
+            Told CountDuring(const std::function<void()>& action)
+            {
+                const auto start = xaml_automation::ExpandCollapseState::LeafNode;
+                const auto end = xaml_automation::ExpandCollapseState::PartiallyExpanded;
+                m_notifications->Await(end);
+                RaiseMark(start);
+                action();
+                TestServices::WindowHelper->WaitForIdle();
+                RaiseMark(end);
+                VERIFY_IS_TRUE(m_notifications->awaitedArrived->WaitForNoThrow(std::chrono::milliseconds(5000)), L"The client should get the mark that the test raised.");
+
+                const auto values = m_notifications->Snapshot();
+                const auto countCopies = [&values](xaml_automation::ExpandCollapseState state)
+                {
+                    return static_cast<int>(std::count(values.begin(), values.end(), static_cast<int>(state)));
+                };
+                const int copiesOfOne = countCopies(start);
+                VERIFY_IS_GREATER_THAN(copiesOfOne, 0);
+                const auto count = [&](xaml_automation::ExpandCollapseState state) { return (countCopies(state) + copiesOfOne - 1) / copiesOfOne; };
+                return { count(xaml_automation::ExpandCollapseState::Expanded), count(xaml_automation::ExpandCollapseState::Collapsed) };
+            }
+
+        private:
+            void RaiseMark(xaml_automation::ExpandCollapseState state)
+            {
+                RunOnUIThread([&]()
+                {
+                    auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(m_button);
+                    peer->RaisePropertyChangedEvent(
+                        xaml_automation::ExpandCollapsePatternIdentifiers::ExpandCollapseStateProperty,
+                        static_cast<Platform::Object^>(xaml_automation::ExpandCollapseState::Collapsed),
+                        static_cast<Platform::Object^>(state));
+                });
+            }
+
+            xaml_controls::AppBarButton^ m_button;
+            std::shared_ptr<ExpandCollapseNotifications> m_notifications = std::make_shared<ExpandCollapseNotifications>();
+            wrl::ComPtr<ExpandCollapseStateRecorder> m_recorder;
+        };
+
+        // A CommandBar with one button, which has a Flyout, and the pattern that a client uses to expand it.
+        struct PrimaryButtonScene
+        {
+            xaml_controls::AppBarButton^ button = nullptr;
+            xaml_controls::Flyout^ flyout = nullptr;
+            xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+        };
+
+        void LoadPrimaryButton(PrimaryButtonScene& scene)
+        {
+            TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(900, 600));
+            RunOnUIThread([&]()
+            {
+                scene.flyout = ref new xaml_controls::Flyout();
+                scene.flyout->AreOpenCloseAnimationsEnabled = false;
+                scene.flyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+                scene.flyout->Content = ref new xaml_controls::CheckBox();
+                scene.button = ref new xaml_controls::AppBarButton();
+                scene.button->Label = L"Options";
+                scene.button->Flyout = scene.flyout;
+
+                auto commandBar = ref new xaml_controls::CommandBar();
+                commandBar->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                commandBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+                commandBar->Width = 300;
+                commandBar->PrimaryCommands->Append(scene.button);
+                auto root = ref new xaml_controls::Grid();
+                root->Children->Append(commandBar);
+                TestServices::WindowHelper->WindowContent = root;
+
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scene.button);
+                scene.expandCollapse = dynamic_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_NOT_NULL(scene.expandCollapse);
+        }
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyPrimaryAppBarButtonPeerExpandOpensFlyoutLikeTap()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ root = nullptr;
+        xaml_controls::AppBarButton^ neighbor = nullptr;
+        xaml_controls::AppBarButton^ button = nullptr;
+        xaml_controls::MenuFlyout^ menu = nullptr;
+        xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(900, 600));
+        RunOnUIThread([&]()
+        {
+            menu = CreateSubMenu();
+            openedRegistration.Attach(menu, [opened]() { opened->Set(); });
+            closedRegistration.Attach(menu, [closed]() { closed->Set(); });
+            neighbor = ref new xaml_controls::AppBarButton();
+            neighbor->Label = L"Plain";
+            button = ref new xaml_controls::AppBarButton();
+            button->Label = L"Options";
+            button->Flyout = menu;
+
+            auto commandBar = ref new xaml_controls::CommandBar();
+            commandBar->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            commandBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+            commandBar->Width = 300;
+            commandBar->PrimaryCommands->Append(neighbor);
+            commandBar->PrimaryCommands->Append(button);
+            root = ref new xaml_controls::Grid();
+            root->Children->Append(commandBar);
+            TestServices::WindowHelper->WindowContent = root;
+
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+            expandCollapse = dynamic_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_NOT_NULL(expandCollapse);
+        auto hideOnExit = wil::scope_exit([menu]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(menu); });
+
+        auto getMenuPosition = [&]()
+        {
+            wf::Point position = {};
+            RunOnUIThread([&]()
+            {
+                position = menu->Items->GetAt(0)->TransformToVisual(button)->TransformPoint(wf::Point(0, 0));
+                LOG_OUTPUT(L"Position of the first menu item, relative to the button: %f, %f", position.X, position.Y);
+            });
+            return position;
+        };
+
+        LOG_OUTPUT(L"A tap opens the flyout, and a tap on the other button closes it.");
+        TestServices::InputHelper->Tap(button);
+        opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        const wf::Point positionAfterTap = getMenuPosition();
+        TestServices::InputHelper->Tap(neighbor);
+        closed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        ExpandCollapseCounter client(button);
+        LOG_OUTPUT(L"Expand does the same. An assert here means that it opens the flyout as a submenu, as if the button were in the overflow.");
+        const auto told = client.CountDuring([&]()
+        {
+            RunOnUIThread([&]() { expandCollapse->Expand(); });
+            opened->WaitForDefault();
+        });
+        const wf::Point positionAfterExpand = getMenuPosition();
+        VERIFY_ARE_EQUAL(positionAfterTap.X, positionAfterExpand.X, L"Expand should open the flyout in the same place as a tap.");
+        VERIFY_ARE_EQUAL(positionAfterTap.Y, positionAfterExpand.Y, L"Expand should open the flyout in the same place as a tap.");
+        VERIFY_ARE_EQUAL(1, told.expanded, L"After Expand, UI Automation clients should be told once that the button is Expanded.");
+
+        // The other button doesn't take focus, so the flyout can't close just because it lost focus.
+        TestServices::InputHelper->Tap(neighbor);
+        VERIFY_IS_TRUE(closed->WaitForNoThrow(), L"A tap on the other button should close the flyout that Expand opened.");
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Expand leaves the flyout where the app has opened it.");
+        RunOnUIThread([&]() { menu->ShowAt(root, wf::Point(400, 300)); });
+        opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        const wf::Point positionFromApp = getMenuPosition();
+        RunOnUIThread([&]() { expandCollapse->Expand(); });
+        TestServices::WindowHelper->WaitForIdle();
+        const wf::Point positionAfterSecondExpand = getMenuPosition();
+        VERIFY_ARE_EQUAL(positionFromApp.X, positionAfterSecondExpand.X, L"Expand shouldn't move a flyout that is open already.");
+        VERIFY_ARE_EQUAL(positionFromApp.Y, positionAfterSecondExpand.Y, L"Expand shouldn't move a flyout that is open already.");
+
+        RunOnUIThread([&]() { expandCollapse = nullptr; });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyPrimaryAppBarButtonPeerExpandOpensFlyoutAfterMouseOver()
+    {
+        TestCleanupWrapper cleanup;
+
+        PrimaryButtonScene scene;
+        LoadPrimaryButton(scene);
+        auto hideOnExit = wil::scope_exit([&scene]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(scene.flyout); });
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+
+        // Away from the button, so that the mouse has to move when the flyout is open.
+        const wf::Point awayFromButton(600, 400);
+        TestServices::InputHelper->MoveMouse(awayFromButton);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The mouse moves over the button while its flyout is open. The app lets it through the light dismiss layer.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(scene.button->IsPointerOver, L"Precondition: the mouse starts away from the button.");
+            openedRegistration.Attach(scene.flyout, [opened]() { opened->Set(); });
+            closedRegistration.Attach(scene.flyout, [closed]() { closed->Set(); });
+            scene.flyout->ShouldConstrainToRootBounds = true;
+            scene.flyout->OverlayInputPassThroughElement = scene.button;
+            scene.flyout->ShowAt(scene.button);
+        });
+        opened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(scene.button);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"A client closes the flyout, and the mouse stays over the button.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(scene.flyout->IsOpen && scene.button->IsPointerOver, L"Precondition: the mouse reached the button while the flyout was open.");
+            scene.expandCollapse->Collapse();
+        });
+        closed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        ExpandCollapseCounter client(scene.button);
+        LOG_OUTPUT(L"Expand opens the flyout again. An assert here means that it opens it as a submenu, as if the button were in the overflow.");
+        const auto told = client.CountDuring([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(scene.button->IsPointerOver, L"Precondition: the mouse has not left the button since then.");
+                scene.expandCollapse->Expand();
+                VERIFY_IS_TRUE(scene.flyout->IsOpen, L"Expand should open the flyout, also after the mouse was over the button while it was open.");
+            });
+            opened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(1, told.expanded, L"After Expand, UI Automation clients should be told once that the button is Expanded.");
+
+        TestServices::InputHelper->MoveMouse(awayFromButton);
+        RunOnUIThread([&]() { scene.expandCollapse = nullptr; });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyPrimaryAppBarButtonPeerExpandTellsNothingAboutCanceledOpening()
+    {
+        TestCleanupWrapper cleanup;
+
+        PrimaryButtonScene scene;
+        LoadPrimaryButton(scene);
+        auto hideOnExit = wil::scope_exit([&scene]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(scene.flyout); });
+        bool cancelOpening = true;
+        bool wasCanceled = false;
+        auto opened = std::make_shared<Event>();
+        auto openingRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opening);
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        RunOnUIThread([&]()
+        {
+            openingRegistration.Attach(scene.flyout, [&]()
+            {
+                if (cancelOpening)
+                {
+                    scene.flyout->Hide();
+                    wasCanceled = true;
+                }
+            });
+            openedRegistration.Attach(scene.flyout, [opened]() { opened->Set(); });
+        });
+
+        // Each count has a client of its own, because a late copy of a notification from the first one must not end the second one.
+        LOG_OUTPUT(L"The app cancels the opening. An assert here means that Expand opens the flyout as a submenu, as if the button were in the overflow.");
+        const auto toldWhenCanceled = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                scene.expandCollapse->Expand();
+                VERIFY_IS_TRUE(wasCanceled && !scene.flyout->IsOpen, L"Precondition: the app kept the flyout from opening.");
+            });
+        });
+        VERIFY_ARE_EQUAL(0, toldWhenCanceled.expanded, L"The app canceled the opening, so UI Automation clients should not be told that the button is Expanded.");
+        VERIFY_ARE_EQUAL(0, toldWhenCanceled.collapsed, L"The button was Collapsed all the time, so UI Automation clients should not be told that it is Collapsed now.");
+
+        LOG_OUTPUT(L"The next Expand opens the flyout.");
+        const auto toldWhenOpened = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                cancelOpening = false;
+                scene.expandCollapse->Expand();
+            });
+            opened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(1, toldWhenOpened.expanded, L"After Expand, UI Automation clients should be told once that the button is Expanded.");
+
+        RunOnUIThread([&]() { scene.expandCollapse = nullptr; });
+    }
+
 } } } } } }
