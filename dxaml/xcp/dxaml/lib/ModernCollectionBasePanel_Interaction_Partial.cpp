@@ -247,6 +247,19 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationAc
     BOOLEAN modifiedVisibleWindow = FALSE;
     *computedTargetIndex = sourceIndex;
 
+    {
+        // When our ScrollViewer has nothing to scroll and outer scrollers show only part of our visible window (for
+        // example, the ListView is laid out at its full height inside another ScrollViewer), a page is the part on screen.
+        wf::Rect pageWindow = {};
+        bool isClipped = false;
+        IFC(GetPageWindowClippedByOuterScrollers(&pageWindow, &isClipped));
+        if (isClipped)
+        {
+            IFC(GetTargetIndexFromNavigationActionByClippedPage(sourceIndex, isPageDown, pageWindow, computedTargetIndex));
+            goto Cleanup;
+        }
+    }
+
     IFC(ContainerFromIndexImpl(sourceIndex, &spSourceObject));
 
     // Make sure the source container is in the visible window.
@@ -333,6 +346,126 @@ _Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationAc
 
 Cleanup:
     RRETURN(hr);
+}
+
+// GetTargetIndexFromNavigationActionByPage when outer scrollers clip the visible window to pageWindow (our
+// ScrollViewer has nothing to scroll). It follows the same rules, with pageWindow as the page: PgDn goes to the
+// last fully visible item of pageWindow or, from that item, to the last fully visible item one page further.
+// A source item that is not on screen starts the page at its leading edge before moving one page.
+_Check_return_ HRESULT ModernCollectionBasePanel::GetTargetIndexFromNavigationActionByClippedPage(
+    _In_ UINT sourceIndex,
+    _In_ BOOLEAN isPageDown,
+    _In_ const wf::Rect& pageWindow,
+    _Out_ UINT* computedTargetIndex)
+{
+    *computedTargetIndex = sourceIndex;
+
+    const INT32 itemCount = m_cacheManager.GetTotalItemCount();
+    if (static_cast<INT32>(sourceIndex) >= itemCount)
+    {
+        return S_OK;
+    }
+
+    xaml_controls::Orientation orientation;
+    IFC_RETURN(m_spLayoutStrategy->GetVirtualizationDirection(&orientation));
+    const bool isHorizontal = orientation == xaml_controls::Orientation_Horizontal;
+    const wf::Rect originalVisibleWindow = m_windowState.GetVisibleWindow();
+    bool modifiedVisibleWindow = false;
+
+    // Undoes the scroll made to realize the source item, as GetTargetIndexFromNavigationActionByPage does.
+    auto restoreVisibleWindow = [&]() -> HRESULT
+    {
+        if (modifiedVisibleWindow)
+        {
+            IFC_RETURN(ScrollRectIntoView(originalVisibleWindow, FALSE /* forceSynchronous */));
+        }
+        return S_OK;
+    };
+
+    ctl::ComPtr<IDependencyObject> sourceObject;
+    ctl::ComPtr<IUIElement> sourceElement;
+    IFC_RETURN(ContainerFromIndexImpl(sourceIndex, &sourceObject));
+    if (sourceObject)
+    {
+        IFC_RETURN(sourceObject.As(&sourceElement));
+    }
+
+    // A focused container kept after it was virtualized away has no layout bounds; only use laid out containers.
+    const bool sourceIsLaidOut = sourceElement && m_containerManager.IsItemIndexWithinValidRange(sourceIndex);
+    wf::Rect targetPage = pageWindow;
+    if (sourceIsLaidOut &&
+        !RectUtil::AreDisjoint(GetBoundsFromElement(sourceElement), pageWindow))
+    {
+        UINT lastVisibleItemIndex = 0;
+        IFC_RETURN(GetLastVisibleContainer(isPageDown, TRUE, &lastVisibleItemIndex, nullptr, &pageWindow));
+
+        const bool isAtOrAfterLastFullyVisibleItem = isPageDown ? (sourceIndex >= lastVisibleItemIndex) : (sourceIndex <= lastVisibleItemIndex);
+        const bool isAtLastItem = isPageDown ? (static_cast<INT32>(sourceIndex) == itemCount - 1) : (sourceIndex == 0);
+        CContentRoot* contentRoot = VisualTree::GetContentRootForElement(GetHandle());
+        const bool isGamepadInput = contentRoot->GetInputManager().GetLastInputDeviceType() == DirectUI::InputDeviceType::GamepadOrRemote;
+
+        if (!(isAtOrAfterLastFullyVisibleItem || isGamepadInput) || isAtLastItem)
+        {
+            *computedTargetIndex = lastVisibleItemIndex;
+            return S_OK;
+        }
+    }
+    else
+    {
+        if (!sourceIsLaidOut)
+        {
+            IFC_RETURN(ScrollItemIntoView(sourceIndex, xaml_controls::ScrollIntoViewAlignment_Leading, 0.0, TRUE /* forceSynchronous */));
+            modifiedVisibleWindow = true;
+            IFC_RETURN(ContainerFromIndexImpl(sourceIndex, &sourceObject));
+            if (!sourceObject || !m_containerManager.IsItemIndexWithinValidRange(sourceIndex))
+            {
+                return restoreVisibleWindow();
+            }
+            IFC_RETURN(sourceObject.As(&sourceElement));
+        }
+
+        const wf::Rect sourceBounds = GetBoundsFromElement(sourceElement);
+        if (isHorizontal)
+        {
+            targetPage.X = sourceBounds.X;
+        }
+        else
+        {
+            targetPage.Y = sourceBounds.Y;
+        }
+    }
+
+    // Move one page.
+    const FLOAT pageMovement = isPageDown ? 1.0f : -1.0f;
+    if (isHorizontal)
+    {
+        targetPage.X += pageMovement * targetPage.Width;
+    }
+    else
+    {
+        targetPage.Y += pageMovement * targetPage.Height;
+    }
+
+    UINT lastVisibleItemIndex = 0;
+    IFC_RETURN(GetLastVisibleContainer(isPageDown, TRUE, &lastVisibleItemIndex, nullptr, &targetPage));
+    if (sourceIndex == lastVisibleItemIndex)
+    {
+        // Items bigger than a page: move at least one item.
+        if (isPageDown)
+        {
+            if (static_cast<INT32>(lastVisibleItemIndex) + 1 < itemCount)
+            {
+                ++lastVisibleItemIndex;
+            }
+        }
+        else if (lastVisibleItemIndex > 0)
+        {
+            --lastVisibleItemIndex;
+        }
+    }
+    *computedTargetIndex = lastVisibleItemIndex;
+
+    return restoreVisibleWindow();
 }
 
 // Calculates the next group header index for a given selection index and item navigation action.
