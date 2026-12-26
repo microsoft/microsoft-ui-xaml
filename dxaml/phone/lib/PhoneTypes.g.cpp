@@ -811,6 +811,22 @@ IFACEMETHODIMP DatePickerFlyoutFactory::CreateInstance(_In_opt_ IInspectable* pO
 Cleanup:
     RRETURN(hr);
 }
+IFACEMETHODIMP
+DatePickerFlyoutFactory::ActivateInstance(
+    _Outptr_ IInspectable** ppInspectable)
+{
+    HRESULT hr = S_OK;
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyout> datePickerFlyout;
+
+    IFCPTR(ppInspectable);
+    IFC(wrl::MakeAndInitialize<DatePickerFlyout>(&datePickerFlyout));
+
+    *ppInspectable = datePickerFlyout.Detach();
+
+Cleanup:
+    RRETURN(hr);
+}
+
 // Static properties.
 
 // Dependency properties initializing functions

@@ -241,7 +241,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass DatePickerFlyout
         : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
-        [method_name("CreateInstance")] DatePickerFlyout();
         String CalendarIdentifier;
         Windows.Foundation.DateTime Date;
         Boolean DayVisible;
@@ -264,6 +263,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty DayFormatProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MonthFormatProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty YearFormatProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutFactory2")]
+        {
+            [method_name("CreateInstance")] DatePickerFlyout();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

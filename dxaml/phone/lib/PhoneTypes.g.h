@@ -221,7 +221,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class DatePickerFlyoutFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutStatics>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutFactory2>
     {
 
     friend class DatePickerFlyoutGenerated;
@@ -232,6 +232,8 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
          static _Check_return_ HRESULT EnsureProperties();
          static void ClearProperties();
         IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyout** ppInstance);
+        IFACEMETHOD(ActivateInstance)(
+            _Outptr_ IInspectable** ppInspectable);
 
         // Properties.
 
