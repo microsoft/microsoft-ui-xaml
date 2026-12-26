@@ -373,9 +373,9 @@ namespace Internal
                     if (iswdigit(token[0]))
                     {
                         errno = 0;
-                        wchar_t* end = nullptr;
-                        const long parsed = std::wcstol(token.c_str(), &end, 10);
-                        if (end == token.c_str() || errno == ERANGE)
+                        wchar_t* parseEnd = nullptr;
+                        const long parsed = std::wcstol(token.c_str(), &parseEnd, 10);
+                        if (parseEnd == token.c_str() || errno == ERANGE)
                         {
                             IFC_RETURN(E_INVALIDARG);
                         }
