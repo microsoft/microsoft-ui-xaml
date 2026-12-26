@@ -12,7 +12,9 @@ namespace Microsoft.UI.Xaml.Controls
     [NativeName("CRichTextBlock")]
     [ContentProperty("Blocks")]
     [ClassFlags(CanConvertFromString = true)]
-    public sealed class RichTextBlock
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class RichTextBlock
         : Microsoft.UI.Xaml.FrameworkElement
     {
         #region Properties
@@ -436,6 +438,7 @@ namespace Microsoft.UI.Xaml.Controls
 
         #endregion
 
+        [Version(2)]
         public RichTextBlock() { }
     }
 }
