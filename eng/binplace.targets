@@ -36,6 +36,9 @@
       <BinplaceItem Include="$(OutDir)$(TargetName).pdb" Condition="Exists('$(OutDir)$(TargetName).pdb')">
         <Destination>$(SymbolsBinDir)</Destination>
       </BinplaceItem>
+      <BinplaceItem Include="$(OutDir)$(TargetName).map" Condition="Exists('$(OutDir)$(TargetName).map')">
+        <Destination>$(SymbolsBinDir)</Destination>
+      </BinplaceItem>
 
       <!-- winmdobj type projects are .net projects that produce a .winmdobj that is run through the winmdexp tool that produces the .winmd -->
       <BinplaceItem Include="$(OutDir)$(AssemblyName).winmd" Condition="'$(OutputType)' == 'winmdobj'"/>
