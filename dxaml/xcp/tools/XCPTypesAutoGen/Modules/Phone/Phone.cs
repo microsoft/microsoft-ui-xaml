@@ -395,8 +395,13 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "8a819c6d-77f5-45b4-9e93-608e879dc5ef")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true, PreserveDefaultActivation = true)]
     public class TimePickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
+        [Version(2)]
+        public TimePickerFlyout() { }
+
         [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
         public Windows.Foundation.String ClockIdentifier
         {
