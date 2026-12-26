@@ -973,6 +973,11 @@ this.Write("#pragma warning restore 0612, 0618\r\n");
 
                              }
                          }
+                         else if (uentry.IsDecimal)
+                         {
+this.Write("                userType.CreateFromStringMethod = x => (global::System.Object)global::System.Decimal.Parse(x, global::System.Globalization.NumberStyles.Float, global::System.Globalization.CultureInfo.InvariantCulture);\r\n");
+
+                         }
                          foreach(InternalXamlUserMemberInfo mem in uentry.Members)   
                          {                                                           
 this.Write("                userType.AddMemberName(\"");
