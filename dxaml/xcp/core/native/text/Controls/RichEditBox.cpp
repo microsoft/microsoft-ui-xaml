@@ -558,6 +558,26 @@ _Check_return_ HRESULT CRichEditBox::ShouldNavigateLinkOnMouseClick(_Out_ bool *
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
+//     Filters out specific key strokes for RichEditBox.
+//
+//---------------------------------------------------------------------------
+bool CRichEditBox::ShouldProcessKeyMessage(_In_ CEventArgs* pEventArgs)
+{
+    CKeyEventArgs* pKeyEventArgs = static_cast<CKeyEventArgs*>(pEventArgs);
+    if (pKeyEventArgs
+        && !m_isCtrlTabEnabled
+        && pKeyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Tab
+        && pKeyEventArgs->IsCtrlPressed())
+    {
+        return false;
+    }
+
+    return CTextBoxBase::ShouldProcessKeyMessage(pEventArgs);
+}
+
+//---------------------------------------------------------------------------
+//
+//  Synopsis:
 //       Event handler for KeyDown event.
 //
 //---------------------------------------------------------------------------
@@ -669,6 +689,17 @@ _Check_return_ HRESULT CRichEditBox::OnApplyTemplate()
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CRichEditBox::OnCharacterReceived(_In_ CEventArgs* pEventArgs)
 {
+    CCharacterReceivedRoutedEventArgs* pCharacterReceivedArgs = static_cast<CCharacterReceivedRoutedEventArgs*>(pEventArgs);
+    if (pCharacterReceivedArgs && !m_isCtrlTabEnabled && pCharacterReceivedArgs->m_platformKeyCode == L'\t')
+    {
+        XUINT32 modifierKeys = 0;
+        IFC_RETURN(gps->GetKeyboardModifiersState(&modifierKeys));
+        if (modifierKeys & KEY_MODIFIER_CTRL)
+        {
+            return S_OK;
+        }
+    }
+
     IFC_RETURN(CTextBoxBase::OnCharacterReceived(pEventArgs));
 
     // TextBox in the XAML layer needs to be notified when pText is changed so it can
