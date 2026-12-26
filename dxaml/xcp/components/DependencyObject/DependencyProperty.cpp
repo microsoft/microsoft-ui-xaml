@@ -357,7 +357,9 @@ CDependencyProperty::GetDefaultValue(
         return S_OK;
 
     case KnownPropertyIndex::UIElement_IsTabStop:
-        if (type->m_nIndex == KnownTypeIndex::UserControl)
+        // Matches the m_isTabStop values set by the CControl and CUserControl constructors. Page and
+        // custom types derived from UserControl create a CUserControl-based core object.
+        if (DirectUI::MetadataAPI::IsAssignableFrom(KnownTypeIndex::UserControl, type->m_nIndex))
         {
             defaultValue->SetBool(FALSE);
         }
