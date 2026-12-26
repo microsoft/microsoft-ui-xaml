@@ -34,7 +34,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyWriteReportsWhereXamlIsWrong)
-            TEST_METHOD_PROPERTY(L"Description", L"For an unknown type, property or markup extension, a property that is set twice, a missing end tag and a text that is no XAML, Write returns the index of the stream, the line and the position, writes the stream before it and leaves the output of the wrong one empty.")
+            TEST_METHOD_PROPERTY(L"Description", L"For an unknown type, property or markup extension, a property that is set twice, a missing end tag, a text that is no XAML and an empty one, Write returns the index of the stream, the line and the position, writes the stream before it and leaves the output of the wrong one empty.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyAppTypesStayUsableAfterWrite)

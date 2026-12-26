@@ -671,6 +671,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             { inGrid(L"<TextBlock Text='Hello'><TextBlock.Text>Hello</TextBlock.Text></TextBlock>"), 2, 28 },
             { inGrid(L"<TextBlock>"), 3, 3 },
             { L"Hello", 1, 1 },
+            { L"", 1, 1 },
         };
 
         for (const auto& wrong : cases)
