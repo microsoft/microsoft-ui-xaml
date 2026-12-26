@@ -4026,6 +4026,8 @@ namespace Microsoft.UI.Xaml.Controls
     [TypeFlags(IsCreateableFromXAML = false)]
     [NativeName("CRowDefinitionCollection")]
     [Guids(ClassGuid = "1d4e2cf0-d66f-47d2-87f5-1516520a5ea5")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class RowDefinitionCollection
      : Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection<RowDefinition>
     {
@@ -4036,6 +4038,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public RowDefinitionCollection() { }
     }
 
