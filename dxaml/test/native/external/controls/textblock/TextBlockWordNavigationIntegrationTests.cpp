@@ -7,6 +7,9 @@
 #include <XamlTailored.h>
 #include <CommonTestSetupHelper.h>
 #include <TestCleanupWrapper.h>
+#include <TestEvent.h>
+#include <SafeEventRegistration.h>
+#include <FocusTestHelper.h>
 
 #include <string>
 #include <utility>
@@ -120,6 +123,260 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             return segments;
         }
+
+        // The words of a text that consists of 'texts', one right after the other.
+        std::vector<Word> ConsecutiveWords(const std::vector<const wchar_t*>& texts)
+        {
+            std::vector<Word> words;
+            int start = 0;
+            for (const wchar_t* text : texts)
+            {
+                words.push_back(Word{ start, text });
+                start += static_cast<int>(words.back().text.length());
+            }
+            return words;
+        }
+
+        // The word that 'range' holds. Its start is the number of characters in front of it in the document range, which,
+        // unlike RangeStart, needs no text selection. UI thread.
+        Word ReadWord(xaml_automation::Provider::ITextProvider^ provider, xaml_automation::Provider::ITextRangeProvider^ range)
+        {
+            auto before = provider->DocumentRange->Clone();
+            before->MoveEndpointByRange(xaml_automation::Text::TextPatternRangeEndpoint::End, range, xaml_automation::Text::TextPatternRangeEndpoint::Start);
+            return Word{ static_cast<int>(RangeText(before).length()), RangeText(range) };
+        }
+
+        // Moves through the words of 'element' to the end and back again, then asks for the word at every character.
+        // Returns the first of the three that differs from 'expected', or an empty string. UI thread.
+        std::wstring FindWrongWords(xaml::FrameworkElement^ element, const std::vector<Word>& expected)
+        {
+            namespace AT = xaml_automation::Text;
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(element);
+            auto provider = safe_cast<xaml_automation::Provider::ITextProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Text));
+
+            // A walk that gets stuck ends a few words after it should have.
+            const size_t maxWords = expected.size() + 3;
+
+            auto range = provider->DocumentRange->Clone();
+            range->MoveEndpointByRange(AT::TextPatternRangeEndpoint::End, range, AT::TextPatternRangeEndpoint::Start);
+            range->ExpandToEnclosingUnit(AT::TextUnit::Word);
+            std::vector<Word> forward = { ReadWord(provider, range) };
+            while (forward.size() < maxWords && range->Move(AT::TextUnit::Word, 1) != 0)
+            {
+                forward.push_back(ReadWord(provider, range));
+            }
+            if (!(forward == expected))
+            {
+                return L"forward" + Describe(forward);
+            }
+
+            std::vector<Word> backward = { ReadWord(provider, range) };
+            while (backward.size() < maxWords && range->Move(AT::TextUnit::Word, -1) != 0)
+            {
+                backward.push_back(ReadWord(provider, range));
+            }
+            if (!(backward == std::vector<Word>(expected.rbegin(), expected.rend())))
+            {
+                return L"backward" + Describe(backward);
+            }
+
+            for (const Word& word : expected)
+            {
+                const int end = word.start + static_cast<int>(word.text.length());
+                for (int character = word.start; character < end; character++)
+                {
+                    auto atCharacter = provider->DocumentRange->Clone();
+                    atCharacter->MoveEndpointByUnit(AT::TextPatternRangeEndpoint::Start, AT::TextUnit::Character, character);
+                    atCharacter->ExpandToEnclosingUnit(AT::TextUnit::Word);
+                    const Word once = ReadWord(provider, atCharacter);
+                    atCharacter->ExpandToEnclosingUnit(AT::TextUnit::Word);
+                    const Word twice = ReadWord(provider, atCharacter);
+                    if (!(once == word) || !(twice == word))
+                    {
+                        return L"at character " + std::to_wstring(character) + Describe({ once, twice });
+                    }
+                }
+            }
+            return std::wstring();
+        }
+
+        // Logs the words of 'element' and adds what is wrong with them to 'wrong'.
+        void CheckWords(xaml::FrameworkElement^ element, const std::vector<const wchar_t*>& texts, std::wstring& wrong)
+        {
+            const std::vector<Word> expected = ConsecutiveWords(texts);
+            std::wstring found;
+            RunOnUIThread([&]() { found = FindWrongWords(element, expected); });
+            LOG_OUTPUT(L"Expected%s, found %s", Describe(expected).c_str(), found.empty() ? L"them" : found.c_str());
+            if (!found.empty())
+            {
+                wrong += L"Expected" + Describe(expected) + L", found " + found + L". ";
+            }
+        }
+
+        // A text with signs, as the words that a screen reader moves through. Ctrl+Right and Ctrl+Left in caret browsing stop
+        // where these words start, and at the end of the last one.
+        struct SignCase
+        {
+            std::vector<const wchar_t*> words;
+            const wchar_t* language;
+            bool isInRuns; // each word in a Run of its own, instead of all of them in Text
+        };
+
+        std::vector<SignCase> SignCases()
+        {
+            return {
+                { { L"Rows ", L"& ", L"cells" }, L"en-US", false },
+                { { L"None ", L"/ ", L"Single" }, L"en-US", false },
+                { { L"Column ", L"\u2014 ", L"resize" }, L"en-US", false },
+                { { L"C# ", L"& ", L"C++" }, L"en-US", false },
+                { { L"a ", L"- ", L"b" }, L"en-US", false },
+                { { L"1 ", L"+ ", L"2" }, L"en-US", false },
+                { { L"a ", L"&& ", L"b" }, L"en-US", false },
+                { { L"a ", L"/ ", L"/ ", L"b" }, L"en-US", false },
+                { { L"& ", L"cells" }, L"en-US", false },
+                { { L"Rows ", L"&" }, L"en-US", false },
+                { { L"& ", L"/" }, L"en-US", false },
+                { { L"Rows  ", L"&  ", L"cells" }, L"en-US", false },
+                { { L"Rows", L"\n", L"- ", L"cells" }, L"en-US", false },
+                { { L"Rows ", L"\n ", L"& ", L"cells" }, L"en-US", false },
+                { { L"\u05E9\u05DC\u05D5\u05DD ", L"& ", L"\u05E2\u05D5\u05DC\u05DD" }, L"he-IL", false },
+                // Signs next to a letter still belong to its word.
+                { { L"Save, ", L"(all) ", L"files." }, L"en-US", false },
+            };
+        }
+
+        xaml_docs::Run^ CreateRun(const wchar_t* text)
+        {
+            auto run = ref new xaml_docs::Run();
+            run->Text = ref new Platform::String(text);
+            return run;
+        }
+
+        // UI thread.
+        xaml_controls::TextBlock^ CreateTextBlock(const SignCase& signCase)
+        {
+            auto textBlock = ref new xaml_controls::TextBlock();
+            textBlock->Language = ref new Platform::String(signCase.language);
+            if (std::wstring(signCase.language) == L"he-IL")
+            {
+                textBlock->FlowDirection = xaml::FlowDirection::RightToLeft;
+            }
+            std::wstring text;
+            for (const wchar_t* word : signCase.words)
+            {
+                text += word;
+                if (signCase.isInRuns)
+                {
+                    textBlock->Inlines->Append(CreateRun(word));
+                }
+            }
+            if (!signCase.isInRuns)
+            {
+                textBlock->Text = ref new Platform::String(text.c_str());
+            }
+            return textBlock;
+        }
+
+        // A RichTextBlock with the paragraphs "Rows & cells", "None / Single" and "- item". One line of 30 px fits into its
+        // 45 px, so 'overflow' shows the paragraphs after the first one. UI thread.
+        xaml_controls::RichTextBlock^ CreateRichTextBlock(xaml_controls::RichTextBlockOverflow^ overflow)
+        {
+            auto richTextBlock = ref new xaml_controls::RichTextBlock();
+            richTextBlock->Language = L"en-US";
+            richTextBlock->Width = 300;
+            richTextBlock->Height = 45;
+            richTextBlock->LineStackingStrategy = xaml::LineStackingStrategy::BlockLineHeight;
+            richTextBlock->LineHeight = 30;
+            for (const wchar_t* text : { L"Rows & cells", L"None / Single", L"- item" })
+            {
+                auto paragraph = ref new xaml_docs::Paragraph();
+                paragraph->Inlines->Append(CreateRun(text));
+                richTextBlock->Blocks->Append(paragraph);
+            }
+            overflow->Width = 300;
+            overflow->Height = 100;
+            richTextBlock->OverflowContentTarget = overflow;
+            return richTextBlock;
+        }
+
+        // Presses 'key' with Ctrl, and with Shift if asked to, in the element that has the focus. XAML gets the key as a window
+        // message and reads Ctrl and Shift from the key state of its thread, so this needs no real input.
+        void PressWithCtrl(xaml::UIElement^ element, unsigned int key, bool withShift = false)
+        {
+            RunOnUIThread([&]()
+            {
+                BYTE before[256] = {};
+                VERIFY_IS_TRUE(!!::GetKeyboardState(before));
+                auto restore = wil::scope_exit([&]() { ::SetKeyboardState(before); });
+                BYTE pressed[256] = {};
+                pressed[VK_CONTROL] = 0x80;
+                pressed[VK_SHIFT] = withShift ? 0x80 : 0;
+                VERIFY_IS_TRUE(!!::SetKeyboardState(pressed));
+                TestServices::WindowHelper->InjectWindowMessage(WM_KEYDOWN, key, 0x00000001, element->XamlRoot);
+                TestServices::WindowHelper->InjectWindowMessage(WM_KEYUP, key, 0xC0000001, element->XamlRoot);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        // Presses Ctrl and 'key' until the caret doesn't move any more or has been at 'count' places. Returns the places, from
+        // where it was at first, as offsets from 'start'.
+        template <typename T>
+        std::vector<int> CtrlArrowPlaces(T^ element, unsigned int key, int start, size_t count)
+        {
+            auto readPlace = [&]()
+            {
+                int place = 0;
+                RunOnUIThread([&]() { place = element->SelectionStart->Offset - start; });
+                return place;
+            };
+            std::vector<int> places = { readPlace() };
+            while (places.size() < count)
+            {
+                PressWithCtrl(element, key);
+                const int place = readPlace();
+                if (place == places.back())
+                {
+                    break;
+                }
+                places.push_back(place);
+            }
+            return places;
+        }
+
+        std::wstring Describe(const std::vector<int>& places)
+        {
+            std::wstring description;
+            for (int place : places)
+            {
+                description += L" " + std::to_wstring(place);
+            }
+            return description;
+        }
+
+        // Moves the caret, which is at the start of 'texts', to their end with Ctrl+Right and back again with Ctrl+Left. Logs
+        // where it stopped and adds what is wrong with that to 'wrong'.
+        template <typename T>
+        void CheckCtrlArrows(T^ element, const std::vector<const wchar_t*>& texts, std::wstring& wrong)
+        {
+            const std::vector<Word> words = ConsecutiveWords(texts);
+            std::vector<int> expected;
+            for (const Word& word : words)
+            {
+                expected.push_back(word.start);
+            }
+            expected.push_back(words.back().start + static_cast<int>(words.back().text.length()));
+
+            int start = 0;
+            RunOnUIThread([&]() { start = element->SelectionStart->Offset; });
+            const std::vector<int> right = CtrlArrowPlaces(element, VK_RIGHT, start, expected.size());
+            const std::vector<int> left = CtrlArrowPlaces(element, VK_LEFT, start, expected.size());
+            const std::wstring found = L"Expected" + Describe(words) + L", Ctrl+Right stops at" + Describe(right) + L", Ctrl+Left at" + Describe(left);
+            LOG_OUTPUT(L"%s", found.c_str());
+            if (right != expected || left != std::vector<int>(expected.rbegin(), expected.rend()))
+            {
+                wrong += found + L". ";
+            }
+        }
     }
 
     bool TextBlockWordNavigationIntegrationTests::ClassSetup()
@@ -228,6 +485,213 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(expected == forward, cases[i].language);
             VERIFY_IS_TRUE(expectedBackward == backward, cases[i].language);
         }
+    }
+
+    // Catches a sign with spaces around it that is a word going forward, but not going back. A client that moves by words
+    // then never gets past it: each move ends at the word in front of the sign again.
+    void TextBlockWordNavigationIntegrationTests::VerifyUiaWordNavigationPassesSignsThatStandAlone()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+        std::vector<SignCase> cases = SignCases();
+        // A sign can also start a Run.
+        cases.push_back({ { L"Total", L": ", L"12" }, L"en-US", true });
+
+        xaml_controls::StackPanel^ root = nullptr;
+        std::vector<xaml_controls::TextBlock^> textBlocks;
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    root = nullptr;
+                    textBlocks.clear();
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            for (const auto& signCase : cases)
+            {
+                auto textBlock = CreateTextBlock(signCase);
+                root->Children->Append(textBlock);
+                textBlocks.push_back(textBlock);
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // All texts are read before the check, so that the log has each of them.
+        std::wstring wrong;
+        for (size_t i = 0; i < cases.size(); i++)
+        {
+            CheckWords(textBlocks[i], cases[i].words, wrong);
+        }
+        VERIFY_IS_TRUE(wrong.empty(), wrong.c_str());
+    }
+
+    // RichTextBlock and RichTextBlockOverflow use the same word steps, each of them for the part of the text that it shows.
+    void TextBlockWordNavigationIntegrationTests::VerifyUiaWordNavigationPassesSignsInRichTextBlockAndOverflow()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        xaml_controls::RichTextBlockOverflow^ overflow = nullptr;
+        xaml_controls::RichTextBlock^ withObject = nullptr;
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    richTextBlock = nullptr;
+                    overflow = nullptr;
+                    withObject = nullptr;
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            overflow = ref new xaml_controls::RichTextBlockOverflow();
+            richTextBlock = CreateRichTextBlock(overflow);
+
+            auto border = ref new xaml_controls::Border();
+            border->Width = 12;
+            border->Height = 12;
+            auto container = ref new xaml_docs::InlineUIContainer();
+            container->Child = border;
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(CreateRun(L"Save"));
+            paragraph->Inlines->Append(container);
+            paragraph->Inlines->Append(CreateRun(L" & close"));
+            withObject = ref new xaml_controls::RichTextBlock();
+            withObject->Language = L"en-US";
+            withObject->Blocks->Append(paragraph);
+
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(richTextBlock);
+            root->Children->Append(overflow);
+            root->Children->Append(withObject);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool hasOverflowContent = false;
+        RunOnUIThread([&]() { hasOverflowContent = richTextBlock->HasOverflowContent; });
+        VERIFY_IS_TRUE(hasOverflowContent, L"The overflow shows the paragraphs after the first one");
+
+        std::wstring wrong;
+        CheckWords(richTextBlock, { L"Rows ", L"& ", L"cells" }, wrong);
+        CheckWords(overflow, { L"None ", L"/ ", L"Single", L"\n", L"- ", L"item" }, wrong);
+        // The object has no text. The space after it is a word, because the object ends the word in front of it.
+        CheckWords(withObject, { L"Save", L" ", L"& ", L"close" }, wrong);
+        VERIFY_IS_TRUE(wrong.empty(), wrong.c_str());
+    }
+
+    // Ctrl+Right and Ctrl+Left in caret browsing take the same word steps. Catches a sign that one of them stops at and the
+    // other one passes.
+    void TextBlockWordNavigationIntegrationTests::VerifyCtrlArrowsStopAtSignsThatStandAlone()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 600), 1.0f);
+
+        const std::vector<SignCase> cases = SignCases();
+        std::vector<xaml_controls::TextBlock^> textBlocks;
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        xaml_controls::RichTextBlockOverflow^ overflow = nullptr;
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    textBlocks.clear();
+                    richTextBlock = nullptr;
+                    overflow = nullptr;
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            for (const auto& signCase : cases)
+            {
+                auto textBlock = CreateTextBlock(signCase);
+                textBlock->IsTextSelectionEnabled = true;
+                root->Children->Append(textBlock);
+                textBlocks.push_back(textBlock);
+            }
+            overflow = ref new xaml_controls::RichTextBlockOverflow();
+            richTextBlock = CreateRichTextBlock(overflow);
+            root->Children->Append(richTextBlock);
+            root->Children->Append(overflow);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Caret browsing is a setting of the whole process.
+        TestServices::WindowHelper->SetCaretBrowsingModeGlobal(true, false);
+        auto turnOffCaretBrowsing = wil::scope_exit([]()
+        {
+            try
+            {
+                TestServices::WindowHelper->SetCaretBrowsingModeGlobal(false, false);
+            }
+            catch (...)
+            {
+            }
+        });
+
+        // All texts are read before the check, so that the log has each of them. The focus puts the caret at the first character.
+        std::wstring wrong;
+        for (size_t i = 0; i < cases.size(); i++)
+        {
+            FocusTestHelper::EnsureFocus(textBlocks[i], xaml::FocusState::Keyboard);
+            CheckCtrlArrows(textBlocks[i], cases[i].words, wrong);
+        }
+
+        // With Shift, Ctrl+Left selects up to the same places.
+        FocusTestHelper::EnsureFocus(textBlocks[0], xaml::FocusState::Keyboard);
+        PressWithCtrl(textBlocks[0], VK_END);
+        PressWithCtrl(textBlocks[0], VK_LEFT, true /* withShift */);
+        PressWithCtrl(textBlocks[0], VK_LEFT, true /* withShift */);
+        std::wstring selected;
+        RunOnUIThread([&]() { selected = textBlocks[0]->SelectedText->Data(); });
+        LOG_OUTPUT(L"Pressed twice at the end of 'Rows & cells', Ctrl+Shift+Left selects '%s'", selected.c_str());
+        if (selected != L"& cells")
+        {
+            wrong += L"Ctrl+Shift+Left selects '" + selected + L"' instead of '& cells'. ";
+        }
+
+        // The first paragraph is in the RichTextBlock, the second one in the overflow.
+        FocusTestHelper::EnsureFocus(richTextBlock, xaml::FocusState::Keyboard);
+        CheckCtrlArrows(richTextBlock, { L"Rows ", L"& ", L"cells" }, wrong);
+        RunOnUIThread([&]()
+        {
+            auto secondStart = safe_cast<xaml_docs::Paragraph^>(richTextBlock->Blocks->GetAt(1))->Inlines->GetAt(0)->ContentStart;
+            VERIFY_IS_TRUE(overflow->ContentStart->Offset <= secondStart->Offset, L"The overflow shows the second paragraph");
+            richTextBlock->Select(secondStart, secondStart);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        CheckCtrlArrows(richTextBlock, { L"None ", L"/ ", L"Single" }, wrong);
+
+        VERIFY_IS_TRUE(wrong.empty(), wrong.c_str());
     }
 
 } } } } } }

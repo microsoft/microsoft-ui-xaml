@@ -289,6 +289,13 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
         prevNavigator.MoveTo(navigator.GetPosition());
         fMoved = navigator.MoveNext();
 
+        if (fMoved)
+        {
+            // We can start on the whitespace or newline right before the first position to consider
+            const wchar_t startCharacter = prevNavigator.GetCharacter();
+            fPrevSpace = IsXamlWhitespace(startCharacter) || IsXamlNewline(startCharacter);
+        }
+
         // Move navigator to first non-whitespace character
         // Newlines are considered word breaks
         while (    fMoved
@@ -341,6 +348,16 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
             prevNavigator.MoveTo(navigator.GetPosition());
             fMoved = prevNavigator.MovePrevious();
             fPrevSpace = FALSE;
+
+            // Move prevNavigator to first non-whitespace character
+            // Newlines are considered word breaks
+            while (    fMoved
+                   && !IsXamlNewline(prevNavigator.GetCharacter())
+                   &&  IsXamlWhitespace(prevNavigator.GetCharacter()))
+            {
+                fPrevSpace = TRUE;
+                fMoved = prevNavigator.MovePrevious();    // We could hit BOL and return FALSE
+            }
 
             // Consider this position for the line break, and keep going back if not acceptable.
             // We're always checking two consecutive non-whitespace characters.
