@@ -312,6 +312,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return LoadAutoSuggestBox(LR"(<AutoSuggestBox x:Name="autoSuggestBox" Width="200" Canvas.Top="12000" />)", itemsSource, true /*inRootScrollViewer*/);
         }
 
+        // An AutoSuggestBox with the text Rome, a search button and the given elements in its template. The names of the
+        // elements decide which template parts it finds.
+        Asb^ LoadAutoSuggestBoxWithTemplate(const std::wstring& templateElements, Platform::Object^ itemsSource)
+        {
+            const std::wstring markup = LR"(
+                <AutoSuggestBox x:Name="autoSuggestBox" Width="200" Canvas.Top="20" Text="Rome" QueryIcon="Find">
+                    <AutoSuggestBox.Template>
+                        <ControlTemplate TargetType="AutoSuggestBox"><Grid x:Name="LayoutRoot">)" + templateElements + LR"(</Grid></ControlTemplate>
+                    </AutoSuggestBox.Template>
+                </AutoSuggestBox>)";
+            return LoadAutoSuggestBox(markup.c_str(), itemsSource);
+        }
+
+        // The template has every part but the TextBox, because the app's text box has a name of its own.
+        Asb^ LoadAutoSuggestBoxWithoutTextBoxPart()
+        {
+            return LoadAutoSuggestBoxWithTemplate(LR"(
+                <TextBox x:Name="AppTextBox" />
+                <Popup x:Name="SuggestionsPopup" ShouldConstrainToRootBounds="False">
+                    <Border x:Name="SuggestionsContainer" Background="White"><ListView x:Name="SuggestionsList" IsItemClickEnabled="True" /></Border>
+                </Popup>)", CreateStandardSuggestions());
+        }
+
+        void VerifyFocused(Asb^ autoSuggestBox, Platform::String^ elementName)
+        {
+            auto element = TreeHelper::GetVisualChildByName(autoSuggestBox, elementName);
+            VERIFY_IS_NOT_NULL(element);
+            VERIFY_ARE_EQUAL(GetIdentity(element), GetIdentity(xaml_input::FocusManager::GetFocusedElement(autoSuggestBox->XamlRoot)));
+        }
+
         // The string items joined with ','.
         std::wstring JoinItems(wfc::IVector<Platform::Object^>^ items)
         {
@@ -442,6 +472,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TestServices::WindowHelper->WaitForIdle();
             }
         };
+
+        // Test thread: opens the suggestion list and moves the focus to its first suggestion with the gamepad.
+        xaml_controls::ListView^ OpenListAndFocusFirstSuggestion(Asb^ autoSuggestBox, AsbHarness& h)
+        {
+            xaml_controls::ListView^ suggestionsList = nullptr;
+            RunOnUIThread([&]()
+            {
+                auto popup = GetSuggestionsPopup(autoSuggestBox);
+                VERIFY_IS_NOT_NULL(popup);
+                suggestionsList = GetSuggestionsList(popup);
+                VERIFY_IS_NOT_NULL(suggestionsList);
+                h.AttachPopup(popup);
+            });
+            h.SetListOpen(autoSuggestBox, true);
+
+            TestServices::KeyboardHelper->GamepadDpadDown();
+            h.suggestionChosen->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(0, suggestionsList->SelectedIndex);
+                auto container = suggestionsList->ContainerFromIndex(0);
+                VERIFY_IS_NOT_NULL(container);
+                VERIFY_ARE_EQUAL(GetIdentity(container), GetIdentity(xaml_input::FocusManager::GetFocusedElement(autoSuggestBox->XamlRoot)));
+            });
+            return suggestionsList;
+        }
     }
 
     bool AutoSuggestBoxCoverageIntegrationTests::ClassSetup()
@@ -1391,9 +1448,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
 
-        // A custom template without a TextBox part makes the control dereference the missing part when a query is
-        // submitted (item click or Enter), and one without a SuggestionsList part does so when the list closes. So this
-        // template keeps the SuggestionsList, and the list is only opened and closed programmatically.
+        // Here the list is only opened and closed programmatically. The tests below submit a query and press keys without a
+        // TextBox part, and close the list without a SuggestionsList part.
         Asb^ autoSuggestBox = nullptr;
         xaml_primitives::Popup^ popup = nullptr;
         xaml_controls::ListView^ suggestionsList = nullptr;
@@ -1450,6 +1506,225 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_FALSE(popup->IsOpen);
             VERIFY_ARE_EQUAL(-1, suggestionsList->SelectedIndex);
             VERIFY_ARE_EQUAL(suggestions->Size, suggestionsList->Items->Size);
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::SearchButtonSubmitsQueryWithoutSuggestionsListPart()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        xaml::FrameworkElement^ queryButton = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = LoadAutoSuggestBoxWithTemplate(LR"(<TextBox x:Name="TextBox" Style="{TemplateBinding TextBoxStyle}" />)", nullptr);
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            queryButton = TreeHelper::GetVisualChildByName(autoSuggestBox, L"QueryButton");
+            VERIFY_IS_NOT_NULL(queryButton);
+        });
+
+        TestServices::InputHelper->Tap(queryButton);
+        h.querySubmitted->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, h.log->querySubmittedCount);
+            VerifyText(L"Rome", h.log->lastQueryText);
+            VERIFY_IS_NULL(h.log->lastChosenSuggestion);
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::SuggestionListClosesWithoutSuggestionsListPart()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        xaml_primitives::Popup^ popup = nullptr;
+        auto suggestions = CreateStandardSuggestions();
+        AsbHarness h;
+
+        // The app's list has a name of its own and gets the suggestions from the template.
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = LoadAutoSuggestBoxWithTemplate(LR"(
+                <TextBox x:Name="TextBox" />
+                <Popup x:Name="SuggestionsPopup" ShouldConstrainToRootBounds="False">
+                    <Border x:Name="SuggestionsContainer" Background="White"><ListView x:Name="AppList" ItemsSource="{TemplateBinding ItemsSource}" /></Border>
+                </Popup>)", suggestions);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
+
+        RunOnUIThread([&]()
+        {
+            popup = GetSuggestionsPopup(autoSuggestBox);
+            VERIFY_IS_NOT_NULL(popup);
+            h.AttachPopup(popup);
+        });
+        h.SetListOpen(autoSuggestBox, true);
+        RunOnUIThread([&]() { VerifyListItems(suggestions, GetSuggestionsList(popup)); });
+
+        h.SetListOpen(autoSuggestBox, false);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(autoSuggestBox->IsSuggestionListOpen);
+            VERIFY_IS_FALSE(popup->IsOpen);
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::InvokeSubmitsOwnTextWithoutTextBoxPart()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = LoadAutoSuggestBoxWithoutTextBoxPart();
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(autoSuggestBox);
+            VERIFY_IS_NOT_NULL(peer);
+            auto invokeProvider = dynamic_cast<xaml_automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invokeProvider);
+            invokeProvider->Invoke();
+
+            VERIFY_ARE_EQUAL(1, h.log->querySubmittedCount);
+            VerifyText(L"Rome", h.log->lastQueryText);
+            VERIFY_IS_NULL(h.log->lastChosenSuggestion);
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::EscapeClosesSuggestionListWithoutTextBoxPart()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]() { autoSuggestBox = LoadAutoSuggestBoxWithoutTextBoxPart(); });
+        TestServices::WindowHelper->WaitForIdle();
+        auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
+
+        RunOnUIThread([&]()
+        {
+            auto popup = GetSuggestionsPopup(autoSuggestBox);
+            VERIFY_IS_NOT_NULL(popup);
+            h.AttachPopup(popup);
+        });
+        h.SetListOpen(autoSuggestBox, true);
+        RunOnUIThread([&]() { VerifyFocused(autoSuggestBox, L"AppTextBox"); });
+
+        TestServices::KeyboardHelper->Escape();
+        h.popupClosed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(autoSuggestBox->IsSuggestionListOpen);
+            VerifyFocused(autoSuggestBox, L"AppTextBox");
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::EscapeInSuggestionListClosesItWithoutTextBoxPart()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = LoadAutoSuggestBoxWithoutTextBoxPart();
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
+        OpenListAndFocusFirstSuggestion(autoSuggestBox, h);
+
+        TestServices::KeyboardHelper->Escape();
+        h.popupClosed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(autoSuggestBox->IsSuggestionListOpen);
+            VERIFY_ARE_EQUAL(0, h.log->querySubmittedCount);
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::UpAtFirstSuggestionClearsSelectionWithoutTextBoxPart()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = LoadAutoSuggestBoxWithoutTextBoxPart();
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
+        auto suggestionsList = OpenListAndFocusFirstSuggestion(autoSuggestBox, h);
+
+        TestServices::KeyboardHelper->GamepadDpadUp();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(-1, suggestionsList->SelectedIndex);
+            VERIFY_IS_TRUE(autoSuggestBox->IsSuggestionListOpen);
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::GamepadChoosesSuggestionWithoutSuggestionsPopupPart()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+
+        // The app's popup has a name of its own, so nothing opens it, and no suggestion has a container to focus.
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = LoadAutoSuggestBoxWithTemplate(LR"(
+                <TextBox x:Name="TextBox" />
+                <Popup x:Name="AppPopup">
+                    <Border x:Name="SuggestionsContainer"><ListView x:Name="SuggestionsList" /></Border>
+                </Popup>)", CreateStandardSuggestions());
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        auto closeSuggestionList = CloseSuggestionListOnExit(autoSuggestBox);
+
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(TrySetIsSuggestionListOpen(autoSuggestBox, true)); });
+        h.gotFocus->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->GamepadDpadDown();
+        h.suggestionChosen->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, h.log->suggestionChosenCount);
+            VerifyText(L"Red", h.log->lastChosenItem);
+            VerifyText(L"Red", GetTextBoxPart(autoSuggestBox)->Text);
+            VerifyFocused(autoSuggestBox, L"TextBox");
         });
     }
 

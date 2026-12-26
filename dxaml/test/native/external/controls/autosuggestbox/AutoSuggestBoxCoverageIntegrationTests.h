@@ -69,6 +69,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(SearchButtonSubmitsQueryWithoutSuggestionsListPart)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the search button of an AutoSuggestBox whose template only has a TextBox raises QuerySubmitted with the text of the TextBox.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SuggestionListClosesWithoutSuggestionsListPart)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the suggestion list closes when the list in the template has a name that AutoSuggestBox doesn't know.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(InvokeSubmitsOwnTextWithoutTextBoxPart)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a UI Automation client can submit the query of an AutoSuggestBox whose template has no TextBox part, and that QuerySubmitted then has the Text of the AutoSuggestBox.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EscapeClosesSuggestionListWithoutTextBoxPart)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Escape in the app's own text box closes the suggestion list when the template has no TextBox part.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EscapeInSuggestionListClosesItWithoutTextBoxPart)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Escape closes the suggestion list while a suggestion has the focus and the template has no TextBox part.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UpAtFirstSuggestionClearsSelectionWithoutTextBoxPart)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Up on the gamepad takes back the selection of the first suggestion when the template has no TextBox part that could get the focus.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GamepadChoosesSuggestionWithoutSuggestionsPopupPart)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Down on the gamepad chooses a suggestion and leaves the focus in the TextBox when the list isn't shown because the template has no SuggestionsPopup part.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(TextChangedArgsCheckCurrentTracksLatestChange)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that AutoSuggestBoxTextChangedEventArgs.CheckCurrent is true only for the latest change's args, including inside the handler, and false for args no AutoSuggestBox raised.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

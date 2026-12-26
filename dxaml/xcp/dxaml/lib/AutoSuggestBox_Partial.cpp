@@ -405,7 +405,7 @@ _Check_return_ HRESULT AutoSuggestBox::OnPropertyChanged2(_In_ const PropertyCha
                         // when the popup isn't open, since otherwise that opens up the possibility
                         // of interacting with the suggestion list even when it's closed.
                         m_ignoreSelectionChanges = true;
-                        IFC_RETURN(m_tpSuggestionsPart.AsOrNull<ISelector>()->put_SelectedIndex(-1));
+                        IFC_RETURN(ClearSuggestionListSelection());
                         m_ignoreSelectionChanges = false;
                     }
                 }
@@ -610,10 +610,8 @@ AutoSuggestBox::OnSuggestionListKeyDown(
             (selectedIndex == lastIndex && IsSuggestionListVectorReversed()))
         {
             IFC_RETURN(UpdateTextBoxText(m_userTypedText.Get(), xaml_controls::AutoSuggestionBoxTextChangeReason_ProgrammaticChange));
-            IFC_RETURN(m_tpSuggestionsPart.AsOrNull<ISelector>()->put_SelectedIndex(-1));
-
-            BOOLEAN succeeded = FALSE;
-            IFC_RETURN(m_tpTextBoxPart.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
+            IFC_RETURN(ClearSuggestionListSelection());
+            IFC_RETURN(FocusTextBox());
         }
 
         wasHandledLocally = true;
@@ -637,8 +635,7 @@ AutoSuggestBox::OnSuggestionListKeyDown(
         // Close the suggestion list.
         IFC_RETURN(put_IsSuggestionListOpen(FALSE));
         // Return the focus to the TextBox.
-        BOOLEAN succeeded = FALSE;
-        IFC_RETURN(m_tpTextBoxPart.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
+        IFC_RETURN(FocusTextBox());
 
         wasHandledLocally = true;
     }
@@ -786,7 +783,7 @@ _Check_return_ HRESULT AutoSuggestBox::ProgrammaticSubmitQuery()
         m_ignoreSelectionChanges = false;
     });
 
-    IFC_RETURN(m_tpSuggestionsPart.AsOrNull<ISelector>()->put_SelectedIndex(-1));
+    IFC_RETURN(ClearSuggestionListSelection());
     cleanupGuard.release();
 
     IFC_RETURN(SubmitQuery(nullptr));
@@ -851,7 +848,8 @@ Cleanup:
 }
 
 //------------------------------------------------------------------------------
-// Raises the QuerySubmitted event using the current content of the TextBox.
+// Raises the QuerySubmitted event using the current content of the TextBox, or
+// the control's own Text if the template has no TextBox.
 //------------------------------------------------------------------------------
 _Check_return_ HRESULT
 AutoSuggestBox::SubmitQuery(_In_opt_ IInspectable* pChosenSuggestion)
@@ -863,7 +861,14 @@ AutoSuggestBox::SubmitQuery(_In_opt_ IInspectable* pChosenSuggestion)
 
     IFC(ctl::make(&spEventArgs));
 
-    IFC(m_tpTextBoxPart->get_Text(strQueryText.GetAddressOf()));
+    if (m_tpTextBoxPart)
+    {
+        IFC(m_tpTextBoxPart->get_Text(strQueryText.GetAddressOf()));
+    }
+    else
+    {
+        IFC(get_Text(strQueryText.GetAddressOf()));
+    }
     IFC(spEventArgs->put_QueryText(strQueryText.Get()));
 
     IFC(spEventArgs->put_ChosenSuggestion(pChosenSuggestion));
@@ -1099,7 +1104,7 @@ AutoSuggestBox::OnKeyDown(
                             else
                             {
                                 IFC_RETURN(UpdateTextBoxText(m_userTypedText.Get(), xaml_controls::AutoSuggestionBoxTextChangeReason_ProgrammaticChange));
-                                IFC_RETURN(m_tpSuggestionsPart.AsOrNull<ISelector>()->put_SelectedIndex(-1));
+                                IFC_RETURN(ClearSuggestionListSelection());
                             }
                         }
                         else if (selectedIndex == lastIndex)
@@ -1107,7 +1112,7 @@ AutoSuggestBox::OnKeyDown(
                             if (isForward)
                             {
                                 IFC_RETURN(UpdateTextBoxText(m_userTypedText.Get(), xaml_controls::AutoSuggestionBoxTextChangeReason_ProgrammaticChange));
-                                IFC_RETURN(m_tpSuggestionsPart.AsOrNull<ISelector>()->put_SelectedIndex(-1));
+                                IFC_RETURN(ClearSuggestionListSelection());
                             }
                             else
                             {
@@ -1138,8 +1143,7 @@ AutoSuggestBox::OnKeyDown(
             // Close the suggestion list.
             IFC_RETURN(put_IsSuggestionListOpen(FALSE));
             // Return the focus to the TextBox.
-            BOOLEAN succeeded = FALSE;
-            IFC_RETURN(m_tpTextBoxPart.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
+            IFC_RETURN(FocusTextBox());
 
             // Handle the key for Escape, but not for tab so that the default tab processing can take place.
             wasHandledLocally = (key != wsy::VirtualKey_Tab);
@@ -1400,6 +1404,13 @@ _Check_return_ HRESULT
         if (m_suggestionListPosition == SuggestionListPosition::Above)
         {
             IFC_RETURN(m_tpSuggestionsContainerPart.AsOrNull<IUIElement>()->UpdateLayout());
+
+            // If the app has just set another template, the layout has applied it, and it can lack these parts.
+            if (!m_tpPopupPart || !m_tpSuggestionsContainerPart)
+            {
+                return S_OK;
+            }
+
             IFC_RETURN(m_tpSuggestionsContainerPart.AsOrNull<IFrameworkElement>()->get_ActualHeight(&height));
 
             translateY -= height;
@@ -2385,8 +2396,13 @@ _Check_return_ HRESULT AutoSuggestBox::OnSuggestionSelectionChanged(
         {
             ctl::ComPtr<xaml::IDependencyObject> selectedItemDO;
             IFC_RETURN(suggestionsPartAsLVB.Cast<ListViewBase>()->ContainerFromItem(spSelectedItem.Get(), &selectedItemDO));
-            BOOLEAN succeeded = false;
-            IFC_RETURN(selectedItemDO.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
+
+            // A list that isn't shown, for example because the template has no popup part, has no container for the item.
+            if (selectedItemDO)
+            {
+                BOOLEAN succeeded = false;
+                IFC_RETURN(selectedItemDO.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
+            }
         }
 
         IFC_RETURN(ctl::make(&spEventArgs));
@@ -2673,9 +2689,12 @@ AutoSuggestBox::UpdateTextBoxText(
     HRESULT hr = S_OK;
     wrl_wrappers::HString strText;
 
-    if (m_tpTextBoxPart)
+    // Held here, because the new text can run code of the app, and that can set another template.
+    ctl::ComPtr<xaml_controls::ITextBox> spTextBoxPart(m_tpTextBoxPart.Get());
+
+    if (spTextBoxPart)
     {
-        IFC(m_tpTextBoxPart->get_Text(strText.GetAddressOf()));
+        IFC(spTextBoxPart->get_Text(strText.GetAddressOf()));
         if (value != strText)
         {
             // when TextBox text is changing, we need to let user know the reason so user can
@@ -2685,13 +2704,38 @@ AutoSuggestBox::UpdateTextBoxText(
             // here we are sure the TextChangedEvent will be raised because the old content
             // and new content are different.
             m_textChangeReason = reason;
-            IFC(m_tpTextBoxPart->put_Text(value));
-            IFC(m_tpTextBoxPart->put_SelectionStart(::WindowsGetStringLen(value)));
+            IFC(spTextBoxPart->put_Text(value));
+            IFC(spTextBoxPart->put_SelectionStart(::WindowsGetStringLen(value)));
         }
     }
 
 Cleanup:
     RRETURN(hr);
+}
+
+// Takes back the selection in the suggestion list, if the template has the list.
+_Check_return_ HRESULT
+AutoSuggestBox::ClearSuggestionListSelection()
+{
+    if (m_tpSuggestionsPart)
+    {
+        IFC_RETURN(m_tpSuggestionsPart.AsOrNull<ISelector>()->put_SelectedIndex(-1));
+    }
+
+    return S_OK;
+}
+
+// Gives the focus to the text box, if the template has it.
+_Check_return_ HRESULT
+AutoSuggestBox::FocusTextBox()
+{
+    if (m_tpTextBoxPart)
+    {
+        BOOLEAN succeeded = FALSE;
+        IFC_RETURN(m_tpTextBoxPart.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
+    }
+
+    return S_OK;
 }
 
 #pragma region IUIElementOverrides methods
