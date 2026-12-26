@@ -19,7 +19,7 @@ PickerFlyout::~PickerFlyout()
 }
 
 _Check_return_ HRESULT
-PickerFlyout::InitializeImpl()
+PickerFlyout::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     EventRegistrationToken openingToken = { };
@@ -28,14 +28,14 @@ PickerFlyout::InitializeImpl()
     wrl::ComPtr<IInspectable> spNonDelegatingInnerInspectable;
     wrl::ComPtr<xaml_primitives::IFlyoutBase> spFlyoutBase;
 
-    IFC(PickerFlyoutGenerated::InitializeImpl());
+    IFC(PickerFlyoutGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Primitives_PickerFlyoutBase).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IPickerFlyout*>(this),
+        pOuter ? pOuter : static_cast<IPickerFlyout*>(this),
         &spNonDelegatingInnerInspectable,
         &spDelegatingInner));
 
@@ -43,9 +43,7 @@ PickerFlyout::InitializeImpl()
         spNonDelegatingInnerInspectable.Get(),
         spInnerFactory.Get()));
 
-     IFC(QueryInterface(
-        __uuidof(xaml_primitives::IFlyoutBase),
-        &spFlyoutBase));
+     IFC(spNonDelegatingInnerInspectable.As(&spFlyoutBase));
 
     IFC(spFlyoutBase->add_Opening(
         wrl::Callback<wf::IEventHandler<IInspectable*>>
