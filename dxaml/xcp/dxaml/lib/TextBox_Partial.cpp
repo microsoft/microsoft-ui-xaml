@@ -5,6 +5,7 @@
 #include "TextBox.g.h"
 #include "TextBoxAutomationPeer.g.h"
 #include "TextBoxTextChangingEventArgs.g.h"
+#include "AutoSuggestBox.g.h"
 #include "ButtonBase.g.h"
 #include "DoubleAnimation.g.h"
 #include "Storyboard.g.h"
@@ -1052,6 +1053,19 @@ _Check_return_ HRESULT TextBox::GetPlainText(_Out_ HSTRING* strPlainText)
     ctl::ComPtr<IInspectable> spHeader;
     *strPlainText = nullptr;
     XUINT32 pLength = 0;
+
+    // An AutoSuggestBox gives the focus to its text box, so the name of the AutoSuggestBox has to name the text box too.
+    ctl::ComPtr<DependencyObject> spTemplatedParent;
+    IFC_RETURN(get_TemplatedParent(&spTemplatedParent));
+    auto spAutoSuggestBox = spTemplatedParent.AsOrNull<xaml_controls::IAutoSuggestBox>();
+    if (spAutoSuggestBox && spAutoSuggestBox.Cast<AutoSuggestBox>()->IsTextBoxPart(this))
+    {
+        IFC_RETURN(AutomationProperties::GetNameStatic(spAutoSuggestBox.Cast<AutoSuggestBox>(), strPlainText));
+        if (*strPlainText != nullptr)
+        {
+            return S_OK;
+        }
+    }
 
     IFC_RETURN(get_Header(&spHeader));
 
