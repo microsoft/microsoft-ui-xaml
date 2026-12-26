@@ -1896,14 +1896,19 @@ namespace Microsoft.UI.Xaml.Shapes
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass Polyline
+    unsealed runtimeclass Polyline
         : Microsoft.UI.Xaml.Shapes.Shape
     {
-        Polyline();
         Microsoft.UI.Xaml.Media.FillRule FillRule;
         Microsoft.UI.Xaml.Media.PointCollection Points;
         static Microsoft.UI.Xaml.DependencyProperty FillRuleProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty PointsProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Shapes.IPolylineFactory2")]
+        {
+            [method_name("CreateInstance")] Polyline();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
