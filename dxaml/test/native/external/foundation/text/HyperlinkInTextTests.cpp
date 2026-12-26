@@ -165,11 +165,12 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
 
     if (testPointerOver)
     {
-        // Prime pointer input after WindowContent is live (in the top-left 20px margin,
-        // away from both TextBlocks) so InputHelper::EnsureInputReady()'s cross-process move
+        // Prime pointer input after WindowContent is live so InputHelper::EnsureInputReady()'s cross-process move
         // out of the window settles before Normal verification rather than racing with the
         // subsequent hover move onto TextBlock2 and reverting the hyperlink back to Normal.
-        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        // Use a point below both TextBlocks and not the corner of the window: a move away from the corner raises an extra
+        // PointerExited on the element at the new position, and sometimes it arrives after the PointerEntered.
+        TestServices::InputHelper->MoveMouse(wf::Point(200, 200));
         TestServices::WindowHelper->WaitForIdle();
 
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::AllSurfaces, "Normal");
@@ -1716,7 +1717,6 @@ void HyperlinkInTextTests::ValidateProgrammaticFocusRectOnPreviousInputPointer()
 void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
 {
     TestCleanupWrapper cleanup;
-    KeyboardInjectionIgnoreEventWaitOverride keyboardEventsOverride;
     Hyperlink^ hyperlink1 = nullptr;
     StackPanel^ root = nullptr;
     XamlRoot^ xamlRoot = nullptr;
@@ -1784,6 +1784,7 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
 
     //Puts Keyboard focus onto the hyperlink.
     TestServices::KeyboardHelper->Tab();
+    gotFocusEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
     TestServices::Utilities->IsWindowFocused(&isFocused, xamlRoot);
 
@@ -1792,13 +1793,22 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     {
         VERIFY_IS_TRUE(xaml_input::FocusManager::GetFocusedElement(xamlRoot)->Equals(hyperlink1));
         VERIFY_IS_TRUE(isFocused);
+        lostFocusEvent->Reset();
+        gotFocusEvent->Reset();
     });
 
-    //Sends an window key input, causing the window to lose focus.
-    TestServices::WindowHelper->WaitForIdle();
-    TestServices::KeyboardHelper->PressKeySequence("$d$_lwin#$u$_lwin");
-    TestServices::WindowHelper->WaitForIdle();
+    // Activates another top-level window, causing the Xaml window to lose focus. The Start menu is not used for this: it
+    // takes the foreground before it handles keys, so the Escape that should close it can be lost and leave it open.
+    const HWND xamlWindow = ::GetForegroundWindow();
+    VERIFY_IS_NOT_NULL(xamlWindow);
+    wil::unique_hwnd otherWindow(::CreateWindowExW(
+        0, L"STATIC", L"HyperlinkInTextTests other window", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        400, 300, 300, 200, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr));
+    VERIFY_IS_NOT_NULL(otherWindow.get());
+    VERIFY_IS_TRUE(!!::SetForegroundWindow(otherWindow.get()));
 
+    lostFocusEvent->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
     waitForWindowFocus(false);
 
     //Checks that the hyperlink has lost focus.
@@ -1806,26 +1816,13 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     {
         VERIFY_IS_TRUE(xaml_input::FocusManager::GetFocusedElement(xamlRoot)->Equals(hyperlink1));
         VERIFY_IS_FALSE(isFocused);
-        VERIFY_IS_TRUE(lostFocusEvent->HasFired());
+        VERIFY_ARE_EQUAL(1, lostFocusEvent->TimesFired());
+        VERIFY_ARE_EQUAL(0, gotFocusEvent->TimesFired());
     });
 
     //Refocuses primary window
-    TestServices::WindowHelper->WaitForIdle();
-
-    //When the window is about to come back, we need to wait for it to send activtions/etc. There is currently no
-    //good way to do this, so we've defaulted to just sleeping for a second.
-    Sleep(1000);
-    //There is a difference between how the XBox and Desktop shells bring back the background app back into foreground from Home
-    //On Desktop, we follow the sequence: (FGApp) LWin -> Start -> (Start) Escape -> FGApp
-    //On XBox, we follow the sequence: (FGApp) LWin -> Home -> (Home) Enter -> FGApp
-    if (TestServices::Utilities->IsXBox)
-    {
-        TestServices::KeyboardHelper->Enter();
-    }
-    else
-    {
-        TestServices::KeyboardHelper->Escape();
-    }
+    VERIFY_IS_TRUE(!!::SetForegroundWindow(xamlWindow));
+    gotFocusEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
     waitForWindowFocus(true);
 
@@ -1834,7 +1831,7 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     {
         VERIFY_IS_TRUE(xaml_input::FocusManager::GetFocusedElement(xamlRoot)->Equals(hyperlink1));
         VERIFY_IS_TRUE(isFocused);
-        VERIFY_IS_TRUE(gotFocusEvent->HasFired());
+        VERIFY_ARE_EQUAL(1, gotFocusEvent->TimesFired());
     });
 
     TestServices::WindowHelper->WaitForIdle();
