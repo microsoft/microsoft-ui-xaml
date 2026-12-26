@@ -158,9 +158,9 @@ _Check_return_ HRESULT DirectUI::CalendarPanelGenerated::put_StartIndex(INT valu
 
 HRESULT DirectUI::CalendarPanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory2)))
     {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory*>(this);
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory2*>(this);
     }
     else
     {

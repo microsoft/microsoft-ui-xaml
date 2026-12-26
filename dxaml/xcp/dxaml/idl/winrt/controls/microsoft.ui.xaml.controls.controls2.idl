@@ -2386,7 +2386,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     unsealed runtimeclass CalendarPanel
         : Microsoft.UI.Xaml.Controls.Panel
     {
-        [method_name("CreateInstance")] CalendarPanel();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ICalendarPanelFactory2")]
+        {
+            [method_name("CreateInstance")] CalendarPanel();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

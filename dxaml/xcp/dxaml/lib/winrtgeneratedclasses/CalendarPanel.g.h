@@ -16,6 +16,13 @@
 
 #define __CalendarPanel_GUID "b6927e47-7e23-4d44-a729-1517febe8049"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class CalendarPanel;
@@ -97,10 +104,10 @@ namespace DirectUI
     // care.
     class __declspec(novtable) CalendarPanelFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory2
     {
         BEGIN_INTERFACE_MAP(CalendarPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(CalendarPanelFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory)
+            INTERFACE_ENTRY(CalendarPanelFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanelFactory2)
         END_INTERFACE_MAP(CalendarPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
