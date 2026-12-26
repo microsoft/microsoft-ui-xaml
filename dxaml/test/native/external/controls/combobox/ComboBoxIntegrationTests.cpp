@@ -4746,6 +4746,145 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ComboBoxHelper::CloseComboBox(comboBox);
     }
 
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterInsertWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(true /*isEditable*/);
+    }
+
+    void ComboBoxIntegrationTests::ValidateCancelKeepsSelectedItemAfterInsertWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(false /*isEditable*/);
+    }
+
+    // The drop-down is opened (which records index 2 as the cancel-restore index) before an item is inserted before the
+    // selected item; Escape must restore "Customer 3" at its new index 3, not the pre-insert index 2 ("Customer 2").
+    void ComboBoxIntegrationTests::ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(bool isEditable)
+    {
+        auto comboBox = SetupBasicComboBoxTest(0, true, isEditable);
+        Platform::Collections::Vector<Platform::String^>^ items = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"Customer 1");
+            items->Append(L"Customer 2");
+            items->Append(L"Customer 3");
+            items->Append(L"Customer 4");
+            comboBox->ItemsSource = items;
+            comboBox->SelectedIndex = 2;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifySelection = [&](int expectedIndex, bool expectedOpen)
+        {
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"SelectedIndex=%d SelectedItem=%s IsDropDownOpen=%d",
+                    comboBox->SelectedIndex,
+                    comboBox->SelectedItem ? comboBox->SelectedItem->ToString()->Data() : L"<null>",
+                    comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(expectedOpen, comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(expectedIndex, comboBox->SelectedIndex);
+                VERIFY_IS_NOT_NULL(comboBox->SelectedItem);
+                VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedItem), ref new Platform::String(L"Customer 3"));
+            });
+        };
+
+        verifySelection(2, false);
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+        verifySelection(2, true);
+
+        LOG_OUTPUT(L"Insert before the selected item while the drop-down remains open.");
+        RunOnUIThread([&]() { items->InsertAt(0, L"Customer 0"); });
+        TestServices::WindowHelper->WaitForIdle();
+        verifySelection(3, true);
+
+        LOG_OUTPUT(L"Escape must restore Customer 3 at its new index, not the pre-insert index.");
+        ComboBoxHelper::CloseComboBox(comboBox, ComboBoxHelper::CloseMethod::Keyboard);
+        verifySelection(3, false);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelAfterClearWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelAfterResetWhileOpenHelper(
+            true /*isEditable*/,
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->Clear(); });
+    }
+
+    void ComboBoxIntegrationTests::ValidateCancelAfterReplaceAllWithFewerItemsWhileOpen()
+    {
+        TestCleanupWrapper cleanup;
+        ValidateCancelAfterResetWhileOpenHelper(
+            false /*isEditable*/,
+            [](Platform::Collections::Vector<Platform::String^>^ items)
+            {
+                Platform::Array<Platform::String^>^ newItems = ref new Platform::Array<Platform::String^>(3);
+                newItems[0] = L"Other 1";
+                newItems[1] = L"Customer 3";
+                newItems[2] = L"Other 3";
+                items->ReplaceAll(newItems);
+            });
+    }
+
+    // The drop-down is opened (which records index 2 as the cancel-restore index), then the items are reset (Clear or
+    // ReplaceAll). The recorded index no longer refers to the item it was recorded for, so Escape must keep the
+    // selection the ComboBox has after the reset instead of selecting index 2.
+    void ComboBoxIntegrationTests::ValidateCancelAfterResetWhileOpenHelper(
+        bool isEditable,
+        std::function<void(Platform::Collections::Vector<Platform::String^>^)> resetItems)
+    {
+        auto comboBox = SetupBasicComboBoxTest(0, true, isEditable);
+        Platform::Collections::Vector<Platform::String^>^ items = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"Customer 1");
+            items->Append(L"Customer 2");
+            items->Append(L"Customer 3");
+            items->Append(L"Customer 4");
+            comboBox->ItemsSource = items;
+            comboBox->SelectedIndex = 2;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+
+        int indexAfterReset = -1;
+        Platform::String^ itemAfterReset = nullptr;
+
+        LOG_OUTPUT(L"Reset the items while the drop-down remains open.");
+        RunOnUIThread([&]()
+        {
+            resetItems(items);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            indexAfterReset = comboBox->SelectedIndex;
+            itemAfterReset = comboBox->SelectedItem ? comboBox->SelectedItem->ToString() : ref new Platform::String(L"<null>");
+            LOG_OUTPUT(L"After reset: SelectedIndex=%d SelectedItem=%s Count=%d IsDropDownOpen=%d",
+                indexAfterReset, itemAfterReset->Data(), items->Size, comboBox->IsDropDownOpen);
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+        });
+
+        LOG_OUTPUT(L"Escape must keep the selection from after the reset, not select the recorded pre-reset index 2.");
+        ComboBoxHelper::CloseComboBox(comboBox, ComboBoxHelper::CloseMethod::Keyboard);
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"After Escape: SelectedIndex=%d SelectedItem=%s",
+                comboBox->SelectedIndex, comboBox->SelectedItem ? comboBox->SelectedItem->ToString()->Data() : L"<null>");
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(indexAfterReset, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(itemAfterReset, comboBox->SelectedItem ? comboBox->SelectedItem->ToString() : ref new Platform::String(L"<null>"));
+        });
+    }
+
     void ComboBoxIntegrationTests::ValidateRestoreOnCancelIndexResetOnClose()
     {
         TestCleanupWrapper cleanup;
@@ -4821,6 +4960,103 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         VERIFY_IS_FALSE(selectionChangedEvent->HasFired());
         ComboBoxHelper::VerifySelectedIndex(comboBox, originalSelectedIndex + 1);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterInsertAndEscape()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: Escape restores the pre-insert index 2, which is now "Customer 2".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->InsertAt(0, L"Customer 0"); },
+            3 /*expectedIndex*/,
+            ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterInsertAndClickOutside()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: clicking outside restores the pre-insert index 2, which is now "Customer 2".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->InsertAt(0, L"Customer 0"); },
+            3 /*expectedIndex*/,
+            ComboBoxHelper::CloseMethod::Mouse);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterRemoveAndEscape()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: Escape restores the pre-remove index 2, which is now "Customer 4".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->RemoveAt(0); },
+            1 /*expectedIndex*/,
+            ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
+    // Editable ComboBox over "Customer 1".."Customer 4" with "Customer 3" (index 2) selected. Changes the items so the
+    // selected item moves to expectedIndex, opens the drop-down and cancels it; "Customer 3" must stay selected.
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+        std::function<void(Platform::Collections::Vector<Platform::String^>^)> changeItems,
+        int expectedIndex,
+        ComboBoxHelper::CloseMethod closeMethod)
+    {
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        Platform::Collections::Vector<Platform::String^>^ items = nullptr;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            items = ref new Platform::Collections::Vector<Platform::String^>();
+            items->Append(L"Customer 1");
+            items->Append(L"Customer 2");
+            items->Append(L"Customer 3");
+            items->Append(L"Customer 4");
+
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->Width = 222;
+            comboBox->Margin = xaml::ThicknessHelper::FromUniformLength(25);
+            comboBox->IsEditable = true;
+            comboBox->ItemsSource = items;
+            comboBox->SelectedIndex = 2;
+
+            loadedRegistration.Attach(comboBox, [loadedEvent]() { loadedEvent->Set(); });
+
+            auto rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Margin = xaml::ThicknessHelper::FromLengths(0, 25, 0, 0);
+            rootPanel->Children->Append(comboBox);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifySelection = [&](int expectedIndex)
+        {
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"SelectedIndex=%d SelectedItem=%s", comboBox->SelectedIndex, comboBox->SelectedItem ? comboBox->SelectedItem->ToString()->Data() : L"<null>");
+                VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(expectedIndex, comboBox->SelectedIndex);
+                VERIFY_IS_NOT_NULL(comboBox->SelectedItem);
+                VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedItem), ref new Platform::String(L"Customer 3"));
+            });
+        };
+
+        verifySelection(2);
+
+        LOG_OUTPUT(L"Change the items so the selected item moves to index %d.", expectedIndex);
+        RunOnUIThread([&]() { changeItems(items); });
+        TestServices::WindowHelper->WaitForIdle();
+        verifySelection(expectedIndex);
+
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+        LOG_OUTPUT(L"Cancel the drop-down without picking an item.");
+        ComboBoxHelper::CloseComboBox(comboBox, closeMethod);
+        verifySelection(expectedIndex);
     }
 
     void ComboBoxIntegrationTests::ValidateEditableComboBoxHasLightDismissLayer()
