@@ -160,6 +160,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto hostPoint = symbolIcon->TransformToVisual(nullptr)->TransformPoint(blankPoint);
             auto hits = xaml_media::VisualTreeHelper::FindElementsInHostCoordinates(hostPoint, symbolIcon)->First();
             VERIFY_ARE_EQUAL(!noGrid, hits->HasCurrent);
+
+            symbolIcon->Symbol = xaml_controls::Symbol::Target;
+            LOG_OUTPUT(L"Target glyph: expected U+E81D, actual U+%04X", textBlock->Text->Data()[0]);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"\uE81D"), textBlock->Text);
         });
     }
 

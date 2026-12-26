@@ -110,6 +110,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "The peer's Value pattern reports an average rating (PlaceholderValue) below 1 too: 0, an average that is too small for two decimals, and fractions.")]
+        public void CheckRatingValuePatternReportsAveragesBelowOne()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl();
+                Content = rating;
+                Content.UpdateLayout();
+
+                var value = Require<IValueProvider>(
+                    FrameworkElementAutomationPeer.CreatePeerForElement(rating).GetPattern(PatternInterface.Value),
+                    "IValueProvider from the RatingControl automation peer");
+
+                // The expected numbers are doubles, so that they get the user's decimal separator like the value.
+                foreach (var (average, reported) in new[] { (0.0, 0.0), (0.009, 0.0), (0.01, 0.01), (0.123, 0.12), (0.5, 0.5) })
+                {
+                    Log.Comment("Reading the value for an average of " + average + ".");
+                    rating.PlaceholderValue = average;
+                    Verify.AreEqual("Community Rating, " + reported + " of 5", value.Value, "Value string for an average of " + average);
+                }
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "The peer's Value pattern parses an integer string into RatingControl.Value (with coercion), ignores text that is not a number, and reports the localized value string.")]
         public void CheckRatingValuePatternParsesStringValues()
         {
@@ -147,6 +171,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 rating.IsReadOnly = true;
                 Verify.IsTrue(value.IsReadOnly, "IsReadOnly follows RatingControl.IsReadOnly (true)");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "The peer reports the full class name of RatingControl, as the peers of the other controls do.")]
+        public void CheckRatingPeerClassName()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl();
+                Content = rating;
+                Content.UpdateLayout();
+
+                Verify.AreEqual("Microsoft.UI.Xaml.Controls.RatingControl",
+                    FrameworkElementAutomationPeer.CreatePeerForElement(rating).GetClassName(),
+                    "UI Automation must get the class name of RatingControl.");
             });
         }
 

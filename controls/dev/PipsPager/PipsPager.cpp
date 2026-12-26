@@ -11,6 +11,7 @@
 #include "PipsPagerSelectedIndexChangedEventArgs.h"
 #include "PipsPagerAutomationPeer.h"
 #include "StackLayout.h"
+#include "Utils.h"
 
 typedef winrt::PipsPagerButtonVisibility ButtonVisibility;
 
@@ -360,7 +361,7 @@ void PipsPager::OnElementPrepared(winrt::ItemsRepeater sender, winrt::ItemsRepea
                     if (const auto repeater = m_pipsPagerRepeater.get()) {
                         if (const auto button = sender.template try_as<winrt::Button>())
                         {
-                            SelectedPageIndex(repeater.GetElementIndex(button));
+                            SelectPageAndAnnounce(repeater.GetElementIndex(button));
                         }
                     }
                 }
@@ -513,6 +514,36 @@ void PipsPager::OnNavigationButtonVisibilityChanged(const ButtonVisibility visib
     }
 }
 
+// Only for page changes made by the user. A page change from code, for example from a bound FlipView, is not announced.
+void PipsPager::SelectPageAndAnnounce(const int index)
+{
+    // A SelectedIndexChanged handler can release this pager, remove it from the tree, or change the page again.
+    const auto strongThis = get_strong();
+    const int oldPageIndex = SelectedPageIndex();
+    SelectedPageIndex(index);
+
+    const int newPageIndex = SelectedPageIndex();
+    const int numberOfPages = NumberOfPages();
+    if (newPageIndex == oldPageIndex || numberOfPages == 0 || !IsLoaded() ||
+        !winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::Notification))
+    {
+        return;
+    }
+
+    if (const auto peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(*this))
+    {
+        const auto announcement = numberOfPages < 0 ?
+            StringUtil::FormatString(ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerPageSelectedNotification), newPageIndex + 1) :
+            StringUtil::FormatString(ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerPageOfPagesSelectedNotification), newPageIndex + 1, numberOfPages);
+
+        peer.RaiseNotificationEvent(
+            winrt::AutomationNotificationKind::ActionCompleted,
+            winrt::AutomationNotificationProcessing::ImportantMostRecent,
+            announcement,
+            L"PipsPagerSelectedPageChangedActivityId");
+    }
+}
+
 void PipsPager::OnPreviousButtonClicked(const IInspectable& sender, const winrt::RoutedEventArgs& e)
 {
     // Navigation buttons are hidden in this scenario.
@@ -532,7 +563,7 @@ void PipsPager::OnPreviousButtonClicked(const IInspectable& sender, const winrt:
         newPageIndex = NumberOfPages() - 1;
     }
 
-    SelectedPageIndex(newPageIndex);
+    SelectPageAndAnnounce(newPageIndex);
 }
 
 void PipsPager::OnNextButtonClicked(const IInspectable& sender, const winrt::RoutedEventArgs& e)
@@ -555,7 +586,7 @@ void PipsPager::OnNextButtonClicked(const IInspectable& sender, const winrt::Rou
         newPageIndex = 0;
     }
 
-    SelectedPageIndex(newPageIndex);
+    SelectPageAndAnnounce(newPageIndex);
 }
 
 

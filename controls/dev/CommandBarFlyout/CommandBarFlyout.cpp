@@ -230,11 +230,6 @@ CommandBarFlyout::CommandBarFlyout()
         {
             if (auto commandBar = TryGetSelf<CommandBarFlyoutCommandBar>(m_commandBar.get()))
             {
-                // We are not able to fade this shadow out with the V2 default opacity closing animition.
-                // Additionally we drop shadows doing play well with the clip animation of the V1 style.
-                // So we need to remove it in all cases.
-                RemoveDropShadow();
-
                 if (!m_isClosingAfterCloseAnimation && commandBar->HasCloseAnimation())
                 {
                     args.Cancel(true);
@@ -255,6 +250,13 @@ CommandBarFlyout::CommandBarFlyout()
                     // If we don't have an animation, close the command bar and thus it's subflyouts.
                     commandBar->IsOpen(false);
                 }
+
+                // We are not able to fade this shadow out with the V2 default opacity closing animition.
+                // Additionally we drop shadows doing play well with the clip animation of the V1 style.
+                // So we need to remove it in all cases.
+                // Remove it only after the close animation has started: preparing it can refresh the command bar's
+                // visual state, which restores a missing shadow while the animation isn't running yet.
+                RemoveDropShadow();
 
                 //Drop shadows do not play nicely with clip animations, if we are using both, clear the shadow
                 if (commandBar->OpenAnimationKind() == CommandBarFlyoutOpenCloseAnimationKind::Clip)

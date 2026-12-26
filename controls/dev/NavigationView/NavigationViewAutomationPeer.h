@@ -17,6 +17,7 @@ public:
 
     // IAutomationPeerOverrides 
     winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface);
+    winrt::hstring GetClassNameCore();
 
     // ISelectionProvider
     bool CanSelectMultiple();

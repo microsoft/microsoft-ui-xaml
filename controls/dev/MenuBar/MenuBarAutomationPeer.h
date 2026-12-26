@@ -15,5 +15,6 @@ public:
 
     // IAutomationPeerOverrides 
     winrt::AutomationControlType GetAutomationControlTypeCore();
+    winrt::hstring GetClassNameCore();
 
 };

@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
 using MUXControlsTestApp.Utilities;
 
 using WEX.TestExecution;
@@ -18,8 +19,8 @@ using WEX.Logging.Interop;
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     // API tests for SelectorBar selection paths that the original SelectorBarTests do not exercise: focusing a SelectorBar that
-    // has no selection, assigning SelectedItem before the template is applied, the throw for a SelectedItem outside Items, and the
-    // SelectorBarItem automation name fallbacks.
+    // has no selection, assigning SelectedItem before the template is applied, the throw for a SelectedItem outside Items, collapsed
+    // items at the start, and the SelectorBarItem automation name fallbacks.
     [TestClass]
     public partial class SelectorBarCoverageTests : ApiTestBase
     {
@@ -288,6 +289,165 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: a SelectorBar whose first item is collapsed before it is loaded, followed by three visible items, the last one
+        //   with IsSelected=true (issue 10589).
+        // Expected: the three visible items are shown, the SelectorBar is as wide as those items, and the last one is selected.
+        // A failure means: a SelectorBar with a collapsed first item stays empty.
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        [TestProperty("Description", "Verifies a SelectorBar shows its other items when its first item is collapsed before loading.")]
+        public void VerifyCollapsedFirstItemDoesNotHideOtherItems()
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "Cut", Icon = new SymbolIcon(Symbol.Cut), Visibility = Visibility.Collapsed },
+                        new SelectorBarItem() { Text = "Remote", Icon = new SymbolIcon(Symbol.Remote) },
+                        new SelectorBarItem() { Text = "Shared", Icon = new SymbolIcon(Symbol.Share) },
+                        new SelectorBarItem() { Text = "Favorites", Icon = new SymbolIcon(Symbol.Favorite), IsSelected = true }
+                    };
+                    selectorBar = CreateSelectorBar(items);
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyShownItems(selectorBar, items[1], items[2], items[3]);
+                    Verify.AreSame(items[3], selectorBar.SelectedItem, "The item with IsSelected=true is selected.");
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
+        // Scenario: all items of a SelectorBar are collapsed when it is loaded, then its second item is made visible.
+        // Expected: the second item is shown and the SelectorBar is as wide as that item.
+        // A failure means: a SelectorBar that was empty at load stays empty when an item is shown later.
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        [TestProperty("Description", "Verifies a SelectorBar loaded with only collapsed items shows an item that is made visible later.")]
+        public void VerifyItemShownAfterLoadingWithAllItemsCollapsed()
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "First", Visibility = Visibility.Collapsed },
+                        new SelectorBarItem() { Text = "Second", Visibility = Visibility.Collapsed },
+                        new SelectorBarItem() { Text = "Third", Visibility = Visibility.Collapsed }
+                    };
+                    selectorBar = CreateSelectorBar(items);
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    items[1].Visibility = Visibility.Visible;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyShownItems(selectorBar, items[1]);
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
+        // Scenario: a SelectorBar with a custom template whose ItemsView does not set a Layout, so that it gets the StackLayout from
+        //   the default ItemsView style, is loaded next to an ItemsView with that same StackLayout.
+        // Expected: the shared StackLayout still virtualizes.
+        // A failure means: loading such a SelectorBar makes other ItemsViews create all their items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectorBar does not turn off virtualization in the StackLayout that ItemsViews share by default.")]
+        public void VerifySharedDefaultLayoutKeepsVirtualizing()
+        {
+            VerifySharedLayoutKeepsVirtualizing(useLayoutResource: false);
+        }
+
+        // Scenario: the same with a StackLayout from a resource that the custom template and another ItemsView both use.
+        // Expected: the shared StackLayout still virtualizes.
+        // A failure means: loading such a SelectorBar makes the other ItemsView create all its items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectorBar does not turn off virtualization in a StackLayout resource that another list uses.")]
+        public void VerifySharedLayoutResourceKeepsVirtualizing()
+        {
+            VerifySharedLayoutKeepsVirtualizing(useLayoutResource: true);
+        }
+
+        private void VerifySharedLayoutKeepsVirtualizing(bool useLayoutResource)
+        {
+            const string layoutResourceKey = "SelectorBarTestLayout";
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            ItemsView otherItemsView = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    otherItemsView = new ItemsView();
+                    if (useLayoutResource)
+                    {
+                        otherItemsView.Layout = new StackLayout() { Orientation = Orientation.Horizontal };
+                        Application.Current.Resources[layoutResourceKey] = otherItemsView.Layout;
+                    }
+
+                    string layoutAttribute = useLayoutResource ? "Layout='{StaticResource " + layoutResourceKey + "}'" : string.Empty;
+                    selectorBar = CreateSelectorBar(new SelectorBarItem() { Text = "First" });
+                    selectorBar.Template = (ControlTemplate)XamlReader.Load(
+                        @"<ControlTemplate TargetType='SelectorBar' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <ItemsView x:Name='PART_ItemsView' ItemsSource='{TemplateBinding Items}' " + layoutAttribute + @"/>
+                        </ControlTemplate>");
+                    tracker = new SelectorBarEventTracker(selectorBar);
+
+                    var panel = new StackPanel();
+                    panel.Children.Add(selectorBar);
+                    panel.Children.Add(otherItemsView);
+                    Content = panel;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var sharedLayout = otherItemsView.Layout as StackLayout;
+                    Verify.IsNotNull(sharedLayout);
+                    Verify.AreSame(sharedLayout, SelectorBarTestHooks.GetItemsViewPart(selectorBar).Layout, "Precondition: both lists use the same StackLayout.");
+                    Verify.IsTrue(sharedLayout.IsVirtualizationEnabled, "The shared StackLayout still virtualizes.");
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+                RunOnUIThread.Execute(() => Application.Current.Resources.Remove(layoutResourceKey));
+            }
+        }
+
         // Scenario: a loaded SelectorBar with its first item selected gets a SelectedItem that is not in Items, then null, then
         //   its second item.
         // Expected: assigning the foreign item throws an ArgumentException, raises no SelectionChanged, and leaves the first item
@@ -392,8 +552,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: automation peers of SelectorBarItems that have, respectively, AutomationProperties.Name and Text, only Text,
         //   only a Child whose string representation is known, a Child without one, and nothing.
         // Expected: the name falls back from AutomationProperties.Name to Text to the Child's string representation to the
-        //   localized SelectorBarItem control name; the localized control type is that same default name for every item and
-        //   differs from a plain ItemContainer's.
+        //   localized SelectorBarItem control name; the localized control type is the word for the role, for every item and for a
+        //   plain ItemContainer.
         // A failure means: screen readers announce a SelectorBarItem with the wrong or an empty name or control type.
         [TestMethod]
         [TestProperty("Description", "Verifies SelectorBarItemAutomationPeer name fallbacks and its localized control type.")]
@@ -434,13 +594,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 foreach (AutomationPeer peer in new AutomationPeer[] { namedPeer, textPeer, stringableChildPeer, plainChildPeer, barePeer })
                 {
-                    Verify.AreEqual(defaultName, peer.GetLocalizedControlType(), "Every SelectorBarItem uses the default name as localized control type.");
+                    Verify.AreEqual(GetWordForRole(AutomationControlType.ListItem), peer.GetLocalizedControlType(), "Every SelectorBarItem uses the word for its role as localized control type.");
                     Verify.AreEqual("Microsoft.UI.Xaml.Controls.SelectorBarItem", peer.GetClassName(), "The class name is the full runtime class name.");
                 }
 
                 string itemContainerControlType = GetPeer(itemContainer).GetLocalizedControlType();
                 Log.Comment("ItemContainer localized control type: " + itemContainerControlType);
-                Verify.AreNotEqual(itemContainerControlType, barePeer.GetLocalizedControlType(), "SelectorBarItem overrides the ItemContainer control type.");
+                Verify.AreEqual(GetWordForRole(AutomationControlType.ListItem), itemContainerControlType, "An ItemContainer uses the word for its role too.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        // Scenario: a SelectorBarItem and a plain ItemContainer, first as they are, then with a role that the app gives them, then
+        //   with the app's own AutomationProperties.LocalizedControlType.
+        // Expected: the localized control type is the framework's word for ListItem, then the one for the role from the app, and the
+        //   app's own text wins over both.
+        // A failure means: screen readers say a class name, for example "Recent, SelectorBarItem", instead of the word for the role.
+        [TestMethod]
+        [TestProperty("Description", "Verifies the localized control type of SelectorBarItem and ItemContainer is the word for their role.")]
+        public void VerifyLocalizedControlTypeIsTheWordForTheRole()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectorBarItem = new SelectorBarItem() { Text = "Recent" };
+                var itemContainer = new ItemContainer();
+
+                var panel = new StackPanel();
+                panel.Children.Add(selectorBarItem);
+                panel.Children.Add(itemContainer);
+                Content = panel;
+                Content.UpdateLayout();
+
+                foreach (UIElement element in new UIElement[] { selectorBarItem, itemContainer })
+                {
+                    AutomationPeer peer = GetPeer(element);
+                    if (peer == null) { continue; } // GetPeer logged the failure.
+                    string className = peer.GetClassName();
+
+                    Verify.AreEqual(GetWordForRole(AutomationControlType.ListItem), peer.GetLocalizedControlType(), className + " uses the word for its role.");
+
+                    AutomationProperties.SetAutomationControlType(element, AutomationControlType.Button);
+                    Verify.AreEqual(GetWordForRole(AutomationControlType.Button), peer.GetLocalizedControlType(), className + " uses the word for the role from the app.");
+
+                    AutomationProperties.SetLocalizedControlType(element, "view");
+                    Verify.AreEqual("view", peer.GetLocalizedControlType(), className + " uses the text from the app.");
+                }
 
                 Content = null;
             });
@@ -522,6 +722,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return selectorBar;
         }
 
+        // Verifies that each given item is laid out and that together they fill the width of the SelectorBar.
+        private static void VerifyShownItems(SelectorBar selectorBar, params SelectorBarItem[] shownItems)
+        {
+            double shownItemsWidth = 0;
+            foreach (SelectorBarItem item in shownItems)
+            {
+                Verify.IsTrue(item.ActualWidth > 0, "The visible item '" + item.Text + "' is shown, its width: " + item.ActualWidth);
+                shownItemsWidth += item.ActualWidth;
+            }
+            Verify.IsTrue(selectorBar.ActualWidth > 0 && Math.Abs(selectorBar.ActualWidth - shownItemsWidth) <= 1,
+                "The SelectorBar is as wide as its visible items, its width: " + selectorBar.ActualWidth + ", items: " + shownItemsWidth);
+        }
+
         private static AutomationPeer GetPeer(UIElement element)
         {
             AutomationPeer peer = FrameworkElementAutomationPeer.CreatePeerForElement(element);
@@ -531,6 +744,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(peer is SelectorBarItemAutomationPeer, "A SelectorBarItem creates a SelectorBarItemAutomationPeer.");
             }
             return peer;
+        }
+
+        // Returns the framework's word for the role, in the language of the app.
+        private static string GetWordForRole(AutomationControlType role)
+        {
+            var element = new Grid();
+            AutomationProperties.SetAutomationControlType(element, role);
+            string word = new FrameworkElementAutomationPeer(element).GetLocalizedControlType();
+            GC.KeepAlive(element);
+            Verify.IsFalse(string.IsNullOrEmpty(word), "The framework has a word for the role " + role + ".");
+            return word;
         }
 
         private static void WaitForEvent(string logComment, EventWaitHandle eventWaitHandle)

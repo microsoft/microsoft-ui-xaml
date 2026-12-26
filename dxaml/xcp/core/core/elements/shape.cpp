@@ -746,13 +746,21 @@ CShape::ShouldRender(
 {
     bool areBothDimensionsSet = !m_fIsDefaultWidth && !m_fIsDefaultHeight;
     bool isNeitherDimensionSet = m_fIsDefaultWidth && m_fIsDefaultHeight;
+    bool hasLayoutSize = HasLayoutStorage();
+
+    // A derived Path is a layout element itself, so unlike a Path it has a layout size even in a Canvas. With no explicit
+    // size and no stretch, that size leaves out negative coordinates and later Transform changes, so don't draw with it.
+    if (isNeitherDimensionSet && m_Stretch == DirectUI::Stretch::None && GetIsLayoutElement() && !GetIsParentLayoutElement())
+    {
+        hasLayoutSize = false;
+    }
 
     //
     // The element bounds are used for stretching and clipping. If the bounds aren't available
     // (i.e. the parent is a Canvas that doesn't do layout and there's no explicit size set),
     // then we fall back to the natural bounds of the geometry.
     //
-    bool hasElementBounds = areBothDimensionsSet || HasLayoutStorage();
+    bool hasElementBounds = areBothDimensionsSet || hasLayoutSize;
     XRECTF elementBounds = {};
     bool areDimensionsNonZero = true;
     if (hasElementBounds)
@@ -778,9 +786,9 @@ CShape::ShouldRender(
     //      non-zero width and an explicit non-zero height set.
     //    - Or, if the parent is a Canvas that doesn't do layout, has neither an explicit
     //      width nor an explicit height set.
-    return (HasLayoutStorage() && areDimensionsNonZero)     // Has non-zero layout size
+    return (hasLayoutSize && areDimensionsNonZero)          // Has non-zero layout size
         || (areBothDimensionsSet && areDimensionsNonZero)   // Has non-zero explicit size
-        || (!HasLayoutStorage() && isNeitherDimensionSet);  // Has no layout size and no explicit size
+        || (!hasLayoutSize && isNeitherDimensionSet);       // Has no layout size and no explicit size
 }
 
 //------------------------------------------------------------------------

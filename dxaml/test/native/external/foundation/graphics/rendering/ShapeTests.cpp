@@ -12,6 +12,7 @@
 #include <RuntimeEnabledFeatureOverride.h>
 #include <XamlFileTestEngine.h>
 #include "../GraphicsCoverageTestHelpers.h"
+#include <functional>
 
 using namespace ::Windows::UI;
 using namespace Microsoft::UI::Composition;
@@ -1941,6 +1942,139 @@ void ShapeTests::FilledRectanglesRenderWithCompositionShapes()
     captured->VerifyColor(50, 62, 0xFFFFFFFF);
     captured->VerifyColor(135, 28, 0xFFFFFFFF);
     captured->VerifyColor(162, 55, 0xFFFFFFFF);
+}
+
+// A Path subclass that adds nothing.
+ref class ShapeTestsDerivedPath sealed : public xaml_shapes::Path
+{
+};
+
+namespace
+{
+    // Shows a white 200x100 Canvas with two red shapes that have the same rectangle as Data, and captures it. The rectangle's
+    // origin is at (50, 50) for the first shape and at (150, 50) for the second one. During the first layout the rectangle is
+    // scaled by initialScale with the geometry's Transform.
+    std::shared_ptr<CapturedPixels> CaptureShapesInCanvas(Rect data, const std::function<xaml_shapes::Path^(int)>& createShape, double initialScale = 1.0)
+    {
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 300), 1.0f);
+
+        Canvas^ root = nullptr;
+        auto release = wil::scope_exit([&]() { ReleaseOnUIThread([&]() { root = nullptr; }); });
+        RunOnUIThread([&]()
+        {
+            root = ref new Canvas();
+            root->Width = 200;
+            root->Height = 100;
+            root->Background = ref new SolidColorBrush(Microsoft::UI::Colors::White);
+            for (int i = 0; i < 2; ++i)
+            {
+                auto scale = ref new ScaleTransform();
+                scale->ScaleX = initialScale;
+                scale->ScaleY = initialScale;
+                auto geometry = ref new RectangleGeometry();
+                geometry->Rect = data;
+                geometry->Transform = scale;
+                auto shape = createShape(i);
+                shape->Data = geometry;
+                shape->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+                Canvas::SetLeft(shape, 50 + 100 * i);
+                Canvas::SetTop(shape, 50);
+                root->Children->Append(shape);
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        if (initialScale != 1.0)
+        {
+            RunOnUIThread([&]()
+            {
+                for (unsigned int i = 0; i < root->Children->Size; ++i)
+                {
+                    safe_cast<xaml_shapes::Path^>(root->Children->GetAt(i))->Data->Transform = ref new ScaleTransform();
+                }
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        // The first shape has a red pixel here in every test; it shows that the capture has the rendered shapes.
+        const double x = 50 + data.X + data.Width - 5;
+        const double y = 50 + data.Y + data.Height - 5;
+        return CaptureElementWhen(root, 200, x, y, [](uint32_t pixel) { return IsNearColor(pixel, 0xFFFF0000); });
+    }
+
+    xaml_shapes::Path^ CreatePathThenDerivedPath(int index)
+    {
+        if (index == 0)
+        {
+            return ref new xaml_shapes::Path();
+        }
+        return ref new ShapeTestsDerivedPath();
+    }
+}
+
+void ShapeTests::DerivedPathWithNegativeDataDrawsInCanvas()
+{
+    TestCleanupWrapper cleanup;
+
+    // The rectangle ends above y = 0, so the derived Path gets a layout height of 0.
+    auto captured = CaptureShapesInCanvas(Rect(-20, -45, 40, 40), CreatePathThenDerivedPath);
+    captured->VerifyColor(50, 25, 0xFFFF0000);
+    captured->VerifyColor(150, 25, 0xFFFF0000);
+}
+
+void ShapeTests::DerivedPathWithPartlyNegativeDataDrawsWholeInCanvas()
+{
+    TestCleanupWrapper cleanup;
+
+    // Only the lower right quarter has positive coordinates, so the derived Path gets a layout size of 20x20.
+    auto captured = CaptureShapesInCanvas(Rect(-20, -20, 40, 40), CreatePathThenDerivedPath);
+    for (double left : { 0.0, 100.0 })
+    {
+        captured->VerifyColor(left + 65, 65, 0xFFFF0000);
+        captured->VerifyColor(left + 35, 35, 0xFFFF0000);
+        captured->VerifyColor(left + 65, 35, 0xFFFF0000);
+        captured->VerifyColor(left + 35, 65, 0xFFFF0000);
+        captured->VerifyColor(left + 25, 50, 0xFFFFFFFF);
+    }
+}
+
+void ShapeTests::DerivedPathFollowsLaterGeometryTransformInCanvas()
+{
+    TestCleanupWrapper cleanup;
+
+    // The rectangle is 10x10 during the first layout and 40x40 afterwards. Its Transform does not start a new measure, so the
+    // derived Path keeps a layout size of 10x10.
+    auto captured = CaptureShapesInCanvas(Rect(0, 0, 40, 40), CreatePathThenDerivedPath, 0.25);
+    captured->VerifyColor(55, 55, 0xFFFF0000);
+    captured->VerifyColor(85, 85, 0xFFFF0000);
+    captured->VerifyColor(155, 55, 0xFFFF0000);
+    captured->VerifyColor(185, 85, 0xFFFF0000);
+}
+
+void ShapeTests::DerivedPathWithExplicitSizeIsClippedInCanvas()
+{
+    TestCleanupWrapper cleanup;
+
+    // The first shape is 18x18; the second one is 18 wide and as high as the positive part of its geometry, which is 20.
+    auto captured = CaptureShapesInCanvas(Rect(-20, -20, 40, 40), [](int index) -> xaml_shapes::Path^
+    {
+        auto shape = ref new ShapeTestsDerivedPath();
+        shape->Width = 18;
+        if (index == 0)
+        {
+            shape->Height = 18;
+        }
+        return shape;
+    });
+    for (double left : { 0.0, 100.0 })
+    {
+        captured->VerifyColor(left + 65, 65, 0xFFFF0000);
+        captured->VerifyColor(left + 35, 35, 0xFFFFFFFF);
+        captured->VerifyColor(left + 69, 60, 0xFFFFFFFF);
+    }
+    captured->VerifyColor(60, 69, 0xFFFFFFFF);
+    captured->VerifyColor(160, 69, 0xFFFF0000);
 }
 
 } } } } } }

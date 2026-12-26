@@ -15,7 +15,23 @@
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
+namespace TextBoxCoverageIntegrationTestTypes {
+
+    // An object as XAML gets it from a C# app: it is no IPropertyValue, and ICustomPropertyProvider returns its ToString().
+    ref class TbCovPerson sealed : public xaml_data::ICustomPropertyProvider
+    {
+    public:
+        virtual property wxaml_interop::TypeName Type;
+        virtual xaml_data::ICustomProperty^ GetCustomProperty(Platform::String^) { return nullptr; }
+        virtual xaml_data::ICustomProperty^ GetIndexedProperty(Platform::String^, wxaml_interop::TypeName) { return nullptr; }
+        virtual Platform::String^ GetStringRepresentation() { return L"Ada Lovelace"; }
+    };
+
+} // namespace TextBoxCoverageIntegrationTestTypes
+
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace TextBox {
+
+    using TextBoxCoverageIntegrationTestTypes::TbCovPerson;
 
     namespace
     {
@@ -57,6 +73,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto presenter = TreeHelper::GetVisualChildByName(textBox, L"HeaderContentPresenter");
             VERIFY_IS_NOT_NULL(presenter);
             return presenter ? presenter->Visibility : xaml::Visibility::Collapsed;
+        }
+
+        // The header presenter of a control, or nullptr if the control shows no header: the part is only created when it is needed.
+        xaml::FrameworkElement^ GetVisibleHeader(xaml::FrameworkElement^ control)
+        {
+            auto presenter = TreeHelper::GetVisualChildByName(control, L"HeaderContentPresenter");
+            return presenter && presenter->Visibility == xaml::Visibility::Visible ? presenter : nullptr;
+        }
+
+        Platform::String^ GetVisibleHeaderText(xaml::FrameworkElement^ control)
+        {
+            auto header = GetVisibleHeader(control);
+            auto textBlock = header ? TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(header) : nullptr;
+            return textBlock ? textBlock->Text : nullptr;
         }
     }
 
@@ -203,6 +233,83 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             textBox->Header = L"Other";
             VERIFY_ARE_EQUAL(xaml::Visibility::Visible, GetHeaderPresenterVisibility(textBox));
+        });
+    }
+
+    void TextBoxCoverageIntegrationTests::VerifyObjectHeaderShowsItsText()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::TextBox^ textBoxWithInitialHeader = nullptr;
+        xaml_controls::AutoSuggestBox^ autoSuggestBox = nullptr;
+        xaml_controls::ComboBox^ editableComboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            textBox = ref new xaml_controls::TextBox();
+            root->Children->Append(textBox);
+            autoSuggestBox = ref new xaml_controls::AutoSuggestBox();
+            root->Children->Append(autoSuggestBox);
+            editableComboBox = ref new xaml_controls::ComboBox();
+            editableComboBox->IsEditable = true;
+            root->Children->Append(editableComboBox);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Every case has a block of its own: a failed check ends only its block, so the other cases are still checked.
+        LOG_OUTPUT(L"An object as Header of a loaded control. AutoSuggestBox and an editable ComboBox hand it on to the TextBox in their template.");
+        RunOnUIThread([&]() { VERIFY_NO_THROW(textBox->Header = ref new TbCovPerson()); });
+        RunOnUIThread([&]() { VERIFY_NO_THROW(autoSuggestBox->Header = ref new TbCovPerson()); });
+        RunOnUIThread([&]() { VERIFY_NO_THROW(editableComboBox->Header = ref new TbCovPerson()); });
+
+        LOG_OUTPUT(L"An object that is the Header before the template is applied.");
+        RunOnUIThread([&]()
+        {
+            textBoxWithInitialHeader = ref new xaml_controls::TextBox();
+            textBoxWithInitialHeader->Header = ref new TbCovPerson();
+            root->Children->Append(textBoxWithInitialHeader);
+            // The next layout would apply the template too, but an error in the layout ends the process.
+            VERIFY_NO_THROW(textBoxWithInitialHeader->ApplyTemplate());
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto text = ref new Platform::String(L"Ada Lovelace");
+            VERIFY_ARE_EQUAL(text, GetVisibleHeaderText(textBox));
+            VERIFY_ARE_EQUAL(text, GetVisibleHeaderText(autoSuggestBox));
+            VERIFY_ARE_EQUAL(text, GetVisibleHeaderText(editableComboBox));
+            VERIFY_ARE_EQUAL(text, GetVisibleHeaderText(textBoxWithInitialHeader));
+        });
+    }
+
+    void TextBoxCoverageIntegrationTests::VerifyEmptyStringHeaderStaysHiddenAndNumberHeaderShows()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::TextBox^ emptyStringHeader = nullptr;
+        xaml_controls::TextBox^ numberHeader = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            emptyStringHeader = ref new xaml_controls::TextBox();
+            emptyStringHeader->Header = wf::PropertyValue::CreateString(L"");
+            root->Children->Append(emptyStringHeader);
+            numberHeader = ref new xaml_controls::TextBox();
+            numberHeader->Header = 42;
+            root->Children->Append(numberHeader);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(emptyStringHeader->Header);
+            VERIFY_IS_NULL(GetVisibleHeader(emptyStringHeader));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"42"), GetVisibleHeaderText(numberHeader));
         });
     }
 

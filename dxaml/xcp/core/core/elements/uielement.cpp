@@ -14124,6 +14124,48 @@ _Check_return_ HRESULT CUIElement::GetGlobalBoundsIn3DDescendants(
     return S_OK;
 }
 
+_Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_RB* pBounds)
+{
+    IFC_RETURN(GetInnerBounds(pBounds));
+
+    if (Has3DDepthInSubtree() && IsVisible() && m_pChildren != nullptr)
+    {
+        for (CDependencyObject* childDO : *m_pChildren)
+        {
+            CUIElement* child = static_cast<CUIElement*>(childDO);
+
+            // Skip the same children as GenerateChildOuterBounds.
+            if (child->Has3DDepthOnSelfOrSubtree()
+                && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
+                && !child->IsHiddenForLayoutTransition())
+            {
+                // Z translation and Z scale keep the bounds flat. With another 3D transform or a projection, the Z of a
+                // descendant also changes its X and Y, so leave out the branch like GetInnerBounds does.
+                CMILMatrix4x4 localTransform4x4 = child->GetLocalTransform4x4();
+                localTransform4x4.SetM33(1);
+                localTransform4x4.SetM43(0);
+
+                // Before the first frame, the matrix of a Transform3D can be out of date. HasDepth is not.
+                const xref_ptr<CTransform3D> transform3D = child->GetTransform3D();
+                if (!localTransform4x4.Is2D() || (transform3D != nullptr && transform3D->HasDepth()))
+                {
+                    continue;
+                }
+
+                XRECTF_RB childBounds = { };
+                IFC_RETURN(child->GetInnerBoundsWith3DDescendants(&childBounds));
+
+                if (child->TransformToOuter2D(nullptr /* hitTestParams */, childBounds))
+                {
+                    UnionRectF(pBounds, &childBounds);
+                }
+            }
+        }
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 CUIElement::GetGlobalBoundsLogical(
     _Out_ XRECTF_RB* pBounds,

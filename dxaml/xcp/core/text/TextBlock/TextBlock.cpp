@@ -1874,6 +1874,10 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                     IFC_RETURN(m_pTextLayout->Draw(nullptr, &dWriteRenderer, 0, 0));
                     CUIElement::NWSetContentDirty(this, DirtyFlags::Render);
                 }
+                else
+                {
+                    m_redrawForArrange = true;  // Force redraw during render pass
+                }
 
                 IFC_RETURN(UpdateIsTextTrimmedFastPath(&m));
             }
