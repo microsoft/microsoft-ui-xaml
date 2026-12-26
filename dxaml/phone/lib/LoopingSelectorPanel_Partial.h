@@ -23,10 +23,10 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         _Check_return_ HRESULT SetOffsetInPixels(_In_ FLOAT offset);
         _Check_return_ HRESULT SetSizeInPixels(_In_ FLOAT size);
 
-    private:
+    protected:
         ~LoopingSelectorPanel();
 
-        _Check_return_ HRESULT InitializeImpl() override;
+        _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
 
     public:
          // Implementation of IScrollSnapPointsInfo
@@ -52,5 +52,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
         _Check_return_ HRESULT RaiseSnapPointsChangedEvents();
     };
+
+    ActivatableClassWithFactory(LoopingSelectorPanel, LoopingSelectorPanelFactory);
 
 } } } } } XAML_ABI_NAMESPACE_END
