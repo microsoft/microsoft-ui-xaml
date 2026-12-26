@@ -1058,9 +1058,14 @@ CShape::GenerateContentBounds(
             // The UniformToFill stretch mode typically causes a shape to render at a smaller size
             // than the natural bounds of its geometry. We need to account for that here by clipping
             // to the layout bounds so hit testing behavior remains in sync with rendering.
+            // A shape that renders without element bounds (in a Canvas with no size set) isn't clipped.
 
-            XRECTF_RB layoutBounds = {0.0f, 0.0f, GetActualWidth(), GetActualHeight()};
-            IntersectRect(&combinedBounds, &layoutBounds);
+            bool hasElementBounds = false;
+            if (!ShouldRender(&hasElementBounds, nullptr) || hasElementBounds)
+            {
+                XRECTF_RB layoutBounds = {0.0f, 0.0f, GetActualWidth(), GetActualHeight()};
+                IntersectRect(&combinedBounds, &layoutBounds);
+            }
         }
 
         bounds = combinedBounds;
