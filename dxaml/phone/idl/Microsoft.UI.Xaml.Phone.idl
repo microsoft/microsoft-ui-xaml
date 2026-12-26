@@ -326,11 +326,17 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass DatePickerFlyoutPresenter
+    unsealed runtimeclass DatePickerFlyoutPresenter
         : Microsoft.UI.Xaml.Controls.Control
     {
         Boolean IsDefaultShadowEnabled;
         static Microsoft.UI.Xaml.DependencyProperty IsDefaultShadowEnabledProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutPresenterFactory2")]
+        {
+            [method_name("CreateInstance")] DatePickerFlyoutPresenter();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
