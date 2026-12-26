@@ -15,6 +15,13 @@
 
 #define __Polygon_GUID "2a3756f2-801e-4947-865e-06041fbecf7c"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Polygon;
@@ -81,12 +88,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) PolygonFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory
         , public ABI::Microsoft::UI::Xaml::Shapes::IPolygonStatics
+        , public ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory2
     {
         BEGIN_INTERFACE_MAP(PolygonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(PolygonFactory, ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory)
             INTERFACE_ENTRY(PolygonFactory, ABI::Microsoft::UI::Xaml::Shapes::IPolygonStatics)
+            INTERFACE_ENTRY(PolygonFactory, ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory2)
         END_INTERFACE_MAP(PolygonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

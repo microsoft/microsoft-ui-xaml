@@ -67,13 +67,13 @@ IFACEMETHODIMP DirectUI::Polygon::put_Points(_In_opt_ ABI::Windows::Foundation::
 
 HRESULT DirectUI::PolygonFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolygonStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolygonStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IPolygonStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Shapes::IPolygonFactory2*>(this);
     }
     else
     {
