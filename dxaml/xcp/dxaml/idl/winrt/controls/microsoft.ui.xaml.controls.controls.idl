@@ -1764,12 +1764,17 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass Viewbox
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        [method_name("CreateInstance")] Viewbox();
         Microsoft.UI.Xaml.UIElement Child;
         Microsoft.UI.Xaml.Media.Stretch Stretch;
         Microsoft.UI.Xaml.Controls.StretchDirection StretchDirection;
         static Microsoft.UI.Xaml.DependencyProperty StretchProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty StretchDirectionProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IViewboxFactory2")]
+        {
+            [method_name("CreateInstance")] Viewbox();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

@@ -15,6 +15,13 @@
 
 #define __Viewbox_GUID "d3e3f989-57ae-43d0-a6e6-6e789d188657"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Viewbox;
@@ -83,12 +90,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ViewboxFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IViewboxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IViewboxStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IViewboxFactory2
     {
         BEGIN_INTERFACE_MAP(ViewboxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ViewboxFactory, ABI::Microsoft::UI::Xaml::Controls::IViewboxFactory)
             INTERFACE_ENTRY(ViewboxFactory, ABI::Microsoft::UI::Xaml::Controls::IViewboxStatics)
+            INTERFACE_ENTRY(ViewboxFactory, ABI::Microsoft::UI::Xaml::Controls::IViewboxFactory2)
         END_INTERFACE_MAP(ViewboxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
