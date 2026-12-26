@@ -3584,6 +3584,19 @@ namespace Microsoft.UI.Xaml
             set;
         }
 
+        // Gets the size and location of the window before being either minimized or maximized,
+        // in screen coordinates (DIPs).
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [TypeTable(IsExcludedFromDXaml = true)]
+        [PropertyKind(PropertyKind.PropertyOnly)]
+        [ReadOnly]
+        public Windows.Foundation.Rect RestoreBounds
+        {
+            get;
+            private set;
+        }
+
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
 
         public void SetTitleBar([Optional] Microsoft.UI.Xaml.UIElement titleBar)

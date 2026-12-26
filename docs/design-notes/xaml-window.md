@@ -5,6 +5,7 @@
 - [Overview](#overview)
 - [How Window works](#how-window-works)
 - [What is AppWindow and how does it relate to Xaml Window?](#what-is-appwindow-and-how-does-it-relate-to-xaml-window)
+- [Window.RestoreBounds](#windowrestorebounds)
 
 ## Overview
 
@@ -89,3 +90,18 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(get_AppWindowImpl(&appWindow));
 }
 ```
+
+## Window.RestoreBounds
+
+`Window.RestoreBounds` (gated behind `Feature_ExperimentalApi`) returns a read-only `Windows.Foundation.Rect` representing the window's normal (restored) outer bounds in screen coordinates, scaled to device-independent pixels (DIPs) using `GetDpiForWindow`.
+
+### Implementation details
+- Queries `::GetWindowPlacement(m_hwnd, &placement)` and reads `placement.rcNormalPosition`.
+- For standard top-level windows (where `WS_EX_TOOLWINDOW` is not set), Win32 returns `rcNormalPosition` in workspace coordinates; `DesktopWindowImpl::get_RestoreBoundsImpl` converts it to screen coordinates by adding `(rcWork.left - rcMonitor.left, rcWork.top - rcMonitor.top)` from `::MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST)`. When `WS_EX_TOOLWINDOW` is set, `rcNormalPosition` is already in screen coordinates and no offset is applied.
+- Scales the physical pixel rect to DIPs by dividing by `GetDpiForWindow(m_hwnd) / 96.0`.
+- When the window is maximized, minimized (from normal or maximized), or snapped, `RestoreBounds` returns the normal pre-maximized/pre-minimized/pre-snapped bounds rather than the maximized, minimized (`-32000, -32000`), or snapped rect.
+- On `UWPWindowImpl`, returns `E_NOTIMPL` (`ERROR_API_NOT_IMPLEMENTED_UWP`), matching `Width`, `Height`, and `PlacementId`.
+
+### Intentional differences from WPF `Window.RestoreBounds`
+- **Before `Activate()`**: Unlike WPF (which creates its HWND lazily in `Show()` and returns `Rect.Empty` beforehand), WinUI creates the top-level HWND in `DesktopWindowImpl`'s constructor. `RestoreBounds` therefore returns the window's valid normal bounds immediately after construction, including any pre-`Activate()` `AppWindow.MoveAndResize` / `Move` / `Resize` changes.
+- **During `Closed` and after `Close()`**: Reading `RestoreBounds` inside a `Window.Closed` handler returns the live restore bounds before teardown so apps can persist them. After `Close()` completes, `RestoreBounds` fails with `E_INVALID_OPERATION` (`ERROR_WINDOW_DESKTOP_ALREADY_CLOSED`) via `CheckIsWindowClosed()`, matching `Window.Bounds`, `Window.Visible`, `Window.Title`, and `Window.AppWindow` (whereas WPF returns `Rect.Empty`).

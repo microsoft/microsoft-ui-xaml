@@ -447,6 +447,14 @@ _Check_return_ HRESULT UWPWindowImpl::put_PlacementIdImpl(_In_opt_ HSTRING /*val
     return ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP);
 }
 
+_Check_return_ HRESULT UWPWindowImpl::get_RestoreBoundsImpl(_Out_ wf::Rect* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+    *pValue = {};
+    IFC_RETURN(DirectUI::ErrorHelper::OriginateErrorUsingResourceID(E_NOTIMPL, ERROR_API_NOT_IMPLEMENTED_UWP));
+    return S_OK;
+}
+
 _Check_return_ HRESULT UWPWindowImpl::ActivateImpl()
 {
     HRESULT hr = S_OK;
