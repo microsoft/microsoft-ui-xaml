@@ -96,5 +96,9 @@ _Check_return_ HRESULT IconSource::OnPropertyChanged2(_In_ const PropertyChanged
         }), m_createdIconElements.end());
     }
     
+    // The base class tells bindings about the change. Call it last: a binding can run app code that changes the property again,
+    // and the icons above must not get the older value after that.
+    IFC_RETURN(IconSourceGenerated::OnPropertyChanged2(args));
+
     return S_OK;
 }
