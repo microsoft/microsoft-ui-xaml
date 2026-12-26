@@ -7,7 +7,10 @@ stages:
 - stage: Localization
   displayName: Localization
   dependsOn: Build
-  condition: not(failed())
+  # Run only when the upstream build succeeded, or when the build stage was intentionally skipped
+  # via useBuildOutputFromBuildId. Using not(failed()) launches this stage even when Build is
+  # canceled or skipped, wasting a job that fails looking for missing build artifacts.
+  condition: or(succeeded(), and(not(failed()), not(canceled()), ne(variables['useBuildOutputFromBuildId'], '')))
   variables:
   - group: WinUI-InternalFeed
   - name: buildPlatform

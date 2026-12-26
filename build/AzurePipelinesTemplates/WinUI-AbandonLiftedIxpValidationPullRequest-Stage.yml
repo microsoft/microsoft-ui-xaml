@@ -5,7 +5,9 @@ parameters:
 
 stages:
 - stage: AbandonIxpValidationPR
-  condition: and(eq(variables['System.PullRequest.TargetBranch'], 'refs/heads/liftedixp_validation'), not(failed()))
+  # Only abandon the validation PR when every upstream validation stage actually succeeded;
+  # not(failed()) would abandon the PR if upstream stages were canceled or skipped.
+  condition: and(eq(variables['System.PullRequest.TargetBranch'], 'refs/heads/liftedixp_validation'), succeeded())
   displayName: "Abandon IXP Validation Pull Request"
   dependsOn: ${{ parameters.dependsOn }}
   jobs:

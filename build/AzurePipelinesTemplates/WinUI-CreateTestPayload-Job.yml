@@ -33,7 +33,8 @@ jobs:
   ${{ else }}:
     timeoutInMinutes: 120
   dependsOn: ${{ parameters.dependsOn }}
-  condition: not(failed())
+  # Use succeeded() rather than not(failed()) so canceled/skipped upstream jobs or runs skip payload creation.
+  condition: succeeded()
   pool:
     type: windows
   strategy:
