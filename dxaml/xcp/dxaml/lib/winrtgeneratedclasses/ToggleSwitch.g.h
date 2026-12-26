@@ -20,6 +20,13 @@
 #endif
 #define __ToggleSwitch_GUID "4a16430c-8a1b-435a-9100-17795a709d05"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ToggleSwitch;
@@ -121,21 +128,24 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) ToggleSwitchFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchFactory2
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStaticsFeature_HeaderPlacement
 #endif
     {
-        BEGIN_INTERFACE_MAP(ToggleSwitchFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(ToggleSwitchFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(ToggleSwitchFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStatics)
+            INTERFACE_ENTRY(ToggleSwitchFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchFactory2)
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(ToggleSwitchFactory, ABI::Microsoft::UI::Xaml::Controls::IToggleSwitchStaticsFeature_HeaderPlacement)
 #endif
-        END_INTERFACE_MAP(ToggleSwitchFactory, ctl::BetterCoreObjectActivationFactory)
+        END_INTERFACE_MAP(ToggleSwitchFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IToggleSwitch** ppInstance);
 
         // Static properties.
 
