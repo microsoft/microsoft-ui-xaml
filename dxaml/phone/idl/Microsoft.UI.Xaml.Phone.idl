@@ -339,7 +339,12 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ListPickerFlyoutPresenter
         : Microsoft.UI.Xaml.Controls.Control
     {
-        [method_name("CreateInstance")] ListPickerFlyoutPresenter();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IListPickerFlyoutPresenterFactory2")]
+        {
+            [method_name("CreateInstance")] ListPickerFlyoutPresenter();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
