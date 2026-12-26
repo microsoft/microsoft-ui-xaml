@@ -1884,14 +1884,19 @@ namespace Microsoft.UI.Xaml.Shapes
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass Polygon
+    unsealed runtimeclass Polygon
         : Microsoft.UI.Xaml.Shapes.Shape
     {
-        Polygon();
         Microsoft.UI.Xaml.Media.FillRule FillRule;
         Microsoft.UI.Xaml.Media.PointCollection Points;
         static Microsoft.UI.Xaml.DependencyProperty FillRuleProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty PointsProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Shapes.IPolygonFactory2")]
+        {
+            [method_name("CreateInstance")] Polygon();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
