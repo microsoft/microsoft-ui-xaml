@@ -15,6 +15,13 @@
 
 #define __RepeatButton_GUID "bf6b7629-ce9e-436c-a3c5-7b39c238ca46"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RepeatButton;
@@ -79,12 +86,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) RepeatButtonFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonFactory2
     {
         BEGIN_INTERFACE_MAP(RepeatButtonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(RepeatButtonFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonFactory)
             INTERFACE_ENTRY(RepeatButtonFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonStatics)
+            INTERFACE_ENTRY(RepeatButtonFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IRepeatButtonFactory2)
         END_INTERFACE_MAP(RepeatButtonFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
