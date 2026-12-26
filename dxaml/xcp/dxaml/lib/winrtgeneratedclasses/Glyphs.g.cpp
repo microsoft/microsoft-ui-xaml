@@ -157,13 +157,13 @@ Cleanup:
 
 HRESULT DirectUI::GlyphsFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Documents::IGlyphsStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Documents::IGlyphsStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Documents::IGlyphsStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory2*>(this);
     }
     else
     {

@@ -15,6 +15,13 @@
 
 #define __Glyphs_GUID "a1ba5ea2-aee8-4085-b254-6c97a8de1afe"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Glyphs;
@@ -98,12 +105,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) GlyphsFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory
         , public ABI::Microsoft::UI::Xaml::Documents::IGlyphsStatics
+        , public ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory2
     {
         BEGIN_INTERFACE_MAP(GlyphsFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(GlyphsFactory, ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory)
             INTERFACE_ENTRY(GlyphsFactory, ABI::Microsoft::UI::Xaml::Documents::IGlyphsStatics)
+            INTERFACE_ENTRY(GlyphsFactory, ABI::Microsoft::UI::Xaml::Documents::IGlyphsFactory2)
         END_INTERFACE_MAP(GlyphsFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
