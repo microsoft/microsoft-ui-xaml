@@ -1801,7 +1801,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class TimePickerFlyoutFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFactory, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutStatics>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFactory2>
     {
 
     friend class TimePickerFlyoutGenerated;
@@ -1812,6 +1812,8 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
          static _Check_return_ HRESULT EnsureProperties();
          static void ClearProperties();
         IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyout** ppInstance);
+        IFACEMETHOD(ActivateInstance)(
+            _Outptr_ IInspectable** ppInspectable);
 
         // Properties.
 
