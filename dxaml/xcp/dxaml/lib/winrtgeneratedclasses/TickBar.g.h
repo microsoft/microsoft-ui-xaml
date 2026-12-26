@@ -15,6 +15,13 @@
 
 #define __TickBar_GUID "8e9eec1f-706a-4f47-be93-e78f9ae876d1"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class TickBar;
@@ -78,12 +85,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) TickBarFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory2
     {
         BEGIN_INTERFACE_MAP(TickBarFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(TickBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory)
             INTERFACE_ENTRY(TickBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarStatics)
+            INTERFACE_ENTRY(TickBarFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory2)
         END_INTERFACE_MAP(TickBarFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

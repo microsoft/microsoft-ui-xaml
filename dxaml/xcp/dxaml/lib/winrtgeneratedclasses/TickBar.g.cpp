@@ -58,13 +58,13 @@ IFACEMETHODIMP DirectUI::TickBarGenerated::put_Fill(_In_opt_ ABI::Microsoft::UI:
 
 HRESULT DirectUI::TickBarFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ITickBarFactory2*>(this);
     }
     else
     {
