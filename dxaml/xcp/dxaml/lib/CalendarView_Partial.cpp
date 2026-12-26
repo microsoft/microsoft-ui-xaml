@@ -660,6 +660,10 @@ CalendarView::OnApplyTemplate()
         {
             IFC(pPanel->SetPanelType(CalendarPanel::CalendarPanelType::CalendarPanelType_Secondary_SelfAdaptive));
         }
+        else
+        {
+            IFC(pPanel->SetPanelType(CalendarPanel::CalendarPanelType::CalendarPanelType_Secondary));
+        }
 
         IFC(pPanel->SetSuggestedDimension(m_colsInYearDecadeView, m_rowsInYearDecadeView));
         IFC(pPanel->put_Orientation(xaml_controls::Orientation_Horizontal));
@@ -673,6 +677,10 @@ CalendarView::OnApplyTemplate()
         if (!m_areYearDecadeViewDimensionsSet)
         {
             IFC(pPanel->SetPanelType(CalendarPanel::CalendarPanelType::CalendarPanelType_Secondary_SelfAdaptive));
+        }
+        else
+        {
+            IFC(pPanel->SetPanelType(CalendarPanel::CalendarPanelType::CalendarPanelType_Secondary));
         }
 
         IFC(pPanel->SetSuggestedDimension(m_colsInYearDecadeView, m_rowsInYearDecadeView));

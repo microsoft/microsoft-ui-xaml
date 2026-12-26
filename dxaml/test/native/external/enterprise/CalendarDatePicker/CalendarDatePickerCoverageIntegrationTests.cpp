@@ -193,23 +193,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         const auto june15 = MakeEnUsGregorianDate(2020, 6, 15);
 
+        // In both cases the CalendarView has no template yet, as the calendar was never open.
+        for (bool setBeforePickerTemplate : { true, false })
         {
             CalendarDatePickerHelper helper;
             auto picker = helper.GetCalendarDatePicker();
-            LoadPicker(helper, [june15](xaml_controls::CalendarDatePicker^ datePicker)
+            LoadPicker(helper, [june15, setBeforePickerTemplate](xaml_controls::CalendarDatePicker^ datePicker)
             {
-                LOG_OUTPUT(L"Request the display date and the year view dimensions before the template exists.");
+                LOG_OUTPUT(L"Request the display date before the template exists.");
                 datePicker->SetDisplayDate(june15);
-                // The year view layout after this pre-template request is not asserted: CalendarView::OnApplyTemplate
-                // (CalendarView_Partial.cpp:659-664) skips SetPanelType when the dimensions were set before the template,
-                // so they are not applied. Once fixed, assert the 2x3 year layout (VerifyYearViewDimensions) here.
-                datePicker->SetYearDecadeDisplayDimensions(2, 3);
+                if (setBeforePickerTemplate)
+                {
+                    LOG_OUTPUT(L"Request the year view dimensions before the template exists.");
+                    datePicker->SetYearDecadeDisplayDimensions(2, 3);
+                }
             });
+            if (!setBeforePickerTemplate)
+            {
+                LOG_OUTPUT(L"Request the year view dimensions after the template, before the calendar was open.");
+                RunOnUIThread([&]() { picker->SetYearDecadeDisplayDimensions(2, 3); });
+            }
             OpenCalendar(helper);
 
+            xaml_controls::CalendarView^ calendarView = nullptr;
             RunOnUIThread([&]()
             {
-                auto calendarView = GetOpenCalendarView(picker);
+                calendarView = GetOpenCalendarView(picker);
                 VERIFY_IS_NOT_NULL(calendarView);
                 if (!calendarView)
                 {
@@ -231,6 +240,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                 }
                 VERIFY_IS_TRUE(found);
+                calendarView->DisplayMode = xaml_controls::CalendarViewDisplayMode::Year;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                if (calendarView)
+                {
+                    VERIFY_ARE_EQUAL(FormatEnUsGregorian(L"year", june15), calendarView->TemplateSettings->HeaderText);
+                    VerifyYearViewDimensions(calendarView, 2, 3);
+                }
             });
             CloseCalendar(helper);
         }

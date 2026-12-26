@@ -21,7 +21,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerifyDisplayRequestsBeforeAndAfterTemplate)
-            TEST_METHOD_PROPERTY(L"Description", L"SetDisplayDate made before the template is applied reaches the CalendarView; SetYearDecadeDisplayDimensions made after the template is applied updates the year view.")
+            TEST_METHOD_PROPERTY(L"Description", L"SetDisplayDate made before the template is applied reaches the CalendarView; SetYearDecadeDisplayDimensions made before the calendar was first open, or after that, updates the year view.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyLightDismissOverlayModeForwardedAfterTemplate)
