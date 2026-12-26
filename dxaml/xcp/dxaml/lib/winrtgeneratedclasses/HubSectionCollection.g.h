@@ -14,6 +14,13 @@
 
 #define __HubSectionCollection_GUID "3df2d721-6551-47aa-8447-43da41afa38b"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class HubSectionCollection;
@@ -60,3 +67,49 @@ namespace DirectUI
 
 #include "HubSectionCollection_Partial.h"
 
+namespace DirectUI
+{
+    // Note that the ordering of the base types here is important - the base factory comes first, followed by all the
+    // interfaces specific to this type.  By doing this, we allow every Factory's CreateInstance method to be more
+    // COMDAT-folding-friendly.  Because this ensures that the first vfptr contains GetTypeIndex, it means that all
+    // CreateInstance functions with the same base factory generate the same assembly instructions and thus will
+    // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
+    // care.
+    class __declspec(novtable) HubSectionCollectionFactory:
+       public ctl::BetterAggregableCoreObjectActivationFactory
+        , public ABI::Microsoft::UI::Xaml::Controls::IHubSectionCollectionFactory2
+    {
+        BEGIN_INTERFACE_MAP(HubSectionCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
+            INTERFACE_ENTRY(HubSectionCollectionFactory, ABI::Microsoft::UI::Xaml::Controls::IHubSectionCollectionFactory2)
+        END_INTERFACE_MAP(HubSectionCollectionFactory, ctl::BetterAggregableCoreObjectActivationFactory)
+
+    public:
+        // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::HubSection*>** ppInstance);
+
+        // Static properties.
+
+        // Dependency properties.
+
+        // Attached properties.
+
+        // Static methods.
+
+        // Static events.
+
+    protected:
+        HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override;
+
+        KnownTypeIndex GetTypeIndex() const override
+        {
+            return KnownTypeIndex::HubSectionCollection;
+        }
+
+
+    private:
+
+        // Customized static properties.
+
+        // Customized static  methods.
+    };
+}
