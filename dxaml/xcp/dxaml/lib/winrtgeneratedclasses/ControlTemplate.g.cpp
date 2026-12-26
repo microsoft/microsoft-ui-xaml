@@ -57,9 +57,9 @@ IFACEMETHODIMP DirectUI::ControlTemplate::put_TargetType(ABI::Windows::UI::Xaml:
 
 HRESULT DirectUI::ControlTemplateFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory2)))
     {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory*>(this);
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory2*>(this);
     }
     else
     {

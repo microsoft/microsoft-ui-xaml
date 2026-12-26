@@ -3985,8 +3985,13 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass ControlTemplate
         : Microsoft.UI.Xaml.FrameworkTemplate
     {
-        [method_name("CreateInstance")] ControlTemplate();
         Windows.UI.Xaml.Interop.TypeName TargetType;
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IControlTemplateFactory2")]
+        {
+            [method_name("CreateInstance")] ControlTemplate();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

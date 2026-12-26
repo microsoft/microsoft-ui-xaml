@@ -15,6 +15,13 @@
 
 #define __ControlTemplate_GUID "aee587eb-de1e-4fa4-87fb-a130e8076673"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ControlTemplate;
@@ -78,10 +85,10 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ControlTemplateFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory
+        , public ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory2
     {
         BEGIN_INTERFACE_MAP(ControlTemplateFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ControlTemplateFactory, ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory)
+            INTERFACE_ENTRY(ControlTemplateFactory, ABI::Microsoft::UI::Xaml::Controls::IControlTemplateFactory2)
         END_INTERFACE_MAP(ControlTemplateFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
