@@ -24,7 +24,7 @@ DatePickerFlyout::~DatePickerFlyout()
 }
 
 _Check_return_ HRESULT
-DatePickerFlyout::InitializeImpl()
+DatePickerFlyout::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     EventRegistrationToken openingToken = {};
@@ -35,13 +35,13 @@ DatePickerFlyout::InitializeImpl()
     wrl::ComPtr<IInspectable> spInnerInspectable;
     wrl::ComPtr<xaml_primitives::IFlyoutBase> spFlyoutBase;
 
-    IFC(DatePickerFlyoutGenerated::InitializeImpl());
+    IFC(DatePickerFlyoutGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_Primitives_PickerFlyoutBase).Get(),
         &spInnerFactory));
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IDatePickerFlyout*>(this),
+        pOuter ? pOuter : static_cast<IDatePickerFlyout*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 
@@ -49,9 +49,7 @@ DatePickerFlyout::InitializeImpl()
         spInnerInspectable.Get(),
         spInnerFactory.Get()));
 
-    IFC(QueryInterface(
-        __uuidof(xaml_primitives::IFlyoutBase),
-        &spFlyoutBase));
+    IFC(spInnerInspectable.As(&spFlyoutBase));
 
     IFC(spFlyoutBase->add_Opening(
         wrl::Callback<wf::IEventHandler<IInspectable*>>
