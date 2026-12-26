@@ -110,8 +110,8 @@ _Check_return_ HRESULT ImageDecodeBoundsFinder::ComputeDecodeBoundsForUIElement(
                 // Take the max of the sizes we have computed for this parent chain.
                 if (width > m_width || height > m_height)
                 {
-                    m_width = width;
-                    m_height = height;
+                    m_width = std::max(m_width, width);
+                    m_height = std::max(m_height, height);
                     AddResult(Result::FoundBounds);
                 }
             }
