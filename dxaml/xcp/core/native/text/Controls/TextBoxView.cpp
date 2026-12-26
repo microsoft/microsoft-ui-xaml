@@ -4,6 +4,7 @@
 #include "precomp.h"
 #include "TextBoxView.h"
 #include "TextBoxBase.h"
+#include "TextBox.h"
 #include "HWRenderTarget.h"
 #include "TextBoxHelpers.h"
 #include "WinTextCore.h"
@@ -1476,6 +1477,95 @@ _Check_return_ HRESULT CTextBoxView::GetBaselineOffset(_Out_ XFLOAT *pBaselineOf
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
+//      Computes the height of a single line of text in DIPs using the resolved
+//      font face metrics and scaled font size.
+//
+//---------------------------------------------------------------------------
+_Check_return_ HRESULT CTextBoxView::GetSingleLineHeight(_Out_ XFLOAT *pLineHeight)
+{
+    *pLineHeight = 0.0f;
+
+    IFC_RETURN(EnsureTextFormattingForRead());
+
+    const TextFormatting* pTextFormatting = nullptr;
+    IFC_RETURN(GetTextFormatting(&pTextFormatting));
+
+    const XFLOAT scaledFontSize = pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale());
+    XFLOAT lineSpacing = 0.0f;
+
+    if (pTextFormatting->m_pFontFamily != nullptr)
+    {
+        xstring_ptr strFontFamilyName;
+        if (SUCCEEDED(pTextFormatting->m_pFontFamily->get_Source(&strFontFamilyName)) && !strFontFamilyName.IsNullOrEmpty())
+        {
+            CSharedName* pSharedName = nullptr;
+            CTypefaceCollection* pFontCollection = nullptr;
+            CCompositeFontFamily* pCompositeFontFamily = nullptr;
+            IPALUri* pBaseUri = GetBaseUri();
+
+            auto cleanup = wil::scope_exit([&]
+            {
+                ReleaseInterface(pSharedName);
+                ReleaseInterface(pFontCollection);
+                ReleaseInterface(pBaseUri);
+            });
+
+            if (SUCCEEDED(CSharedName::Create(strFontFamilyName.GetCount(), strFontFamilyName.GetBuffer(), &pSharedName)) &&
+                SUCCEEDED(GetSystemFontCollection(&pFontCollection)) &&
+                SUCCEEDED(pFontCollection->LookupCompositeFontFamily(pSharedName, pBaseUri, &pCompositeFontFamily)) &&
+                pCompositeFontFamily != nullptr)
+            {
+                CFontFaceCriteria fontFaceCriteria(
+                    static_cast<XUINT32>(pTextFormatting->m_nFontWeight),
+                    static_cast<XUINT32>(pTextFormatting->m_nFontStyle),
+                    static_cast<XUINT32>(pTextFormatting->m_nFontStretch),
+                    0.0f);
+
+                wrl::ComPtr<PALText::IFontFace> pFontFace;
+                XUINT32 mappedLength = 0;
+                XFLOAT mappedScale = 1.0f;
+                static const WCHAR sampleChar = L' ';
+                if (SUCCEEDED(pCompositeFontFamily->MapCharacters(
+                        &sampleChar,
+                        1,
+                        pTextFormatting->GetResolvedLanguageStringNoRef().GetBuffer(),
+                        pTextFormatting->GetResolvedLanguageListStringNoRef().GetBuffer(),
+                        nullptr,
+                        fontFaceCriteria,
+                        &pFontFace,
+                        &mappedLength,
+                        &mappedScale)) && pFontFace != nullptr)
+                {
+                    DWRITE_FONT_METRICS fontMetrics{};
+                    static_cast<DWriteFontFace*>(pFontFace.Get())->GetFontFace()->GetMetrics(&fontMetrics);
+                    if (fontMetrics.designUnitsPerEm > 0)
+                    {
+                        const XFLOAT rawSpacing = static_cast<XFLOAT>(fontMetrics.ascent + fontMetrics.descent + fontMetrics.lineGap)
+                            / static_cast<XFLOAT>(fontMetrics.designUnitsPerEm);
+                        lineSpacing = rawSpacing * mappedScale;
+                    }
+                }
+
+                if (lineSpacing <= 0.0f)
+                {
+                    IFC_RETURN(pCompositeFontFamily->GetLineMetrics(nullptr, &lineSpacing, nullptr));
+                }
+            }
+        }
+    }
+
+    if (lineSpacing <= 0.0f)
+    {
+        lineSpacing = 1.2f;
+    }
+
+    *pLineHeight = lineSpacing * scaledFontSize;
+    return S_OK;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Synopsis:
 //      Sets the TextBoxBase that contains this view.
 //
 //---------------------------------------------------------------------------
@@ -1692,6 +1782,55 @@ _Check_return_ HRESULT CTextBoxView::MeasureOverride(
     desiredSize.width = MIN(availableSize.width, m_requestedSize.width);
 
     desiredSize.height = MIN(availableSize.height, m_requestedSize.height);
+
+    // Apply TextBox.MinLines / MaxLines constraints (zero-overhead fast path when unset).
+    if (m_pTextControl->GetTypeIndex() == KnownTypeIndex::TextBox)
+    {
+        auto* pTextBox = static_cast<CTextBox*>(m_pTextControl);
+        if (pTextBox->ShouldApplyMinMaxLines())
+        {
+            XFLOAT singleLineHeight = 0.0f;
+            IFC_RETURN(GetSingleLineHeight(&singleLineHeight));
+            if (singleLineHeight > 0.0f)
+            {
+                const XINT32 minLines = pTextBox->GetMinLines();
+                const XINT32 maxLines = pTextBox->GetMaxLines();
+                // Match WinUI GetMinMax convention: MinLines takes precedence when MaxLines < MinLines.
+                const XINT32 effectiveMaxLines = MAX(minLines, maxLines);
+
+                if (minLines > 1)
+                {
+                    const double minHeightD = static_cast<double>(singleLineHeight) * static_cast<double>(minLines);
+                    const XFLOAT minViewHeight = minHeightD >= static_cast<double>(XFLOAT_MAX)
+                        ? XFLOAT_MAX
+                        : ceilf(static_cast<XFLOAT>(minHeightD));
+                    desiredSize.height = MAX(desiredSize.height, MIN(availableSize.height, minViewHeight));
+                }
+
+                if (effectiveMaxLines < INT_MAX)
+                {
+                    const double maxHeightD = static_cast<double>(singleLineHeight) * static_cast<double>(effectiveMaxLines);
+                    const XFLOAT maxViewHeight = maxHeightD >= static_cast<double>(XFLOAT_MAX)
+                        ? XFLOAT_MAX
+                        : ceilf(static_cast<XFLOAT>(maxHeightD));
+                    desiredSize.height = MIN(desiredSize.height, maxViewHeight);
+                    pTextBox->SetCachedMaxViewHeight(maxViewHeight);
+                }
+                else
+                {
+                    pTextBox->SetCachedMaxViewHeight(XFLOAT_INF);
+                }
+            }
+            else
+            {
+                pTextBox->SetCachedMaxViewHeight(XFLOAT_INF);
+            }
+        }
+        else
+        {
+            pTextBox->SetCachedMaxViewHeight(XFLOAT_INF);
+        }
+    }
 
     if (m_spCaretElement)
     {

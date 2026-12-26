@@ -154,6 +154,7 @@ public:
         XFLOAT zCumulativeFactor);
 
     _Check_return_ HRESULT GetBaselineOffset(_Out_ XFLOAT *pBaselineOffset);
+    _Check_return_ HRESULT GetSingleLineHeight(_Out_ XFLOAT *pLineHeight);
 
     _Check_return_ HRESULT SetOwnerTextControl(_In_ CTextBoxBase *pTextBox);
     _Check_return_ HRESULT RefreshDefaultFormat();
