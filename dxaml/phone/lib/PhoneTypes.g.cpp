@@ -16998,6 +16998,22 @@ IFACEMETHODIMP PivotPanelFactory::CreateInstance(_In_opt_ IInspectable* pOuter, 
 Cleanup:
     RRETURN(hr);
 }
+IFACEMETHODIMP
+PivotPanelFactory::ActivateInstance(
+    _Outptr_ IInspectable** ppInspectable)
+{
+    HRESULT hr = S_OK;
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPivotPanel> pivotPanel;
+
+    IFCPTR(ppInspectable);
+    IFC(wrl::MakeAndInitialize<PivotPanel>(&pivotPanel));
+
+    *ppInspectable = pivotPanel.Detach();
+
+Cleanup:
+    RRETURN(hr);
+}
+
 // Static properties.
 
 // Dependency properties.

@@ -484,7 +484,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         , [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         Microsoft.UI.Xaml.Controls.Primitives.IScrollSnapPointsInfo
     {
-        [method_name("CreateInstance")] PivotPanel();
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.IPivotPanelFactory2")]
+        {
+            [method_name("CreateInstance")] PivotPanel();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
