@@ -2343,6 +2343,48 @@ _Check_return_ HRESULT DesktopWindowImpl::GetLayoutBounds(_Out_  XRECTF* pLayout
     return E_NOTIMPL;
 }
 
+VisualTree* DesktopWindowImpl::GetVisualTreeNoRef() const
+{
+    if (m_bIsClosed || !m_desktopWindowXamlSource)
+    {
+        return nullptr;
+    }
+
+    if (xaml_hosting::IXamlIslandRoot* ixamlIslandRoot = m_desktopWindowXamlSource->GetXamlIslandRootNoRef())
+    {
+        ctl::ComPtr<DirectUI::XamlIslandRoot> xamlIslandRoot;
+        if (SUCCEEDED(ctl::do_query_interface(xamlIslandRoot, ixamlIslandRoot)) && xamlIslandRoot)
+        {
+            if (CXamlIslandRoot* cXamlIslandRoot = static_cast<CXamlIslandRoot*>(xamlIslandRoot->GetHandle()))
+            {
+                return cXamlIslandRoot->GetVisualTreeNoRef();
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+CDependencyObject* DesktopWindowImpl::GetContentHandleNoRef() const
+{
+    if (m_bIsClosed || !m_windowChrome)
+    {
+        return nullptr;
+    }
+
+    ctl::ComPtr<IInspectable> content;
+    if (SUCCEEDED(m_windowChrome->get_Content(content.ReleaseAndGetAddressOf())) && content)
+    {
+        ctl::ComPtr<DependencyObject> contentDO;
+        if (SUCCEEDED(ctl::do_query_interface(contentDO, content.Get())) && contentDO)
+        {
+            return contentDO->GetHandle();
+        }
+    }
+
+    return nullptr;
+}
+
 //-----------------------------------------------------------------------------
 //
 // HasBounds() checks whether it's currently valid to call get_Bounds().

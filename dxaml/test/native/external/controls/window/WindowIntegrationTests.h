@@ -523,6 +523,43 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        // Window.GetWindow
+
+        BEGIN_TEST_METHOD(GetWindowThrowsOnNullDependencyObject)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window.GetWindow(null) returns E_INVALIDARG.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GetWindowHandlesClosedCancelAndContentSwap)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window.GetWindow remains valid when Closed is canceled, updates when Window.Content is swapped, and returns null after Close completes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GetWindowReturnsHostingWindowAcrossMultipleWindows)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window.GetWindow resolves nested visual tree elements across multiple windows and after reparenting between windows.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GetWindowReturnsNullForDetachedElements)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window.GetWindow returns null for never-attached elements and elements removed from a window's visual tree.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GetWindowReturnsHostingWindowForPopupsFlyoutsDialogsAndTextElements)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window.GetWindow resolves hosting windows for Popups, Flyouts, MenuFlyouts, ContentDialogs, and non-UIElement TextElements.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GetWindowReturnsNullAfterWindowClosed)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window.GetWindow returns the window during Closed and null after Close completes without affecting other open windows.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GetWindowReturnsNullForStandaloneDesktopWindowXamlSource)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Window.GetWindow returns null for elements hosted in a standalone DesktopWindowXamlSource, even when parented to a Window HWND.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)
