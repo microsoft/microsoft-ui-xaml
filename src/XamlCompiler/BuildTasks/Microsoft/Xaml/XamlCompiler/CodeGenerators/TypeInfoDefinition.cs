@@ -30,6 +30,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         internal bool IsPass1 { get; set; }
         internal bool? GenerateTypeInfoOverride { get; set; }
 
+        /// <summary>
+        /// True when the app's code-behind explicitly declares the App class non-public (C# 'internal', VB 'Friend').
+        /// The generated App partial then omits 'public' so it doesn't conflict; otherwise it stays 'public' as before.
+        /// </summary>
+        internal bool AppDeclaresNonPublicAccessibility { get; set; }
+
+        public string CSharpAppClassModifier => AppDeclaresNonPublicAccessibility ? string.Empty : "public ";
+
+        public string VisualBasicAppClassModifier => AppDeclaresNonPublicAccessibility ? string.Empty : "Public ";
+
         public bool GenerateTypeInfo
         {
             get
