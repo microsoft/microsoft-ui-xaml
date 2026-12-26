@@ -185,8 +185,11 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "7827b49a-66f6-46f3-8698-f7bf5ae92a99")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class PickerFlyoutPresenter : Microsoft.UI.Xaml.Controls.ContentControl
     {
+        [Version(2)]
         public PickerFlyoutPresenter() { }
     }
 
