@@ -422,6 +422,21 @@ _Check_return_ HRESULT AutoSuggestBox::OnPropertyChanged2(_In_ const PropertyCha
             m_spPropertyPathListener = nullptr;
             break;
         }
+
+        case KnownPropertyIndex::AutomationProperties_Name:
+        {
+            // The TextBox has this name too (see TextBox::GetPlainText). XAML only looks for changed names after a layout,
+            // and a new name causes none. So look at the TextBox here, which tells its clients if the name changed.
+            if (m_tpTextBoxPart && AutomationPeer::ArePropertyChangedListeners())
+            {
+                CAutomationPeer* textBoxPeerNoRef = m_tpTextBoxPart.Cast<TextBox>()->GetHandle()->GetAutomationPeer();
+                if (textBoxPeerNoRef)
+                {
+                    textBoxPeerNoRef->RaiseAutomaticPropertyChanges(true /* firePropertyChangedEvents */);
+                }
+            }
+            break;
+        }
     }
 
     return S_OK;

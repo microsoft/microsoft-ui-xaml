@@ -25,6 +25,76 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     namespace
     {
+        // Listens to the text box inside the AutoSuggestBox like a screen reader, and sets the event when it is told the
+        // expected name.
+        class TextBoxNameChangedHandler : public AutomationClient::AutomationPropertyChangedHandler<1>
+        {
+        public:
+            TextBoxNameChangedHandler(std::shared_ptr<Event> toldEvent, Platform::String^ expectedName)
+                : AutomationPropertyChangedHandler(
+                    AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromClassName(L"TextBox"),
+                    toldEvent,
+                    TreeScope_Element,
+                    std::array<PROPERTYID, 1>{ UIA_NamePropertyId })
+                , m_expectedName(expectedName->Data())
+            {
+            }
+
+            HRESULT STDMETHODCALLTYPE HandlePropertyChangedEvent(
+                __RPC__in_opt IUIAutomationElement* sender,
+                PROPERTYID propertyId,
+                VARIANT newValue) override
+            {
+                if (newValue.vt == VT_BSTR && newValue.bstrVal && m_expectedName == newValue.bstrVal)
+                {
+                    return AutomationPropertyChangedHandler::HandlePropertyChangedEvent(sender, propertyId, newValue);
+                }
+                return S_OK;
+            }
+
+        private:
+            std::wstring m_expectedName;
+        };
+
+        // Verifies that a screen reader is told the expected name of the text box after a change. The change runs on the UI
+        // thread, but this function must not, because UI Automation can need that thread while the function waits.
+        void VerifyTextBoxNameIsTold(Platform::String^ expectedName, const std::function<void()>& change)
+        {
+            auto toldEvent = std::make_shared<Event>();
+            wrl::ComPtr<TextBoxNameChangedHandler> handler;
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                handler.Attach(new TextBoxNameChangedHandler(toldEvent, expectedName));
+                handler->AttachEventHandler();
+            });
+
+            // UI Automation can tell XAML about the new listener a little later.
+            bool isListening = false;
+            for (int i = 0; i < 100 && !isListening; ++i)
+            {
+                TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+                RunOnUIThread([&]()
+                {
+                    isListening = xaml_automation_peers::AutomationPeer::ListenerExists(xaml_automation_peers::AutomationEvents::PropertyChanged);
+                });
+            }
+
+            RunOnUIThread(change);
+            const bool isTold = toldEvent->WaitForNoThrow();
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                if (handler)
+                {
+                    handler->RemoveEventHandler();
+                }
+            });
+
+            VERIFY_IS_TRUE(isListening);
+            VERIFY_IS_TRUE(isTold);
+        }
+
         // The functions below must be called on the UI thread.
 
         // Verifies the name that a screen reader gets for the text box inside the AutoSuggestBox.
@@ -519,6 +589,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             VerifyTextBoxName(autoSuggestBox, L"Road");
+        });
+    }
+
+    void AutoSuggestBoxAutomationPeerIntegrationTests::VerifyTextBoxNamePropertyChangedEvent()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto autoSuggestBox = SetupTest(
+            nullptr /* HeaderText */,
+            L"Street",
+            nullptr /* AutomationId */,
+            nullptr /* AccessKey */);
+
+        LOG_OUTPUT(L"Only the name changes. That causes no layout, after which XAML would look for changed names itself.");
+        VerifyTextBoxNameIsTold(L"Road", [&]()
+        {
+            xaml_automation::AutomationProperties::SetName(autoSuggestBox, L"Road");
         });
     }
 

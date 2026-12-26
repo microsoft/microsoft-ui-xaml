@@ -62,6 +62,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyTextBoxNamePropertyChangedEvent)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that UI Automation clients are told the new name of the text box inside AutoSuggestBox when only its AutomationProperties.Name changes.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyTextBoxKeepsItsOwnAutomationName)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that the text box inside AutoSuggestBox keeps a name or a binding of its own, and has the name of AutoSuggestBox only without one.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
