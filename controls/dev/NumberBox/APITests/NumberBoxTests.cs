@@ -219,6 +219,343 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        public void VerifyValueIsRecoercedWhenRangeChangesAfterValue()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                // A recycled ListView container gets the new item's Value before its Minimum/Maximum (#10182).
+                var numberBox = new NumberBox() { Minimum = 3, Value = 3 };
+                numberBox.Value = 1;
+                Verify.AreEqual(3.0, numberBox.Value, "Value below the current Minimum is coerced up to Minimum.");
+                numberBox.Minimum = 1;
+                Verify.AreEqual(1.0, numberBox.Value, "Lowering Minimum must restore the Value that was requested before it.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyValueIsRecoercedWhenMaximumRisesAfterValue()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 3, Value = 3 };
+                numberBox.Value = 5;
+                Verify.AreEqual(3.0, numberBox.Value, "Value above the current Maximum is coerced down to Maximum.");
+                numberBox.Maximum = 10;
+                Verify.AreEqual(5.0, numberBox.Value, "Raising Maximum must restore the Value that was requested before it.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyValueStaysCoercedWhenRangeStillExcludesIt()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Minimum = 0, Maximum = 10, Value = 5 };
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value, "Value above Maximum stays coerced while the range does not change.");
+                numberBox.Minimum = 2;
+                Verify.AreEqual(10.0, numberBox.Value, "The requested Value is still above the new range, so it is coerced to Maximum again.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyUserInputKeepsCoercedValueWhenRangeChanges()
+        {
+            var numberBox = SetupNumberBox();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.Maximum = 10;
+                numberBox.Text = "20";
+                Verify.AreEqual(10.0, numberBox.Value, "Text above Maximum is coerced to Maximum.");
+
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "Raising Maximum must not bring back out-of-range text input.");
+
+                var rangeValueProvider = (Microsoft.UI.Xaml.Automation.Provider.IRangeValueProvider)
+                    FrameworkElementAutomationPeer.CreatePeerForElement(numberBox).GetPattern(PatternInterface.RangeValue);
+                rangeValueProvider.SetValue(40);
+                Verify.AreEqual(30.0, numberBox.Value, "A UI Automation value above Maximum is coerced to Maximum.");
+
+                numberBox.Maximum = 50;
+                Verify.AreEqual(30.0, numberBox.Value, "Raising Maximum must not bring back an out-of-range UI Automation value.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRepeatedValueReplacesRequestedValue()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 10 };
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value);
+
+                // Same as the current Value, so no property change is raised; it still replaces the requested 20.
+                numberBox.Value = 10;
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "Raising Maximum must not bring back a Value that was replaced since.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyAutomationValueClampIsFinalBeforeValueChanged()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 10 };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                var reportedValues = new List<double>();
+                numberBox.ValueChanged += (sender, args) =>
+                {
+                    reportedValues.Add(args.NewValue);
+                    if (args.NewValue == 10)
+                    {
+                        // The app widens the range while handling the clamped value.
+                        numberBox.Maximum = 30;
+                    }
+                };
+
+                var rangeValueProvider = (Microsoft.UI.Xaml.Automation.Provider.IRangeValueProvider)
+                    FrameworkElementAutomationPeer.CreatePeerForElement(numberBox).GetPattern(PatternInterface.RangeValue);
+                rangeValueProvider.SetValue(20);
+
+                Verify.AreEqual(1, reportedValues.Count, "ValueChanged is raised once, for the clamped value.");
+                Verify.AreEqual(10.0, reportedValues[0]);
+                Verify.AreEqual(10.0, numberBox.Value, "User input keeps the clamped value it reported, even if a ValueChanged handler widens the range.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyTypedValueEqualToClampedValueIsKeptWhenRangeWidens()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBox = new NumberBox() { Maximum = 10, AcceptsExpression = true };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value, "Value above Maximum is coerced to Maximum.");
+
+                // Text input that evaluates to the clamped Value, so Value itself doesn't change.
+                numberBox.Text = "5+5";
+                Verify.AreEqual("10", numberBox.Text, "The expression is evaluated and reformatted.");
+
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "Text input equal to the clamped Value is the user's choice and must stay when the range widens.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyWhitespacePaddedTextCommitsClampedValue()
+        {
+            var numberBox = SetupNumberBox();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content.UpdateLayout();
+                numberBox.Maximum = 10;
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value, "The requested Value is initially clamped to Maximum.");
+
+                numberBox.Text = " 10 ";
+                Verify.AreEqual("10", numberBox.Text, "Explicit whitespace-padded input is validated and reformatted.");
+
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value,
+                    "Explicit text input must commit the clamped value even when trimming produces the last formatted text.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyEqualValueWriteAfterClampIsNotReplayed()
+        {
+            NumberBox numberBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox() { Maximum = 10 };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                numberBox.Value = 20;
+                Verify.AreEqual(10.0, numberBox.Value);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // SetValue bypasses the Value setter, and an equal value raises no property change.
+                numberBox.SetValue(NumberBox.ValueProperty, 10.0);
+                numberBox.Maximum = 30;
+                Verify.AreEqual(10.0, numberBox.Value, "A clamped Value from an earlier pass must not be replayed over a later write of the same value.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyClampedRequestIsNotReplayedInNextQueuedCallback()
+        {
+            NumberBox numberBox = null;
+            double valueAfterWidening = double.NaN;
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = new NumberBox() { Maximum = 10 };
+                Content = numberBox;
+                Content.UpdateLayout();
+
+                // Two consecutive UI-thread callbacks with no idle time between them.
+                numberBox.DispatcherQueue.TryEnqueue(() =>
+                {
+                    numberBox.Value = 20;
+                });
+                numberBox.DispatcherQueue.TryEnqueue(() =>
+                {
+                    numberBox.SetValue(NumberBox.ValueProperty, 10.0);
+                    numberBox.Maximum = 30;
+                    valueAfterWidening = numberBox.Value;
+                });
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(10.0, valueAfterWidening, "A clamped Value from an earlier callback must not be replayed over a later write of the same value.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRebindToValueEqualToStaleClampKeepsNewItemValue()
+        {
+            // A {Binding} container rebound to an item whose value equals the previous item's clamp: the equal Value write
+            // raises no property change, so only the earlier request is known.
+            NumberBox numberBox = null;
+            var first = new NumberBoxRangeTestItem() { Min = 10, Current = 3 };
+            var second = new NumberBoxRangeTestItem() { Min = 0, Current = 10 };
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = (NumberBox)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                    @"<NumberBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                        Value='{Binding Current, Mode=TwoWay}'
+                        Minimum='{Binding Min}' />");
+                numberBox.DataContext = first;
+                Content = numberBox;
+                Content.UpdateLayout();
+                Verify.AreEqual(10.0, numberBox.Value, "The first item's out-of-range Current is coerced to its Minimum.");
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox.DataContext = second;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, numberBox.Minimum);
+                Verify.AreEqual(10.0, second.Current, "Rebinding must not write the previous item's clamped request into the new item.");
+                Verify.AreEqual(10.0, numberBox.Value);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyRebindingDoesNotCorruptTwoWayBoundValue()
+        {
+            NumberBox numberBox = null;
+            var first = new NumberBoxRangeTestItem() { Min = 3, Current = 3 };
+            var second = new NumberBoxRangeTestItem() { Min = 1, Current = 1 };
+
+            RunOnUIThread.Execute(() =>
+            {
+                numberBox = (NumberBox)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                    @"<NumberBox xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                        Value='{Binding Current, Mode=TwoWay}'
+                        Minimum='{Binding Min}' />");
+                numberBox.DataContext = first;
+                Content = numberBox;
+                Content.UpdateLayout();
+                Verify.AreEqual(3.0, numberBox.Value);
+
+                numberBox.DataContext = second;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1.0, numberBox.Minimum);
+                Verify.AreEqual(1.0, second.Current, "Rebinding must not write the previous item's Minimum into the new item's Value.");
+                Verify.AreEqual(3.0, first.Current, "The previous item must keep its Value.");
+                Verify.AreEqual(1.0, numberBox.Value, "After rebinding, NumberBox must show the new item's Value, not one clamped to the previous item's Minimum.");
+            });
+        }
+
+        [TestMethod]
+        public void VerifyListViewReorderDoesNotCorruptXBindTwoWayValue()
+        {
+            NumberBoxRangeBindingControl control = null;
+            global::System.Collections.ObjectModel.ObservableCollection<NumberBoxRangeTestItem> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Same template and data as the issue (#10182): Value="{x:Bind Current, Mode=TwoWay}" Minimum="{x:Bind Min}".
+                control = new NumberBoxRangeBindingControl();
+                items = control.Items;
+                items.Add(new NumberBoxRangeTestItem() { Min = 3, Current = 3 });
+                items.Add(new NumberBoxRangeTestItem() { Min = 1, Current = 1 });
+                items.Add(new NumberBoxRangeTestItem() { Min = 4, Current = 4 });
+                items.Add(new NumberBoxRangeTestItem() { Min = 2, Current = 2 });
+                Content = control;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Same bubble sort as the issue, ordering by Min.
+                for (int i = items.Count - 1; i >= 0; i--)
+                {
+                    for (int j = 1; j <= i; j++)
+                    {
+                        if (items[j - 1].Min > items[j].Min)
+                        {
+                            items.Move(j - 1, j);
+                        }
+                    }
+                }
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var numberBoxes = new List<NumberBox>();
+                foreach (var item in items)
+                {
+                    var container = (ListViewItem)control.ListView.ContainerFromItem(item);
+                    Verify.IsNotNull(container);
+                    var numberBox = TestUtilities.FindDescendents<NumberBox>(container).Single();
+                    numberBoxes.Add(numberBox);
+                    Log.Comment($"Item Min={item.Min} Current={item.Current}; NumberBox Minimum={numberBox.Minimum} Value={numberBox.Value}");
+                }
+
+                for (int i = 0; i < items.Count; i++)
+                {
+                    Verify.AreEqual(items[i].Min, items[i].Current, "Reordering the ListView must not change any item's two-way bound Value.");
+                    Verify.AreEqual(items[i].Current, numberBoxes[i].Value, "Each NumberBox must show its own item's Value after reordering.");
+                }
+            });
+        }
+
         private NumberBox SetupNumberBox()
         {
             NumberBox numberBox = null;

@@ -123,7 +123,63 @@ void NumberBox::Value(double value)
     // unfortunately. x:Bind is recommended over Binding anyway due to its perf and debuggability benefits.
     if (!std::isnan(value) || !std::isnan(Value()))
     {
+        // Remember the requested value even when it equals the current (coerced) Value, which raises no property
+        // change. Skip CoerceValue's own set, and x:Bind TwoWay write-back echoes that arrive while a set is in progress.
+        if (!m_coercingValue && !m_settingValue)
+        {
+            m_uncoercedValue = value;
+        }
+
+        const auto wasSettingValue = m_settingValue;
+        auto scopeGuard = gsl::finally([this, wasSettingValue]()
+        {
+            m_settingValue = wasSettingValue;
+        });
+        m_settingValue = true;
+
         static_cast<NumberBox*>(this)->SetValue(s_ValueProperty, ValueHelper<double>::BoxValueIfNecessary(value));
+    }
+}
+
+void NumberBox::SetValueFromUserInput(double value)
+{
+    // OnValuePropertyChanged stores the clamped value before raising ValueChanged and clears this flag.
+    auto scopeGuard = gsl::finally([this]()
+    {
+        m_settingUserInput = false;
+    });
+    m_settingUserInput = true;
+    Value(value);
+
+    if (m_settingUserInput)
+    {
+        // Value didn't change (equal or NaN), so no property change ran; the current Value is the user's choice.
+        m_uncoercedValue = Value();
+    }
+}
+
+void NumberBox::ScheduleRequestedValueCommit()
+{
+    // A clamped request is kept only until the current UI-thread callback returns. That covers bindings that set Value
+    // before Minimum/Maximum in the same pass (a recycled ListView container). Later writes, including equal ones that
+    // raise no property change, then start from the current Value instead of an old request. High priority runs the
+    // commit before any other queued callback.
+    if (!m_requestedValueCommitPending)
+    {
+        if (auto const dispatcherQueue = DispatcherQueue())
+        {
+            m_requestedValueCommitPending = dispatcherQueue.TryEnqueue(
+                winrt::DispatcherQueuePriority::High,
+                winrt::DispatcherQueueHandler([weakThis = winrt::make_weak(static_cast<winrt::NumberBox>(*this))]()
+                {
+                    if (auto const numberBox = weakThis.get())
+                    {
+                        auto const self = winrt::get_self<NumberBox>(numberBox);
+                        self->m_requestedValueCommitPending = false;
+                        self->m_uncoercedValue = self->Value();
+                    }
+                }));
+        }
     }
 }
 
@@ -242,6 +298,16 @@ void NumberBox::OnTextBoxLoaded(winrt::IInspectable const&, winrt::RoutedEventAr
 
 void NumberBox::OnValuePropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
+    if (m_coercingValue)
+    {
+        // This change is CoerceValue clamping the requested value; keep the requested value.
+        m_coercingValue = false;
+    }
+    else
+    {
+        m_uncoercedValue = Value();
+    }
+
     // This handler may change Value; don't send extra events in that case.
     if (!m_valueUpdating)
     {
@@ -254,6 +320,14 @@ void NumberBox::OnValuePropertyChanged(const winrt::DependencyPropertyChangedEve
         m_valueUpdating = true;
 
         CoerceValue();
+
+        if (m_settingUserInput)
+        {
+            // User input keeps its clamped value. Store it before ValueChanged so a handler that widens the range
+            // doesn't bring back the unclamped input; an app value set from the handler is still recorded.
+            m_settingUserInput = false;
+            m_uncoercedValue = Value();
+        }
 
         const auto newValue = Value();
         if (newValue != oldValue && !(std::isnan(newValue) && std::isnan(oldValue)))
@@ -458,19 +532,32 @@ void NumberBox::CoerceMaximum()
 
 void NumberBox::CoerceValue()
 {
-    // Validate that the value is in bounds
-    const auto value = Value();
-    if (!std::isnan(value) && !IsInBounds(value) && ValidationMode() == winrt::NumberBoxValidationMode::InvalidInputOverwritten)
+    // Coerce the requested value rather than the current one, which may have been clamped by earlier bounds.
+    const auto value = m_uncoercedValue;
+    if (!std::isnan(value) && ValidationMode() == winrt::NumberBoxValidationMode::InvalidInputOverwritten)
     {
-        // Coerce value to be within range
-        const auto max = Maximum();
-        if (value > max)
+        auto coercedValue = value;
+        if (!IsInBounds(value))
         {
-            Value(max);
+            // Coerce value to be within range
+            const auto max = Maximum();
+            coercedValue = value > max ? max : Minimum();
         }
-        else
+
+        if (coercedValue != Value())
         {
-            Value(Minimum());
+            auto scopeGuard = gsl::finally([this]()
+            {
+                m_coercingValue = false;
+            });
+            m_coercingValue = true;
+
+            Value(coercedValue);
+        }
+
+        if (coercedValue != value)
+        {
+            ScheduleRequestedValueCommit();
         }
     }
 }
@@ -509,11 +596,19 @@ void NumberBox::ValidateInput()
                 if (value.Value() == Value())
                 {
                     // Even if the value hasn't changed, we still want to update the text (e.g. Value is 3, user types 1 + 2, we want to replace the text with 3)
+                    // Typing normally commits in a later UI-thread callback, after the request was already committed; this only
+                    // matters for text set in the same callback as the clamp.
+                    if (textBox.Text() != m_lastFormattedText)
+                    {
+                        // The user edited the text to the current (possibly clamped) Value; keep it as the user's choice.
+                        // Unchanged text (e.g. focus moving through) keeps the value requested by the app or binding.
+                        m_uncoercedValue = Value();
+                    }
                     UpdateTextToValue();
                 }
                 else
                 {
-                    Value(value.Value());
+                    SetValueFromUserInput(value.Value());
                 }
             }
         }
@@ -621,7 +716,7 @@ void NumberBox::StepValue(double change)
             }
         }
 
-        Value(newVal);
+        SetValueFromUserInput(newVal);
 
         // We don't want the caret to move to the front of the text for example when using the up/down arrows
         // to change the numberbox value.
@@ -645,6 +740,8 @@ void NumberBox::UpdateTextToValue()
         }
 
         textBox.Text(newText);
+        // Read back what the TextBox kept; it can normalize formatter output (e.g. drop line breaks when single-line).
+        m_lastFormattedText = textBox.Text();
 
         auto scopeGuard = gsl::finally([this]()
         {

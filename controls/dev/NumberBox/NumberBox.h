@@ -36,6 +36,10 @@ public:
     void Value(double value);
     double Value();
 
+    // Sets Value from user input (TextBox, spin buttons, keys, UI Automation). Unlike a value set by the app or a
+    // binding, user input keeps its coerced value when Minimum or Maximum change later.
+    void SetValueFromUserInput(double value);
+
     // IUIElement
     virtual winrt::AutomationPeer OnCreateAutomationPeer();
 
@@ -97,9 +101,23 @@ private:
     void MoveCaretToTextEnd();
 
     void SetDefaultInputScope();
+    void ScheduleRequestedValueCommit();
 
     bool m_valueUpdating{ false };
     bool m_textUpdating{ false };
+    bool m_coercingValue{ false };
+    bool m_settingValue{ false };
+    bool m_settingUserInput{ false };
+    bool m_requestedValueCommitPending{ false };
+
+    // The value CoerceValue restores from when Minimum or Maximum change: the Value requested by the app or a binding,
+    // before clamping, until the current UI-thread callback returns (ScheduleRequestedValueCommit). User input stores its
+    // clamped value here, so it stays clamped.
+    double m_uncoercedValue{ std::numeric_limits<double>::quiet_NaN() };
+
+    // The exact text UpdateTextToValue last put in the TextBox, used to tell a user edit (including added whitespace)
+    // from re-validating unchanged text.
+    winrt::hstring m_lastFormattedText{};
 
     winrt::SignificantDigitsNumberRounder m_displayRounder{};
 
