@@ -953,6 +953,7 @@ void
 CD3D11DeviceInstance::TrimMemory(const UINT64 releaseTime)
 {
     wil::cs_leave_scope_exit guard = m_lock.lock();
+    bool releasedSurface = false;
 
     // Loop through the pool looking for surfaces that have been in the pool for a long time.
     IntrusiveList<SystemMemoryBits>::Iterator it = m_sysMemBitsPool.Begin(SystemMemoryBits::PoolLinkOffset());
@@ -972,9 +973,26 @@ CD3D11DeviceInstance::TrimMemory(const UINT64 releaseTime)
             UINT32 refCount = pPooledSurface->Release();
             ASSERT(refCount == 0);
             UNREFERENCED_PARAMETER(refCount);
+            releasedSurface = true;
         }
     }
 
+    // Releasing the staging textures doesn't decommit their memory until the driver is trimmed. Desktop apps
+    // don't get PLM suspend, so ReleaseScratchResources may never run. Trim once the pool has drained.
+    if (releasedSurface && m_sysMemBitsPool.IsEmpty() && m_pDevice != nullptr)
+    {
+        wrl::ComPtr<IDXGIDevice3> dxgiDevice3;
+        if (SUCCEEDED(m_pDevice->QueryInterface(IID_PPV_ARGS(&dxgiDevice3))))
+        {
+            // Trim can access the device context so take a lock on it.
+            CD3D11SharedDeviceGuard sharedGuard;
+            if (SUCCEEDED(TakeLockAndCheckDeviceLost(&sharedGuard)))
+            {
+                auto lockedContext = GetLockedDeviceContext(&sharedGuard);
+                dxgiDevice3->Trim();
+            }
+        }
+    }
 }
 
 std::shared_ptr<CD3D11DeviceInstance> CD3D11DeviceInstance::GetSharedDeviceInstance()
