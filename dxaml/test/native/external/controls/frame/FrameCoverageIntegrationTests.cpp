@@ -1565,10 +1565,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Version 1, one entry, the current one at index 0: the page type and a string parameter, without the
         // transition-info fields that later versions write after the parameter. A field is "<length>,<text>".
-        // Entries that name a transition-info type are not covered here: NavigationHistory::ReadPageStackEntryFromString
-        // activates that type into a NavigationTransitionInfo pointer, and SetNavigationState with such an entry (slide
-        // or drill-in, with or without a transition state) terminated the test process. Once fixed, also verify that
-        // BackStack[i].NavigationTransitionInfo has the named type.
         const std::wstring pageName = c_recordingPageFullName;
         const std::wstring parameter = L"Legacy";
         const std::wstring legacyState = L"1,1,0," + std::to_wstring(pageName.size()) + L"," + pageName + L","
@@ -1613,6 +1609,70 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, backStackDepth);
         VERIFY_IS_FALSE(canGoBack);
         VERIFY_IS_FALSE(canGoForward);
+    }
+
+    void FrameCoverageIntegrationTests::VerifySetNavigationStateRestoresTransitions()
+    {
+        TestCleanupWrapper cleanup;
+        // The types that are no transition fail with an originated error; keep stack printing quiet.
+        DisableErrorReportingScopeGuard disableErrors;
+
+        xaml_controls::Frame^ frame = nullptr;
+
+        // Restores two entries. The first one names a transition and its own state, which is "<length>,<text>" or "0".
+        auto restoreWithTransition = [&frame](const wchar_t* type, const wchar_t* ownState)
+        {
+            const std::wstring state = L"1,2,1,31,Microsoft.UI.Xaml.Controls.Page,12,3,one," + std::to_wstring(wcslen(type)) + L"," + type + L"," + ownState
+                + L",31,Microsoft.UI.Xaml.Controls.Page,12,3,two,0";
+            LOG_OUTPUT(L"State: %s", state.c_str());
+            return TryCall(L"SetNavigationState", [&]() { frame->SetNavigationState(ref new Platform::String(state.c_str()), true); });
+        };
+
+        RunOnUIThread([&]()
+        {
+            frame = ref new xaml_controls::Frame();
+            TestServices::WindowHelper->WindowContent = frame;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            const wchar_t* const transitions[] =
+            {
+                L"Microsoft.UI.Xaml.Media.Animation.EntranceNavigationTransitionInfo",
+                L"Microsoft.UI.Xaml.Media.Animation.DrillInNavigationTransitionInfo",
+                L"Microsoft.UI.Xaml.Media.Animation.SlideNavigationTransitionInfo",
+                L"Microsoft.UI.Xaml.Media.Animation.SuppressNavigationTransitionInfo",
+                L"Microsoft.UI.Xaml.Media.Animation.ContinuumNavigationTransitionInfo",
+                L"Microsoft.UI.Xaml.Media.Animation.CommonNavigationTransitionInfo",
+            };
+
+            for (auto transition : transitions)
+            {
+                for (auto ownState : { L"0", L"1,1" })
+                {
+                    VERIFY_SUCCEEDED(restoreWithTransition(transition, ownState));
+                    VERIFY_ARE_EQUAL(2u, frame->BackStack->Size);
+                    auto transitionInfo = frame->BackStack->GetAt(0)->NavigationTransitionInfo;
+                    VERIFY_IS_NOT_NULL(transitionInfo);
+                    VERIFY_ARE_EQUAL(ref new Platform::String(transition), transitionInfo->GetType()->FullName);
+                    VERIFY_IS_NULL(frame->BackStack->GetAt(1)->NavigationTransitionInfo);
+                }
+            }
+
+            // The last one, with the own state "1", is a CommonNavigationTransitionInfo that keeps one of its properties there.
+            auto common = dynamic_cast<xaml_animation::CommonNavigationTransitionInfo^>(frame->BackStack->GetAt(0)->NavigationTransitionInfo);
+            VERIFY_IS_NOT_NULL(common);
+            VERIFY_IS_TRUE(common->IsStaggeringEnabled);
+
+            for (auto other : { L"Microsoft.UI.Xaml.Controls.Button", L"Microsoft.UI.Xaml.Controls.Page", L"Microsoft.UI.Xaml.Media.Animation.EasingFunctionBase", L"Nowhere.NoTransitionInfo" })
+            {
+                VERIFY_FAILED(restoreWithTransition(other, L"0"));
+            }
+
+            VERIFY_SUCCEEDED(restoreWithTransition(transitions[0], L"0"));
+            VERIFY_ARE_EQUAL(2u, frame->BackStack->Size);
+        });
     }
 
 } } } } } }

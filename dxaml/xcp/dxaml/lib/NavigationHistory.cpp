@@ -28,6 +28,14 @@ static const UINT32 c_versionNumber = 1;
 
 namespace N = xaml::Navigation;
 
+// Whether ReadPageStackEntryFromString can create a NavigationTransitionInfo of this type. A type that doesn't exist has a
+// CClassInfo too, but it isn't constructible.
+static bool IsCreatableTransitionInfo(_In_ const CClassInfo* pType)
+{
+    return pType->IsConstructible()
+        && MetadataAPI::IsAssignableFrom(MetadataAPI::GetClassInfoByIndex(KnownTypeIndex::NavigationTransitionInfo), pType);
+}
+
 NavigationHistory::NavigationHistory() :
     m_pIFrame(NULL),
     m_isNavigationPending(FALSE),
@@ -1007,6 +1015,7 @@ NavigationHistory::ReadPageStackEntryFromString(
     wrl_wrappers::HString strTransitionInfo;
     ctl::ComPtr<IInspectable> spParameterIInspectable;
     const CClassInfo* pTransitionInfoTypeInfo = nullptr;
+    ctl::ComPtr<IInspectable> spTransitionInfoAsII;
     ctl::ComPtr<NavigationTransitionInfo> spTransitionInfo;
 
     // Read descriptor
@@ -1037,7 +1046,9 @@ NavigationHistory::ReadPageStackEntryFromString(
         if (strTransitionInfoType.Get())
         {
             IFC(MetadataAPI::GetClassInfoByFullName(XSTRING_PTR_EPHEMERAL_FROM_HSTRING(strTransitionInfoType.Get()), &pTransitionInfoTypeInfo));
-            IFC(ActivationAPI::ActivateInstance(pTransitionInfoTypeInfo, &spTransitionInfo));
+            IFCCHECK(IsCreatableTransitionInfo(pTransitionInfoTypeInfo));
+            IFC(ActivationAPI::ActivateInstance(pTransitionInfoTypeInfo, &spTransitionInfoAsII));
+            IFC(spTransitionInfoAsII.As(&spTransitionInfo));
 
             // Read NavigationTransitionInfo.
             IFC(NavigationHelpers::ReadHSTRINGFromString(
