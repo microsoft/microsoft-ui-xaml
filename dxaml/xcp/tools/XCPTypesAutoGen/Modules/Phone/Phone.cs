@@ -275,9 +275,12 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "a31cbece-710f-40ea-9068-ad9ae5f1cad6")]
-    public sealed class ListPickerFlyoutPresenter : Controls.Control
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class ListPickerFlyoutPresenter : Controls.Control
     {
-        internal ListPickerFlyoutPresenter() { }
+        [Version(2)]
+        public ListPickerFlyoutPresenter() { }
 
         [DependencyPropertyModifier(Modifier.Internal)]
         internal Microsoft.UI.Xaml.Controls.ListViewBase ItemsHost
