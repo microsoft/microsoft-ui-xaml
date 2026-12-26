@@ -15,6 +15,13 @@
 
 #define __VirtualizingStackPanel_GUID "6546b3de-b086-4913-af0b-d70231a8a826"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class VirtualizingStackPanel;
@@ -90,12 +97,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) VirtualizingStackPanelFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory2
     {
         BEGIN_INTERFACE_MAP(VirtualizingStackPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(VirtualizingStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory)
             INTERFACE_ENTRY(VirtualizingStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelStatics)
+            INTERFACE_ENTRY(VirtualizingStackPanelFactory, ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory2)
         END_INTERFACE_MAP(VirtualizingStackPanelFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

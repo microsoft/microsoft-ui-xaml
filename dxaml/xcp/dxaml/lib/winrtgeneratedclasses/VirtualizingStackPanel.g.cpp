@@ -224,13 +224,13 @@ _Check_return_ HRESULT DirectUI::VirtualizingStackPanelGenerated::EventRemoveHan
 
 HRESULT DirectUI::VirtualizingStackPanelFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IVirtualizingStackPanelFactory2*>(this);
     }
     else
     {
