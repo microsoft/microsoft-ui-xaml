@@ -725,6 +725,104 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: override CheckBoxSize and/or CheckBoxGlyphSize in an ancestor's resources (lightweight styling) and load
+        //           a CheckBox, unchecked and checked, with the original and the optimized template.
+        // Expected: the check box square uses CheckBoxSize and the fallback glyph uses CheckBoxGlyphSize, each independently
+        //           of the other. CheckBoxGlyphSize doesn't affect the animated check mark, which scales with CheckBoxSize.
+        // A failure means: the CheckBox template looks up one of the keys with StaticResource again, or from a place that
+        //                  can't see the ancestor's resources, so it can't be overridden (#10370).
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyCheckBoxLightweightStyling()
+        {
+            VerifyCheckBoxSizes("<x:Double x:Key='CheckBoxSize'>14</x:Double>", isChecked: false, expectedBoxSize: 14, expectedGlyphSize: 12);
+            VerifyCheckBoxSizes("<x:Double x:Key='CheckBoxGlyphSize'>8</x:Double>", isChecked: true, expectedBoxSize: 20, expectedGlyphSize: 8);
+        }
+
+        private void VerifyCheckBoxSizes(string resources, bool isChecked, double expectedBoxSize, double expectedGlyphSize)
+        {
+            StackPanel root = null;
+            CheckBox checkBox = null;
+            ManualResetEvent checkBoxLoadedEvent = new ManualResetEvent(false);
+
+            RunOnUIThread.Execute(() =>
+            {
+                root = (StackPanel)XamlReader.Load(
+                    $@"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                        xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <StackPanel.Resources>
+                                {resources}
+                            </StackPanel.Resources>
+                            <CheckBox x:Name='TestCheckBox' Content='Test label'/>
+                      </StackPanel>");
+                checkBox = (CheckBox)root.FindName("TestCheckBox");
+                checkBox.IsChecked = isChecked;
+                checkBox.Loaded += (sender, args) => { checkBoxLoadedEvent.Set(); };
+                Content = root;
+                Content.UpdateLayout();
+            });
+
+            checkBoxLoadedEvent.WaitOne();
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var normalRectangle = (Microsoft.UI.Xaml.Shapes.Rectangle)GetVisualChildByName(checkBox, "NormalRectangle");
+
+                Verify.AreEqual(expectedBoxSize, normalRectangle.Width);
+                Verify.AreEqual(expectedBoxSize, normalRectangle.Height);
+
+                var checkGlyph = (AnimatedIcon)GetVisualChildByName(checkBox, "CheckGlyph");
+                var fallbackGlyph = (FontIconSource)checkGlyph.FallbackIconSource;
+                Verify.AreEqual(expectedGlyphSize, fallbackGlyph.FontSize);
+            });
+        }
+
+        // Scenario: switch a three-state CheckBox between indeterminate, checked and disabled, with the original and the
+        //           optimized template.
+        // Expected: the fallback glyph is the indeterminate one in the indeterminate states and the check mark otherwise.
+        // A failure means: the visual states can't reach DownLevelCheckGlyph by name in the resources of the template.
+        [TestMethod]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifyCheckBoxFallbackGlyphInIndeterminateState()
+        {
+            const string checkedGlyph = "\uE73E";
+            const string indeterminateGlyph = "\uE9AE";
+            CheckBox checkBox = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                checkBox = new CheckBox() { Content = "Test label", IsThreeState = true, IsChecked = null };
+                Content = checkBox;
+                Content.UpdateLayout();
+            });
+            VerifyCheckBoxFallbackGlyph(checkBox, indeterminateGlyph, "indeterminate when loaded");
+
+            RunOnUIThread.Execute(() => checkBox.IsChecked = true);
+            VerifyCheckBoxFallbackGlyph(checkBox, checkedGlyph, "checked");
+
+            RunOnUIThread.Execute(() => checkBox.IsChecked = null);
+            VerifyCheckBoxFallbackGlyph(checkBox, indeterminateGlyph, "indeterminate again");
+
+            RunOnUIThread.Execute(() => checkBox.IsEnabled = false);
+            VerifyCheckBoxFallbackGlyph(checkBox, indeterminateGlyph, "indeterminate and disabled");
+
+            RunOnUIThread.Execute(() => checkBox.IsChecked = true);
+            VerifyCheckBoxFallbackGlyph(checkBox, checkedGlyph, "checked and disabled");
+        }
+
+        private void VerifyCheckBoxFallbackGlyph(CheckBox checkBox, string expectedGlyph, string state)
+        {
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var checkGlyph = (AnimatedIcon)GetVisualChildByName(checkBox, "CheckGlyph");
+                var fallbackGlyph = (FontIconSource)checkGlyph.FallbackIconSource;
+                Verify.AreEqual(expectedGlyph, fallbackGlyph.Glyph, $"Fallback glyph when {state}");
+            });
+        }
+
         [TestMethod]
         public void VerifyAppBarButtonChevronMarginsDoNotCollide()
         {
