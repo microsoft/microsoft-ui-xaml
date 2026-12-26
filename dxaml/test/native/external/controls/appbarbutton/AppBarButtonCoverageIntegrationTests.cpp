@@ -628,9 +628,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         const auto expanded = xaml_automation::ExpandCollapseState::Expanded;
         const auto collapsed = xaml_automation::ExpandCollapseState::Collapsed;
-        ExpandCollapseClient client;
         auto verifyTold = [&](const wchar_t* trigger, xaml_automation::ExpandCollapseState newState, const std::function<void()>& action)
         {
+            // A client of its own for each change, so that a late copy of an earlier notification can't count for this one.
+            ExpandCollapseClient client;
             client.Await(newState);
             action();
             (newState == expanded ? opened : closed)->WaitForDefault();
@@ -727,18 +728,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_NOT_NULL(expandCollapse);
         FocusTestHelper::EnsureFocus(scene.menuButton, xaml::FocusState::Keyboard);
 
-        ExpandCollapseClient client;
-        VerifyFirstChangeIsNotToldAgain(client,
-            { L"Expand", xaml_automation::ExpandCollapseState::Expanded, opened, [&]() { expandCollapse->Expand(); } },
-            { L"Left", xaml_automation::ExpandCollapseState::Collapsed, closed, []() { TestServices::KeyboardHelper->Left(); } });
+        {
+            ExpandCollapseClient client;
+            VerifyFirstChangeIsNotToldAgain(client,
+                { L"Expand", xaml_automation::ExpandCollapseState::Expanded, opened, [&]() { expandCollapse->Expand(); } },
+                { L"Left", xaml_automation::ExpandCollapseState::Collapsed, closed, []() { TestServices::KeyboardHelper->Left(); } });
+        }
 
-        // The client has to know about this opening before the next change starts. The marker comes after it.
-        client.Await(GetMarker(xaml_automation::ExpandCollapseState::Expanded));
         TestServices::KeyboardHelper->Right();
         opened->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
-        client.VerifyMarkerArrived();
 
+        // This client starts to listen when the sub menu is open again, so a late notification from before can't count here.
+        ExpandCollapseClient client;
         VerifyFirstChangeIsNotToldAgain(client,
             { L"Collapse", xaml_automation::ExpandCollapseState::Collapsed, closed, [&]() { expandCollapse->Collapse(); } },
             { L"Right", xaml_automation::ExpandCollapseState::Expanded, opened, [&]()
