@@ -4987,6 +4987,526 @@ void XamlIslandTests::ValidateUiaConcurrentWithIslandClose()
     }
 }
 
+// Issue #11139: a UIA client thread walks the island's UIA tree reading BoundingRectangle, then hit-tests it with
+// ElementFromPoint, while the island's UI thread runs in the given apartment. XAML's providers report
+// ProviderOptions_UseComThreading and aren't agile, so COM runs these calls on an STA UI thread. When the UI thread is
+// in the MTA, COM calls CUIAWindow directly on the client thread, and before the fix
+// CUIAWindow::get_BoundingRectangle / ElementProviderFromPoint -> CXamlIslandRoot::GetScreenOffset read the
+// thread-affine ContentIsland there and the process failed fast with RPC_E_WRONG_THREAD.
+static void RunUiaBoundsQueryFromWorkerThread(
+    XamlIslandTests* tests,
+    RO_INIT_TYPE uiThreadInitType)
+{
+    const bool isStaUIThread = (uiThreadInitType == RO_INIT_SINGLETHREADED);
+
+    XamlIslandTestHelper testHelper(tests);
+    testHelper.StartAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow(uiThreadInitType);
+
+    IslandHelper^ ih;
+    HWND dwxsHwnd {};
+
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        APTTYPE aptType {};
+        APTTYPEQUALIFIER aptQualifier {};
+        VERIFY_SUCCEEDED(::CoGetApartmentType(&aptType, &aptQualifier));
+        LOG_OUTPUT(L"Island UI thread apartment type: %d", static_cast<int>(aptType));
+        VERIFY_ARE_EQUAL(isStaUIThread, aptType == APTTYPE_STA || aptType == APTTYPE_MAINSTA);
+
+        ih = IslandHelper::CreateOnCurrentThreadAndNewWindow(tests->GetWindowClassAtom());
+        VERIFY_IS_NOT_NULL(ih);
+        auto dwxs = safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource);
+
+        auto sp = ref new StackPanel();
+        sp->Width = 300;
+        sp->Height = 300;
+        sp->Background = ref new SolidColorBrush(ColorHelper::FromArgb(0xff, 0xff, 0xff, 0xff));
+        auto btn = ref new Button();
+        btn->Content = L"Btn";
+        sp->Children->Append(btn);
+        dwxs->Content = sp;
+
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId { dwxs->SiteBridge->WindowId.Value },
+            &dwxsHwnd));
+    });
+    LowBudgetWaitForIdle(ih);
+    VERIFY_IS_TRUE(dwxsHwnd != nullptr);
+
+    // The worker is a raw thread, so it only records results; they're verified after the join.
+    struct WorkerResults
+    {
+        HRESULT setupResult = E_PENDING;
+        bool workerFinished = false;
+        bool allBoundsSucceeded = true;
+        bool foundButton = false;
+        bool sawEmptyDepth1Bounds = false;
+        HRESULT fromPointResult = E_PENDING;
+        bool hitIsInXamlIsland = false;
+    } results;
+
+    wil::unique_handle worker = RunOnNewThread([dwxsHwnd, &results]()
+    {
+        results.setupResult = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        if (FAILED(results.setupResult)) { return; }
+        {
+            wrl::ComPtr<IUIAutomation> automation;
+            wrl::ComPtr<IUIAutomationElement> root;
+            wrl::ComPtr<IUIAutomationTreeWalker> walker;
+            results.setupResult = ::CoCreateInstance(CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation));
+            if (SUCCEEDED(results.setupResult)) { results.setupResult = automation->ElementFromHandle(dwxsHwnd, &root); }
+            if (SUCCEEDED(results.setupResult)) { results.setupResult = automation->get_RawViewWalker(&walker); }
+
+            if (SUCCEEDED(results.setupResult))
+            {
+                // Walk the raw view depth-first, the way automation clients do, reading each element's bounds.
+                std::vector<std::pair<wrl::ComPtr<IUIAutomationElement>, int>> stack;
+                stack.emplace_back(root, 0);
+                while (!stack.empty())
+                {
+                    auto [element, depth] = stack.back();
+                    stack.pop_back();
+
+                    RECT bounds {};
+                    const HRESULT boundsResult = element->get_CurrentBoundingRectangle(&bounds);
+                    BSTR name = nullptr;
+                    element->get_CurrentName(&name);
+                    LOG_OUTPUT(L"Worker: depth %d '%s' BoundingRectangle hr=0x%08x {%d,%d,%d,%d}",
+                        depth, name ? name : L"", boundsResult, bounds.left, bounds.top, bounds.right, bounds.bottom);
+                    results.allBoundsSucceeded = results.allBoundsSucceeded && SUCCEEDED(boundsResult);
+                    results.foundButton = results.foundButton || (name && wcscmp(name, L"Btn") == 0);
+                    // Depth 1 is the island's root provider (CUIAWindow) under the bridge hwnd's element.
+                    results.sawEmptyDepth1Bounds = results.sawEmptyDepth1Bounds ||
+                        (depth == 1 && SUCCEEDED(boundsResult) && ::IsRectEmpty(&bounds));
+                    ::SysFreeString(name);
+
+                    if (depth >= 8) { continue; }
+                    wrl::ComPtr<IUIAutomationElement> child;
+                    walker->GetFirstChildElement(element.Get(), &child);
+                    while (child)
+                    {
+                        stack.emplace_back(child, depth + 1);
+                        wrl::ComPtr<IUIAutomationElement> next;
+                        walker->GetNextSiblingElement(child.Get(), &next);
+                        child = next;
+                    }
+                }
+
+                RECT windowRect {};
+                ::GetWindowRect(dwxsHwnd, &windowRect);
+                POINT center { (windowRect.left + windowRect.right) / 2, (windowRect.top + windowRect.bottom) / 2 };
+                wrl::ComPtr<IUIAutomationElement> hit;
+                results.fromPointResult = automation->ElementFromPoint(center, &hit);
+                LOG_OUTPUT(L"Worker: ElementFromPoint(%d,%d) hr=0x%08x", center.x, center.y, results.fromPointResult);
+
+                // The hit element, or one of its ancestors, must come from the island (FrameworkId "XAML").
+                for (int level = 0; hit && level < 8 && !results.hitIsInXamlIsland; ++level)
+                {
+                    BSTR frameworkId = nullptr;
+                    hit->get_CurrentFrameworkId(&frameworkId);
+                    LOG_OUTPUT(L"Worker: hit level %d FrameworkId '%s'", level, frameworkId ? frameworkId : L"");
+                    results.hitIsInXamlIsland = (frameworkId && wcscmp(frameworkId, L"XAML") == 0);
+                    ::SysFreeString(frameworkId);
+
+                    wrl::ComPtr<IUIAutomationElement> parent;
+                    walker->GetParentElement(hit.Get(), &parent);
+                    hit = parent;
+                }
+            }
+        }
+        ::CoUninitialize();
+        results.workerFinished = true;
+    });
+    WaitForSingleObjectWithTimeout(worker);
+
+    VERIFY_SUCCEEDED(results.setupResult, L"The UIA client thread must create IUIAutomation and get the island hwnd's element.");
+    VERIFY_IS_TRUE(results.workerFinished, L"The UIA client thread must finish its walk and hit test.");
+
+    if (isStaUIThread)
+    {
+        // COM runs every provider call on the UI thread, so XAML serves the whole tree.
+        VERIFY_IS_TRUE(results.foundButton, L"The walk must reach the Button's XAML provider.");
+        VERIFY_IS_TRUE(results.allBoundsSucceeded);
+        VERIFY_SUCCEEDED(results.fromPointResult);
+        VERIFY_IS_TRUE(results.hitIsInXamlIsland, L"ElementFromPoint must return an element in the XAML island.");
+    }
+    else
+    {
+        // COM calls the island's CUIAWindow directly on this thread. It must refuse instead of touching the
+        // ContentIsland: get_BoundingRectangle fails (UIA reports empty bounds) and ElementProviderFromPoint
+        // returns UIA_E_ELEMENTNOTAVAILABLE. Both prove UIA reached XAML's root provider.
+        VERIFY_IS_TRUE(results.sawEmptyDepth1Bounds, L"The island's root provider must report empty bounds off the UI thread.");
+        VERIFY_ARE_EQUAL(static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE), results.fromPointResult);
+        VERIFY_IS_FALSE(results.foundButton, L"XAML must not serve its element providers off the UI thread.");
+    }
+    // The process survived, and the island's UI thread still runs.
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        CloseObject(safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource));
+    });
+    LowBudgetWaitForIdle(ih);
+}
+
+void XamlIslandTests::ValidateCrossThreadUiaBoundsWithStaUIThread()
+{
+    RunUiaBoundsQueryFromWorkerThread(this, RO_INIT_SINGLETHREADED);
+}
+
+void XamlIslandTests::ValidateCrossThreadUiaBoundsWithMtaUIThread()
+{
+    RunUiaBoundsQueryFromWorkerThread(this, RO_INIT_MULTITHREADED);
+}
+
+void XamlIslandTests::ValidateCachedUiaProvidersWithMtaUIThread()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.StartAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow(RO_INIT_MULTITHREADED);
+
+    IslandHelper^ ih;
+    HWND dwxsHwnd {};
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        APTTYPE apartment {};
+        APTTYPEQUALIFIER qualifier {};
+        VERIFY_SUCCEEDED(::CoGetApartmentType(&apartment, &qualifier));
+        VERIFY_ARE_EQUAL(APTTYPE_MTA, apartment);
+
+        ih = IslandHelper::CreateOnCurrentThreadAndNewWindow(GetWindowClassAtom());
+        VERIFY_IS_NOT_NULL(ih);
+        auto dwxs = safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource);
+        auto button = ref new Button();
+        button->Content = L"Cached provider";
+        xaml_automation::AutomationProperties::SetName(button, ref new Platform::String(L"Cached provider"));
+        dwxs->Content = button;
+        VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+            ABI::Microsoft::UI::WindowId { dwxs->SiteBridge->WindowId.Value }, &dwxsHwnd));
+    });
+    LowBudgetWaitForIdle(ih);
+
+    wrl::ComPtr<IUIAutomation> automation;
+    wrl::ComPtr<IUIAutomationElement> element;
+    wrl::ComPtr<IUIAutomationInvokePattern> invoke;
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        // Automation peers aren't providers. Let UIA obtain XAML's element and pattern providers on their owner thread.
+        VERIFY_SUCCEEDED(::CoCreateInstance(
+            CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
+        wrl::ComPtr<IUIAutomationElement> root;
+        VERIFY_SUCCEEDED(automation->ElementFromHandle(dwxsHwnd, &root));
+        VERIFY_IS_NOT_NULL(root.Get());
+
+        VARIANT nameValue {};
+        nameValue.vt = VT_BSTR;
+        nameValue.bstrVal = ::SysAllocString(L"Cached provider");
+        VERIFY_IS_NOT_NULL(nameValue.bstrVal);
+        wrl::ComPtr<IUIAutomationCondition> nameCondition;
+        const HRESULT conditionResult = automation->CreatePropertyCondition(UIA_NamePropertyId, nameValue, &nameCondition);
+        ::VariantClear(&nameValue);
+        VERIFY_SUCCEEDED(conditionResult);
+        VERIFY_SUCCEEDED(root->FindFirst(TreeScope_Descendants, nameCondition.Get(), &element));
+        VERIFY_IS_NOT_NULL(element.Get(), L"The owner-thread search must reach the Button's XAML provider.");
+        VERIFY_SUCCEEDED(element->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&invoke)));
+        VERIFY_IS_NOT_NULL(invoke.Get());
+
+        Common::AutoBSTR name;
+        VERIFY_SUCCEEDED(element->get_CurrentName(name.ReleaseAndGetAddressOf()));
+        VERIFY_IS_TRUE(name.Get() && wcscmp(name.Get(), L"Cached provider") == 0);
+
+        SAFEARRAY* runtimeId = nullptr;
+        const HRESULT runtimeIdResult = element->GetRuntimeId(&runtimeId);
+        const bool hasRuntimeId = runtimeId != nullptr;
+        if (runtimeId) { ::SafeArrayDestroy(runtimeId); }
+        VERIFY_SUCCEEDED(runtimeIdResult);
+        VERIFY_IS_TRUE(hasRuntimeId, L"The cached element must work on its owner thread.");
+    });
+
+    struct WorkerResults
+    {
+        HRESULT initialize = E_PENDING;
+        HRESULT name = E_PENDING;
+        HRESULT bounds = E_PENDING;
+        HRESULT runtimeId = E_PENDING;
+        HRESULT invoke = E_PENDING;
+        RECT boundingRectangle {};
+        bool nameIsEmpty = false;
+        bool hasRuntimeId = false;
+        bool finished = false;
+    } results;
+
+    // Both threads share the MTA. Reuse the client objects so discovery cannot stop at the root's thread guard.
+    // Keep owning references alive until the worker joins, then release them on the UI thread.
+    wil::unique_handle worker = RunOnNewThread([&]()
+    {
+        results.initialize = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        if (FAILED(results.initialize)) { return; }
+        results.bounds = element->get_CurrentBoundingRectangle(&results.boundingRectangle);
+        BSTR name = nullptr;
+        results.name = element->get_CurrentName(&name);
+        results.nameIsEmpty = !name || ::SysStringLen(name) == 0;
+        ::SysFreeString(name);
+        results.invoke = invoke->Invoke();
+        SAFEARRAY* runtimeId = nullptr;
+        results.runtimeId = element->GetRuntimeId(&runtimeId);
+        // UIA may retain runtime IDs on its client objects; record this without requiring provider rejection.
+        results.hasRuntimeId = runtimeId != nullptr;
+        if (runtimeId) { ::SafeArrayDestroy(runtimeId); }
+        ::CoUninitialize();
+        results.finished = true;
+    });
+    WaitForSingleObjectWithTimeout(worker);
+
+    // Check owner-thread recovery and release the cached providers even when a worker assertion would fail.
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        Common::AutoBSTR name;
+        const HRESULT nameResult = element->get_CurrentName(name.ReleaseAndGetAddressOf());
+        const bool nameMatches = name.Get() && wcscmp(name.Get(), L"Cached provider") == 0;
+        const HRESULT invokeResult = invoke->Invoke();
+        invoke.Reset();
+        element.Reset();
+        automation.Reset();
+        VERIFY_SUCCEEDED(nameResult);
+        VERIFY_IS_TRUE(nameMatches, L"Rejecting a worker call must not permanently invalidate the provider.");
+        VERIFY_SUCCEEDED(invokeResult, L"The cached Invoke pattern must still work on its owner thread.");
+    });
+    LowBudgetWaitForIdle(ih);
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        CloseObject(safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource));
+    });
+    LowBudgetWaitForIdle(ih);
+
+    VERIFY_SUCCEEDED(results.initialize);
+    VERIFY_IS_TRUE(results.finished);
+    LOG_OUTPUT(L"Cached UIA worker: bounds=0x%08x {%d,%d,%d,%d}, name=0x%08x empty=%d, Invoke=0x%08x, runtimeId=0x%08x present=%d",
+        results.bounds, results.boundingRectangle.left, results.boundingRectangle.top,
+        results.boundingRectangle.right, results.boundingRectangle.bottom,
+        results.name, results.nameIsEmpty, results.invoke, results.runtimeId, results.hasRuntimeId);
+    // UIA can translate a provider failure into an empty property value; don't require a particular HRESULT.
+    VERIFY_IS_TRUE(FAILED(results.bounds) || ::IsRectEmpty(&results.boundingRectangle),
+        L"XAML bounds must not be served off-thread.");
+    VERIFY_IS_TRUE(FAILED(results.name) || results.nameIsEmpty, L"XAML Name must not be served off-thread.");
+    VERIFY_IS_TRUE(FAILED(results.invoke), L"A cached Invoke pattern must not bypass the owner-thread guard.");
+}
+
+void XamlIslandTests::ValidateCachedUiaProvidersDuringMtaIslandClose()
+{
+    XamlIslandTestHelper testHelper(this);
+    testHelper.StartAppOnCurrentThread();
+    testHelper.StartAndPrepNewUIThreadWithWindow(RO_INIT_MULTITHREADED);
+
+    IslandHelper^ ih;
+    HWND dwxsHwnd {};
+    POINT center {};
+    wrl::ComPtr<IUIAutomation> automation;
+    wrl::ComPtr<IUIAutomationElement> root;
+    wrl::ComPtr<IUIAutomationElement> element;
+    wrl::ComPtr<IUIAutomationInvokePattern> invoke;
+
+    auto createIslandAndCacheProviders = [&]()
+    {
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            APTTYPE apartment {};
+            APTTYPEQUALIFIER qualifier {};
+            VERIFY_SUCCEEDED(::CoGetApartmentType(&apartment, &qualifier));
+            VERIFY_ARE_EQUAL(APTTYPE_MTA, apartment);
+
+            ih = IslandHelper::CreateOnCurrentThreadAndNewWindow(GetWindowClassAtom());
+            VERIFY_IS_NOT_NULL(ih);
+            auto dwxs = safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource);
+            auto button = ref new Button();
+            button->Content = L"Lifecycle provider";
+            xaml_automation::AutomationProperties::SetName(button, ref new Platform::String(L"Lifecycle provider"));
+            dwxs->Content = button;
+            VERIFY_SUCCEEDED(ABI::Microsoft::UI::GetWindowFromWindowId(
+                ABI::Microsoft::UI::WindowId { dwxs->SiteBridge->WindowId.Value }, &dwxsHwnd));
+        });
+        LowBudgetWaitForIdle(ih);
+
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            VERIFY_SUCCEEDED(::CoCreateInstance(
+                CLSID_CUIAutomation8, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&automation)));
+            wrl::ComPtr<IUIAutomationElement> hwndElement;
+            VERIFY_SUCCEEDED(automation->ElementFromHandle(dwxsHwnd, &hwndElement));
+            VERIFY_IS_NOT_NULL(hwndElement.Get());
+            wrl::ComPtr<IUIAutomationTreeWalker> walker;
+            VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
+            // Exercise the island's CUIAWindow, not the bridge HWND's OS provider.
+            VERIFY_SUCCEEDED(walker->GetFirstChildElement(hwndElement.Get(), &root));
+            VERIFY_IS_NOT_NULL(root.Get());
+            Common::AutoBSTR frameworkId;
+            VERIFY_SUCCEEDED(root->get_CurrentFrameworkId(frameworkId.ReleaseAndGetAddressOf()));
+            VERIFY_IS_TRUE(frameworkId.Get() && wcscmp(frameworkId.Get(), L"XAML") == 0);
+
+            VARIANT nameValue {};
+            nameValue.vt = VT_BSTR;
+            nameValue.bstrVal = ::SysAllocString(L"Lifecycle provider");
+            VERIFY_IS_NOT_NULL(nameValue.bstrVal);
+            wrl::ComPtr<IUIAutomationCondition> condition;
+            const HRESULT conditionResult = automation->CreatePropertyCondition(UIA_NamePropertyId, nameValue, &condition);
+            ::VariantClear(&nameValue);
+            VERIFY_SUCCEEDED(conditionResult);
+            VERIFY_SUCCEEDED(root->FindFirst(TreeScope_Subtree, condition.Get(), &element));
+            VERIFY_IS_NOT_NULL(element.Get());
+            VERIFY_SUCCEEDED(element->GetCurrentPatternAs(UIA_InvokePatternId, IID_PPV_ARGS(&invoke)));
+            VERIFY_IS_NOT_NULL(invoke.Get());
+
+            Common::AutoBSTR name;
+            VERIFY_SUCCEEDED(element->get_CurrentName(name.ReleaseAndGetAddressOf()));
+            VERIFY_IS_TRUE(name.Get() && wcscmp(name.Get(), L"Lifecycle provider") == 0);
+            RECT bounds {};
+            VERIFY_SUCCEEDED(root->get_CurrentBoundingRectangle(&bounds));
+            VERIFY_IS_FALSE(::IsRectEmpty(&bounds));
+            VERIFY_SUCCEEDED(element->get_CurrentBoundingRectangle(&bounds));
+            VERIFY_IS_FALSE(::IsRectEmpty(&bounds));
+            RECT windowRect {};
+            VERIFY_IS_TRUE(!!::GetWindowRect(dwxsHwnd, &windowRect));
+            center = POINT { (windowRect.left + windowRect.right) / 2, (windowRect.top + windowRect.bottom) / 2 };
+        });
+    };
+
+    for (int iteration = 0; iteration < 3; ++iteration)
+    {
+        createIslandAndCacheProviders();
+
+        struct WorkerResults
+        {
+            HRESULT initialize = E_PENDING;
+            unsigned int beforeClose = 0;
+            unsigned int afterClose = 0;
+            unsigned int boundsCalls = 0;
+            unsigned int nameCalls = 0;
+            unsigned int invokeCalls = 0;
+            unsigned int fromPointCalls = 0;
+            unsigned int fromPointFailures = 0;
+            bool servedBounds = false;
+            bool servedName = false;
+            bool invoked = false;
+            bool releasedAfterClose = false;
+            bool finished = false;
+        } results;
+        Event workerReady;
+        Event islandClosed;
+        Event queriedAfterClose;
+        Event stopWorker;
+
+        wil::unique_handle worker = RunOnNewThread([&]()
+        {
+            results.initialize = ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+            if (SUCCEEDED(results.initialize))
+            {
+                {
+                    // Transfer the only retained client references to the worker. They must be released here
+                    // after Close, while UIA disconnects and XAML's window validator has been invalidated.
+                    auto workerAutomation = std::move(automation);
+                    auto workerRoot = std::move(root);
+                    auto workerElement = std::move(element);
+                    auto workerInvoke = std::move(invoke);
+                    while (!stopWorker.HasFired())
+                    {
+                        const bool closed = islandClosed.HasFired();
+                        for (auto current : { workerRoot.Get(), workerElement.Get() })
+                        {
+                            RECT bounds {};
+                            const HRESULT boundsResult = current->get_CurrentBoundingRectangle(&bounds);
+                            ++results.boundsCalls;
+                            results.servedBounds = results.servedBounds ||
+                                (SUCCEEDED(boundsResult) && !::IsRectEmpty(&bounds));
+                            BSTR name = nullptr;
+                            const HRESULT nameResult = current->get_CurrentName(&name);
+                            ++results.nameCalls;
+                            results.servedName = results.servedName ||
+                                (SUCCEEDED(nameResult) && name && ::SysStringLen(name) != 0);
+                            ::SysFreeString(name);
+                        }
+                        const HRESULT invokeResult = workerInvoke->Invoke();
+                        ++results.invokeCalls;
+                        results.invoked = results.invoked || SUCCEEDED(invokeResult);
+                        wrl::ComPtr<IUIAutomationElement> hit;
+                        const HRESULT fromPointResult = workerAutomation->ElementFromPoint(center, &hit);
+                        ++results.fromPointCalls;
+                        if (FAILED(fromPointResult)) { ++results.fromPointFailures; }
+
+                        if (closed)
+                        {
+                            ++results.afterClose;
+                            queriedAfterClose.Set();
+                        }
+                        else
+                        {
+                            ++results.beforeClose;
+                            workerReady.Set();
+                        }
+                    }
+                    results.releasedAfterClose = islandClosed.HasFired();
+                }
+                ::CoUninitialize();
+            }
+            // Also unblock the coordinator if COM initialization failed; verify results only after joining.
+            workerReady.Set();
+            queriedAfterClose.Set();
+            results.finished = true;
+        });
+        auto stopAndJoin = wil::scope_exit([&]()
+        {
+            stopWorker.Set();
+            WaitForSingleObjectWithTimeout(worker);
+        });
+
+        workerReady.WaitForDefault();
+        // The worker continues querying the retained root, element, and pattern throughout Close.
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            CloseObject(safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource));
+        });
+        islandClosed.Set();
+        queriedAfterClose.WaitForDefault();
+        stopWorker.Set();
+        WaitForSingleObjectWithTimeout(worker);
+        stopAndJoin.release();
+        LowBudgetWaitForIdle(ih);
+        testHelper.RunOnIslandUIThread([&]()
+        {
+            // These are normally empty after the transfer; clean up on the owner thread if COM setup failed.
+            invoke.Reset();
+            element.Reset();
+            root.Reset();
+            automation.Reset();
+            ih = nullptr;
+        });
+
+        LOG_OUTPUT(L"Lifecycle UIA worker iteration %d: before=%u after=%u bounds=%u names=%u Invoke=%u FromPoint=%u failed=%u",
+            iteration, results.beforeClose, results.afterClose, results.boundsCalls, results.nameCalls,
+            results.invokeCalls, results.fromPointCalls, results.fromPointFailures);
+        VERIFY_SUCCEEDED(results.initialize);
+        VERIFY_IS_TRUE(results.finished);
+        VERIFY_IS_TRUE(results.releasedAfterClose, L"Release the cached UIA clients on the worker after island closure.");
+        VERIFY_IS_TRUE(results.beforeClose > 0, L"The worker must query live providers before closure.");
+        VERIFY_IS_TRUE(results.afterClose > 0, L"The worker must query the retained providers after closure.");
+        VERIFY_IS_FALSE(results.servedBounds, L"Worker calls must fail or return empty bounds, including across Close.");
+        VERIFY_IS_FALSE(results.servedName, L"Worker calls must fail or return an empty Name, including across Close.");
+        VERIFY_IS_FALSE(results.invoked, L"The retained Invoke pattern must reject every worker call.");
+    }
+
+    // Repeated disconnection and worker-side release must not poison UIA on this still-running UI thread.
+    createIslandAndCacheProviders();
+    testHelper.RunOnIslandUIThread([&]()
+    {
+        const HRESULT invokeResult = invoke->Invoke();
+        invoke.Reset();
+        element.Reset();
+        root.Reset();
+        automation.Reset();
+        CloseObject(safe_cast<DesktopWindowXamlSource^>(ih->DesktopWindowXamlSource));
+        VERIFY_SUCCEEDED(invokeResult, L"A new island must still serve UIA on its owner thread.");
+    });
+    LowBudgetWaitForIdle(ih);
+}
+
 void XamlIslandTests::ValidateDispatcherShutdownModeInIslandsApp()
 {
     XamlIslandTestHelper testHelper(this);

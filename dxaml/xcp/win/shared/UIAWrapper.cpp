@@ -157,14 +157,22 @@ HRESULT STDMETHODCALLTYPE CUIAWrapper::get_ProviderOptions( _Out_ ProviderOption
         return m_providerSimpleOverrider->get_ProviderOptions(pRetVal);
     }
 
+    if (pRetVal == nullptr) return E_INVALIDARG;
+
+    // UIA can ask for the options on its own thread when the app's UI thread is in the MTA. They're constant, so
+    // don't lock the automation peer there (see CUIAWindow::IsOnOwnerThread).
+    if (!m_pUIAWindowValidator || !m_pUIAWindowValidator->IsValid())
+    {
+        *pRetVal = ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading;
+        return S_OK;
+    }
+
     APLock apLock(m_pAP);
 
     if (!m_pAP)
     {
         IFC_NOTRACE(E_FAIL);
     }
-
-    if (pRetVal == nullptr) return E_INVALIDARG;
 
     *pRetVal = ProviderOptions_ServerSideProvider | ProviderOptions_UseComThreading;
 

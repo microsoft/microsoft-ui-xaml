@@ -479,6 +479,14 @@ public:
     virtual xref_ptr<ixp::IContentIsland> GetContentIsland() = 0;
     xref_ptr<ixp::IContentIslandAutomation> GetContentIslandAutomation();
 
+    // XAML's providers report ProviderOptions_UseComThreading. If the app's UI thread is in the MTA, COM doesn't
+    // marshal UIA calls to it, so UIA calls the providers directly on its own threads. The XAML tree and the
+    // ContentIsland only work on the UI thread, so the providers only serve UIA calls there.
+    // Guards check this before reading any other member (m_fInitialized, m_pUIAWindowValidator, ...): the UI thread
+    // updates those during shutdown, so reading them from another thread first would be a data race.
+    DWORD GetOwnerThreadId() const { return m_ownerThreadId; }
+    bool IsOnOwnerThread() const { return ::GetCurrentThreadId() == m_ownerThreadId; }
+
 protected:
     virtual HRESULT GetRootVisual(_Out_ xref_ptr<CDependencyObject>& rootVisual) = 0;
     virtual HRESULT GetPropertyValueOverride(_In_ PROPERTYID propertyId, _Out_ VARIANT * pRetVal) = 0;
@@ -533,6 +541,8 @@ private:
 
     bool m_isEnabledMockUIAClientsListening {false};
     bool m_fInitialized {false};
+    // CUIAWindow is created on the UI thread (by CXamlIslandRoot, CPopup or CJupiterControl).
+    const DWORD m_ownerThreadId {::GetCurrentThreadId()};
     ixp::ContentAutomationOptions m_automationOption { ixp::ContentAutomationOptions_FrameworkBased };
 };
 
@@ -572,7 +582,7 @@ private:
 class CUIAWindowValidator : public IUIAWindowValidator
 {
 public:
-    CUIAWindowValidator(_In_ CUIAWindow *pUIAWindow) : m_cRef(0)
+    CUIAWindowValidator(_In_ CUIAWindow *pUIAWindow) : m_cRef(0), m_ownerThreadId(pUIAWindow->GetOwnerThreadId())
     {
         ASSERT(pUIAWindow);
         m_pUIAWindow = pUIAWindow;
@@ -603,12 +613,16 @@ public:
         m_pUIAWindow = NULL;
     }
 
+    // Also invalid off the UI thread (see CUIAWindow::IsOnOwnerThread). This guards every CUIAWrapper and pattern
+    // wrapper call. The thread check comes first: m_pUIAWindow is cleared by Invalidate() on the UI thread, so
+    // another thread must not read it at all.
     XINT32 IsValid() override
     {
-        return m_pUIAWindow ? TRUE/* valid UIA Window */ : FALSE/* invalid */;
+        return (::GetCurrentThreadId() == m_ownerThreadId && m_pUIAWindow) ? TRUE/* valid UIA Window */ : FALSE/* invalid */;
     }
 
 private:
     CUIAWindow *m_pUIAWindow;
     XUINT32 m_cRef;
+    const DWORD m_ownerThreadId;
 };
