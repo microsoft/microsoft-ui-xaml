@@ -44,6 +44,7 @@ CCalendarViewBaseItemChrome::CCalendarViewBaseItemChrome(_In_ CCoreServices *pCo
     , m_isSelected(false)
     , m_isBlackout(false)
     , m_isHovered(false)
+    , m_isRangePreview(false)
     , m_isPressed(false)
     , m_isOutOfScope(false)
     , m_numberOfDensityBar(0)
@@ -937,6 +938,28 @@ _Check_return_ HRESULT CCalendarViewBaseItemChrome::SetIsHovered(_In_ bool state
     return S_OK;
 }
 
+// Range preview state affects border brush and background during SingleRange hover preview.
+_Check_return_ HRESULT CCalendarViewBaseItemChrome::SetIsRangePreview(_In_ bool state)
+{
+    if (m_isRangePreview != state)
+    {
+        m_isRangePreview = state;
+
+        if (IsRoundedCalendarViewBaseItemChromeEnabled())
+        {
+            IFC_RETURN(UpdateTextBlocksForeground());
+
+            IFC_RETURN(SetOuterBorderBrush());
+            IFC_RETURN(SetOuterBorderThickness());
+            IFC_RETURN(SetOuterBorderBackground());
+        }
+
+        InvalidateRender();
+    }
+
+    return S_OK;
+}
+
 // Pressed state affects foreground.
 _Check_return_ HRESULT CCalendarViewBaseItemChrome::SetIsPressed(_In_ bool state)
 {
@@ -1372,7 +1395,7 @@ CBrush* CCalendarViewBaseItemChrome::GetItemBorderBrush(_In_ bool forFocus) cons
             {
                 pBrush = pOwner->m_pSelectedPressedBorderBrush;
             }
-            else if (m_isHovered)
+            else if (m_isHovered || m_isRangePreview)
             {
                 pBrush = pOwner->m_pSelectedHoverBorderBrush;
             }
@@ -1392,7 +1415,7 @@ CBrush* CCalendarViewBaseItemChrome::GetItemBorderBrush(_In_ bool forFocus) cons
                 pBrush = pOwner->m_pCalendarItemBorderBrush;
             }
         }
-        else if (m_isHovered)
+        else if (m_isHovered || m_isRangePreview)
         {
             if (!isRoundedCalendarViewBaseItemChromeEnabled || !m_isBlackout)
             {
@@ -1492,7 +1515,7 @@ CBrush* CCalendarViewBaseItemChrome::GetItemBackgroundBrush() const
                 {
                     pBrush = pOwner->m_pCalendarItemPressedBackground;
                 }
-                else if (m_isHovered)
+                else if (m_isHovered || m_isRangePreview)
                 {
                     pBrush = pOwner->m_pCalendarItemHoverBackground;
                 }
@@ -1505,7 +1528,7 @@ CBrush* CCalendarViewBaseItemChrome::GetItemBackgroundBrush() const
             {
                 pBrush = pOwner->m_pCalendarItemPressedBackground;
             }
-            else if (m_isHovered)
+            else if (m_isHovered || m_isRangePreview)
             {
                 pBrush = pOwner->m_pCalendarItemHoverBackground;
             }

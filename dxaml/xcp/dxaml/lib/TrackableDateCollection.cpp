@@ -33,12 +33,24 @@ void TrackableDateCollection::FetchAndResetChange(
     _In_ DateSetType& addedDates,
     _In_ DateSetType& removedDates)
 {
+    // Cancel out any dates that were both removed and re-added within the same batch
+    // (for example, when replacing a selected range with an overlapping range).
+    for (auto it = m_addedDates.begin(); it != m_addedDates.end(); )
+    {
+        auto removedIt = m_removedDates.find(*it);
+        if (removedIt != m_removedDates.end())
+        {
+            m_removedDates.erase(removedIt);
+            it = m_addedDates.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 
 #ifdef DBG
     {
-        // currently there is no case could cause addedDates and removedDates overlap.
-        // just for sure to double check
-
         for (auto it = m_addedDates.begin(); it != m_addedDates.end(); ++it)
         {
             ASSERT(!std::binary_search(m_removedDates.begin(), m_removedDates.end(), *it, m_lessThanComparer));

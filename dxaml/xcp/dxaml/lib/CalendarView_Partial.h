@@ -72,6 +72,9 @@ namespace DirectUI
         // Handles when a key is pressed down on the CalendarView.
         IFACEMETHOD(OnKeyDown)(_In_ xaml_input::IKeyRoutedEventArgs* pArgs) override;
 
+        // Handles when the pointer exits the CalendarView.
+        IFACEMETHOD(OnPointerExited)(_In_ xaml_input::IPointerRoutedEventArgs* pArgs) override;
+
         // UIElement override for getting next tab stop on path from focus candidate element to root.
         _Check_return_ HRESULT ProcessCandidateTabStopOverride(
             _In_opt_ DependencyObject* pFocusedElement,
@@ -110,10 +113,12 @@ namespace DirectUI
 
         _Check_return_ HRESULT OnSelectDayItem(_In_ CalendarViewDayItem* pItem);
         _Check_return_ HRESULT OnDayItemBlackoutChanged(_In_ CalendarViewDayItem* pItem, _In_ bool isBlackout);
+        _Check_return_ HRESULT OnDayItemPointerEntered(_In_ CalendarViewDayItem* pItem);
 
         _Check_return_ HRESULT OnSelectMonthYearItem(_In_ CalendarViewItem* pItem, _In_ xaml::FocusState focusState);
 
         _Check_return_ HRESULT IsSelected(_In_ wf::DateTime date, _Out_ bool *pIsSelected);
+        _Check_return_ HRESULT IsInRangePreview(_In_ wf::DateTime date, _Out_ bool* pIsInRangePreview);
 
         _Check_return_ HRESULT OnSelectionModeChanged();
 
@@ -128,6 +133,12 @@ namespace DirectUI
         _Check_return_ HRESULT OnSelectedDatesChanging(
             _In_ TrackableDateCollection_CollectionChanging action,
             _In_ wf::DateTime addingDate);
+
+        _Check_return_ HRESULT SelectDateRange(_In_ wf::DateTime startDate, _In_ wf::DateTime endDate);
+        _Check_return_ HRESULT UpdateRangeHoverPreview(_In_ wf::DateTime hoverEndDate);
+        _Check_return_ HRESULT ClearRangeHoverPreview();
+        _Check_return_ HRESULT IsDateBlackout(_In_ wf::DateTime date, _Out_ bool* pIsBlackout);
+        static bool IsSingleRangeSelectionMode(_In_ xaml_controls::CalendarViewSelectionMode selectionMode);
 
         // given a datetime with time part, find the corresponding container from MonthPanel
         _Check_return_ HRESULT GetContainerByDate(_In_ wf::DateTime datetime, _Outptr_result_maybenull_ CalendarViewDayItem** ppItem);
@@ -348,6 +359,10 @@ namespace DirectUI
         wf::DateTime m_maxDate;
         wf::DateTime m_minDate;
 
+        // Anchor and hover preview dates for SingleRange selection mode.
+        wf::DateTime m_rangeSelectionStart;
+        wf::DateTime m_rangeHoverEnd;
+
         // the weekday of mindate.
         wg::DayOfWeek m_weekDayOfMinDate;
 
@@ -426,6 +441,10 @@ namespace DirectUI
 
         // After navigationbutton clicked, the head text doesn't change immediately. so we use this flag to tell if the update text is from navigation button
         bool m_isNavigationButtonClicked : 1;
+
+        bool m_hasRangeSelectionStart : 1;
+        bool m_isShiftRangeSelection : 1;
+        bool m_hasRangeHoverEnd : 1;
 
 #ifdef DBG
         bool m_roundedCalendarViewBaseItemChromeFallbackPropertiesSet{ false };

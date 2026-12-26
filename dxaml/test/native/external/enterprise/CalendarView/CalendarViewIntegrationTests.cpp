@@ -7045,6 +7045,519 @@ VerifyAllTimeZonesPartImpl(19, 20)
             VERIFY_ARE_EQUAL(xaml_controls::CalendarViewDisplayMode::Month, cv->DisplayMode);
         });
     }
+
+    namespace
+    {
+        xaml_controls::CalendarViewDayItem^ FindDayItemByDate(
+            xaml_controls::CalendarView^ cv,
+            ::Windows::Foundation::DateTime targetDate)
+        {
+            CompareDate comparer;
+            auto monthPanel = safe_cast<xaml_controls::Primitives::CalendarPanel^>(CalendarHelper::GetTemplateChild(cv, L"MonthViewPanel"));
+            VERIFY_IS_NOT_NULL(monthPanel);
+            for (unsigned int i = 0; i < monthPanel->Children->Size; ++i)
+            {
+                auto dayItem = dynamic_cast<xaml_controls::CalendarViewDayItem^>(monthPanel->Children->GetAt(i));
+                if (dayItem != nullptr && comparer(dayItem->Date, targetDate))
+                {
+                    return dayItem;
+                }
+            }
+            return nullptr;
+        }
+
+        xaml_controls::Border^ FindFirstChildBorder(xaml::DependencyObject^ parent)
+        {
+            int count = xaml_media::VisualTreeHelper::GetChildrenCount(parent);
+            for (int i = 0; i < count; ++i)
+            {
+                auto child = xaml_media::VisualTreeHelper::GetChild(parent, i);
+                if (auto border = dynamic_cast<xaml_controls::Border^>(child))
+                {
+                    return border;
+                }
+            }
+            return nullptr;
+        }
+
+        void VerifySelectedDays(
+            xaml_controls::CalendarView^ cv,
+            int year,
+            int month,
+            std::initializer_list<int> expectedDays)
+        {
+            CompareDate comparer;
+            VERIFY_ARE_EQUAL(static_cast<unsigned int>(expectedDays.size()), cv->SelectedDates->Size);
+            for (int day : expectedDays)
+            {
+                auto expectedDate = ConvertToDateTime(1, year, month, day);
+                bool found = false;
+                for (unsigned int i = 0; i < cv->SelectedDates->Size; ++i)
+                {
+                    if (comparer(cv->SelectedDates->GetAt(i), expectedDate))
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+                VERIFY_IS_TRUE(found);
+            }
+        }
+    }
+
+    void CalendarViewIntegrationTests::VerifySingleRangeSelectionForwardReversedAndRestart()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CalendarViewHelper helper;
+        xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        auto minDate = ConvertToDateTime(1, 2000, 11, 1);
+        auto maxDate = ConvertToDateTime(1, 2000, 12, 31);
+        auto displayDate = ConvertToDateTime(1, 2000, 11, 15);
+
+        RunOnUIThread([&]()
+        {
+            cv->MinDate = minDate;
+            cv->MaxDate = maxDate;
+            cv->SetDisplayDate(displayDate);
+            cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::SingleRange;
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::CalendarViewDayItem^ day10 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day14 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day17 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day18 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day20 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day22 = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            day10 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 10));
+            day14 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 14));
+            day17 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 17));
+            day18 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 18));
+            day20 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 20));
+            day22 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 22));
+            VERIFY_IS_NOT_NULL(day10);
+            VERIFY_IS_NOT_NULL(day14);
+            VERIFY_IS_NOT_NULL(day17);
+            VERIFY_IS_NOT_NULL(day18);
+            VERIFY_IS_NOT_NULL(day20);
+            VERIFY_IS_NOT_NULL(day22);
+        });
+
+        // 1. Tap start date (Nov 10)
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 10));
+        TestServices::InputHelper->Tap(day10);
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10 }); });
+
+        // 2. Tap end date (Nov 14) -> selects contiguous range Nov 10..14
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 11));
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 12));
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 13));
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 14));
+        TestServices::InputHelper->Tap(day14);
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10, 11, 12, 13, 14 }); });
+
+        // 3. Tap Nov 20 -> starts a new range, replacing Nov 10..14
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 20));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 10));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 11));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 12));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 13));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 14));
+        TestServices::InputHelper->Tap(day20);
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 20 }); });
+
+        // 4. Tap Nov 17 (reversed: end < start) -> selects Nov 17..20
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 17));
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 18));
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 19));
+        TestServices::InputHelper->Tap(day17);
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 17, 18, 19, 20 }); });
+
+        // 5. Tap Nov 18 (starts new range), tap Nov 18 again (completes single-day range), then tap Nov 22 (starts new range)
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 17));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 19));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 20));
+        TestServices::InputHelper->Tap(day18);
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 18 }); });
+
+        TestServices::InputHelper->Tap(day18);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 18 }); });
+
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 22));
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 18));
+        TestServices::InputHelper->Tap(day22);
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 22 }); });
+    }
+
+    void CalendarViewIntegrationTests::VerifySingleRangeSelectionSkipsBlackoutDates()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CalendarViewHelper helper;
+        xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        auto minDate = ConvertToDateTime(1, 2000, 11, 1);
+        auto maxDate = ConvertToDateTime(1, 2000, 12, 31);
+        auto displayDate = ConvertToDateTime(1, 2000, 11, 15);
+
+        RunOnUIThread([&]()
+        {
+            cv->MinDate = minDate;
+            cv->MaxDate = maxDate;
+            cv->SetDisplayDate(displayDate);
+            cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::SingleRange;
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::CalendarViewDayItem^ day10 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day12 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day13 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day14 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day15 = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            day10 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 10));
+            day12 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 12));
+            day13 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 13));
+            day14 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 14));
+            day15 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 15));
+            VERIFY_IS_NOT_NULL(day10);
+            VERIFY_IS_NOT_NULL(day12);
+            VERIFY_IS_NOT_NULL(day13);
+            VERIFY_IS_NOT_NULL(day14);
+            VERIFY_IS_NOT_NULL(day15);
+            day12->IsBlackout = true;
+            day13->IsBlackout = true;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Tapping a blackout date does not select anything
+        TestServices::InputHelper->Tap(day12);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0u, cv->SelectedDates->Size); });
+
+        // Tap Nov 10 then Nov 15 -> selects {10, 11, 14, 15}, skipping blackout 12 & 13
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 10));
+        TestServices::InputHelper->Tap(day10);
+        helper.WaitForSelectedDatesChanged();
+
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 11));
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 14));
+        helper.ExpectAddedDate(ConvertToDateTime(1, 2000, 11, 15));
+        TestServices::InputHelper->Tap(day15);
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10, 11, 14, 15 }); });
+
+        // Setting IsBlackout = true on a selected date (Nov 14) removes it cleanly
+        helper.PrepareSelectedDatesChangedEvent();
+        helper.ExpectRemovedDate(ConvertToDateTime(1, 2000, 11, 14));
+        RunOnUIThread([&]() { day14->IsBlackout = true; });
+        helper.WaitForSelectedDatesChanged();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10, 11, 15 }); });
+    }
+
+    void CalendarViewIntegrationTests::VerifySingleRangeHoverPreviewVisualFeedback()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeDictionaryHelper roundedChrome(true);
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CalendarViewHelper helper;
+        xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        auto minDate = ConvertToDateTime(1, 2000, 11, 1);
+        auto maxDate = ConvertToDateTime(1, 2000, 12, 31);
+        auto displayDate = ConvertToDateTime(1, 2000, 11, 15);
+
+        RunOnUIThread([&]()
+        {
+            cv->MinDate = minDate;
+            cv->MaxDate = maxDate;
+            cv->SetDisplayDate(displayDate);
+            cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::SingleRange;
+            cv->CalendarItemBackground = ref new SolidColorBrush(Colors::Transparent);
+            cv->CalendarItemHoverBackground = ref new SolidColorBrush(Colors::CornflowerBlue);
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::CalendarViewDayItem^ day8 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day9 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day10 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day12 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day14 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day20 = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            day8 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 8));
+            day9 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 9));
+            day10 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 10));
+            day12 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 12));
+            day14 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 14));
+            day20 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 20));
+            VERIFY_IS_NOT_NULL(day8);
+            VERIFY_IS_NOT_NULL(day9);
+            VERIFY_IS_NOT_NULL(day10);
+            VERIFY_IS_NOT_NULL(day12);
+            VERIFY_IS_NOT_NULL(day14);
+            VERIFY_IS_NOT_NULL(day20);
+        });
+
+        // Anchor at Nov 10
+        TestServices::InputHelper->Tap(day10);
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Hover Nov 14 -> intermediate Nov 12 gets hover preview background, Nov 20 does not
+        TestServices::InputHelper->MoveMouse(day14);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto border12 = FindFirstChildBorder(day12);
+            auto border20 = FindFirstChildBorder(day20);
+            VERIFY_IS_NOT_NULL(border12);
+            VerifySolidColorBrush(border12->Background, 0xFF6495ED /*CornflowerBlue*/, "day12 hover preview background");
+            if (border20 != nullptr)
+            {
+                VerifySolidColorBrush(border20->Background, 0x00FFFFFF /*Transparent*/, "day20 non-preview background");
+            }
+        });
+
+        // Move hover to Nov 8 (reversed) -> Nov 9 gets hover preview, Nov 12 returns to normal
+        TestServices::InputHelper->MoveMouse(day8);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto border9 = FindFirstChildBorder(day9);
+            auto border12 = FindFirstChildBorder(day12);
+            VERIFY_IS_NOT_NULL(border9);
+            VERIFY_IS_NOT_NULL(border12);
+            VerifySolidColorBrush(border9->Background, 0xFF6495ED /*CornflowerBlue*/, "day9 reversed hover preview background");
+            VerifySolidColorBrush(border12->Background, 0x00FFFFFF /*Transparent*/, "day12 cleared preview background");
+        });
+
+        // Complete range by tapping Nov 8 -> preview clears and Nov 8..10 are selected
+        TestServices::InputHelper->Tap(day8);
+        TestServices::InputHelper->MoveMouse(::Windows::Foundation::Point(0, 0));
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VerifySelectedDays(cv, 2000, 11, { 8, 9, 10 });
+            auto border9 = FindFirstChildBorder(day9);
+            VERIFY_IS_NOT_NULL(border9);
+            VerifySolidColorBrush(border9->Background, 0x00FFFFFF /*Transparent*/, "day9 preview cleared after completion");
+        });
+    }
+
+    void CalendarViewIntegrationTests::VerifySingleRangeKeyboardNavigation()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CalendarViewHelper helper;
+        xaml_controls::CalendarView^ cv = helper.GetCalendarView();
+
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        auto minDate = ConvertToDateTime(1, 2000, 11, 1);
+        auto maxDate = ConvertToDateTime(1, 2000, 12, 31);
+        auto displayDate = ConvertToDateTime(1, 2000, 11, 15);
+
+        RunOnUIThread([&]()
+        {
+            cv->MinDate = minDate;
+            cv->MaxDate = maxDate;
+            cv->SetDisplayDate(displayDate);
+            cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::SingleRange;
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::CalendarViewDayItem^ day10 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day15 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day20 = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            day10 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 10));
+            day15 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 15));
+            day20 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 20));
+            VERIFY_IS_NOT_NULL(day10);
+            VERIFY_IS_NOT_NULL(day15);
+            VERIFY_IS_NOT_NULL(day20);
+            VERIFY_IS_TRUE(day10->Focus(xaml::FocusState::Keyboard));
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 1. Space on Nov 10 -> Right -> Right -> Enter on Nov 12 selects {10, 11, 12}
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space#$u$_space");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10 }); });
+
+        TestServices::KeyboardHelper->Right();
+        TestServices::KeyboardHelper->Right();
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10, 11, 12 }); });
+
+        // 2. Focus Nov 15 -> Shift+Right twice selects {15, 16, 17}
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(day15->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_right#$u$_right#$d$_right#$u$_right#$u$_shift");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 15, 16, 17 }); });
+
+        // 3. Shift+Left shrinks range to {15, 16}, then two more Shift+Left reverses across anchor to {14, 15}
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_left#$u$_left#$u$_shift");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 15, 16 }); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_left#$u$_left#$d$_left#$u$_left#$u$_shift");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 14, 15 }); });
+
+        // 4. Focus Nov 20, Space to anchor, Escape cancels in-progress anchor so Right + Space starts new range at Nov 21
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(day20->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space#$u$_space");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 20 }); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_esc#$u$_esc");
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Right();
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space#$u$_space");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 21 }); });
+    }
+
+    void CalendarViewIntegrationTests::VerifySingleRangeModeSwitchingAndXamlMarkup()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        CalendarHelper::CreateTestResources(rootPanel);
+
+        xaml_controls::CalendarView^ cv = nullptr;
+        RunOnUIThread([&]()
+        {
+            cv = safe_cast<xaml_controls::CalendarView^>(xaml_markup::XamlReader::Load(
+                LR"(<CalendarView xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  SelectionMode='SingleRange' />)"
+            ));
+            VERIFY_IS_NOT_NULL(cv);
+            VERIFY_ARE_EQUAL(xaml_controls::CalendarViewSelectionMode::SingleRange, cv->SelectionMode);
+            cv->MinDate = ConvertToDateTime(1, 2000, 11, 1);
+            cv->MaxDate = ConvertToDateTime(1, 2000, 12, 31);
+            cv->SetDisplayDate(ConvertToDateTime(1, 2000, 11, 15));
+            rootPanel->Children->Append(cv);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::CalendarViewDayItem^ day10 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day12 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day15 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day20 = nullptr;
+        xaml_controls::CalendarViewDayItem^ day22 = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(cv);
+            VERIFY_IS_NOT_NULL(peer);
+            auto selectionProvider = safe_cast<xaml_automation::Provider::ISelectionProvider^>(
+                peer->GetPattern(xaml_automation_peers::PatternInterface::Selection));
+            VERIFY_IS_NOT_NULL(selectionProvider);
+            VERIFY_IS_TRUE(selectionProvider->CanSelectMultiple);
+
+            day10 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 10));
+            day12 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 12));
+            day15 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 15));
+            day20 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 20));
+            day22 = FindDayItemByDate(cv, ConvertToDateTime(1, 2000, 11, 22));
+            VERIFY_IS_NOT_NULL(day10);
+            VERIFY_IS_NOT_NULL(day12);
+            VERIFY_IS_NOT_NULL(day15);
+            VERIFY_IS_NOT_NULL(day20);
+            VERIFY_IS_NOT_NULL(day22);
+        });
+
+        // Select range Nov 10..12 in SingleRange
+        TestServices::InputHelper->Tap(day10);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->Tap(day12);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10, 11, 12 }); });
+
+        // Switch to Multiple -> keeps {10, 11, 12}, tapping Nov 15 adds without clearing
+        RunOnUIThread([&]() { cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::Multiple; });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->Tap(day15);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 10, 11, 12, 15 }); });
+
+        // Switch back to SingleRange -> tapping Nov 20 and Nov 22 selects {20, 21, 22}
+        RunOnUIThread([&]() { cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::SingleRange; });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->Tap(day20);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->Tap(day22);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 20, 21, 22 }); });
+
+        // Switch to Single -> keeps only first date {20}
+        RunOnUIThread([&]() { cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::Single; });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedDays(cv, 2000, 11, { 20 }); });
+
+        // Switch to None -> clears all
+        RunOnUIThread([&]() { cv->SelectionMode = xaml_controls::CalendarViewSelectionMode::None; });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0u, cv->SelectedDates->Size); });
+    }
 } } } } } } // Microsoft::UI::Xaml::Tests::Enterprise::CalendarView
 
 

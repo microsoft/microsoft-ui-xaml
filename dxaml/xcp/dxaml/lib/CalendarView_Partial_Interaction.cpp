@@ -20,6 +20,16 @@ using namespace DirectUISynonyms;
 #undef max
 
 
+// Handles when the pointer exits the CalendarView.
+IFACEMETHODIMP CalendarView::OnPointerExited(
+    _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
+{
+    IFC_RETURN(CalendarViewGenerated::OnPointerExited(pArgs));
+    IFC_RETURN(ClearRangeHoverPreview());
+
+    return S_OK;
+}
+
 // Handles when a key is pressed down on the CalendarView.
 IFACEMETHODIMP CalendarView::OnKeyDown(
     _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
@@ -72,6 +82,19 @@ IFACEMETHODIMP CalendarView::OnKeyDown(
     {
         switch (key)
         {
+        case wsy::VirtualKey_Escape:
+        {
+            xaml_controls::CalendarViewSelectionMode selectionMode = xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_None;
+            IFC_RETURN(get_SelectionMode(&selectionMode));
+            if (IsSingleRangeSelectionMode(selectionMode) && m_hasRangeSelectionStart)
+            {
+                m_hasRangeSelectionStart = false;
+                m_isShiftRangeSelection = false;
+                IFC_RETURN(ClearRangeHoverPreview());
+                handled = true;
+            }
+            break;
+        }
         case wsy::VirtualKey_Home:
         case wsy::VirtualKey_End:
         case wsy::VirtualKey_PageUp:
@@ -81,10 +104,61 @@ IFACEMETHODIMP CalendarView::OnKeyDown(
         case wsy::VirtualKey_Up:
         case wsy::VirtualKey_Down:
         {
+            if (m_isShiftRangeSelection)
+            {
+                m_hasRangeSelectionStart = false;
+                m_isShiftRangeSelection = false;
+            }
+
             wsy::VirtualKey originalKey = wsy::VirtualKey_None;
             IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&originalKey));
 
             IFC_RETURN(OnKeyboardNavigation(key, originalKey, &handled));
+            break;
+        }
+        default:
+            break;
+        }
+    }
+    // Shift + navigation keys in SingleRange month view -> extend/shrink range selection.
+    else if (modifiers == wsy::VirtualKeyModifiers_Shift)
+    {
+        switch (key)
+        {
+        case wsy::VirtualKey_Home:
+        case wsy::VirtualKey_End:
+        case wsy::VirtualKey_PageUp:
+        case wsy::VirtualKey_PageDown:
+        case wsy::VirtualKey_Left:
+        case wsy::VirtualKey_Right:
+        case wsy::VirtualKey_Up:
+        case wsy::VirtualKey_Down:
+        {
+            xaml_controls::CalendarViewDisplayMode displayMode = xaml_controls::CalendarViewDisplayMode_Month;
+            xaml_controls::CalendarViewSelectionMode selectionMode = xaml_controls::CalendarViewSelectionMode::CalendarViewSelectionMode_None;
+
+            IFC_RETURN(get_DisplayMode(&displayMode));
+            IFC_RETURN(get_SelectionMode(&selectionMode));
+
+            if (displayMode == xaml_controls::CalendarViewDisplayMode_Month && IsSingleRangeSelectionMode(selectionMode))
+            {
+                if (!m_hasRangeSelectionStart)
+                {
+                    m_rangeSelectionStart = m_lastDisplayedDate;
+                    m_hasRangeSelectionStart = true;
+                }
+                m_isShiftRangeSelection = true;
+                IFC_RETURN(ClearRangeHoverPreview());
+
+                wsy::VirtualKey originalKey = wsy::VirtualKey_None;
+                IFC_RETURN(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&originalKey));
+
+                IFC_RETURN(OnKeyboardNavigation(key, originalKey, &handled));
+                if (handled)
+                {
+                    IFC_RETURN(SelectDateRange(m_rangeSelectionStart, m_lastDisplayedDate));
+                }
+            }
             break;
         }
         default:

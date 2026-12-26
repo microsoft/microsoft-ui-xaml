@@ -69,6 +69,30 @@ Cleanup:
     return hr;
 }
 
+// Called when a pointer enters a CalendarViewDayItem.
+IFACEMETHODIMP CalendarViewDayItem::OnPointerEntered(
+    _In_ IPointerRoutedEventArgs* pArgs)
+{
+    IFC_RETURN(CalendarViewDayItemGenerated::OnPointerEntered(pArgs));
+
+    ctl::ComPtr<IPointer> spPointer;
+    mui::PointerDeviceType pointerDeviceType = mui::PointerDeviceType_Touch;
+    IFC_RETURN(pArgs->get_Pointer(&spPointer));
+    IFCPTR_RETURN(spPointer);
+    IFC_RETURN(spPointer->get_PointerDeviceType(&pointerDeviceType));
+
+    if (pointerDeviceType != mui::PointerDeviceType_Touch)
+    {
+        ctl::ComPtr<CalendarView> spParentCalendarView(GetParentCalendarView());
+        if (spParentCalendarView)
+        {
+            IFC_RETURN(spParentCalendarView->OnDayItemPointerEntered(this));
+        }
+    }
+
+    return S_OK;
+}
+
 // Called when a pointer makes a tap gesture on a CalendarViewBaseItem.
 IFACEMETHODIMP CalendarViewDayItem::OnTapped(
     _In_ ITappedRoutedEventArgs* pArgs)

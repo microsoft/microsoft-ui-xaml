@@ -99,6 +99,11 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorMonthViewHost::PrepareItemCon
         bool isSelected = false;
         IFC(GetOwner()->IsSelected(date, &isSelected));
         IFC(spContainer->SetIsSelected(isSelected));
+
+        // set range hover preview state.
+        bool isInRangePreview = false;
+        IFC(GetOwner()->IsInRangePreview(date, &isInRangePreview));
+        IFC(spContainer->SetIsRangePreview(isInRangePreview));
     }
 
     // clear the density bar as well.

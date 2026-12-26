@@ -402,6 +402,7 @@ extern __declspec(selectany) const XTABLE satCalendarViewSelectionMode[] =
     { XSTRING_PTR_STORAGE(L"None"), 0 },
     { XSTRING_PTR_STORAGE(L"Single"), 1 },
     { XSTRING_PTR_STORAGE(L"Multiple"), 2 },
+    { XSTRING_PTR_STORAGE(L"SingleRange"), 3 },
 };
 
 extern __declspec(selectany) const XTABLE satCandidateWindowAlignment[] =
