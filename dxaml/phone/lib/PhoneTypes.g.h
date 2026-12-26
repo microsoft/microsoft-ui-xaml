@@ -3008,7 +3008,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class PivotHeaderPanelFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPivotHeaderPanelFactory>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPivotHeaderPanelFactory2>
     {
 
     friend class PivotHeaderPanelGenerated;
@@ -3019,6 +3019,8 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
          static _Check_return_ HRESULT EnsureProperties();
          static void ClearProperties();
         IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IPivotHeaderPanel** ppInstance);
+        IFACEMETHOD(ActivateInstance)(
+            _Outptr_ IInspectable** ppInspectable);
 
         // Properties.
 
