@@ -126,8 +126,13 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "b1b5d90d-aba6-436b-bf32-2f9f7f780429")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true, PreserveDefaultActivation = true)]
     public class PivotPanel : Controls.Panel
     {
+        [Version(2)]
+        public PivotPanel() { }
+
     }
 
     [DXamlIdlGroup("Phone")]
