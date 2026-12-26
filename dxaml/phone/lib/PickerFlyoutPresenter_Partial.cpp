@@ -8,21 +8,21 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 
 
 _Check_return_ HRESULT
-PickerFlyoutPresenter::InitializeImpl()
+PickerFlyoutPresenter::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml_controls::IContentControlFactory> spInnerFactory;
     wrl::ComPtr<xaml_controls::IContentControl> spDelegatingInner;
     wrl::ComPtr<IInspectable> spNonDelegatingInnerInspectable;
 
-    IFC(PickerFlyoutPresenterGenerated::InitializeImpl());
+    IFC(PickerFlyoutPresenterGenerated::InitializeImpl(pOuter));
 
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_Controls_ContentControl).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IInspectable*>(static_cast<IPickerFlyoutPresenter*>(this)),
+        pOuter ? pOuter : static_cast<IPickerFlyoutPresenter*>(this),
         &spNonDelegatingInnerInspectable,
         &spDelegatingInner));
 

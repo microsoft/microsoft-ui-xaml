@@ -353,9 +353,15 @@ namespace Microsoft.UI.Xaml.Controls
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [default_interface]
-    runtimeclass PickerFlyoutPresenter
+    unsealed runtimeclass PickerFlyoutPresenter
         : Microsoft.UI.Xaml.Controls.ContentControl
     {
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IPickerFlyoutPresenterFactory2")]
+        {
+            [method_name("CreateInstance")] PickerFlyoutPresenter();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
