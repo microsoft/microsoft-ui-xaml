@@ -516,6 +516,38 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that ShowAsync fails with E_INVALIDARG for a ContentDialog that is not in the tree and has no XamlRoot, and that the dialog can be shown normally once its XamlRoot is set.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ValidateSmokeLayerFollowsDialogThemeChangeWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the smoke layer of an open ContentDialog that is not in the tree switches to the ContentDialogSmokeFill brush of the new theme when the dialog's RequestedTheme changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerFollowsAncestorThemeChangeWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the smoke layer of an open ContentDialog placed in the tree switches to the ContentDialogSmokeFill brush of the new theme when the RequestedTheme of the window content changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerUsesThemeChangedWhileClosed)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a ContentDialog placed in the tree, reopened after the RequestedTheme of the window content changed while it was closed, shows its smoke layer with the ContentDialogSmokeFill brush of the new theme.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerFollowsThemeChangeWithoutExplicitTemplate)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the smoke layer of an open ContentDialog created in code without an explicit Template or Style, and not in the tree, switches to the ContentDialogSmokeFill brush of the new theme when the dialog's RequestedTheme changes on its first show.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerKeepsDialogThemeWhenAppThemeChanges)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that the smoke layer of an open ContentDialog placed in the tree keeps the dialog's theme when the window content's RequestedTheme goes from Default to the current theme and the application theme then changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerKeepsRequestedThemeSetInTemplate)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a RequestedTheme set on the SmokeLayerBackground part in the template is kept when the open ContentDialog's theme changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateSmokeLayerKeepsRequestedThemeSetWhileOpen)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an app-set RequestedTheme on the smoke layer of an already open ContentDialog is preserved through subsequent dialog theme changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateRetemplateWithoutSmokeLayerPartWhileClosed)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a ContentDialog placed in the tree, shown once and then given a template without a SmokeLayerBackground part while closed, survives a window resize and shows again with a smoke layer.")
+    END_TEST_METHOD()
+
 private:
     enum class ContentDialogContent
     {
@@ -595,6 +627,7 @@ private:
 
     void CanOpenAndClose();
     void VerifyContentDialogSmokeBackgroundPart(xaml_controls::ContentDialogPlacement placement);
+    static void ValidateSmokeLayerThemeWorker(bool isDialogInTree, bool changeThemeWhileClosed, bool setExplicitTemplate = true);
 };
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ContentDialog
