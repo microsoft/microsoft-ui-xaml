@@ -4108,6 +4108,8 @@ namespace Microsoft.UI.Xaml.Controls
     [DXamlIdlGroup("Main")]
     [NativeName("CControlTemplate")]
     [Guids(ClassGuid = "aee587eb-de1e-4fa4-87fb-a130e8076673")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ControlTemplate
      : Microsoft.UI.Xaml.FrameworkTemplate
     {
@@ -4119,6 +4121,7 @@ namespace Microsoft.UI.Xaml.Controls
             set;
         }
 
+        [Version(2)]
         public ControlTemplate() { }
     }
 
