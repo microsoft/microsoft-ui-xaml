@@ -6132,9 +6132,12 @@ namespace Microsoft.UI.Xaml.Controls
 
     [NativeName("CItemsPanelTemplate")]
     [Guids(ClassGuid = "421f4b9a-6327-4501-a8f2-1a53f8b0387d")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ItemsPanelTemplate
      : Microsoft.UI.Xaml.FrameworkTemplate
     {
+        [Version(2)]
         public ItemsPanelTemplate() { }
     }
 
