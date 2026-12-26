@@ -16,6 +16,13 @@
 
 #define __RichTextBlock_GUID "8f1f4005-7e25-4daa-b0d2-e0508079f130"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RichTextBlock;
@@ -161,12 +168,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) RichTextBlockFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFactory2
     {
         BEGIN_INTERFACE_MAP(RichTextBlockFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(RichTextBlockFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFactory)
             INTERFACE_ENTRY(RichTextBlockFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockStatics)
+            INTERFACE_ENTRY(RichTextBlockFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFactory2)
         END_INTERFACE_MAP(RichTextBlockFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

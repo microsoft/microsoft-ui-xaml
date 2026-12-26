@@ -1582,7 +1582,6 @@ namespace Microsoft.UI.Xaml.Controls
     unsealed runtimeclass RichTextBlock
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        [method_name("CreateInstance")] RichTextBlock();
         Double FontSize;
         Microsoft.UI.Xaml.Media.FontFamily FontFamily;
         Windows.UI.Text.FontWeight FontWeight;
@@ -1655,6 +1654,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty HorizontalTextAlignmentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectionFlyoutProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty TextIndentProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IRichTextBlockFactory2")]
+        {
+            [method_name("CreateInstance")] RichTextBlock();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
