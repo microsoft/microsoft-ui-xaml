@@ -86,6 +86,7 @@ public:
     bool IsNodeSelected(winrt::TreeViewNode const& targetNode);
     TreeNodeSelectionState NodeSelectionState(winrt::TreeViewNode const& targetNode);
     void UpdateSelection(winrt::TreeViewNode const& selectNode, TreeNodeSelectionState const& selectionState);
+    void UpdateParentSelectionAfterChildrenEdit(winrt::TreeViewNode const& parentNode);
     winrt::IVector<winrt::TreeViewNode> GetSelectedNodes();
     winrt::IVector<winrt::IInspectable> GetSelectedItems();
     void TrackItemSelected(winrt::IInspectable item);
@@ -148,10 +149,39 @@ private:
     void UpdateSelectionStateOfDescendants(winrt::TreeViewNode const& targetNode, TreeNodeSelectionState const& selectionState);
     void UpdateSelectionStateOfAncestors(winrt::TreeViewNode const& targetNode);
     TreeNodeSelectionState SelectionStateBasedOnChildren(winrt::TreeViewNode const& node);
+    void UpdateParentSelectionOnChildrenChanged(winrt::TreeViewNode const& parentNode, winrt::CollectionChange const& collectionChange, unsigned int index);
+    void UpdateParentSelectionFromChildren(winrt::TreeViewNode const& parentNode, TreeNodeSelectionState const& previousState);
+    bool IsInTree(winrt::TreeViewNode const& node);
     void RemoveDetachedSelectedNodes();
     void ClearEventTokenVectors();
     void BeginSelectionChanges();
     void EndSelectionChanges();
+};
+
+// Replacing or moving children (TreeViewNodeVector::SetAt and ReplaceAll, a content-mode Replace, a keyboard reorder)
+// removes and inserts several children. In between, a parent can look fully selected, and the children inserted then
+// would inherit that selection. While a scope is open, the ViewModel defers updating the multi-select state of such
+// parents until the outermost scope completes.
+class TreeViewChildrenEditScope
+{
+public:
+    TreeViewChildrenEditScope() noexcept { ++s_depth; }
+    ~TreeViewChildrenEditScope();
+
+    TreeViewChildrenEditScope(TreeViewChildrenEditScope const&) = delete;
+    TreeViewChildrenEditScope& operator=(TreeViewChildrenEditScope const&) = delete;
+
+    // Ends the edit. Completing the outermost scope updates the deferred parents.
+    void Complete();
+
+    static bool IsOpen() noexcept { return s_depth > 0; }
+    static void DeferParentSelectionUpdate(ViewModel& viewModel, winrt::TreeViewNode const& parentNode);
+
+private:
+    bool m_isCompleted{ false };
+
+    static thread_local unsigned int s_depth;
+    static thread_local std::vector<std::pair<winrt::weak_ref<ViewModel>, winrt::TreeViewNode>> s_deferredParents;
 };
 
 
