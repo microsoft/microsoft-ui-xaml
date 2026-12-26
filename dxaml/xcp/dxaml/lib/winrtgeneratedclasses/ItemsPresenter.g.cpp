@@ -729,13 +729,13 @@ _Check_return_ HRESULT DirectUI::ItemsPresenterGenerated::EventRemoveHandlerByIn
 
 HRESULT DirectUI::ItemsPresenterFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterStatics*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory2)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory2*>(this);
     }
     else
     {

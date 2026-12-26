@@ -17,6 +17,13 @@
 
 #define __ItemsPresenter_GUID "83545f9b-b339-4858-8756-f550c38f39af"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class ItemsPresenter;
@@ -144,12 +151,12 @@ namespace DirectUI
     // care.
     class __declspec(novtable) ItemsPresenterFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory2
     {
         BEGIN_INTERFACE_MAP(ItemsPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(ItemsPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory)
             INTERFACE_ENTRY(ItemsPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterStatics)
+            INTERFACE_ENTRY(ItemsPresenterFactory, ABI::Microsoft::UI::Xaml::Controls::IItemsPresenterFactory2)
         END_INTERFACE_MAP(ItemsPresenterFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
