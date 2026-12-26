@@ -21,7 +21,7 @@
 #include "KeyRoutedEventArgs.g.h"
 #include "InputServices.h"
 #include <microsoft.ui.text.h>
-#include <locale.h>
+#include "LocalizedDecimalSeparator.h"
 
 #pragma warning(disable:4267) //'var' : conversion from 'size_t' to 'type', possible loss of data
 
@@ -1875,7 +1875,8 @@ DefaultDisambiguationUIConverter::Convert(
     XUINT32 numPlacesPastDecimalPoint = 0;
     const wchar_t* szFormat = nullptr;
     DOUBLE roundedValue = 0;
-    std::wstring strValue;
+    wrl_wrappers::HString strLanguage;
+    wrl_wrappers::HString strValue;
 
     IFCPTR(returnValue);
     *returnValue = nullptr;
@@ -1927,22 +1928,13 @@ DefaultDisambiguationUIConverter::Convert(
 
     roundedValue = DoubleUtil::Round(originalValue, numPlacesPastDecimalPoint);
 
-    // The "C" locale always writes a '.'. An app can give the C runtime another locale with setlocale.
-    static const _locale_t cLocale = _wcreate_locale(LC_ALL, L"C");
     // Fits every double with 4 decimals. _swprintf_s_l ends the process if the text doesn't fit.
     WCHAR szValue[_CVTBUFSIZE];
-    IFCEXPECT(_swprintf_s_l(szValue, ARRAYSIZE(szValue), szFormat, cLocale, roundedValue) >= 0);
-    strValue = szValue;
+    IFCEXPECT(_swprintf_s_l(szValue, ARRAYSIZE(szValue), szFormat, GetCLocale(), roundedValue) >= 0);
 
     if (spSlider && numPlacesPastDecimalPoint > 0)
     {
-        const size_t decimalPoint = strValue.find(L'.');
-        const LCID regionalFormat = GetThreadLocale(); // the user's, unless the app gives the thread another one
         ctl::ComPtr<Thumb> spThumb;
-        wrl_wrappers::HString strLanguage;
-        DWORD formatDigitSubstitution = 1;
-        DWORD languageDigitSubstitution = 1;
-        WCHAR szDecimalSeparator[4];
 
         // The ToolTip takes over the Language of the thumb when it opens. A template can give the thumb another one than the Slider's.
         IFC(spSlider.Cast<Slider>()->get_Thumb(&spThumb));
@@ -1950,25 +1942,10 @@ DefaultDisambiguationUIConverter::Convert(
         {
             IFC(spThumb->get_Language(strLanguage.GetAddressOf()));
         }
-
-        GetLocaleInfo(regionalFormat, LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
-            reinterpret_cast<LPWSTR>(&formatDigitSubstitution), sizeof(formatDigitSubstitution) / sizeof(WCHAR));
-        GetLocaleInfoEx(strLanguage.GetRawBuffer(nullptr), LOCALE_IDIGITSUBSTITUTION | LOCALE_RETURN_NUMBER,
-            reinterpret_cast<LPWSTR>(&languageDigitSubstitution), sizeof(languageDigitSubstitution) / sizeof(WCHAR));
-
-        // LOCALE_IDIGITSUBSTITUTION 1 means that digits are never substituted, also for a language that Windows doesn't know.
-        // Otherwise the '.' stays: where TextBlock draws other digits for the language, always (2) or only in a right-to-left
-        // text (0), it replaces the '.' too, and would draw a ',' as the thousands separator. The separator of such a regional
-        // format belongs to its own digits.
-        if (decimalPoint != std::wstring::npos &&
-            formatDigitSubstitution == 1 && languageDigitSubstitution == 1 &&
-            GetLocaleInfo(regionalFormat, LOCALE_SDECIMAL, szDecimalSeparator, ARRAYSIZE(szDecimalSeparator)) > 1 /* not empty */)
-        {
-            strValue.replace(decimalPoint, 1, szDecimalSeparator);
-        }
     }
 
-    IFC(IValueBoxer::BoxValue(&spBox, wrl_wrappers::HStringReference(strValue.c_str(), strValue.length()).Get()));
+    IFC(LocalizeDecimalSeparator(szValue, strLanguage.Get(), strValue.GetAddressOf()));
+    IFC(IValueBoxer::BoxValue(&spBox, strValue.Get()));
     IFC(spBox.MoveTo(returnValue));
 
 Cleanup:
