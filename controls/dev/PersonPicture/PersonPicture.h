@@ -25,6 +25,10 @@ private:
     /// </summary>
     void UpdateIfReady();
 
+    void UpdateInitialsVisibility();
+    void RevokeImageSourceEventHandlers();
+    static bool IsImageSourceLoaded(winrt::ImageSource const& imageSource);
+
     /// <summary>
     /// Updates the state of the Badging element.
     /// </summary>
@@ -75,6 +79,9 @@ private:
     // Event handlers
     void OnSizeChanged(const winrt::IInspectable &sender, const winrt::SizeChangedEventArgs &e);
     void OnUnloaded(const winrt::IInspectable &sender, const winrt::RoutedEventArgs &e);
+    void OnImageOpened(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& args);
+    void OnImageFailed(const winrt::IInspectable& sender, const winrt::ExceptionRoutedEventArgs& args);
+    void OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
 
     // Helper functions
     void LoadImageAsync(
@@ -132,5 +139,10 @@ private:
     /// The ImageSource from the Contact property.
     /// </summary>
     tracker_ref<winrt::ImageSource> m_contactImageSource{ this };
+
+    winrt::BitmapImage::ImageOpened_revoker m_bitmapImageOpenedRevoker{};
+    winrt::BitmapImage::ImageFailed_revoker m_bitmapImageFailedRevoker{};
+    PropertyChanged_revoker m_bitmapImageUriSourceChangedRevoker{};
+    bool m_isImageLoaded{ false };
 
 };
