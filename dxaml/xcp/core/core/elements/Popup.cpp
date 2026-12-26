@@ -658,6 +658,14 @@ _Check_return_ HRESULT CPopup::Open()
         EnsureContentExternalBackdropLink();
     }
 
+    if (auto contentRoot = VisualTree::GetContentRootForElement(this))
+    {
+        if (contentRoot->HasDefaultButtons())
+        {
+            IFC_RETURN(contentRoot->UpdateDefaultButtonsIsDefaulted());
+        }
+    }
+
     return S_OK;
 }
 
@@ -975,6 +983,14 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
         if (pChildAP && pChildAP->HasParent())
         {
             pChildAP->SetAPParent(nullptr);
+        }
+    }
+
+    if (auto contentRoot = VisualTree::GetContentRootForElement(this))
+    {
+        if (contentRoot->HasDefaultButtons())
+        {
+            IFC_RETURN(contentRoot->UpdateDefaultButtonsIsDefaulted());
         }
     }
 

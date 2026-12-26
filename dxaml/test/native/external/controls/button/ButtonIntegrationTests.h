@@ -93,6 +93,34 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that setting the Command property to a UICommand does not cause a Button to overwrite an already-set value of the properties.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(CanInvokeDefaultButtonWithEnter)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Enter invokes a Button with IsDefault=true when unhandled by the focused control.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(CanInvokeCancelButtonWithEscape)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape invokes a Button with IsCancel=true when unhandled by the focused control.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(IsDefaultedTracksFocusAndAcceptsReturn)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that Button.IsDefaulted tracks focus, AcceptsReturn controls, CheckBox, another Button, and IsDefault changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DisabledCollapsedDetachedButtonsAreNotInvoked)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that disabled, collapsed, or detached IsDefault/IsCancel buttons are not invoked and have IsDefaulted=false.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(MultipleDefaultAndCancelButtonsAreDeterministic)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates deterministic selection among multiple IsDefault/IsCancel buttons in the same scope.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(NestedPopupScopeIsolatesAndRestoresDefaultAndCancel)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an open Popup isolates its own IsDefault/IsCancel scope and restores the background scope when closed.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ModifierKeysDoNotInvokeDefaultButton)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that Ctrl+Enter does not invoke a default Button.")
+    END_TEST_METHOD()
+
 private:
     Platform::String^ m_commandParameter = "buttonCommandParameter1";
 };

@@ -444,6 +444,7 @@ namespace FxCallbacks
     _Check_return_ HRESULT FlyoutBase_GetPlacementTargetNoRef(_In_ CFlyoutBase* flyout, _Outptr_ CFrameworkElement** placementTarget);
 
     _Check_return_ HRESULT Button_SuppressFlyoutOpening(_In_ CButton* button);
+    _Check_return_ HRESULT Button_ProgrammaticClick(_In_ CButton* button);
 
     _Check_return_ HRESULT ElementSoundPlayerService_RequestInteractionSoundForElement(_In_ DirectUI::ElementSoundKind sound, _In_ CDependencyObject* pControl);
 

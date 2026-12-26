@@ -2406,6 +2406,19 @@ namespace Microsoft.UI.Xaml.Controls
         [method_name("CreateInstance")] Button();
         Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase Flyout;
         static Microsoft.UI.Xaml.DependencyProperty FlyoutProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IButtonStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IButtonFeature_ExperimentalApi")]
+        {
+            Boolean IsDefault;
+            Boolean IsCancel;
+            Boolean IsDefaulted{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsDefaultProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsCancelProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsDefaultedProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

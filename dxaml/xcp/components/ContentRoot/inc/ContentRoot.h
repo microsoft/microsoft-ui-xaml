@@ -50,6 +50,7 @@ class CInputServices;
 class CCoreServices;
 class CKeyboardAcceleratorCollection;
 class CXamlIslandRoot;
+class CButton;
 
 typedef std::pair<xref::weakref_ptr<CKeyboardAcceleratorCollection>, unsigned int> KACollectionAndRefCountPair;
 typedef std::vector<KACollectionAndRefCountPair> VectorOfKACollectionAndRefCountPair;
@@ -116,6 +117,15 @@ public:
     void AddToLiveKeyboardAccelerators(_In_ CKeyboardAcceleratorCollection* const pKACollection);
     void RemoveFromLiveKeyboardAccelerators(_In_ CKeyboardAcceleratorCollection* const pKACollection);
 
+    void RegisterDefaultButton(_In_ CButton* button);
+    void UnregisterDefaultButton(_In_ CButton* button);
+    void RegisterCancelButton(_In_ CButton* button);
+    void UnregisterCancelButton(_In_ CButton* button);
+    bool HasDefaultButtons() const { return !m_defaultButtons.empty(); }
+    bool HasCancelButtons() const { return !m_cancelButtons.empty(); }
+    _Check_return_ HRESULT UpdateDefaultButtonsIsDefaulted();
+    _Check_return_ HRESULT TryInvokeDefaultOrCancelButton(_In_ wsy::VirtualKey key, _Out_ bool* handled);
+
     bool IsShuttingDown() const;
     _Check_return_ HRESULT Close();
 
@@ -181,6 +191,8 @@ private:
     AccessKeys::AccessKeyExport m_akExport;
 
     VectorOfKACollectionAndRefCountPair m_allLiveKeyboardAccelerators;
+    std::vector<xref::weakref_ptr<CButton>> m_defaultButtons;
+    std::vector<xref::weakref_ptr<CButton>> m_cancelButtons;
 
     std::unique_ptr<ContentRootAdapters::FocusAdapter> m_focusAdapter;
     ContentRootAdapters::ContentRootEventListener m_contentRootEventListener;

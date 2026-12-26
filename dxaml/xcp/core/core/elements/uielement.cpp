@@ -852,6 +852,11 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
                         IFC(akExport.OnVisibilityChanged(this, GetVisibility()));
                     }
 
+                    if (contentRoot && contentRoot->HasDefaultButtons())
+                    {
+                        IFC(contentRoot->UpdateDefaultButtonsIsDefaulted());
+                    }
+
                     if (oldVisibility == DirectUI::Visibility::Visible)
                     {
                         // Discard the potential rejection viewports within this collapsed element's subtree

@@ -553,6 +553,19 @@ _Check_return_ HRESULT KeyboardInputProcessor::ProcessXCPKeydown(
 
     m_inputManager.SetCurrentMsgForDirectManipulationProcessing(nullptr);
 
+    if (!keyEventArgs->m_bHandled &&
+        !(modifierKeys & (KEY_MODIFIER_CTRL | KEY_MODIFIER_ALT | KEY_MODIFIER_WINDOWS)) &&
+        (keyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Enter ||
+         keyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Escape))
+    {
+        bool defaultOrCancelHandled = false;
+        IFC_RETURN(contentRoot->TryInvokeDefaultOrCancelButton(keyEventArgs->m_platformKeyCode, &defaultOrCancelHandled));
+        if (defaultOrCancelHandled)
+        {
+            keyEventArgs->m_bHandled = TRUE;
+        }
+    }
+
     *handled = keyEventArgs->m_bHandled == TRUE;
 
     if (keyEventArgs->m_platformKeyCode == wsy::VirtualKey::VirtualKey_Tab && !(keyEventArgs->m_bHandled))
