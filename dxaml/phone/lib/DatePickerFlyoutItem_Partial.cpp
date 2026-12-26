@@ -7,20 +7,20 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
 {
 
 _Check_return_ HRESULT
-DatePickerFlyoutItem::InitializeImpl()
+DatePickerFlyoutItem::InitializeImpl(_In_opt_ IInspectable* pOuter)
 {
     HRESULT hr = S_OK;
     wrl::ComPtr<xaml::IDependencyObjectFactory> spInnerFactory;
     wrl::ComPtr<xaml::IDependencyObject> spInnerInstance;
     wrl::ComPtr<IInspectable> spInnerInspectable;
 
-    IFC(DatePickerFlyoutItemGenerated::InitializeImpl());
+    IFC(DatePickerFlyoutItemGenerated::InitializeImpl(pOuter));
     IFC(wf::GetActivationFactory(
         wrl_wrappers::HStringReference(RuntimeClass_Microsoft_UI_Xaml_DependencyObject).Get(),
         &spInnerFactory));
 
     IFC(spInnerFactory->CreateInstance(
-        static_cast<IDatePickerFlyoutItem*>(this),
+        pOuter ? pOuter : static_cast<IDatePickerFlyoutItem*>(this),
         &spInnerInspectable,
         &spInnerInstance));
 
