@@ -46,6 +46,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("::IInspectable FromStringConverter(\r\n    XamlUserType const& userType, \r\n    ::wi" +
                     "nrt::hstring const& input)\r\n{\r\n    return ::winrt::box_value(static_cast<T>(user" +
                     "Type.CreateEnumUIntFromString(input)));\r\n}\r\n");
+  if (Model.HasSyntheticTemplateMember) { 
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundation)));
+            this.Write("::IInspectable GetSyntheticTemplateMember(");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundation)));
+            this.Write("::IInspectable const&)\r\n{\r\n    return nullptr;\r\n}\r\n\r\nvoid SetSyntheticTemplateMem" +
+                    "ber(");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundation)));
+            this.Write("::IInspectable const&, ");
+            this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.WindowsFoundation)));
+            this.Write("::IInspectable const&)\r\n{\r\n}\r\n");
+  } 
   foreach(String name in Model.AttachableMemberGetterUniqueNames) 
   { 
             this.Write("\r\ntemplate<typename TDeclaringType, typename TargetType>\r\n");
