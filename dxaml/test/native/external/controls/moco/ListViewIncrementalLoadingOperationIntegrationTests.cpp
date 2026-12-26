@@ -8,8 +8,11 @@
 #include <CommonTestSetupHelper.h>
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
+#include <TreeHelper.h>
+#include <ScrollingCoverageTestHelpers.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
+using namespace Microsoft::UI::Xaml::Tests::Controls::ScrollingCoverageTestHelpers;
 using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace MoCo {
@@ -18,14 +21,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     typedef wf::AsyncOperationCompletedHandler<xaml_data::LoadMoreItemsResult> LoadCompletedHandler;
 
     // A data source load operation that records the Cancel ('X') and Close ('C') calls it receives; the test completes
-    // it with Finish. It is lenient: GetResults returns its (zero) count in any state (see the note on
-    // EdgeLoadRetriesAfterDataSourceReportsCanceledOrError). With reportCancel, Cancel reports Canceled to the stored
+    // it with Finish. With strict, GetResults fails unless the load completed, per the IAsyncOperation contract. Without
+    // it, GetResults returns its (zero) count in any state. With reportCancel, Cancel reports Canceled to the stored
     // handler and then releases the handler, as a typical source does.
     ref class RecordingLoadOperation sealed : public LoadOperation
     {
     internal:
-        RecordingLoadOperation(bool reportCancel)
-            : m_reportCancel(reportCancel), m_status(wf::AsyncStatus::Started)
+        RecordingLoadOperation(bool reportCancel, bool strict)
+            : m_reportCancel(reportCancel), m_strict(strict), m_status(wf::AsyncStatus::Started)
         {
         }
 
@@ -51,6 +54,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         virtual xaml_data::LoadMoreItemsResult GetResults()
         {
+            if (m_strict && m_status != wf::AsyncStatus::Completed)
+            {
+                throw ref new Platform::COMException(E_ILLEGAL_METHOD_CALL);
+            }
+
             xaml_data::LoadMoreItemsResult result = {};
             return result;
         }
@@ -82,19 +90,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     private:
         bool m_reportCancel;
+        bool m_strict;
         wf::AsyncStatus m_status;
         std::wstring m_calls;
         LoadCompletedHandler^ m_completed;
     };
 
-    // A three-item source that supports incremental loading and keeps every load operation it hands out.
+    // A source that starts with three items, supports incremental loading and keeps every load operation it hands out.
     ref class RecordingIncrementalSource sealed : public wfc::IIterable<Platform::Object^>, public xaml_data::ISupportIncrementalLoading
     {
     internal:
         RecordingIncrementalSource()
-            : m_items(ref new Platform::Collections::Vector<Platform::Object^>()), m_reportCancel(false), m_hasMoreItems(true)
+            : m_items(ref new Platform::Collections::Vector<Platform::Object^>()), m_reportCancel(false), m_strict(false), m_hasMoreItems(true)
         {
-            for (int i = 0; i < 3; ++i)
+            AddItems(3);
+        }
+
+        void AddItems(int count)
+        {
+            for (int i = 0; i < count; ++i)
             {
                 m_items->Append(i);
             }
@@ -103,6 +117,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         size_t RequestCount() { return m_requests.size(); }
         RecordingLoadOperation^ Request(size_t index) { return index < m_requests.size() ? m_requests[index] : nullptr; }
         void SetReportCancel(bool value) { m_reportCancel = value; }
+        void SetStrict(bool value) { m_strict = value; }
         void SetHasMoreItems(bool value) { m_hasMoreItems = value; }
 
     public:
@@ -111,7 +126,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         virtual LoadOperation^ LoadMoreItemsAsync(unsigned int)
         {
-            auto operation = ref new RecordingLoadOperation(m_reportCancel);
+            auto operation = ref new RecordingLoadOperation(m_reportCancel, m_strict);
             m_requests.push_back(operation);
             return operation;
         }
@@ -120,6 +135,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Platform::Collections::Vector<Platform::Object^>^ m_items;
         std::vector<RecordingLoadOperation^> m_requests;
         bool m_reportCancel;
+        bool m_strict;
         bool m_hasMoreItems;
     };
 
@@ -280,10 +296,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(std::wstring(L"XC"), secondCallsAfterClose);
     }
 
-    // The data source operations here are lenient: their GetResults also succeeds after Canceled/Error. With a strict
-    // operation (GetResults throws E_ILLEGAL_METHOD_CALL unless Completed, per the IAsyncOperation contract)
-    // IncrementalLoadAsyncCompleteHandler::Invoke fails before notifying the list, the list keeps its load-in-progress
-    // flag and never requests again. Once fixed, the same request sequence should hold for strict operations.
+    // The data source operations here are lenient: their GetResults also succeeds after Canceled/Error.
+    // EdgeLoadRetriesAfterStrictDataSourceReportsCanceledOrError has the same request sequence for strict operations.
     void ListViewIncrementalLoadingOperationIntegrationTests::EdgeLoadRetriesAfterDataSourceReportsCanceledOrError()
     {
         TestCleanupWrapper cleanup;
@@ -312,6 +326,66 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
         RunOnUIThread([&]() { source->SetHasMoreItems(false); });
         VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(FinishAndCount(source, 2, wf::AsyncStatus::Completed)));
+    }
+
+    void ListViewIncrementalLoadingOperationIntegrationTests::EdgeLoadRetriesAfterStrictDataSourceReportsCanceledOrError()
+    {
+        TestCleanupWrapper cleanup;
+        auto source = ref new RecordingIncrementalSource();
+        source->SetStrict(true);
+        LoadList(source, L"Edge");
+
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(FinishAndCount(source, 0, wf::AsyncStatus::Canceled)));
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(FinishAndCount(source, 1, wf::AsyncStatus::Error)));
+        RunOnUIThread([&]() { source->SetHasMoreItems(false); });
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(FinishAndCount(source, 2, wf::AsyncStatus::Completed)));
+    }
+
+    void ListViewIncrementalLoadingOperationIntegrationTests::EdgeLoadWaitsForScrollAfterThreeFailedLoads()
+    {
+        TestCleanupWrapper cleanup;
+        auto source = ref new RecordingIncrementalSource();
+        source->AddItems(27);
+        source->SetStrict(true);
+        auto list = LoadList(source, L"Edge");
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        RunOnUIThread([&]() { scrollViewer = TreeHelper::GetVisualChildByType<xaml_controls::ScrollViewer>(list); });
+        VERIFY_IS_NOT_NULL(scrollViewer);
+        if (!scrollViewer)
+        {
+            return;
+        }
+
+        // At its end the list requests again after the first and the second failure, but not after the third.
+        double end = ReadView(scrollViewer).scrollableHeight;
+        ChangeViewAndWait(scrollViewer, nullptr, end, nullptr, true /*disableAnimation*/);
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(FinishAndCount(source, 0, wf::AsyncStatus::Error)));
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(FinishAndCount(source, 1, wf::AsyncStatus::Error)));
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(FinishAndCount(source, 2, wf::AsyncStatus::Error)));
+
+        // The next scroll near the end makes it request again.
+        ChangeViewAndWait(scrollViewer, nullptr, end - 10.0, nullptr, true /*disableAnimation*/);
+        RunOnUIThread([&]() { source->SetHasMoreItems(false); });
+        VERIFY_ARE_EQUAL(4u, static_cast<unsigned int>(FinishAndCount(source, 3, wf::AsyncStatus::Completed)));
+    }
+
+    void ListViewIncrementalLoadingOperationIntegrationTests::EdgeLoadRequestsFromNewItemsSourceAfterFailedLoads()
+    {
+        TestCleanupWrapper cleanup;
+        auto oldSource = ref new RecordingIncrementalSource();
+        oldSource->SetStrict(true);
+        auto list = LoadList(oldSource, L"Edge");
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(FinishAndCount(oldSource, 0, wf::AsyncStatus::Error)));
+        VERIFY_ARE_EQUAL(3u, static_cast<unsigned int>(FinishAndCount(oldSource, 1, wf::AsyncStatus::Error)));
+
+        // The third load fails too, but by then the list shows another source.
+        auto newSource = ref new RecordingIncrementalSource();
+        RunOnUIThread([&]() { list->ItemsSource = newSource; });
+        TestServices::WindowHelper->WaitForIdle();
+        FinishAndCount(oldSource, 2, wf::AsyncStatus::Error);
+
+        RunOnUIThread([&]() { newSource->SetHasMoreItems(false); });
+        VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(FinishAndCount(newSource, 0, wf::AsyncStatus::Completed)));
     }
 
 } } } } } }

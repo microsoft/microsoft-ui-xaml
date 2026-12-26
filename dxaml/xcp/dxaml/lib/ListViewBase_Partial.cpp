@@ -47,6 +47,7 @@ ListViewBase::ListViewBase()
     , m_scrollHostOffsetChangeAction(ScrollHostOffsetChangeAction_None)
     , m_isLoadAsyncInProgress(FALSE)
     , m_isIncrementalLoadingCheckPending(FALSE)
+    , m_failedLoadsInARow(0)
     , m_maxContentWidth(0)
     , m_maxContentHeight(0)
     , m_semanticZoomCompletedFocusState(xaml::FocusState_Programmatic)
@@ -191,6 +192,7 @@ _Check_return_ HRESULT ListViewBase::OnPropertyChanged2(_In_ const PropertyChang
         // is likely not representing the same data item
         SetLastFocusedIndex(0);
         m_isReorderBlockedByViewValid = false;
+        m_failedLoadsInARow = 0;
     case KnownPropertyIndex::ListViewBase_IncrementalLoadingTrigger:
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         {

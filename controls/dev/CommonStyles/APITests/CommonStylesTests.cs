@@ -3,13 +3,18 @@
 
 using Common;
 using MUXControlsTestApp.Utilities;
+using System.Collections.ObjectModel;
 using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
 using System.Threading;
+using System.Threading.Tasks;
+using Windows.Foundation;
 using Windows.Foundation.Metadata;
 using Windows.System;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using MUXControls.TestAppUtils;
@@ -1244,6 +1249,110 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        public void VerifyListViewAsksAgainAfterFailedLoad()
+        {
+            VerifyListViewAsksAgainAfterLoadEnds(load => load.SetException(new TimeoutException("The server doesn't answer.")));
+        }
+
+        [TestMethod]
+        public void VerifyListViewAsksAgainAfterCanceledLoad()
+        {
+            VerifyListViewAsksAgainAfterLoadEnds(load => load.SetCanceled());
+        }
+
+        [TestMethod]
+        public void VerifyListViewAsksAgainAfterLoadFailedOnAnotherThread()
+        {
+            VerifyListViewAsksAgainAfterLoadEnds(
+                load => load.SetException(new TimeoutException("The server doesn't answer.")),
+                onUIThread: false);
+        }
+
+        [TestMethod]
+        public void VerifyListViewWaitsForScrollWhenLoadsFailAtOnce()
+        {
+            var items = new LoadableItems { IsOffline = true };
+            var scrollViewer = ShowListView(items);
+
+            ScrollNearEnd(scrollViewer, distance: 0);
+            var loads = items.LoadCount;
+            Verify.IsTrue(loads > 1, $"The list should ask again by itself after a load that failed. Loads: {loads}.");
+
+            IdleSynchronizer.Wait();
+            Verify.AreEqual(loads, items.LoadCount, "The list shouldn't ask again and again while nobody scrolls.");
+
+            RunOnUIThread.Execute(() => items.IsOffline = false);
+            ScrollNearEnd(scrollViewer, distance: 20);
+            Verify.AreEqual(loads + 1, items.LoadCount, "The list should ask again when the reader scrolls.");
+
+            RunOnUIThread.Execute(() => items.Finish());
+        }
+
+        [TestMethod]
+        public void VerifyLoadCanBeCanceledAfterListViewIsRemoved()
+        {
+            var items = new LoadableItems();
+            ScrollNearEnd(ShowListView(items), distance: 0);
+            Verify.AreEqual(1, items.LoadCount, "The list should ask for more items at its end.");
+            if (items.LoadCount != 1)
+            {
+                return;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                Content = null;
+                items.LastLoad.SetCanceled();
+            });
+            IdleSynchronizer.Wait();
+            Verify.AreEqual(1, items.LoadCount, "A list that isn't shown shouldn't ask.");
+        }
+
+        private void VerifyListViewAsksAgainAfterLoadEnds(Action<TaskCompletionSource<LoadMoreItemsResult>> endLoad, bool onUIThread = true)
+        {
+            var items = new LoadableItems();
+            ScrollNearEnd(ShowListView(items), distance: 0);
+            Verify.AreEqual(1, items.LoadCount, "The list should ask for more items at its end.");
+            if (items.LoadCount != 1)
+            {
+                return;
+            }
+
+            if (onUIThread)
+            {
+                RunOnUIThread.Execute(() => endLoad(items.LastLoad));
+            }
+            else
+            {
+                endLoad(items.LastLoad);
+            }
+            IdleSynchronizer.Wait();
+            Verify.AreEqual(2, items.LoadCount, "The list should ask again after a load without a result.");
+
+            RunOnUIThread.Execute(() => items.Finish());
+        }
+
+        private ScrollViewer ShowListView(LoadableItems items)
+        {
+            ListView listView = null;
+            ScrollViewer scrollViewer = null;
+            RunOnUIThread.Execute(() =>
+            {
+                listView = new ListView { Width = 200, Height = 200, ItemsSource = items };
+                Content = listView;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => scrollViewer = listView.FindVisualChildByType<ScrollViewer>());
+            return scrollViewer;
+        }
+
+        private void ScrollNearEnd(ScrollViewer scrollViewer, double distance)
+        {
+            RunOnUIThread.Execute(() => scrollViewer.ChangeView(null, scrollViewer.ScrollableHeight - distance, null, true));
+            IdleSynchronizer.Wait();
+        }
+
         private string XamlStringForControl(string controlName)
         {
             return $@"<Grid Width='400' Height='400' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'> 
@@ -1271,6 +1380,41 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             return null;
+        }
+    }
+
+    // Thirty items with more to load. A load runs until the test ends it, or fails at once while IsOffline is set.
+    internal sealed partial class LoadableItems : ObservableCollection<string>, ISupportIncrementalLoading
+    {
+        public LoadableItems() : base(Enumerable.Range(0, 30).Select(i => $"Item {i}"))
+        {
+        }
+
+        public bool IsOffline { get; set; }
+
+        public int LoadCount { get; private set; }
+
+        public TaskCompletionSource<LoadMoreItemsResult> LastLoad { get; private set; }
+
+        public bool HasMoreItems { get; private set; } = true;
+
+        public IAsyncOperation<LoadMoreItemsResult> LoadMoreItemsAsync(uint count)
+        {
+            var load = new TaskCompletionSource<LoadMoreItemsResult>();
+            LoadCount++;
+            LastLoad = load;
+            if (IsOffline)
+            {
+                load.SetException(new TimeoutException("The server doesn't answer."));
+            }
+
+            return AsyncInfo.Run(_ => load.Task);
+        }
+
+        public void Finish()
+        {
+            HasMoreItems = false;
+            LastLoad?.TrySetResult(new LoadMoreItemsResult());
         }
     }
 

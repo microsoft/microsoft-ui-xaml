@@ -22,6 +22,8 @@ namespace DirectUI
         private:
             unsigned m_count;
             ctl::WeakRefPtr m_wrListViewBase;
+            // Dispatcher of the list's thread
+            ctl::ComPtr<IDispatcher> m_spListDispatcher;
             // We can't use a TrackerPtr here since this isn't a WeakReferenceSourceNoThreadId.
             ctl::ComPtr<IAsyncInfo> m_spDataSourceAsyncInfo;
             // Used to hold a ref to self while invoking completion handler
