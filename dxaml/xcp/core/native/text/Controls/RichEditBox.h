@@ -17,6 +17,7 @@ class CRichEditBox final : public CTextBoxBase
 {
 public:
     // Public properties.
+    bool m_isCtrlTabEnabled = true;
 
     _Check_return_ static HRESULT Create(
         _Outptr_ CDependencyObject **ppObject,
@@ -62,6 +63,7 @@ protected:
     _Check_return_ HRESULT OnSelectionChanged() final;
     bool AcceptsReturn() const final;
     bool AcceptsRichText() const final;
+    bool ShouldProcessKeyMessage(_In_ CEventArgs* pEventArgs) final;
     _Check_return_ HRESULT OnKeyDown(_In_ CEventArgs* pEventArgs) final;
     _Check_return_ HRESULT OnKeyUp(_In_ CEventArgs* pEventArgs) final;
 

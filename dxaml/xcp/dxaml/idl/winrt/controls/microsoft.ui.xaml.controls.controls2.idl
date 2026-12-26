@@ -1560,6 +1560,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty TextReadingOrderProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ClipboardCopyFormatProperty{ get; };
     
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IRichEditBoxStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IRichEditBoxFeature_ExperimentalApi")]
+        {
+            Boolean IsCtrlTabEnabled;
+            static Microsoft.UI.Xaml.DependencyProperty IsCtrlTabEnabledProperty{ get; };
+        }
+    
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
         [static_name("Microsoft.UI.Xaml.Controls.IRichEditBoxStaticsFeature_HeaderPlacement")]
