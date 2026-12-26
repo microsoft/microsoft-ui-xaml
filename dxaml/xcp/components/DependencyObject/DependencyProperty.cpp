@@ -833,6 +833,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::RichTextBlock_IsColorFontEnabled:
     case KnownPropertyIndex::TextBlock_IsColorFontEnabled:
     case KnownPropertyIndex::TextBox_IsColorFontEnabled:
+    case KnownPropertyIndex::TextBox_IsCaretVisible:
     case KnownPropertyIndex::ListViewBase_ShowsScrollingPlaceholders:
     case KnownPropertyIndex::FlipView_UseTouchAnimationsForAllNavigation:
         defaultValue->SetBool(TRUE);
