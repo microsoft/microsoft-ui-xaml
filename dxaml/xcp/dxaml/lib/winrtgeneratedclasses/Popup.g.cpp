@@ -421,11 +421,7 @@ Cleanup:
 
 HRESULT DirectUI::PopupFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics*>(this);
     }
@@ -436,6 +432,10 @@ HRESULT DirectUI::PopupFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ voi
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics3)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics3*>(this);
+    }
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory4)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory4*>(this);
     }
     else
     {

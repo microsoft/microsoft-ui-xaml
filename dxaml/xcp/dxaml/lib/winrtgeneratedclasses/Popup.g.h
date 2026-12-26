@@ -39,6 +39,7 @@ namespace ctl
         IFACEMETHOD(get_SystemBackdrop)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue) override { return This()->get_SystemBackdrop(ppValue); }
         IFACEMETHOD(put_SystemBackdrop)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue) override { return This()->put_SystemBackdrop(pValue); }
     };
+    
 }
 #pragma endregion
 
@@ -165,16 +166,16 @@ namespace DirectUI
     // care.
     class __declspec(novtable) PopupFactory:
        public ctl::BetterAggregableCoreObjectActivationFactory
-        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics2
         , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics3
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory4
     {
         BEGIN_INTERFACE_MAP(PopupFactory, ctl::BetterAggregableCoreObjectActivationFactory)
-            INTERFACE_ENTRY(PopupFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory)
             INTERFACE_ENTRY(PopupFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics)
             INTERFACE_ENTRY(PopupFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics2)
             INTERFACE_ENTRY(PopupFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupStatics3)
+            INTERFACE_ENTRY(PopupFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::IPopupFactory4)
         END_INTERFACE_MAP(PopupFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:

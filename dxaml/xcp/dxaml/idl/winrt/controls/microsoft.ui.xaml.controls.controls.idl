@@ -2781,7 +2781,6 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     unsealed runtimeclass Popup
         : Microsoft.UI.Xaml.FrameworkElement
     {
-        [method_name("CreateInstance")] Popup();
         Microsoft.UI.Xaml.UIElement Child;
         Boolean IsOpen;
         Double HorizontalOffset;
@@ -2816,6 +2815,12 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         {
             Microsoft.UI.Xaml.Media.SystemBackdrop SystemBackdrop;
             static Microsoft.UI.Xaml.DependencyProperty SystemBackdropProperty{ get; };
+        }
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.IPopupFactory4")]
+        {
+            [method_name("CreateInstance")] Popup();
         }
     };
 
