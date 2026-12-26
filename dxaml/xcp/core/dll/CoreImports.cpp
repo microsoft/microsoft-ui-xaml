@@ -3202,7 +3202,7 @@ _Check_return_ HRESULT Parser_GenerateBinaryXaml(
 
     pCore->SetIsGeneratingBinaryXaml(true);
 
-    spXbfWriter = std::make_shared<XbfWriter>(pCore, Parser::Versioning::OSVersions::WINBLUE);
+    spXbfWriter = std::make_shared<XbfWriter>(pCore, Parser::Versioning::OSVersions::Latest());
     IFC(spXbfWriter->ProcessXamlTextBuffer(pXamlTextBuffer, cXamlTextBufferSize, ppXamlBinaryBuffer, pcXamlBinaryBufferSize));
 
 Cleanup:

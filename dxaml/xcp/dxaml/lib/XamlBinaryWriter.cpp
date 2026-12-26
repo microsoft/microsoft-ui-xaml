@@ -60,10 +60,16 @@ HRESULT XamlBinaryWriterFactory::WriteImpl(
     {
         IFC(DXamlCore::Initialize(InitializationType::Xbf));
         fNewCoreInitialized = TRUE;
-    }
 
-    IFC(XBFXamlMetadataProviderWrapper::CreateXBFXamlMetadataProviderWrapper(pProvider, &pWrapperMetadataProvider));
-    MetadataAPI::OverrideMetadataProvider(pWrapperMetadataProvider);
+        IFC(XBFXamlMetadataProviderWrapper::CreateXBFXamlMetadataProviderWrapper(pProvider, &pWrapperMetadataProvider));
+        MetadataAPI::OverrideMetadataProvider(pWrapperMetadataProvider);
+    }
+    else
+    {
+        // The app keeps every type that is looked up here. The wrapper's types can't create objects, so they are only for a
+        // core that goes away at the end.
+        MetadataAPI::OverrideMetadataProvider(pProvider);
+    }
 
     IFC(pInputStreams->get_Size(&cInputStreams));
     IFC(pOutputStreams->get_Size(&cOutputStreams));
