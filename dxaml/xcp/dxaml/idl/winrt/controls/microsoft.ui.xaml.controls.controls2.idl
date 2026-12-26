@@ -1962,12 +1962,11 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    runtimeclass ScrollViewer
+    unsealed runtimeclass ScrollViewer
         : Microsoft.UI.Xaml.Controls.ContentControl
         , [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         Microsoft.UI.Xaml.Controls.IScrollAnchorProvider
     {
-        ScrollViewer();
         Microsoft.UI.Xaml.Controls.ScrollBarVisibility HorizontalScrollBarVisibility;
         Microsoft.UI.Xaml.Controls.ScrollBarVisibility VerticalScrollBarVisibility;
         Boolean IsHorizontalRailEnabled;
@@ -2092,6 +2091,12 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty BringIntoViewOnFocusChangeProperty{ get; };
         static Boolean GetBringIntoViewOnFocusChange(Microsoft.UI.Xaml.DependencyObject element);
         static void SetBringIntoViewOnFocusChange(Microsoft.UI.Xaml.DependencyObject element, Boolean bringIntoViewOnFocusChange);
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IScrollViewerFactory2")]
+        {
+            [method_name("CreateInstance")] ScrollViewer();
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

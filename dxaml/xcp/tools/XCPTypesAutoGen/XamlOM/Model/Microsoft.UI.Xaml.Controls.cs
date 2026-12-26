@@ -1888,13 +1888,14 @@ namespace Microsoft.UI.Xaml.Controls
     }
 
     [CodeGen(partial: true)]
-    [ForceSealed]
     [DXamlIdlGroup("Controls2")]
     [InstanceCountTelemetry]
     [Guids(ClassGuid = "71d529d6-3a4e-4a1f-8b40-6f1e6cdce52c")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IScrollViewerPrivate))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IScrollAnchorProvider))]
     [NativeName("CScrollViewer")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class ScrollViewer
      : Microsoft.UI.Xaml.Controls.ScrollContentControl
     {
@@ -2323,6 +2324,7 @@ namespace Microsoft.UI.Xaml.Controls
         [EventHandlerType(EventHandlerKind.TypedArgs)]
         public event Microsoft.UI.Xaml.EventHandler DirectManipulationCompleted;
 
+        [Version(2)]
         public ScrollViewer() { }
 
         [Deprecated("ScrollToHorizontalOffset may be altered or unavailable for releases after Windows 8.1. Instead, use ChangeView.")]
