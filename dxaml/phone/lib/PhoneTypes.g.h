@@ -1801,7 +1801,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class TimePickerFlyoutFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutStatics>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFactory2>
     {
 
     friend class TimePickerFlyoutGenerated;
@@ -1811,6 +1811,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
          _Check_return_ HRESULT RuntimeClassInitialize();
          static _Check_return_ HRESULT EnsureProperties();
          static void ClearProperties();
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyout** ppInstance);
         IFACEMETHOD(ActivateInstance)(
             _Outptr_ IInspectable** ppInspectable);
 
@@ -1843,6 +1844,9 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         : public TimePickerFlyoutRuntimeClass
     {
         friend class ABI::Microsoft::UI::Xaml::Controls::TimePickerFlyout;
+        friend class pctl::AggregableComObject< 
+            ABI::Microsoft::UI::Xaml::Controls::TimePickerFlyout,
+            ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyout>;
         WuxpInspectableClass(RuntimeClass_Microsoft_UI_Xaml_Controls_TimePickerFlyout, TrustLevel::BaseTrust);
 
     public:
@@ -1898,8 +1902,8 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
 
         // Customized properties.
 
-        // Initialization methods
-        virtual _Check_return_ HRESULT InitializeImpl();
+        // Initialization methods required by AggregableComObject to make this an aggregable class.
+        virtual _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter = nullptr);
 
         // Event Sources
         Private::TrackerEventSource<ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TimePickerFlyout*, ABI::Microsoft::UI::Xaml::Controls::TimePickedEventArgs*>> m_TimePickedEventSource;
