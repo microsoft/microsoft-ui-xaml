@@ -21,10 +21,12 @@ public:
 
     bool IsContentClipped() const;
 
-private:
+protected:
     ~PivotHeaderPanel();
 
-    _Check_return_ HRESULT InitializeImpl() override;
+    _Check_return_ HRESULT InitializeImpl(_In_opt_ IInspectable* pOuter) override;
+
+private:
 
     // IFrameworkElementOverrides methods
     _Check_return_ HRESULT ArrangeOverrideImpl(
@@ -57,6 +59,6 @@ private:
     wrl::ComPtr<xaml_controls::ICanvasStatics> m_canvasStatics;
 };
 
-ActivatableClass(PivotHeaderPanel);
+ActivatableClassWithFactory(PivotHeaderPanel, PivotHeaderPanelFactory);
 
 } } } } } XAML_ABI_NAMESPACE_END
