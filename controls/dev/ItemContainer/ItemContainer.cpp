@@ -52,6 +52,21 @@ void ItemContainer::OnApplyTemplate()
     {
         m_checked_revoker.revoke();
         m_unchecked_revoker.revoke();
+
+        // UpdateMultiSelectState loads the check box of the new template.
+        m_selectionCheckbox.set(nullptr);
+    }
+
+    // The panel of the previous template can still be alive, for example while the mouse rests on the Child or because
+    // the app holds it. Take the Child out, since the new panel can't take an element that still has a parent.
+    if (auto&& oldRootPanel = m_rootPanel.get())
+    {
+        unsigned int childIndex{};
+
+        if (oldRootPanel.Children().IndexOf(Child(), childIndex))
+        {
+            oldRootPanel.Children().RemoveAt(childIndex);
+        }
     }
 
     winrt::IControlProtected controlProtected{ *this };
@@ -153,7 +168,10 @@ void ItemContainer::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs 
                 rootPanel.Children().RemoveAt(oldChildIndex);
             }
 
-            rootPanel.Children().InsertAt(0, args.NewValue().as<winrt::UIElement>());
+            if (args.NewValue() != nullptr)
+            {
+                rootPanel.Children().InsertAt(0, args.NewValue().as<winrt::UIElement>());
+            }
         }
     }
 
