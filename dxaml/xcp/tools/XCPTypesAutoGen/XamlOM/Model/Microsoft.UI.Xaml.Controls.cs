@@ -2518,7 +2518,9 @@ namespace Microsoft.UI.Xaml.Controls
     [Guids(ClassGuid = "c4d89a08-d1fc-4c96-9e52-8033e4803cf2")]
     [CodeGen(partial: true)]
     [NativeName("CImage")]
-    public sealed class Image
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class Image
      : Microsoft.UI.Xaml.FrameworkElement
     {
         [PropertyFlags(AffectsMeasure = true, NeedsInvoke = true)]
@@ -2574,6 +2576,7 @@ namespace Microsoft.UI.Xaml.Controls
         {
             return default(Microsoft.UI.Composition.CompositionBrush);
         }
+        [Version(2)]
         public Image() { }
     }
 
