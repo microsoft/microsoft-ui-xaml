@@ -404,6 +404,153 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: verify that BaselineOffset includes the top Padding, as the
+        // Normal (slow path) layout reports it.
+        //------------------------------------------------------------------------
+        void TextBlockTests::BaselineOffsetIncludesPadding()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. Layout rounding is off to compare unrounded values.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='TextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <TextBlock x:Name='text' Text='Ag'/>"
+                    L"  <TextBlock x:Name='paddedText' Padding='3,20,0,5' Text='Ag'/>"
+                    L"  <TextBlock x:Name='paddedRun' Padding='3,20,0,5'><Run Text='Ag'/></TextBlock>"
+                    L"  <TextBlock x:Name='emptyText'/>"
+                    L"  <TextBlock x:Name='paddedEmptyText' Padding='5,7,11,13'/>"
+                    L"  <TextBlock x:Name='paddedEmptyRun' Padding='5,7,11,13'><Run Text=''/></TextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto getBaselineOffset = [&](Platform::String^ name)
+                {
+                    return static_cast<float>(safe_cast<TextBlock^>(rootPanel->FindName(name))->BaselineOffset);
+                };
+
+                const float text = getBaselineOffset(L"text");
+                const float paddedText = getBaselineOffset(L"paddedText");
+                const float paddedRun = getBaselineOffset(L"paddedRun");
+                LOG_OUTPUT(L"BaselineOffset: Text %f, padded Text %f, padded Run %f", text, paddedText, paddedRun);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(text + 20.0f - paddedText), tolerance, L"Top padding moves the baseline down");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(paddedRun - paddedText), tolerance, L"Text and Run report the same baseline");
+
+                const float emptyText = getBaselineOffset(L"emptyText");
+                const float paddedEmptyText = getBaselineOffset(L"paddedEmptyText");
+                const float paddedEmptyRun = getBaselineOffset(L"paddedEmptyRun");
+                LOG_OUTPUT(L"BaselineOffset: empty Text %f, padded empty Text %f, padded empty Run %f", emptyText, paddedEmptyText, paddedEmptyRun);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(emptyText + 7.0f - paddedEmptyText), tolerance, L"Top padding moves the baseline of an empty TextBlock down");
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(paddedEmptyRun - paddedEmptyText), tolerance, L"Empty Text and empty Run report the same baseline");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: verify that a TextBlock in an InlineUIContainer stays on the
+        // line's baseline when a change moves its baseline but keeps its desired
+        // size: padding moved from top to bottom, or LineStackingStrategy switched
+        // between MaxHeight and BlockLineHeight.
+        //------------------------------------------------------------------------
+        void TextBlockTests::InlineUIContainerTextBlockStaysOnTheBaselineWhenItsBaselineMoves()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. Layout rounding is off to compare unrounded values.
+                // With LineHeight above the font's line advance, MaxHeight and BlockLineHeight give the same height and different baselines.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <RichTextBlock x:Name='textHost' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False'>"
+                    L"    <Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='hostedText' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' Padding='0,20,0,0' Text='Ag'/>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph>"
+                    L"  </RichTextBlock>"
+                    L"  <RichTextBlock x:Name='runHost' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False'>"
+                    L"    <Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='hostedRun' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' Padding='0,20,0,0'><Run Text='Ag'/></TextBlock>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph>"
+                    L"  </RichTextBlock>"
+                    L"  <RichTextBlock x:Name='strategyTextHost' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False'>"
+                    L"    <Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='strategyText' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' LineHeight='28' LineStackingStrategy='MaxHeight' Text='Ag'/>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph>"
+                    L"  </RichTextBlock>"
+                    L"  <RichTextBlock x:Name='strategyRunHost' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False'>"
+                    L"    <Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='strategyRun' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' LineHeight='28' LineStackingStrategy='MaxHeight'><Run Text='Ag'/></TextBlock>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph>"
+                    L"  </RichTextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Where the hosted text's baseline is drawn, relative to the baseline of the line's other text.
+            auto verifyHostedTextOnBaseline = [&](const wchar_t* step)
+            {
+                const std::pair<const wchar_t*, const wchar_t*> hosts[] = {
+                    { L"textHost", L"hostedText" }, { L"runHost", L"hostedRun" }, { L"strategyTextHost", L"strategyText" }, { L"strategyRunHost", L"strategyRun" } };
+                for (auto names : hosts)
+                {
+                    RichTextBlock^ host = safe_cast<RichTextBlock^>(rootPanel->FindName(ref new Platform::String(names.first)));
+                    TextBlock^ hosted = safe_cast<TextBlock^>(rootPanel->FindName(ref new Platform::String(names.second)));
+                    const float top = hosted->TransformToVisual(host)->TransformPoint(wf::Point(0, 0)).Y;
+                    const float hostedBaseline = top + static_cast<float>(hosted->BaselineOffset);
+                    const float lineBaseline = static_cast<float>(host->BaselineOffset);
+                    LOG_OUTPUT(L"%s, %s: hosted text baseline %f, line baseline %f, hosted BaselineOffset %f, hosted DesiredSize.Height %f",
+                        step, names.second, hostedBaseline, lineBaseline, hosted->BaselineOffset, hosted->DesiredSize.Height);
+                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(hostedBaseline - lineBaseline), tolerance, L"The hosted text sits on the line's baseline");
+                }
+            };
+
+            auto setPaddingAndStrategy = [&](const Thickness& padding, Microsoft::UI::Xaml::LineStackingStrategy strategy)
+            {
+                safe_cast<TextBlock^>(rootPanel->FindName(L"hostedText"))->Padding = padding;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"hostedRun"))->Padding = padding;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"strategyText"))->LineStackingStrategy = strategy;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"strategyRun"))->LineStackingStrategy = strategy;
+            };
+
+            RunOnUIThread([&]()
+            {
+                verifyHostedTextOnBaseline(L"Top padding, MaxHeight");
+                setPaddingAndStrategy(ThicknessHelper::FromLengths(0, 0, 0, 20), Microsoft::UI::Xaml::LineStackingStrategy::BlockLineHeight);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                verifyHostedTextOnBaseline(L"Bottom padding, BlockLineHeight");
+                setPaddingAndStrategy(ThicknessHelper::FromLengths(0, 20, 0, 0), Microsoft::UI::Xaml::LineStackingStrategy::MaxHeight);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                verifyHostedTextOnBaseline(L"Top padding again, MaxHeight");
+            });
+        }
+
+        //------------------------------------------------------------------------
         // Test case: verify empty TextBlock layout.
         //------------------------------------------------------------------------
         void TextBlockTests::EmptyTextBlockMeasure()
