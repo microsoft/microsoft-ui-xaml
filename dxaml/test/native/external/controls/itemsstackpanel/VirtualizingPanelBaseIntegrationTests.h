@@ -33,6 +33,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyCarouselPanelMeasuresAgainAfterItemMeasureFails)
             TEST_METHOD_PROPERTY(L"Description", L"After an item's measure throws during a CarouselPanel measure, the next measure of the panel succeeds instead of failing with E_UNEXPECTED from a generator left started (#13130).")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCustomVirtualizingPanelSubclassDetachedBehavior)
+            TEST_METHOD_PROPERTY(L"Description", L"An external VirtualizingPanel subclass can be constructed directly, returns null for ItemContainerGenerator when detached, and dispatches BringIndexIntoViewPublic to its BringIndexIntoView override.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCustomVirtualizingPanelHostsItemsAndVirtualizes)
+            TEST_METHOD_PROPERTY(L"Description", L"An external VirtualizingPanel subclass hosted in an ItemsControl virtualizes items using ItemContainerGenerator and AddInternalChild/InsertInternalChild/RemoveInternalChildRange, and handles BringIndexIntoViewPublic.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCustomVirtualizingPanelReceivesItemChangesAndClearChildren)
+            TEST_METHOD_PROPERTY(L"Description", L"An external VirtualizingPanel subclass hosted in an ItemsControl receives OnItemsChanged for insert/remove/reset and OnClearChildren on reset and ItemsPanel replacement.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

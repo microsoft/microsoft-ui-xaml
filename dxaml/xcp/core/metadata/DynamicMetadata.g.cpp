@@ -5165,8 +5165,8 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     },
     // Microsoft.UI.Xaml.Controls.VirtualizingPanel
     {
-        nullptr, // Core constructor
-        nullptr, // Framework constructor
+        &OnCoreCreateVirtualizingPanel, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::VirtualizingPanel>, // Framework constructor
     },
     // Microsoft.UI.Xaml.Hosting.XamlIslandRoot
     {

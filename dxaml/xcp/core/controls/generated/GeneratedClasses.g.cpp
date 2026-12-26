@@ -505,7 +505,10 @@ HRESULT OnCoreCreateVariableSizedWrapGrid(_Outptr_ CDependencyObject **ppObject,
     RRETURN(CVariableSizedWrapGrid::Create(ppObject, pCreate));
 }
 
-
+HRESULT OnCoreCreateVirtualizingPanel(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CVirtualizingPanel::Create(ppObject, pCreate));
+}
 
 HRESULT OnCoreCreateVirtualizingStackPanel(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {

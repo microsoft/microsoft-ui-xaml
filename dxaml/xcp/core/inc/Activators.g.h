@@ -374,6 +374,7 @@ HRESULT OnCoreCreateUIElementCollection(_Outptr_ CDependencyObject **ppObject, _
 HRESULT OnCoreCreateUserControl(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVariableSizedWrapGrid(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateViewbox(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
+HRESULT OnCoreCreateVirtualizingPanel(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateVirtualizingStackPanel(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateWrapGrid(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateCaretBrowsingCaret(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
