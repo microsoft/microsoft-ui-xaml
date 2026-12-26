@@ -378,6 +378,121 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: a SelectorBar that is shown gets a new template while its second item is selected.
+        // Expected: the new template shows all items, the second one stays selected, and SelectionChanged is not raised.
+        // A failure means: another template for a SelectorBar that is shown ends the app.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectorBar that is shown keeps its items and its selection with a new template.")]
+        public void VerifyNewTemplateKeepsItemsAndSelection()
+        {
+            VerifyTemplateChangeKeepsItemsAndSelection(focusSelectedItem: false, SetNewTemplate);
+        }
+
+        // The same when the selected item has the focus, as after a click.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectorBar with a focused item keeps its items and its selection with a new template.")]
+        public void VerifyNewTemplateKeepsFocusedItemAndSelection()
+        {
+            VerifyTemplateChangeKeepsItemsAndSelection(focusSelectedItem: true, SetNewTemplate);
+        }
+
+        // The same when the template comes with a style, after another style whose template has no place for the items.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectorBar that is shown keeps its items and its selection with a style that has a new template.")]
+        public void VerifyStyleWithNewTemplateKeepsItemsAndSelection()
+        {
+            VerifyTemplateChangeKeepsItemsAndSelection(focusSelectedItem: false, selectorBar =>
+            {
+                ControlTemplate template = selectorBar.Template;
+                SetStyleWithTemplate(selectorBar, (ControlTemplate)XamlReader.Load(
+                    "<ControlTemplate TargetType='SelectorBar' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid/></ControlTemplate>"));
+                selectorBar.UpdateLayout();
+
+                SetStyleWithTemplate(selectorBar, template);
+            });
+        }
+
+        // Setting the same template again changes nothing, so it is taken away first. The SelectorBar then gets new parts.
+        private static void SetNewTemplate(SelectorBar selectorBar)
+        {
+            ControlTemplate template = selectorBar.Template;
+            selectorBar.Template = null;
+            selectorBar.Template = template;
+        }
+
+        private static void SetStyleWithTemplate(SelectorBar selectorBar, ControlTemplate template)
+        {
+            var style = new Style(typeof(SelectorBar));
+            style.Setters.Add(new Setter(Control.TemplateProperty, template));
+            selectorBar.Style = style;
+        }
+
+        private void VerifyTemplateChangeKeepsItemsAndSelection(bool focusSelectedItem, Action<SelectorBar> changeTemplate)
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+            DependencyObject oldTemplateRoot = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "First" },
+                        new SelectorBarItem() { Text = "Second" },
+                        new SelectorBarItem() { Text = "Third" }
+                    };
+                    selectorBar = CreateSelectorBar(items);
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    AssignValidSelectedItem(selectorBar, items[1]);
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                if (focusSelectedItem)
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(items[1].Focus(FocusState.Keyboard), "Precondition: the selected item takes the focus.");
+                    });
+                    IdleSynchronizer.Wait();
+                }
+
+                RunOnUIThread.Execute(() =>
+                {
+                    oldTemplateRoot = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(selectorBar, 0);
+                    changeTemplate(selectorBar);
+                    selectorBar.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreNotSame(oldTemplateRoot, Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(selectorBar, 0), "Precondition: the SelectorBar has new parts.");
+                    VerifyShownItems(selectorBar, items);
+                    Verify.AreSame(items[1], selectorBar.SelectedItem, "The second item stays selected.");
+                    Verify.IsTrue(items[1].IsSelected, "The second item is shown as selected.");
+                    Verify.AreEqual(1, tracker.SelectionChangedCount, "SelectionChanged was only raised for selecting the second item.");
+
+                    AssignValidSelectedItem(selectorBar, items[2]);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(items[2].IsSelected, "Another item can be selected with the new template.");
+                    Verify.IsFalse(items[1].IsSelected, "The second item is not selected any more.");
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
         // Scenario: a SelectorBar with a custom template whose ItemsView does not set a Layout, so that it gets the StackLayout from
         //   the default ItemsView style, is loaded next to an ItemsView with that same StackLayout.
         // Expected: the shared StackLayout still virtualizes.
