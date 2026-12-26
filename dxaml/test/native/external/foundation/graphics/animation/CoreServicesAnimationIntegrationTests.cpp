@@ -611,4 +611,144 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(5.0, finalValue);
     }
 
+    void CoreServicesAnimationIntegrationTests::WindowIsDrawnAgainAfterHandledAnimationError()
+    {
+        // No TestCleanupWrapper: it would wait for minutes if the window is not drawn any more.
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        auto error = std::make_shared<Event>();
+        auto completed = std::make_shared<Event>();
+        auto otherResized = std::make_shared<Event>();
+        xaml_controls::Border^ border = nullptr;
+        xaml_controls::Border^ other = nullptr;
+        xaml_controls::ProgressRing^ ring = nullptr;
+        Storyboard^ storyboard = nullptr;
+        wf::EventRegistrationToken unhandledToken = {};
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            xaml::Application::Current->UnhandledException -= unhandledToken;
+            if (storyboard)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            border = nullptr;
+            other = nullptr;
+            ring = nullptr;
+        });
+
+        RunOnUIThread([&]()
+        {
+            unhandledToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
+                [error](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
+                {
+                    LOG_OUTPUT(L"UnhandledException 0x%08x", args->Exception.Value);
+                    args->Handled = true;
+                    error->Set();
+                });
+
+            border = ref new xaml_controls::Border();
+            border->Height = 20;
+            other = ref new xaml_controls::Border();
+            other->Height = 20;
+            // Value is not a built-in XAML property. An animation sets such a property later in the frame.
+            ring = ref new xaml_controls::ProgressRing();
+            ring->IsIndeterminate = false;
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(border);
+            root->Children->Append(other);
+            root->Children->Append(ring);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        const auto addDoubleAnimation = [&](xaml::DependencyObject^ target, Platform::String^ path, double to, double seconds)
+        {
+            auto animation = MakeDoubleAnimation(to);
+            animation->Duration = DurationFromSeconds(seconds);
+            animation->EnableDependentAnimation = true;
+            Storyboard::SetTarget(animation, target);
+            Storyboard::SetTargetProperty(animation, path);
+            storyboard->Children->Append(animation);
+        };
+
+        LOG_OUTPUT(L"> A key frame has a value that the property refuses.");
+        RunOnUIThread([&]()
+        {
+            wf::TimeSpan keyTime;
+            keyTime.Duration = 1000000; // 0.1 seconds
+            auto refused = ref new xaml_animation::DiscreteObjectKeyFrame();
+            refused->KeyTime = xaml_animation::KeyTimeHelper::FromTimeSpan(keyTime);
+            refused->Value = xaml::Thickness{ -1, -1, -1, -1 };
+            auto padding = ref new xaml_animation::ObjectAnimationUsingKeyFrames();
+            padding->KeyFrames->Append(refused);
+            Storyboard::SetTarget(padding, border);
+            Storyboard::SetTargetProperty(padding, L"Padding");
+
+            storyboard = ref new Storyboard();
+            storyboard->Children->Append(padding);
+            addDoubleAnimation(border, L"Height", 40, 0.5);
+            storyboard->Completed += ref new wf::EventHandler<Platform::Object^>([completed](Platform::Object^, Platform::Object^)
+            {
+                completed->Set();
+            });
+            storyboard->Begin();
+        });
+        error->WaitForDefault();
+
+        RunOnUIThread([&]()
+        {
+            other->SizeChanged += ref new xaml::SizeChangedEventHandler([otherResized](Platform::Object^, xaml::SizeChangedEventArgs^)
+            {
+                otherResized->Set();
+            });
+            other->Height = 60;
+        });
+        VERIFY_IS_TRUE(otherResized->WaitForNoThrow(), L"The window is still drawn after the refused value.");
+        completed->WaitForDefault();
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(60.0, other->ActualHeight);
+            VERIFY_ARE_EQUAL(40.0, border->ActualHeight);
+            VERIFY_ARE_EQUAL(0.0, border->Padding.Top, L"The refused animation is stopped.");
+        });
+        VERIFY_ARE_EQUAL(1, error->TimesFired());
+
+        LOG_OUTPUT(L"> A property changed callback of the app throws in the frame that also changes a size.");
+        error->Reset();
+        otherResized->Reset();
+        RunOnUIThread([&]()
+        {
+            auto thrown = std::make_shared<bool>(false);
+            ring->RegisterPropertyChangedCallback(xaml_controls::ProgressRing::ValueProperty, ref new xaml::DependencyPropertyChangedCallback(
+                [thrown](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    if (!*thrown)
+                    {
+                        *thrown = true;
+                        throw ref new Platform::FailureException();
+                    }
+                }));
+
+            storyboard->Stop();
+            storyboard = ref new Storyboard();
+            addDoubleAnimation(ring, L"(Value)", 42, 0);
+            addDoubleAnimation(other, L"Height", 80, 0);
+            storyboard->Begin();
+        });
+        error->WaitForDefault();
+        VERIFY_IS_TRUE(otherResized->WaitForNoThrow(), L"The window is still drawn after the error in the callback.");
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(80.0, other->ActualHeight);
+            storyboard->Stop();
+        });
+        wh->WaitForIdle();
+        VERIFY_ARE_EQUAL(1, error->TimesFired());
+    }
+
 } } } } } }

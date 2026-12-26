@@ -35,6 +35,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(ParenthesizedOwnPropertyPathAnimatesCustomControlProperty)
             TEST_METHOD_PROPERTY(L"Description", L"A TargetProperty of '(Value)' or 'Value' on a library control (ProgressRing) animates the control's own Value property, Stop restores the base value, and an unknown parenthesized name fails Begin.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowIsDrawnAgainAfterHandledAnimationError)
+            TEST_METHOD_PROPERTY(L"Description", L"An animation that fails in the middle, because the property refuses the value of a key frame or because a property changed callback of the app throws, raises Application.UnhandledException once. When the app handles it, the rest of the storyboard goes on, and other changes are still drawn.")
+            // Unhandled errors are process-wide state; the method runs in its own process.
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
     };
 
 } } } } } }

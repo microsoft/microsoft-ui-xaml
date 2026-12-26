@@ -353,6 +353,13 @@ CXcpBrowserHost::OnTick()
     IFC(m_pUIThreadScheduler->EndTick());
 
 Cleanup:
+    if (FAILED(hr) && m_pUIThreadScheduler->IsInTick())
+    {
+        // The app gets this error and can go on, so the tick has to end here too. Otherwise the scheduler waits for this
+        // frame forever and never queues another one.
+        IGNOREHR(m_pUIThreadScheduler->EndTick());
+    }
+
     RRETURN(hr);
 }
 

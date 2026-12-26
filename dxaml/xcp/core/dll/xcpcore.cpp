@@ -3404,7 +3404,14 @@ CCoreServices::FlushDeferredAnimationOperationQueue(bool doDeferredOperation)
             // assuming it didn't result in a failfast, we'll abort flushing the queue
             // for now, but leave it untouched and pick it up again at some point in
             // the future.
-            IFC_RETURN(deferredAnimationOperation->Execute());
+            const HRESULT hr = deferredAnimationOperation->Execute();
+            if (FAILED(hr))
+            {
+                // Ask for a frame to do that. If this error ends a frame, the new one also
+                // does the layout and rendering that are still missing.
+                RequestAdditionalFrame(RequestFrameReason::AnimationTick);
+                IFC_RETURN(hr);
+            }
         }
     }
 

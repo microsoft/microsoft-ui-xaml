@@ -249,9 +249,13 @@ CTimeManager::Tick(
     m_processIATargets = processIATargets;
 
     // The list of pending animation targets should be processed each frame.
-    // The only time we can already have pending targets when ticking is if this is a second tick
-    // in the same frame to update just the newly added timelines.
-    ASSERT(GetPendingIACounters().empty() || newTimelinesOnly);
+    // We can already have pending targets when ticking if this is a second tick in the same frame to
+    // update just the newly added timelines, or if the last frame failed before it processed them.
+    // The latter are outdated, this tick collects them again.
+    if (!newTimelinesOnly)
+    {
+        GetPendingIACounters().clear();
+    }
 
     // Compute global clock
     if (!newTimelinesOnly && !m_lockTimeToZero)

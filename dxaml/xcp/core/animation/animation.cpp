@@ -1203,6 +1203,15 @@ Cleanup:
         pDO->UnpegManagedPeer();
     }
 
+    if (FAILED(hr) && operation == AnimationValueSet)
+    {
+        // The app gets this error and can go on. The value would be refused again in every frame, and a frame that fails
+        // does no layout and no rendering. So this animation stops here, and the next frame goes on with everything else.
+        IGNOREHR(FinalizeIteration());
+        ReleaseControlOfTarget();
+        GetContext()->RequestAdditionalFrame(RequestFrameReason::AnimationTick);
+    }
+
     RRETURN(hr);
 }
 
