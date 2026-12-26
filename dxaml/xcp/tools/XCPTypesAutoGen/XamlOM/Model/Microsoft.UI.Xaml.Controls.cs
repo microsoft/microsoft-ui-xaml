@@ -3839,7 +3839,9 @@ namespace Microsoft.UI.Xaml.Controls
     [Guids(ClassGuid = "21210372-dbf3-4f19-91ba-ee08043b5de8")]
     [ClassFlags(HasTypeConverter = true)]
     [ContentProperty(nameof(Width))]
-    public sealed class ColumnDefinition
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    public class ColumnDefinition
      : Microsoft.UI.Xaml.DependencyObject
     {
         [PropertyFlags(AffectsMeasure = true)]
@@ -3879,6 +3881,7 @@ namespace Microsoft.UI.Xaml.Controls
             private set;
         }
 
+        [Version(2)]
         public ColumnDefinition() { }
     }
 
