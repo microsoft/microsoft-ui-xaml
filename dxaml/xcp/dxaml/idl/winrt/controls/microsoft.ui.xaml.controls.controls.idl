@@ -2973,7 +2973,6 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ISelectorFactory")]
     unsealed runtimeclass Selector
         : Microsoft.UI.Xaml.Controls.ItemsControl
     {

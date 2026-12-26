@@ -252,13 +252,9 @@ _Check_return_ HRESULT DirectUI::SelectorGenerated::EventRemoveHandlerByIndex(_I
     return S_OK;
 }
 
-HRESULT DirectUI::SelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+HRESULT DirectUI::SelectorFactoryGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
-    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory)))
-    {
-        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorFactory*>(this);
-    }
-    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics)))
+    if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics)))
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelectorStatics*>(this);
     }
@@ -277,7 +273,7 @@ HRESULT DirectUI::SelectorFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
 
 
 // Factory methods.
-IFACEMETHODIMP DirectUI::SelectorFactory::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelector** ppInstance)
+IFACEMETHODIMP DirectUI::SelectorFactoryGenerated::CreateInstance(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::Primitives::ISelector** ppInstance)
 {
 
 #if DBG
@@ -302,23 +298,23 @@ IFACEMETHODIMP DirectUI::SelectorFactory::CreateInstance(_In_opt_ IInspectable* 
 }
 
 // Dependency properties.
-IFACEMETHODIMP DirectUI::SelectorFactory::get_SelectedIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+IFACEMETHODIMP DirectUI::SelectorFactoryGenerated::get_SelectedIndexProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Selector_SelectedIndex, ppValue));
 }
-IFACEMETHODIMP DirectUI::SelectorFactory::get_SelectedItemProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+IFACEMETHODIMP DirectUI::SelectorFactoryGenerated::get_SelectedItemProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Selector_SelectedItem, ppValue));
 }
-IFACEMETHODIMP DirectUI::SelectorFactory::get_SelectedValueProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+IFACEMETHODIMP DirectUI::SelectorFactoryGenerated::get_SelectedValueProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Selector_SelectedValue, ppValue));
 }
-IFACEMETHODIMP DirectUI::SelectorFactory::get_SelectedValuePathProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+IFACEMETHODIMP DirectUI::SelectorFactoryGenerated::get_SelectedValuePathProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Selector_SelectedValuePath, ppValue));
 }
-IFACEMETHODIMP DirectUI::SelectorFactory::get_IsSynchronizedWithCurrentItemProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+IFACEMETHODIMP DirectUI::SelectorFactoryGenerated::get_IsSynchronizedWithCurrentItemProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Selector_IsSynchronizedWithCurrentItem, ppValue));
 }
@@ -329,7 +325,7 @@ IFACEMETHODIMP DirectUI::SelectorFactory::get_IsSynchronizedWithCurrentItemPrope
 // Static properties.
 
 // Static methods.
-IFACEMETHODIMP DirectUI::SelectorFactory::GetIsSelectionActive(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pReturnValue)
+IFACEMETHODIMP DirectUI::SelectorFactoryGenerated::GetIsSelectionActive(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Out_ BOOLEAN* pReturnValue)
 {
     HRESULT hr = S_OK;
     if (EventEnabledApiFunctionCallStart())
