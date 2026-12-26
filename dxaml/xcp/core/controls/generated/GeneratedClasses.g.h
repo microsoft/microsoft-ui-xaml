@@ -213,10 +213,12 @@
 #include <CToggleSwitchAutomationPeer.g.h>
 #include <CToolTipAutomationPeer.g.h>
 #include <CIRawElementProviderSimple.g.h>
+#include <CChildrenHierarchyDescription.g.h>
 #include <CCollectionView.g.h>
 #include <CCollectionViewGroup.g.h>
 #include <CGroupDescription.g.h>
 #include <CGroupedDataCollectionView.g.h>
+#include <CHierarchyDescription.g.h>
 #include <CIterableCollectionView.g.h>
 #include <CPropertyGroupDescription.g.h>
 #include <CSortDescription.g.h>

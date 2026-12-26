@@ -2043,6 +2043,17 @@ namespace Microsoft.UI.Xaml.Data
     [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
     [feature(Feature_ExperimentalApi)]
     [webhosthidden]
+    interface ICollectionViewHierarchy 
+    {
+        Microsoft.UI.Xaml.Data.HierarchyDescription HierarchyDescription;
+        Boolean CanBuildHierarchy{ get; };
+        Windows.Foundation.Collections.IObservableVector<Object> CollectionNodes{ get; };
+        Microsoft.UI.Xaml.Data.ICollectionViewNode NodeFromItem(Object item);
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
     interface ICollectionViewLiveShaping 
     {
         Boolean CanChangeLiveSorting{ get; };
@@ -2054,6 +2065,19 @@ namespace Microsoft.UI.Xaml.Data
         Windows.Foundation.Collections.IObservableVector<String> LiveSortingProperties{ get; };
         Windows.Foundation.Collections.IObservableVector<String> LiveFilteringProperties{ get; };
         Windows.Foundation.Collections.IObservableVector<String> LiveGroupingProperties{ get; };
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    interface ICollectionViewNode 
+    {
+        Object Item{ get; };
+        Object Key{ get; };
+        Microsoft.UI.Xaml.Data.ICollectionViewNode Parent{ get; };
+        Windows.Foundation.Collections.IObservableVector<Object> Children{ get; };
+        Boolean IsFilterContext{ get; };
+        Boolean HasChildren{ get; };
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
@@ -2140,6 +2164,7 @@ namespace Microsoft.UI.Xaml.Data
             Windows.Foundation.Collections.IObservableVector<String> LiveSortingProperties{ get; };
             Windows.Foundation.Collections.IObservableVector<String> LiveFilteringProperties{ get; };
             Windows.Foundation.Collections.IObservableVector<String> LiveGroupingProperties{ get; };
+            Microsoft.UI.Xaml.Data.HierarchyDescription HierarchyDescription;
             event Microsoft.UI.Xaml.Data.FilterEventHandler Filter;
             void Refresh();
             Windows.Foundation.IClosable DeferRefresh();
@@ -2147,6 +2172,7 @@ namespace Microsoft.UI.Xaml.Data
             static Microsoft.UI.Xaml.DependencyProperty IsLiveSortingRequestedProperty{ get; };
             static Microsoft.UI.Xaml.DependencyProperty IsLiveFilteringRequestedProperty{ get; };
             static Microsoft.UI.Xaml.DependencyProperty IsLiveGroupingRequestedProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty HierarchyDescriptionProperty{ get; };
         }
     };
 
@@ -2174,6 +2200,19 @@ namespace Microsoft.UI.Xaml.Data
     [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
     [feature(Feature_ExperimentalApi)]
     [webhosthidden]
+    [constructor_name("Microsoft.UI.Xaml.Data.IHierarchyDescriptionFactory")]
+    [default_interface]
+    unsealed runtimeclass HierarchyDescription
+        : Microsoft.UI.Xaml.DependencyObject
+        , [feature(Feature_ExperimentalApi)]
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        Microsoft.UI.Xaml.Data.INotifyPropertyChanged
+    {
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
     runtimeclass SortDescription
         : Microsoft.UI.Xaml.DependencyObject
     {
@@ -2181,6 +2220,17 @@ namespace Microsoft.UI.Xaml.Data
         [method_name("CreateInstanceWithPropertyNameAndDirection")] SortDescription(String propertyName, Microsoft.UI.Xaml.Data.CollectionViewSortDirection direction);
         String PropertyName;
         Microsoft.UI.Xaml.Data.CollectionViewSortDirection Direction;
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass ChildrenHierarchyDescription
+        : Microsoft.UI.Xaml.Data.HierarchyDescription
+    {
+        ChildrenHierarchyDescription();
+        [method_name("CreateInstanceWithChildrenPath")] ChildrenHierarchyDescription(String childrenPath);
+        String ChildrenPath;
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 12)]

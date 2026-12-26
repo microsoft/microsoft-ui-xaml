@@ -21,7 +21,7 @@ using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTestHelpers;
-using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewShapingTestHelpers;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTreeTestHelpers;
 
 using CollectionChange = global::Windows.Foundation.Collections.CollectionChange;
 using SortDescription = Microsoft.UI.Xaml.Data.SortDescription;
@@ -30,7 +30,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     // The CollectionViewSource shaping engine (VectorCollectionView) as TableView consumes it: incremental
     // updates against a full refresh, re-entrancy, incremental loading, lifetime, currency, key comparison
-    // and live shaping, plus TableView's live paths over it.
+    // and live shaping, plus TableView's live and tree paths over it.
     [TestClass]
     public class TableViewViewEngineTests : TableViewApiTestBase
     {
@@ -1176,7 +1176,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 EnsureTabularControlsResources();
-                tableView = CreateNameTable(MakeLiveFlat());
+                tableView = CreateTreeTable(MakeLiveFlat());
                 LoadContent(tableView);
             });
             SettleLayout(tableView);
@@ -3367,6 +3367,151 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a row inserted into an expanded tree reaches the rows as an insert, not a Reset, and the tree shows it under its parent.")]
+        public void VerifyTreeInsertIsSplicedIntoRows()
+        {
+            var list = MakeNestedLiveTree();
+            CollectionViewSource cvs = null;
+            var tableView = PlaceLive(list, s => { }, out cvs, ChildrenPath);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+            Verify.AreEqual("Dee1- Eli2 Ann1- Cat2 Bob2", TreeLabelsOf(tableView), "Precondition: siblings by Score.");
+
+            var actions = new List<string>();
+            RunOnUIThread.Execute(() =>
+            {
+                GetRowsRepeater(tableView).ItemsSourceView.CollectionChanged += (sender, args) => actions.Add(args.Action.ToString());
+                Named(list, "Ann").Children.Add(new LiveRow { Id = 6, Name = "Fay", Score = 20, Team = "X" });
+            });
+            SettleLayout(tableView);
+
+            Verify.AreEqual("Add", string.Join(",", actions), "One row inserted, no Reset.");
+            Verify.AreEqual("Dee1- Eli2 Ann1- Cat2 Fay2 Bob2", TreeLabelsOf(tableView), "Fay is among Ann's children by Score.");
+
+            actions.Clear();
+            RunOnUIThread.Execute(() => Named(list, "Dee").Children.Remove(Named(list, "Eli")));
+            SettleLayout(tableView);
+            Verify.AreEqual("Remove", string.Join(",", actions), "One row removed, no Reset.");
+            Verify.AreEqual("Dee1 Ann1- Cat2 Fay2 Bob2", TreeLabelsOf(tableView), "Dee lost its only child.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies nested inserts, subtree removals, object replacements, explicit child-list reparentings, sibling moves and expansion leave rows and sibling metadata equal to a full rebuild.")]
+        public void VerifyIncrementalTreeMatchesRebuildFuzz()
+        {
+            var random = new Random(2026);
+            var nextId = 1;
+            LiveRow NewRow()
+            {
+                var id = nextId++;
+                return new LiveRow { Id = id, Name = $"N{id}", Score = random.Next(20), Team = "X" };
+            }
+
+            var list = new ObservableCollection<LiveRow>();
+            for (var i = 0; i < 14; i++)
+            {
+                var existing = DescendantsAndSelf(list).ToList();
+                var target = existing.Count == 0 || random.Next(3) == 0
+                    ? list : existing[random.Next(existing.Count)].Children;
+                target.Add(NewRow());
+            }
+            CollectionViewSource cvs = null;
+            var tableView = PlaceLive(list, s => { }, out cvs, ChildrenPath);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+
+            string Rows()
+            {
+                string labels = null;
+                RunOnUIThread.Execute(() => labels = TreeLabels(tableView) + " | " + PositionLabels(tableView));
+                return labels;
+            }
+
+            for (var step = 0; step < 160; step++)
+            {
+                var op = "";
+                RunOnUIThread.Execute(() =>
+                {
+                    var all = DescendantsAndSelf(list).ToList();
+                    var owners = new[] { list }.Concat(all.Select(row => row.Children)).ToList();
+                    var populated = owners.Where(items => items.Count != 0).ToList();
+                    var roll = random.Next(100);
+                    if (all.Count < 6 || (roll < 30 && all.Count < 24))
+                    {
+                        var row = NewRow();
+                        var target = owners[random.Next(owners.Count)];
+                        var at = random.Next(target.Count + 1);
+                        target.Insert(at, row);
+                        op = $"nested insert {row.Name}@{at}";
+                    }
+                    else if (roll < 55)
+                    {
+                        var target = populated[random.Next(populated.Count)];
+                        var at = random.Next(target.Count);
+                        op = $"remove subtree {target[at].Name}";
+                        target.RemoveAt(at);
+                    }
+                    else if (roll < 70)
+                    {
+                        var target = populated[random.Next(populated.Count)];
+                        var at = random.Next(target.Count);
+                        var old = target[at];
+                        target[at] = new LiveRow { Id = old.Id, Name = old.Name, Score = random.Next(20), Team = "X", Children = old.Children };
+                        op = $"replace object {old.Name}, retaining its child collection";
+                    }
+                    else if (roll < 80)
+                    {
+                        var row = all[random.Next(all.Count)];
+                        var subtree = new HashSet<LiveRow>(DescendantsAndSelf(new[] { row }));
+                        var source = populated.Single(items => items.Contains(row));
+                        // A destination outside this subtree cannot create a cycle or a repeated identity.
+                        var destinations = new[] { list }.Concat(all.Where(item => !subtree.Contains(item)).Select(item => item.Children))
+                            .Where(items => !ReferenceEquals(items, source)).ToList();
+                        if (destinations.Count != 0)
+                        {
+                            var target = destinations[random.Next(destinations.Count)];
+                            using (cvs.DeferRefresh())
+                            {
+                                source.Remove(row);
+                                target.Insert(random.Next(target.Count + 1), row);
+                            }
+                            op = $"move subtree {row.Name} to another child list";
+                        }
+                    }
+                    else if (roll < 90)
+                    {
+                        var target = populated[random.Next(populated.Count)];
+                        var from = random.Next(target.Count);
+                        var to = random.Next(target.Count);
+                        target.Move(from, to);
+                        op = $"sibling move {from}->{to}";
+                    }
+                    else
+                    {
+                        var rows = GetProjectedElements(tableView).OfType<TableViewRow>().Where(r => r.IsExpandable).ToList();
+                        if (rows.Count > 0)
+                        {
+                            var row = rows[random.Next(rows.Count)];
+                            var expand = !row.IsExpanded;
+                            ToggleTreeRow(tableView, NameOf(row.DataContext), expand);
+                            op = $"{(expand ? "expand" : "collapse")} {NameOf(row.DataContext)}";
+                        }
+                    }
+                });
+                SettleLayout(tableView);
+                var incremental = Rows();
+
+                RunOnUIThread.Execute(() => ((ICollectionViewShaping)cvs.View).Refresh());
+                SettleLayout(tableView);
+                var rebuilt = Rows();
+                if (rebuilt != incremental)
+                {
+                    Verify.Fail($"step {step} ({op}): the rows differ from a rebuild.\n  rebuilt     {rebuilt}\n  incremental {incremental}");
+                }
+            }
+        }
+
         #region TableView over a live view
 
         [TestMethod]
@@ -3376,7 +3521,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var list = MakeLiveFlat();
             CollectionViewSource cvs = null;
             var tableView = PlaceLive(list, s => s.IsLiveSortingRequested = true, out cvs);
-            Verify.AreEqual("A B C D", RowLabelsOf(tableView), "Precondition: sorted by Score.");
+            Verify.AreEqual("A B C D", TreeLabelsOf(tableView), "Precondition: sorted by Score.");
 
             Verify.AreEqual("B C D A", After(tableView, () => Named(list, "A").Score = 50), "A sort key edit moves the row.");
             Verify.AreEqual("C D B A", After(tableView, () =>
@@ -3436,7 +3581,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 s.LiveFilteringProperties.Add("Score");
                 ((ICollectionViewShaping)s.View).Filter = item => ((LiveRow)item).Score < 35;
             }, out cvs);
-            Verify.AreEqual("A B C", RowLabelsOf(tableView), "Precondition: D is filtered out.");
+            Verify.AreEqual("A B C", TreeLabelsOf(tableView), "Precondition: D is filtered out.");
 
             Verify.AreEqual("A C", After(tableView, () => Named(list, "B").Score = 36), "B leaves the filter.");
             Verify.AreEqual("A B C", After(tableView, () => Named(list, "B").Score = 20), "B joins it again.");
@@ -3488,7 +3633,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("A C D", RowLabels(tableView), "Precondition: B left the filter.");
+                Verify.AreEqual("A C D", TreeLabels(tableView), "Precondition: B left the filter.");
                 Verify.AreEqual("C", NameOf(tableView.SelectedItem), "The app's selection after B left the filter is kept.");
                 Verify.AreEqual(1, tableView.SelectedIndex);
                 Verify.AreEqual("-B+C", string.Join(" ", events), "One SelectionChanged, from B to C.");
@@ -3500,7 +3645,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreEqual("A D C", RowLabels(tableView), "Precondition: C moved to the end.");
+                Verify.AreEqual("A D C", TreeLabels(tableView), "Precondition: C moved to the end.");
                 Verify.AreEqual("A", NameOf(tableView.SelectedItem), "The app's selection made during the move is kept.");
                 Verify.AreEqual(0, tableView.SelectedIndex);
                 Verify.AreEqual("-C+A", string.Join(" ", events), "One SelectionChanged, from C to A.");
@@ -3518,13 +3663,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 s.GroupDescriptions.Add(new PropertyGroupDescription("Team"));
                 s.IsLiveGroupingRequested = true;
             }, out cvs);
-            Verify.AreEqual("[X] A C [Y] B D", RowLabelsOf(tableView), "Precondition: grouped by Team.");
+            Verify.AreEqual("[X] A C [Y] B D", TreeLabelsOf(tableView), "Precondition: grouped by Team.");
 
             Verify.AreEqual("[X] A C [Y] B [Z] D", After(tableView, () => Named(list, "D").Team = "Z"), "D moves to a new group.");
             Verify.AreEqual("[X] A B C [Z] D", After(tableView, () => Named(list, "B").Team = "X"), "B joins X and Y goes.");
         }
 
-        private TableView PlaceLive(ObservableCollection<LiveRow> list, Action<CollectionViewSource> configure, out CollectionViewSource source)
+        [TestMethod]
+        [TestProperty("Description", "Verifies a live sort on a tree moves a root with its expanded subtree within its siblings.")]
+        public void VerifyLiveSortMovesTreeSubtree()
+        {
+            var list = MakeNestedLiveTree();
+            CollectionViewSource cvs = null;
+            var tableView = PlaceLive(list, s => s.IsLiveSortingRequested = true, out cvs, ChildrenPath);
+            RunOnUIThread.Execute(() => tableView.ExpandAllRows());
+            SettleLayout(tableView);
+            Verify.AreEqual("Dee1- Eli2 Ann1- Cat2 Bob2", TreeLabelsOf(tableView), "Precondition: siblings by Score.");
+
+            Verify.AreEqual("Ann1- Cat2 Bob2 Dee1- Eli2", After(tableView, () => Named(list, "Dee").Score = 70), "Dee moves after Ann with its child.");
+            Verify.AreEqual("Ann1- Bob2 Cat2 Dee1- Eli2", After(tableView, () => Named(list, "Cat").Score = 40), "Cat moves within Ann's children.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a live tick that moves many rows of a tree rebuilds it at most once per dispatcher turn, not twice per moved row.")]
+        public void VerifyTreeRebuildsOncePerLiveTick()
+        {
+            var list = new ObservableCollection<LiveRow>(Enumerable.Range(1, 20).Select(i => new LiveRow { Id = i, Name = $"R{i:00}", Score = i, Team = "X" }));
+            CollectionViewSource cvs = null;
+            LiveRow.ChildrenReads = 0;
+            var tableView = PlaceLive(list, s => s.IsLiveSortingRequested = true, out cvs, ChildrenPath);
+            Verify.IsTrue(LiveRow.ChildrenReads >= list.Count, "The child-path probe observes initial tree discovery.");
+
+            LiveRow.ChildrenReads = 0;
+            var labels = After(tableView, () =>
+            {
+                foreach (var row in list.Take(8))
+                {
+                    row.Score += 100;
+                }
+            });
+
+            Verify.AreEqual(string.Join(" ", list.OrderBy(r => r.Score).Select(r => r.Name + "1")), labels, "The tree shows the new order.");
+            Log.Comment($"Children reads for one tick moving 8 of {list.Count} rows: {LiveRow.ChildrenReads}");
+            Verify.IsLessThanOrEqual(LiveRow.ChildrenReads, 4 * list.Count, "Nested input is rediscovered at most a couple of times for the tick, not twice per moved row.");
+        }
+
+        private TableView PlaceLive(ObservableCollection<LiveRow> list, Action<CollectionViewSource> configure, out CollectionViewSource source,
+            string childrenPath = null)
         {
             TableView tableView = null;
             CollectionViewSource cvs = null;
@@ -3534,7 +3719,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 cvs = new CollectionViewSource { Source = list };
                 cvs.SortDescriptions.Add(new SortDescription("Score", CollectionViewSortDirection.Ascending));
                 configure(cvs);
-                tableView = CreateNameTable(cvs.View);
+                tableView = CreateTreeTable(cvs.View, childrenPath);
                 tableView.Tag = cvs;
                 LoadContent(tableView);
             });
@@ -3543,10 +3728,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             return tableView;
         }
 
-        private static string RowLabelsOf(TableView tableView)
+        private static string TreeLabelsOf(TableView tableView)
         {
             string labels = null;
-            RunOnUIThread.Execute(() => labels = RowLabels(tableView));
+            RunOnUIThread.Execute(() => labels = TreeLabels(tableView));
             return labels;
         }
 
@@ -3554,7 +3739,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             RunOnUIThread.Execute(action);
             SettleLayout(tableView);
-            return RowLabelsOf(tableView);
+            return TreeLabelsOf(tableView);
         }
 
         #endregion

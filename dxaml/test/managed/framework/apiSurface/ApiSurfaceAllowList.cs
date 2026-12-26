@@ -254,6 +254,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             "Microsoft.UI.Xaml.Data.BindingExpression",
             "Microsoft.UI.Xaml.Data.BindingExpressionBase",
             "Microsoft.UI.Xaml.Data.FilterEventArgs",
+            "Microsoft.UI.Xaml.Data.HierarchyDescription",
             "Microsoft.UI.Xaml.DataContextChangedEventArgs",
             "Microsoft.UI.Xaml.DebugSettings",
             "Microsoft.UI.Xaml.DependencyPropertyChangedEventArgs",

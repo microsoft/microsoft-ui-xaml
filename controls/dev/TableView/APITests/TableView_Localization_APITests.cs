@@ -416,6 +416,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             "TableViewGroupHeaderFallback",
             "TableViewGroupHeaderNameFormat",
             "TableViewGroupHeaderNull",
+            "TableViewRowCollapsed",
+            "TableViewRowExpanded",
             "TableViewSortAscendingHelpText",
             "TableViewSortCleared",
             "TableViewSortClearedAll",
@@ -449,6 +451,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             "TableViewColumnMoveHelpText",
             "TableViewColumnMoved",
             "TableViewGroupHeaderNameFormat",
+            "TableViewRowCollapsed",
+            "TableViewRowExpanded",
         };
 
         internal static readonly Dictionary<string, string[]> KnownUnlocalizedKeysByLocale = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)

@@ -207,7 +207,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Boolean
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Brush
-    { 255, 103 },
+    { 255, 107 },
     // Microsoft.UI.Xaml.BrushTransition
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.CacheMode
@@ -225,7 +225,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Input.CanExecuteRequestedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Data.CollectionView
-    { 255, 111 },
+    { 255, 115 },
     // Microsoft.UI.Xaml.Data.CollectionViewGroup
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Data.CollectionViewSource
@@ -233,7 +233,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Windows.UI.Color
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Animation.ColorKeyFrame
-    { 255, 67 },
+    { 255, 71 },
     // Microsoft.UI.Xaml.Controls.ColumnDefinition
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Controls.Primitives.ComboBoxTemplateSettings
@@ -281,7 +281,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Double
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Animation.DoubleKeyFrame
-    { 255, 71 },
+    { 255, 75 },
     // Microsoft.UI.Xaml.Media.Imaging.DownloadProgressEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.DragItemsCompletedEventArgs
@@ -305,7 +305,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Internal.ExternalObjectReference
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Controls.Primitives.FlyoutBase
-    { 255, 95 },
+    { 255, 99 },
     // Microsoft.UI.Xaml.Controls.Primitives.FlyoutBaseClosingEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Input.FocusedElementRemovedEventArgs
@@ -319,11 +319,11 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Windows.UI.Text.FontWeight
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.FrameworkTemplate
-    { 255, 63 },
+    { 255, 67 },
     // Microsoft.UI.Xaml.Media.GeneralTransform
-    { 255, 119 },
+    { 255, 123 },
     // Microsoft.UI.Xaml.Media.Geometry
-    { 255, 87 },
+    { 255, 91 },
     // Microsoft.UI.Xaml.Printing.GetPreviewPageEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.GradientStop
@@ -331,15 +331,17 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.GridLength
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Data.GroupDescription
-    { 255, 127 },
+    { 255, 131 },
     // Microsoft.UI.Xaml.Controls.GroupStyle
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Controls.HasValidationErrorsChangedEventArgs
     { 0, 0 },
+    // Microsoft.UI.Xaml.Data.HierarchyDescription
+    { 255, 55 },
     // Microsoft.UI.Xaml.Controls.HubSectionHeaderClickEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Internal.HWCompNode
-    { 255, 115 },
+    { 255, 119 },
     // Microsoft.UI.Xaml.Controls.IconSource
     { 255, 39 },
     // Microsoft.UI.Xaml.Media.ImageSource
@@ -389,7 +391,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.LengthConverter
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Controls.Primitives.ListViewBaseItemTemplateSettings
-    { 255, 107 },
+    { 255, 111 },
     // Microsoft.UI.Xaml.Media.LoadedImageSourceLoadCompletedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.LoadedImageSurface
@@ -425,7 +427,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Internal.NullKeyedResource
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Animation.ObjectKeyFrame
-    { 255, 75 },
+    { 255, 79 },
     // Microsoft.UI.Xaml.Navigation.PageStackEntry
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Printing.PaginateEventArgs
@@ -447,7 +449,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Internal.PointerKeyFrame
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Animation.PointKeyFrame
-    { 255, 79 },
+    { 255, 83 },
     // Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection
     { 255, 7 },
     // Microsoft.UI.Xaml.Printing.PrintDocument
@@ -455,7 +457,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Printing.PrintPageEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.Projection
-    { 255, 123 },
+    { 255, 127 },
     // Microsoft.UI.Xaml.PropertyPath
     { 140737488355331, 140737488355331 },
     // Windows.Foundation.Rect
@@ -487,9 +489,9 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.SemanticZoomViewChangedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.SetterBase
-    { 255, 135 },
+    { 255, 139 },
     // Microsoft.UI.Xaml.Media.Shadow
-    { 255, 147 },
+    { 255, 151 },
     // Windows.Foundation.Size
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Data.SortDescription
@@ -499,7 +501,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.Primitives.SplitViewTemplateSettings
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.StaggerFunctionBase
-    { 255, 131 },
+    { 255, 135 },
     // Microsoft.UI.Xaml.StartupEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.StateTriggerBase
@@ -541,7 +543,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Documents.TextElement
     { 255, 47 },
     // Microsoft.UI.Xaml.Documents.TextHighlighterBase
-    { 255, 143 },
+    { 255, 147 },
     // Microsoft.UI.Xaml.Internal.TextPointerWrapper
     { 140737488355331, 140737488355331 },
     // MS.Internal.Automation.TextProvider
@@ -555,19 +557,19 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Thickness
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
-    { 255, 55 },
+    { 255, 59 },
     // Microsoft.UI.Xaml.Controls.TimePickerSelectedValueChangedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.TimePickerValueChangedEventArgs
     { 0, 0 },
     // Windows.Foundation.TimeSpan
-    { 255, 83 },
+    { 255, 87 },
     // Microsoft.UI.Xaml.Controls.Primitives.ToggleSwitchTemplateSettings
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Controls.Primitives.ToolTipTemplateSettings
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Media.Media3D.Transform3D
-    { 255, 59 },
+    { 255, 63 },
     // Microsoft.UI.Xaml.Media.Animation.Transition
     { 255, 15 },
     // Microsoft.UI.Xaml.Media.Animation.TransitionTarget
@@ -575,9 +577,9 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.TriggerAction
     { 255, 27 },
     // Microsoft.UI.Xaml.TriggerBase
-    { 255, 91 },
+    { 255, 95 },
     // Microsoft.UI.Xaml.UIElement
-    { 255, 99 },
+    { 255, 103 },
     // Microsoft.UI.Xaml.UnhandledExceptionEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Vector3Transition
@@ -603,7 +605,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.XamlRootChangedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Input.XamlUICommand
-    { 255, 139 },
+    { 255, 143 },
     // Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection
     { 32767, 14343 },
     // Microsoft.UI.Xaml.Collections.PresentationFrameworkCollection
@@ -720,16 +722,18 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 140737488355379, 140737488355379 },
     // Microsoft.UI.Xaml.Input.CharacterReceivedRoutedEventArgs
     { 0, 0 },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription
+    { 140737488355383, 140737488355383 },
     // Microsoft.UI.Xaml.Media.Animation.CircleEase
     { 140737488355351, 140737488355351 },
     // Microsoft.UI.Xaml.Controls.CleanUpVirtualizedItemEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.Animation.ColorAnimation
-    { 140737488355383, 140737488355383 },
-    // Microsoft.UI.Xaml.Media.Animation.ColorAnimationUsingKeyFrames
-    { 140737488355383, 140737488355383 },
-    // Microsoft.UI.Xaml.Media.Media3D.CompositeTransform3D
     { 140737488355387, 140737488355387 },
+    // Microsoft.UI.Xaml.Media.Animation.ColorAnimationUsingKeyFrames
+    { 140737488355387, 140737488355387 },
+    // Microsoft.UI.Xaml.Media.Media3D.CompositeTransform3D
+    { 140737488355391, 140737488355391 },
     // Microsoft.UI.Xaml.Media.Animation.ContentDialogOpenCloseThemeTransition
     { 140737488355343, 140737488355343 },
     // Microsoft.UI.Xaml.Media.Animation.ContentThemeTransition
@@ -739,27 +743,27 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Input.ContextRequestedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.ControlTemplate
-    { 140737488355391, 140737488355391 },
+    { 140737488355395, 140737488355395 },
     // Microsoft.UI.Xaml.Media.Animation.CubicEase
     { 140737488355351, 140737488355351 },
     // Microsoft.UI.Xaml.CustomResource
     { 140737488355359, 140737488355359 },
     // Microsoft.UI.Xaml.DataTemplate
-    { 32767, 3391 },
+    { 32767, 3395 },
     // Microsoft.UI.Xaml.Media.Animation.DiscreteColorKeyFrame
-    { 140737488355395, 140737488355395 },
-    // Microsoft.UI.Xaml.Media.Animation.DiscreteDoubleKeyFrame
     { 140737488355399, 140737488355399 },
-    // Microsoft.UI.Xaml.Media.Animation.DiscreteObjectKeyFrame
+    // Microsoft.UI.Xaml.Media.Animation.DiscreteDoubleKeyFrame
     { 140737488355403, 140737488355403 },
-    // Microsoft.UI.Xaml.Media.Animation.DiscretePointKeyFrame
+    // Microsoft.UI.Xaml.Media.Animation.DiscreteObjectKeyFrame
     { 140737488355407, 140737488355407 },
+    // Microsoft.UI.Xaml.Media.Animation.DiscretePointKeyFrame
+    { 140737488355411, 140737488355411 },
     // Microsoft.UI.Xaml.DispatcherTimer
-    { 140737488355383, 140737488355383 },
+    { 140737488355387, 140737488355387 },
     // Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
-    { 140737488355383, 140737488355383 },
+    { 140737488355387, 140737488355387 },
     // Microsoft.UI.Xaml.Media.Animation.DoubleAnimationUsingKeyFrames
-    { 140737488355383, 140737488355383 },
+    { 140737488355387, 140737488355387 },
     // Microsoft.UI.Xaml.Input.DoubleTappedRoutedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.Primitives.DragCompletedEventArgs
@@ -775,31 +779,31 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.DropCompletedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Duration
-    { 32767, 10323 },
+    { 32767, 10327 },
     // Microsoft.UI.Xaml.Media.Animation.DynamicTimeline
-    { 32767, 4151 },
+    { 32767, 4155 },
     // Microsoft.UI.Xaml.Media.Animation.EasingColorKeyFrame
-    { 140737488355395, 140737488355395 },
-    // Microsoft.UI.Xaml.Media.Animation.EasingDoubleKeyFrame
     { 140737488355399, 140737488355399 },
+    // Microsoft.UI.Xaml.Media.Animation.EasingDoubleKeyFrame
+    { 140737488355403, 140737488355403 },
     // Microsoft.UI.Xaml.Media.Animation.EasingPointKeyFrame
-    { 140737488355407, 140737488355407 },
+    { 140737488355411, 140737488355411 },
     // Microsoft.UI.Xaml.Media.Animation.EdgeUIThemeTransition
     { 140737488355343, 140737488355343 },
     // Microsoft.UI.Xaml.Media.Animation.ElasticEase
     { 140737488355351, 140737488355351 },
     // Microsoft.UI.Xaml.Media.EllipseGeometry
-    { 140737488355415, 140737488355415 },
+    { 140737488355419, 140737488355419 },
     // Microsoft.UI.Xaml.Media.Animation.EntranceThemeTransition
     { 140737488355343, 140737488355343 },
     // Microsoft.UI.Xaml.EventTrigger
-    { 140737488355419, 140737488355419 },
+    { 140737488355423, 140737488355423 },
     // Microsoft.UI.Xaml.ExceptionRoutedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.Animation.ExponentialEase
     { 140737488355351, 140737488355351 },
     // Microsoft.UI.Xaml.Controls.Flyout
-    { 140737488355423, 140737488355423 },
+    { 140737488355427, 140737488355427 },
     // Microsoft.UI.Xaml.Controls.FocusDisengagedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.FocusEngagedEventArgs
@@ -807,27 +811,27 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.FontIconSource
     { 140737488355367, 140737488355367 },
     // Microsoft.UI.Xaml.FrameworkElement
-    { 32767, 2147 },
+    { 32767, 2151 },
     // Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer
     { 32767, 563 },
     // Microsoft.UI.Xaml.FrameworkElementEx
-    { 140737488355427, 140737488355427 },
+    { 140737488355431, 140737488355431 },
     // Microsoft.UI.Xaml.Media.GeometryGroup
-    { 140737488355415, 140737488355415 },
+    { 140737488355419, 140737488355419 },
     // Microsoft.UI.Xaml.Input.GettingFocusEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.GradientBrush
-    { 32767, 7271 },
+    { 32767, 7275 },
     // Microsoft.UI.Xaml.Controls.Primitives.GridViewItemTemplateSettings
-    { 140737488355435, 140737488355435 },
-    // Microsoft.UI.Xaml.Data.GroupedDataCollectionView
     { 140737488355439, 140737488355439 },
+    // Microsoft.UI.Xaml.Data.GroupedDataCollectionView
+    { 140737488355443, 140737488355443 },
     // Microsoft.UI.Xaml.Input.HoldingRoutedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Internal.HWCompLeafNode
-    { 32767, 5491 },
+    { 32767, 5495 },
     // Microsoft.UI.Xaml.Internal.HWCompTreeNode
-    { 32767, 5747 },
+    { 32767, 5751 },
     // Microsoft.UI.Xaml.Automation.Peers.HyperlinkAutomationPeer
     { 140737488355379, 140737488355379 },
     // Microsoft.UI.Xaml.Documents.HyperlinkClickEventArgs
@@ -837,31 +841,31 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.Animation.InputPaneThemeTransition
     { 140737488355343, 140737488355343 },
     // Microsoft.UI.Xaml.Internal.InternalTransform
-    { 140737488355447, 140737488355447 },
+    { 140737488355451, 140737488355451 },
     // Microsoft.UI.Xaml.Automation.Peers.ItemAutomationPeer
     { 32767, 11059 },
     // Microsoft.UI.Xaml.Controls.ItemClickEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Controls.ItemsPanelTemplate
-    { 140737488355391, 140737488355391 },
+    { 140737488355395, 140737488355395 },
     // Microsoft.UI.Xaml.Input.KeyRoutedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.Animation.KeyTime
-    { 140737488355411, 140737488355411 },
-    // Microsoft.UI.Xaml.Internal.LayoutTransitionElement
-    { 140737488355427, 140737488355427 },
-    // Microsoft.UI.Xaml.Media.Animation.LinearColorKeyFrame
-    { 140737488355395, 140737488355395 },
-    // Microsoft.UI.Xaml.Media.Animation.LinearDoubleKeyFrame
-    { 140737488355399, 140737488355399 },
-    // Microsoft.UI.Xaml.Media.Animation.LinearPointKeyFrame
-    { 140737488355407, 140737488355407 },
-    // Microsoft.UI.Xaml.Media.LineGeometry
     { 140737488355415, 140737488355415 },
+    // Microsoft.UI.Xaml.Internal.LayoutTransitionElement
+    { 140737488355431, 140737488355431 },
+    // Microsoft.UI.Xaml.Media.Animation.LinearColorKeyFrame
+    { 140737488355399, 140737488355399 },
+    // Microsoft.UI.Xaml.Media.Animation.LinearDoubleKeyFrame
+    { 140737488355403, 140737488355403 },
+    // Microsoft.UI.Xaml.Media.Animation.LinearPointKeyFrame
+    { 140737488355411, 140737488355411 },
+    // Microsoft.UI.Xaml.Media.LineGeometry
+    { 140737488355419, 140737488355419 },
     // Microsoft.UI.Xaml.Media.LineSegment
     { 140737488355347, 140737488355347 },
     // Microsoft.UI.Xaml.Controls.Primitives.ListViewItemTemplateSettings
-    { 140737488355435, 140737488355435 },
+    { 140737488355439, 140737488355439 },
     // Microsoft.UI.Xaml.Input.LosingFocusEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs
@@ -875,11 +879,11 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Input.ManipulationStartingRoutedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.Matrix3DProjection
-    { 140737488355451, 140737488355451 },
+    { 140737488355455, 140737488355455 },
     // Microsoft.UI.Xaml.Internal.MediaSwapChainElement
-    { 140737488355427, 140737488355427 },
+    { 140737488355431, 140737488355431 },
     // Microsoft.UI.Xaml.Controls.MenuFlyout
-    { 140737488355423, 140737488355423 },
+    { 140737488355427, 140737488355427 },
     // Microsoft.UI.Xaml.Media.Animation.MenuPopupThemeTransition
     { 140737488355343, 140737488355343 },
     // Microsoft.UI.Xaml.Input.NoFocusCandidateFoundEventArgs
@@ -887,29 +891,29 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.NullExtension
     { 140737488355359, 140737488355359 },
     // Microsoft.UI.Xaml.Media.Animation.ObjectAnimationUsingKeyFrames
-    { 140737488355383, 140737488355383 },
+    { 140737488355387, 140737488355387 },
     // Microsoft.UI.Xaml.PanelEx
-    { 140737488355427, 140737488355427 },
+    { 140737488355431, 140737488355431 },
     // Microsoft.UI.Xaml.Media.Animation.PaneThemeTransition
     { 140737488355343, 140737488355343 },
     // Microsoft.UI.Xaml.Media.Animation.ParallelTimeline
-    { 32767, 11831 },
+    { 32767, 11835 },
     // Microsoft.UI.Xaml.Media.PathGeometry
-    { 140737488355415, 140737488355415 },
+    { 140737488355419, 140737488355419 },
     // Microsoft.UI.Xaml.Controls.PathIconSource
     { 140737488355367, 140737488355367 },
     // Microsoft.UI.Xaml.Media.Media3D.PerspectiveTransform3D
-    { 140737488355387, 140737488355387 },
+    { 140737488355391, 140737488355391 },
     // Microsoft.UI.Xaml.Media.Animation.PickerFlyoutThemeTransition
     { 140737488355343, 140737488355343 },
     // Microsoft.UI.Xaml.Media.PlaneProjection
-    { 140737488355451, 140737488355451 },
+    { 140737488355455, 140737488355455 },
     // Microsoft.UI.Xaml.Media.Animation.PointAnimation
-    { 140737488355383, 140737488355383 },
+    { 140737488355387, 140737488355387 },
     // Microsoft.UI.Xaml.Media.Animation.PointAnimationUsingKeyFrames
-    { 140737488355383, 140737488355383 },
+    { 140737488355387, 140737488355387 },
     // Microsoft.UI.Xaml.Internal.PointerAnimationUsingKeyFrames
-    { 140737488355383, 140737488355383 },
+    { 140737488355387, 140737488355387 },
     // Microsoft.UI.Xaml.Input.PointerRoutedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.PolyBezierSegment
@@ -923,9 +927,9 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.Animation.PowerEase
     { 140737488355351, 140737488355351 },
     // Microsoft.UI.Xaml.Data.PropertyGroupDescription
-    { 140737488355455, 140737488355455 },
-    // Microsoft.UI.Xaml.PVLStaggerFunction
     { 140737488355459, 140737488355459 },
+    // Microsoft.UI.Xaml.PVLStaggerFunction
+    { 140737488355463, 140737488355463 },
     // Microsoft.UI.Xaml.Media.QuadraticBezierSegment
     { 140737488355347, 140737488355347 },
     // Microsoft.UI.Xaml.Media.Animation.QuadraticEase
@@ -937,7 +941,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.Primitives.RangeBaseValueChangedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.RectangleGeometry
-    { 140737488355415, 140737488355415 },
+    { 140737488355419, 140737488355419 },
     // Microsoft.UI.Xaml.Data.RelativeSource
     { 140737488355359, 140737488355359 },
     // Microsoft.UI.Xaml.Media.Imaging.RenderTargetBitmap
@@ -953,7 +957,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.SelectionChangedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Setter
-    { 140737488355463, 140737488355463 },
+    { 140737488355467, 140737488355467 },
     // Microsoft.UI.Xaml.Media.Animation.SineEase
     { 140737488355351, 140737488355351 },
     // Microsoft.UI.Xaml.SizeChangedEventArgs
@@ -961,15 +965,15 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.Imaging.SoftwareBitmapSource
     { 140737488355371, 140737488355371 },
     // Microsoft.UI.Xaml.Media.SolidColorBrush
-    { 140737488355431, 140737488355431 },
+    { 140737488355435, 140737488355435 },
     // Microsoft.UI.Xaml.Media.Animation.SplineColorKeyFrame
-    { 140737488355395, 140737488355395 },
-    // Microsoft.UI.Xaml.Media.Animation.SplineDoubleKeyFrame
     { 140737488355399, 140737488355399 },
+    // Microsoft.UI.Xaml.Media.Animation.SplineDoubleKeyFrame
+    { 140737488355403, 140737488355403 },
     // Microsoft.UI.Xaml.Media.Animation.SplinePointKeyFrame
-    { 140737488355407, 140737488355407 },
+    { 140737488355411, 140737488355411 },
     // Microsoft.UI.Xaml.Input.StandardUICommand
-    { 140737488355467, 140737488355467 },
+    { 140737488355471, 140737488355471 },
     // Microsoft.UI.Xaml.StateTrigger
     { 140737488355339, 140737488355339 },
     // Microsoft.UI.Xaml.StaticResource
@@ -979,7 +983,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.Imaging.SvgImageSource
     { 140737488355371, 140737488355371 },
     // Microsoft.UI.Xaml.Internal.SwapChainElement
-    { 140737488355427, 140737488355427 },
+    { 140737488355431, 140737488355431 },
     // Microsoft.UI.Xaml.Controls.SymbolIconSource
     { 140737488355367, 140737488355367 },
     // Microsoft.UI.Xaml.Input.TappedRoutedEventArgs
@@ -989,21 +993,21 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.TextChangedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Documents.TextHighlighter
-    { 140737488355471, 140737488355471 },
+    { 140737488355475, 140737488355475 },
     // Microsoft.UI.Xaml.ThemeResource
     { 140737488355359, 140737488355359 },
     // Microsoft.UI.Xaml.Media.ThemeShadow
-    { 140737488355475, 140737488355475 },
+    { 140737488355479, 140737488355479 },
     // Microsoft.UI.Xaml.Media.TileBrush
-    { 32767, 5991 },
+    { 32767, 5995 },
     // Microsoft.UI.Xaml.Media.Transform
-    { 32767, 3191 },
+    { 32767, 3195 },
     // Microsoft.UI.Xaml.Data.VectorCollectionView
-    { 32767, 6767 },
+    { 32767, 6771 },
     // Microsoft.UI.Xaml.Data.VectorViewCollectionView
-    { 140737488355439, 140737488355439 },
+    { 140737488355443, 140737488355443 },
     // Microsoft.UI.Xaml.Media.XamlCompositionBrushBase
-    { 140737488355431, 140737488355431 },
+    { 140737488355435, 140737488355435 },
     // Microsoft.UI.Xaml.Collections.ObservablePresentationFrameworkCollection
     { 32767, 16135 },
     // Microsoft.UI.Xaml.Collections.ObservablePresentationFrameworkCollection
@@ -1029,7 +1033,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.Imaging.BitmapImage
     { 140737488357163, 140737488357163 },
     // Microsoft.UI.Xaml.Controls.Border
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Media.BrushCollection
     { 140737488357639, 140737488357639 },
     // Microsoft.UI.Xaml.Automation.Peers.ButtonBaseAutomationPeer
@@ -1049,37 +1053,37 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Automation.Peers.ComboBoxLightDismissAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.CompositeTransform
-    { 140737488358519, 140737488358519 },
+    { 140737488358523, 140737488358523 },
     // Microsoft.UI.Xaml.ConnectedAnimationRoot
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Controls.ContentPresenter
-    { 1048575, 395363 },
+    { 1048575, 395367 },
     // Microsoft.UI.Xaml.Controls.Control
-    { 1048575, 67683 },
+    { 1048575, 67687 },
     // Microsoft.UI.Xaml.Automation.Peers.DatePickerAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Internal.DisplayMemberTemplate
-    { 140737488358719, 140737488358719 },
+    { 140737488358723, 140737488358723 },
     // Microsoft.UI.Xaml.Media.DoubleCollection
     { 140737488358919, 140737488358919 },
     // Microsoft.UI.Xaml.Media.Animation.DoubleKeyFrameCollection
     { 140737488359175, 140737488359175 },
     // Microsoft.UI.Xaml.Media.Animation.DragItemThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.DragOverThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.DrillInThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.DrillOutThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.DropTargetItemThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Automation.Peers.FaceplateContentPresenterAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.Animation.FadeInThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.FadeOutThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Automation.Peers.FlipViewItemAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.FloatCollection
@@ -1091,7 +1095,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.GeometryCollection
     { 140737488359943, 140737488359943 },
     // Microsoft.UI.Xaml.Documents.Glyphs
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Media.GradientStopCollection
     { 140737488360199, 140737488360199 },
     // Microsoft.UI.Xaml.Automation.Peers.GroupItemAutomationPeer
@@ -1103,21 +1107,21 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.HubSectionCollection
     { 140737488360455, 140737488360455 },
     // Microsoft.UI.Xaml.Internal.HWCompMediaNode
-    { 140737488360819, 140737488360819 },
+    { 140737488360823, 140737488360823 },
     // Microsoft.UI.Xaml.Internal.HWCompRenderDataNode
-    { 140737488360819, 140737488360819 },
+    { 140737488360823, 140737488360823 },
     // Microsoft.UI.Xaml.Internal.HWCompSwapChainNode
-    { 140737488360819, 140737488360819 },
+    { 140737488360823, 140737488360823 },
     // Microsoft.UI.Xaml.Internal.HWRedirectedCompTreeNodeWinRT
-    { 1048575, 562803 },
+    { 1048575, 562807 },
     // Microsoft.UI.Xaml.Controls.IconElement
-    { 1048575, 133219 },
+    { 1048575, 133223 },
     // Microsoft.UI.Xaml.Controls.Image
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Automation.Peers.ImageAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.ImageBrush
-    { 140737488361319, 140737488361319 },
+    { 140737488361323, 140737488361323 },
     // Microsoft.UI.Xaml.Documents.InlineUIContainer
     { 140737488361519, 140737488361519 },
     // Microsoft.UI.Xaml.Input.InputScopeNameCollection
@@ -1125,15 +1129,15 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Automation.Peers.ItemsControlAutomationPeer
     { 1048575, 590387 },
     // Microsoft.UI.Xaml.Controls.ItemsPresenter
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Data.IterableCollectionView
-    { 140737488362095, 140737488362095 },
+    { 140737488362099, 140737488362099 },
     // Microsoft.UI.Xaml.Input.KeyboardAcceleratorCollection
     { 140737488362247, 140737488362247 },
     // Microsoft.UI.Xaml.Automation.Peers.LandmarkTargetAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.LinearGradientBrush
-    { 140737488362599, 140737488362599 },
+    { 140737488362603, 140737488362603 },
     // Microsoft.UI.Xaml.Documents.LineBreak
     { 140737488361519, 140737488361519 },
     // Microsoft.UI.Xaml.Automation.Peers.ListBoxItemAutomationPeer
@@ -1143,17 +1147,17 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Automation.Peers.ListViewBaseItemAutomationPeer
     { 1048575, 524851 },
     // Microsoft.UI.Xaml.Controls.Primitives.ListViewBaseItemSecondaryChrome
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Media.MatrixTransform
-    { 140737488358519, 140737488358519 },
+    { 140737488358523, 140737488358523 },
     // Microsoft.UI.Xaml.Internal.MediaBase
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.MediaFailedRoutedEventArgs
     { 0, 0 },
     // Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Controls.MediaPlayerPresenter
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Automation.Peers.MediaTransportControlsAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Automation.Peers.MenuFlyoutItemAutomationPeer
@@ -1167,7 +1171,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.Animation.ObjectKeyFrameCollection
     { 140737488363015, 140737488363015 },
     // Microsoft.UI.Xaml.Controls.Panel
-    { 1048575, 297059 },
+    { 1048575, 297063 },
     // Microsoft.UI.Xaml.Documents.Paragraph
     { 140737488363311, 140737488363311 },
     // Microsoft.UI.Xaml.Internal.ParametricCurveCollection
@@ -1185,19 +1189,19 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Input.PointerCollection
     { 140737488364807, 140737488364807 },
     // Microsoft.UI.Xaml.Media.Animation.PointerDownThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Internal.PointerKeyFrameCollection
     { 140737488365063, 140737488365063 },
     // Microsoft.UI.Xaml.Media.Animation.PointerUpThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.PointKeyFrameCollection
     { 140737488365319, 140737488365319 },
     // Microsoft.UI.Xaml.Media.Animation.PopInThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.PopOutThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Controls.Primitives.Popup
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Automation.Peers.PopupAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Automation.Peers.PopupRootAutomationPeer
@@ -1205,9 +1209,9 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Automation.Peers.RangeBaseAutomationPeer
     { 1048575, 623155 },
     // Microsoft.UI.Xaml.Media.Animation.RepeatBehavior
-    { 140737488365651, 140737488365651 },
+    { 140737488365655, 140737488365655 },
     // Microsoft.UI.Xaml.Media.Animation.RepositionThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.ResourceDictionary
     { 1048575, 327943 },
     // Microsoft.UI.Xaml.Internal.ResourceDictionaryCollection
@@ -1215,21 +1219,21 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Automation.Peers.RichEditBoxAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Controls.RichTextBlock
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Automation.Peers.RichTextBlockAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Controls.RichTextBlockOverflow
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Automation.Peers.RichTextBlockOverflowAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.RotateTransform
-    { 140737488358519, 140737488358519 },
+    { 140737488358523, 140737488358523 },
     // Microsoft.UI.Xaml.Controls.RowDefinitionCollection
     { 140737488366087, 140737488366087 },
     // Microsoft.UI.Xaml.Documents.Run
     { 140737488361519, 140737488361519 },
     // Microsoft.UI.Xaml.Media.ScaleTransform
-    { 140737488358519, 140737488358519 },
+    { 140737488358523, 140737488358523 },
     // Microsoft.UI.Xaml.Automation.Peers.ScrollViewerAutomationPeer
     { 1048575, 229939 },
     // Microsoft.UI.Xaml.Automation.Peers.SelectorItemAutomationPeer
@@ -1239,17 +1243,17 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.SetterBaseCollection
     { 1048575, 109575 },
     // Microsoft.UI.Xaml.Shapes.Shape
-    { 1048575, 460899 },
+    { 1048575, 460903 },
     // Microsoft.UI.Xaml.Media.SkewTransform
-    { 140737488358519, 140737488358519 },
+    { 140737488358523, 140737488358523 },
     // Microsoft.UI.Xaml.Documents.Span
     { 1048575, 170031 },
     // Microsoft.UI.Xaml.Media.Animation.SplitCloseThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Automation.Peers.SplitMenuFlyoutItemAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.Animation.SplitOpenThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Automation.Peers.SplitViewLightDismissAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Automation.Peers.SplitViewPaneAutomationPeer
@@ -1257,15 +1261,15 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Internal.StateTriggerCollection
     { 140737488366855, 140737488366855 },
     // Microsoft.UI.Xaml.Media.Animation.Storyboard
-    { 140737488367159, 140737488367159 },
+    { 140737488367163, 140737488367163 },
     // Microsoft.UI.Xaml.Internal.StoryboardCollection
     { 140737488367367, 140737488367367 },
     // Microsoft.UI.Xaml.Media.Animation.SwipeBackThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Media.Animation.SwipeHintThemeAnimation
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Controls.TextBlock
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Automation.Peers.TextBlockAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Automation.Peers.TextBoxAutomationPeer
@@ -1273,7 +1277,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Automation.Peers.TextBoxBaseAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Internal.TextBoxView
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Documents.TextElementCollection
     { 1048575, 45063 },
     // Microsoft.UI.Xaml.Documents.TextHighlighterCollection
@@ -1281,7 +1285,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Documents.TextRangeCollection
     { 140737488368135, 140737488368135 },
     // Microsoft.UI.Xaml.Media.Animation.ThemeAnimationBase
-    { 140737488359479, 140737488359479 },
+    { 140737488359483, 140737488359483 },
     // Microsoft.UI.Xaml.Automation.Peers.ThumbAutomationPeer
     { 140737488355891, 140737488355891 },
     // Microsoft.UI.Xaml.Media.Animation.TimelineCollection
@@ -1297,11 +1301,11 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.TransformCollection
     { 140737488368647, 140737488368647 },
     // Microsoft.UI.Xaml.Media.TransformGroup
-    { 140737488358519, 140737488358519 },
+    { 140737488358523, 140737488358523 },
     // Microsoft.UI.Xaml.Media.Animation.TransitionCollection
     { 140737488368903, 140737488368903 },
     // Microsoft.UI.Xaml.Media.TranslateTransform
-    { 140737488358519, 140737488358519 },
+    { 140737488358523, 140737488358523 },
     // Microsoft.UI.Xaml.TriggerActionCollection
     { 140737488369159, 140737488369159 },
     // Microsoft.UI.Xaml.TriggerCollection
@@ -1311,7 +1315,7 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.UIElementWeakCollection
     { 140737488369671, 140737488369671 },
     // Microsoft.UI.Xaml.Controls.Viewbox
-    { 140737488357475, 140737488357475 },
+    { 140737488357479, 140737488357479 },
     // Microsoft.UI.Xaml.Media.Imaging.VirtualSurfaceImageSource
     { 140737488369963, 140737488369963 },
     // Microsoft.UI.Xaml.Internal.VisualStateCollection
@@ -1329,31 +1333,31 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Documents.TextElementCollection
     { 33554431, 6336519 },
     // Microsoft.UI.Xaml.Controls.AppBarSeparator
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.BasedOnSetterCollection
     { 140737488464903, 140737488464903 },
     // Microsoft.UI.Xaml.Controls.BitmapIcon
-    { 140737488488547, 140737488488547 },
+    { 140737488488551, 140737488488551 },
     // Microsoft.UI.Xaml.Documents.Bold
     { 140737488525359, 140737488525359 },
     // Microsoft.UI.Xaml.Automation.Peers.ButtonAutomationPeer
     { 33554431, 2294323 },
     // Microsoft.UI.Xaml.Controls.CalendarDatePicker
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Automation.Peers.CalendarScrollViewerAutomationPeer
     { 140737488585267, 140737488585267 },
     // Microsoft.UI.Xaml.Controls.CalendarView
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Controls.Primitives.CalendarViewBaseItem
-    { 33554431, 8456291 },
+    { 33554431, 8456295 },
     // Microsoft.UI.Xaml.Automation.Peers.CalendarViewDayItemAutomationPeer
     { 140737488618035, 140737488618035 },
     // Microsoft.UI.Xaml.Automation.Peers.CalendarViewItemAutomationPeer
     { 140737488618035, 140737488618035 },
     // Microsoft.UI.Xaml.Controls.Canvas
-    { 33554431, 11831395 },
+    { 33554431, 11831399 },
     // Microsoft.UI.Xaml.Internal.CaretBrowsingCaret
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.ColorPaletteResources
     { 140737488683271, 140737488683271 },
     // Microsoft.UI.Xaml.Automation.Peers.ComboBoxItemDataAutomationPeer
@@ -1361,301 +1365,301 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.CommandBarElementCollection
     { 140737488371207, 140737488371207 },
     // Microsoft.UI.Xaml.Controls.CommandingContainer
-    { 140737488750691, 140737488750691 },
+    { 140737488750695, 140737488750695 },
     // Microsoft.UI.Xaml.Controls.ContentControl
-    { 33554431, 1116259 },
+    { 33554431, 1116263 },
     // Microsoft.UI.Xaml.Controls.DatePicker
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.DependencyObjectCollection
     { 140737488781575, 140737488781575 },
     // Microsoft.UI.Xaml.Shapes.Ellipse
-    { 140737488816227, 140737488816227 },
+    { 140737488816231, 140737488816231 },
     // Microsoft.UI.Xaml.Automation.Peers.FlipViewItemDataAutomationPeer
     { 140737488726835, 140737488726835 },
     // Microsoft.UI.Xaml.Controls.FontIcon
-    { 140737488488547, 140737488488547 },
+    { 140737488488551, 140737488488551 },
     // Microsoft.UI.Xaml.FullWindowMediaRoot
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.Controls.Grid
-    { 33554431, 3442787 },
+    { 33554431, 3442791 },
     // Microsoft.UI.Xaml.Automation.Peers.GridViewHeaderItemAutomationPeer
     { 140737488847411, 140737488847411 },
     // Microsoft.UI.Xaml.Automation.Peers.GridViewItemAutomationPeer
     { 140737488880179, 140737488880179 },
     // Microsoft.UI.Xaml.Controls.Hub
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Controls.HubSection
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Internal.HWWindowedPopupCompTreeNodeWinRT
-    { 140737488918131, 140737488918131 },
+    { 140737488918135, 140737488918135 },
     // Microsoft.UI.Xaml.Documents.Hyperlink
     { 140737488525359, 140737488525359 },
     // Microsoft.UI.Xaml.Automation.Peers.HyperlinkButtonAutomationPeer
     { 140737488552499, 140737488552499 },
     // Microsoft.UI.Xaml.Controls.IconSourceElement
-    { 140737488488547, 140737488488547 },
+    { 140737488488551, 140737488488551 },
     // Microsoft.UI.Xaml.Documents.Italic
     { 140737488525359, 140737488525359 },
     // Microsoft.UI.Xaml.Controls.ItemCollection
     { 140737488371463, 140737488371463 },
     // Microsoft.UI.Xaml.Controls.ItemsControl
-    { 33554431, 5310563 },
+    { 33554431, 5310567 },
     // Microsoft.UI.Xaml.Shapes.Line
-    { 140737488816227, 140737488816227 },
+    { 140737488816231, 140737488816231 },
     // Microsoft.UI.Xaml.Automation.Peers.ListBoxItemDataAutomationPeer
     { 140737488726835, 140737488726835 },
     // Microsoft.UI.Xaml.Automation.Peers.ListViewBaseItemDataAutomationPeer
     { 33554431, 12954419 },
     // Microsoft.UI.Xaml.Controls.Primitives.ListViewBaseItemPresenter
-    { 33554431, 14026851 },
+    { 33554431, 14026855 },
     // Microsoft.UI.Xaml.Automation.Peers.ListViewHeaderItemAutomationPeer
     { 140737488847411, 140737488847411 },
     // Microsoft.UI.Xaml.Automation.Peers.ListViewItemAutomationPeer
     { 140737488880179, 140737488880179 },
     // Microsoft.UI.Xaml.Controls.MediaPlayerElement
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Controls.MediaTransportControls
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutItemBase
-    { 33554431, 15796323 },
+    { 33554431, 15796327 },
     // Microsoft.UI.Xaml.Automation.Peers.MenuFlyoutPresenterAutomationPeer
     { 140737488945715, 140737488945715 },
     // Microsoft.UI.Xaml.Controls.ModernCollectionBasePanel
-    { 33554431, 7637091 },
+    { 33554431, 7637095 },
     // Microsoft.UI.Xaml.Controls.PasswordBox
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Shapes.Path
-    { 140737488816227, 140737488816227 },
+    { 140737488816231, 140737488816231 },
     // Microsoft.UI.Xaml.Controls.PathIcon
-    { 140737488488547, 140737488488547 },
+    { 140737488488551, 140737488488551 },
     // Microsoft.UI.Xaml.Shapes.Polygon
-    { 140737488816227, 140737488816227 },
+    { 140737488816231, 140737488816231 },
     // Microsoft.UI.Xaml.Shapes.Polyline
-    { 140737488816227, 140737488816227 },
+    { 140737488816231, 140737488816231 },
     // Microsoft.UI.Xaml.Controls.Primitives.RangeBase
-    { 33554431, 17893475 },
+    { 33554431, 17893479 },
     // Microsoft.UI.Xaml.Shapes.Rectangle
-    { 140737488816227, 140737488816227 },
+    { 140737488816231, 140737488816231 },
     // Microsoft.UI.Xaml.Controls.RelativePanel
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.RenderTargetBitmapRoot
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.Automation.Peers.RepeatButtonAutomationPeer
     { 140737488552499, 140737488552499 },
     // Microsoft.UI.Xaml.Controls.RichEditBox
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.RootVisual
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.Automation.Peers.ScrollBarAutomationPeer
     { 140737488978483, 140737488978483 },
     // Microsoft.UI.Xaml.Controls.ScrollContentPresenter
-    { 140737488750691, 140737488750691 },
+    { 140737488750695, 140737488750695 },
     // Microsoft.UI.Xaml.Automation.Peers.SelectorAutomationPeer
     { 33554431, 11076147 },
     // Microsoft.UI.Xaml.Controls.SemanticZoom
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Automation.Peers.SliderAutomationPeer
     { 33554431, 19497523 },
     // Microsoft.UI.Xaml.Controls.SplitView
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Controls.StackPanel
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.Controls.SymbolIcon
-    { 140737488488547, 140737488488547 },
+    { 140737488488551, 140737488488551 },
     // Microsoft.UI.Xaml.Controls.TextBox
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Internal.TextBoxBase
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Controls.Primitives.Thumb
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Controls.Primitives.TickBar
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.Controls.TimePicker
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Automation.Peers.ToggleButtonAutomationPeer
     { 33554431, 4391475 },
     // Microsoft.UI.Xaml.Controls.ToggleSwitch
-    { 140737488423011, 140737488423011 },
+    { 140737488423015, 140737488423015 },
     // Microsoft.UI.Xaml.Documents.Underline
     { 140737488525359, 140737488525359 },
     // Microsoft.UI.Xaml.Controls.UserControl
-    { 33554431, 16844899 },
+    { 33554431, 16844903 },
     // Microsoft.UI.Xaml.Internal.ValidationErrorsCollection
     { 140737488371719, 140737488371719 },
     // Microsoft.UI.Xaml.Controls.VariableSizedWrapGrid
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.Controls.VirtualizingPanel
-    { 33554431, 9734243 },
+    { 33554431, 9734247 },
     // Microsoft.UI.Xaml.Hosting.XamlIslandRoot
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.XamlIslandRootCollection
-    { 140737488652387, 140737488652387 },
+    { 140737488652391, 140737488652391 },
     // Microsoft.UI.Xaml.Controls.AppBar
-    { 536870911, 135333987 },
+    { 536870911, 135333991 },
     // Microsoft.UI.Xaml.Automation.Peers.AppBarButtonAutomationPeer
     { 140737490649651, 140737490649651 },
     // Microsoft.UI.Xaml.Controls.AppBarElementContainer
-    { 140737489471587, 140737489471587 },
+    { 140737489471591, 140737489471591 },
     // Microsoft.UI.Xaml.Controls.AppBarLightDismiss
-    { 140737491798115, 140737491798115 },
+    { 140737491798119, 140737491798119 },
     // Microsoft.UI.Xaml.Automation.Peers.AppBarToggleButtonAutomationPeer
     { 140737492746803, 140737492746803 },
     // Microsoft.UI.Xaml.Controls.AutoSuggestBox
-    { 140737493665891, 140737493665891 },
+    { 140737493665895, 140737493665895 },
     // Microsoft.UI.Xaml.Documents.BlockCollection
     { 140737494691847, 140737494691847 },
     // Microsoft.UI.Xaml.Controls.Primitives.ButtonBase
-    { 536870911, 34670691 },
+    { 536870911, 34670695 },
     // Microsoft.UI.Xaml.Controls.Primitives.CalendarPanel
-    { 140737495992419, 140737495992419 },
+    { 140737495992423, 140737495992423 },
     // Microsoft.UI.Xaml.Controls.CalendarViewDayItem
-    { 140737496811619, 140737496811619 },
+    { 140737496811623, 140737496811623 },
     // Microsoft.UI.Xaml.Controls.Primitives.CalendarViewItem
-    { 140737496811619, 140737496811619 },
+    { 140737496811623, 140737496811623 },
     // Microsoft.UI.Xaml.Controls.Primitives.CarouselPanel
-    { 140737498089571, 140737498089571 },
+    { 140737498089575, 140737498089575 },
     // Microsoft.UI.Xaml.Automation.Peers.CheckBoxAutomationPeer
     { 140737492746803, 140737492746803 },
     // Microsoft.UI.Xaml.Automation.Peers.ComboBoxAutomationPeer
     { 140737499431475, 140737499431475 },
     // Microsoft.UI.Xaml.Controls.ComboBoxLightDismiss
-    { 140737500186723, 140737500186723 },
+    { 140737500186727, 140737500186727 },
     // Microsoft.UI.Xaml.Controls.CommandBarOverflowPresenter
-    { 140737493665891, 140737493665891 },
+    { 140737493665895, 140737493665895 },
     // Microsoft.UI.Xaml.Controls.ContentDialog
-    { 140737489471587, 140737489471587 },
+    { 140737489471591, 140737489471591 },
     // Microsoft.UI.Xaml.Automation.Peers.FlipViewAutomationPeer
     { 140737499431475, 140737499431475 },
     // Microsoft.UI.Xaml.Controls.FlyoutPresenter
-    { 140737489471587, 140737489471587 },
+    { 140737489471591, 140737489471591 },
     // Microsoft.UI.Xaml.Controls.Frame
-    { 140737489471587, 140737489471587 },
+    { 140737489471591, 140737489471591 },
     // Microsoft.UI.Xaml.Automation.Peers.GridViewItemDataAutomationPeer
     { 140737501309747, 140737501309747 },
     // Microsoft.UI.Xaml.Controls.Primitives.GridViewItemPresenter
-    { 140737502382179, 140737502382179 },
+    { 140737502382183, 140737502382183 },
     // Microsoft.UI.Xaml.Controls.GroupItem
-    { 140737489471587, 140737489471587 },
+    { 140737489471591, 140737489471591 },
     // Microsoft.UI.Xaml.Documents.InlineCollection
     { 140737503080455, 140737503080455 },
     // Microsoft.UI.Xaml.Controls.ItemsStackPanel
-    { 140737495992419, 140737495992419 },
+    { 140737495992423, 140737495992423 },
     // Microsoft.UI.Xaml.Controls.ItemsWrapGrid
-    { 140737495992419, 140737495992419 },
+    { 140737495992423, 140737495992423 },
     // Microsoft.UI.Xaml.Automation.Peers.ListBoxAutomationPeer
     { 140737499431475, 140737499431475 },
     // Microsoft.UI.Xaml.Automation.Peers.ListViewBaseAutomationPeer
     { 536870911, 178848307 },
     // Microsoft.UI.Xaml.Controls.ListViewBaseHeaderItem
-    { 536870911, 202442851 },
+    { 536870911, 202442855 },
     // Microsoft.UI.Xaml.Automation.Peers.ListViewItemDataAutomationPeer
     { 140737501309747, 140737501309747 },
     // Microsoft.UI.Xaml.Controls.Primitives.ListViewItemPresenter
-    { 140737502382179, 140737502382179 },
+    { 140737502382183, 140737502382183 },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutItem
-    { 536870911, 284231779 },
+    { 536870911, 284231783 },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter
-    { 140737493665891, 140737493665891 },
+    { 140737493665895, 140737493665895 },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutSeparator
-    { 140737504151651, 140737504151651 },
+    { 140737504151655, 140737504151655 },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem
-    { 140737504151651, 140737504151651 },
+    { 140737504151655, 140737504151655 },
     // Microsoft.UI.Xaml.Controls.Primitives.OrientedVirtualizingPanel
-    { 536870911, 311724131 },
+    { 536870911, 311724135 },
     // Microsoft.UI.Xaml.Controls.Page
-    { 140737505200227, 140737505200227 },
+    { 140737505200231, 140737505200231 },
     // Microsoft.UI.Xaml.PopupRoot
-    { 140737500186723, 140737500186723 },
+    { 140737500186727, 140737500186727 },
     // Microsoft.UI.Xaml.PrintRoot
-    { 140737500186723, 140737500186723 },
+    { 140737500186727, 140737500186727 },
     // Microsoft.UI.Xaml.Automation.Peers.RadioButtonAutomationPeer
     { 140737492746803, 140737492746803 },
     // Microsoft.UI.Xaml.Controls.Primitives.ScrollBar
-    { 140737506248803, 140737506248803 },
+    { 140737506248807, 140737506248807 },
     // Microsoft.UI.Xaml.Controls.ScrollContentControl
-    { 536870911, 235997283 },
+    { 536870911, 235997287 },
     // Microsoft.UI.Xaml.Automation.Peers.SeekSliderAutomationPeer
     { 140737507852851, 140737507852851 },
     // Microsoft.UI.Xaml.Controls.Primitives.Selector
-    { 536870911, 72419427 },
+    { 536870911, 72419431 },
     // Microsoft.UI.Xaml.Controls.Primitives.SelectorItem
-    { 536870911, 101779555 },
+    { 536870911, 101779559 },
     // Microsoft.UI.Xaml.Controls.Slider
-    { 140737506248803, 140737506248803 },
+    { 140737506248807, 140737506248807 },
     // Microsoft.UI.Xaml.Controls.SwapChainBackgroundPanel
-    { 140737491798115, 140737491798115 },
+    { 140737491798119, 140737491798119 },
     // Microsoft.UI.Xaml.Controls.SwapChainPanel
-    { 140737491798115, 140737491798115 },
+    { 140737491798119, 140737491798119 },
     // Microsoft.UI.Xaml.Internal.TextSelectionGripper
-    { 140737500186723, 140737500186723 },
+    { 140737500186727, 140737500186727 },
     // Microsoft.UI.Xaml.Controls.ToolTip
-    { 140737489471587, 140737489471587 },
+    { 140737489471591, 140737489471591 },
     // Microsoft.UI.Xaml.TransitionRoot
-    { 140737500186723, 140737500186723 },
+    { 140737500186727, 140737500186727 },
     // Microsoft.UI.Xaml.WindowChrome
-    { 140737489471587, 140737489471587 },
+    { 140737489471591, 140737489471591 },
     // Microsoft.UI.Xaml.Controls.Button
-    { 4294967295, 571541603 },
+    { 4294967295, 571541607 },
     // Microsoft.UI.Xaml.Controls.ComboBox
-    { 140737560774755, 140737560774755 },
+    { 140737560774759, 140737560774759 },
     // Microsoft.UI.Xaml.Controls.ComboBoxItem
-    { 140737590134883, 140737590134883 },
+    { 140737590134887, 140737590134887 },
     // Microsoft.UI.Xaml.Controls.CommandBar
-    { 140737623689315, 140737623689315 },
+    { 140737623689319, 140737623689319 },
     // Microsoft.UI.Xaml.Controls.FlipView
-    { 140737560774755, 140737560774755 },
+    { 140737560774759, 140737560774759 },
     // Microsoft.UI.Xaml.Controls.FlipViewItem
-    { 140737590134883, 140737590134883 },
+    { 140737590134887, 140737590134887 },
     // Microsoft.UI.Xaml.Automation.Peers.GridViewAutomationPeer
     { 140737667203635, 140737667203635 },
     // Microsoft.UI.Xaml.Controls.GridViewHeaderItem
-    { 140737690798179, 140737690798179 },
+    { 140737690798183, 140737690798183 },
     // Microsoft.UI.Xaml.Controls.HyperlinkButton
-    { 140737523026019, 140737523026019 },
+    { 140737523026023, 140737523026023 },
     // Microsoft.UI.Xaml.Controls.ListBox
-    { 140737560774755, 140737560774755 },
+    { 140737560774759, 140737560774759 },
     // Microsoft.UI.Xaml.Controls.ListBoxItem
-    { 140737590134883, 140737590134883 },
+    { 140737590134887, 140737590134887 },
     // Microsoft.UI.Xaml.Automation.Peers.ListViewAutomationPeer
     { 140737667203635, 140737667203635 },
     // Microsoft.UI.Xaml.Controls.ListViewBase
-    { 4294967295, 1683032163 },
+    { 4294967295, 1683032167 },
     // Microsoft.UI.Xaml.Controls.ListViewBaseItem
-    { 4294967295, 2249263203 },
+    { 4294967295, 2249263207 },
     // Microsoft.UI.Xaml.Controls.ListViewHeaderItem
-    { 140737690798179, 140737690798179 },
+    { 140737690798183, 140737690798183 },
     // Microsoft.UI.Xaml.Controls.Primitives.RepeatButton
-    { 140737523026019, 140737523026019 },
+    { 140737523026023, 140737523026023 },
     // Microsoft.UI.Xaml.Controls.ScrollViewer
-    { 4294967295, 2920351843 },
+    { 4294967295, 2920351847 },
     // Microsoft.UI.Xaml.Controls.SplitMenuFlyoutItem
-    { 140737772587107, 140737772587107 },
+    { 140737772587111, 140737772587111 },
     // Microsoft.UI.Xaml.Controls.Primitives.ToggleButton
-    { 4294967295, 1108412515 },
+    { 4294967295, 1108412519 },
     // Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem
-    { 140737772587107, 140737772587107 },
+    { 140737772587111, 140737772587111 },
     // Microsoft.UI.Xaml.Controls.VirtualizingStackPanel
-    { 140737800079459, 140737800079459 },
+    { 140737800079463, 140737800079463 },
     // Microsoft.UI.Xaml.Controls.WrapGrid
-    { 140737800079459, 140737800079459 },
+    { 140737800079463, 140737800079463 },
     // Microsoft.UI.Xaml.Controls.AppBarButton
-    { 140738059896931, 140738059896931 },
+    { 140738059896935, 140738059896935 },
     // Microsoft.UI.Xaml.Controls.AppBarToggleButton
-    { 140738596767843, 140738596767843 },
+    { 140738596767847, 140738596767847 },
     // Microsoft.UI.Xaml.Controls.CheckBox
-    { 140738596767843, 140738596767843 },
+    { 140738596767847, 140738596767847 },
     // Microsoft.UI.Xaml.Controls.GridView
-    { 140739171387491, 140739171387491 },
+    { 140739171387495, 140739171387495 },
     // Microsoft.UI.Xaml.Controls.GridViewItem
-    { 140739737618531, 140739737618531 },
+    { 140739737618535, 140739737618535 },
     // Microsoft.UI.Xaml.Controls.ListView
-    { 140739171387491, 140739171387491 },
+    { 140739171387495, 140739171387495 },
     // Microsoft.UI.Xaml.Controls.ListViewItem
-    { 140739737618531, 140739737618531 },
+    { 140739737618535, 140739737618535 },
     // Microsoft.UI.Xaml.Controls.RadioButton
-    { 140738596767843, 140738596767843 },
+    { 140738596767847, 140738596767847 },
     // Microsoft.UI.Xaml.Internal.RootScrollViewer
-    { 140740408707171, 140740408707171 },
+    { 140740408707175, 140740408707175 },
     // Microsoft.UI.Xaml.Automation.Peers.AccessibilityView
     { 0, 0 },
     // Microsoft.UI.Xaml.Media.AlignmentX

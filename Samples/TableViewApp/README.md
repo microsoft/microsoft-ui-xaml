@@ -20,50 +20,10 @@ seed — the control resolves its own default style and theme resources from the
 
 `TabularControlsResources` is Tabular's own theme-resource dictionary, the exact analogue of
 `XamlControlsResources` for MUXC, and merging it is a normal part of consuming the control set
-rather than a workaround. For the standard defaults, merge it in `App.xaml` after
-`XamlControlsResources` and before application overrides:
-
-```xml
-<Application.Resources>
-    <ResourceDictionary>
-        <ResourceDictionary.MergedDictionaries>
-            <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-            <TabularControlsResources xmlns="using:Microsoft.UI.Xaml.Controls.Tabular" />
-        </ResourceDictionary.MergedDictionaries>
-    </ResourceDictionary>
-</Application.Resources>
-```
-
-Applications can instead supply equivalent resources or a complete custom style/template; no
-particular dictionary object is enforced. Compilation and construction can succeed before a
-required resource lookup fails during initial layout/style realization. The exception message
-remains unchanged: it reports the missing key and parser line/position. The parse failure retains
-HRESULT `0x802B000A`; an unhandled failure can surface as a `0xC000027B` stowed exception.
-
-If a `TableView` is constructed before a `TabularControlsResources` instance has successfully
-completed construction on the same XAML UI thread, the Tabular DLL logs informational setup guidance
-to an attached debugger, at most once for the lifetime of that thread. Construction without an
-attached debugger does not consume the hint. This is advisory, not proof that resources are missing
-or registered. Equivalent resources, custom templates and later registration remain valid. A
-previously constructed dictionary on that thread suppresses the hint even if it was never merged
-or has since been removed.
-
-For the referencing markup path in resource-lookup tracing, enable tracing early in the application
-constructor, before `InitializeComponent`:
-
-```csharp
-this.DebugSettings.IsXamlResourceReferenceTracingEnabled = true;
-InitializeComponent();
-```
-
-The trace can include the consuming document path for deferred templates. It is separate from the
-exception and does not identify where the resource must be defined; application, theme, merged or
-local dictionaries may supply it.
-
-If defaults are already configured, check the key, overrides and matching Tabular DLL/PRI. A missing
-required `DefaultStyleResourceUri` is a deployment/resource-map issue; merging a dictionary cannot
-restore an unavailable package resource. These diagnostics do not register resources automatically
-or change the existing unhandled-error/fail-fast policy.
+rather than a workaround. How to merge it, and what happens without it (a `0x802B000A` parse
+failure on the first layout pass, plus a one-time setup hint to an attached debugger), are in the
+API spec's
+[Setting up TabularControlsResources](../../docs/api-specs/TableView/TableView-spec.md#setting-up-tabularcontrolsresources).
 
 Each app instantiates `TableView` **twice on purpose**:
 
@@ -122,5 +82,5 @@ works in both languages. If a C++ consumer prefers compile-time binding, `x:Bind
 count stays low, and a consumer reading a conformance sample should see that the API is preview.
 
 `TableViewSampleApp` takes the opposite choice deliberately — it exercises the whole API surface, so
-un-suppressed `CS8305` fires 324 times and would bury every other warning. That difference is
+un-suppressed `CS8305` fires hundreds of times and would bury every other warning. That difference is
 intentional, not an oversight.

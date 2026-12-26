@@ -1,23 +1,27 @@
-# TableView sample — build notes
+# TableView sample — maintainer notes
 
-The end-user quick start is in [README.md](README.md). This file records how the sample is wired
-and why, for anyone maintaining it.
+Conventions for changing this sample. Building and running it (it needs a locally packed component)
+are in [README.md](README.md#build); the control's behaviour is in the
+[TableView API spec](../../docs/api-specs/TableView/TableView-spec.md).
 
-## There is nothing unusual here any more
+## Commands
 
-The sample used to hand-wire around the product, because `TableView`'s type information was withheld
-from the public winmd and its theme resources did not resolve in a consuming app. It linked raw build
-output, regenerated its own CsWinRT projection, injected a XAML metadata provider, seeded an internal
-template part into `XamlTypeInfo`, compiled the control's theme resources out of the control source
-tree, merged activatable-class registrations into its own app manifest, and staged the control DLL
-next to the EXE.
+- Build and run: README [Build](README.md#build) and [Run](README.md#run).
+- After editing a snippet region: `powershell -File tools\Update-Snippets.ps1` (from this folder;
+  `-Tags Sort,Groups` limits it to some pages, `-Check` only validates). See [Snippets](#snippets).
+- Make a stale snippet fail the build locally, as CI does: `/p:TableViewSampleStrictSnippets=true`.
+- Compile the UIA verification log harness (`--verify-groups`, `--verify-selection`):
+  `/p:TableViewSampleEnableVerificationLogs=true`, which defines `TABLEVIEW_SAMPLE_VERIFY`.
 
-None of that is needed. The project file is short and the sample is an ordinary package
-consumer, modelled on the [ChartApp](../ChartApp) samples — the existing pattern in this repo for a
-separately-built control set.
+There is no test project for the sample in this repo. CI builds it
+(`build\AzurePipelinesTemplates\WinUI-BuildSampleApps-Steps.yml`), and element AutomationIds are a
+contract with external UIA verification scripts (see [Page structure](#page-structure)).
 
-If you find yourself reaching for one of those workarounds again, that is a signal the product
-regressed. Check, in order:
+## If you need a workaround, the product regressed
+
+The sample is an ordinary package consumer: it references `Microsoft.WindowsAppSDK.WinUI` and nothing
+else. If it seems to need a hand-wired projection, manifest, metadata provider or staged DLL, check,
+in order:
 
 1. Tabular types are in the public merged winmd (`MergedWinMD`), not gated out.
 2. `<ActivatableClass>` registrations are emitted — they derive from the same merge inputs, so a
@@ -25,65 +29,25 @@ regressed. Check, in order:
 3. The control's theme XBFs ship in the package and its default-style URI is authority-less
    `ms-appx:///`, matching the path in `AppxPriInitialPath`.
 
-## How it builds
+## Package consumption
 
-`TableView` is not in any published `Microsoft.WindowsAppSDK.WinUI` package yet, so the sample only
-compiles against a locally packed component. `Build.cmd samples` handles that — it runs
-`pack.component.cmd` and then builds every sample with the matching `/p:WinUIVersion`:
+The control DLL, its `.pri` and its theme XBFs arrive from the package. The app's build re-indexes
+every referenced `.pri` into `TableViewSampleApp.pri`, which is why that file is several megabytes.
 
-```
-.\Build.cmd product
-.\Build.cmd samples
-```
-
-Building the project on its own resolves `Microsoft.WindowsAppSDK.WinUI` from the feed instead, and
-fails with `CS0234: The type or namespace name 'Tabular' does not exist` — the package is real, it
-just predates Tabular in the public winmd. To iterate on this app alone, pack and override:
-
-```
-.\pack.component.cmd /version 3.0.0-mylocal
-.\initrun.ps1 msb /q /restore Samples\TableViewSampleApp\TableViewSampleApp.csproj /p:Platform=x64 /p:WinUIVersion=3.0.0-mylocal
-```
-
-NuGet caches by version under `packages\microsoft.windowsappsdk.winui\`, so re-packing the same
-version after a control change is silently ignored — use a fresh version string, or delete that
-folder first.
-
-The control DLL, its `.pri` and its theme XBFs arrive from the package. The consuming app's build
-expands every referenced `.pri` and re-indexes it into the app's own `TableViewSampleApp.pri`, which
-is why that file is several megabytes: it contains MUXC's and Tabular's resources as well as the
-sample's.
-
-## Two things worth knowing
-
-**Tabular's theme resources must be merged.** The control resolves its own `generic.xaml` from the
-package, but the theme resources that default style depends on live in `TabularControlsResources`,
-so `App.xaml` merges that alongside `XamlControlsResources`. `SortIndicator` ships in the Tabular
-DLL rather than in MUXC — `controls/Tabular.ProjectImports.targets` is the only importer of
-`SortIndicator.vcxitems` — so `SortIndicatorForeground`, which `TableView`'s column-header style
-resolves, is absent from MUXC's dictionary. Dropping the merge produces
-`XamlParseException 0x802B000A` on the first layout pass, seen as a `0xC000027B` stowed exception
-shortly after launch. If a table appears with no header row, that is a different problem: it is
-almost always **no declared columns**, not a missing dictionary.
-
-**`TableView` is `[MUX_PREVIEW]`.** C# usage raises `CS8305`, suppressed via `NoWarn` in the project
-file. XAML usage raises `WMC1501` once per page; those are deliberately left visible.
+`App.xaml` merges `TabularControlsResources` alongside `XamlControlsResources`. `SortIndicator` ships
+in the Tabular DLL rather than in MUXC — `controls/Tabular.ProjectImports.targets` is the only
+importer of `SortIndicator.vcxitems` — so `SortIndicatorForeground`, which `TableView`'s
+column-header style resolves, is absent from MUXC's dictionary. Dropping the merge produces
+`XamlParseException 0x802B000A` on the first layout pass. A table with no header row is a different
+problem: it is almost always **no declared columns**, not a missing dictionary.
 
 ## Entry point
 
 `Program.cs` provides `Main` and the project defines `DISABLE_XAML_GENERATED_MAIN`, following the
-[DisableXamlGeneratedMain](../DisableXamlGeneratedMain) sample. This is a normal WinUI pattern, not a
-workaround.
-
-`Main` forwards command-line arguments to `App`, and `App` forwards them to `MainWindow`. Supported
-shell arguments are:
-
-- `--page=<tag>` — open one of the page-map/navigation tags directly. This is intentionally supported
-  for UIA automation and local verification.
-- `--show-dev-info` — show the developer status bar that reports the loaded Tabular controls assembly.
-- `--verify-groups` / `--verify-selection` — local automation log flags, compiled only when
-  `TableViewSampleEnableVerificationLogs=true` defines `TABLEVIEW_SAMPLE_VERIFY`. Public sample
-  builds must not write diagnostic log files next to the executable by default.
+[DisableXamlGeneratedMain](../DisableXamlGeneratedMain) sample; this is a normal WinUI pattern, not
+a workaround. `Main` forwards command-line arguments to `App`, and `App` to `MainWindow`; the
+arguments are listed in README [Run](README.md#run). A normal build must not write diagnostic log
+files next to the executable: keep logging behind `TABLEVIEW_SAMPLE_VERIFY`.
 
 ## Shell invariants
 
@@ -141,7 +105,8 @@ A page holds only the TableView behaviour it demonstrates; the generic parts are
   `RailInfoTab`) and scrolls on its own, bounded to the Example row (`Controls\RailHost.cs`).
   Options holds `SamplePresenter.Options`; Info holds `WhatToLookFor`, the page's `InfoExtras` and
   the shared `Controls\KeyboardReference.cs`.
-- `Pages\<X>Page.Status.cs` — the page's own readouts (`RefreshReadouts`).
+- `Pages\<X>Page.Status.cs` — the page's own readouts (`RefreshReadouts`); `HierarchyPage` keeps
+  its short `RefreshReadouts` in `HierarchyPage.xaml.cs`.
 - `Converters\Converters.xaml` — every page converter key, merged in `App.xaml`. Chip and tint
   brushes come from `ChipBrushes.CreateTint` / `CreateDot` (`Converters\CellConverters.cs`): shared
   instances that `ChipBrushes.Refresh` recolours in place when a Contrast theme is switched.
@@ -156,10 +121,10 @@ automation peer unless the AutomationId should change too.
 ## Snippets
 
 The Source code snippets (`Snippets\*.txt`) are generated from `<!-- snippet -->` /
-`// <snippet>` regions by `tools\Update-Snippets.ps1` (`-Tags Sort,Groups` limits it to some pages)
-and checked in. A named region (`// <snippet Groups Sort>`) in a shared or data file is appended to
-those pages' snippets; a snippet whose first line is `// snippet:manual` opts out. Keep each region
-readable on its own (declare, or take as parameters, the values it uses).
+`// <snippet>` regions by `tools\Update-Snippets.ps1` and checked in. A named region
+(`// <snippet Groups Sort>`) in a shared or data file is appended to those pages' snippets; a
+snippet whose first line is `// snippet:manual` opts out. Keep each region readable on its own
+(declare, or take as parameters, the values it uses).
 
 A snippet shows only the code an app has to write to get the page's feature, as the WinUI Gallery
 samples do, and it is the page's real code: get there by choosing the region boundaries (split a
@@ -195,6 +160,7 @@ The tool rewrites only what a page cannot avoid, and nothing else:
 - C#: whole `SetLastAction*(...)` and `RefreshReadouts();` statements are elided, and a block left
   empty shows `// …`.
 - Regions are dedented and joined with a blank line.
+
 After editing a region, run `powershell -File tools\Update-Snippets.ps1` and commit the result. The
 build's `_CheckTableViewSnippets` target runs it with `-Check` only when a source, snippet or the
 tool changed, never in design-time builds; a stale or missing snippet is a warning (`TVSNIP001`)
@@ -299,6 +265,3 @@ changing the markup.
 
 **Check it before you claim it.** Automated scans (Accessibility Insights / Fast Pass) catch a
 minority of these; most need Narrator, Tab-only navigation, 400% scaling and a portrait window.
-`AutomationProperties.AutomationId` is a contract with the UIA verification scripts: WinUI reports
-an unset AutomationId as the element's `x:Name`, so do not add an `x:Name` to an element with an
-automation peer unless the AutomationId should change too.

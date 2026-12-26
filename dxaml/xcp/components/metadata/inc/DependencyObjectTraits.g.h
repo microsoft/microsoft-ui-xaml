@@ -299,6 +299,12 @@ struct DependencyObjectTraits<CGroupStyle>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::GroupStyle;
 };
+class CHierarchyDescription;
+template<>
+struct DependencyObjectTraits<CHierarchyDescription>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::HierarchyDescription;
+};
 class HWCompNode;
 template<>
 struct DependencyObjectTraits<HWCompNode>
@@ -922,6 +928,12 @@ template<>
 struct DependencyObjectTraits<CCalendarViewHeaderAutomationPeer>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::CalendarViewHeaderAutomationPeer;
+};
+class CChildrenHierarchyDescription;
+template<>
+struct DependencyObjectTraits<CChildrenHierarchyDescription>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::ChildrenHierarchyDescription;
 };
 class CCircInterpolator;
 template<>
