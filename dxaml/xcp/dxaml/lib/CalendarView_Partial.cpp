@@ -49,11 +49,16 @@ CalendarView::CalendarView()
     , m_areDirectManipulationStateChangeHandlersHooked(false)
     , m_isSetDisplayDateRequested(true) // by default there is a displayDate request, which is m_lastDisplayedDate
     , m_isNavigationButtonClicked(false)
+    , m_hasRangeSelectionStart(false)
+    , m_isShiftRangeSelection(false)
+    , m_hasRangeHoverEnd(false)
 {
     m_today.UniversalTime = 0;
     m_maxDate.UniversalTime = 0;
     m_minDate.UniversalTime = 0;
     m_lastDisplayedDate.UniversalTime = 0;
+    m_rangeSelectionStart.UniversalTime = 0;
+    m_rangeHoverEnd.UniversalTime = 0;
 }
 
 CalendarView::~CalendarView()
@@ -1979,6 +1984,12 @@ _Check_return_ HRESULT CalendarView::OnDisplayModeChanged(
                 pScrollViewer->RemoveFocusEngagement();
             }
         }
+    }
+
+    if (oldDisplayMode == xaml_controls::CalendarViewDisplayMode_Month &&
+        newDisplayMode != xaml_controls::CalendarViewDisplayMode_Month)
+    {
+        IFC_RETURN(ClearRangeHoverPreview());
     }
 
     IFC_RETURN(UpdateLastDisplayedDate(oldDisplayMode));

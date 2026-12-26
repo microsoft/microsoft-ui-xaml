@@ -684,6 +684,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that CalendarView doesn't navigate dates for a day item key that the app already handled, nor for a key that comes from an element that isn't a calendar item.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifySingleRangeSelectionForwardReversedAndRestart)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify SingleRange selection supports forward ranges, reversed ranges, single-day completion, and starting a new range on subsequent clicks with accurate SelectedDatesChanged events.")
+            TEST_METHOD_PROPERTY(L"TestSuite", L"A")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySingleRangeSelectionSkipsBlackoutDates)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify SingleRange selection skips blackout dates cleanly when selecting a range and removes dates when IsBlackout becomes true.")
+            TEST_METHOD_PROPERTY(L"TestSuite", L"A")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySingleRangeHoverPreviewVisualFeedback)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify SingleRange selection displays hover preview visual feedback across intermediate dates in forward and reversed directions and clears it on completion or exit.")
+            TEST_METHOD_PROPERTY(L"TestSuite", L"A")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySingleRangeKeyboardNavigation)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify SingleRange keyboard selection using Space/Enter, Shift+Arrow range extension/shrinking/reversal, and Escape cancellation.")
+            TEST_METHOD_PROPERTY(L"TestSuite", L"A")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySingleRangeModeSwitchingAndXamlMarkup)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify SingleRange XAML markup parsing, UIA CanSelectMultiple, and dynamic SelectionMode transitions to/from None, Single, and Multiple.")
+            TEST_METHOD_PROPERTY(L"TestSuite", L"A")
+        END_TEST_METHOD()
+
 #define VerifyAllTimeZonesPartDecl(i) \
         BEGIN_TEST_METHOD(VerifyAllTimeZonesPart##i)\
             TEST_METHOD_PROPERTY(L"Description", L"CalendarView days and selected dates are in incorrect offset when timezone is on half hour.")\
