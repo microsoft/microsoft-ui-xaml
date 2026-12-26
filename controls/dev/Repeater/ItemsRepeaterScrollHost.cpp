@@ -10,6 +10,21 @@
 
 #include "ItemsRepeaterScrollHost.properties.cpp"
 
+namespace winrt::Microsoft::UI::Xaml::Controls
+{
+    struct ItemsRepeaterScrollHostFactory : public winrt::factory_implementation::ItemsRepeaterScrollHostT<ItemsRepeaterScrollHostFactory, ::ItemsRepeaterScrollHost>
+    {
+        // Preserve the default activation ABI used by clients compiled before composable activation was introduced.
+        winrt::IInspectable ActivateInstance() const
+        {
+            return winrt::make<::ItemsRepeaterScrollHost>();
+        }
+    };
+    CppWinRTActivatableClass(ItemsRepeaterScrollHost)
+}
+
+#include "ItemsRepeaterScrollHost.g.cpp"
+
 ItemsRepeaterScrollHost::ItemsRepeaterScrollHost()
 {
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_ItemsRepeaterScrollHost);
