@@ -14,6 +14,8 @@
 #include <FileLoader.h>
 #include <TestCleanupWrapper.h>
 #include <MUX-ETWEvents.h>
+#include <ETWWaiterProxy.h>
+#include <GuardedUIThreadHelpers.h>
 #include <WUCRenderingScopeGuard.h>
 #include <ImageEventWaitingContext.h>
 
@@ -1338,10 +1340,20 @@ void SoftwareBitmapSourceTests::TFS_6246592()
         rootPanel->Children->Clear();
         rootPanel->UpdateLayout();
     });
+
+    // A frame only trims resources that left the tree at an earlier GetTickCount64 value, so wait for it to move on.
+    const ULONGLONG removedTickCount = ::GetTickCount64();
+    VERIFY_IS_TRUE(Guarded::WaitForConditionOnUIThread([&]() { return ::GetTickCount64() > removedTickCount; }));
     TestServices::WindowHelper->WaitForIdle();
 
-    // Put the image back in as an ellipse. The ellipse uploads the SoftwareBitmap to a hardware surface off-thread,
-    // which WaitForIdle waits for.
+    // Put the image back in as an ellipse. The ellipse uploads the SoftwareBitmap to a hardware surface off-thread.
+    // The frame that WaitForIdle waits for only starts that upload, so also wait for the frame that uses the result.
+    ETWWaiterProxy imageEtwWaiter;
+
+    imageEtwWaiter.Start(
+        WINDOWS_UI_XAML_ETW_PROVIDER,
+        ImageUpdateHardwareResourcesEnd_value);
+
     RunOnUIThread([&]()
     {
         auto ellipse = ref new xaml_shapes::Ellipse();
@@ -1358,6 +1370,7 @@ void SoftwareBitmapSourceTests::TFS_6246592()
         rootPanel->Children->Append(ellipse);
     });
     TestServices::WindowHelper->WaitForIdle();
+    imageEtwWaiter.WaitForDefault();
 
     TestServices::Utilities->SetMockDCompSurfaceIdMode(MockDComp::SurfaceIdMode::XmlOrder);
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);

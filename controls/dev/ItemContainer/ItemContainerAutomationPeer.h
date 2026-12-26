@@ -16,7 +16,6 @@ public:
     virtual winrt::hstring GetNameCore();
     winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface);
     winrt::AutomationControlType GetAutomationControlTypeCore();
-    virtual winrt::hstring GetLocalizedControlTypeCore();
     virtual winrt::hstring GetClassNameCore();
 
     // IInvokeProvider

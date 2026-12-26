@@ -64,6 +64,11 @@ winrt::AutomationControlType RepeaterAutomationPeer::GetAutomationControlTypeCor
     return winrt::AutomationControlType::Group;
 }
 
+winrt::hstring RepeaterAutomationPeer::GetClassNameCore()
+{
+    return winrt::hstring_name_of<winrt::ItemsRepeater>();
+}
+
 #pragma endregion
 
 // Get the immediate child element of repeater under which this childPeer came from. 

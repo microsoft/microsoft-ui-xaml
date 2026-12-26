@@ -38,8 +38,42 @@ winrt::AutomationControlType TabViewItemAutomationPeer::GetAutomationControlType
     return winrt::AutomationControlType::TabItem;
 }
 
+// Only a text that is certain. The string representation of any other header is often just the name of its class, so
+// GetNameCore asks for it last, after the content.
+static winrt::hstring GetHeaderText(winrt::IInspectable const& header)
+{
+    if (const auto headerElement = header.try_as<winrt::UIElement>())
+    {
+        if (const auto name = winrt::AutomationProperties::GetName(headerElement); !name.empty())
+        {
+            return name;
+        }
+
+        const auto textBlock = headerElement.try_as<winrt::TextBlock>();
+        return textBlock ? textBlock.Text() : winrt::hstring{};
+    }
+
+    return winrt::unbox_value_or<winrt::hstring>(header, L"");
+}
+
 winrt::hstring TabViewItemAutomationPeer::GetNameCore()
 {
+    if (const auto tvi = Owner().try_as<winrt::TabViewItem>())
+    {
+        if (const auto name = winrt::AutomationProperties::GetName(tvi); !name.empty())
+        {
+            return name;
+        }
+
+        // The base class would take the text of the content before the header.
+        if (const auto headerText = GetHeaderText(tvi.Header()); !headerText.empty())
+        {
+            const auto label = GetLabeledBy();
+            const auto labelName = label ? label.GetName() : winrt::hstring{};
+            return labelName.empty() ? headerText : labelName;
+        }
+    }
+
     winrt::hstring returnHString = __super::GetNameCore();
 
     // If a name hasn't been provided by AutomationProperties.Name in markup:
