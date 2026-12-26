@@ -10958,8 +10958,12 @@ void CUIElement::UnsetRequiresComposition(
     // If composition requirements changed, propagate the change through the tree.
     if (didRequireCompNode && !RequiresCompositionNode())
     {
-        // Mark the element as dirty for render because it no longer has a comp node.
-        CUIElement::NWSetHasCompositionNodeDirty(this, DirtyFlags::Render);
+        // Mark the element as dirty for render because it no longer has a comp node. Dirty flags can't be propagated during
+        // the render walk. There, the element is leaving the scene and will be rendered from scratch if it returns.
+        if (!GetContext()->InRenderWalk())
+        {
+            CUIElement::NWSetHasCompositionNodeDirty(this, DirtyFlags::Render);
+        }
 
         RemoveCompositionPeer();
     }
@@ -11274,6 +11278,13 @@ CUIElement::RemoveCompositionPeer()
                 // animation completes, so if the ancestor finished unloading while there's still an implicit hide animation going,
                 // then it was canceled by something else.
                 CancelImplicitAnimation(ImplicitAnimationType::Hide);
+            }
+
+            if (m_pCompositionPeer == nullptr)
+            {
+                // The app cleared the animation while it was playing, and canceling it applied that change. This element no
+                // longer requires a comp node, so UnsetRequiresComposition has already removed it.
+                return;
             }
 
             // In sprite visuals mode we don't have any render data comp nodes to merge or split, so we can remove comp nodes
