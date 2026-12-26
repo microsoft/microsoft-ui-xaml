@@ -49,6 +49,32 @@ constexpr auto c_pipsPagerVerticalOrientationVisualState = L"VerticalOrientation
 constexpr auto c_pipsPagerButtonVerticalOrientationVisualState = L"VerticalOrientation"sv;
 constexpr auto c_pipsPagerButtonHorizontalOrientationVisualState = L"HorizontalOrientation"sv;
 
+// Gives a page button its built-in name if neither the app nor the button's style names it.
+static void UpdatePageButtonName(const winrt::Button& button, const wstring_view& resourceName, bool& hasBuiltInName)
+{
+    if (button)
+    {
+        const bool hadBuiltInName = std::exchange(hasBuiltInName, false);
+        const auto localName = button.ReadLocalValue(winrt::AutomationProperties::NameProperty());
+        if (localName.try_as<winrt::BindingExpressionBase>())
+        {
+            // The app's binding may get its value later. Setting a name would remove the binding.
+            return;
+        }
+
+        const auto builtInName = ResourceAccessor::GetLocalizedStringResource(resourceName);
+        if (hadBuiltInName && winrt::unbox_value_or<winrt::hstring>(localName, L"") == builtInName)
+        {
+            // As a local value, the built-in name would win over a name in the style.
+            button.ClearValue(winrt::AutomationProperties::NameProperty());
+        }
+        if (winrt::AutomationProperties::GetName(button).empty())
+        {
+            hasBuiltInName = true;
+            winrt::AutomationProperties::SetName(button, builtInName);
+        }
+    }
+}
 
 PipsPager::PipsPager()
 {
@@ -67,19 +93,24 @@ PipsPager::PipsPager()
             nullptr,
             nullptr);
     SetDefaultStyleKey(this);
+
+    // These run after the template binding has given the button its new style. OnPropertyChanged runs before that.
+    RegisterPropertyChangedCallback(s_PreviousButtonStyleProperty, [this](auto const&, auto const&) { UpdatePageButtonName(m_previousPageButton.get(), SR_PipsPagerPreviousPageButtonText, m_previousPageButtonHasBuiltInName); });
+    RegisterPropertyChangedCallback(s_NextButtonStyleProperty, [this](auto const&, auto const&) { UpdatePageButtonName(m_nextPageButton.get(), SR_PipsPagerNextPageButtonText, m_nextPageButtonHasBuiltInName); });
 }
 
 void PipsPager::OnApplyTemplate()
 {
-    winrt::AutomationProperties::SetName(*this, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerNameText));
+    m_defaultAutomationName = ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerNameText);
 
     m_previousPageButtonClickRevoker.revoke();
     [this](const winrt::Button button)
     {
         m_previousPageButton.set(button);
+        m_previousPageButtonHasBuiltInName = false;
         if (button)
         {
-            winrt::AutomationProperties::SetName(button, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerPreviousPageButtonText));
+            UpdatePageButtonName(button, SR_PipsPagerPreviousPageButtonText, m_previousPageButtonHasBuiltInName);
             m_previousPageButtonClickRevoker = button.Click(winrt::auto_revoke, { this, &PipsPager::OnPreviousButtonClicked });
         }
     }(GetTemplateChildT<winrt::Button>(c_previousPageButtonName, *this));
@@ -88,9 +119,10 @@ void PipsPager::OnApplyTemplate()
     [this](const winrt::Button button)
     {
         m_nextPageButton.set(button);
+        m_nextPageButtonHasBuiltInName = false;
         if (button)
         {
-            winrt::AutomationProperties::SetName(button, ResourceAccessor::GetLocalizedStringResource(SR_PipsPagerNextPageButtonText));
+            UpdatePageButtonName(button, SR_PipsPagerNextPageButtonText, m_nextPageButtonHasBuiltInName);
             m_nextPageButtonClickRevoker = button.Click(winrt::auto_revoke, { this, &PipsPager::OnNextButtonClicked });
         }
     }(GetTemplateChildT<winrt::Button>(c_nextPageButtonName, *this));
