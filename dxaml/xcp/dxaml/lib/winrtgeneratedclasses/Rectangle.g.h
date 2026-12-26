@@ -15,6 +15,13 @@
 
 #define __Rectangle_GUID "f08ddae9-8acc-4bf5-aa40-0e5431ec3409"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class Rectangle;
@@ -79,15 +86,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) RectangleFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Shapes::IRectangleStatics
+        , public ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory2
     {
-        BEGIN_INTERFACE_MAP(RectangleFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(RectangleFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(RectangleFactory, ABI::Microsoft::UI::Xaml::Shapes::IRectangleStatics)
-        END_INTERFACE_MAP(RectangleFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(RectangleFactory, ABI::Microsoft::UI::Xaml::Shapes::IRectangleFactory2)
+        END_INTERFACE_MAP(RectangleFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Shapes::IRectangle** ppInstance);
 
         // Static properties.
 
