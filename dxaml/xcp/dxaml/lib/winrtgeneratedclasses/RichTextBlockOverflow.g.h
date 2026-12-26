@@ -16,6 +16,13 @@
 
 #define __RichTextBlockOverflow_GUID "28b1261a-787e-402c-8c99-70e0e5afa1f8"
 
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
+
 namespace DirectUI
 {
     class RichTextBlockOverflow;
@@ -94,15 +101,18 @@ namespace DirectUI
     // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
     // care.
     class __declspec(novtable) RichTextBlockOverflowFactory:
-       public ctl::BetterCoreObjectActivationFactory
+       public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowStatics
+        , public ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowFactory2
     {
-        BEGIN_INTERFACE_MAP(RichTextBlockOverflowFactory, ctl::BetterCoreObjectActivationFactory)
+        BEGIN_INTERFACE_MAP(RichTextBlockOverflowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(RichTextBlockOverflowFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowStatics)
-        END_INTERFACE_MAP(RichTextBlockOverflowFactory, ctl::BetterCoreObjectActivationFactory)
+            INTERFACE_ENTRY(RichTextBlockOverflowFactory, ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflowFactory2)
+        END_INTERFACE_MAP(RichTextBlockOverflowFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
         // Factory methods.
+        IFACEMETHOD(CreateInstance)(_In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInner, _Outptr_ ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflow** ppInstance);
 
         // Static properties.
 
