@@ -150,8 +150,13 @@ namespace Microsoft.UI.Xaml.Controls
     [ContentProperty("Content")]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "6a56efac-16c1-401d-86bf-78777519b5c0")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true, PreserveDefaultActivation = true)]
     public class PickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
+        [Version(2)]
+        public PickerFlyout() { }
+
         [EventHandlerType(EventHandlerKind.TypedSenderAndArgs)]
         public event Microsoft.UI.Xaml.Controls.PickerConfirmedEventHandler Confirmed;
 
