@@ -194,8 +194,13 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.OnPropertyChangeCallback)]
     [Guids(ClassGuid = "85f354c0-e063-4129-a76c-5950923d950a")]
-    public sealed class ListPickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true, PreserveDefaultActivation = true)]
+    public class ListPickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
+        [Version(2)]
+        public ListPickerFlyout() { }
+
         public Windows.Foundation.Object ItemsSource
         {
             get;
