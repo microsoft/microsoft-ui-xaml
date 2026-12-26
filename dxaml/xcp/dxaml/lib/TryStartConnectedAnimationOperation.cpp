@@ -3,7 +3,10 @@
 
 #include "precomp.h"
 #include "TryStartConnectedAnimationOperation.h"
+#include "ConnectedAnimation.g.h"
+#include "ConnectedAnimation.h"
 #include "ConnectedAnimationService.g.h"
+#include "DispatcherTimer.g.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -19,18 +22,30 @@ TryStartConnectedAnimationOperation::TryStartConnectedAnimationOperation()
 // elements needed to register for events and then start the animation.
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::InitAndStart(_In_ ListViewBase* listview, _In_ xaml_animation::IConnectedAnimation* animation, _In_ IInspectable* item, _In_ HSTRING elementName)
 {
+    m_dispatcher = DXamlCore::GetCurrent()->GetXamlDispatcherNoRef();
     m_listview = listview;
     m_item = item;
     m_animation = animation;
-    m_elementName = elementName;
-    Start();
+    IFC_RETURN(m_elementName.Set(elementName));
+    IFC_RETURN(Start());
     return S_OK;
 }
 
+// Cancel from another thread can meet the end of the wait on this one, so there may be nothing left to clear.
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::Clear()
 {
-    IFC_RETURN(m_listview->remove_ContainerContentChanging(m_eventToken));
-    m_eventToken = {};
+    if (m_timer)
+    {
+        IFC_RETURN(m_timer->Stop());
+        m_timer = nullptr;
+    }
+
+    if (m_eventToken.value != 0)
+    {
+        IFC_RETURN(m_listview->remove_ContainerContentChanging(m_eventToken));
+        m_eventToken = {};
+    }
+
     m_listview = nullptr;
     m_item = nullptr;
     m_animation = nullptr;
@@ -39,18 +54,13 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::Clear()
 
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnStart()
 {
-    auto callback = wrl::Callback<wf::ITypedEventHandler<xaml_controls::ListViewBase*, xaml_controls::ContainerContentChangingEventArgs*>>(
-        this,
-        &TryStartConnectedAnimationOperation::OnContainerContentChanging);
-
-
     ctl::ComPtr<xaml::IUIElement> animationElement;
     {
         HRESULT hr = GetAnimationElement(&animationElement);
         if (hr == E_INVALIDARG)
         {
             // We don't have the element yet, but we might get it as the listview generates containers.
-            IFC_RETURN(m_listview->add_ContainerContentChanging(callback.Get(), &m_eventToken));
+            IFC_RETURN(WaitForElement());
             return S_OK;
         }
         IFC_RETURN(hr);
@@ -61,14 +71,46 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnStart()
     AsyncBase::TryTransitionToCompleted();
     IFC_RETURN(Clear());
     AsyncBase::FireCompletion();
-    
-    // $TODO:  Add timer call back to remove the item if we never get OnContainerContentChanging.
+
+    return S_OK;
+}
+
+// Both handlers hold the operation, because the app may have let go of it before the listview generates the container.
+_Check_return_ HRESULT TryStartConnectedAnimationOperation::WaitForElement()
+{
+    Microsoft::WRL::ComPtr<TryStartConnectedAnimationOperation> strongThis(this);
+
+    auto tickCallback = wrl::Callback<wf::IEventHandler<IInspectable*>>(
+        [strongThis](IInspectable*, IInspectable*)
+        {
+            IFC_RETURN(strongThis->OnTimerTick());
+            return S_OK;
+        });
+
+    ctl::ComPtr<DispatcherTimer> timer;
+    EventRegistrationToken tickToken;
+    IFC_RETURN(ctl::make<DispatcherTimer>(&timer));
+    IFC_RETURN(timer->add_Tick(tickCallback.Get(), &tickToken));
+    IFC_RETURN(timer->put_Interval({ 5000000 })); // 500ms
+    IFC_RETURN(timer->Start());
+    m_timer = timer;
+
+    auto callback = wrl::Callback<wf::ITypedEventHandler<xaml_controls::ListViewBase*, xaml_controls::ContainerContentChangingEventArgs*>>(
+        [strongThis](xaml_controls::IListViewBase* sender, xaml_controls::IContainerContentChangingEventArgs* args)
+        {
+            IFC_RETURN(strongThis->OnContainerContentChanging(sender, args));
+            return S_OK;
+        });
+    IFC_RETURN(m_listview->add_ContainerContentChanging(callback.Get(), &m_eventToken));
 
     return S_OK;
 }
 
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnContainerContentChanging(_In_ xaml_controls::IListViewBase* listview, _In_ xaml_controls::IContainerContentChangingEventArgs* args)
 {
+    // The operation can be over by now: canceled on another thread, or by a handler of the app that was called before this one.
+    if (!AsyncBase::ContinueAsyncOperation()) return S_OK;
+
     // Only process if this change is for the item we are looking for.
     ctl::ComPtr<IInspectable> item;
     IFC_RETURN(args->get_Item(&item));
@@ -76,13 +118,19 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnContainerContentCh
 
     ctl::ComPtr<xaml::IUIElement> animationElement;
     HRESULT hr = GetAnimationElement(&animationElement);
+
+    // GetAnimationElement asks the app's collection for the item, which can cancel the operation too.
+    if (SUCCEEDED(hr) && AsyncBase::ContinueAsyncOperation())
+    {
+        hr = m_animation->TryStart(animationElement.Get(), &m_result);
+    }
+
     if (FAILED(hr))
     {
         AsyncBase::TryTransitionToError(hr);
     }
     else
     {
-        IFC_RETURN(m_animation->TryStart(animationElement.Get(), &m_result));
         AsyncBase::TryTransitionToCompleted();
     }
 
@@ -91,19 +139,49 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnContainerContentCh
     return S_OK;
 }
 
-void TryStartConnectedAnimationOperation::OnCancel()
+// The container may never come, and nobody tells us that the animation is over: canceled, started on another element, or not
+// started within 2 seconds. So check for it. It doesn't time out while the window isn't being drawn, so don't wait then.
+_Check_return_ HRESULT TryStartConnectedAnimationOperation::OnTimerTick()
 {
-    VERIFYHR(Clear());
+    if (AsyncBase::ContinueAsyncOperation() && DXamlCore::GetCurrent()->IsRenderingFrames())
+    {
+        switch (static_cast<CConnectedAnimation*>(m_animation.Cast<ConnectedAnimation>()->GetHandle())->GetState())
+        {
+        case ConnectedAnimationState::Initialized:
+        case ConnectedAnimationState::Unloaded:
+        case ConnectedAnimationState::Prepared:
+            // It can still be started.
+            return S_OK;
+        }
+    }
+
+    AsyncBase::TryTransitionToCompleted();
+    IFC_RETURN(Clear());
+    AsyncBase::FireCompletion();
+    return S_OK;
 }
 
-void TryStartConnectedAnimationOperation::OnClose()
+void TryStartConnectedAnimationOperation::OnCancel()
 {
-    VERIFYHR(Clear());
+    // Cancel can come from any thread, but the listview and the timer belong to the UI thread.
+    if (m_dispatcher->OnDispatcherThread())
+    {
+        VERIFYHR(Clear());
+    }
+    else
+    {
+        IGNOREHR(m_dispatcher->RunAsync(MakeCallback(
+            Microsoft::WRL::ComPtr<TryStartConnectedAnimationOperation>(this),
+            &TryStartConnectedAnimationOperation::Clear)));
+    }
+
+    AsyncBase::FireCompletion();
 }
 
 STDMETHODIMP TryStartConnectedAnimationOperation::GetResults(
     _Out_ boolean *result)
 {
+    IFC_RETURN(AsyncBase::CheckValidStateForResultsCall());
     *result = m_result;
     return S_OK;
 }
@@ -126,7 +204,7 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::GetAnimationElement(
             IFC_RETURN(contentElement.As(&contentRoot));
 
             ctl::ComPtr<IInspectable> animationElementInspectable;
-            IFC_RETURN(contentRoot->FindName(m_elementName, &animationElementInspectable));
+            IFC_RETURN(contentRoot->FindName(m_elementName.Get(), &animationElementInspectable));
 
             if (animationElementInspectable != nullptr)
             {

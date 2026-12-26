@@ -19,11 +19,13 @@ namespace DirectUI
             // Used to assign unique ids to AsyncActions
             static ULONG z_ulUniqueAsyncActionId;
 
-            EventRegistrationToken m_eventToken;
+            ctl::ComPtr<IDispatcher> m_dispatcher;
+            ctl::ComPtr<xaml::IDispatcherTimer> m_timer;
+            EventRegistrationToken m_eventToken{};
             ctl::ComPtr<xaml_animation::IConnectedAnimation> m_animation;
             ctl::ComPtr<IInspectable> m_item;
             ctl::ComPtr<ListViewBase> m_listview;
-            HSTRING m_elementName{};
+            wrl_wrappers::HString m_elementName;
             boolean m_result = false;
 
         public:
@@ -53,14 +55,15 @@ namespace DirectUI
         protected:
             // wf::IAsyncAction overrides
             _Check_return_ HRESULT OnStart(void) override;
-            void OnClose(void) override;
             void OnCancel(void) override;
 
 
         private:
             _Check_return_ HRESULT Clear();
+            _Check_return_ HRESULT WaitForElement();
             _Check_return_ HRESULT GetAnimationElement(_Outptr_ xaml::IUIElement ** animationElement);
             _Check_return_ HRESULT OnContainerContentChanging(_In_ xaml_controls::IListViewBase* sender, _In_ xaml_controls::IContainerContentChangingEventArgs* args);
+            _Check_return_ HRESULT OnTimerTick();
     };
 
 }
