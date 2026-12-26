@@ -118,6 +118,16 @@ winrt::Size ItemsRepeater::MeasureOverride(winrt::Size const& availableSize)
         virtualContext->Indent(Indent());
 #endif
 
+        auto const prefetchingWrapper = EnsureItemTemplateEmptyCheck();
+        auto const releasePrefetchedElement = gsl::finally([&prefetchingWrapper]()
+            {
+                // An element prefetched by the empty check that layout did not request is dropped.
+                if (prefetchingWrapper)
+                {
+                    prefetchingWrapper->ReleasePrefetchedElement();
+                }
+            });
+
         // Checking if we have an data template and it is empty
         if (m_isItemTemplateEmpty)
         {
@@ -656,6 +666,7 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
 
     // Clear flag for bug #776
     m_isItemTemplateEmpty = false;
+    m_isItemTemplateEmptyCheckPending = false;
 
     // DataTemplate and DataTemplateSelector implement IElementFactory so
     // the wrapper is likely not required but removing it now has some compat
@@ -669,20 +680,9 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
         // RecyclePool cycle. See ItemTemplateWrapper::EnableTracking for details.
         wrapper->EnableTracking(this);
         m_itemTemplateWrapper = wrapper.as<winrt::IElementFactory>();
-        if (auto content = dataTemplate.LoadContent().as<winrt::FrameworkElement>())
-        {
-            // Due to bug https://github.com/microsoft/microsoft-ui-xaml/issues/3057, we need to get the framework
-            // to take ownership of the extra implicit ref that was returned by LoadContent. The simplest way to do
-            // this is to add it to a Children collection and immediately remove it.
-            auto children = Children();
-            children.Append(content);
-            children.RemoveAtEnd();
-        }
-        else
-        {
-            // We have a DataTemplate which is empty, so we need to set it to true
-            m_isItemTemplateEmpty = true;
-        }
+        // Whether the template is empty is checked on the first measure that has items, so that setting
+        // ItemTemplate does not build (and throw away) an element. See EnsureItemTemplateEmptyCheck.
+        m_isItemTemplateEmptyCheckPending = true;
     }
     else if (auto selector = newValue.try_as<winrt::DataTemplateSelector>())
     {
@@ -701,6 +701,38 @@ void ItemsRepeater::OnItemTemplateChanged(const winrt::IElementFactory& oldValue
     }
 
     InvalidateMeasure();
+}
+
+// A DataTemplate with no content must make the repeater request no space (bug #776). Checking
+// that requires loading the template, so it is done once per ItemTemplate, only when there are
+// items to show, and the loaded element is handed to the wrapper so the first realized item
+// reuses it. Returns the wrapper holding that element, or null when nothing was prefetched.
+winrt::com_ptr<ItemTemplateWrapper> ItemsRepeater::EnsureItemTemplateEmptyCheck()
+{
+    if (!m_isItemTemplateEmptyCheckPending)
+    {
+        return nullptr;
+    }
+
+    auto const itemsSourceView = ItemsSourceView();
+    if (!itemsSourceView || itemsSourceView.Count() == 0)
+    {
+        return nullptr;
+    }
+
+    m_isItemTemplateEmptyCheckPending = false;
+
+    // The check is only pending while m_itemTemplateWrapper is the ItemTemplateWrapper created for a DataTemplate.
+    winrt::com_ptr<ItemTemplateWrapper> wrapper;
+    wrapper.copy_from(winrt::get_self<ItemTemplateWrapper>(m_itemTemplateWrapper));
+
+    if (!wrapper->PrefetchElement())
+    {
+        m_isItemTemplateEmpty = true;
+        return nullptr;
+    }
+
+    return wrapper;
 }
 
 void ItemsRepeater::OnLayoutChanged(winrt::Layout oldValue, winrt::Layout newValue)
