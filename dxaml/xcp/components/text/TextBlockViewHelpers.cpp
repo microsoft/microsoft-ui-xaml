@@ -8,10 +8,16 @@
 #include "InlineUIContainer.h"
 
 bool TextBlockViewHelpers::AdjustPositionByCharacterCount(
-    _In_ CInlineCollection *inlines,
+    _In_opt_ CInlineCollection *inlines,
     _Inout_ int &charCount,
     _Inout_ int &adjustedPosition)
 {
+    // A Paragraph or Span whose Inlines was never read has no collection. It holds no positions, like an empty one.
+    if (inlines == nullptr)
+    {
+        return false;
+    }
+
     const auto& inlineCollection = inlines->GetCollection();
     for (auto inl : inlineCollection)
     {
@@ -87,10 +93,16 @@ bool TextBlockViewHelpers::AdjustPositionByCharacterCount(
 }
 
 bool TextBlockViewHelpers::AdjustCharacterIndexByPosition(
-    _In_ CInlineCollection *inlines,
+    _In_opt_ CInlineCollection *inlines,
     _Inout_ int &charCount,
     _Inout_ int &position)
 {
+    // A Paragraph or Span whose Inlines was never read has no collection. It holds no positions, like an empty one.
+    if (inlines == nullptr)
+    {
+        return false;
+    }
+
     const auto& inlineCollection = inlines->GetCollection();
     for (auto inl : inlineCollection)
     {
@@ -169,10 +181,16 @@ bool TextBlockViewHelpers::IsCSpanType(KnownTypeIndex typeIndex)
 }
 
 bool TextBlockViewHelpers::FindIUCPositionInInlines(
-    _In_ CInlineCollection* inlines,
+    _In_opt_ CInlineCollection* inlines,
     _In_ CInlineUIContainer* iuc,
     _Inout_ uint32_t &positionOfIUC)
 {
+    // A Paragraph or Span whose Inlines was never read has no collection. It holds no positions, like an empty one.
+    if (inlines == nullptr)
+    {
+        return false;
+    }
+
     const auto& inlineCollection = inlines->GetCollection();
     for (auto inl : inlineCollection)
     {

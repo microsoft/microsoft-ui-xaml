@@ -1863,4 +1863,509 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_GREATER_THAN(highlightPixels, static_cast<int>(selectionBounds.Width * selectionBounds.Height / 4));
     }
 
+    namespace
+    {
+        // A Paragraph, Bold or Span created in code has no inline collection until its Inlines is read. These helpers
+        // never read it.
+        xaml_docs::Paragraph^ ParagraphWithRun(Platform::String^ text)
+        {
+            auto run = ref new xaml_docs::Run();
+            run->Text = text;
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(run);
+            return paragraph;
+        }
+
+        xaml_docs::Run^ MakeRun(Platform::String^ text)
+        {
+            auto run = ref new xaml_docs::Run();
+            run->Text = text;
+            return run;
+        }
+
+        xaml_automation::Provider::ITextProvider^ GetElementTextProvider(xaml::UIElement^ element)
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(element);
+            VERIFY_IS_NOT_NULL(peer);
+            auto pattern = peer->GetPattern(xaml_automation_peers::PatternInterface::Text);
+            VERIFY_IS_NOT_NULL(pattern);
+            return safe_cast<xaml_automation::Provider::ITextProvider^>(pattern);
+        }
+
+        // Text with line breaks spelled out, so that a log line and an expected string stay on one line.
+        std::wstring Spelled(Platform::String^ text)
+        {
+            std::wstring spelled;
+            for (unsigned int i = 0; text != nullptr && i < text->Length(); i++)
+            {
+                const wchar_t c = text->Data()[i];
+                spelled += (c == L'\r') ? L"\\r" : (c == L'\n') ? L"\\n" : std::wstring(1, c);
+            }
+            return spelled;
+        }
+
+        // From a collapsed range at the start (forward) or end (backward) of the document, the count and text of
+        // each Move(Word) until it returns 0, as "count:'text'" items. In a RichTextBlock, each paragraph break reads as a
+        // word of its own ('\r\n'), and the end of the last paragraph as an empty one.
+        // So a backward walk in a RichTextBlock starts with -1:'', with or without an empty element in the content.
+        std::wstring WalkWords(xaml_automation::Provider::ITextProvider^ provider, int direction)
+        {
+            namespace AT = xaml_automation::Text;
+            auto range = provider->DocumentRange->Clone();
+            range->MoveEndpointByRange(
+                direction > 0 ? AT::TextPatternRangeEndpoint::End : AT::TextPatternRangeEndpoint::Start,
+                range,
+                direction > 0 ? AT::TextPatternRangeEndpoint::Start : AT::TextPatternRangeEndpoint::End);
+            std::wstring steps;
+            for (int step = 0; step < 12; step++)
+            {
+                const int moved = range->Move(AT::TextUnit::Word, direction);
+                steps += (steps.empty() ? L"" : L" ") + std::to_wstring(moved) + L":'" + Spelled(range->GetText(-1)) + L"'";
+                if (moved == 0)
+                {
+                    break;
+                }
+            }
+            return steps;
+        }
+
+        // The word that ExpandToEnclosingUnit(Word) gives for a collapsed range at the start or end of the document.
+        std::wstring ExpandWordAt(xaml_automation::Provider::ITextProvider^ provider, bool atEnd)
+        {
+            namespace AT = xaml_automation::Text;
+            auto range = provider->DocumentRange->Clone();
+            range->MoveEndpointByRange(
+                atEnd ? AT::TextPatternRangeEndpoint::Start : AT::TextPatternRangeEndpoint::End,
+                range,
+                atEnd ? AT::TextPatternRangeEndpoint::End : AT::TextPatternRangeEndpoint::Start);
+            range->ExpandToEnclosingUnit(AT::TextUnit::Word);
+            return Spelled(range->GetText(-1));
+        }
+
+        struct WordWalkCase
+        {
+            const wchar_t* name;
+            std::wstring forward;
+            std::wstring backward;
+            std::wstring expandAtStart;
+            std::wstring expandAtEnd;
+        };
+
+        WordWalkCase MeasureWordWalks(xaml::UIElement^ element, const wchar_t* name)
+        {
+            auto provider = GetElementTextProvider(element);
+            const WordWalkCase actual = { name, WalkWords(provider, 1), WalkWords(provider, -1), ExpandWordAt(provider, false), ExpandWordAt(provider, true) };
+            LOG_OUTPUT(L"%s, Move(Word, 1) from the start: %s", name, actual.forward.c_str());
+            LOG_OUTPUT(L"%s, Move(Word, -1) from the end: %s", name, actual.backward.c_str());
+            LOG_OUTPUT(L"%s, ExpandToEnclosingUnit(Word) at the start: '%s', at the end: '%s'", name, actual.expandAtStart.c_str(), actual.expandAtEnd.c_str());
+            return actual;
+        }
+
+        void VerifyWordWalks(const WordWalkCase& expected, const WordWalkCase& actual)
+        {
+            LOG_OUTPUT(L"Checking %s", expected.name);
+            VERIFY_ARE_EQUAL(expected.forward, actual.forward);
+            VERIFY_ARE_EQUAL(expected.backward, actual.backward);
+            VERIFY_ARE_EQUAL(expected.expandAtStart, actual.expandAtStart);
+            VERIFY_ARE_EQUAL(expected.expandAtEnd, actual.expandAtEnd);
+        }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyWordMovesOverNeverReadEmptyParagraph()
+    {
+        TestCleanupWrapper cleanup;
+
+        struct Layout
+        {
+            WordWalkCase expected;
+            std::vector<const wchar_t*> paragraphs; // nullptr: an empty Paragraph whose Inlines is never read
+        };
+        const std::vector<Layout> layouts =
+        {
+            {
+                { L"alpha / (empty) / beta",
+                  L"1:'\\r\\n' 1:'\\r\\n' 1:'beta' 0:'beta'", L"-1:'' -1:'beta' -1:'\\r\\n' -1:'\\r\\n' -1:'alpha' 0:'alpha'", L"alpha", L"" },
+                { L"alpha", nullptr, L"beta" },
+            },
+            {
+                { L"(empty) / alpha beta",
+                  L"1:'alpha ' 1:'beta' 0:'beta'", L"-1:'' -1:'beta' -1:'alpha ' -1:'\\r\\n' 0:'\\r\\n'", L"\\r\\n", L"" },
+                { nullptr, L"alpha beta" },
+            },
+            {
+                { L"alpha beta / (empty)",
+                  L"1:'beta' 1:'\\r\\n' 0:'\\r\\n'", L"-1:'' -1:'\\r\\n' -1:'beta' -1:'alpha ' 0:'alpha '", L"alpha ", L"" },
+                { L"alpha beta", nullptr },
+            },
+        };
+
+        std::vector<xaml_controls::RichTextBlock^> richTextBlocks;
+        RunOnUIThread([&]()
+        {
+            auto root = CreateTopLeftPanel();
+            for (const auto& layout : layouts)
+            {
+                auto richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+                for (auto text : layout.paragraphs)
+                {
+                    richTextBlock->Blocks->Append(text != nullptr ? ParagraphWithRun(ref new Platform::String(text)) : ref new xaml_docs::Paragraph());
+                }
+                root->Children->Append(richTextBlock);
+                richTextBlocks.push_back(richTextBlock);
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Measure every layout before checking any, so that one log shows them all.
+            std::vector<WordWalkCase> actual;
+            for (size_t i = 0; i < layouts.size(); i++)
+            {
+                actual.push_back(MeasureWordWalks(richTextBlocks[i], layouts[i].expected.name));
+            }
+            for (size_t i = 0; i < layouts.size(); i++)
+            {
+                VerifyWordWalks(layouts[i].expected, actual[i]);
+            }
+        });
+    }
+
+    void RichTextBlockIntegrationTests::VerifyWordMovesOverNeverReadEmptyBold()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        RunOnUIThread([&]()
+        {
+            richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(MakeRun(L"alpha "));
+            paragraph->Inlines->Append(ref new xaml_docs::Bold());
+            paragraph->Inlines->Append(MakeRun(L"beta gamma"));
+            richTextBlock->Blocks->Append(paragraph);
+
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(richTextBlock);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            const WordWalkCase expected = { L"RichTextBlock, alpha <Bold/>beta gamma", L"1:'beta ' 1:'gamma' 0:'gamma'", L"-1:'' -1:'gamma' -1:'beta ' -1:'alpha ' 0:'alpha '", L"alpha ", L"" };
+            VerifyWordWalks(expected, MeasureWordWalks(richTextBlock, expected.name));
+        });
+    }
+
+    void RichTextBlockIntegrationTests::VerifyWordMovesOverEmptyParagraphFromXaml()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        RunOnUIThread([&]()
+        {
+            // An empty element from XAML has no inline collection either. Nothing reads Inlines after the load.
+            richTextBlock = safe_cast<xaml_controls::RichTextBlock^>(xaml_markup::XamlReader::Load(
+                L"<RichTextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='600' FontSize='20' FontFamily='Segoe UI'>"
+                L"<Paragraph>alpha</Paragraph><Paragraph/><Paragraph>beta</Paragraph>"
+                L"</RichTextBlock>"));
+
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(richTextBlock);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            const WordWalkCase expected = { L"XAML, alpha / <Paragraph/> / beta",
+                L"1:'\\r\\n' 1:'\\r\\n' 1:'beta' 0:'beta'", L"-1:'' -1:'beta' -1:'\\r\\n' -1:'\\r\\n' -1:'alpha' 0:'alpha'", L"alpha", L"" };
+            VerifyWordWalks(expected, MeasureWordWalks(richTextBlock, expected.name));
+        });
+    }
+
+    void RichTextBlockIntegrationTests::VerifyDoubleClickSelectsWordAfterNeverReadEmptyParagraph()
+    {
+        TestCleanupWrapper cleanup;
+        if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+        {
+            TestServices::WindowHelper->RestoreForegroundWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        xaml_docs::Run^ lastRun = nullptr;
+        auto doubleTapped = std::make_shared<Event>();
+        xaml_input::DoubleTappedEventHandler^ doubleTappedHandler = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto root = CreateTopLeftPanel();
+            richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+            richTextBlock->Blocks->Append(ParagraphWithRun(L"alpha"));
+            richTextBlock->Blocks->Append(ref new xaml_docs::Paragraph());
+            lastRun = MakeRun(L"beta gamma");
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(lastRun);
+            richTextBlock->Blocks->Append(paragraph);
+            // The selection handles the double tap, so listen with handledEventsToo.
+            doubleTappedHandler = ref new xaml_input::DoubleTappedEventHandler(
+                [doubleTapped](Platform::Object^, xaml_input::DoubleTappedRoutedEventArgs^) { doubleTapped->Set(); });
+            richTextBlock->AddHandler(xaml::UIElement::DoubleTappedEvent, doubleTappedHandler, true);
+            root->Children->Append(richTextBlock);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        wf::Point gamma{};
+        RunOnUIThread([&]()
+        {
+            auto first = PositionAt(lastRun->ContentStart, 5)->GetCharacterRect(xaml_docs::LogicalDirection::Forward);
+            auto last = PositionAt(lastRun->ContentStart, 10)->GetCharacterRect(xaml_docs::LogicalDirection::Backward);
+            VERIFY_IS_GREATER_THAN(first.Height, 0.0f);
+            gamma = richTextBlock->TransformToVisual(nullptr)->TransformPoint(wf::Point((first.X + last.X) / 2, first.Y + first.Height / 2));
+        });
+
+        TestServices::InputHelper->MoveMouse(gamma);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->LeftMouseClick(gamma);
+        TestServices::InputHelper->LeftMouseClick(gamma);
+        doubleTapped->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            richTextBlock->RemoveHandler(xaml::UIElement::DoubleTappedEvent, doubleTappedHandler);
+            doubleTappedHandler = nullptr;
+            LOG_OUTPUT(L"Double-click on 'gamma' selects '%s'", Spelled(richTextBlock->SelectedText).c_str());
+            VERIFY_ARE_EQUAL(std::wstring(L"gamma"), std::wstring(richTextBlock->SelectedText->Data()));
+            VERIFY_ARE_EQUAL(lastRun->ContentStart->Offset + 5, richTextBlock->SelectionStart->Offset);
+        });
+    }
+
+    namespace
+    {
+        xaml_docs::TextHighlighter^ BlueHighlighter(int startIndex, int length)
+        {
+            auto highlighter = ref new xaml_docs::TextHighlighter();
+            highlighter->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+            xaml_docs::TextRange range = { startIndex, length };
+            highlighter->Ranges->Append(range);
+            return highlighter;
+        }
+
+        // Bounds, in capture pixels of 'root', of the characters [start, end) of a run on one line.
+        wf::Rect RunPixelBounds(xaml_docs::Run^ run, int start, int end, xaml::UIElement^ owner, xaml::UIElement^ root, float scale)
+        {
+            const wf::Rect first = CharacterRect(run->ContentStart, start, xaml_docs::LogicalDirection::Forward);
+            const wf::Rect last = CharacterRect(run->ContentStart, end, xaml_docs::LogicalDirection::Backward);
+            const wf::Rect bounds = owner->TransformToVisual(root)->TransformBounds(
+                wf::Rect(first.X, first.Y, last.X - first.X, first.Height));
+            return wf::Rect(bounds.X * scale, bounds.Y * scale, bounds.Width * scale, bounds.Height * scale);
+        }
+
+        // Blue pixels within 'bounds', leaving out 'margin' pixels along its edges.
+        int CountBluePixels(const CapturedPixels& captured, const wf::Rect& bounds, float margin)
+        {
+            int count = 0;
+            for (int y = 0; y < captured.height; y++)
+            {
+                for (int x = 0; x < captured.width; x++)
+                {
+                    const float px = x + 0.5f;
+                    const float py = y + 0.5f;
+                    if (px < bounds.X + margin || px > bounds.X + bounds.Width - margin ||
+                        py < bounds.Y + margin || py > bounds.Y + bounds.Height - margin)
+                    {
+                        continue;
+                    }
+
+                    const uint32_t pixel = captured.At(x, y);
+                    const int red = (pixel >> 16) & 0xFF;
+                    const int green = (pixel >> 8) & 0xFF;
+                    const int blue = pixel & 0xFF;
+                    if (blue > red + 100 && blue > green + 100)
+                    {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        }
+
+        struct NamedBounds
+        {
+            const wchar_t* name;
+            wf::Rect bounds;
+        };
+
+        // The blue highlight fills the highlighted word and stays off the other words.
+        void VerifyBlueHighlight(const CapturedPixels& captured, const NamedBounds& highlighted, const std::vector<NamedBounds>& others)
+        {
+            const int area = static_cast<int>(highlighted.bounds.Width * highlighted.bounds.Height);
+            const int inside = CountBluePixels(captured, highlighted.bounds, 1.0f);
+            LOG_OUTPUT(L"Blue pixels over '%s': %d of %d", highlighted.name, inside, area);
+            std::vector<int> outside;
+            for (const auto& other : others)
+            {
+                outside.push_back(CountBluePixels(captured, other.bounds, 2.0f));
+                LOG_OUTPUT(L"Blue pixels over '%s': %d", other.name, outside.back());
+            }
+
+            VERIFY_IS_GREATER_THAN(inside, area / 4);
+            for (size_t i = 0; i < others.size(); i++)
+            {
+                VERIFY_ARE_EQUAL(0, outside[i], others[i].name);
+            }
+        }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyHighlightAfterNeverReadEmptyParagraph()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        xaml_docs::Run^ firstRun = nullptr;
+        xaml_docs::Run^ lastRun = nullptr;
+        RunOnUIThread([&]()
+        {
+            richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+            firstRun = AppendParagraphWithRun(richTextBlock, L"alpha");
+            richTextBlock->Blocks->Append(ref new xaml_docs::Paragraph());
+            lastRun = AppendParagraphWithRun(richTextBlock, L"beta gamma");
+            // "gamma". Paragraph breaks hold no characters for a TextHighlighter.
+            richTextBlock->TextHighlighters->Append(BlueHighlighter(10, 5));
+
+            root = CreateTopLeftPanel();
+            root->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::White);
+            root->Children->Append(richTextBlock);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const CapturedPixels captured = CaptureElement(root);
+
+        RunOnUIThread([&]()
+        {
+            const float scale = static_cast<float>(captured.width / root->ActualWidth);
+            VerifyBlueHighlight(
+                captured,
+                { L"gamma", RunPixelBounds(lastRun, 5, 10, richTextBlock, root, scale) },
+                {
+                    { L"alpha", RunPixelBounds(firstRun, 0, 5, richTextBlock, root, scale) },
+                    { L"beta", RunPixelBounds(lastRun, 0, 4, richTextBlock, root, scale) },
+                });
+        });
+    }
+
+    void RichTextBlockIntegrationTests::VerifyTextRangeChildrenAfterNeverReadEmptyParagraph()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        xaml_docs::Run^ betaRun = nullptr;
+        RunOnUIThread([&]()
+        {
+            richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+            AppendParagraphWithRun(richTextBlock, L"alpha");
+            richTextBlock->Blocks->Append(ref new xaml_docs::Paragraph());
+            auto button = ref new xaml_controls::Button();
+            button->Content = ref new Platform::String(L"go");
+            auto container = ref new xaml_docs::InlineUIContainer();
+            container->Child = button;
+            betaRun = MakeRun(L"beta ");
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(betaRun);
+            paragraph->Inlines->Append(container);
+            paragraph->Inlines->Append(MakeRun(L" gamma"));
+            richTextBlock->Blocks->Append(paragraph);
+
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(richTextBlock);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            namespace AT = xaml_automation::Text;
+            auto textProvider = GetTextProvider(richTextBlock);
+            auto children = textProvider->DocumentRange->GetChildren();
+            VERIFY_IS_NOT_NULL(children);
+            LOG_OUTPUT(L"GetChildren of the document: %u", children->Length);
+            VERIFY_ARE_EQUAL(1u, children->Length);
+            if (children->Length != 1)
+            {
+                return;
+            }
+
+            auto range = textProvider->RangeFromChild(children[0]);
+            VERIFY_IS_NOT_NULL(range);
+            auto before = range->Clone();
+            before->MoveEndpointByUnit(AT::TextPatternRangeEndpoint::Start, AT::TextUnit::Character, -5);
+            LOG_OUTPUT(L"RangeFromChild: '%s', the five characters before it: '%s'", Spelled(range->GetText(-1)).c_str(), Spelled(before->GetText(-1)).c_str());
+
+            // RangeFromChild gives an empty range at the end of the text before the object, as it does with any paragraph
+            // before it.
+            richTextBlock->Select(betaRun->ContentEnd, betaRun->ContentEnd);
+            auto selection = textProvider->GetSelection();
+            VERIFY_ARE_EQUAL(1u, selection->Length);
+            const int startToBetaEnd = range->CompareEndpoints(AT::TextPatternRangeEndpoint::Start, selection[0], AT::TextPatternRangeEndpoint::Start);
+            const int endToBetaEnd = range->CompareEndpoints(AT::TextPatternRangeEndpoint::End, selection[0], AT::TextPatternRangeEndpoint::Start);
+            LOG_OUTPUT(L"RangeFromChild compared with the end of 'beta ': start %d, end %d", startToBetaEnd, endToBetaEnd);
+
+            VERIFY_ARE_EQUAL(std::wstring(L""), Spelled(range->GetText(-1)));
+            VERIFY_ARE_EQUAL(std::wstring(L"beta "), Spelled(before->GetText(-1)));
+            VERIFY_ARE_EQUAL(0, startToBetaEnd);
+            VERIFY_ARE_EQUAL(0, endToBetaEnd);
+        });
+    }
+
+    void RichTextBlockIntegrationTests::VerifyAutomationNameOfNeverReadEmptyHyperlink()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RichTextBlock^ richTextBlock = nullptr;
+        RunOnUIThread([&]()
+        {
+            richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+            auto hyperlink = ref new xaml_docs::Hyperlink();
+            hyperlink->NavigateUri = ref new wf::Uri(L"http://example.com/");
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(MakeRun(L"Read "));
+            paragraph->Inlines->Append(hyperlink);
+            paragraph->Inlines->Append(MakeRun(L" here"));
+            richTextBlock->Blocks->Append(paragraph);
+
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(richTextBlock);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(richTextBlock);
+            VERIFY_IS_NOT_NULL(peer);
+            auto children = peer->GetChildren();
+            VERIFY_IS_NOT_NULL(children);
+            xaml_automation_peers::AutomationPeer^ hyperlinkPeer = nullptr;
+            for (unsigned int i = 0; i < children->Size; i++)
+            {
+                if (children->GetAt(i)->GetAutomationControlType() == xaml_automation_peers::AutomationControlType::Hyperlink)
+                {
+                    hyperlinkPeer = children->GetAt(i);
+                }
+            }
+            LOG_OUTPUT(L"Automation children: %u", children->Size);
+            VERIFY_IS_NOT_NULL(hyperlinkPeer);
+
+            // Without text or AutomationProperties.Name, the name is the link's address.
+            auto name = hyperlinkPeer->GetName();
+            LOG_OUTPUT(L"Hyperlink name: '%s'", name->Data());
+            VERIFY_ARE_EQUAL(std::wstring(L"http://example.com/"), std::wstring(name->Data()));
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::RichTextBlock
