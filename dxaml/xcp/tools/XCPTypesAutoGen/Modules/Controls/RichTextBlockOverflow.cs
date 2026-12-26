@@ -8,6 +8,8 @@ namespace Microsoft.UI.Xaml.Controls
     [CodeGen(partial: true)]
     [NativeName("CRichTextBlockOverflow")]
     [Guids(ClassGuid = "28b1261a-787e-402c-8c99-70e0e5afa1f8")]
+    [Platform(typeof(WinUIContract), 1)]
+    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class RichTextBlockOverflow
         : Microsoft.UI.Xaml.FrameworkElement
     {
@@ -125,6 +127,7 @@ namespace Microsoft.UI.Xaml.Controls
 
         #endregion
 
+        [Version(2)]
         public RichTextBlockOverflow() { }
     }
 }
