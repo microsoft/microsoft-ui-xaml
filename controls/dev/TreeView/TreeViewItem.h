@@ -49,6 +49,13 @@ public:
 private:
     template <typename T> T GetAncestorView();
     com_ptr<TreeView> AncestorTreeView();
+    bool IsDragFromOwningTreeView();
+    void LeaveDragOverIfDropMissedList(TreeViewList& treeViewList, winrt::DragEventArgs const& args);
+    static void OnDragOverAfterItemHandlers(winrt::IInspectable const& sender, winrt::DragEventArgs const& args);
+    // The DragOver this item left unhandled for its own handlers although ListViewItem had handled it. Weak, so the
+    // event (and its source) isn't kept alive when the item's handlers mark it handled themselves.
+    winrt::weak_ref<winrt::DragEventArgs> m_dragOverUnhandledForItemHandlers{ nullptr };
+    bool m_dragOverAfterItemHandlersAdded{ false };
     winrt::weak_ref<winrt::TreeView> m_ancestorTreeView{ nullptr };
     tracker_ref<winrt::CheckBox> m_selectionBox{ this };
     winrt::DispatcherTimer m_expandContentTimer{ nullptr };
