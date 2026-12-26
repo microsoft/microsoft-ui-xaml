@@ -18,9 +18,13 @@ namespace MUXControlsTestApp
         {
             this.InitializeComponent();
 
-            // An items source that is only enumerable (no list or vector interface), so TabView has to count
-            // its items by iterating it.
+            // An items source that is only enumerable (no list or vector interface), so its items can only be
+            // counted by iterating it.
             IterableTabs.TabItemsSource = new EnumerableOnlyItems(new[] { "IterTab0", "IterTab1", "IterTab2", "IterTab3" });
+
+            UntypedTabs.TabItemsSource = new ArrayList { "UntypedTab0", "UntypedTab1", "UntypedTab2" };
+
+            NoTabListTabs.TabItemsSource = new List<string> { "Tab 0", "Tab 1", "Tab 2" };
         }
 
         private void KeyTabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
