@@ -6,6 +6,7 @@
 
 #include "precomp.h"
 #include "CarouselPanel.g.h"
+#include "ComboBox.g.h"
 #include "ScrollViewer.g.h"
 #include "ScrollContentPresenter.g.h"
 #include "UIElementCollection.g.h"
@@ -1665,13 +1666,17 @@ CarouselPanel::OnItemsAdd(
     xaml_primitives::GeneratorPosition position = {-1, 0};
     ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
     ctl::ComPtr<xaml::IDependencyObject> spChildAsDO;
     ctl::ComPtr<xaml::IUIElement> spUIChild;
     wf::Size childSize = {};
     INT itemCount = 0;
     INT itemUICount = 0;
     INT itemIndex = 0;
+    INT realizedIndex = 0;
     UINT childrenCount = 0;
+    UINT previousIndex = 0;
+    BOOLEAN isAlreadyInPanel = FALSE;
 
     IFC(args->get_Position(&position));
     IFC(args->get_ItemCount(&itemCount));
@@ -1707,14 +1712,26 @@ CarouselPanel::OnItemsAdd(
             goto Cleanup;
         }
         IFC(spChildAsDO.As(&spUIChild));
-        IFC(AddContainerFromGenerator(position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+
+        IFC(get_RealizedChildren(&spRealizedChildren));
+        IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
+        if (isAlreadyInPanel)
+        {
+            // The app inserts its own ComboBoxItem at a new index before it removes it from the old one. It is a row
+            // already and only has to move. The generator reports it as recycled if it has any recycled container.
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+            goto Cleanup;
+        }
+
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
+        IFC(AddContainerFromGenerator(realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 
         IFC(MeasureChild(spUIChild.Get(), m_ScrollData.m_MaxDesiredSize, &childSize));
 
         if (childrenCount > 0)
         {
-            if (position.Index <= m_iFirstVisibleChildIndex)
+            if (realizedIndex <= m_iFirstVisibleChildIndex)
             {
                 m_iVisibleStart++;
                 m_iFirstVisibleChildIndex++;
@@ -1722,7 +1739,7 @@ CarouselPanel::OnItemsAdd(
             }
             else
             {
-                if (position.Index - m_iFirstVisibleChildIndex > m_iVisibleCount - m_iAfterTrail)
+                if (realizedIndex - m_iFirstVisibleChildIndex > m_iVisibleCount - m_iAfterTrail)
                 {
                     m_iAfterTrail++;
                 }
@@ -1759,18 +1776,88 @@ HRESULT
 CarouselPanel::OnItemsReplace(
     _In_ xaml_primitives::IItemsChangedEventArgs* args)
 {
-    HRESULT hr = S_OK;
     xaml_primitives::GeneratorPosition position = {-1, 0};
-    INT itemCount = 0;
-    INT itemUICount = 0;
+    ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+    ctl::ComPtr<xaml::IDependencyObject> spNewChildAsDO;
+    ctl::ComPtr<xaml::IDependencyObject> spContainerAtPosition;
+    ctl::ComPtr<xaml::IUIElement> spNewChild;
+    BOOLEAN isItemsHost = FALSE;
+    BOOLEAN isAlreadyInPanel = FALSE;
+    INT itemIndex = 0;
+    INT realizedIndex = -1;
+    UINT previousIndex = 0;
 
-    IFC(args->get_Position(&position));
-    IFC(args->get_ItemCount(&itemCount));
-    IFC(args->get_ItemUICount(&itemUICount));
-    IFC(RemoveChildRange(position, itemCount, itemUICount));
+    IFC_RETURN(get_IsItemsHost(&isItemsHost));
+    if (!isItemsHost)
+    {
+        return S_OK;
+    }
 
-Cleanup:
-    RRETURN(hr);
+    IFC_RETURN(args->get_Position(&position));
+    IFC_RETURN(get_ItemContainerGenerator(&spGenerator));
+    IFC_RETURN(get_RealizedChildren(&spRealizedChildren));
+
+    IFC_RETURN(spGenerator.Cast<ItemContainerGenerator>()->FindRealizedChildUnknownToGenerator(spRealizedChildren.Get(), position.Index, realizedIndex));
+    if (realizedIndex >= 0)
+    {
+        IFC_RETURN(spGenerator->IndexFromGeneratorPosition(position, &itemIndex));
+        if (itemIndex >= 0)
+        {
+            IFC_RETURN(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spNewChildAsDO));
+        }
+
+        IFC_RETURN(RemoveRealizedChild(realizedIndex));
+
+        // Removing a child can run app code. If that changed the entries or the selection, another container can be at this
+        // position now, or none. Going through all containers below still finds the new one.
+        IFC_RETURN(spGenerator->IndexFromGeneratorPosition(position, &itemIndex));
+        if (itemIndex >= 0)
+        {
+            IFC_RETURN(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spContainerAtPosition));
+        }
+
+        if (spNewChildAsDO && spContainerAtPosition.Get() == spNewChildAsDO.Get())
+        {
+            IFC_RETURN(spNewChildAsDO.As(&spNewChild));
+            IFCEXPECT_RETURN(spNewChild);
+            IFC_RETURN(get_RealizedChildren(spRealizedChildren.ReleaseAndGetAddressOf()));
+            IFC_RETURN(spRealizedChildren->IndexOf(spNewChild.Get(), &previousIndex, &isAlreadyInPanel));
+
+            if (!isAlreadyInPanel)
+            {
+                IFC_RETURN(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
+                IFC_RETURN(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spNewChild.Get()));
+                return S_OK;
+            }
+        }
+    }
+
+    IFC_RETURN(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+
+    return S_OK;
+}
+
+_Check_return_
+HRESULT
+CarouselPanel::RemoveRealizedChild(
+    _In_ INT realizedIndex)
+{
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+    INT childIndex = 0;
+
+    IFC_RETURN(get_RealizedChildren(&spRealizedChildren));
+    IFC_RETURN(ChildIndexFromRealizedIndex(realizedIndex, childIndex));
+
+    // Removing the child can run app code, so the realized children have to match before that.
+    if (m_bIsVirtualizing && InRecyclingMode())
+    {
+        IFC_RETURN(spRealizedChildren->RemoveAt(realizedIndex));
+    }
+
+    IFC_RETURN(RemoveInternalChildRange(childIndex, 1));
+
+    return S_OK;
 }
 
 _Check_return_
@@ -1782,57 +1869,42 @@ CarouselPanel::RemoveChildRange(
 {
     HRESULT hr = S_OK;
     BOOLEAN isItemsHost = FALSE;
-    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
+    ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
 
     IFC(get_IsItemsHost(&isItemsHost))
-    if (isItemsHost)
+    if (isItemsHost && itemUICount > 0)
     {
-        INT pos = position.Index;
-        if (position.Offset > 0)
-        {
-            // An item is being removed after the one at the index
-            pos++;
-        }
+        INT pos = -1;
 
-        UINT nCount = 0;
-        IFC(get_Children(&spChildren));
-        IFC(spChildren->get_Size(&nCount));
+        ASSERT(itemCount == 1 && itemUICount == 1, L"The generator reports removed containers one by one.");
 
-        if (pos < static_cast<INT>(nCount))
+        IFC(get_ItemContainerGenerator(&spGenerator));
+        IFC(get_RealizedChildren(&spRealizedChildren));
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->FindRealizedChildUnknownToGenerator(spRealizedChildren.Get(), position.Index, pos));
+
+        if (pos >= 0)
         {
-            int uiCount = itemUICount;
-            ASSERT((itemCount == itemUICount) || (itemUICount == 0), L"Both ItemUICount and ItemCount should be equal or ItemUICount should be 0.");
-            if (uiCount > 0)
+            IFC(RemoveRealizedChild(pos));
+
+            if (pos >= m_iFirstVisibleChildIndex)
             {
-                RemoveInternalChildRange(pos, uiCount);
-
-                if (m_bIsVirtualizing && InRecyclingMode())
+                INT realVisibleItemCount = m_iVisibleCount - m_iAfterTrail;
+                if (pos > realVisibleItemCount)
                 {
-                    IFC(get_RealizedChildren(&spRealizedChildren));
-                    for (int i = pos + uiCount; i > pos; )
-                    {
-                        IFC(spRealizedChildren->RemoveAt(--i));
-                    }
+                    m_iAfterTrail--;
                 }
-
-                if (position.Offset <= 0)
-                {
-                    if (pos >= m_iFirstVisibleChildIndex)
-                    {
-                        INT realVisibleItemCount = m_iVisibleCount - m_iAfterTrail;
-                        if (pos > realVisibleItemCount)
-                        {
-                            m_iAfterTrail--;
-                        }
-                        m_iVisibleCount--;
-                    }
-                    else if (pos > 0)
-                    {
-                        m_iBeforeTrail--;
-                    }
-                }
+                m_iVisibleCount--;
             }
+            else if (pos > 0)
+            {
+                m_iBeforeTrail--;
+            }
+        }
+        else
+        {
+            // The container is still in use at another index, or it was only for the selection box.
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
         }
     }
 Cleanup:

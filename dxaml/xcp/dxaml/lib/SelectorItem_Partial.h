@@ -14,6 +14,7 @@ namespace DirectUI
         // and m_isPlaceholder fields.
         friend class Selector;
         friend class ListViewBase;
+        friend class ItemContainerGenerator;
 
         private:
             // Weak reference to the Selector that contains this SelectorItem.

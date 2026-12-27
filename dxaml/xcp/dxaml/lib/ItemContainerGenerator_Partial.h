@@ -148,6 +148,38 @@ namespace DirectUI
             _In_ INT index,
             _Outptr_ xaml::IDependencyObject** returnValue);
 
+        // For virtualizing panels handling ItemsChanged. An index in the generator can differ from the index in the
+        // panel's realized children, because ComboBox may have generated a container for its selection box that was
+        // never added to the panel.
+
+        // Finds the realized child of an item that was just removed or replaced. The generator has already let go of
+        // it, so it is the child that the generator no longer knows. Returns -1 if there is no such child.
+        _Check_return_ HRESULT FindRealizedChildUnknownToGenerator(
+            _In_ wfc::IVector<xaml::UIElement*>* pRealizedChildren,
+            _In_ INT generatorPositionIndex,
+            _Out_ INT& realizedIndex);
+
+        // Returns the index in the realized children for the container at an index in the generator.
+        _Check_return_ HRESULT RealizedIndexFromGeneratorIndex(
+            _In_ wfc::IVector<xaml::UIElement*>* pRealizedChildren,
+            _In_ INT generatorIndex,
+            _Out_ INT& realizedIndex);
+
+        // For CarouselPanel and OrientedVirtualizingPanel. Puts a container at an index in the panel's realized children,
+        // or moves it there from a later one. Unlike the panel's InsertContainer, this doesn't prepare the container. For a
+        // replaced item, the generator does that once it has cleared the old container.
+        template <typename TPanel>
+        static _Check_return_ HRESULT PlaceRealizedChild(
+            _In_ TPanel* pPanel,
+            _In_ INT realizedIndex,
+            _In_ xaml::IUIElement* pChild);
+
+        // Puts the panel's realized children in the order of the generator. An app that reorders its own ComboBoxItems has
+        // the same container at two indexes until it is done. Such a container goes to its first index.
+        template <typename TPanel>
+        _Check_return_ HRESULT AlignRealizedChildren(
+            _In_ TPanel* pPanel);
+
         // IReferenceTrackerInternal
         void OnReferenceTrackerWalk(INT walkType) final;
 
@@ -346,6 +378,15 @@ namespace DirectUI
             _In_ BOOLEAN isRecycling,
             _In_ BOOLEAN isFinishingDeferredAction = FALSE);
 
+        _Check_return_ HRESULT IsOwnContainerInUse(
+            _In_opt_ IInspectable* pItem,
+            _In_ xaml::IDependencyObject* pContainer,
+            _Out_ bool* pIsInUse);
+
+        _Check_return_ HRESULT UnlinkUnusedContainer(
+            _In_opt_ IInspectable* pItem,
+            _In_ xaml::IDependencyObject* pContainer);
+
         _Check_return_ HRESULT OnItemCollectionChanged(
             _In_ wfc::IObservableVector<IInspectable*>* pSender,
             _In_ wfc::IVectorChangedEventArgs* e);
@@ -404,6 +445,8 @@ namespace DirectUI
         ItemBlock* m_pItemMap; // Abstract Node for Head block
 
         INT m_iStartIndexForUIFromItem;
+        // The container that OnItemReplaced is clearing only to prepare it again.
+        xaml::IDependencyObject* m_pContainerToPrepareAgain = nullptr;
         // weak reference to IGroupItem
         ctl::WeakRefPtr m_wrPeer;
         UINT m_nLevel;

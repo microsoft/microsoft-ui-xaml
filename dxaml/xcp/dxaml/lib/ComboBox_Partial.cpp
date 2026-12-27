@@ -13,6 +13,7 @@
 #include "SolidColorBrush.g.h"
 #include "Canvas.g.h"
 #include "ItemContainerGenerator.g.h"
+#include "OrientedVirtualizingPanel.g.h"
 #include "Window.g.h"
 #include "TranslateTransform.g.h"
 #include "Storyboard.g.h"
@@ -61,7 +62,6 @@ ComboBox::ComboBox()
     , m_bShouldCarousel(false)
     , m_bShouldCenterSelectedItem(false)
     , m_bPopupHasBeenArrangedOnce(false)
-    , m_iLastGeneratedItemIndexforFaceplate(-1)
     , m_shouldPerformActions(false)
     , m_handledGamepadOrRemoteKeyDown(false)
     , m_ignoreCancelKeyDowns(false)
@@ -1007,7 +1007,7 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
 
     IFC_RETURN(get_ItemContainerGenerator(&spGenerator));
     ItemContainerGenerator* pItemContainerGenerator = spGenerator.Cast<ItemContainerGenerator>();
-    if (m_iLastGeneratedItemIndexforFaceplate > 0)
+    if (m_tpLastGeneratedContainerForFaceplate)
     {
         // This container was generated just for the purpose of extracting Content and ContentTemplate.
         // This is the case where we generated an item which was its own container (e.g. defined in XAML or code behind).
@@ -1016,14 +1016,55 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
         // We need to remove this item once popup opens (or another item takes its place on faceplate)
         // so that virtualizing panel underneath does not get items out of order.
         // We want to remove instead of recycle because we do not want to change the collection order by reusing containers for different data.
-        IFC_RETURN(pItemContainerGenerator->GeneratorPositionFromIndex(m_iLastGeneratedItemIndexforFaceplate, &generatorPosition));
-        if (generatorPosition.Offset == 0 && generatorPosition.Index >= 0)
+        // If the panel has made it one of its rows in the meantime, it has to stay in both.
+        ctl::ComPtr<xaml::IDependencyObject> spLastContainer = m_tpLastGeneratedContainerForFaceplate.Get();
+        ctl::ComPtr<xaml_controls::IPanel> spItemsHost;
+        BOOLEAN isRow = FALSE;
+
+        m_tpLastGeneratedContainerForFaceplate.Clear();
+
+        IFC_RETURN(get_ItemsHost(&spItemsHost));
+        if (spItemsHost)
         {
-            // Only remove if the position returned by Generator is correct
-            IFC_RETURN(pItemContainerGenerator->Remove(generatorPosition, 1));
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRows;
+            ctl::ComPtr<xaml::IUIElement> spLastContainerAsUIE;
+            UINT rowIndex = 0;
+
+            // The children of a virtualizing panel can include recycled containers, which aren't rows.
+            auto spCarouselPanel = spItemsHost.AsOrNull<xaml_primitives::ICarouselPanel>();
+            auto spOrientedPanel = spItemsHost.AsOrNull<xaml_primitives::IOrientedVirtualizingPanel>();
+            if (spCarouselPanel)
+            {
+                IFC_RETURN(spCarouselPanel.Cast<CarouselPanel>()->get_RealizedChildren(&spRows));
+            }
+            else if (spOrientedPanel)
+            {
+                IFC_RETURN(spOrientedPanel.Cast<OrientedVirtualizingPanel>()->get_RealizedChildren(&spRows));
+            }
+            else
+            {
+                IFC_RETURN(spItemsHost->get_Children(&spRows));
+            }
+
+            IFC_RETURN(spLastContainer.As(&spLastContainerAsUIE));
+            IFC_RETURN(spRows->IndexOf(spLastContainerAsUIE.Get(), &rowIndex, &isRow));
         }
 
-        m_iLastGeneratedItemIndexforFaceplate = -1;
+        if (!isRow)
+        {
+            // Entries may have been added or removed since then, so look up where the container is now.
+            INT containerIndex = -1;
+            IFC_RETURN(pItemContainerGenerator->IndexFromContainerImpl(spLastContainer.Get(), &containerIndex));
+            if (containerIndex >= 0)
+            {
+                IFC_RETURN(pItemContainerGenerator->GeneratorPositionFromIndex(containerIndex, &generatorPosition));
+                if (generatorPosition.Offset == 0 && generatorPosition.Index >= 0)
+                {
+                    // Only remove if the position returned by Generator is correct
+                    IFC_RETURN(pItemContainerGenerator->Remove(generatorPosition, 1));
+                }
+            }
+        }
     }
 
     if (index == -1)
@@ -1062,6 +1103,8 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
         IFC_RETURN(pItemContainerGenerator->Stop());
         m_preparingContentPresentersElement = true;
         SetPtrValue(m_tpGeneratedContainerForContentPresenter, spGeneratedComboBoxItemAsDO);
+        // An app that moves this item can have it in the collection at its old index too.
+        pItemContainerGenerator->m_iStartIndexForUIFromItem = index;
         HRESULT hr = pItemContainerGenerator->PrepareItemContainer(spGeneratedComboBoxItemAsDO.Get());
         m_tpGeneratedContainerForContentPresenter.Clear();
         m_preparingContentPresentersElement = false;
@@ -1073,7 +1116,7 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
             &spItem));
         IFC_RETURN(IsItemItsOwnContainer(spItem.Get(), &bGeneratedComboBoxItem));
         bGeneratedComboBoxItem = !bGeneratedComboBoxItem;
-        m_iLastGeneratedItemIndexforFaceplate = index;
+        SetPtrValue(m_tpLastGeneratedContainerForFaceplate, spGeneratedComboBoxItemAsDO);
     }
 
     IFC_RETURN(spComboBoxItem.Cast<ComboBoxItem>()->get_Content(&spContent));
@@ -1118,7 +1161,7 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
         // It is not connected to the visual tree which might have unintended consequences, so remove it
         IFC_RETURN(pItemContainerGenerator->GeneratorPositionFromIndex(index, &generatorPosition));
         IFC_RETURN(pItemContainerGenerator->Recycle(generatorPosition, 1));
-        m_iLastGeneratedItemIndexforFaceplate = -1;
+        m_tpLastGeneratedContainerForFaceplate.Clear();
     }
 
     return S_OK;
@@ -1235,7 +1278,16 @@ IFACEMETHODIMP ComboBox::ClearContainerForItemOverride(
     if (!bIsItemsHostInvalid && sPassedElement.Get() == m_tpSwappedOutComboBoxItem.Get())
     {
         ASSERT(!IsInline(), "m_tpSwappedOutComboBoxItem is not used in inline mode.");
-        IFC_RETURN(SetContentPresenter(-1));
+
+        ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
+        IFC_RETURN(get_ItemContainerGenerator(&spGenerator));
+
+        // A container that is only going to be prepared again keeps its content in the selection box. SetContentPresenter
+        // would also remove it from the generator, if it isn't a row, just before the generator prepares it.
+        if (spGenerator.Cast<ItemContainerGenerator>()->m_pContainerToPrepareAgain != element)
+        {
+            IFC_RETURN(SetContentPresenter(-1));
+        }
     }
 
     IFC_RETURN(ComboBoxGenerated::ClearContainerForItemOverride(element, item));

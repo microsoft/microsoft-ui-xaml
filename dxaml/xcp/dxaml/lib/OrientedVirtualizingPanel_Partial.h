@@ -29,6 +29,8 @@ namespace DirectUI
     PARTIAL_CLASS(OrientedVirtualizingPanel),
         public IManipulationDataProvider
     {
+        friend class ItemContainerGenerator;
+
         protected:
             OffsetMemento* m_pTranslatedOffsetState;
 
@@ -636,6 +638,9 @@ namespace DirectUI
                 _In_ xaml_primitives::GeneratorPosition position,
                 _In_ INT itemCount,
                 _In_ INT itemUICount);
+
+            _Check_return_ HRESULT GetSelectionBoxContainerOutsidePanel(
+                _Outptr_result_maybenull_ xaml::IDependencyObject** ppContainer);
 
     protected:
 

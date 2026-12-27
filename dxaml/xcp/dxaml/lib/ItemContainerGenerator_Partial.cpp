@@ -7,9 +7,15 @@
 #include "GroupStyle.g.h"
 #include "Panel.g.h"
 #include "GroupItem.g.h"
+#include "Selector.g.h"
 #include "SelectorItem.g.h"
 #include "ItemsChangedEventArgs.g.h"
 #include "IGeneratorHost.g.h"
+#include "CarouselPanel.g.h"
+#include "OrientedVirtualizingPanel.g.h"
+#include "UIElementCollection.g.h"
+#include "ItemsControl.g.h"
+#include "ComboBox.g.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -1163,6 +1169,171 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT
+ItemContainerGenerator::FindRealizedChildUnknownToGenerator(
+    _In_ wfc::IVector<xaml::UIElement*>* pRealizedChildren,
+    _In_ INT generatorPositionIndex,
+    _Out_ INT& realizedIndex)
+{
+    UINT nCount = 0;
+
+    realizedIndex = -1;
+    IFC_RETURN(pRealizedChildren->get_Size(&nCount));
+
+    for (INT i = MIN(generatorPositionIndex, static_cast<INT>(nCount) - 1); i >= 0; i--)
+    {
+        ctl::ComPtr<xaml::IUIElement> spChild;
+        INT itemIndex = -1;
+
+        IFC_RETURN(pRealizedChildren->GetAt(i, &spChild));
+        IFC_RETURN(IndexFromContainerImpl(spChild.Cast<UIElement>(), &itemIndex));
+        if (itemIndex == -1)
+        {
+            realizedIndex = i;
+            break;
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+ItemContainerGenerator::RealizedIndexFromGeneratorIndex(
+    _In_ wfc::IVector<xaml::UIElement*>* pRealizedChildren,
+    _In_ INT generatorIndex,
+    _Out_ INT& realizedIndex)
+{
+    realizedIndex = 0;
+
+    for (INT i = generatorIndex - 1; i >= 0; i--)
+    {
+        const xaml_primitives::GeneratorPosition position = {i, 0};
+        INT itemIndex = -1;
+
+        IFC_RETURN(IndexFromGeneratorPositionImpl(position, &itemIndex));
+        if (itemIndex >= 0)
+        {
+            ctl::ComPtr<xaml::IDependencyObject> spContainerAsDO;
+            ctl::ComPtr<xaml::IUIElement> spContainer;
+            UINT childIndex = 0;
+            BOOLEAN isInPanel = FALSE;
+
+            IFC_RETURN(ContainerFromGroupIndex(itemIndex, &spContainerAsDO));
+            IFC_RETURN(spContainerAsDO.As(&spContainer));
+            IFC_RETURN(pRealizedChildren->IndexOf(spContainer.Get(), &childIndex, &isInPanel));
+            if (isInPanel)
+            {
+                realizedIndex = static_cast<INT>(childIndex) + 1;
+                break;
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+template <typename TPanel>
+_Check_return_ HRESULT ItemContainerGenerator::PlaceRealizedChild(
+    _In_ TPanel* pPanel,
+    _In_ INT realizedIndex,
+    _In_ xaml::IUIElement* pChild)
+{
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+    INT childIndex = 0;
+    UINT realizedCount = 0;
+    UINT previousIndex = 0;
+    BOOLEAN isInPanel = FALSE;
+
+    IFC_RETURN(pPanel->get_Children(&spChildren));
+    IFC_RETURN(pPanel->get_RealizedChildren(&spRealizedChildren));
+    IFC_RETURN(spRealizedChildren->get_Size(&realizedCount));
+    IFCEXPECTRC_RETURN(realizedIndex <= static_cast<INT>(realizedCount), E_BOUNDS);
+
+    if (realizedIndex > 0)
+    {
+        IFC_RETURN(pPanel->ChildIndexFromRealizedIndex(realizedIndex - 1, childIndex));
+        childIndex++;
+    }
+
+    // Change Children first. If that fails, for example because the container is a child of another panel, the realized
+    // children still match.
+    IFC_RETURN(spChildren->IndexOf(pChild, &previousIndex, &isInPanel));
+    if (isInPanel)
+    {
+        IFC_RETURN(spChildren.template Cast<UIElementCollection>()->MoveInternal(previousIndex, childIndex));
+    }
+    else
+    {
+        IFC_RETURN(pPanel->InsertInternalChild(childIndex, pChild));
+    }
+
+    if (pPanel->m_bIsVirtualizing && pPanel->InRecyclingMode())
+    {
+        BOOLEAN isRealized = FALSE;
+        IFC_RETURN(spRealizedChildren->IndexOf(pChild, &previousIndex, &isRealized));
+        if (isRealized)
+        {
+            IFC_RETURN(spRealizedChildren->RemoveAt(previousIndex));
+        }
+        IFC_RETURN(spRealizedChildren->InsertAt(realizedIndex, pChild));
+    }
+
+    return S_OK;
+}
+
+template <typename TPanel>
+_Check_return_ HRESULT ItemContainerGenerator::AlignRealizedChildren(
+    _In_ TPanel* pPanel)
+{
+    xaml_primitives::GeneratorPosition position = {0, 0};
+    ctl::ComPtr<xaml_controls::IItemsControl> spItemsControl;
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+    INT itemIndex = 0;
+    INT realizedIndex = 0;
+
+    IFC_RETURN(pPanel->get_RealizedChildren(&spRealizedChildren));
+    IFC_RETURN(ItemsControl::GetItemsOwner(pPanel, &spItemsControl));
+    const bool isInComboBox = spItemsControl && ctl::is<xaml_controls::IComboBox>(spItemsControl);
+
+    IFC_RETURN(IndexFromGeneratorPositionImpl(position, &itemIndex));
+    while (itemIndex >= 0)
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spContainerAsDO;
+        ctl::ComPtr<xaml::IUIElement> spContainer;
+        UINT currentIndex = 0;
+        BOOLEAN isInPanel = FALSE;
+
+        IFC_RETURN(ContainerFromGroupIndex(itemIndex, &spContainerAsDO));
+        IFC_RETURN(spContainerAsDO.As(&spContainer));
+        IFCEXPECT_RETURN(spContainer);
+        IFC_RETURN(spRealizedChildren->IndexOf(spContainer.Get(), &currentIndex, &isInPanel));
+
+        const bool isAlreadyPlaced = isInPanel && static_cast<INT>(currentIndex) < realizedIndex;
+        const bool isOnlyForSelectionBox = !isInPanel && isInComboBox &&
+            spContainerAsDO.Get() == spItemsControl.template Cast<ComboBox>()->GetContainerForSelectionBox();
+
+        if (!isAlreadyPlaced && !isOnlyForSelectionBox)
+        {
+            if (!isInPanel || static_cast<INT>(currentIndex) != realizedIndex)
+            {
+                IFC_RETURN(PlaceRealizedChild(pPanel, realizedIndex, spContainer.Get()));
+            }
+            realizedIndex++;
+        }
+
+        position.Index++;
+        IFC_RETURN(IndexFromGeneratorPositionImpl(position, &itemIndex));
+    }
+
+    return S_OK;
+}
+
+template HRESULT DirectUI::ItemContainerGenerator::PlaceRealizedChild<CarouselPanel>(CarouselPanel*, INT, xaml::IUIElement*);
+template HRESULT DirectUI::ItemContainerGenerator::PlaceRealizedChild<OrientedVirtualizingPanel>(OrientedVirtualizingPanel*, INT, xaml::IUIElement*);
+template HRESULT DirectUI::ItemContainerGenerator::AlignRealizedChildren<CarouselPanel>(CarouselPanel*);
+template HRESULT DirectUI::ItemContainerGenerator::AlignRealizedChildren<OrientedVirtualizingPanel>(OrientedVirtualizingPanel*);
+
 // Return the UI element corresponding to the item at the given index
 // within the ItemCollection.
 _Check_return_ HRESULT ItemContainerGenerator::ContainerFromIndexImpl(
@@ -2206,6 +2377,56 @@ Cleanup:
     RRETURN(hr);
 }
 
+// Tells whether an item is its own container and has an index. An app that reorders such items can have one in the
+// collection twice for a moment. A container that was generated for an item is never shared, so it isn't searched for.
+_Check_return_
+HRESULT
+ItemContainerGenerator::IsOwnContainerInUse(
+    _In_opt_ IInspectable* pItem,
+    _In_ xaml::IDependencyObject* pContainer,
+    _Out_ bool* pIsInUse)
+{
+    *pIsInUse = false;
+
+    if (ctl::query_interface_cast<xaml::IDependencyObject>(pItem).Get() == pContainer)
+    {
+        INT index = -1;
+        IFC_RETURN(IndexFromContainerImpl(pContainer, &index));
+        *pIsInUse = index != -1;
+    }
+
+    return S_OK;
+}
+
+// Unlinks the container of an item that was removed or replaced. If it is still in use at another index, it keeps its link.
+_Check_return_
+HRESULT
+ItemContainerGenerator::UnlinkUnusedContainer(
+    _In_opt_ IInspectable* pItem,
+    _In_ xaml::IDependencyObject* pContainer)
+{
+    bool isInUse = false;
+
+    IFC_RETURN(IsOwnContainerInUse(pItem, pContainer, &isInUse));
+    if (!isInUse)
+    {
+        IFC_RETURN(UnlinkContainerFromItem(pContainer, FALSE));
+        return S_OK;
+    }
+
+    // Selector::NotifyOfSourceChanged has already cleared the parent of a removed item, which it can't be selected without.
+    ctl::ComPtr<IGeneratorHost> spHost;
+    IFC_RETURN(m_wrHost.As(&spHost));
+    auto spSelector = spHost.AsOrNull<ISelector>();
+    auto spSelectorItem = ctl::query_interface_cast<ISelectorItem>(pContainer);
+    if (spSelector && spSelectorItem)
+    {
+        IFC_RETURN(spSelectorItem.Cast<SelectorItem>()->SetParentSelector(spSelector.Cast<Selector>()));
+    }
+
+    return S_OK;
+}
+
 // Called  when items collection changes, before Selector is called.
 // This method won't be called for pure ItemsControl which is template part of GroupItem
 _Check_return_
@@ -2435,6 +2656,7 @@ HRESULT
 ItemContainerGenerator::OnItemRemoved(_In_ UINT nIndex)
 {
     xaml_primitives::GeneratorPosition position = {};
+    ctl::ComPtr<IInspectable> spItem;
     ctl::ComPtr<xaml::IDependencyObject> spContainer;    // the corresponding container
     int containerCount = 0;
 
@@ -2447,6 +2669,7 @@ ItemContainerGenerator::OnItemRemoved(_In_ UINT nIndex)
     if (rib)
     {
         containerCount = 1;
+        IFC_RETURN(rib->get_ItemAt(offsetFromBlockStart, &spItem));
         IFC_RETURN(rib->get_ContainerAt(offsetFromBlockStart, &spContainer));
     }
 
@@ -2478,7 +2701,7 @@ ItemContainerGenerator::OnItemRemoved(_In_ UINT nIndex)
     // the UI, so that it doesn't inherit DataContext falsely.
     if (spContainer)
     {
-        IFC_RETURN(UnlinkContainerFromItem(spContainer.Get(), FALSE));
+        IFC_RETURN(UnlinkUnusedContainer(spItem.Get(), spContainer.Get()));
     }
 
     // Check if a group has become empty and notify the parent if so, so it can be hidden.
@@ -2506,6 +2729,7 @@ ItemContainerGenerator::OnItemReplaced(_In_ UINT nIndex)
     {
         ctl::ComPtr<IGeneratorHost> spHost;
         ctl::ComPtr<wfc::IVector<IInspectable*>> spView;
+        ctl::ComPtr<IInspectable> spOldItem;
         ctl::ComPtr<IInspectable> spNewItem;
         ctl::ComPtr<xaml::IDependencyObject> spOldContainer;
         ctl::ComPtr<xaml_primitives::ISelectorItem> spOldContainerAsSelectorItem;
@@ -2517,6 +2741,7 @@ ItemContainerGenerator::OnItemReplaced(_In_ UINT nIndex)
         IFC_RETURN(get_View(&spView));
         IFC_RETURN(spView->GetAt(nIndex, &spNewItem));
 
+        IFC_RETURN(rib->get_ItemAt(offsetFromBlockStart, &spOldItem));
         IFC_RETURN(rib->get_ContainerAt(offsetFromBlockStart, &spOldContainer));
 
         // behavior of replacing is to remove the old container and
@@ -2552,12 +2777,14 @@ ItemContainerGenerator::OnItemReplaced(_In_ UINT nIndex)
         {
             ctl::ComPtr<xaml::IDependencyObject> spNewContainer;
             ctl::ComPtr<ICollectionViewGroup> spGroup;
+            bool isNewContainerInUse = false;
 
             spGroup = spNewItem.AsOrNull<ICollectionViewGroup>();
             if (!spGroup || !m_bIsGrouping)
             {
                 IFC_RETURN(spHost->GetContainerForItem(spNewItem.Get(), nullptr, &spNewContainer));
                 ASSERT(spNewContainer.Get());
+                IFC_RETURN(IsOwnContainerInUse(spNewItem.Get(), spNewContainer.Get(), &isNewContainerInUse));
 
                 // replace the old item with the new one
                 rib->RealizeItem(offsetFromBlockStart, spNewItem.Get(), spNewContainer.Get());
@@ -2577,8 +2804,18 @@ ItemContainerGenerator::OnItemReplaced(_In_ UINT nIndex)
             // tell layout what happened
             IFC_RETURN(RaiseItemsChanged(wfc::CollectionChange_ItemChanged, position, 1, 1));
 
-            IFC_RETURN(UnlinkContainerFromItem(spOldContainer.Get(), FALSE));
+            IFC_RETURN(UnlinkUnusedContainer(spOldItem.Get(), spOldContainer.Get()));
 
+            if (isNewContainerInUse)
+            {
+                // It was prepared before, so clear it first. Each prepare call then has its clear call.
+                m_pContainerToPrepareAgain = spNewContainer.Get();
+                auto resetGuard = wil::scope_exit([this]() { m_pContainerToPrepareAgain = nullptr; });
+                IFC_RETURN(spHost->ClearContainerForItem(spNewContainer.Get(), spNewItem.Get()));
+            }
+
+            // While an item is in the collection twice, preparing it has to find it at this index.
+            m_iStartIndexForUIFromItem = nIndex;
             IFC_RETURN(spHost->PrepareItemContainer(spNewContainer.Get(), spNewItem.Get()));
         }
     }

@@ -23,6 +23,8 @@
 #include "CleanUpVirtualizedItemEventArgs.g.h"
 #include "PropertyMetadata.g.h"
 #include "ItemContainerGenerator.g.h"
+#include "ItemsControl.g.h"
+#include "ComboBox.g.h"
 #include <math.h>
 #include "VisualTreeHelper.h"
 
@@ -1621,6 +1623,24 @@ Cleanup:
     RRETURN(hr);
 }
 
+namespace
+{
+    // Tells whether the container is its own item, like a ComboBoxItem in the items collection.
+    _Check_return_ HRESULT IsItemOfItsOwn(
+        _In_ xaml_controls::IItemContainerGenerator* pGenerator,
+        _In_ xaml::IDependencyObject* pContainer,
+        _Out_ bool& isItemOfItsOwn)
+    {
+        ctl::ComPtr<IInspectable> spItem;
+
+        isItemOfItsOwn = false;
+        IFC_RETURN(pGenerator->ItemFromContainer(pContainer, &spItem));
+        isItemOfItsOwn = ctl::query_interface_cast<xaml::IDependencyObject>(spItem.Get()).Get() == pContainer;
+
+        return S_OK;
+    }
+}
+
 _Check_return_
 HRESULT
 OrientedVirtualizingPanel::OnItemsAdd(
@@ -1640,6 +1660,7 @@ OrientedVirtualizingPanel::OnItemsAdd(
     BOOLEAN bIsHorizontal = FALSE;
     FLOAT availableSize = 0.0;
     UINT nlineCount = 0;
+    ctl::ComPtr<xaml::IDependencyObject> spSelectionBoxContainer;
 
     IFC(args->get_Position(&position));
     IFC(args->get_ItemCount(&itemCount));
@@ -1675,6 +1696,38 @@ OrientedVirtualizingPanel::OnItemsAdd(
             goto Cleanup;
         }
         IFC(spChildAsDO.As(&spUIChild));
+
+        {
+            bool isItemOfItsOwn = false;
+            IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
+            if (isItemOfItsOwn)
+            {
+                ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+                UINT previousIndex = 0;
+                BOOLEAN isAlreadyInPanel = FALSE;
+
+                IFC(get_RealizedChildren(&spRealizedChildren));
+                IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
+                if (isAlreadyInPanel)
+                {
+                    // The app inserts its own ComboBoxItem at a new index before it removes it from the old one. It
+                    // is a row already and only has to move.
+                    IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+                    goto Cleanup;
+                }
+            }
+        }
+
+        IFC(GetSelectionBoxContainerOutsidePanel(&spSelectionBoxContainer));
+        if (spSelectionBoxContainer)
+        {
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+            INT realizedIndex = 0;
+
+            IFC(get_RealizedChildren(&spRealizedChildren));
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
+            position.Index = realizedIndex;
+        }
 
         IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
@@ -1734,6 +1787,12 @@ OrientedVirtualizingPanel::OnItemsReplace(
     INT itemUICount = 0;
     BOOLEAN newlyRealized = FALSE;
     BOOLEAN visualOrderChanged = FALSE;
+    ctl::ComPtr<xaml::IDependencyObject> spSelectionBoxContainer;
+    ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+    bool isItemOfItsOwn = false;
+    UINT previousIndex = 0;
+    BOOLEAN isAlreadyInPanel = FALSE;
+    INT realizedIndex = 0;
 
     IFC(args->get_Position(&position));
     IFC(args->get_ItemCount(&itemCount));
@@ -1754,7 +1813,39 @@ OrientedVirtualizingPanel::OnItemsReplace(
     IFCEXPECT(!newlyRealized);
 
     IFC(spChildAsDO.As(&spUIChild));
-    IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+
+    // An app can replace the selected ComboBoxItem with itself while the selection box is the only one using it.
+    // It doesn't become a row here.
+    IFC(GetSelectionBoxContainerOutsidePanel(&spSelectionBoxContainer));
+    if (spSelectionBoxContainer && spSelectionBoxContainer.Get() == spChildAsDO.Get())
+    {
+        goto Cleanup;
+    }
+
+    IFC(get_RealizedChildren(&spRealizedChildren));
+    IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
+    IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
+
+    if (isItemOfItsOwn && isAlreadyInPanel)
+    {
+        // The app swaps or moves its own ComboBoxItems, or replaces one with itself.
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+    }
+    else
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
+
+        if (isItemOfItsOwn || !InRecyclingMode())
+        {
+            // AddContainerFromGenerator adds a container that isn't new only when recycling.
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
+        }
+        else
+        {
+            IFC(AddContainerFromGenerator(NULL, realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
+        }
+    }
+
     IFC(MeasureChildForItemsChanged(spUIChild.Get()));
 
 Cleanup:
@@ -1804,11 +1895,28 @@ OrientedVirtualizingPanel::RemoveChildRange(
             pos++;
         }
 
+        if (itemUICount > 0)
+        {
+            ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRows;
+
+            // The removed container isn't always at its generator position, for example when the selection box's
+            // container is outside the panel or an app is reordering its own ComboBoxItems.
+            IFC(get_ItemContainerGenerator(&spGenerator));
+            IFC(get_RealizedChildren(&spRows));
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->FindRealizedChildUnknownToGenerator(spRows.Get(), position.Index, pos));
+            if (pos < 0)
+            {
+                // The container is still in use at another index, or it was only for the selection box.
+                IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+            }
+        }
+
         UINT nCount = 0;
         IFC(get_Children(&spChildren));
         IFC(spChildren->get_Size(&nCount));
 
-        if (pos < static_cast<INT>(nCount))
+        if (pos >= 0 && pos < static_cast<INT>(nCount))
         {
             int uiCount = itemUICount;
             ASSERT((itemCount == itemUICount) || (itemUICount == 0), L"Both ItemUICount and ItemCount should be equal or ItemUICount should be 0.");
@@ -1871,6 +1979,41 @@ OrientedVirtualizingPanel::RemoveChildRange(
     }
 Cleanup:
     RRETURN(hr);
+}
+
+// Returns the container that ComboBox has generated for its selection box, if it isn't in the panel. The generator then
+// has one more container than the realized children, so its positions can't be used as their indexes.
+_Check_return_
+HRESULT
+OrientedVirtualizingPanel::GetSelectionBoxContainerOutsidePanel(
+    _Outptr_result_maybenull_ xaml::IDependencyObject** ppContainer)
+{
+    ctl::ComPtr<xaml_controls::IItemsControl> spItemsControl;
+
+    *ppContainer = nullptr;
+
+    IFC_RETURN(ItemsControl::GetItemsOwner(this, &spItemsControl));
+    if (spItemsControl && ctl::is<xaml_controls::IComboBox>(spItemsControl))
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spContainerAsDO = spItemsControl.Cast<ComboBox>()->GetContainerForSelectionBox();
+        if (spContainerAsDO)
+        {
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+            ctl::ComPtr<xaml::IUIElement> spContainer;
+            UINT index = 0;
+            BOOLEAN isInPanel = FALSE;
+
+            IFC_RETURN(spContainerAsDO.As(&spContainer));
+            IFC_RETURN(get_RealizedChildren(&spRealizedChildren));
+            IFC_RETURN(spRealizedChildren->IndexOf(spContainer.Get(), &index, &isInPanel));
+            if (!isInPanel)
+            {
+                IFC_RETURN(spContainerAsDO.CopyTo(ppContainer));
+            }
+        }
+    }
+
+    return S_OK;
 }
 
 void

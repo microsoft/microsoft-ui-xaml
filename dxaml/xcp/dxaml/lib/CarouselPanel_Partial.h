@@ -14,6 +14,8 @@ namespace DirectUI
     PARTIAL_CLASS(CarouselPanel),
         public IManipulationDataProvider
     {
+        friend class ItemContainerGenerator;
+
         private:
 
             // Scrolling and virtualization data.  Only used when this is the scrolling panel (IsScrolling is true).
@@ -338,6 +340,13 @@ namespace DirectUI
                 return m_bShouldCarousel;
             }
 
+            // Returns the list of childen that have been realized by the Generator.
+            // We must use this method whenever we interact with the Generator's index.
+            // In recycling mode the Children collection also contains recycled containers and thus does
+            // not map to the Generator's list.
+            _Check_return_ HRESULT get_RealizedChildren(
+                _Outptr_ wfc::IVector<xaml::UIElement*>** ppRealizedChildren);
+
         private:
             // Returns the extent in logical units in the stacking direction.
             _Check_return_ HRESULT ComputeLogicalExtent(
@@ -392,6 +401,9 @@ namespace DirectUI
 
             _Check_return_ HRESULT OnItemsReplace(
                 _In_ xaml_primitives::IItemsChangedEventArgs* args);
+
+            _Check_return_ HRESULT RemoveRealizedChild(
+                _In_ INT realizedIndex);
 
             _Check_return_ HRESULT RemoveChildRange(
                 _In_ xaml_primitives::GeneratorPosition position,
@@ -504,13 +516,6 @@ namespace DirectUI
             _Check_return_ HRESULT get_IsScrolling(_Out_ BOOLEAN* pbIsScrolling);
 
             _Check_return_ HRESULT put_IsVirtualizing(_In_ BOOLEAN isVirtualizing);
-
-            // Returns the list of childen that have been realized by the Generator.
-            // We must use this method whenever we interact with the Generator's index.
-            // In recycling mode the Children collection also contains recycled containers and thus does
-            // not map to the Generator's list.
-            _Check_return_ HRESULT get_RealizedChildren(
-                _Outptr_ wfc::IVector<xaml::UIElement*>** ppRealizedChildren);
 
             // Called when the AreScrollSnapPointsRegular property changed
             _Check_return_ HRESULT OnAreScrollSnapPointsRegularChanged();
