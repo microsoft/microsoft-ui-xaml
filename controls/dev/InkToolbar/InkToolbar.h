@@ -10,7 +10,7 @@
 //   * Dropped: ExternalActor / RadialController (Surface Dial), ITestableInkToolbar,
 //     ICoreInkIndependentInputSource, IInkPointDrawingAttributesStatics (dynamic stroke width),
 //     IInkToolbarInternal, telemetry (TraceLogging). These are OS-internal, absent from the lift.
-//   * Stencils use InkPresenterRuler / InkPresenterProtractor directly (no InkPresenterStencil base).
+//   * Stencils are the MUXC InkPresenterRuler / InkPresenterProtractor mirrors over the OS stencils.
 // ============================================================================================
 
 #pragma once
@@ -24,6 +24,7 @@
 #include "ButtonManager.h"
 #include "InkToolbarMenuButton.h"   // InkToolbarMenuButtonCheckedState
 #include "InkTelemetry.h"
+#include <winrt/Windows.UI.ViewManagement.h>
 
 class InkToolbar :
     public ReferenceTracker<InkToolbar, winrt::implementation::InkToolbarT>,
@@ -185,11 +186,23 @@ private:
     winrt::Visibility m_lastVisibility = winrt::Visibility::Collapsed;
     bool m_configuredStencilButtonIntoToggleMode = false;
 
-    // Lift adaptation: the stencil button's Ruler/Protractor DPs are never assigned (the OS stencils
-    // are ink-thread-affine, driven via the InkPresenter proxy), so SetStencilVisibility records the
-    // on-canvas stencil state here for the button/state read-backs.
+    // Lift adaptation: SetStencilVisibility records the stencil state it set here; used to hide a stencil on the
+    // previous target when the target changes. Read-backs use the presenter's stencil state (IsAnyStencilVisible).
     bool m_rulerVisible = false;
     bool m_protractorVisible = false;
+
+    // UWP parity (UpdateHighContrastPalette / OnHighContrastChanged): rebuild every system pen's high-contrast
+    // palette and re-select its brush when the system high-contrast theme changes. Subscribed while loaded.
+    void UpdateHighContrastPalette();
+    void SubscribeToHighContrastChanges();
+    void UnsubscribeFromHighContrastChanges() noexcept;
+    winrt::hstring GetHighContrastState() const;
+    winrt::Windows::UI::ViewManagement::AccessibilitySettings m_accessibilitySettings{ nullptr };
+    winrt::event_token m_highContrastChangedToken{};
+    winrt::FrameworkElement::Loaded_revoker m_loadedRevoker{};
+    // High-contrast state when last unloaded, to refresh on the next load if it changed meanwhile.
+    winrt::hstring m_lastHighContrastState;
+    bool m_hasSeenHighContrastState = false;
 
     // Most-recently selected non-eraser tool (restored after "Clear all").
     winrt::weak_ref<winrt::InkToolbarToolButton> m_mostRecentNonEraserTool;

@@ -45,9 +45,11 @@ public:
     _Check_return_ HRESULT TimeoutAnimations();
     void DelayStartOfAnimations() { m_delayStartOfAnimations = true; }
     bool AnimationStartsAreDelayed() { return m_delayStartOfAnimations; }
+    uint64_t GetProfilerServiceId();
 
 private:
     _Check_return_ HRESULT CleanupRetainedElements();
+    void TraceActiveAnimations();
 
     std::vector<xref_ptr<CConnectedAnimation>> m_animations;
     std::vector<xref_ptr<CUIElement>> m_retainedElements;
@@ -58,6 +60,9 @@ private:
 
     // allows us to delay the actual start of animations a tick if something is changing.
     bool m_delayStartOfAnimations = false;
+    uint64_t m_profilerServiceId = 0;
+    uint64_t m_lastProfilerAnimationObservationSecond = 0;
+    size_t m_profilerAnimationObservationOffset = 0;
 
 
 };
