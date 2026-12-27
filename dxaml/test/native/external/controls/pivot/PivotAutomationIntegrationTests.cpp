@@ -795,6 +795,113 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         }
 
+        void PivotAutomationIntegrationTests::VerifyPivotItemIsNamedAfterItsHeader()
+        {
+            TestCleanupWrapper cleanup;
+            xaml_controls::Pivot^ pivot = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                    LR"(<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                            <TextBlock x:Name='Label' Text='Name from the label' />
+                            <Pivot x:Name='Pivot'>
+                                <PivotItem Header='All'>
+                                    <TextBlock Text='all emails go here.' />
+                                </PivotItem>
+                                <PivotItem Header='Unread'>
+                                    <ScrollViewer>
+                                        <TextBlock Text='unread emails go here.' />
+                                    </ScrollViewer>
+                                </PivotItem>
+                                <PivotItem>
+                                    <PivotItem.Header>
+                                        <TextBlock Text='Flagged' />
+                                    </PivotItem.Header>
+                                    <TextBlock Text='flagged emails go here.' />
+                                </PivotItem>
+                                <PivotItem>
+                                    <PivotItem.Header>
+                                        <TextBlock Text='Drafts' />
+                                    </PivotItem.Header>
+                                    <StackPanel>
+                                        <TextBlock Text='drafts go here.' />
+                                    </StackPanel>
+                                </PivotItem>
+                                <PivotItem>
+                                    <PivotItem.Header>
+                                        <StackPanel AutomationProperties.Name='Urgent'>
+                                            <TextBlock Text='!' />
+                                        </StackPanel>
+                                    </PivotItem.Header>
+                                    <TextBlock Text='urgent emails go here.' />
+                                </PivotItem>
+                                <PivotItem x:Name='ItemWithObjectHeader'>
+                                    <TextBlock Text='old emails go here.' />
+                                </PivotItem>
+                                <PivotItem Header='Sent' AutomationProperties.Name='Name from the app'>
+                                    <TextBlock Text='sent emails go here.' />
+                                </PivotItem>
+                                <PivotItem x:Name='LabeledItem' Header='Archive'>
+                                    <TextBlock Text='archived emails go here.' />
+                                </PivotItem>
+                                <PivotItem>
+                                    <TextBlock Text='no header here.' />
+                                </PivotItem>
+                            </Pivot>
+                        </StackPanel>)"));
+
+                pivot = safe_cast<xaml_controls::Pivot^>(rootPanel->FindName(L"Pivot"));
+                xaml_automation::AutomationProperties::SetLabeledBy(
+                    safe_cast<xaml_controls::PivotItem^>(rootPanel->FindName(L"LabeledItem")),
+                    safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"Label")));
+
+                // This header is neither a value nor an element. It converts to a string, but the text of the content comes first.
+                safe_cast<xaml_controls::PivotItem^>(rootPanel->FindName(L"ItemWithObjectHeader"))->Header =
+                    ref new wf::Uri(L"http://contoso.com/");
+
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto verifyNames = [&](const wchar_t* expectedNames)
+            {
+                // Each name is put in brackets, so that an item without a name can be seen too.
+                std::wstring namesInTree;
+                std::wstring namesOfItems;
+
+                RunOnUIThread([&]()
+                {
+                    auto itemsInTree = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(pivot)->GetChildren();
+                    VERIFY_ARE_EQUAL(pivot->Items->Size, itemsInTree->Size);
+
+                    for (unsigned int i = 0; i < itemsInTree->Size; i++)
+                    {
+                        auto item = safe_cast<xaml_controls::PivotItem^>(pivot->Items->GetAt(i));
+                        auto itemPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(item);
+
+                        namesInTree += L"[" + std::wstring(itemsInTree->GetAt(i)->GetName()->Data()) + L"]";
+                        namesOfItems += L"[" + std::wstring(itemPeer->GetName()->Data()) + L"]";
+                    }
+                });
+
+                VERIFY_ARE_EQUAL(std::wstring(expectedNames), namesInTree, L"Names of the items in the automation tree of the Pivot");
+                VERIFY_ARE_EQUAL(std::wstring(expectedNames), namesOfItems, L"Names from the automation peers of the PivotItems");
+            };
+
+            verifyNames(L"[All][Unread][Flagged][Drafts][Urgent][old emails go here.][Name from the app][Name from the label][no header here.]");
+
+            LOG_OUTPUT(L"Change the header of the first PivotItem. Its name should follow.");
+            RunOnUIThread([&]()
+            {
+                safe_cast<xaml_controls::PivotItem^>(pivot->Items->GetAt(0))->Header = ref new Platform::String(L"Inbox");
+            });
+
+            verifyNames(L"[Inbox][Unread][Flagged][Drafts][Urgent][old emails go here.][Name from the app][Name from the label][no header here.]");
+        }
+
         xaml_controls::Pivot^ PivotAutomationIntegrationTests::SetupPivotAutomationTest()
         {
             xaml_controls::Pivot^ pivot = nullptr;
