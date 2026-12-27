@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using Common;
 using MUXControlsTestApp.Utilities;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -153,6 +154,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Failure means: InfoBar::UpdateIconVisibility no longer picks the right IconStates state from IsIconVisible and
         //     IconSource, so the InfoBar would show the standard icon, a custom icon, or no icon at the wrong times.
         [TestMethod]
+        [TestProperty("BVT", "True")]
         public void VerifyIconVisibilityVisualStates()
         {
             var infoBar = CreateLoadedInfoBar();
@@ -306,6 +308,171 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     infoBar.IsOpen = false;
                 }
             });
+        }
+
+        // Scenario: Creates an automation peer for an InfoBar whose Title has 70,000 characters, puts it in the tree and
+        //     opens it, closes it, then reopens it with a short title. The opened notification text that
+        //     InfoBar::UpdateVisibility composes for the peer (StringUtil::FormatString) is then longer than the
+        //     FormatMessage output limit (64K characters), so composing it fails.
+        // Expected: Opening still completes: InfoBarVisible state, AccessibilityView Control, and the "Title" TextBlock shows
+        //     the whole title. Closing reaches InfoBarCollapsed / AccessibilityView Raw and raises Closed once
+        //     (Programmatic). Reopening with a short title shows InfoBarVisible again. Nothing throws.
+        // Failure means: a failed notification text breaks opening or closing an InfoBar that has an automation peer
+        //     (InfoBar::UpdateVisibility), or the InfoBar no longer shows or hides itself correctly afterwards.
+        [TestMethod]
+        public void VerifyInfoBarWithOversizedTitleOpensAndCloses()
+        {
+            const int titleLength = 70000;
+            string longTitle = new string('a', titleLength);
+            InfoBar infoBar = null;
+            var closedReasons = new List<InfoBarCloseReason>();
+            global::System.Exception uiException = null;
+
+            string GetVisibilityState()
+            {
+                var root = VisualTreeHelper.GetChild(infoBar, 0) as FrameworkElement;
+                Verify.IsNotNull(root, "InfoBar template root");
+                foreach (var group in VisualStateManager.GetVisualStateGroups(root))
+                {
+                    if (group.Name == "InfoBarVisibility")
+                    {
+                        return group.CurrentState?.Name;
+                    }
+                }
+                return null;
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    infoBar = new InfoBar { Title = longTitle, Message = "Message" };
+                    infoBar.Closed += (s, e) => closedReasons.Add(e.Reason);
+                    Verify.IsNotNull(FrameworkElementAutomationPeer.CreatePeerForElement(infoBar), "InfoBar automation peer");
+                    Content = infoBar;
+                    Content.UpdateLayout();
+                    Verify.AreEqual("InfoBarCollapsed", GetVisibilityState(), "A closed InfoBar starts collapsed.");
+
+                    infoBar.IsOpen = true;
+                    Content.UpdateLayout();
+                }
+                catch (global::System.Exception e)
+                {
+                    uiException = e;
+                }
+            });
+            IdleSynchronizer.Wait();
+            Verify.IsNull(uiException, "Opening an InfoBar with an oversized title must not throw: " + uiException);
+
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    Verify.IsTrue(infoBar.IsOpen);
+                    Verify.AreEqual("InfoBarVisible", GetVisibilityState());
+                    Verify.AreEqual(Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Control, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAccessibilityView(infoBar));
+                    var title = VisualTreeUtils.FindVisualChildByName(infoBar, "Title") as Microsoft.UI.Xaml.Controls.TextBlock;
+                    Verify.IsNotNull(title, "Title template part");
+                    Verify.AreEqual(titleLength, title.Text.Length, "The Title TextBlock shows the whole title.");
+
+                    infoBar.IsOpen = false;
+                    Content.UpdateLayout();
+                    Verify.IsFalse(infoBar.IsOpen);
+                    Verify.AreEqual("InfoBarCollapsed", GetVisibilityState());
+                    Verify.AreEqual(Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAccessibilityView(infoBar));
+                    Verify.AreEqual(1, closedReasons.Count, "Closed is raised once.");
+                    Verify.AreEqual(InfoBarCloseReason.Programmatic, closedReasons[0]);
+
+                    infoBar.Title = "Title";
+                    infoBar.IsOpen = true;
+                    Content.UpdateLayout();
+                    Verify.AreEqual("InfoBarVisible", GetVisibilityState(), "Reopening with a short title shows the InfoBar.");
+                    Verify.AreEqual(Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Control, Microsoft.UI.Xaml.Automation.AutomationProperties.GetAccessibilityView(infoBar));
+                }
+                catch (global::System.Exception e)
+                {
+                    uiException = e;
+                }
+            });
+            IdleSynchronizer.Wait();
+            Verify.IsNull(uiException, "Closing and reopening the InfoBar must not throw: " + uiException);
+        }
+    }
+
+    // Not an ApiTestBase and isolated, because the test shuts XAML down on a thread of its own.
+    [TestClass]
+    public class InfoBarShutdownTests
+    {
+        // Scenario: Shows an open InfoBar on a second UI thread and shuts that thread's DispatcherQueue down while the window
+        //     is still open. The InfoBar's Unloaded handler sets IsOpen=false, which queues the closed notification.
+        // Expected: The InfoBar closes in the handler, and the thread shuts down without a crash.
+        // Failure means: InfoBarAutomationPeer raises a notification that was queued before XAML shut down, although the
+        //     shutdown has disconnected the peer. The test process then ends with an access violation.
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        public void VerifyClosingInUnloadedDuringXamlShutdownDoesNotCrash()
+        {
+            global::System.Exception failure = null;
+            bool wasOpen = false;
+            bool closedInUnloaded = false;
+            bool queuedWorkRanAfterShutdown = false;
+            var appDispatcherQueue = IdleSynchronizer.DispatcherQueue;
+
+            var thread = new global::System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var controller = Microsoft.UI.Dispatching.DispatcherQueueController.CreateOnCurrentThread();
+                    using var xaml = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.InitializeForCurrentThread();
+
+                    var infoBar = new InfoBar { Title = "Title", Message = "Message", IsOpen = true };
+                    infoBar.Loaded += (s, e) =>
+                    {
+                        infoBar.UpdateLayout();
+                        wasOpen = AutomationProperties.GetAccessibilityView(infoBar) == AccessibilityView.Control;
+                        controller.DispatcherQueue.EnqueueEventLoopExit();
+                    };
+                    infoBar.Unloaded += (s, e) =>
+                    {
+                        infoBar.IsOpen = false;
+                        closedInUnloaded = AutomationProperties.GetAccessibilityView(infoBar) == AccessibilityView.Raw;
+
+                        // This runs right after the notification that the InfoBar has just queued.
+                        controller.DispatcherQueue.TryEnqueue(() =>
+                            queuedWorkRanAfterShutdown = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.GetForCurrentThread() == null);
+                    };
+                    var window = new Window { Content = infoBar };
+                    window.Activate();
+                    controller.DispatcherQueue.RunEventLoop();
+
+                    controller.ShutdownQueue();
+                    global::System.GC.KeepAlive(window);
+                }
+                catch (global::System.Exception e)
+                {
+                    failure = e;
+                }
+            });
+            thread.SetApartmentState(global::System.Threading.ApartmentState.STA);
+            thread.Start();
+
+            bool finished = thread.Join(global::System.TimeSpan.FromSeconds(60));
+
+            // Starting XAML on the second thread launched the app again there, which made that thread's queue the one that
+            // the assembly cleanup uses to exit the app. Point it back to the app's own thread.
+            var restored = new global::System.Threading.ManualResetEvent(false);
+            appDispatcherQueue.TryEnqueue(() =>
+            {
+                IdleSynchronizer.Init();
+                restored.Set();
+            });
+            Verify.IsTrue(restored.WaitOne(global::System.TimeSpan.FromSeconds(60)), "The app's UI thread still runs.");
+
+            Verify.IsTrue(finished, "The second UI thread shuts down.");
+            Verify.IsNull(failure, "The second UI thread must not fail: " + failure);
+            Verify.IsTrue(wasOpen, "Precondition: the InfoBar was open and had its template.");
+            Verify.IsTrue(closedInUnloaded, "Precondition: the InfoBar was closed in Unloaded during the shutdown.");
+            Verify.IsTrue(queuedWorkRanAfterShutdown, "Precondition: work queued in Unloaded ran after XAML had shut down.");
         }
     }
 }
