@@ -27,6 +27,15 @@ public:
         int targetIndex,
         const winrt::Size& availableSize,
         const winrt::VirtualizingLayoutContext& context) = 0;
+    // Minor offset of an item in a line limited by maxItemsPerLine: the anchor, or the last item of a line that is
+    // generated backward. Not called for layouts with unlimited lines (e.g. StackLayout, FlowLayout).
+    virtual float Algorithm_GetAnchorMinorOffset(
+        int /*anchorIndex*/,
+        const winrt::Size& /*availableSize*/,
+        const winrt::VirtualizingLayoutContext& /*context*/)
+    {
+        return 0.0f;
+    }
     virtual winrt::Rect Algorithm_GetExtent(
         const winrt::Size& availableSize,
         const winrt::VirtualizingLayoutContext& context,
