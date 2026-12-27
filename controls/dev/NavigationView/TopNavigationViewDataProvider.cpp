@@ -128,6 +128,15 @@ std::vector<int> TopNavigationViewDataProvider::ConvertPrimaryIndexToIndex(std::
     return indexes;
 }
 
+int TopNavigationViewDataProvider::ConvertIndexToOriginalIndex(int index, NavigationViewSplitVectorID vectorID)
+{
+    if (auto const vector = GetVector(vectorID))
+    {
+        return vector->TryIndexToIndexInOriginalVector(index);
+    }
+    return -1;
+}
+
 int TopNavigationViewDataProvider::ConvertOriginalIndexToIndex(int originalIndex)
 {
     auto const vector = GetVector(IsItemInPrimaryList(originalIndex) ? NavigationViewSplitVectorID::PrimaryList : NavigationViewSplitVectorID::OverflowList);

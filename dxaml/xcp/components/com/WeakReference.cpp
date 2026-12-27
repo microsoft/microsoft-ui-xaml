@@ -32,7 +32,14 @@ ctl::Details::WeakReferenceImpl::Resolve(_In_ REFIID iid, _Outptr_opt_ IInspecta
     {
         // use the stack variable pointing to source reference to prevent a case
         // where we AV because m_pSourceRef has been cleared out by GC
-        IFC_RETURN(ctl::as_iunknown(pSourceRef)->QueryInterface(iid, (void **)objectReference));
+        const HRESULT hr = ctl::as_iunknown(pSourceRef)->QueryInterface(iid, (void **)objectReference);
+        if (FAILED(hr))
+        {
+            // Give back the reference taken above, otherwise the source leaks. No reference was handed out here,
+            // so this can be the last one if another thread let go of the source in the meantime.
+            pSourceRef->ReleaseDirect();
+            IFC_RETURN(hr);
+        }
     }
 
     InterlockedDecrement(&m_cSourceRef);

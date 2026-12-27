@@ -19,6 +19,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterMousePanningPage.xaml.cs">
       <DependentUpon>ScrollPresenterMousePanningPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterPanRequestedEventArgsPage.xaml.cs">
+      <DependentUpon>ScrollPresenterPanRequestedEventArgsPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)ScrollPresenterScrollSnapPointsPage.xaml.cs">
       <DependentUpon>ScrollPresenterScrollSnapPointsPage.xaml</DependentUpon>
     </Compile>
@@ -77,6 +80,11 @@
       <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
     </Page>
     <Page Include="$(MSBuildThisFileDirectory)ScrollPresenterMousePanningPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+      <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
+    </Page>
+    <Page Include="$(MSBuildThisFileDirectory)ScrollPresenterPanRequestedEventArgsPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
       <IncludeInWindowsAppx>false</IncludeInWindowsAppx>
