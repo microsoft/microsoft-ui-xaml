@@ -6,8 +6,10 @@
 #include "AutoSuggestBoxHelper.h"
 #include "CornerRadiusFilterConverter.h"
 #include "ResourceAccessor.h"
+#include "SharedHelpers.h"
 
 static constexpr auto c_popupName = L"SuggestionsPopup"sv;
+static constexpr auto c_upwardTransformName = L"UpwardTransform"sv;
 static constexpr auto c_popupBorderName = L"SuggestionsContainer"sv;
 static constexpr auto c_textBoxName = L"TextBox"sv;
 static constexpr auto c_textBoxBorderName = L"BorderElement"sv;
@@ -71,48 +73,73 @@ void AutoSuggestBoxHelper::OnKeepInteriorCornersSquarePropertyChanged(
 void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sender, const winrt::IInspectable& args)
 {
     auto autoSuggestBox = sender.as<winrt::AutoSuggestBox>();
-    auto revokers = autoSuggestBox.GetValue(AutoSuggestEventRevokersProperty()).as<AutoSuggestEventRevokers>();
-
-    if (!revokers->m_popupOpenedRevoker || !revokers->m_popupClosedRevoker)
+    auto revokers = autoSuggestBox.GetValue(AutoSuggestEventRevokersProperty()).try_as<AutoSuggestEventRevokers>();
+    auto popup = GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox);
+    if (!revokers || revokers->m_popup.get() == popup)
     {
-        if (auto popup = GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox))
+        return;
+    }
+
+    revokers->m_popupOffsetChangedRevoker.revoke();
+    revokers->m_popupOpenedRevoker.revoke();
+    revokers->m_popupClosedRevoker.revoke();
+    revokers->m_popup = nullptr;
+
+    if (!popup)
+    {
+        return;
+    }
+
+    auto autoSuggestBoxWeakRef = winrt::make_weak(autoSuggestBox);
+    auto popupWeakRef = winrt::make_weak(popup);
+    revokers->m_popup = popupWeakRef;
+
+    revokers->m_popupOpenedRevoker = popup.Opened(winrt::auto_revoke,
+        [autoSuggestBoxWeakRef](const winrt::IInspectable&, const winrt::IInspectable&)
         {
-            auto autoSuggestBoxWeakRef = winrt::make_weak(autoSuggestBox);
+            if (auto autoSuggestBox = autoSuggestBoxWeakRef.get())
+            {
+                UpdateCornerRadius(autoSuggestBox, /*isPopupOpen=*/true);
+            }
+        });
 
-            revokers->m_popupOpenedRevoker = popup.Opened(winrt::auto_revoke,
-                [autoSuggestBoxWeakRef](const winrt::IInspectable& sender, const winrt::IInspectable& args)
+    revokers->m_popupClosedRevoker = popup.Closed(winrt::auto_revoke,
+        [autoSuggestBoxWeakRef](const winrt::IInspectable&, const winrt::IInspectable&)
+        {
+            if (auto autoSuggestBox = autoSuggestBoxWeakRef.get())
+            {
+                UpdateCornerRadius(autoSuggestBox, /*isPopupOpen=*/false);
+            }
+        });
+
+    const winrt::DependencyPropertyChangedCallback onOffsetChanged =
+        [autoSuggestBoxWeakRef, popupWeakRef](const winrt::DependencyObject&, const winrt::DependencyProperty&)
+        {
+            if (auto popup = popupWeakRef.get(); popup && popup.IsOpen())
+            {
+                // The offset callback can run before the popup applies its new position.
+                SharedHelpers::QueueCallbackForCompositionRendering([autoSuggestBoxWeakRef, popupWeakRef]()
                 {
-                    if (auto autoSuggestBox = autoSuggestBoxWeakRef.get())
+                    auto autoSuggestBox = autoSuggestBoxWeakRef.get();
+                    auto popup = popupWeakRef.get();
+                    if (autoSuggestBox && popup && popup.IsOpen() &&
+                        GetKeepInteriorCornersSquare(autoSuggestBox) &&
+                        popup == GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox))
                     {
-                        UpdateCornerRadius(autoSuggestBox, /*IsDropDownOpen=*/true);
-
-                        auto revokers = autoSuggestBox.GetValue(AutoSuggestEventRevokersProperty()).as<AutoSuggestEventRevokers>();
-                        if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, autoSuggestBox))
-                        {
-                            revokers->m_popupBorderLayoutUpdatedRevoker = popupBorder.LayoutUpdated(winrt::auto_revoke,
-                                [autoSuggestBoxWeakRef](const winrt::IInspectable&, const winrt::IInspectable&)
-                                {
-                                    if (auto autoSuggestBox = autoSuggestBoxWeakRef.get())
-                                    {
-                                        UpdateCornerRadius(autoSuggestBox, /*IsDropDownOpen=*/true);
-                                    }
-                                });
-                        }
+                        UpdateCornerRadius(autoSuggestBox, /*isPopupOpen=*/true);
                     }
                 });
+            }
+        };
 
-            revokers->m_popupClosedRevoker = popup.Closed(winrt::auto_revoke,
-                [autoSuggestBoxWeakRef](const winrt::IInspectable& sender, const winrt::IInspectable& args)
-                {
-                    if (auto autoSuggestBox = autoSuggestBoxWeakRef.get())
-                    {
-                        auto revokers = autoSuggestBox.GetValue(AutoSuggestEventRevokersProperty()).as<AutoSuggestEventRevokers>();
-                        revokers->m_popupBorderLayoutUpdatedRevoker.revoke();
-
-                        UpdateCornerRadius(autoSuggestBox, /*IsDropDownOpen=*/false);
-                    }
-                });
-        }
+    // The placement code writes to the transform when that template part is present.
+    if (auto transform = GetTemplateChildT<winrt::TranslateTransform>(c_upwardTransformName, autoSuggestBox))
+    {
+        revokers->m_popupOffsetChangedRevoker = RegisterPropertyChanged(transform, winrt::TranslateTransform::YProperty(), onOffsetChanged);
+    }
+    else
+    {
+        revokers->m_popupOffsetChangedRevoker = RegisterPropertyChanged(popup, winrt::Popup::VerticalOffsetProperty(), onOffsetChanged);
     }
 }
 

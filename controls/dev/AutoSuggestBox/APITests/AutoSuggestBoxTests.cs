@@ -4,10 +4,13 @@
 using Common;
 using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using System.Linq;
 using System.Collections.Generic;
 using MUXControlsTestApp;
+using Windows.Foundation;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -53,6 +56,103 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.IsTrue(new CornerRadius(0, 0, overlayCornerRadius.BottomRight, overlayCornerRadius.BottomLeft) == popupBorder.CornerRadius
                     || new CornerRadius(overlayCornerRadius.TopRight, overlayCornerRadius.TopLeft, 0, 0) == popupBorder.CornerRadius);
             });
+        }
+
+        [TestMethod]
+        public void VerifyCornerRadiusAfterPopupTransformChanges()
+        {
+            AutoSuggestBox autoSuggestBox = null;
+            TextBox textBox = null;
+            Border popupBorder = null;
+            var inputRadius = new CornerRadius(8);
+            var popupRadius = new CornerRadius(6);
+            Size popupSize = default;
+            bool openedAbove = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                autoSuggestBox = new AutoSuggestBox
+                {
+                    CornerRadius = inputRadius,
+                    Width = 240,
+                    ItemsSource = new[] { "One", "Two" },
+                    Template = (ControlTemplate)XamlReader.Load(@"
+                        <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                         xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                         TargetType='AutoSuggestBox'>
+                            <Grid x:Name='LayoutRoot'>
+                                <TextBox x:Name='TextBox' CornerRadius='{TemplateBinding CornerRadius}'/>
+                                <Popup x:Name='SuggestionsPopup'>
+                                    <Border x:Name='SuggestionsContainer' Height='80'>
+                                        <Border.RenderTransform>
+                                            <TranslateTransform x:Name='UpwardTransform'/>
+                                        </Border.RenderTransform>
+                                        <ListView x:Name='SuggestionsList'/>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                        </ControlTemplate>")
+                };
+                autoSuggestBox.Resources["OverlayCornerRadius"] = popupRadius;
+                AutoSuggestBoxHelper.SetKeepInteriorCornersSquare(autoSuggestBox, true);
+            });
+
+            TestUtilities.SetAsVisualTreeRoot(autoSuggestBox);
+            RunOnUIThread.Execute(() => autoSuggestBox.IsSuggestionListOpen = true);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                textBox = TestUtilities.FindDescendents<TextBox>(autoSuggestBox).Single(e => e.Name == "TextBox");
+                var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(autoSuggestBox.XamlRoot)
+                    .Single(p => p.Name == "SuggestionsPopup");
+                popupBorder = (Border)popup.Child;
+                popupSize = new Size(popupBorder.ActualWidth, popupBorder.ActualHeight);
+                Verify.IsGreaterThan(popupSize.Height, 0.0);
+
+                openedAbove = PopupRelativeY() < 0;
+                VerifyPopupPlacement(openedAbove);
+
+                // Set the same transform that native popup placement updates.
+                MovePopupTo(openedAbove ? 40 : -120);
+            });
+            RunOnUIThread.WaitForTick();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyPopupPlacement(!openedAbove);
+                MovePopupTo(openedAbove ? -120 : 40);
+            });
+            RunOnUIThread.WaitForTick();
+            RunOnUIThread.Execute(() =>
+            {
+                VerifyPopupPlacement(openedAbove);
+                autoSuggestBox.IsSuggestionListOpen = false;
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(inputRadius, textBox.CornerRadius);
+                Verify.AreEqual(popupRadius, popupBorder.CornerRadius);
+            });
+
+            void MovePopupTo(double y)
+            {
+                var transform = (TranslateTransform)popupBorder.RenderTransform;
+                transform.Y += y - PopupRelativeY();
+            }
+
+            double PopupRelativeY() => popupBorder.TransformToVisual(textBox).TransformPoint(new Point()).Y;
+
+            void VerifyPopupPlacement(bool isAbove)
+            {
+                var expectedInputRadius = isAbove ? new CornerRadius(0, 0, 8, 8) : new CornerRadius(8, 8, 0, 0);
+                var expectedPopupRadius = isAbove ? new CornerRadius(6, 6, 0, 0) : new CornerRadius(0, 0, 6, 6);
+                Verify.IsTrue(autoSuggestBox.IsSuggestionListOpen);
+                Verify.AreEqual(isAbove, PopupRelativeY() < 0);
+                Verify.AreEqual(popupSize, new Size(popupBorder.ActualWidth, popupBorder.ActualHeight));
+                Verify.AreEqual(expectedInputRadius, textBox.CornerRadius, "The TextBox should have square corners on the popup edge.");
+                Verify.AreEqual(expectedPopupRadius, popupBorder.CornerRadius, "The popup should have square corners on the TextBox edge.");
+            }
         }
 
         [TestMethod]
