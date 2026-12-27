@@ -206,7 +206,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             "Microsoft.UI.Xaml.Controls.FocusDisengagedEventArgs",
             "Microsoft.UI.Xaml.Controls.FocusEngagedEventArgs",
             "Microsoft.UI.Xaml.Controls.HasValidationErrorsChangedEventArgs",
-            "Microsoft.UI.Xaml.Controls.HubSectionCollection",
             "Microsoft.UI.Xaml.Controls.IsTextTrimmedChangedEventArgs",
             "Microsoft.UI.Xaml.Controls.ItemCollection",
             "Microsoft.UI.Xaml.Controls.ItemContainerGenerator",
