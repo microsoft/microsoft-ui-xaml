@@ -140,6 +140,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::GroupDescription_GroupNames:
     case KnownPropertyIndex::ToggleSwitch_OnContent:
     case KnownPropertyIndex::ToggleSwitch_OffContent:
+    case KnownPropertyIndex::Validation_Errors:
     {
         IFC_RETURN(GetDefaultValueFromPeer(referenceObject, defaultValue));
         return S_OK;

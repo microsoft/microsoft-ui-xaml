@@ -84,6 +84,106 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             });
         }
 
+        [TestMethod]
+        [Description("Elements have no errors at first, and Errors is never null.")]
+        public void Defaults()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var box = new TextBox();
+                VerifyErrors(box, "");
+            });
+        }
+
+        [TestMethod]
+        [Description("The shared empty collection does not keep elements alive that are bound to it.")]
+        public void EmptyCollectionDoesNotLeak()
+        {
+            var elements = new List<WeakReference>();
+            WeakReference inTree = null;
+            UIExecutor.Execute(() =>
+            {
+                AddElementsBoundToErrors(elements);
+                inTree = AddElementToTree();
+            });
+            CollectGarbageWhileAnyExists(elements);
+            Verify.AreEqual(4, elements.Count);
+            Verify.AreEqual(0, elements.Count(Exists));
+
+            // An element that only the tree holds, so this can tell the element from its managed wrapper.
+            Verify.IsTrue(Exists(inTree));
+        }
+
+        [TestMethod]
+        [Description("The shared empty collection does not keep an object alive that listens to it and never stops.")]
+        public void EmptyCollectionDoesNotKeepHandlers()
+        {
+            var listeners = new List<WeakReference>();
+            UIExecutor.Execute(() => listeners.Add(AddListenerToEmptyErrors()));
+            CollectGarbageWhileAnyExists(listeners);
+            Verify.AreEqual(0, listeners.Count(Exists));
+        }
+
+        private sealed class ErrorsListener
+        {
+            public List<string> Changes { get; } = new List<string>();
+
+            public void OnVectorChanged(IObservableVector<object> sender, IVectorChangedEventArgs args)
+                => Changes.Add($"{args.CollectionChange} {args.Index}");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference AddListenerToEmptyErrors()
+        {
+            var listener = new ErrorsListener();
+            ((IObservableVector<object>)Validation.GetErrors(new Border())).VectorChanged += listener.OnVectorChanged;
+            return new WeakReference(listener);
+        }
+
+        private static void CollectGarbageWhileAnyExists(List<WeakReference> references)
+        {
+            for (int i = 0; i < 10 && references.Any(Exists); i++)
+            {
+                TestServices.WindowHelper.WaitForIdle();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+        }
+
+        // Not IsAlive, which can be false when only the managed wrapper is gone.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool Exists(WeakReference reference) => reference.Target != null;
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static WeakReference AddElementToTree()
+        {
+            var element = new Border();
+            TestServices.WindowHelper.WindowContent = element;
+            return new WeakReference(element);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AddElementsBoundToErrors(List<WeakReference> elements)
+        {
+            var box = new TextBox();
+            var text = new TextBlock();
+            var items = new ItemsControl();
+            var source = new CollectionViewSource();
+            BindingOperations.SetBinding(text, TextBlock.TextProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)[0].ErrorContent") });
+            BindingOperations.SetBinding(items, ItemsControl.ItemsSourceProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)") });
+            BindingOperations.SetBinding(source, CollectionViewSource.SourceProperty, new Binding { Source = box, Path = new PropertyPath("(Validation.Errors)") });
+            Verify.AreSame(Validation.GetErrors(box), items.ItemsSource);
+            Verify.AreSame(Validation.GetErrors(box), source.Source);
+            Verify.AreEqual(0, source.View.Count);
+            elements.AddRange(new DependencyObject[] { box, text, items, source }.Select(element => new WeakReference(element)));
+        }
+
+        private static void VerifyErrors(DependencyObject element, string expected)
+        {
+            Verify.AreEqual(expected, string.Join("|", Validation.GetErrors(element).Select(error => error.ErrorContent)));
+            Verify.AreEqual(expected.Length > 0, Validation.GetHasError(element));
+        }
+
         private static void VerifyThrows(Action action)
         {
             Exception exception = null;

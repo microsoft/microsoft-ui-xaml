@@ -2851,6 +2851,15 @@ _Check_return_ HRESULT DependencyObject::GetDefaultValueCallback(
     HRESULT hr = S_OK;
     ctl::ComPtr<DependencyObject> spReferenceObjectDO;
 
+    // An attached property that any object can have, so the peer does not know its default.
+    if (pDP->GetIndex() == KnownPropertyIndex::Validation_Errors)
+    {
+        ctl::ComPtr<IInspectable> spErrors;
+        IFC(DXamlCore::GetCurrent()->GetEmptyValidationErrors(&spErrors));
+        pValue->SetIInspectableAddRef(spErrors.Get());
+        goto Cleanup;
+    }
+
     IFC(DXamlCore::GetCurrent()->GetPeer(pReferenceObject, &spReferenceObjectDO));
     IFCFAILFAST(spReferenceObjectDO->GetDefaultValue2(pDP, pValue));
 
