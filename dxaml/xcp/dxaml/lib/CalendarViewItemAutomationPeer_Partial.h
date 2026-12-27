@@ -14,6 +14,7 @@ namespace DirectUI
             IFACEMETHOD(GetPatternCore)(_In_ xaml_automation_peers::PatternInterface patternInterface, _Outptr_ IInspectable** ppReturnValue);
             IFACEMETHOD(GetClassNameCore)(_Out_ HSTRING* returnValue);
             IFACEMETHOD(GetAutomationControlTypeCore)(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue);
+            IFACEMETHOD(IsEnabledCore)(_Out_ BOOLEAN* pReturnValue) override;
 
             _Check_return_ HRESULT get_ColumnImpl(_Out_ INT* pValue) override;
             _Check_return_ HRESULT get_RowImpl(_Out_ INT* pValue) override;

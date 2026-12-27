@@ -12,8 +12,30 @@
 #pragma once
 
 #include "CalendarViewBaseItem.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __CalendarViewItem_GUID "274b7c18-04f5-411a-8e73-25bea5e12a79"
+
+#pragma region forwarders
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem, impl_type>
+    {
+        impl_type* This() { return this->template This_helper<impl_type>(); }
+        IFACEMETHOD(get_Date)(_Out_ ABI::Windows::Foundation::DateTime* pValue) override { return This()->get_Date(pValue); }
+        IFACEMETHOD(get_IsBlackout)(_Out_ BOOLEAN* pValue) override { return This()->get_IsBlackout(pValue); }
+        IFACEMETHOD(put_IsBlackout)(BOOLEAN value) override { return This()->put_IsBlackout(value); }
+    };
+}
+#endif
+#pragma endregion
 
 namespace DirectUI
 {
@@ -21,10 +43,21 @@ namespace DirectUI
 
     class __declspec(novtable) CalendarViewItemGenerated:
         public DirectUI::CalendarViewBaseItem
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem, CalendarViewItemGenerated >
+#endif
     {
         friend class DirectUI::CalendarViewItem;
 
+        INSPECTABLE_CLASS(L"Microsoft.UI.Xaml.Controls.Primitives.CalendarViewItem");
 
+        BEGIN_INTERFACE_MAP(CalendarViewItemGenerated, DirectUI::CalendarViewBaseItem)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(CalendarViewItemGenerated, ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem)
+#else
+            INTERFACE_ENTRY(DUMMYINTERFACE, IUnknown)
+#endif
+        END_INTERFACE_MAP(CalendarViewItemGenerated, DirectUI::CalendarViewBaseItem)
 
     public:
         CalendarViewItemGenerated();
@@ -43,8 +76,10 @@ namespace DirectUI
         }
 
         // Properties.
-        _Check_return_ HRESULT get_Date(_Out_ ABI::Windows::Foundation::DateTime* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Date(_Out_ ABI::Windows::Foundation::DateTime* pValue);
         virtual _Check_return_ HRESULT put_Date(ABI::Windows::Foundation::DateTime value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_IsBlackout(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_IsBlackout(BOOLEAN value);
 
         // Events.
 
@@ -62,3 +97,56 @@ namespace DirectUI
 
 #include "CalendarViewItem_Partial.h"
 
+namespace DirectUI
+{
+    // Note that the ordering of the base types here is important - the base factory comes first, followed by all the
+    // interfaces specific to this type.  By doing this, we allow every Factory's CreateInstance method to be more
+    // COMDAT-folding-friendly.  Because this ensures that the first vfptr contains GetTypeIndex, it means that all
+    // CreateInstance functions with the same base factory generate the same assembly instructions and thus will
+    // fold together.  This is significant for binary size in Microsoft.UI.Xaml.dll so change this only with great
+    // care.
+    class __declspec(novtable) CalendarViewItemFactory:
+       public ctl::AbstractActivationFactory
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItemStatics
+#endif
+    {
+        BEGIN_INTERFACE_MAP(CalendarViewItemFactory, ctl::AbstractActivationFactory)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(CalendarViewItemFactory, ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItemStatics)
+#else
+            INTERFACE_ENTRY(DUMMYINTERFACE, IUnknown)
+#endif
+        END_INTERFACE_MAP(CalendarViewItemFactory, ctl::AbstractActivationFactory)
+
+    public:
+        // Factory methods.
+
+        // Static properties.
+
+        // Dependency properties.
+        IFACEMETHOD(get_DateProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_IsBlackoutProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+
+        // Attached properties.
+
+        // Static methods.
+
+        // Static events.
+
+    protected:
+        HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override;
+
+        KnownTypeIndex GetTypeIndex() const override
+        {
+            return KnownTypeIndex::CalendarViewItem;
+        }
+
+
+    private:
+
+        // Customized static properties.
+
+        // Customized static  methods.
+    };
+}

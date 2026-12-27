@@ -462,6 +462,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_NoFocusCandidateFoundEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_CommandBarOverflowPresenter();
     _Check_return_ IActivationFactory* CreateActivationFactory_DragItemsCompletedEventArgs();
+    _Check_return_ IActivationFactory* CreateActivationFactory_CalendarViewItem();
     _Check_return_ IActivationFactory* CreateActivationFactory_ImageAutomationPeer();
     _Check_return_ IActivationFactory* CreateActivationFactory_ThumbAutomationPeer();
     _Check_return_ IActivationFactory* CreateActivationFactory_PerspectiveTransform3D();
@@ -573,6 +574,7 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_HubSectionAutomationPeer();
     _Check_return_ IActivationFactory* CreateActivationFactory_TimePickerAutomationPeer();
     _Check_return_ IActivationFactory* CreateActivationFactory_ManipulationCompletedRoutedEventArgs();
+    _Check_return_ IActivationFactory* CreateActivationFactory_CalendarViewItemChangingEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_CommandingContextChangedEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_ContainerContentChangingEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_ContentDialogButtonClickEventArgs();
@@ -1123,6 +1125,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Input.NoFocusCandidateFoundEventArgs"), &DirectUI::CreateActivationFactory_NoFocusCandidateFoundEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CommandBarOverflowPresenter"), &DirectUI::CreateActivationFactory_CommandBarOverflowPresenter)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.DragItemsCompletedEventArgs"), &DirectUI::CreateActivationFactory_DragItemsCompletedEventArgs)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Primitives.CalendarViewItem"), &DirectUI::CreateActivationFactory_CalendarViewItem)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.Peers.ImageAutomationPeer"), &DirectUI::CreateActivationFactory_ImageAutomationPeer)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.Peers.ThumbAutomationPeer"), &DirectUI::CreateActivationFactory_ThumbAutomationPeer)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.Media3D.PerspectiveTransform3D"), &DirectUI::CreateActivationFactory_PerspectiveTransform3D)
@@ -1234,6 +1237,7 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.Peers.HubSectionAutomationPeer"), &DirectUI::CreateActivationFactory_HubSectionAutomationPeer)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Automation.Peers.TimePickerAutomationPeer"), &DirectUI::CreateActivationFactory_TimePickerAutomationPeer)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Input.ManipulationCompletedRoutedEventArgs"), &DirectUI::CreateActivationFactory_ManipulationCompletedRoutedEventArgs)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CalendarViewItemChangingEventArgs"), &DirectUI::CreateActivationFactory_CalendarViewItemChangingEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.CommandingContextChangedEventArgs"), &DirectUI::CreateActivationFactory_CommandingContextChangedEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ContainerContentChangingEventArgs"), &DirectUI::CreateActivationFactory_ContainerContentChangingEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ContentDialogButtonClickEventArgs"), &DirectUI::CreateActivationFactory_ContentDialogButtonClickEventArgs)
