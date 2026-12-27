@@ -3309,15 +3309,15 @@ namespace WebView2Temporary
             Verify.AreNotEqual(memoryBitmap, IntPtr.Zero);
             if (memoryBitmap != IntPtr.Zero)
             {
-                NativeMethods.SelectObject(memoryHdc, memoryBitmap);
+                IntPtr previousObject = NativeMethods.SelectObject(memoryHdc, memoryBitmap);
+
                 // A failed capture leaves the bitmap black, which could match the reference by accident.
                 Verify.IsTrue(NativeMethods.PrintWindow(targetHwnd, memoryHdc, NativeMethods.PW_RENDERFULLCONTENT), "PrintWindow failed.");
 
-                var dpi = NativeMethods.GetDpiForWindow(targetHwnd);
-                var scale = dpi / 96.0;
+                VerifyWebViewMatchesBackdrop(webViewName, targetRect, memoryHdc);
 
-                VerifyWebViewMatchesBackdrop(webViewName, scale, targetRect, memoryHdc);
-
+                // GDI doesn't delete a bitmap that is still selected into a device context.
+                NativeMethods.SelectObject(memoryHdc, previousObject);
                 NativeMethods.DeleteObject(memoryBitmap);
             }
 
@@ -3329,24 +3329,24 @@ namespace WebView2Temporary
         // window, and a transparent WebView2 must show the same. Without transparency it shows a solid theme color.
         // Comparing against that reference, rather than expecting acrylic, keeps the check independent of how the
         // capture renders the system backdrop (PrintWindow draws it black), the wallpaper, and window activation.
-        static void VerifyWebViewMatchesBackdrop(string webViewName, double scale, NativeMethods.RECT windowRect, IntPtr memoryHdc)
+        static void VerifyWebViewMatchesBackdrop(string webViewName, NativeMethods.RECT windowRect, IntPtr memoryHdc)
         {
             Rectangle bounds = FindElement.ById(webViewName).BoundingRectangle;
 
-            // BoundingRectangle is in screen coordinates, but the captured bitmap starts at the window's origin.
+            // BoundingRectangle and the captured bitmap both use physical pixels, so no DPI scaling is needed. But
+            // BoundingRectangle is in screen coordinates, and the bitmap starts at the window's origin.
             int left = bounds.X - windowRect.Left;
             int top = bounds.Y - windowRect.Top;
 
-            uint reference = GetCapturedPixel(memoryHdc, scale, left - 20, top + bounds.Height / 2);
+            uint reference = GetCapturedPixel(memoryHdc, left - 20, top + bounds.Height / 2);
             Log.Comment("Backdrop reference left of {0}: 0x{1:x6}", webViewName, reference);
-            Log.Warning("The backdrop check may fail locally if monitor DPI is not 100%.");
 
             // The grid starts at a quarter of the size, which keeps it clear of the page's label in the top-left corner.
             foreach (int row in new[] { 1, 2, 3 })
             {
                 foreach (int column in new[] { 1, 2, 3 })
                 {
-                    uint color = GetCapturedPixel(memoryHdc, scale, left + column * bounds.Width / 4, top + row * bounds.Height / 4);
+                    uint color = GetCapturedPixel(memoryHdc, left + column * bounds.Width / 4, top + row * bounds.Height / 4);
                     Verify.IsTrue(ColorsMatch(color, reference),
                         string.Format("TransparentAcrylicBackdropTest: {0} sample ({1},{2}) is 0x{3:x6}, but the backdrop next to it is 0x{4:x6}.",
                             webViewName, column, row, color, reference));
@@ -3354,11 +3354,11 @@ namespace WebView2Temporary
             }
         }
 
-        static uint GetCapturedPixel(IntPtr memoryHdc, double scale, int x, int y)
+        static uint GetCapturedPixel(IntPtr memoryHdc, int x, int y)
         {
             const uint CLR_INVALID = 0xFFFFFFFF;
 
-            uint color = NativeMethods.GetPixel(memoryHdc, Convert.ToInt32(x * scale), Convert.ToInt32(y * scale));
+            uint color = NativeMethods.GetPixel(memoryHdc, x, y);
             Verify.AreNotEqual(CLR_INVALID, color, string.Format("Pixel ({0},{1}) is outside the captured window bitmap.", x, y));
             return color;
         }
