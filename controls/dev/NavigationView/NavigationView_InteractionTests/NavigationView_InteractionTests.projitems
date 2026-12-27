@@ -10,6 +10,7 @@
     <Import_RootNamespace>NavigationView_InteractionTests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationViewCoveragePart1InteractionTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)EventTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)FocusBehaviorTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)PaneBehaviorTests.cs" />
@@ -17,5 +18,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)CommonTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)SelectionTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)TopModeTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NavigationView41BKeyboardTests.cs" />
   </ItemGroup>
 </Project>

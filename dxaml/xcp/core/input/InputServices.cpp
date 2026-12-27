@@ -14313,6 +14313,30 @@ CInputServices::UpdateManipulationOverpanModes(
         &horizontalOverpanMode /*pHorizontalOverpanMode*/,
         &verticalOverpanMode /*pVerticalOverpanMode*/));
 
+    if (horizontalOverpanMode != XcpDMOverpanModeDefault || verticalOverpanMode != XcpDMOverpanModeDefault)
+    {
+        // Overpan suppression only has reflex curves for the primary content and the top/left headers. Secondary contents
+        // and clips (sticky headers, Pivot's header) would still follow the full overpan, so those viewports keep the
+        // default overpan, also after DisableOverpan.
+        xref_ptr<CDMContent> spContent;
+        bool hasSecondaryContent = false;
+        for (UINT32 iContent = 0; !hasSecondaryContent && iContent < pViewport->GetContentsCount(); iContent++)
+        {
+            IFC(pViewport->GetContent(iContent, spContent.ReleaseAndGetAddressOf()));
+            hasSecondaryContent = spContent && (spContent->GetContentType() == XcpDMContentTypeCustom || spContent->GetContentType() == XcpDMContentTypeDescendant);
+        }
+        for (UINT32 iClipContent = 0; !hasSecondaryContent && iClipContent < pViewport->GetClipContentsCount(); iClipContent++)
+        {
+            IFC(pViewport->GetClipContent(iClipContent, spContent.ReleaseAndGetAddressOf()));
+            hasSecondaryContent = spContent && (spContent->GetContentType() == XcpDMContentTypeCustom || spContent->GetContentType() == XcpDMContentTypeDescendant);
+        }
+        if (hasSecondaryContent)
+        {
+            horizontalOverpanMode = XcpDMOverpanModeDefault;
+            verticalOverpanMode = XcpDMOverpanModeDefault;
+        }
+    }
+
     const auto scale = RootScale::GetRasterizationScaleForElement(pManipulatedElement);
     IFC(pDirectManipulationService->ApplyOverpanModes(
         pViewport,
