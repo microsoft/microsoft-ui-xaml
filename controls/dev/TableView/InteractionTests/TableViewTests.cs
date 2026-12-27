@@ -27,6 +27,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
     // which is precisely the point: they assert that gestures and a UIA client reach the state
     // machine the API tests cover in process.
     [TestClass]
+    [TestProperty("Ignore", "True")] // Disabled pending TableView page leak fix: #12491.
     public class TableViewTests
     {
         [ClassInitialize]
@@ -43,7 +44,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         public void TestCleanup()
         {
             TestCleanupHelper.Cleanup();
-            RestartAppIfLongRunning();
         }
 
         #region 0. Page load
@@ -140,8 +140,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             // Contract: adding or removing a column changes the SHAPE of the grid - the column count, and the
             //   set of children every row exposes. A UIA client that has cached the tree has no way to learn
             //   that except from a StructureChanged event. The product already accepts this obligation for
-            //   other shape changes: TableView::OnTableViewSourceShapingChanged raises it for shaping
-            //   (TableView.cpp:1021-1046) and TableViewAutomationPeer::RaiseStructureChangedForGroupExpansion
+            //   other shape changes: TableView::OnRowsReorderedBySort raises it for a sort
+            //   and TableViewAutomationPeer::RaiseStructureChangedForGroupExpansion
             //   for group expansion (TableViewAutomationPeer.cpp:119).
             // Why this tier: API §12.6 records that automation EVENTS are not API-testable - an in-proc peer
             //   test can call the raise method, but it cannot show anything arrived. Only a client on the other

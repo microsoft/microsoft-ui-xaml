@@ -52,6 +52,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verifies unrecognized values: pre-lock Enable/Disable returns FALSE, post-lock both throw E_ILLEGAL_STATE_CHANGE")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(StaticsWritePublicApiCallEvents)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies every XamlOptionalChanges static writes a PublicApiCall start event (HR 0) and a stop event with its HRESULT while the Xaml provider is enabled, including the failure HRESULT of the calls rejected after Lock, and that each keeps its result contract")
+        END_TEST_METHOD()
     };
 
 } } } } } }
