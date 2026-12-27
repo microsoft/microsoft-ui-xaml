@@ -104,6 +104,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(CloseAfterLoadCompleted)
                 TEST_METHOD_PROPERTY(L"Description", L"Close LoadedImageSurface after LoadCompleted has fired")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(DeviceLostRecover)
@@ -142,7 +143,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(NonExistingUri)
-                TEST_METHOD_PROPERTY(L"Description", L"Try loading from non existing URI")
+                TEST_METHOD_PROPERTY(L"Description", L"Try loading from non existing URI; the failed surface reports an empty decoded size")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 

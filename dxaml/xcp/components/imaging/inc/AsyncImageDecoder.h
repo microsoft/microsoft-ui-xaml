@@ -65,6 +65,7 @@ private:
 
         bool NeedMoreFrames() const;
         void CancelPresent();
+        void ReleaseRetainedDecoderResources();
 
         int m_currentFrame = 0; // Currently decoding(ed) but not yet presented
         uint32_t m_currentLoop = 0;

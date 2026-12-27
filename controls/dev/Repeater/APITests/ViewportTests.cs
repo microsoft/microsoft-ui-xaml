@@ -20,6 +20,7 @@ using Windows.UI;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.RepeaterApiTestGuard;
 
 using Task = System.Threading.Tasks.Task;
 
@@ -1152,6 +1153,126 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 testRoutine(data, scrollers, rootRepeater);
             });
+        }
+
+        // Scenario: an ItemsRepeater without any scroller whose virtualizing layout moves its LayoutOrigin by -50px in a
+        //           measure pass. No scroller can perform the matching viewport shift, so the repeater waits for LayoutUpdated
+        //           to give it up. The app replaces the layout with a non-virtualizing one from SizeChanged, i.e. after that
+        //           measure pass and before LayoutUpdated.
+        // Expected: the repeater lays out with the new layout, and once it has settled the abandoned viewport shift of the old
+        //           layout requests no further measure pass of the non-virtualizing layout.
+        // A failure means: a layout switch in the middle of a layout pass would make the repeater track (and keep re-measuring
+        //           for) a viewport shift that only applies to virtualizing layouts.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a pending viewport shift of a virtualizing layout is dropped when the layout is replaced by a non-virtualizing one before LayoutUpdated.")]
+        public void ValidatePendingViewportShiftIsDroppedAfterSwitchToNonVirtualizingLayout()
+        {
+            ItemsRepeater repeater = null;
+            bool shiftOrigin = false;
+            bool switched = false;
+            int virtualizingMeasureCount = 0;
+            int nonVirtualizingMeasureCount = 0;
+            Exception handlerFailure = null;
+            SizeChangedEventHandler sizeChangedHandler = null;
+
+            MockVirtualizingLayout virtualizingLayout = null;
+            MockNonVirtualizingLayout nonVirtualizingLayout = null;
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    virtualizingLayout = new MockVirtualizingLayout {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            virtualizingMeasureCount++;
+                            if (shiftOrigin)
+                            {
+                                context.LayoutOrigin = new Point(0, -50);
+                                return new Size(100, 150);
+                            }
+                            return new Size(100, 100);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize
+                    };
+
+                    nonVirtualizingLayout = new MockNonVirtualizingLayout {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            nonVirtualizingMeasureCount++;
+                            return new Size(100, 100);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize
+                    };
+
+                    repeater = new ItemsRepeater() {
+                        Layout = virtualizingLayout,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    Content = repeater;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunGuarded("Shift the layout origin", () =>
+                {
+                    Verify.IsGreaterThan(virtualizingMeasureCount, 0, "The virtualizing layout was measured.");
+                    sizeChangedHandler = (sender, args) =>
+                    {
+                        try
+                        {
+                            if (!switched && shiftOrigin)
+                            {
+                                switched = true;
+                                repeater.Layout = nonVirtualizingLayout;
+                            }
+                        }
+                        catch (Exception e)
+                        {
+                            handlerFailure = handlerFailure ?? e;
+                        }
+                    };
+                    repeater.SizeChanged += sizeChangedHandler;
+                    shiftOrigin = true;
+                    virtualizingLayout.InvalidateMeasure();
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                int settledMeasureCount = -1;
+                RunGuarded("Switched", () =>
+                {
+                    Verify.IsNull(handlerFailure, "The SizeChanged handler switched the layout without an exception: " + handlerFailure);
+                    Verify.IsTrue(switched, "The repeater's size change raised SizeChanged after the shifted measure pass.");
+                    Verify.AreSame(nonVirtualizingLayout, repeater.Layout, "The non-virtualizing layout is in use.");
+                    Log.Comment($"Measure passes: virtualizing {virtualizingMeasureCount}, non-virtualizing {nonVirtualizingMeasureCount}");
+                    Verify.IsGreaterThan(nonVirtualizingMeasureCount, 0, "The repeater was measured with the non-virtualizing layout.");
+                    Verify.AreEqual(100.0, repeater.ActualHeight, "The repeater has the size the non-virtualizing layout asked for.");
+                    settledMeasureCount = nonVirtualizingMeasureCount;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunGuarded("Settled", () =>
+                {
+                    Content.UpdateLayout();
+                    Verify.AreEqual(settledMeasureCount, nonVirtualizingMeasureCount, "No further measure pass is requested once the repeater has settled.");
+                    Verify.AreEqual(1, nonVirtualizingMeasureCount, "The layout switch caused exactly one measure pass of the non-virtualizing layout.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (repeater != null && sizeChangedHandler != null)
+                    {
+                        repeater.SizeChanged -= sizeChangedHandler;
+                    }
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
         }
 
         private static VirtualizingLayout GetMonitoringLayout(Size desiredSize, List<Rect> realizationRects, List<Rect> visibleRects)
