@@ -1,0 +1,96 @@
+﻿<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.BreadcrumbBarCoveragePage"
+    x:Name="BreadcrumbBarCoverageTestPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <local:TestPage.Resources>
+        <!-- Used by the overflowing bar for its items and for the drop-down items of its ellipsis flyout. -->
+        <DataTemplate x:Key="TrackedCrumbTemplate">
+            <TextBlock Text="{Binding}" Loaded="OnTrackedCrumbLoaded"/>
+        </DataTemplate>
+    </local:TestPage.Resources>
+
+    <!-- Each focus target is on its own row: the element before a bar in tab order is above it and the element after
+         it is below it, so tab-order (Next/Previous) moves are distinguishable from left/right moves. -->
+    <StackPanel x:Name="CoverageRootPanel" Margin="12" Spacing="8" Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" GotFocus="OnAnyGotFocus">
+        <Button x:Name="BeforeBreadcrumbButton" AutomationProperties.Name="BeforeBreadcrumbButton" Content="Before breadcrumb"/>
+        <BreadcrumbBar x:Name="CoverageBreadcrumbBar"
+                       AutomationProperties.Name="CoverageBreadcrumbBar"
+                       HorizontalAlignment="Left"
+                       AccessKey="J"
+                       ItemClicked="OnItemClicked"/>
+        <Button x:Name="AfterBreadcrumbButton" AutomationProperties.Name="AfterBreadcrumbButton" Content="After breadcrumb"/>
+        <CheckBox x:Name="DisableSubItemCheckBox"
+                  AutomationProperties.Name="DisableSubItemCheckBox"
+                  Content="Disable the 'Sub' item"
+                  Checked="OnDisableSubItemChanged"
+                  Unchecked="OnDisableSubItemChanged"/>
+        <CheckBox x:Name="RightToLeftCheckBox"
+                  AutomationProperties.Name="RightToLeftCheckBox"
+                  Content="CoverageBreadcrumbBar is right-to-left"
+                  Checked="OnRightToLeftChanged"
+                  Unchecked="OnRightToLeftChanged"/>
+        <CheckBox x:Name="DisableXYNavigationCheckBox"
+                  AutomationProperties.Name="DisableXYNavigationCheckBox"
+                  Content="CoverageBreadcrumbBar's items repeater has XYFocusKeyboardNavigation disabled"
+                  Checked="OnDisableXYNavigationChanged"
+                  Unchecked="OnDisableXYNavigationChanged"/>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="ReplaceItemsSourceButton"
+                    AutomationProperties.Name="ReplaceItemsSourceButton"
+                    Content="Give CoverageBreadcrumbBar two items"
+                    Click="OnReplaceItemsSourceClicked"/>
+            <CheckBox x:Name="CaptureDropDownPointerCheckBox"
+                      AutomationProperties.Name="CaptureDropDownPointerCheckBox"
+                      Content="Drop-down items capture the pressed pointer"/>
+        </StackPanel>
+
+        <Button x:Name="BeforeOverflowButton" AutomationProperties.Name="BeforeOverflowButton" Content="Before overflow breadcrumb"/>
+        <BreadcrumbBar x:Name="OverflowBreadcrumbBar"
+                       AutomationProperties.Name="OverflowBreadcrumbBar"
+                       HorizontalAlignment="Left"
+                       Width="220"
+                       AccessKey="M"
+                       ItemTemplate="{StaticResource TrackedCrumbTemplate}"
+                       ItemClicked="OnItemClicked"/>
+
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Last clicked item:"/>
+            <TextBlock x:Name="LastClickedItemTextBlock" AutomationProperties.Name="LastClickedItemTextBlock"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Last clicked index:"/>
+            <TextBlock x:Name="LastClickedIndexTextBlock" AutomationProperties.Name="LastClickedIndexTextBlock" Text="-1"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="ItemClicked count:"/>
+            <TextBlock x:Name="ClickCountTextBlock" AutomationProperties.Name="ClickCountTextBlock" Text="0"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Drop-down item states:"/>
+            <TextBlock x:Name="DropDownStatesTextBlock" AutomationProperties.Name="DropDownStatesTextBlock"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Focused element:"/>
+            <TextBlock x:Name="FocusedElementTextBlock" AutomationProperties.Name="FocusedElementTextBlock"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Last arrow KeyDown from CoverageBreadcrumbBar:"/>
+            <TextBlock x:Name="ArrowKeyDownTextBlock" AutomationProperties.Name="ArrowKeyDownTextBlock"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Items repeater XYFocusKeyboardNavigation:"/>
+            <TextBlock x:Name="XYNavigationStateTextBlock" AutomationProperties.Name="XYNavigationStateTextBlock"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="Drop-down item PointerPressed:"/>
+            <TextBlock x:Name="DropDownPointerPressedTextBlock" AutomationProperties.Name="DropDownPointerPressedTextBlock"/>
+        </StackPanel>
+    </StackPanel>
+</local:TestPage>

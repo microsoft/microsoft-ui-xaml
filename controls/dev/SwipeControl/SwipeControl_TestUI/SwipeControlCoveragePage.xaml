@@ -1,0 +1,111 @@
+﻿<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.SwipeControlCoveragePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{ThemeResource ApplicationPageBackgroundThemeBrush}">
+
+    <local:TestPage.Resources>
+        <!-- Same parts as the default SwipeControl template, but the InputEater is hit-testable. -->
+        <ControlTemplate x:Key="HitTestableInputEaterTemplate" TargetType="muxc:SwipeControl">
+            <Grid x:Name="RootGrid">
+                <Grid x:Name="SwipeContentRoot">
+                    <StackPanel x:Name="SwipeContentStackPanel"/>
+                </Grid>
+                <Grid x:Name="ContentRoot">
+                    <ContentPresenter Content="{TemplateBinding Content}" Background="{TemplateBinding Background}"/>
+                    <!-- Double-tap recognition is disabled so that consecutive clicks are each reported as Tapped. -->
+                    <Grid x:Name="InputEater" Background="Transparent" IsDoubleTapEnabled="False"/>
+                </Grid>
+            </Grid>
+        </ControlTemplate>
+        <!-- A second, equivalent template instance: assigning it to a loaded control re-applies the template. -->
+        <ControlTemplate x:Key="HitTestableInputEaterTemplate2" TargetType="muxc:SwipeControl">
+            <Grid x:Name="RootGrid">
+                <Grid x:Name="SwipeContentRoot">
+                    <StackPanel x:Name="SwipeContentStackPanel"/>
+                </Grid>
+                <Grid x:Name="ContentRoot">
+                    <ContentPresenter Content="{TemplateBinding Content}" Background="{TemplateBinding Background}"/>
+                    <Grid x:Name="InputEater" Background="Transparent" IsDoubleTapEnabled="False"/>
+                </Grid>
+            </Grid>
+        </ControlTemplate>
+    </local:TestPage.Resources>
+
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
+        <StackPanel x:Name="TapObserver" Margin="12" Spacing="12" Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <muxc:SwipeControl x:Name="RetemplatedSwipeControl" AutomationProperties.Name="RetemplatedSwipeControl" Template="{StaticResource HitTestableInputEaterTemplate}" Width="300" Height="60">
+                <muxc:SwipeControl.RightItems>
+                    <muxc:SwipeItems>
+                        <muxc:SwipeItem Text="Delete" Invoked="OnSwipeItemInvoked"/>
+                    </muxc:SwipeItems>
+                </muxc:SwipeControl.RightItems>
+                <TextBlock x:Name="RetemplatedContent" AutomationProperties.Name="RetemplatedContent" Text="Retemplated content" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+            </muxc:SwipeControl>
+            <TextBlock x:Name="TapResult" AutomationProperties.Name="TapResult" Text="None"/>
+        </StackPanel>
+
+        <!-- SwipeControls opened by touch in the interaction tests. The buttons are invoked through UI Automation,
+             which raises no pointer or key input, so an open swipe is not dismissed by them. -->
+        <StackPanel x:Name="TouchPanel" Margin="12" Spacing="8" VerticalAlignment="Top" Width="320">
+            <muxc:SwipeControl x:Name="TouchSwipeH" AutomationProperties.Name="TouchSwipeH" Width="300" Height="60">
+                <muxc:SwipeControl.RightItems>
+                    <muxc:SwipeItems Mode="Reveal">
+                        <muxc:SwipeItem Text="RightA" Invoked="OnSwipeItemInvoked"/>
+                    </muxc:SwipeItems>
+                </muxc:SwipeControl.RightItems>
+                <Grid Background="LightGray">
+                    <TextBlock Text="Horizontal touch swipe" VerticalAlignment="Center" Margin="8,0"/>
+                </Grid>
+            </muxc:SwipeControl>
+            <muxc:SwipeControl x:Name="TouchSwipeV" AutomationProperties.Name="TouchSwipeV" Width="300" Height="120">
+                <muxc:SwipeControl.TopItems>
+                    <muxc:SwipeItems Mode="Reveal">
+                        <muxc:SwipeItem Text="TopA" Invoked="OnSwipeItemInvoked"/>
+                    </muxc:SwipeItems>
+                </muxc:SwipeControl.TopItems>
+                <muxc:SwipeControl.BottomItems>
+                    <muxc:SwipeItems Mode="Execute">
+                        <muxc:SwipeItem Text="BottomExecute" BehaviorOnInvoked="RemainOpen" Foreground="White" Background="DarkGreen" Invoked="OnSwipeItemInvoked"/>
+                    </muxc:SwipeItems>
+                </muxc:SwipeControl.BottomItems>
+                <Grid x:Name="TouchSwipeVContent" AutomationProperties.Name="TouchSwipeVContent" Background="Beige">
+                    <TextBlock Text="Vertical touch swipe" VerticalAlignment="Center" Margin="8,0"/>
+                </Grid>
+            </muxc:SwipeControl>
+
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Open:" VerticalAlignment="Center"/>
+                <CheckBox x:Name="TouchSwipeHOpenCheckBox" AutomationProperties.Name="TouchSwipeHOpenCheckBox" Content="H" IsEnabled="False" MinWidth="0"/>
+                <CheckBox x:Name="TouchSwipeVOpenCheckBox" AutomationProperties.Name="TouchSwipeVOpenCheckBox" Content="V" IsEnabled="False" MinWidth="0"/>
+                <CheckBox x:Name="RetemplatedOpenCheckBox" AutomationProperties.Name="RetemplatedOpenCheckBox" Content="R" IsEnabled="False" MinWidth="0"/>
+                <TextBlock Text="V idle:" VerticalAlignment="Center"/>
+                <CheckBox x:Name="TouchSwipeVIdleCheckBox" AutomationProperties.Name="TouchSwipeVIdleCheckBox" IsChecked="True" IsEnabled="False" MinWidth="0"/>
+            </StackPanel>
+            <TextBlock x:Name="LastInteractedState" AutomationProperties.Name="LastInteractedState" Text="None"/>
+            <TextBlock x:Name="InvokedItems" AutomationProperties.Name="InvokedItems" Text="None"/>
+
+            <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="104">
+                <Button x:Name="AppendRightItem" AutomationProperties.Name="AppendRightItem" Content="+Right" Click="AppendRightItem_Click"/>
+                <Button x:Name="ReplaceRightItems" AutomationProperties.Name="ReplaceRightItems" Content="=Right" Click="ReplaceRightItems_Click"/>
+                <Button x:Name="AssignLeftItems" AutomationProperties.Name="AssignLeftItems" Content="Left" Click="AssignLeftItems_Click"/>
+                <Button x:Name="AppendLeftItem" AutomationProperties.Name="AppendLeftItem" Content="+Left" Click="AppendLeftItem_Click"/>
+                <Button x:Name="ReplaceLeftItems" AutomationProperties.Name="ReplaceLeftItems" Content="=Left" Click="ReplaceLeftItems_Click"/>
+                <Button x:Name="AppendTopItem" AutomationProperties.Name="AppendTopItem" Content="+Top" Click="AppendTopItem_Click"/>
+                <Button x:Name="ReplaceTopItems" AutomationProperties.Name="ReplaceTopItems" Content="=Top" Click="ReplaceTopItems_Click"/>
+                <Button x:Name="SetBottomItem" AutomationProperties.Name="SetBottomItem" Content="Bottom[0]" Click="SetBottomItem_Click"/>
+                <Button x:Name="ReplaceBottomItems" AutomationProperties.Name="ReplaceBottomItems" Content="=Bottom" Click="ReplaceBottomItems_Click"/>
+                <Button x:Name="ResizeTouchSwipeV" AutomationProperties.Name="ResizeTouchSwipeV" Content="Resize V" Click="ResizeTouchSwipeV_Click"/>
+                <Button x:Name="ReapplyRetemplatedTemplate" AutomationProperties.Name="ReapplyRetemplatedTemplate" Content="Retemplate" Click="ReapplyRetemplatedTemplate_Click"/>
+                <Button x:Name="CloseAllSwipeControls" AutomationProperties.Name="CloseAllSwipeControls" Content="Close all" Click="CloseAllSwipeControls_Click"/>
+            </VariableSizedWrapGrid>
+            <TextBlock x:Name="ActionResult" AutomationProperties.Name="ActionResult" Text="None" TextWrapping="Wrap"/>
+        </StackPanel>
+    </StackPanel>
+</local:TestPage>

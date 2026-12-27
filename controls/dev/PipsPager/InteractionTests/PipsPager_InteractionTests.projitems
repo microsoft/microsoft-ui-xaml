@@ -13,5 +13,6 @@
     <Compile Include="$(MSBuildThisFileDirectory)PipsPagerElements.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)PipsPagerTests.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)PipsPagerTestBase.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)PipsPagerCoverageInteractionTests.cs" />
   </ItemGroup>
 </Project>

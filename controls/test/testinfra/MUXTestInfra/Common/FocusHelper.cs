@@ -4,6 +4,8 @@
 using System.Runtime.InteropServices;
 using System;
 
+using WEX.Logging.Interop;
+
 using Microsoft.Windows.Apps.Test.Automation;
 using Microsoft.Windows.Apps.Test.Foundation;
 using Microsoft.Windows.Apps.Test.Foundation.Controls;
@@ -27,7 +29,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 using (var focusChangedWaiter = new FocusAcquiredWaiter(uiCondition))
                 {
                     control.SetFocus();
-                    focusChangedWaiter.Wait();
+                    if (!focusChangedWaiter.TryWait(TimeSpan.FromSeconds(2)))
+                    {
+                        Wait.ForIdle();
+                        if (!control.HasKeyboardFocus)
+                        {
+                            // Retry once while the existing FocusAcquiredWaiter remains registered
+                            // so AdviseEventAdded has completed and any transient UI work has drained.
+                            Log.Comment("FocusAcquiredWaiter timed out before focus moved; retrying SetFocus.");
+                            control.SetFocus();
+                            if (!focusChangedWaiter.TryWait(TimeSpan.FromSeconds(8)))
+                            {
+                                Wait.ForIdle();
+                                if (!control.HasKeyboardFocus)
+                                {
+                                    throw new WaiterTimedOutException(
+                                        string.Format("Timed out waiting on {0}.", focusChangedWaiter));
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
