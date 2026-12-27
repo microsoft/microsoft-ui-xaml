@@ -151,7 +151,7 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetPeerWithInternalRef(_In_ CDependencyObject* pDO, _COM_Outptr_ DependencyObject** ppObject);
         _Check_return_ HRESULT GetPeer(_In_ CDependencyObject* pDO, _In_ KnownTypeIndex hClass, _COM_Outptr_ DependencyObject** ppObject);
-        _Check_return_ HRESULT GetPeer(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _COM_Outptr_ DependencyObject** ppObject);
+        _Check_return_ HRESULT CreatePeerForActivatedCoreObject(_In_opt_ IInspectable* pOuter, xref_ptr<CDependencyObject>&& spDO, _COM_Outptr_ DependencyObject** ppObject);
         _Check_return_ HRESULT GetPeer(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _In_ KnownTypeIndex hClass, _COM_Outptr_ DependencyObject** ppObject);
         _Check_return_ HRESULT GetPeer(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _In_ KnownTypeIndex hClass, _In_ bool fCreatePegged, _COM_Outptr_ DependencyObject** ppObject);
 
@@ -657,6 +657,19 @@ namespace DirectUI
         static bool ShouldUseDynamicScrollbars_CheckRegistryKey();
 
         ctl::ComPtr<DxamlCoreTestHooks> GetTestHooks();
+
+        void SetCoreEventListenerCountingTarget_TestHook(_In_opt_ CDependencyObject* target)
+        {
+            m_coreEventListenerCountTarget_TestHook = target;
+            m_coreEventListenerAddCount_TestHook = 0;
+            m_coreEventListenerRemoveCount_TestHook = 0;
+        }
+
+        void GetCoreEventListenerCounts_TestHook(_Out_ UINT32* addCount, _Out_ UINT32* removeCount) const
+        {
+            *addCount = m_coreEventListenerAddCount_TestHook;
+            *removeCount = m_coreEventListenerRemoveCount_TestHook;
+        }
 #pragma endregion
 
         static void DisableNotifyEndOfReferenceTrackingOnThread()
@@ -717,7 +730,7 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetPeerPrivate(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _In_ GetPeerPrivateCreateMode bCreateIfNecessary, _In_ bool bInternalRef, _Out_opt_ bool *pIsPendingDelete, _Out_ DependencyObject** ppObject);
         _Check_return_ HRESULT GetPeerPrivate(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _In_ GetPeerPrivateCreateMode bCreateIfNecessary, _In_ KnownTypeIndex hClass, _In_ bool bInternalRef, _Out_opt_ bool *pIsPendingDelete, _Out_ DependencyObject** ppObject);
-        _Check_return_ HRESULT GetPeerPrivate(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _In_ GetPeerPrivateCreateMode bCreateIfNecessary, _In_ KnownTypeIndex hClass, _In_ bool bInternalRef, _In_ bool bCreatePegged, _Out_opt_ bool *pIsPendingDelete, _Out_ DependencyObject** ppObject);
+        _Check_return_ HRESULT GetPeerPrivate(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _In_ GetPeerPrivateCreateMode bCreateIfNecessary, _In_ KnownTypeIndex hClass, _In_ bool bInternalRef, _In_ bool bCreatePegged, _Out_opt_ bool *pIsPendingDelete, _Out_ DependencyObject** ppObject, _Inout_opt_ xref_ptr<CDependencyObject>* pOwnedCoreDO = nullptr);
 
         _Check_return_ HRESULT RegisterEventSource(_In_ IUntypedEventSource* pEventSource, _In_ bool bUseEventManager);
         _Check_return_ HRESULT UnregisterEventSource(_In_ IUntypedEventSource* pEventSource, _In_ bool bUseEventManager);
@@ -833,6 +846,9 @@ namespace DirectUI
 
         // Data for xaml test hooks
         bool m_forceIsFullScreen {false};
+        CDependencyObject* m_coreEventListenerCountTarget_TestHook {nullptr};
+        UINT32 m_coreEventListenerAddCount_TestHook {0};
+        UINT32 m_coreEventListenerRemoveCount_TestHook {0};
 
         // Cached pointer to keyboard capabilities object.
         ctl::ComPtr<wdei::IKeyboardCapabilities> m_keyboardCapabilities;

@@ -16,6 +16,7 @@ stages:
     value: 'Release'
   jobs:
   - job: LocalizeResources
+    timeoutInMinutes: 120
     pool:
       type: windows
     variables:

@@ -107,6 +107,72 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void HyperlinkButtonIntegrationTests::VerifyInvokeWithBlockedNavigateUriSchemeRaisesClick()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto clickCount = std::make_shared<int>(0);
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::HyperlinkButton, Click);
+        xaml_controls::HyperlinkButton^ hyperlinkButton = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            hyperlinkButton = ref new xaml_controls::HyperlinkButton();
+            hyperlinkButton->Content = L"Local link";
+            clickRegistration.Attach(hyperlinkButton, ref new xaml::RoutedEventHandler([clickCount](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++*clickCount;
+            }));
+            TestServices::WindowHelper->WindowContent = hyperlinkButton;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Only the schemes that are never handed to another app are used: any other scheme would launch an app or a picker.
+        const wchar_t* const uris[] = { L"file:///C:/Windows/win.ini", L"res://explorer.exe/x" };
+        for (const auto uriText : uris)
+        {
+            bool hasInvokeProvider = false;
+            HRESULT invokeResult = E_FAIL;
+            int clicksBefore = -1;
+            int clicksAfter = -1;
+            std::wstring expectedUri;
+            std::wstring uriAfter;
+
+            RunOnUIThread([&]()
+            {
+                auto uri = ref new wf::Uri(ref new Platform::String(uriText));
+                expectedUri = uri->AbsoluteUri->Data();
+                hyperlinkButton->NavigateUri = uri;
+                clicksBefore = *clickCount;
+
+                auto provider = dynamic_cast<xaml_automation::Provider::IInvokeProvider^>(
+                    xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(hyperlinkButton));
+                hasInvokeProvider = provider != nullptr;
+                if (provider != nullptr)
+                {
+                    try
+                    {
+                        provider->Invoke();
+                        invokeResult = S_OK;
+                    }
+                    catch (Platform::Exception^ e)
+                    {
+                        invokeResult = e->HResult;
+                    }
+                }
+                clicksAfter = *clickCount;
+                uriAfter = hyperlinkButton->NavigateUri == nullptr ? std::wstring() : hyperlinkButton->NavigateUri->AbsoluteUri->Data();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Invoked with NavigateUri %s.", expectedUri.c_str());
+            VERIFY_IS_TRUE(hasInvokeProvider);
+            VERIFY_ARE_EQUAL(S_OK, invokeResult);
+            VERIFY_ARE_EQUAL(clicksBefore + 1, clicksAfter);
+            VERIFY_ARE_EQUAL(expectedUri, uriAfter);
+        }
+    }
+
     void HyperlinkButtonIntegrationTests::ValidateUIElementTree()
     {
         ControlHelper::ValidateUIElementTree(
