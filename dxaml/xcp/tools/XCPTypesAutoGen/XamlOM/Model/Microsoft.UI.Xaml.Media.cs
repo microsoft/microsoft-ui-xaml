@@ -1528,6 +1528,7 @@ namespace Microsoft.UI.Xaml.Media
             set;
         }
 
+        [PropertyFlags(AffectsMeasure = true)]
         [NativeStorageType(ValueType.valuePoint)]
         [OffsetFieldName("m_ptStart")]
         [RenderDirtyFlagClassName("CDependencyObject")]

@@ -549,28 +549,26 @@
                 <VisualState x:Name="Pressed" />
                 <VisualState x:Name="CheckboxPressed" />
                 <VisualState x:Name="Disabled">
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="contentPresenter" Storyboard.TargetProperty="Opacity" Duration="0" To="{ThemeResource ListViewItemDisabledThemeOpacity}" />
-                  </Storyboard>
+                  <VisualState.Setters>
+                    <Setter Target="contentPresenter.Opacity" Value="{ThemeResource ListViewItemDisabledThemeOpacity}" />
+                  </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>
               <VisualStateGroup x:Name="SelectionStates">
                 <VisualState x:Name="Unselected" />
                 <VisualState x:Name="Selected">
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="CheckGlyph" Storyboard.TargetProperty="Opacity" Duration="0" To="1" />
-                    <DoubleAnimation Storyboard.TargetName="SelectedCheckMark" Storyboard.TargetProperty="Opacity" Duration="0" To="1" />
-                  </Storyboard>
                   <VisualState.Setters>
                     <Setter Target="contentPresenter.Foreground" Value="{ThemeResource ListPickerFlyoutPresenterSelectedItemForegroundThemeBrush}" />
                     <Setter Target="ContentBorder.Background" Value="{ThemeResource ListPickerFlyoutPresenterSelectedItemBackgroundThemeBrush}" />
+                    <Setter Target="CheckGlyph.Opacity" Value="1" />
+                    <Setter Target="SelectedCheckMark.Opacity" Value="1" />
                   </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="SelectedUnfocused">
-                  <Storyboard>
-                    <DoubleAnimation Storyboard.TargetName="CheckGlyph" Storyboard.TargetProperty="Opacity" Duration="0" To="1" />
-                    <DoubleAnimation Storyboard.TargetName="SelectedCheckMark" Storyboard.TargetProperty="Opacity" Duration="0" To="1" />
-                  </Storyboard>
+                  <VisualState.Setters>
+                    <Setter Target="CheckGlyph.Opacity" Value="1" />
+                    <Setter Target="SelectedCheckMark.Opacity" Value="1" />
+                  </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>
               <VisualStateGroup x:Name="DataVirtualizationStates">

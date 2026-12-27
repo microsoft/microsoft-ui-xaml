@@ -11,6 +11,8 @@
 #include <TestEvent.h>
 #include <FocusTestHelper.h>
 #include <WUCRenderingScopeGuard.h>
+#include <ControlHelper.h>
+#include <HostingCoverageTestHelpers.h>
 
 using namespace Microsoft::UI::Xaml::Controls::Primitives;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -3052,6 +3054,1034 @@ namespace Microsoft::UI::Xaml::Tests {
 
                 VERIFY_IS_TRUE(focusedElement->Equals(btnWithExpectedFocus));
             });
+        }
+
+        namespace
+        {
+            StackPanel^ LoadFocusScene(const wchar_t* body)
+            {
+                StackPanel^ root = nullptr;
+                RunOnUIThread([&]()
+                {
+                    std::wstring markup(L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>");
+                    markup += body;
+                    markup += L"</StackPanel>";
+                    root = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+                    TestServices::WindowHelper->WindowContent = root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                return root;
+            }
+
+            // Must be called on the UI thread.
+            template <typename T>
+            T^ FindNamed(StackPanel^ root, const wchar_t* name)
+            {
+                return safe_cast<T^>(root->FindName(ref new Platform::String(name)));
+            }
+
+            using ::Microsoft::UI::Xaml::Tests::Common::HostingCoverage::CallAndGetHResult;
+
+            // Must be called on the UI thread.
+            bool IsFocusedElement(_In_opt_ Platform::Object^ expected, xaml::XamlRoot^ xamlRoot)
+            {
+                return ControlHelper::AreSameObject(FocusManager::GetFocusedElement(xamlRoot), expected);
+            }
+
+            // Must be called on the UI thread; a failing call is logged and reported as a mismatch.
+            bool FindNextElementIs(FocusNavigationDirection direction, FindNextElementOptions^ options, _In_opt_ Platform::Object^ expected)
+            {
+                DependencyObject^ candidate = nullptr;
+                const HRESULT hr = CallAndGetHResult([&]() { candidate = FocusManager::FindNextElement(direction, options); });
+                if (FAILED(hr))
+                {
+                    LOG_OUTPUT(L"FindNextElement(%d) failed with 0x%08X", static_cast<int>(direction), hr);
+                    return false;
+                }
+                return ControlHelper::AreSameObject(candidate, expected);
+            }
+
+            // Presses Tab (or Shift+Tab) and reports whether 'expected' is the focused element afterwards.
+            bool PressTabAndCheckFocus(bool shift, Platform::Object^ expected, xaml::XamlRoot^ xamlRoot)
+            {
+                if (shift)
+                {
+                    TestServices::KeyboardHelper->ShiftTab();
+                }
+                else
+                {
+                    TestServices::KeyboardHelper->Tab();
+                }
+                TestServices::WindowHelper->WaitForIdle();
+
+                bool isExpected = false;
+                RunOnUIThread([&]() { isExpected = IsFocusedElement(expected, xamlRoot); });
+                return isExpected;
+            }
+        }
+
+        void BasicFocusTests::LegacyNoRootFocusApisSearchHiddenCoreWindowRoot()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<Button x:Name='btnA' Content='A'/>"
+                L"<Button x:Name='btnB' Content='B'/>");
+            Button^ btnA = nullptr;
+            Button^ btnB = nullptr;
+            RunOnUIThread([&]()
+            {
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnB = FindNamed<Button>(rootPanel, L"btnB");
+            });
+            FocusTestHelper::EnsureFocus(btnA, FocusState::Keyboard);
+
+            HRESULT hrNoRootFocused = E_FAIL;
+            HRESULT hrFirstNoScope = E_FAIL;
+            HRESULT hrLastNoScope = E_FAIL;
+            bool noRootFocusedIsNull = false;
+            bool firstNoScopeIsNull = false;
+            bool lastNoScopeIsNull = false;
+            bool rootFocusedIsA = false;
+            bool firstScopedIsA = false;
+            bool lastScopedIsB = false;
+
+            RunOnUIThread([&]()
+            {
+                Platform::Object^ noRootFocused = nullptr;
+                DependencyObject^ firstNoScope = nullptr;
+                DependencyObject^ lastNoScope = nullptr;
+
+                // The overloads without XamlRoot/scope always use the CoreWindow content root, which exists but is empty in islands.
+#pragma warning(suppress: 4973 4996)
+                hrNoRootFocused = CallAndGetHResult([&]() { noRootFocused = FocusManager::GetFocusedElement(); });
+                hrFirstNoScope = CallAndGetHResult([&]() { firstNoScope = FocusManager::FindFirstFocusableElement(nullptr); });
+                hrLastNoScope = CallAndGetHResult([&]() { lastNoScope = FocusManager::FindLastFocusableElement(nullptr); });
+                noRootFocusedIsNull = (noRootFocused == nullptr);
+                firstNoScopeIsNull = (firstNoScope == nullptr);
+                lastNoScopeIsNull = (lastNoScope == nullptr);
+
+                rootFocusedIsA = IsFocusedElement(btnA, rootPanel->XamlRoot);
+                firstScopedIsA = ControlHelper::AreSameObject(FocusManager::FindFirstFocusableElement(rootPanel), btnA);
+                lastScopedIsB = ControlHelper::AreSameObject(FocusManager::FindLastFocusableElement(rootPanel), btnB);
+            });
+
+            VERIFY_ARE_EQUAL(S_OK, hrNoRootFocused);
+            VERIFY_ARE_EQUAL(S_OK, hrFirstNoScope);
+            VERIFY_ARE_EQUAL(S_OK, hrLastNoScope);
+            VERIFY_IS_TRUE(noRootFocusedIsNull);
+            VERIFY_IS_TRUE(firstNoScopeIsNull);
+            VERIFY_IS_TRUE(lastNoScopeIsNull);
+
+            // Controls: the island content root reports the focused, first and last elements.
+            VERIFY_IS_TRUE(rootFocusedIsA);
+            VERIFY_IS_TRUE(firstScopedIsA);
+            VERIFY_IS_TRUE(lastScopedIsB);
+        }
+
+        void BasicFocusTests::TryMoveFocusAsyncWithoutOptionsFailsInIslands()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<Button x:Name='btnA' Content='A'/>"
+                L"<Button x:Name='btnB' Content='B'/>");
+            Button^ btnA = nullptr;
+            Button^ btnB = nullptr;
+            RunOnUIThread([&]()
+            {
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnB = FindNamed<Button>(rootPanel, L"btnB");
+            });
+            FocusTestHelper::EnsureFocus(btnA, FocusState::Keyboard);
+
+            auto gettingFocusCount = std::make_shared<int>(0);
+            auto gettingFocusRegistration = CreateSafeEventRegistration(StackPanel, GettingFocus);
+            gettingFocusRegistration.Attach(rootPanel, ref new TypedEventHandler<UIElement^, GettingFocusEventArgs^>(
+                [gettingFocusCount](UIElement^, GettingFocusEventArgs^) { ++(*gettingFocusCount); }));
+
+            HRESULT hrAsyncNext = S_OK;
+            HRESULT hrAsyncDown = S_OK;
+            HRESULT hrSyncNext = S_OK;
+            int gettingFocusAfterFailures = -1;
+            bool focusStayedOnA = false;
+            HRESULT hrWithRoot = E_FAIL;
+            bool movedWithRoot = false;
+
+            RunOnUIThread([&]()
+            {
+                hrAsyncNext = CallAndGetHResult([]() { FocusManager::TryMoveFocusAsync(FocusNavigationDirection::Next); });
+                hrAsyncDown = CallAndGetHResult([]() { FocusManager::TryMoveFocusAsync(FocusNavigationDirection::Down); });
+                hrSyncNext = CallAndGetHResult([]() { FocusManager::TryMoveFocus(FocusNavigationDirection::Next); });
+                gettingFocusAfterFailures = *gettingFocusCount;
+                focusStayedOnA = IsFocusedElement(btnA, rootPanel->XamlRoot);
+
+                auto options = ref new FindNextElementOptions();
+                options->SearchRoot = rootPanel->XamlRoot->Content;
+                hrWithRoot = CallAndGetHResult([&]() { movedWithRoot = FocusManager::TryMoveFocus(FocusNavigationDirection::Next, options); });
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            int gettingFocusAfterControl = -1;
+            bool focusMovedToB = false;
+            RunOnUIThread([&]()
+            {
+                gettingFocusAfterControl = *gettingFocusCount;
+                focusMovedToB = IsFocusedElement(btnB, rootPanel->XamlRoot);
+            });
+
+            // Without FindNextElementOptions, islands have no search root: E_UNEXPECTED before any focus processing.
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, hrAsyncNext);
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, hrAsyncDown);
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, hrSyncNext);
+            VERIFY_ARE_EQUAL(0, gettingFocusAfterFailures);
+            VERIFY_IS_TRUE(focusStayedOnA);
+
+            VERIFY_ARE_EQUAL(S_OK, hrWithRoot);
+            VERIFY_IS_TRUE(movedWithRoot);
+            VERIFY_ARE_EQUAL(1, gettingFocusAfterControl);
+            VERIFY_IS_TRUE(focusMovedToB);
+        }
+
+        void BasicFocusTests::FocusApisRejectDirectionForNonRootSearchRoot()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<Button x:Name='btnA' Content='A' Width='200' Height='40'/>"
+                L"<StackPanel x:Name='inner'>"
+                L"  <Button x:Name='btnB' Content='B' Width='200' Height='40'/>"
+                L"  <Button x:Name='btnC' Content='C' Width='200' Height='40'/>"
+                L"</StackPanel>");
+            Button^ btnA = nullptr;
+            Button^ btnB = nullptr;
+            Button^ btnC = nullptr;
+            StackPanel^ inner = nullptr;
+            RunOnUIThread([&]()
+            {
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnB = FindNamed<Button>(rootPanel, L"btnB");
+                btnC = FindNamed<Button>(rootPanel, L"btnC");
+                inner = FindNamed<StackPanel>(rootPanel, L"inner");
+            });
+            FocusTestHelper::EnsureFocus(btnB, FocusState::Keyboard);
+
+            HRESULT hrFindNoneRoot = S_OK;
+            HRESULT hrFindNextInner = S_OK;
+            HRESULT hrFindPreviousInner = S_OK;
+            HRESULT hrFindNoneInner = S_OK;
+            HRESULT hrMoveNextInner = S_OK;
+            HRESULT hrMovePreviousInner = S_OK;
+            bool focusStayedOnB = false;
+            bool nextRootIsC = false;
+            bool previousRootIsA = false;
+            bool upRootIsA = false;
+            bool downInnerIsC = false;
+            bool upInnerIsNull = false;
+            HRESULT hrMoveDownInner = E_FAIL;
+            bool movedDownInner = false;
+
+            RunOnUIThread([&]()
+            {
+                auto rootOptions = ref new FindNextElementOptions();
+                rootOptions->SearchRoot = rootPanel->XamlRoot->Content;
+                auto innerOptions = ref new FindNextElementOptions();
+                innerOptions->SearchRoot = inner;
+
+                hrFindNoneRoot = CallAndGetHResult([&]() { FocusManager::FindNextElement(FocusNavigationDirection::None, rootOptions); });
+                hrFindNextInner = CallAndGetHResult([&]() { FocusManager::FindNextElement(FocusNavigationDirection::Next, innerOptions); });
+                hrFindPreviousInner = CallAndGetHResult([&]() { FocusManager::FindNextElement(FocusNavigationDirection::Previous, innerOptions); });
+                hrFindNoneInner = CallAndGetHResult([&]() { FocusManager::FindNextElement(FocusNavigationDirection::None, innerOptions); });
+                hrMoveNextInner = CallAndGetHResult([&]() { FocusManager::TryMoveFocus(FocusNavigationDirection::Next, innerOptions); });
+                hrMovePreviousInner = CallAndGetHResult([&]() { FocusManager::TryMoveFocus(FocusNavigationDirection::Previous, innerOptions); });
+                focusStayedOnB = IsFocusedElement(btnB, rootPanel->XamlRoot);
+
+                // XamlRoot.Content allows tab directions; an inner SearchRoot scopes directional searches.
+                nextRootIsC = FindNextElementIs(FocusNavigationDirection::Next, rootOptions, btnC);
+                previousRootIsA = FindNextElementIs(FocusNavigationDirection::Previous, rootOptions, btnA);
+                upRootIsA = FindNextElementIs(FocusNavigationDirection::Up, rootOptions, btnA);
+                downInnerIsC = FindNextElementIs(FocusNavigationDirection::Down, innerOptions, btnC);
+                upInnerIsNull = FindNextElementIs(FocusNavigationDirection::Up, innerOptions, nullptr);
+                hrMoveDownInner = CallAndGetHResult([&]() { movedDownInner = FocusManager::TryMoveFocus(FocusNavigationDirection::Down, innerOptions); });
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            bool focusMovedToC = false;
+            RunOnUIThread([&]() { focusMovedToC = IsFocusedElement(btnC, rootPanel->XamlRoot); });
+
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hrFindNoneRoot);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hrFindNextInner);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hrFindPreviousInner);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hrFindNoneInner);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hrMoveNextInner);
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hrMovePreviousInner);
+            VERIFY_IS_TRUE(focusStayedOnB);
+
+            VERIFY_IS_TRUE(nextRootIsC);
+            VERIFY_IS_TRUE(previousRootIsA);
+            VERIFY_IS_TRUE(upRootIsA);
+            VERIFY_IS_TRUE(downInnerIsC);
+            VERIFY_IS_TRUE(upInnerIsNull);
+            VERIFY_ARE_EQUAL(S_OK, hrMoveDownInner);
+            VERIFY_IS_TRUE(movedDownInner);
+            VERIFY_IS_TRUE(focusMovedToC);
+        }
+
+        void BasicFocusTests::CollapsingFocusedElementMovesFocusToNextOrFirstElement()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<ContentControl x:Name='linkHost' IsTabStop='False'>"
+                L"  <TextBlock><Hyperlink x:Name='link'>Link</Hyperlink></TextBlock>"
+                L"</ContentControl>"
+                L"<Button x:Name='btnA' Content='A'/>"
+                L"<Button x:Name='btnB' Content='B'/>"
+                L"<Button x:Name='btnC' Content='C'/>");
+
+            // Identities are recorded as indexes into 'known' (-1 = null, -2 = other) so the handler keeps no results alive.
+            struct RemovedState
+            {
+                std::vector<Platform::Object^> known;
+                std::vector<std::pair<int, int>> calls;
+                Platform::Object^ redirectWhenOld = nullptr;
+                DependencyObject^ redirectTo = nullptr;
+            };
+            enum KnownIndex { LinkHost = 0, Link, BtnA, BtnB, BtnC };
+            auto state = std::make_shared<RemovedState>();
+
+            Button^ btnA = nullptr;
+            Button^ btnB = nullptr;
+            Button^ btnC = nullptr;
+            Documents::Hyperlink^ link = nullptr;
+            IFocusManagerStaticsPrivate^ focusManagerPrivate = nullptr;
+            HRESULT factoryHr = E_PENDING;
+            RunOnUIThread([&]()
+            {
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnB = FindNamed<Button>(rootPanel, L"btnB");
+                btnC = FindNamed<Button>(rootPanel, L"btnC");
+                link = FindNamed<Documents::Hyperlink>(rootPanel, L"link");
+                state->known = { FindNamed<ContentControl>(rootPanel, L"linkHost"), link, btnA, btnB, btnC };
+                state->redirectWhenOld = btnC;
+                state->redirectTo = link;
+
+                Platform::Object^ factory = nullptr;
+                factoryHr = ::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Input.FocusManager").Get(),
+                    reinterpret_cast<IInspectable**>(&factory));
+                focusManagerPrivate = dynamic_cast<IFocusManagerStaticsPrivate^>(factory);
+            });
+            VERIFY_SUCCEEDED(factoryHr);
+            VERIFY_IS_NOT_NULL(focusManagerPrivate);
+
+            auto gotFocusB = std::make_shared<Event>();
+            auto gotFocusBRegistration = CreateSafeEventRegistration(Button, GotFocus);
+            gotFocusBRegistration.Attach(btnB, [gotFocusB]() { gotFocusB->Set(); });
+
+            auto removedRegistration = CreateSafeEventRegistration(IFocusManagerStaticsPrivate, FocusedElementRemoved);
+            removedRegistration.Attach(focusManagerPrivate, ref new FocusedElementRemovedEventHandler(
+                [state](Platform::Object^, Platform::Object^ e)
+            {
+                auto indexOf = [&state](Platform::Object^ element)
+                {
+                    if (element == nullptr) { return -1; }
+                    for (size_t i = 0; i < state->known.size(); ++i)
+                    {
+                        if (ControlHelper::AreSameObject(state->known[i], element)) { return static_cast<int>(i); }
+                    }
+                    return -2;
+                };
+
+                auto args = dynamic_cast<IFocusedElementRemovedEventArgs^>(e);
+                const int oldIndex = args ? indexOf(args->OldFocusedElement) : -3;
+                const int newIndex = args ? indexOf(args->NewFocusedElement) : -3;
+                state->calls.emplace_back(oldIndex, newIndex);
+                if (args && ControlHelper::AreSameObject(args->OldFocusedElement, state->redirectWhenOld))
+                {
+                    args->NewFocusedElement = state->redirectTo;
+                }
+            }));
+
+            auto clearState = wil::scope_exit([state, &removedRegistration]()
+            {
+                try
+                {
+                    if (removedRegistration.IsAttached())
+                    {
+                        removedRegistration.Detach();
+                    }
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to detach the FocusedElementRemoved handler.");
+                }
+
+                try
+                {
+                    RunOnUIThread([state]()
+                    {
+                        state->known.clear();
+                        state->redirectWhenOld = nullptr;
+                        state->redirectTo = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to release the FocusedElementRemoved handler state on the UI thread.");
+                }
+            });
+
+            // Step 1: a middle button proposes (and gets) the next tab stop, not the first one.
+            FocusTestHelper::EnsureFocus(btnA, FocusState::Keyboard);
+            RunOnUIThread([&]() { btnA->Visibility = Visibility::Collapsed; });
+            gotFocusB->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            std::vector<std::pair<int, int>> callsAfterStep1;
+            bool bFocused = false;
+            FocusState bState = FocusState::Unfocused;
+            RunOnUIThread([&]()
+            {
+                callsAfterStep1 = state->calls;
+                bFocused = IsFocusedElement(btnB, rootPanel->XamlRoot);
+                bState = btnB->FocusState;
+            });
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), callsAfterStep1.size());
+            VERIFY_ARE_EQUAL(static_cast<int>(BtnA), callsAfterStep1[0].first);
+            VERIFY_ARE_EQUAL(static_cast<int>(BtnB), callsAfterStep1[0].second);
+            VERIFY_IS_TRUE(bFocused);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, bState);
+
+            // Step 2: the last button has no next tab stop, so the first focusable element (the Hyperlink) is used and,
+            // not being a UIElement, is proposed as its closest tab-stop ancestor. Redirecting to the Hyperlink focuses it.
+            FocusTestHelper::EnsureFocus(btnC, FocusState::Keyboard);
+            RunOnUIThread([&]() { btnC->Visibility = Visibility::Collapsed; });
+            TestServices::WindowHelper->WaitForIdle();
+
+            std::vector<std::pair<int, int>> callsAfterStep2;
+            bool linkFocused = false;
+            FocusState linkState = FocusState::Unfocused;
+            FocusState cState = FocusState::Keyboard;
+            RunOnUIThread([&]()
+            {
+                callsAfterStep2 = state->calls;
+                linkFocused = IsFocusedElement(link, rootPanel->XamlRoot);
+                linkState = link->FocusState;
+                cState = btnC->FocusState;
+            });
+            VERIFY_ARE_EQUAL(static_cast<size_t>(2), callsAfterStep2.size());
+            VERIFY_ARE_EQUAL(static_cast<int>(BtnC), callsAfterStep2[1].first);
+            VERIFY_ARE_EQUAL(static_cast<int>(LinkHost), callsAfterStep2[1].second);
+            VERIFY_IS_TRUE(linkFocused);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, linkState);
+            VERIFY_ARE_EQUAL(FocusState::Unfocused, cState);
+        }
+
+        void BasicFocusTests::TabCyclesWhenFocusedElementIsCycleScope()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<Button x:Name='btnA' Content='A'/>"
+                L"<Button x:Name='btnB' Content='B'/>"
+                L"<Button x:Name='btnC' Content='C' TabFocusNavigation='Cycle'/>");
+            Button^ btnA = nullptr;
+            Button^ btnC = nullptr;
+            xaml::XamlRoot^ xamlRoot = nullptr;
+            RunOnUIThread([&]()
+            {
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnC = FindNamed<Button>(rootPanel, L"btnC");
+                xamlRoot = rootPanel->XamlRoot;
+            });
+
+            struct Counts { int aGot = 0; int cLost = 0; };
+            auto counts = std::make_shared<Counts>();
+            auto aGotEvent = std::make_shared<Event>();
+            auto aGotRegistration = CreateSafeEventRegistration(Button, GotFocus);
+            auto cLostRegistration = CreateSafeEventRegistration(Button, LostFocus);
+            aGotRegistration.Attach(btnA, [counts, aGotEvent]() { ++counts->aGot; aGotEvent->Set(); });
+            cLostRegistration.Attach(btnC, [counts]() { ++counts->cLost; });
+
+            FocusTestHelper::EnsureFocus(btnC, FocusState::Keyboard);
+
+            // The last tab stop is its own Cycle scope: Tab keeps focus on it.
+            const bool stayedAfterFirstTab = PressTabAndCheckFocus(false, btnC, xamlRoot);
+            const bool stayedAfterSecondTab = PressTabAndCheckFocus(false, btnC, xamlRoot);
+            FocusState cState = FocusState::Unfocused;
+            Counts countsWhileCycling;
+            RunOnUIThread([&]()
+            {
+                cState = btnC->FocusState;
+                countsWhileCycling = *counts;
+                btnC->TabFocusNavigation = KeyboardNavigationMode::Local;
+            });
+            VERIFY_IS_TRUE(stayedAfterFirstTab);
+            VERIFY_IS_TRUE(stayedAfterSecondTab);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, cState);
+            VERIFY_ARE_EQUAL(0, countsWhileCycling.aGot);
+            VERIFY_ARE_EQUAL(0, countsWhileCycling.cLost);
+
+            // Control: with Local, Tab leaves the last tab stop and the host wraps focus to the first button.
+            TestServices::KeyboardHelper->Tab();
+            aGotEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            bool aFocused = false;
+            FocusState cStateAfterControl = FocusState::Keyboard;
+            RunOnUIThread([&]()
+            {
+                aFocused = IsFocusedElement(btnA, xamlRoot);
+                cStateAfterControl = btnC->FocusState;
+            });
+            VERIFY_IS_TRUE(aFocused);
+            VERIFY_ARE_EQUAL(FocusState::Unfocused, cStateAfterControl);
+        }
+
+        void BasicFocusTests::ShiftTabCyclesInsideFocusableCycleContainer()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<Button x:Name='btn0' Content='0'/>"
+                L"<ContentControl x:Name='container' IsTabStop='True' TabFocusNavigation='Cycle'>"
+                L"  <StackPanel>"
+                L"    <Button x:Name='btnA' Content='A'/>"
+                L"    <Button x:Name='btnB' Content='B'/>"
+                L"    <Button x:Name='btnC' Content='C'/>"
+                L"  </StackPanel>"
+                L"</ContentControl>"
+                L"<Button x:Name='btnAfter' Content='After'/>");
+            Button^ btn0 = nullptr;
+            Button^ btnA = nullptr;
+            Button^ btnB = nullptr;
+            Button^ btnC = nullptr;
+            ContentControl^ container = nullptr;
+            xaml::XamlRoot^ xamlRoot = nullptr;
+            RunOnUIThread([&]()
+            {
+                btn0 = FindNamed<Button>(rootPanel, L"btn0");
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnB = FindNamed<Button>(rootPanel, L"btnB");
+                btnC = FindNamed<Button>(rootPanel, L"btnC");
+                container = FindNamed<ContentControl>(rootPanel, L"container");
+                xamlRoot = rootPanel->XamlRoot;
+            });
+
+            // Shift+Tab from the first child of the focusable Cycle container goes to its last child, not to the container.
+            FocusTestHelper::EnsureFocus(btnA, FocusState::Keyboard);
+            VERIFY_IS_TRUE(PressTabAndCheckFocus(true, btnC, xamlRoot));
+            FocusState cState = FocusState::Unfocused;
+            RunOnUIThread([&]() { cState = btnC->FocusState; });
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, cState);
+            VERIFY_IS_TRUE(PressTabAndCheckFocus(true, btnB, xamlRoot));
+
+            // Control: with Local, Shift+Tab from the first child focuses the container itself, then the element before it.
+            RunOnUIThread([&]() { container->TabFocusNavigation = KeyboardNavigationMode::Local; });
+            FocusTestHelper::EnsureFocus(btnA, FocusState::Keyboard);
+            VERIFY_IS_TRUE(PressTabAndCheckFocus(true, container, xamlRoot));
+            FocusState containerState = FocusState::Unfocused;
+            RunOnUIThread([&]() { containerState = container->FocusState; });
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, containerState);
+            VERIFY_IS_TRUE(PressTabAndCheckFocus(true, btn0, xamlRoot));
+        }
+
+        void BasicFocusTests::RedirectToNonInteractionFocusableCancelsPointerFocus()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<Button x:Name='btnStart' Content='Start'/>"
+                L"<Button x:Name='btnA' Content='A'/>"
+                L"<Button x:Name='btnNoInteraction' Content='NoInteraction' AllowFocusOnInteraction='False'/>"
+                L"<Button x:Name='btnInteraction' Content='Interaction'/>");
+            Button^ btnStart = nullptr;
+            Button^ btnA = nullptr;
+            Button^ btnNoInteraction = nullptr;
+            Button^ btnInteraction = nullptr;
+            xaml::XamlRoot^ xamlRoot = nullptr;
+            RunOnUIThread([&]()
+            {
+                btnStart = FindNamed<Button>(rootPanel, L"btnStart");
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnNoInteraction = FindNamed<Button>(rootPanel, L"btnNoInteraction");
+                btnInteraction = FindNamed<Button>(rootPanel, L"btnInteraction");
+                xamlRoot = rootPanel->XamlRoot;
+            });
+
+            struct RedirectState
+            {
+                DependencyObject^ target = nullptr;
+                int handlerCalls = 0;
+                HRESULT trySetHr = E_FAIL;
+                bool trySetResult = false;
+                FocusState requestedState = FocusState::Unfocused;
+                int aGot = 0;
+                int noInteractionGot = 0;
+                int interactionGot = 0;
+                int startLost = 0;
+            };
+            auto state = std::make_shared<RedirectState>();
+            auto noInteractionGotEvent = std::make_shared<Event>();
+            auto interactionGotEvent = std::make_shared<Event>();
+
+            auto gettingFocusRegistration = CreateSafeEventRegistration(Button, GettingFocus);
+            auto aGotRegistration = CreateSafeEventRegistration(Button, GotFocus);
+            auto noInteractionGotRegistration = CreateSafeEventRegistration(Button, GotFocus);
+            auto interactionGotRegistration = CreateSafeEventRegistration(Button, GotFocus);
+            auto startLostRegistration = CreateSafeEventRegistration(Button, LostFocus);
+
+            gettingFocusRegistration.Attach(btnA, ref new TypedEventHandler<UIElement^, GettingFocusEventArgs^>(
+                [state](UIElement^, GettingFocusEventArgs^ args)
+            {
+                ++state->handlerCalls;
+                state->requestedState = args->FocusState;
+                state->trySetHr = CallAndGetHResult([&]() { state->trySetResult = args->TrySetNewFocusedElement(state->target); });
+            }));
+            aGotRegistration.Attach(btnA, [state]() { ++state->aGot; });
+            noInteractionGotRegistration.Attach(btnNoInteraction, [state, noInteractionGotEvent]() { ++state->noInteractionGot; noInteractionGotEvent->Set(); });
+            interactionGotRegistration.Attach(btnInteraction, [state, interactionGotEvent]() { ++state->interactionGot; interactionGotEvent->Set(); });
+            startLostRegistration.Attach(btnStart, [state]() { ++state->startLost; });
+
+            auto clearTarget = wil::scope_exit([state, &gettingFocusRegistration]()
+            {
+                try
+                {
+                    if (gettingFocusRegistration.IsAttached())
+                    {
+                        gettingFocusRegistration.Detach();
+                    }
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to detach the GettingFocus handler.");
+                }
+
+                try
+                {
+                    RunOnUIThread([state]() { state->target = nullptr; });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to release the redirect target on the UI thread.");
+                }
+            });
+
+            struct Snapshot
+            {
+                RedirectState counters;
+                bool startFocused = false;
+                bool noInteractionFocused = false;
+                bool interactionFocused = false;
+                FocusState startState = FocusState::Unfocused;
+                FocusState noInteractionState = FocusState::Unfocused;
+                FocusState interactionState = FocusState::Unfocused;
+            };
+            auto takeSnapshot = [&]()
+            {
+                Snapshot snapshot;
+                RunOnUIThread([&]()
+                {
+                    snapshot.counters = *state;
+                    snapshot.counters.target = nullptr;
+                    snapshot.startFocused = IsFocusedElement(btnStart, xamlRoot);
+                    snapshot.noInteractionFocused = IsFocusedElement(btnNoInteraction, xamlRoot);
+                    snapshot.interactionFocused = IsFocusedElement(btnInteraction, xamlRoot);
+                    snapshot.startState = btnStart->FocusState;
+                    snapshot.noInteractionState = btnNoInteraction->FocusState;
+                    snapshot.interactionState = btnInteraction->FocusState;
+                });
+                return snapshot;
+            };
+
+            // 1) Pointer focus redirected to an AllowFocusOnInteraction=False element is cancelled: focus stays on btnStart.
+            FocusTestHelper::EnsureFocus(btnStart, FocusState::Keyboard);
+            RunOnUIThread([&]()
+            {
+                state->target = btnNoInteraction;
+                btnA->Focus(FocusState::Pointer);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            const Snapshot cancelled = takeSnapshot();
+            VERIFY_ARE_EQUAL(1, cancelled.counters.handlerCalls);
+            VERIFY_ARE_EQUAL(S_OK, cancelled.counters.trySetHr);
+            VERIFY_IS_TRUE(cancelled.counters.trySetResult);
+            VERIFY_ARE_EQUAL(FocusState::Pointer, cancelled.counters.requestedState);
+            VERIFY_IS_TRUE(cancelled.startFocused);
+            VERIFY_IS_FALSE(cancelled.noInteractionFocused);
+            VERIFY_IS_FALSE(cancelled.interactionFocused);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, cancelled.startState);
+            VERIFY_ARE_EQUAL(FocusState::Unfocused, cancelled.noInteractionState);
+            VERIFY_ARE_EQUAL(0, cancelled.counters.aGot);
+            VERIFY_ARE_EQUAL(0, cancelled.counters.noInteractionGot);
+            VERIFY_ARE_EQUAL(0, cancelled.counters.interactionGot);
+            VERIFY_ARE_EQUAL(0, cancelled.counters.startLost);
+
+            // 2) Control: the same Pointer redirect to an interaction-focusable element succeeds.
+            RunOnUIThread([&]()
+            {
+                state->target = btnInteraction;
+                btnA->Focus(FocusState::Pointer);
+            });
+            interactionGotEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            const Snapshot pointerRedirect = takeSnapshot();
+            VERIFY_ARE_EQUAL(2, pointerRedirect.counters.handlerCalls);
+            VERIFY_ARE_EQUAL(S_OK, pointerRedirect.counters.trySetHr);
+            VERIFY_IS_TRUE(pointerRedirect.counters.trySetResult);
+            VERIFY_ARE_EQUAL(FocusState::Pointer, pointerRedirect.counters.requestedState);
+            VERIFY_IS_TRUE(pointerRedirect.interactionFocused);
+            VERIFY_IS_FALSE(pointerRedirect.startFocused);
+            VERIFY_IS_FALSE(pointerRedirect.noInteractionFocused);
+            VERIFY_ARE_EQUAL(FocusState::Pointer, pointerRedirect.interactionState);
+            VERIFY_ARE_EQUAL(0, pointerRedirect.counters.aGot);
+            VERIFY_ARE_EQUAL(0, pointerRedirect.counters.noInteractionGot);
+            VERIFY_ARE_EQUAL(1, pointerRedirect.counters.interactionGot);
+            VERIFY_ARE_EQUAL(1, pointerRedirect.counters.startLost);
+
+            // 3) Control: AllowFocusOnInteraction does not restrict a Keyboard redirect.
+            FocusTestHelper::EnsureFocus(btnStart, FocusState::Keyboard);
+            RunOnUIThread([&]()
+            {
+                state->target = btnNoInteraction;
+                btnA->Focus(FocusState::Keyboard);
+            });
+            noInteractionGotEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            const Snapshot keyboardRedirect = takeSnapshot();
+            VERIFY_ARE_EQUAL(3, keyboardRedirect.counters.handlerCalls);
+            VERIFY_ARE_EQUAL(S_OK, keyboardRedirect.counters.trySetHr);
+            VERIFY_IS_TRUE(keyboardRedirect.counters.trySetResult);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, keyboardRedirect.counters.requestedState);
+            VERIFY_IS_TRUE(keyboardRedirect.noInteractionFocused);
+            VERIFY_IS_FALSE(keyboardRedirect.startFocused);
+            VERIFY_IS_FALSE(keyboardRedirect.interactionFocused);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, keyboardRedirect.noInteractionState);
+            VERIFY_ARE_EQUAL(0, keyboardRedirect.counters.aGot);
+            VERIFY_ARE_EQUAL(1, keyboardRedirect.counters.noInteractionGot);
+            VERIFY_ARE_EQUAL(1, keyboardRedirect.counters.interactionGot);
+            VERIFY_ARE_EQUAL(2, keyboardRedirect.counters.startLost);
+        }
+
+        namespace
+        {
+            struct InitialFocusObservation
+            {
+                bool nothingFocusedBefore = false;
+                int gettingFocusCount = 0;
+                bool gettingFocusTargetIsFirst = false;
+                FocusState gettingFocusState = FocusState::Unfocused;
+                bool firstIsFocused = false;
+                FocusState firstFocusState = FocusState::Unfocused;
+            };
+
+            // Loads two buttons that are not tab stops (so nothing can hold focus), injects WM_KILLFOCUS, makes them
+            // focusable, pins the last input device and injects WM_SETFOCUS so the focus manager picks the initial focus.
+            InitialFocusObservation ObserveInitialFocusOnWindowRefocus(test_infra::LastInputDeviceType lastInput)
+            {
+                struct GettingFocusRecord
+                {
+                    int count = 0;
+                    bool targetIsFirst = false;
+                    FocusState state = FocusState::Unfocused;
+                };
+
+                StackPanel^ root = LoadFocusScene(
+                    L"<Button x:Name='first' Content='First' IsTabStop='False'/>"
+                    L"<Button x:Name='second' Content='Second' IsTabStop='False'/>");
+                Button^ first = nullptr;
+                Button^ second = nullptr;
+                xaml::XamlRoot^ xamlRoot = nullptr;
+                InitialFocusObservation observation;
+                RunOnUIThread([&]()
+                {
+                    first = FindNamed<Button>(root, L"first");
+                    second = FindNamed<Button>(root, L"second");
+                    xamlRoot = root->XamlRoot;
+                    observation.nothingFocusedBefore = (FocusManager::GetFocusedElement(xamlRoot) == nullptr);
+                });
+
+                TestServices::WindowHelper->InjectWindowMessage(WM_KILLFOCUS, 0, 0, xamlRoot);
+                TestServices::WindowHelper->WaitForIdle();
+
+                auto record = std::make_shared<GettingFocusRecord>();
+                auto gettingFocusRegistration = CreateSafeEventRegistration(StackPanel, GettingFocus);
+                gettingFocusRegistration.Attach(root, ref new TypedEventHandler<UIElement^, GettingFocusEventArgs^>(
+                    [record, first](UIElement^, GettingFocusEventArgs^ args)
+                {
+                    ++record->count;
+                    record->targetIsFirst = ControlHelper::AreSameObject(args->NewFocusedElement, first);
+                    record->state = args->FocusState;
+                }));
+
+                RunOnUIThread([&]()
+                {
+                    first->IsTabStop = true;
+                    second->IsTabStop = true;
+                });
+                TestServices::WindowHelper->SetLastInputMethod(lastInput, xamlRoot);
+                TestServices::WindowHelper->InjectWindowMessage(WM_SETFOCUS, 0, 0, xamlRoot);
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    observation.gettingFocusCount = record->count;
+                    observation.gettingFocusTargetIsFirst = record->targetIsFirst;
+                    observation.gettingFocusState = record->state;
+                    observation.firstIsFocused = IsFocusedElement(first, xamlRoot);
+                    observation.firstFocusState = first->FocusState;
+                });
+                return observation;
+            }
+        }
+
+        void BasicFocusTests::WindowRefocusWithGamepadLastInputUsesKeyboardState()
+        {
+            TestCleanupWrapper cleanup;
+
+            const InitialFocusObservation gamepad = ObserveInitialFocusOnWindowRefocus(test_infra::LastInputDeviceType::GamepadOrRemote);
+            VERIFY_IS_TRUE(gamepad.nothingFocusedBefore);
+            VERIFY_ARE_EQUAL(1, gamepad.gettingFocusCount);
+            VERIFY_IS_TRUE(gamepad.gettingFocusTargetIsFirst);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, gamepad.gettingFocusState);
+            VERIFY_IS_TRUE(gamepad.firstIsFocused);
+            VERIFY_ARE_EQUAL(FocusState::Keyboard, gamepad.firstFocusState);
+
+            // Control: with mouse as the last input the initial focus is requested as Programmatic and coerced to Pointer.
+            const InitialFocusObservation mouse = ObserveInitialFocusOnWindowRefocus(test_infra::LastInputDeviceType::Mouse);
+            VERIFY_IS_TRUE(mouse.nothingFocusedBefore);
+            VERIFY_ARE_EQUAL(1, mouse.gettingFocusCount);
+            VERIFY_IS_TRUE(mouse.gettingFocusTargetIsFirst);
+            VERIFY_ARE_EQUAL(FocusState::Programmatic, mouse.gettingFocusState);
+            VERIFY_IS_TRUE(mouse.firstIsFocused);
+            VERIFY_ARE_EQUAL(FocusState::Pointer, mouse.firstFocusState);
+        }
+
+        void BasicFocusTests::OnceModeRootIsSingleTabStopThroughInnerPanel()
+        {
+            TestCleanupWrapper cleanup;
+
+            // The buttons' focus parent is a plain StackPanel (not a tab-stop search candidate), so the tab search has to
+            // walk past it to find the island content root, whose TabFocusNavigation is set below.
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<StackPanel x:Name='inner'>"
+                L"  <Button x:Name='btnA' Content='A' Width='200' Height='40'/>"
+                L"  <Button x:Name='btnB' Content='B' Width='200' Height='40'/>"
+                L"</StackPanel>");
+            Button^ btnA = nullptr;
+            Button^ btnB = nullptr;
+            bool rootIsContent = false;
+            RunOnUIThread([&]()
+            {
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnB = FindNamed<Button>(rootPanel, L"btnB");
+                rootIsContent = ControlHelper::AreSameObject(rootPanel->XamlRoot->Content, rootPanel);
+            });
+            VERIFY_IS_TRUE(rootIsContent);
+
+            const auto findFromFocused = [&](Button^ focused, FocusNavigationDirection direction, Button^ expected)
+            {
+                FocusTestHelper::EnsureFocus(focused, FocusState::Keyboard);
+                bool isExpected = false;
+                RunOnUIThread([&]()
+                {
+                    auto rootOptions = ref new FindNextElementOptions();
+                    rootOptions->SearchRoot = rootPanel->XamlRoot->Content;
+                    isExpected = FindNextElementIs(direction, rootOptions, expected);
+                });
+                return isExpected;
+            };
+
+            // Control: with the default (Local) navigation, Next from A is B and Previous from B is A.
+            const bool localNextIsB = findFromFocused(btnA, FocusNavigationDirection::Next, btnB);
+            const bool localPreviousIsA = findFromFocused(btnB, FocusNavigationDirection::Previous, btnA);
+
+            RunOnUIThread([&]() { rootPanel->TabFocusNavigation = KeyboardNavigationMode::Once; });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // With Once on the island content, the whole content is a single tab stop: there is no next or previous tab stop
+            // outside it, so the root-scope query cycles to the first (Next) or last (Previous) focusable element, which is
+            // the element that already has focus.
+            const bool onceNextIsA = findFromFocused(btnA, FocusNavigationDirection::Next, btnA);
+            const bool oncePreviousIsB = findFromFocused(btnB, FocusNavigationDirection::Previous, btnB);
+            LOG_OUTPUT(L"Once root: Next from A returns A: %d, Previous from B returns B: %d", onceNextIsA, oncePreviousIsB);
+
+            bool focusStayedOnB = false;
+            RunOnUIThread([&]() { focusStayedOnB = IsFocusedElement(btnB, rootPanel->XamlRoot); });
+
+            VERIFY_IS_TRUE(localNextIsB);
+            VERIFY_IS_TRUE(localPreviousIsA);
+            VERIFY_IS_TRUE(onceNextIsA);
+            VERIFY_IS_TRUE(oncePreviousIsB);
+            // FindNextElement only queries.
+            VERIFY_IS_TRUE(focusStayedOnB);
+        }
+
+        void BasicFocusTests::LosingFocusHandlerCanMoveFocusDuringWindowDeactivation()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = LoadFocusScene(
+                L"<Button x:Name='btnA' Content='A'/>"
+                L"<Button x:Name='btnB' Content='B'/>");
+            Button^ btnA = nullptr;
+            Button^ btnB = nullptr;
+            xaml::XamlRoot^ xamlRoot = nullptr;
+            RunOnUIThread([&]()
+            {
+                btnA = FindNamed<Button>(rootPanel, L"btnA");
+                btnB = FindNamed<Button>(rootPanel, L"btnB");
+                xamlRoot = rootPanel->XamlRoot;
+            });
+
+            // Identities are kept as IUnknown pointers (no references) so the handlers keep no element alive.
+            struct DeactivationRecord
+            {
+                IUnknown* aIdentity = nullptr;
+                IUnknown* bIdentity = nullptr;
+                Button^ moveTo = nullptr;
+                bool armed = false;
+                int windowLosingFocusCount = 0;
+                HRESULT focusHr = E_PENDING;
+                bool focusResult = false;
+                std::vector<IUnknown*> lostFocusSources;
+            };
+            auto record = std::make_shared<DeactivationRecord>();
+            RunOnUIThread([&]()
+            {
+                record->aIdentity = HostingCoverage::IdentityOf(btnA);
+                record->bIdentity = HostingCoverage::IdentityOf(btnB);
+            });
+
+            auto losingFocusRegistration = CreateSafeEventRegistration(Button, LosingFocus);
+            auto lostFocusRegistration = CreateSafeEventRegistration(StackPanel, LostFocus);
+
+            auto restore = wil::scope_exit([&]()
+            {
+                HostingCoverage::RunCleanupStepOnUIThread([&]()
+                {
+                    if (losingFocusRegistration.IsAttached())
+                    {
+                        losingFocusRegistration.Detach();
+                    }
+                });
+                HostingCoverage::RunCleanupStepOnUIThread([&]()
+                {
+                    if (lostFocusRegistration.IsAttached())
+                    {
+                        lostFocusRegistration.Detach();
+                    }
+                });
+                HostingCoverage::RunCleanupStepOnUIThread([record]() { record->moveTo = nullptr; });
+                try
+                {
+                    TestServices::WindowHelper->InjectWindowMessage(WM_SETFOCUS, 0, 0, xamlRoot);
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Failed to restore the window focus.");
+                }
+            });
+
+            RunOnUIThread([&]()
+            {
+                // The window-deactivation LosingFocus has no new focused element and the Unfocused state.
+                losingFocusRegistration.Attach(btnA, ref new TypedEventHandler<UIElement^, LosingFocusEventArgs^>(
+                    [record](UIElement^, LosingFocusEventArgs^ args)
+                {
+                    if (record->armed && args->NewFocusedElement == nullptr && args->FocusState == FocusState::Unfocused)
+                    {
+                        ++record->windowLosingFocusCount;
+                        if (record->moveTo != nullptr && record->windowLosingFocusCount == 1)
+                        {
+                            Button^ moveTo = record->moveTo;
+                            record->focusHr = CallAndGetHResult([&]() { record->focusResult = moveTo->Focus(FocusState::Programmatic); });
+                        }
+                    }
+                }));
+                lostFocusRegistration.Attach(rootPanel, ref new RoutedEventHandler(
+                    [record](Platform::Object^, RoutedEventArgs^ args)
+                {
+                    if (record->armed)
+                    {
+                        record->lostFocusSources.push_back(HostingCoverage::IdentityOf(args->OriginalSource));
+                    }
+                }));
+            });
+
+            struct Observation
+            {
+                int windowLosingFocusCount = -1;
+                HRESULT focusHr = E_FAIL;
+                bool focusResult = false;
+                std::vector<IUnknown*> lostFocusSources;
+                bool aFocused = false;
+                bool bFocused = false;
+                FocusState aState = FocusState::Keyboard;
+            };
+
+            // Focuses A, then deactivates the window. When moveTo is set, A's LosingFocus handler focuses it.
+            const auto deactivate = [&](Button^ moveTo)
+            {
+                TestServices::WindowHelper->InjectWindowMessage(WM_SETFOCUS, 0, 0, xamlRoot);
+                TestServices::WindowHelper->WaitForIdle();
+                FocusTestHelper::EnsureFocus(btnA, FocusState::Keyboard);
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    record->moveTo = moveTo;
+                    record->windowLosingFocusCount = 0;
+                    record->focusHr = E_PENDING;
+                    record->focusResult = false;
+                    record->lostFocusSources.clear();
+                    record->armed = true;
+                });
+
+                TestServices::WindowHelper->InjectWindowMessage(WM_KILLFOCUS, 0, 0, xamlRoot);
+                TestServices::WindowHelper->WaitForIdle();
+
+                Observation observation;
+                RunOnUIThread([&]()
+                {
+                    record->armed = false;
+                    record->moveTo = nullptr;
+                    observation.windowLosingFocusCount = record->windowLosingFocusCount;
+                    observation.focusHr = record->focusHr;
+                    observation.focusResult = record->focusResult;
+                    observation.lostFocusSources = record->lostFocusSources;
+                    observation.aFocused = IsFocusedElement(btnA, xamlRoot);
+                    observation.bFocused = IsFocusedElement(btnB, xamlRoot);
+                    observation.aState = btnA->FocusState;
+                });
+                LOG_OUTPUT(L"Window deactivation: LosingFocus=%d, LostFocus count=%u, first source is A: %d, is B: %d",
+                    observation.windowLosingFocusCount,
+                    static_cast<unsigned int>(observation.lostFocusSources.size()),
+                    !observation.lostFocusSources.empty() && observation.lostFocusSources[0] == record->aIdentity,
+                    !observation.lostFocusSources.empty() && observation.lostFocusSources[0] == record->bIdentity);
+                return observation;
+            };
+
+            // Control: without a focus change in the handler, the window-deactivation LostFocus is raised on A, which stays
+            // the focused element.
+            const Observation control = deactivate(nullptr);
+            VERIFY_ARE_EQUAL(1, control.windowLosingFocusCount);
+            VERIFY_ARE_EQUAL(E_PENDING, control.focusHr);
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), control.lostFocusSources.size());
+            VERIFY_ARE_EQUAL(record->aIdentity, control.lostFocusSources[0]);
+            VERIFY_IS_TRUE(control.aFocused);
+
+            // A LosingFocus handler may move focus while the window is deactivated: the deactivation LostFocus is then
+            // raised on the element that now has focus (B), and A is no longer focused.
+            const Observation moved = deactivate(btnB);
+            VERIFY_ARE_EQUAL(1, moved.windowLosingFocusCount);
+            VERIFY_ARE_EQUAL(S_OK, moved.focusHr);
+            VERIFY_IS_TRUE(moved.focusResult);
+            VERIFY_ARE_EQUAL(static_cast<size_t>(1), moved.lostFocusSources.size());
+            VERIFY_ARE_EQUAL(record->bIdentity, moved.lostFocusSources[0]);
+            VERIFY_IS_TRUE(moved.bFocused);
+            VERIFY_IS_FALSE(moved.aFocused);
+            VERIFY_ARE_EQUAL(FocusState::Unfocused, moved.aState);
         }
     }
 }

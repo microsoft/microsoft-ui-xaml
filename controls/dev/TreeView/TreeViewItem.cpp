@@ -278,7 +278,14 @@ void TreeViewItem::OnApplyTemplate()
     const auto node = TreeNode();
     if (node && IsInContentMode())
     {
-        UpdateNodeIsExpandedAsync(node, IsExpanded());
+        // Copy the row's IsExpanded (for example from a binding in the item template) to its node only when they
+        // differ, as OnPropertyChanged does. The copy runs later, so copying an equal value could only undo a change
+        // that the app makes to the node in between, such as expanding it in TreeView.Loaded.
+        const bool isExpanded = IsExpanded();
+        if (node.IsExpanded() != isExpanded)
+        {
+            UpdateNodeIsExpandedAsync(node, isExpanded);
+        }
         node.HasUnrealizedChildren(HasUnrealizedChildren());
     }
 
@@ -412,11 +419,25 @@ void TreeViewItem::OnCheckToggle(winrt::IInspectable const& sender, winrt::Route
 {
     if (const auto treeView = AncestorTreeView())
     {
-        const auto listControl = treeView->ListControl();
-        const int index = listControl->IndexFromContainer(*this);
         const auto selectionState = CheckBoxSelectionState(sender.as<winrt::CheckBox>());
-        listControl->ListViewModel()->SelectByIndex(index, selectionState);
-        UpdateTreeViewItemVisualState(selectionState);
+        // When UpdateSelectionVisual sets the CheckBox to the state the node already has, UpdateMultipleSelection
+        // sets the visual state: only the automation events are left.
+        bool nodeHasState = false;
+        if (m_isUpdatingSelectionBox)
+        {
+            if (const auto node = TreeNode())
+            {
+                nodeHasState = winrt::get_self<TreeViewNode>(node)->SelectionState() == selectionState;
+            }
+        }
+
+        if (!nodeHasState)
+        {
+            const auto listControl = treeView->ListControl();
+            const int index = listControl->IndexFromContainer(*this);
+            listControl->ListViewModel()->SelectByIndex(index, selectionState);
+            UpdateTreeViewItemVisualState(selectionState);
+        }
         RaiseSelectionChangeEvents(selectionState == TreeNodeSelectionState::Selected);
     }
 }
@@ -454,6 +475,11 @@ void TreeViewItem::UpdateSelectionVisual(TreeNodeSelectionState const& state)
         {
             if (listControl->IsMultiselect())
             {
+                // When the node already has this selection state, the CheckBox's Checked or Unchecked event, raised
+                // while UpdateMultipleSelection sets it, doesn't select the row again.
+                const bool wasUpdatingSelectionBox = m_isUpdatingSelectionBox;
+                m_isUpdatingSelectionBox = true;
+                auto restore = gsl::finally([this, wasUpdatingSelectionBox]() { m_isUpdatingSelectionBox = wasUpdatingSelectionBox; });
                 UpdateMultipleSelection(state);
             }
             else
@@ -700,6 +726,13 @@ void TreeViewItem::OnExpandCollapseChevronPointerPressed(
     const winrt::PointerRoutedEventArgs& args)
 {
     const winrt::TreeViewNode targetNode = TreeNode();
+    const bool hasChildren = targetNode.HasChildren() || (IsInContentMode() && HasUnrealizedChildren());
+    if (!hasChildren)
+    {
+        // Let presses in a leaf's hidden chevron area reach the item's normal input handling.
+        return;
+    }
+
     const auto isExpanded = !targetNode.IsExpanded();
     targetNode.IsExpanded(isExpanded);
 
