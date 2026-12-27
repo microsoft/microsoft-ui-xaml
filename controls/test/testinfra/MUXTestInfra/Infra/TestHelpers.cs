@@ -63,6 +63,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
         {
             bool restartedTestApp = false;
 
+            if (!TestEnvironment.ShouldRestartApplication &&
+                TestCleanupHelper.TestSetupHelperPendingDisposals == 0 &&
+                TestCleanupHelper.IsAppProcessLongRunning(TestEnvironment.Application))
+            {
+                Log.Comment("Test app has run for over {0} minutes; restarting before the AppWatcherThread limit.",
+                    TestCleanupHelper.AppRestartThreshold.TotalMinutes);
+                TestEnvironment.ShouldRestartApplication = true;
+            }
+
             if (TestEnvironment.ShouldRestartApplication)
             {
                 ElementCache.Clear();
@@ -368,6 +377,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
 
     public class TestCleanupHelper
     {
+        // AppWatcherThread kills the test host once a single test-app process runs for 15 minutes
+        // (Application.AppWatcherTimeout). Restart proactively between passing tests with a 6-minute
+        // margin so even a subsequent test running up to TAEF's 5-minute /testtimeout finishes before
+        // the watchdog fires.
+        internal static readonly TimeSpan AppRestartThreshold = Application.AppWatcherTimeout - TimeSpan.FromMinutes(6);
+
         public static int TestSetupHelperPendingDisposals { get; set; }
 
         public static void Cleanup()
@@ -405,6 +420,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra
             }
 
             Log.Comment("Test cleanup complete.");
+        }
+
+        internal static bool IsAppProcessLongRunning(Application application)
+        {
+            if (application == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                var process = application.Process;
+                return process != null && !process.HasExited &&
+                    DateTime.UtcNow - process.StartTime.ToUniversalTime() > AppRestartThreshold;
+            }
+            catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
         }
     }
 

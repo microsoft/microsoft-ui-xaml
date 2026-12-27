@@ -313,6 +313,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"Non-deferred elements should affect order of deferred elements")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ValidateMoveOfNormalElement)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving a non-deferred element with UIElementCollection.Move shifts the insertion positions of the unrealized deferred elements like a removal followed by an insertion")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(ValidateRealizedElementRemoveAndInsert)
                 TEST_METHOD_PROPERTY(L"Description", L"Validate realized element can be removed and inserted")
             END_TEST_METHOD()
