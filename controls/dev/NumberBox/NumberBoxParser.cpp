@@ -5,16 +5,20 @@
 #include "common.h"
 #include "NumberBoxParser.h"
 #include "Utils.h"
+#include <optional>
 
 static constexpr wstring_view c_numberBoxOperators{ L"+-*/^"sv };
 
 // Returns list of MathTokens from expression input string. If there are any parsing errors, it returns an empty vector.
-std::vector<MathToken> NumberBoxParser::GetTokens(const wchar_t* input, const winrt::INumberParser& numberParser)
+std::vector<MathToken> NumberBoxParser::GetTokens(std::wstring_view input, const winrt::INumberParser& numberParser)
 {
     auto tokens = std::vector<MathToken>();
+    input = input.substr(0, input.find(L'\0'));
+    // Keep suffixes as views and compile the fixed pattern at most once per expression.
+    std::optional<std::wregex> numberPattern;
 
     bool expectNumber = true;
-    while (input[0] != '\0')
+    while (!input.empty())
     {
         // Skip spaces
         const auto nextChar = input[0];
@@ -29,12 +33,16 @@ std::vector<MathToken> NumberBoxParser::GetTokens(const wchar_t* input, const wi
                 }
                 else
                 {
-                    const auto [value, charLength] = GetNextNumber(input, numberParser);
+                    if (!numberPattern)
+                    {
+                        numberPattern.emplace(L"^-?([^-+/*\\(\\)\\^\\s]+)");
+                    }
+                    const auto [value, charLength] = GetNextNumber(input, numberParser, *numberPattern);
 
                     if (charLength > 0)
                     {
                         tokens.push_back(MathToken(MathTokenType::Numeric, value));
-                        input += charLength - 1; // advance the end of the token
+                        input.remove_prefix(charLength - 1); // advance the end of the token
                         expectNumber = false; // next token should be an operator
                     }
                     else
@@ -64,23 +72,23 @@ std::vector<MathToken> NumberBoxParser::GetTokens(const wchar_t* input, const wi
             }
         }
 
-        input++;
+        input.remove_prefix(1);
     }
 
     return tokens;
 }
 
 // Attempts to parse a number from the beginning of the given input string. Returns the character size of the matched string.
-std::tuple<double, size_t> NumberBoxParser::GetNextNumber(const std::wstring& input, const winrt::INumberParser& numberParser)
+std::tuple<double, size_t> NumberBoxParser::GetNextNumber(std::wstring_view input, const winrt::INumberParser& numberParser,
+    const std::wregex& numberPattern)
 {
     // Attempt to parse anything before an operator or space as a number
-    std::wregex regex(L"^-?([^-+/*\\(\\)\\^\\s]+)");
-    std::wsmatch match;
-    if (std::regex_search(input.cbegin(), input.cend(), match, regex))
+    std::match_results<std::wstring_view::const_iterator> match;
+    if (std::regex_search(input.cbegin(), input.cend(), match, numberPattern))
     {
         // Might be a number
-        const auto matchLength = match[0].length();
-        const auto parsedNum = numberParser.ParseDouble(input.substr(0, matchLength));
+        const auto matchLength = static_cast<size_t>(match[0].length());
+        const auto parsedNum = numberParser.ParseDouble(winrt::hstring{ input.substr(0, matchLength) });
 
         if (parsedNum)
         {
@@ -255,7 +263,7 @@ winrt::IReference<double> NumberBoxParser::ComputePostfixExpression(const std::v
 winrt::IReference<double> NumberBoxParser::Compute(const std::wstring_view expr, const winrt::INumberParser& numberParser)
 {
     // Tokenize the input string
-    auto tokens = GetTokens(expr.data(), numberParser);
+    auto tokens = GetTokens(expr, numberParser);
     if (tokens.size() > 0)
     {
         // Rearrange to postfix notation

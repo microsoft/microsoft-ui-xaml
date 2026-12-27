@@ -4,6 +4,7 @@
 
   <PropertyGroup>
     <TargetFramework>$(WindowsAppSdkTargetFrameworkMoniker)</TargetFramework>
+    <DebugType>portable</DebugType>
     <TargetPlatformMinVersion>$(WindowsTargetPlatformMinVersion)</TargetPlatformMinVersion>
     <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
     <IsTrimmable>true</IsTrimmable>

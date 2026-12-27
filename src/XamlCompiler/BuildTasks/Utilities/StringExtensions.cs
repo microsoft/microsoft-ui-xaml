@@ -31,7 +31,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             bool capitalizeNext = true;
             foreach (char c in value)
             {
-                titleCased.Append(capitalizeNext ? char.ToUpper(c) : c);
+                titleCased.Append(capitalizeNext ? char.ToUpperInvariant(c) : c);
                 capitalizeNext = char.IsWhiteSpace(c);
             }
             return titleCased.ToString();
