@@ -401,7 +401,7 @@ void NavigationView::SelectandMoveOverflowItem(winrt::IInspectable const& select
         }
     }
 
-    SelectOverflowItem(selectedItem, selectedIndex);
+    SelectOverflowItem(selectedItem, selectedIndex, GetTopNavigationViewActualWidth());
 }
 
 // We only need to close the flyout if the selected item is a leaf node
@@ -4451,7 +4451,7 @@ void NavigationView::ResetAndRearrangeTopNavItems(winrt::Size const& availableSi
 }
 
 // Moves an item that was selected in code, or the parent of such a child, into the bar, like an item that was clicked in the menu.
-void NavigationView::MoveSelectedOverflowItem()
+void NavigationView::MoveSelectedOverflowItem(float availableWidth)
 {
     if (!winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(SelectedItem()))
     {
@@ -4466,7 +4466,7 @@ void NavigationView::MoveSelectedOverflowItem()
     // An app callback can clear the selection during the update.
     if (auto const selectedIndex = m_selectionModel.SelectedIndex())
     {
-        SelectOverflowItem(SelectedItem(), selectedIndex);
+        SelectOverflowItem(SelectedItem(), selectedIndex, availableWidth);
     }
 }
 
@@ -4484,7 +4484,7 @@ void NavigationView::HandleTopNavigationMeasureOverride(winrt::Size const& avail
         // The app can have focused something else since it selected the item, for example a box on its page. The bar gets that event after the
         // layout, and until then it would take the focus away again when its item leaves.
         winrt::get_self<ItemsRepeater>(m_topNavRepeater.get())->UpdateFocusedElement();
-        MoveSelectedOverflowItem();
+        MoveSelectedOverflowItem(availableSize.Width);
         if (!HasTopNavigationViewItemNotInPrimaryList())
         {
             SetOverflowButtonVisibility(winrt::Visibility::Collapsed);
@@ -4525,8 +4525,7 @@ void NavigationView::HandleTopNavigationMeasureOverrideOverflow(const winrt::Win
     }
     else if (desiredWidth < availableSize.Width)
     {
-        const auto fullyRecoverWidth = m_topDataProvider.WidthRequiredToRecoveryAllItemsToPrimary();
-        if (availableSize.Width >= desiredWidth + fullyRecoverWidth + m_topNavigationRecoveryGracePeriodWidth)
+        if (HasRoomForAllTopNavItems(desiredWidth, availableSize.Width))
         {
             // It's possible to recover from Overflow to Normal state, so we restart the MeasureOverride from first step
             ResetAndRearrangeTopNavItems(availableSize);
@@ -4537,6 +4536,12 @@ void NavigationView::HandleTopNavigationMeasureOverrideOverflow(const winrt::Win
             m_topDataProvider.MoveItemsToPrimaryList(movableItems);
         }
     }
+}
+
+// The overflow button is not needed if all items are in the bar, so its room counts too.
+bool NavigationView::HasRoomForAllTopNavItems(float desiredWidth, float availableWidth)
+{
+    return availableWidth >= desiredWidth + m_topDataProvider.WidthRequiredToRecoveryAllItemsToPrimary() + m_topNavigationRecoveryGracePeriodWidth;
 }
 
 void NavigationView::ArrangeTopNavItems(winrt::Size const& availableSize)
@@ -4564,7 +4569,7 @@ void NavigationView::SetOverflowButtonVisibility(winrt::Visibility const& visibi
     }
 }
 
-void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::IndexPath const& ip)
+void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::IndexPath const& ip, float availableWidth)
 {
 
     auto const itemBeingMoved = [item, ip, this]() -> winrt::IInspectable
@@ -4601,11 +4606,10 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
 
     if (!needInvalidMeasure)
     {
-        const auto actualWidth = GetTopNavigationViewActualWidth();
         const auto desiredWidth = MeasureTopNavigationViewDesiredWidth(LayoutUtils::c_infSize);
         // This assert triggers on the InfoBadge page, however it seems to recover fine, disabling the assert for now.
         // Github issue: https://github.com/microsoft/microsoft-ui-xaml/issues/5771
-        // MUX_ASSERT(desiredWidth <= actualWidth);
+        // MUX_ASSERT(desiredWidth <= availableWidth);
 
         // Calculate selected item size
         auto selectedItemIndex = s_itemNotFound;
@@ -4619,7 +4623,7 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
             }
         }
 
-        const auto widthAtLeastToBeRemoved = desiredWidth + selectedOverflowItemWidth - actualWidth;
+        const auto widthAtLeastToBeRemoved = desiredWidth + selectedOverflowItemWidth - availableWidth;
 
         // calculate items to be removed from primary because a overflow item is selected.
         // SelectedItem is assumed to be removed from primary first, then added it back if it should not be removed
@@ -4652,7 +4656,8 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
             }
         }
 
-        if (m_topDataProvider.HasInvalidWidth(itemsToBeAdded))
+        // If there is room for all items, none has to leave.
+        if (HasRoomForAllTopNavItems(desiredWidth, availableWidth) || m_topDataProvider.HasInvalidWidth(itemsToBeAdded))
         {
             needInvalidMeasure = true;
         }
@@ -4680,7 +4685,7 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
     // TODO: Verify that this is no longer needed and delete
     if (needInvalidMeasure)
     {
-        // not all items have known width, need to redo the layout
+        // not all items have known width or all of them have room, need to redo the layout
         m_topDataProvider.MoveAllItemsToPrimaryList();
         SetSelectedItemAndExpectItemInvokeWhenSelectionChangedIfNotInvokedFromAPI(item);
         InvalidateTopNavPrimaryLayout();

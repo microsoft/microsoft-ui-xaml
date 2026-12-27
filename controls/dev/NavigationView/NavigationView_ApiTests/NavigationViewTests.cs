@@ -2465,7 +2465,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // A list that can replace several items with one event.
-        private sealed partial class RangeReplaceCollection : ObservableCollection<object>
+        private sealed class RangeReplaceCollection : ObservableCollection<object>
         {
             public RangeReplaceCollection(IEnumerable<object> items) : base(items) { }
 
@@ -2634,12 +2634,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: the last item of the bar or the overflow button has the focus, and the app selects the only item in the overflow menu, for
         // example for Back. The last item of the bar has to leave, and the menu is empty for a moment.
         // Expected: the selected item stays selected and nothing is invoked, also when the selection follows the focus. The overflow button has
-        // the focus then, because the item that had it is in its menu now. If the app focused a box on its page in the same step, the box keeps it.
+        // the focus then, because the item that had it is in its menu now. If the app focused a box on its page in the same step, the box keeps it. If
+        // the NavigationView gets wide enough for all items in the same step, the last one stays and keeps the focus.
         [TestMethod]
         public void VerifySelectingOverflowItemInCodeDoesNotFocusAnotherItem()
         {
-            foreach (string scenario in new[] { "last item", "overflow button", "last item, then a box" })
+            foreach (string scenario in new[] { "last item", "overflow button", "last item, then a box", "last item, then much wider", "last item, then a bit wider" })
             {
+                bool hasRoomForAll = scenario.EndsWith("wider");
                 var (navView, bar, overflowButton) = SetupTopNavigationViewWithOverflow();
                 NavigationViewItem lastItem = null;
                 Control expectedFocusedElement = overflowButton;
@@ -2660,7 +2662,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     navView.SelectedItem = lastItem;
                     Verify.IsTrue((scenario == "overflow button" ? overflowButton : (Control)lastItem).Focus(FocusState.Keyboard), $"Precondition: the focus was set ({scenario}).");
                 });
-                IdleSynchronizer.Wait();
+                // The GotFocus event selects the last item, so it has to come before the app selects another one.
+                DrainLowPriorityDispatcherQueue();
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -2673,12 +2676,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Content.UpdateLayout();
                         Verify.IsFalse(IsInBar(bar, lastItem), "Precondition: the last item leaves before the events for this focus change come.");
                     }
+                    if (hasRoomForAll)
+                    {
+                        expectedFocusedElement = lastItem;
+                        // A bit wider: all items only have room without the overflow button.
+                        navView.Width += scenario == "last item, then much wider" ? 200 : lastItem.ActualWidth - overflowButton.ActualWidth / 2;
+                    }
                 });
                 DrainLowPriorityDispatcherQueue();
 
                 RunOnUIThread.Execute(() =>
                 {
-                    Verify.IsFalse(IsInBar(bar, lastItem), $"Precondition: the last item had to leave the bar ({scenario}).");
+                    Verify.AreEqual(hasRoomForAll, IsInBar(bar, lastItem), $"The last item has to leave the bar if there is no room for it ({scenario}).");
+                    Verify.AreEqual(hasRoomForAll ? Visibility.Collapsed : Visibility.Visible, overflowButton.Visibility, $"The overflow button is only needed if an item is in its menu ({scenario}).");
                     Verify.AreSame(navView.MenuItems[7], navView.SelectedItem, $"The item that the app selected should stay selected ({scenario}).");
                     Verify.AreEqual("", string.Join(", ", invokedItems), $"No item should be invoked ({scenario}).");
                     Verify.AreSame(expectedFocusedElement, Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(navView.XamlRoot), $"The element that has the focus ({scenario}).");
