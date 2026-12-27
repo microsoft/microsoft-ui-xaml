@@ -2051,6 +2051,94 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        [TestMethod]
+        public void VerifyDropDownShowsNoCollapsedText()
+        {
+            BreadcrumbBar bar = null;
+            FrameworkElement[] elements = null;
+            bool canContinue = false;
+            RunOnUIThread.Execute(() =>
+            {
+                bar = new BreadcrumbBar { Width = 140 };
+                SetFixedBreadcrumbItemWidth(bar);
+                elements = new FrameworkElement[]
+                {
+                    new TextBlock { Text = "Home", Visibility = Visibility.Collapsed },
+                    new StackPanel
+                    {
+                        Children =
+                        {
+                            new StackPanel { Visibility = Visibility.Collapsed, Children = { new TextBlock { Text = "Details" } } },
+                            new TextBlock { Text = "Badge", Visibility = Visibility.Collapsed },
+                            new TextBlock { Text = "Documents" }
+                        }
+                    },
+                    new TextBlock { Text = "Pictures" }
+                };
+                Content = bar;
+                Content.UpdateLayout();
+                bar.ItemsSource = new List<object>(elements);
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                var dropdown = (ItemsRepeater)GetBreadcrumbFlyout(bar).Content;
+                canContinue = GetItemFromFactory(dropdown, elements[0]) != null;
+                Verify.IsTrue(canContinue, "The drop-down should have an item for the element.");
+            });
+            if (!canContinue) { return; }
+            OpenBreadcrumbOverflow(bar);
+            RunOnUIThread.Execute(() =>
+            {
+                var dropdown = GetBreadcrumbOverflow(bar);
+                Verify.AreEqual("Documents", GetShownText((BreadcrumbBarItem)dropdown.TryGetElement(0), "PART_EllipsisDropDownItemContentPresenter"));
+                var hidden = GetShownText((BreadcrumbBarItem)dropdown.TryGetElement(1), "PART_EllipsisDropDownItemContentPresenter");
+                Verify.IsTrue(string.IsNullOrEmpty(hidden), $"A collapsed element has no text to show, not '{hidden}'.");
+            });
+            CloseBreadcrumbOverflow(bar);
+        }
+
+        [TestMethod]
+        public void VerifyBreadcrumbBarItemKeepsBindingOfContent()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                foreach (var mode in new[] { Microsoft.UI.Xaml.Data.BindingMode.OneWay, Microsoft.UI.Xaml.Data.BindingMode.TwoWay })
+                {
+                    var bar = new BreadcrumbBar { Width = 800 };
+                    Content = bar;
+                    Content.UpdateLayout();
+
+                    var model = new Border { DataContext = new TextBlock { Text = "Documents" } };
+                    var documents = new BreadcrumbBarItem();
+                    documents.SetBinding(ContentControl.ContentProperty,
+                        new Microsoft.UI.Xaml.Data.Binding { Source = model, Path = new PropertyPath("DataContext"), Mode = mode });
+                    bool canContinue = GetItemFromFactory(GetBreadcrumbRepeater(bar), documents) == documents;
+                    Verify.IsTrue(canContinue, "The bar should use the item from the source.");
+                    if (!canContinue) { return; }
+
+                    var source = new ObservableCollection<object> { "Home", documents };
+                    bar.ItemsSource = source;
+                    Content.UpdateLayout();
+                    int nullsWritten = 0;
+                    model.RegisterPropertyChangedCallback(FrameworkElement.DataContextProperty,
+                        (sender, property) => { if (model.DataContext == null) { ++nullsWritten; } });
+
+                    // A new path drops the item and takes it again.
+                    source.Add("Pictures");
+                    Content.UpdateLayout();
+                    model.DataContext = new TextBlock { Text = "Files" };
+                    Content.UpdateLayout();
+                    VerifyShownBreadcrumb(bar, 2, "Files", false /* isLast */, documents);
+                    source.RemoveAt(2);
+                    Content.UpdateLayout();
+                    VerifyShownBreadcrumb(bar, 2, "Files", true /* isLast */, documents);
+                    Verify.AreEqual(0, nullsWritten, $"The binding must not write null to its source. Mode: {mode}.");
+                }
+            });
+        }
+
         // Asks the factory of a list for the item of an entry before a layout does: with an item that has itself as its
         // content a layout never ends, and an exception in the layout of a flyout ends the test app.
         private static BreadcrumbBarItem GetItemFromFactory(ItemsRepeater repeater, object entry)

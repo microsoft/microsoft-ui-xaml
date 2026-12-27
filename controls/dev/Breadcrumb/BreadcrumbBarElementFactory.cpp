@@ -35,6 +35,39 @@ void BreadcrumbElementFactory::UserElementFactory(const winrt::IInspectable& new
     }
 }
 
+// The first text that the element shows. A collapsed part shows none, and the glyph of an icon
+// is a text too, but one that isn't there for reading.
+static winrt::hstring FindShownText(const winrt::UIElement& element)
+{
+    if (element.Visibility() == winrt::Visibility::Collapsed)
+    {
+        return {};
+    }
+
+    if (auto const textBlock = element.try_as<winrt::TextBlock>())
+    {
+        if (winrt::AutomationProperties::GetAccessibilityView(textBlock) != winrt::AccessibilityView::Raw)
+        {
+            return textBlock.Text();
+        }
+    }
+
+    auto const childCount = winrt::VisualTreeHelper::GetChildrenCount(element);
+    for (int i = 0; i < childCount; ++i)
+    {
+        if (auto const child = winrt::VisualTreeHelper::GetChild(element, i).try_as<winrt::UIElement>())
+        {
+            auto const text = FindShownText(child);
+            if (!text.empty())
+            {
+                return text;
+            }
+        }
+    }
+
+    return {};
+}
+
 // Creates another item with the content of the given one, for an element that has to stay where it is.
 winrt::BreadcrumbBarItem BreadcrumbElementFactory::CreateStandIn(const winrt::FrameworkElement& element, const winrt::BreadcrumbBarItem& item)
 {
@@ -44,16 +77,18 @@ winrt::BreadcrumbBarItem BreadcrumbElementFactory::CreateStandIn(const winrt::Fr
     auto const content = item.Content();
     if (auto const contentElement = content.try_as<winrt::FrameworkElement>())
     {
-        // The content can't be in both items either, so show the first text in it, or else its automation name.
-        // The glyph of an icon is a text too, but one that isn't there for reading.
-        auto const textBlock = SharedHelpers::FindInVisualTree(contentElement, [](const winrt::FrameworkElement& part)
-            {
-                auto const candidate = part.try_as<winrt::TextBlock>();
-                return candidate && !candidate.Text().empty() &&
-                    winrt::AutomationProperties::GetAccessibilityView(candidate) != winrt::AccessibilityView::Raw;
-            }).try_as<winrt::TextBlock>();
-        auto text = textBlock ? textBlock.Text() : winrt::AutomationProperties::GetName(contentElement);
+        // The content can't be in both items either, so show the first text in it, or else a name.
+        auto text = FindShownText(contentElement);
         if (text.empty())
+        {
+            text = winrt::AutomationProperties::GetName(contentElement);
+        }
+        if (text.empty())
+        {
+            text = winrt::AutomationProperties::GetName(item);
+        }
+        // Without a name of its own, the item makes one from its content, which would bring a collapsed text back.
+        if (text.empty() && contentElement.Visibility() == winrt::Visibility::Visible)
         {
             if (auto const peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(item))
             {
@@ -192,6 +227,15 @@ void BreadcrumbElementFactory::RecycleElementCore(const winrt::ElementFactoryRec
             }
             else if (auto const contentElement = breadcrumbItem.Content().try_as<winrt::FrameworkElement>())
             {
+                // Setting a value ends a binding that the app has on Content, or writes to its source if it's two-way.
+                // Clearing the value takes the binding off without writing, and it's set again below.
+                auto const expression = breadcrumbItem.GetBindingExpression(winrt::ContentControl::ContentProperty());
+                auto const binding = expression ? expression.ParentBinding() : nullptr;
+                if (binding)
+                {
+                    breadcrumbItem.ClearValue(winrt::ContentControl::ContentProperty());
+                }
+
                 // Take the element out, so that it's free for the next item that gets it.
                 breadcrumbItem.Content(nullptr);
                 if (!breadcrumbItemImpl->m_isContentSetByFactory)
@@ -199,6 +243,10 @@ void BreadcrumbElementFactory::RecycleElementCore(const winrt::ElementFactoryRec
                     // An item of the app keeps its content. It can come back as the last item, which shows its content
                     // in another part than the others, so the part that had the element must not hold on to it.
                     breadcrumbItem.Content(contentElement);
+                    if (binding)
+                    {
+                        breadcrumbItem.SetBinding(winrt::ContentControl::ContentProperty(), binding);
+                    }
                 }
             }
         }
