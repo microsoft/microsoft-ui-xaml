@@ -1007,6 +1007,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        ValidationError = 989,
+        ValidationErrorEventAction = 990,
     }
 
     // Define the stable XBF property indices
@@ -3507,6 +3509,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         Binding_NotifyOnValidationError = 2492,
         Binding_ValidatesOnExceptions = 2493,
         Binding_ValidatesOnNotifyDataErrors = 2494,
+        ValidationError_ErrorContent = 2495,
     }
 
     // Define the stable XBF event indices
@@ -4081,6 +4084,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.TriggerAction, new XamlTypeInfo("Microsoft.UI.Xaml.TriggerAction", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TriggerBase, new XamlTypeInfo("Microsoft.UI.Xaml.TriggerBase", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.UIElement, new XamlTypeInfo("Microsoft.UI.Xaml.UIElement", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.ValidationError, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.ValidationError", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Vector3Transition, new XamlTypeInfo("Microsoft.UI.Xaml.Vector3Transition", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.VisualState, new XamlTypeInfo("Microsoft.UI.Xaml.VisualState", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.VisualStateGroup, new XamlTypeInfo("Microsoft.UI.Xaml.VisualStateGroup", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
@@ -4751,6 +4755,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.TypeKind, new XamlTypeInfo("Windows.UI.Xaml.Interop.TypeKind", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.UnderlineStyle, new XamlTypeInfo("Microsoft.UI.Xaml.Documents.UnderlineStyle", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.UpdateSourceTrigger, new XamlTypeInfo("Microsoft.UI.Xaml.Data.UpdateSourceTrigger", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.ValidationErrorEventAction, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.ValidationErrorEventAction", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Vector3TransitionComponents, new XamlTypeInfo("Microsoft.UI.Xaml.Vector3TransitionComponents", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.VerticalAlignment, new XamlTypeInfo("Microsoft.UI.Xaml.VerticalAlignment", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.VirtualizationMode, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.VirtualizationMode", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
@@ -5230,6 +5235,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.UIElement_XYFocusRightNavigationStrategy, new XamlPropertyInfo("Microsoft.UI.Xaml.UIElement.XYFocusRightNavigationStrategy", StableXbfTypeIndex.XYFocusNavigationStrategy, StableXbfTypeIndex.UIElement, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.UIElement_XYFocusUp, new XamlPropertyInfo("Microsoft.UI.Xaml.UIElement.XYFocusUp", StableXbfTypeIndex.DependencyObject, StableXbfTypeIndex.UIElement, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.UIElement_XYFocusUpNavigationStrategy, new XamlPropertyInfo("Microsoft.UI.Xaml.UIElement.XYFocusUpNavigationStrategy", StableXbfTypeIndex.XYFocusNavigationStrategy, StableXbfTypeIndex.UIElement, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ValidationError_ErrorContent, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.ValidationError.ErrorContent", StableXbfTypeIndex.Object, StableXbfTypeIndex.ValidationError, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.VisualState___DeferredSetters, new XamlPropertyInfo("Microsoft.UI.Xaml.VisualState.__DeferredSetters", StableXbfTypeIndex.TemplateContent, StableXbfTypeIndex.VisualState, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.VisualState___DeferredStoryboard, new XamlPropertyInfo("Microsoft.UI.Xaml.VisualState.__DeferredStoryboard", StableXbfTypeIndex.TemplateContent, StableXbfTypeIndex.VisualState, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.VisualState_Setters, new XamlPropertyInfo("Microsoft.UI.Xaml.VisualState.Setters", StableXbfTypeIndex.SetterBaseCollection, StableXbfTypeIndex.VisualState, XamlPropertyFlags.IsVisualTreeProperty) },

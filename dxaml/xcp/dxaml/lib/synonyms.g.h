@@ -472,6 +472,8 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IToolTipService IToolTipService;
     typedef ABI::Microsoft::UI::Xaml::Controls::IUIElementCollection IUIElementCollection;
     typedef ABI::Microsoft::UI::Xaml::Controls::IUserControl IUserControl;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IValidationError IValidationError;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IValidationErrorEventArgs IValidationErrorEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVariableSizedWrapGrid IVariableSizedWrapGrid;
     typedef ABI::Microsoft::UI::Xaml::Controls::IViewbox IViewbox;
     typedef ABI::Microsoft::UI::Xaml::Controls::IVirtualizingPanel IVirtualizingPanel;

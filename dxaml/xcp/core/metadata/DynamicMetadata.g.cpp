@@ -1002,6 +1002,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "TriggerBase.g.h"
 #include "UIElement_Partial.h"
 #include "UnhandledExceptionEventArgs.g.h"
+#include "ValidationError_Partial.h"
 #include "Vector3Transition_Partial.h"
 #include "VisualState.g.h"
 #include "VisualStateChangedEventArgs.g.h"
@@ -1168,6 +1169,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "ThemeShadow_Partial.h"
 #include "TileBrush.g.h"
 #include "Transform_Partial.h"
+#include "ValidationErrorEventArgs.g.h"
 #include "VectorCollectionView_Partial.h"
 #include "VectorViewCollectionView_Partial.h"
 #include "XamlCompositionBrushBase_Partial.h"
@@ -2903,6 +2905,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         nullptr, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.Controls.ValidationError
+    {
+        &OnCoreCreateValidationError, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::ValidationError>, // Framework constructor
+    },
     // Microsoft.UI.Xaml.Vector3Transition
     {
         &OnCoreCreateVector3Transition, // Core constructor
@@ -3946,6 +3953,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     // Microsoft.UI.Xaml.Media.Transform
     {
         &OnCoreCreateTransform, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs
+    {
+        nullptr, // Core constructor
         nullptr, // Framework constructor
     },
     // Microsoft.UI.Xaml.Data.VectorCollectionView
@@ -6451,6 +6463,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     // Microsoft.UI.Xaml.Data.UpdateSourceTrigger
     {
         &OnCoreCreateUpdateSourceTrigger, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventAction
+    {
+        &OnCoreCreateValidationErrorEventAction, // Core constructor
         nullptr, // Framework constructor
     },
     // Microsoft.UI.Xaml.Vector3TransitionComponents
@@ -9751,6 +9768,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         0 // Storage offset
     },
     // Microsoft.UI.Xaml.UIElement.XYFocusUpNavigationStrategy
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.ValidationError.ErrorContent
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback

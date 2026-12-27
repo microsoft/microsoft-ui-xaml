@@ -523,6 +523,8 @@ using namespace DirectUI;
 #include "ToolTipService.g.cpp"
 #include "UIElementCollection.g.cpp"
 #include "UserControl.g.cpp"
+#include "ValidationError.g.cpp"
+#include "ValidationErrorEventArgs.g.cpp"
 #include "VariableSizedWrapGrid.g.cpp"
 #include "Viewbox.g.cpp"
 #include "VirtualizingPanel.g.cpp"

@@ -797,6 +797,12 @@ struct DependencyObjectTraits<CUIElement>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::UIElement;
 };
+class CValidationError;
+template<>
+struct DependencyObjectTraits<CValidationError>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::ValidationError;
+};
 class CVector3Transition;
 template<>
 struct DependencyObjectTraits<CVector3Transition>
