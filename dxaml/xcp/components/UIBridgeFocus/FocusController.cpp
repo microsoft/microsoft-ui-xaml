@@ -252,7 +252,9 @@ HRESULT FocusController::FireGotFocus(_In_opt_ xaml_hosting::IXamlSourceFocusNav
     wrl::ComPtr<xaml_hosting::IXamlSourceFocusNavigationRequest> spRequest(pCurrentRequest);
     if (spRequest.Get() == nullptr)
     {
-        wrl::ComPtr<IActivationFactory> activationFactory(CreateActivationFactory_XamlSourceFocusNavigationRequest());
+        wrl::ComPtr<IActivationFactory> activationFactory;
+        activationFactory.Attach(CreateActivationFactory_XamlSourceFocusNavigationRequest());
+        IFCPTR_RETURN(activationFactory.Get());
         wrl::ComPtr<IXamlSourceFocusNavigationRequestFactory> requestFactory;
         IFC_RETURN(activationFactory.As(&requestFactory));
         IFC_RETURN(requestFactory->CreateInstance(XamlSourceFocusNavigationReason::XamlSourceFocusNavigationReason_Restore, &spRequest));

@@ -76,6 +76,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Star Sized Cell Tests
         BEGIN_TEST_METHOD(CanStarSizedCellsEquallyDivideAllocatedSpace)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that star sizing equally divides allocated space.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanNegativelyWeightedCellsThrowInvalidArgument)
@@ -110,6 +111,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(CanSpanRowsAndColumns)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that rows and columns can successfully span more than one column and row.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD();
 
         BEGIN_TEST_METHOD(CanSpanAllRowsAndColumns)
