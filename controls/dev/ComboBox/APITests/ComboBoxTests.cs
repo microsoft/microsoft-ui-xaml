@@ -6,6 +6,7 @@ using MUXControlsTestApp.Utilities;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
@@ -1009,6 +1010,76 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(ComboBoxPageOption.Third, (ComboBoxPageOption)comboBox.SelectedItem);
                 Verify.AreEqual(2, comboBox.SelectedIndex);
             });
+        }
+
+        [TestMethod]
+        public void VerifyDescriptionIsInAutomationTree()
+        {
+            const string text = "Choose a size";
+            const string buttonText = "Compare sizes";
+            var comboBox = SetupComboBox();
+
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox.Description = text;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "closed, with a text");
+
+                comboBox.Description = new Button { Content = buttonText };
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Button, buttonText, "closed, with a button");
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "The replaced text should be gone from the tree.");
+
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(comboBox.IsDropDownOpen, "The dropdown should be open.");
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Button, buttonText, "open, with a button");
+                comboBox.IsDropDownOpen = false;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox.IsEditable = true;
+                comboBox.Description = text;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "editable, with a text");
+
+                comboBox.ClearValue(ComboBox.DescriptionProperty);
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A cleared description should be gone from the tree.");
+
+                comboBox.Description = text;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "set again");
+                var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(comboBox, 0);
+                templateRoot.Visibility = Visibility.Collapsed;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description in a collapsed part of the template should not be in the tree.");
+                templateRoot.Visibility = Visibility.Visible;
+
+                var presenter = comboBox.FindVisualChildByName("DescriptionPresenter");
+                Verify.IsNotNull(presenter);
+                XamlMarkupHelper.UnloadObject(presenter);
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "An unloaded presenter has nothing to add.");
+                Verify.IsNull(comboBox.FindVisualChildByName("DescriptionPresenter"), "Asking for the children should not load the presenter again.");
+            });
+        }
+
+        private static void VerifyDescriptionPeer(ComboBox comboBox, AutomationControlType type, string name, string state)
+        {
+            Verify.AreEqual(1, CountChildPeers(comboBox, type, name), $"The description '{name}' should be in the automation tree once ({state}).");
+        }
+
+        private static int CountChildPeers(ComboBox comboBox, AutomationControlType type, string name)
+        {
+            var children = FrameworkElementAutomationPeer.CreatePeerForElement(comboBox).GetChildren();
+            return children == null ? 0 : children.Count(peer => peer.GetAutomationControlType() == type && peer.GetName() == name && peer.IsContentElement());
         }
 
         private ComboBox SetupComboBox(bool useContent = true)
