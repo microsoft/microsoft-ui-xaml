@@ -426,11 +426,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "SelectionChanged is raised for each selection that the list of a new template takes before it has loaded, also for the one the TabView had before. Another new template after that raises nothing.")]
+        public void VerifySelectionChangesBeforeNewListHasLoaded()
+        {
+            TabView tabView = null;
+            var selectedIndices = new List<int>();
+
+            RunOnUI(() =>
+            {
+                tabView = new TabView { TabItemsSource = new ObservableCollection<object> { "A", "B", "C" } };
+                tabView.SelectedIndex = 1;
+                Content = tabView;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                tabView.SelectionChanged += (sender, args) => selectedIndices.Add(tabView.SelectedIndex);
+
+                // All in one tick, so that no new list loads in between.
+                tabView.Template = LoadTabViewTemplate();
+                tabView.ApplyTemplate();
+                tabView.SelectedIndex = 2;
+                tabView.SelectedIndex = 1;
+
+                tabView.Template = LoadTabViewTemplate();
+                tabView.ApplyTemplate();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() => Verify.AreEqual("2, 1", string.Join(", ", selectedIndices), "SelectedIndex at each SelectionChanged event"));
+        }
+
         private void VerifyTabsWithNewTemplates(Func<object[]> createItems, Action<TabView, object[]> addItems)
         {
             TabView tabView = null;
             TextBlock header = null;
             object[] items = null;
+            object[] contents = null;
             object[] tabsWithoutList = null;
             int selectionChangedCount = 0;
             int lowestTabCount = int.MaxValue;
@@ -440,6 +477,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 header = new TextBlock { Text = "Header" };
                 tabView = new TabView { TabStripHeader = header };
                 items = createItems();
+                // Taken before any change, so that a tab which loses its content is noticed.
+                contents = items.Select(item => item switch
+                {
+                    TabViewItem tab => tab.Content,
+                    TabData data => data.Content,
+                    var text => text,
+                }).ToArray();
                 addItems(tabView, items);
                 tabView.SelectedIndex = 1;
                 Content = tabView;
@@ -507,16 +551,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         {
                             Verify.AreSame(items[i], tab, $"Tab {i} is still the same one after {name}.");
                         }
+                        Verify.AreEqual(contents[i], tab?.Content, $"Tab {i} has its content after {name}.");
                     }
 
-                    var content = items[1] switch
-                    {
-                        TabViewItem selectedTab => selectedTab.Content,
-                        TabData data => data.Content,
-                        var text => text,
-                    };
                     var contentPresenter = tabView.FindVisualChildByName("TabContentPresenter") as ContentPresenter;
-                    Verify.AreEqual(content, contentPresenter?.Content, $"The content of the selected tab is shown after {name}.");
+                    Verify.AreEqual(contents[1], contentPresenter?.Content, $"The content of the selected tab is shown after {name}.");
                     Verify.AreSame(tabView, header.FindVisualParentByType<TabView>(), $"The header is shown after {name}.");
                 });
             }

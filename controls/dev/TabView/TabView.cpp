@@ -450,9 +450,18 @@ void TabView::ReleaseTabsFromListView()
             }
         }
 
+        auto const oldItems = TabItems();
+        const bool hasLoaded = oldItems == listView.Items();
+
+        // The next list gets this selection back. A list can have told the app about a selection before it has loaded.
+        if (hasLoaded || listView.SelectedIndex() >= 0)
+        {
+            m_selectedIndexToRestore = SelectedIndex();
+        }
+
         // Once the list has loaded, TabItems is the collection of the list. Until the next one has loaded, the tabs get a
         // collection that belongs to no list, as they had before the first one, so that the app always finds them in TabItems.
-        if (auto const oldItems = TabItems(); oldItems == listView.Items())
+        if (hasLoaded)
         {
             auto const items = winrt::make<Vector<winrt::IInspectable, MakeVectorParam<VectorFlag::Observable>()>>();
 
@@ -464,8 +473,6 @@ void TabView::ReleaseTabsFromListView()
             TabItems(items);
             listView.ItemsSource(nullptr);
             oldItems.Clear();
-
-            m_selectedIndexToRestore = SelectedIndex();
         }
         else
         {
@@ -883,7 +890,12 @@ void TabView::OnListViewSelectionChanged(const winrt::IInspectable& sender, cons
     if (auto&& listView = m_listView.get())
     {
         // The list of a new template starts without a selection. When it gets the old one back, nothing has changed for the app.
+        // Only its first selection can be that one.
         isSelectionRestored = listView.SelectedIndex() == m_selectedIndexToRestore;
+        if (listView.SelectedIndex() >= 0)
+        {
+            m_selectedIndexToRestore.reset();
+        }
 
         SelectedIndex(listView.SelectedIndex());
         SelectedItem(listView.SelectedItem());
