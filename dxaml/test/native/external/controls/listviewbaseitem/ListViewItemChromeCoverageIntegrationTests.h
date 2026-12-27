@@ -1,0 +1,94 @@
+// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+#pragma once
+
+#include <Versioning.h>
+
+namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace ListViewBaseItem {
+
+    // ListViewItemPresenter chrome: drag overlays, placeholders, selection indicator and border updates, check glyph
+    // brushes, the non-rounded (old style) chrome and the rounded-chrome runtime overrides.
+    class ListViewItemChromeCoverageIntegrationTests : public WEX::TestClass<ListViewItemChromeCoverageIntegrationTests>
+    {
+    public:
+        BEGIN_TEST_CLASS(ListViewItemChromeCoverageIntegrationTests)
+            TEST_CLASS_PROPERTY(L"BinaryUnderTest", L"Microsoft.UI.Xaml.dll")
+            TEST_CLASS_PROPERTY(L"RunAs", L"UAP")
+            TEST_CLASS_PROPERTY(L"Classification", L"Integration")
+        END_TEST_CLASS()
+
+        TEST_CLASS_SETUP(ClassSetup)
+        TEST_METHOD_SETUP(TestSetup)
+        TEST_METHOD_CLEANUP(TestCleanup)
+
+        BEGIN_TEST_METHOD(MultipleDragStatesShowItemCountOverlay)
+            TEST_METHOD_PROPERTY(L"Description", L"In extended selection, MultipleDraggingPrimary (ListView) and MultipleReorderingPrimary (GridView) add the check box border that hosts the item-count overlay: visible, unclipped, with background and border brushes, centered with a 2px border for GridView items and not centered for ListView items; a MultipleDraggingSecondary ListView item gets no overlay.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PlaceholderDragStatesKeepOrRemoveCheckBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Dragged and reordered placeholders keep the check box border when multi-select is enabled and, in extended selection, remove the check box border that a multi-item drag added.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SelectionIndicatorFollowsRuntimeBrushAndCornerRadiusChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Changing SelectionIndicatorBrush, SelectionIndicatorPointerOverBrush and SelectionIndicatorCornerRadius on a selected item's presenter updates the existing selection indicator.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SelectionIndicatorUsesDisabledBrushWhileListDisabled)
+            TEST_METHOD_PROPERTY(L"Description", L"A selected item's indicator uses SelectionIndicatorDisabledBrush while the ListView is disabled and the regular brush again once it is enabled.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SmallItemsClampSelectionIndicatorHeight)
+            TEST_METHOD_PROPERTY(L"Description", L"The selection indicator is as tall as an item of 16px or less, 16px for items up to 56px and the item height minus 40px for taller items.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GridViewSelectedBorderThicknessAndCornerRadiusUpdateBorders)
+            TEST_METHOD_PROPERTY(L"Description", L"For a selected GridView item, changing SelectedBorderThickness and CornerRadius on the presenter updates the outer selection border, and the inner border follows the thickness change.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GridViewSelectedBorderBrushOpacityControlsBorderNesting)
+            TEST_METHOD_PROPERTY(L"Description", L"The inner selection border is hosted inside the outer border only while SelectedBorderBrush is opaque: opaque solid and opaque gradient brushes nest it, translucent solid, translucent gradient and image brushes do not.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MultiSelectGlyphFollowsCheckAndCheckDisabledBrushes)
+            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome, the multi-select check glyph of a selected item follows runtime CheckBrush changes, uses CheckPressedBrush in PressedSelected and CheckDisabledBrush while disabled.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OldStyleListViewItemChromeStates)
+            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome disabled through ListViewBaseItemRoundedChromeEnabled, a ListView item's check box has a 2px CheckBoxBrush border that takes SelectedForeground when selected, the selected background is drawn under the content and the disabled opacity is applied to the item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OldStyleGridViewItemOverlayCheckBox)
+            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome disabled, a GridView item's overlay check box sits at the top-right with a 0,2,2,0 margin and no border, using CheckBoxBrush unselected and SelectedBackground selected.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RoundedChromeRuntimeFeatureOverrides)
+            TEST_METHOD_PROPERTY(L"Description", L"ForceRoundedListViewBaseItemChrome makes the chrome rounded although the theme resource disables it (an all-zero CheckBoxCornerRadius uses the default radius, a non-zero one is kept); DenyRoundedListViewBaseItemChrome wins over Force.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RoundedGridViewItemOuterBorderFollowsPointerOverAndDisabledStates)
+            TEST_METHOD_PROPERTY(L"Description", L"A rounded GridView item's outer border uses the selected pointer-over brush and SelectedBorderThickness in PointerOverSelected, PointerOverBorderBrush with 1px in PointerOver, disappears while disabled, comes back when enabled under the pointer and disappears in Normal.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SelectionIndicatorRuntimeFeatureOverrides)
+            TEST_METHOD_PROPERTY(L"Description", L"DenySelectionIndicatorVisualEnabled hides the selection indicator although Force and SelectionIndicatorVisualEnabled are set; with rounded chrome forced over the theme resource, an all-zero SelectionIndicatorCornerRadius uses the default radius and a non-zero one is kept.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ChromeBordersSnapToWholePixelsAtFractionalScale)
+            TEST_METHOD_PROPERTY(L"Description", L"At a 1.5 rasterization scale the check box border, height and margin, the selection indicator width and margin, the GridView outer and nested inner selection borders and the pointer-over border are whole physical pixels.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OldStyleListViewItemSelectedPointerOverAndPressedBackgrounds)
+            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome disabled and a BackgroundTransition, a selected ListView item is drawn with SelectedBackground, SelectedPointerOverBackground in PointerOverSelected and SelectedPressedBackground in PressedSelected.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OldStyleGridViewItemFrameUsesStateBrushes)
+            TEST_METHOD_PROPERTY(L"Description", L"With rounded chrome disabled, a GridView item is framed in PointerOverBackground or PressedBackground (none in Normal); while it has keyboard focus the system focus visual replaces that frame, so the item draws none in PointerOver, PointerOverSelected and PressedSelected, and draws it again once focus moves to another item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DottedLineFocusVisualIsDrawnByItemChrome)
+            TEST_METHOD_PROPERTY(L"Description", L"With Application.FocusVisualKind DottedLine, a keyboard-focused ListView or GridView item is framed in FocusBorderBrush and FocusSecondaryBorderBrush (neither when unfocused); a focused GridView item under the pointer keeps only FocusBorderBrush.")
+        END_TEST_METHOD()
+    };
+
+} } } } } }

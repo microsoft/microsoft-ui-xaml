@@ -70,6 +70,7 @@ _Check_return_ HRESULT CDynamicTimeline::ExpandChildren()
 
 _Check_return_ HRESULT CDynamicTimeline::OnBegin()
 {
+    BeginProfilerAnimationRun();
     CCoreServices* core = GetContext();
     // Typically TransitionTargets are not faulted in when an animation is targetting them-
     // however for LayoutTransitions and DynamicTimelines we have a global flag that allows
