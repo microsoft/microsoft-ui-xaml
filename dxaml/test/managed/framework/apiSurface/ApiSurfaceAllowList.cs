@@ -232,7 +232,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             "Microsoft.UI.Xaml.Controls.Primitives.ToolTipTemplateSettings",
             "Microsoft.UI.Xaml.Controls.RichEditBoxSelectionChangingEventArgs",
             "Microsoft.UI.Xaml.Controls.RichEditBoxTextChangingEventArgs",
-            "Microsoft.UI.Xaml.Controls.RowDefinitionCollection",
             "Microsoft.UI.Xaml.Controls.ScrollViewerView",
             "Microsoft.UI.Xaml.Controls.ScrollViewerViewChangingEventArgs",
             "Microsoft.UI.Xaml.Controls.SectionsInViewChangedEventArgs",
