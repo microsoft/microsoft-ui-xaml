@@ -90,13 +90,14 @@ public:
         return m_selectionInvalidatedDueToCollectionChange;
     }
 
+    bool IsSelectedItem(const winrt::IInspectable& item);
     winrt::IInspectable ResolvePath(const winrt::IInspectable& data, const winrt::IndexPath& dataIndexPath);
     void OnSelectionInvalidatedDueToCollectionChange();
     std::shared_ptr<SelectionNode> SharedLeafNode() { return m_leafNode; }
+    void ClearSelection(bool resetAnchor, bool raiseSelectionChanged);
 
 private:
     void RaisePropertyChanged(std::wstring_view const& name);
-    void ClearSelection(bool resetAnchor, bool raiseSelectionChanged);
     void OnSelectionChanged();
 
     void SelectImpl(int index, bool select);

@@ -13,9 +13,16 @@
     <Compile Include="$(MSBuildThisFileDirectory)ScrollViewerAdapterPage.xaml.cs">
       <DependentUpon>ScrollViewerAdapterPage.xaml</DependentUpon>
     </Compile>    
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollViewerAdapterCoveragePage.xaml.cs">
+      <DependentUpon>ScrollViewerAdapterCoveragePage.xaml</DependentUpon>
+    </Compile>
   </ItemGroup>
   <ItemGroup>
     <Page Include="$(MSBuildThisFileDirectory)\ScrollViewerAdapterPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="$(MSBuildThisFileDirectory)\ScrollViewerAdapterCoveragePage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

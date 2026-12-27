@@ -1,15 +1,18 @@
 ﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
+using System;
 using System.Collections.Generic;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Navigation;
+using Windows.UI.ViewManagement;
 
 using ScrollingInputKinds = Microsoft.UI.Xaml.Controls.ScrollingInputKinds;
 using ScrollPresenter = Microsoft.UI.Xaml.Controls.Primitives.ScrollPresenter;
+using IScrollController = Microsoft.UI.Xaml.Controls.Primitives.IScrollController;
 using ScrollView = Microsoft.UI.Xaml.Controls.ScrollView;
 using ScrollingScrollCompletedEventArgs = Microsoft.UI.Xaml.Controls.ScrollingScrollCompletedEventArgs;
 using ScrollingZoomCompletedEventArgs = Microsoft.UI.Xaml.Controls.ScrollingZoomCompletedEventArgs;
@@ -30,6 +33,12 @@ namespace MUXControlsTestApp
     {
         private List<string> fullLogs = new List<string>();
         private int scrollView52ZoomFactorChangeCorrelationId = -1;
+        private IScrollController scrollView51DetachedVerticalScrollController = null;
+        private ScrollView trackedScrollView = null;
+        private VisualStateGroup trackedIndicatorStates = null;
+        private VisualStateGroup trackedSeparatorStates = null;
+        private IScrollController trackedHorizontalScrollController = null;
+        private int trackedHorizontalScrollingWithMouseChangeCount = 0;
 
         public ScrollViewsWithSimpleContentsPage()
         {
@@ -52,11 +61,15 @@ namespace MUXControlsTestApp
 
             MUXControlsTestHooks.LoggingMessage -= MUXControlsTestHooks_LoggingMessage;
 
+            StopTrackingScrollView();
+
             base.OnNavigatedFrom(e);
         }
 
         private void ScrollViewsWithSimpleContentsPage_Loaded(object sender, RoutedEventArgs e)
         {
+            UpdateAnimationsEnabled();
+
             this.scrollView11.ScrollPresenter.StateChanged += ScrollPresenter_StateChanged;
             this.scrollView21.ScrollPresenter.StateChanged += ScrollPresenter_StateChanged;
             this.scrollView31.ScrollPresenter.StateChanged += ScrollPresenter_StateChanged;
@@ -412,6 +425,147 @@ namespace MUXControlsTestApp
             ResetView(this.scrollView32);
             ResetView(this.scrollView42);
             ResetView(this.scrollView52);
+        }
+
+        private void BtnGetAnimationsEnabled_Click(object sender, RoutedEventArgs e)
+        {
+            UpdateAnimationsEnabled();
+        }
+
+        // Reports the app process' view of the OS animations setting that ScrollView consults.
+        private void UpdateAnimationsEnabled()
+        {
+            this.txtAnimationsEnabled.Text = new UISettings().AnimationsEnabled.ToString();
+        }
+
+        // Detaches scrollView51's vertical ScrollBar controller from its ScrollPresenter (or re-attaches it), so the
+        // ScrollBar's scroll requests have no handler.
+        private void BtnToggleScrollView51VerticalScrollController_Click(object sender, RoutedEventArgs e)
+        {
+            ScrollPresenter scrollPresenter = this.scrollView51.ScrollPresenter;
+
+            if (this.scrollView51DetachedVerticalScrollController == null)
+            {
+                this.scrollView51DetachedVerticalScrollController = scrollPresenter.VerticalScrollController;
+                scrollPresenter.VerticalScrollController = null;
+                this.txtScrollView51VerticalScrollController.Text = "Detached";
+            }
+            else
+            {
+                scrollPresenter.VerticalScrollController = this.scrollView51DetachedVerticalScrollController;
+                this.scrollView51DetachedVerticalScrollController = null;
+                this.txtScrollView51VerticalScrollController.Text = "Attached";
+            }
+        }
+
+        // Makes the selected ScrollView's scroll controllers auto-hide (ScrollViewTestHooks) and reports its
+        // ScrollingIndicatorStates / ScrollBarsSeparatorStates visual states and its horizontal scroll controller's
+        // IsScrollingWithMouse value (with the number of IsScrollingWithMouseChanged notifications) in read-only TextBoxes.
+        private void BtnTrackSelectedScrollView_Click(object sender, RoutedEventArgs e)
+        {
+            StopTrackingScrollView();
+
+            ScrollView scrollView = SelectedScrollView;
+            if (scrollView == null)
+            {
+                return;
+            }
+
+            this.trackedScrollView = scrollView;
+
+            try
+            {
+                ScrollViewTestHooks.SetAutoHideScrollControllers(scrollView, true);
+            }
+            catch (Exception ex)
+            {
+                this.txtIndicatorState.Text = "Hook unavailable: " + ex.Message;
+            }
+
+            FrameworkElement root = VisualTreeHelper.GetChild(scrollView, 0) as FrameworkElement;
+            if (root != null)
+            {
+                foreach (VisualStateGroup group in VisualStateManager.GetVisualStateGroups(root))
+                {
+                    if (group.Name == "ScrollingIndicatorStates")
+                    {
+                        this.trackedIndicatorStates = group;
+                        group.CurrentStateChanged += TrackedIndicatorStates_CurrentStateChanged;
+                    }
+                    else if (group.Name == "ScrollBarsSeparatorStates")
+                    {
+                        this.trackedSeparatorStates = group;
+                        group.CurrentStateChanged += TrackedSeparatorStates_CurrentStateChanged;
+                    }
+                }
+            }
+
+            this.trackedHorizontalScrollController = scrollView.ScrollPresenter?.HorizontalScrollController;
+            this.trackedHorizontalScrollingWithMouseChangeCount = 0;
+            if (this.trackedHorizontalScrollController != null)
+            {
+                this.trackedHorizontalScrollController.IsScrollingWithMouseChanged += TrackedHorizontalScrollController_IsScrollingWithMouseChanged;
+            }
+
+            UpdateTrackedScrollViewReadouts();
+        }
+
+        private void StopTrackingScrollView()
+        {
+            if (this.trackedIndicatorStates != null)
+            {
+                this.trackedIndicatorStates.CurrentStateChanged -= TrackedIndicatorStates_CurrentStateChanged;
+                this.trackedIndicatorStates = null;
+            }
+
+            if (this.trackedSeparatorStates != null)
+            {
+                this.trackedSeparatorStates.CurrentStateChanged -= TrackedSeparatorStates_CurrentStateChanged;
+                this.trackedSeparatorStates = null;
+            }
+
+            if (this.trackedHorizontalScrollController != null)
+            {
+                this.trackedHorizontalScrollController.IsScrollingWithMouseChanged -= TrackedHorizontalScrollController_IsScrollingWithMouseChanged;
+                this.trackedHorizontalScrollController = null;
+            }
+
+            if (this.trackedScrollView != null)
+            {
+                try
+                {
+                    ScrollViewTestHooks.SetAutoHideScrollControllers(this.trackedScrollView, null);
+                }
+                catch (Exception)
+                {
+                }
+                this.trackedScrollView = null;
+            }
+        }
+
+        private void TrackedIndicatorStates_CurrentStateChanged(object sender, VisualStateChangedEventArgs e)
+        {
+            UpdateTrackedScrollViewReadouts();
+        }
+
+        private void TrackedSeparatorStates_CurrentStateChanged(object sender, VisualStateChangedEventArgs e)
+        {
+            UpdateTrackedScrollViewReadouts();
+        }
+
+        private void TrackedHorizontalScrollController_IsScrollingWithMouseChanged(IScrollController sender, object args)
+        {
+            this.trackedHorizontalScrollingWithMouseChangeCount++;
+            UpdateTrackedScrollViewReadouts();
+        }
+
+        private void UpdateTrackedScrollViewReadouts()
+        {
+            this.txtIndicatorState.Text = this.trackedIndicatorStates?.CurrentState?.Name ?? string.Empty;
+            this.txtSeparatorState.Text = this.trackedSeparatorStates?.CurrentState?.Name ?? string.Empty;
+            this.txtHorizontalScrollingWithMouse.Text = this.trackedHorizontalScrollController == null ?
+                string.Empty :
+                this.trackedHorizontalScrollController.IsScrollingWithMouse + "/" + this.trackedHorizontalScrollingWithMouseChangeCount;
         }
 
         private void GetFullLog()

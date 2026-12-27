@@ -60,6 +60,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"correctly hooked up.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyBindingAssignedToMarkupExtensionProperty)
+                TEST_METHOD_PROPERTY(L"Description", L"A {Binding ElementName=described} set on the Source property of a custom markup extension reaches the extension as the Binding object itself: the Binding it returns (Path=ElementName) gives the target's Tag the value 'described'.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyIProvideValueTarget)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies the IProvideValueTarget implementation given to the custom markup extension")
             END_TEST_METHOD()
