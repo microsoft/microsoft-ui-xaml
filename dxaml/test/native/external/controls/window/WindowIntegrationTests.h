@@ -523,6 +523,51 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsNormalAndMoveResize)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds before activation, after activation, and after move/resize operations.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsMaximizedReturnsNormalBounds)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds returns pre-maximize normal bounds when maximized and after restoring.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsMinimizedFromNormalAndMaximized)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds returns normal bounds when minimized from normal or maximized states.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsSnappedReturnsNormalBounds)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds returns pre-snap normal bounds when snapped and after unsnapping.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsToolWindowStyleMatchesScreenCoordinates)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds converts workspace coordinates for standard windows and preserves screen coordinates for WS_EX_TOOLWINDOW.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsDuringClosedAndAfterClose)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds succeeds inside Closed handlers and throws E_INVALID_OPERATION after Close completes.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsSaveAndReopenRoundTrip)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates saving Window.RestoreBounds with its rasterization scale during Closed and reopening a new Window via AppWindow.MoveAndResize.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsFullScreenReturnsNormalBounds)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds returns pre-FullScreen normal bounds while in FullScreen presenter and updates after returning to Overlapped.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RestoreBoundsCompactOverlayReturnsNormalBounds)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.RestoreBounds returns pre-CompactOverlay normal bounds while in CompactOverlay presenter and updates after returning to Overlapped.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)
