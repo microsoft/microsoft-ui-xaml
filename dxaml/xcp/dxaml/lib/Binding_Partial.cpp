@@ -33,6 +33,15 @@ _Check_return_ HRESULT Binding::OnPropertyChanged2(_In_ const PropertyChangedPar
     case KnownPropertyIndex::Binding_Mode:
         m_fHasExplicitMode = TRUE;
         break;
+    case KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors:
+        m_validatesOnNotifyDataErrors = !!args.m_pNewValue->AsBool();
+        break;
+    case KnownPropertyIndex::Binding_ValidatesOnExceptions:
+        m_validatesOnExceptions = !!args.m_pNewValue->AsBool();
+        break;
+    case KnownPropertyIndex::Binding_NotifyOnValidationError:
+        m_notifyOnValidationError = !!args.m_pNewValue->AsBool();
+        break;
     }
 
     return S_OK;
@@ -214,6 +223,54 @@ IFACEMETHODIMP Binding::put_UpdateSourceTrigger(_In_ xaml_data::UpdateSourceTrig
     }
 
     return BindingGenerated::put_UpdateSourceTrigger(value);
+}
+
+_Check_return_ HRESULT Binding::get_ValidatesOnNotifyDataErrorsImpl(_Out_ BOOLEAN* pValue)
+{
+    *pValue = m_validatesOnNotifyDataErrors;
+    return S_OK;
+}
+
+_Check_return_ HRESULT Binding::put_ValidatesOnNotifyDataErrorsImpl(BOOLEAN value)
+{
+    if (m_fIsFrozen)
+    {
+        return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL, ERROR_OBJECT_IS_FROZEN);
+    }
+
+    return SetValueByKnownIndex(KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors, value);
+}
+
+_Check_return_ HRESULT Binding::get_ValidatesOnExceptionsImpl(_Out_ BOOLEAN* pValue)
+{
+    *pValue = m_validatesOnExceptions;
+    return S_OK;
+}
+
+_Check_return_ HRESULT Binding::put_ValidatesOnExceptionsImpl(BOOLEAN value)
+{
+    if (m_fIsFrozen)
+    {
+        return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL, ERROR_OBJECT_IS_FROZEN);
+    }
+
+    return SetValueByKnownIndex(KnownPropertyIndex::Binding_ValidatesOnExceptions, value);
+}
+
+_Check_return_ HRESULT Binding::get_NotifyOnValidationErrorImpl(_Out_ BOOLEAN* pValue)
+{
+    *pValue = m_notifyOnValidationError;
+    return S_OK;
+}
+
+_Check_return_ HRESULT Binding::put_NotifyOnValidationErrorImpl(BOOLEAN value)
+{
+    if (m_fIsFrozen)
+    {
+        return ErrorHelper::OriginateErrorUsingResourceID(E_FAIL, ERROR_OBJECT_IS_FROZEN);
+    }
+
+    return SetValueByKnownIndex(KnownPropertyIndex::Binding_NotifyOnValidationError, value);
 }
 
 // ISupportInitialize interface

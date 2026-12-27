@@ -11,6 +11,7 @@
 #include "InputValidationContext.g.h"
 #include "Control_Partial.h"
 #include "UIElement_Partial.h"
+#include <OptionalChangeState.h>
 
 namespace DirectUI
 {
@@ -25,8 +26,13 @@ namespace DirectUI
         return S_OK;
     }
 
-    _Check_return_ HRESULT DataErrorsChangedEventArgsFactory::CreateInstanceImpl(_In_ HSTRING name, _Outptr_ xaml_data::IDataErrorsChangedEventArgs** instance)
+    _Check_return_ HRESULT DataErrorsChangedEventArgsFactory::CreateInstanceImpl(_In_opt_ HSTRING name, _Outptr_ xaml_data::IDataErrorsChangedEventArgs** instance)
     {
+        // An empty name stands for the whole object. Before BindingValidation this was not supported.
+        if (!OptionalChangeState::IsBindingValidationEnabled())
+        {
+            ARG_NOTNULL_RETURN(name, "name");
+        }
 
         ctl::ComPtr<DataErrorsChangedEventArgs> errorArgs;
         IFCFAILFAST(ctl::make<DataErrorsChangedEventArgs>(&errorArgs));

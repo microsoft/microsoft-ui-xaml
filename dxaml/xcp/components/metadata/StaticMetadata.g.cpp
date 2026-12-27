@@ -16745,7 +16745,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        19, // Property slot count
+        22, // Property slot count
     },
     // Microsoft.UI.Xaml.Media.Imaging.BitmapImage
     {
@@ -29189,6 +29189,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Binding, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Data.Binding.NotifyOnValidationError
+    {
+        KnownPropertyIndex::Binding_NotifyOnValidationError, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Binding, // Declaring type
+        KnownTypeIndex::Binding, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Data.Binding.Path
     {
         KnownPropertyIndex::Binding_Path, // Index name
@@ -29225,6 +29233,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     {
         KnownPropertyIndex::Binding_UpdateSourceTrigger, // Index name
         KnownTypeIndex::UpdateSourceTrigger, // Property type
+        KnownTypeIndex::Binding, // Declaring type
+        KnownTypeIndex::Binding, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Data.Binding.ValidatesOnExceptions
+    {
+        KnownPropertyIndex::Binding_ValidatesOnExceptions, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Binding, // Declaring type
+        KnownTypeIndex::Binding, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Data.Binding.ValidatesOnNotifyDataErrors
+    {
+        KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors, // Index name
+        KnownTypeIndex::Boolean, // Property type
         KnownTypeIndex::Binding, // Declaring type
         KnownTypeIndex::Binding, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
@@ -39579,12 +39603,15 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Binding_ElementName, // Binding_ConverterParameter
     KnownPropertyIndex::Binding_FallbackValue, // Binding_ElementName
     KnownPropertyIndex::Binding_Mode, // Binding_FallbackValue
-    KnownPropertyIndex::Binding_Path, // Binding_Mode
+    KnownPropertyIndex::Binding_NotifyOnValidationError, // Binding_Mode
+    KnownPropertyIndex::Binding_Path, // Binding_NotifyOnValidationError
     KnownPropertyIndex::Binding_RelativeSource, // Binding_Path
     KnownPropertyIndex::Binding_Source, // Binding_RelativeSource
     KnownPropertyIndex::Binding_TargetNullValue, // Binding_Source
     KnownPropertyIndex::Binding_UpdateSourceTrigger, // Binding_TargetNullValue
-    KnownPropertyIndex::DependencyObject_Column, // Binding_UpdateSourceTrigger
+    KnownPropertyIndex::Binding_ValidatesOnExceptions, // Binding_UpdateSourceTrigger
+    KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors, // Binding_ValidatesOnExceptions
+    KnownPropertyIndex::DependencyObject_Column, // Binding_ValidatesOnNotifyDataErrors
     KnownPropertyIndex::BitmapImage_CreateOptions, // BitmapImage_AutoPlay
     KnownPropertyIndex::BitmapImage_DecodePixelHeight, // BitmapImage_CreateOptions
     KnownPropertyIndex::BitmapImage_DecodePixelType, // BitmapImage_DecodePixelHeight
@@ -41557,11 +41584,14 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     11, // Binding_ElementName
     12, // Binding_FallbackValue
     13, // Binding_Mode
-    14, // Binding_Path
-    15, // Binding_RelativeSource
-    16, // Binding_Source
-    17, // Binding_TargetNullValue
-    18, // Binding_UpdateSourceTrigger
+    14, // Binding_NotifyOnValidationError
+    15, // Binding_Path
+    16, // Binding_RelativeSource
+    17, // Binding_Source
+    18, // Binding_TargetNullValue
+    19, // Binding_UpdateSourceTrigger
+    20, // Binding_ValidatesOnExceptions
+    21, // Binding_ValidatesOnNotifyDataErrors
     10, // BitmapImage_AutoPlay
     11, // BitmapImage_CreateOptions
     12, // BitmapImage_DecodePixelHeight
@@ -43534,11 +43564,14 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"ElementName"),
     XSTRING_PTR_STORAGE(L"FallbackValue"),
     XSTRING_PTR_STORAGE(L"Mode"),
+    XSTRING_PTR_STORAGE(L"NotifyOnValidationError"),
     XSTRING_PTR_STORAGE(L"Path"),
     XSTRING_PTR_STORAGE(L"RelativeSource"),
     XSTRING_PTR_STORAGE(L"Source"),
     XSTRING_PTR_STORAGE(L"TargetNullValue"),
     XSTRING_PTR_STORAGE(L"UpdateSourceTrigger"),
+    XSTRING_PTR_STORAGE(L"ValidatesOnExceptions"),
+    XSTRING_PTR_STORAGE(L"ValidatesOnNotifyDataErrors"),
     XSTRING_PTR_STORAGE(L"AutoPlay"),
     XSTRING_PTR_STORAGE(L"CreateOptions"),
     XSTRING_PTR_STORAGE(L"DecodePixelHeight"),

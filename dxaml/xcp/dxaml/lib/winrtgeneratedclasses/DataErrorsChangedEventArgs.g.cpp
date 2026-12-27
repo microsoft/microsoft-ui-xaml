@@ -82,10 +82,10 @@ HRESULT DirectUI::DataErrorsChangedEventArgsFactory::QueryInterfaceImpl(_In_ REF
 
 
 // Factory methods.
-IFACEMETHODIMP DirectUI::DataErrorsChangedEventArgsFactory::CreateInstance(_In_ HSTRING name, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs** ppInstance)
+IFACEMETHODIMP DirectUI::DataErrorsChangedEventArgsFactory::CreateInstance(_In_opt_ HSTRING name, _Outptr_ ABI::Microsoft::UI::Xaml::Data::IDataErrorsChangedEventArgs** ppInstance)
 {
     HRESULT hr = S_OK;
-    ARG_NOTNULL(name, "name");
+    
     ARG_VALIDRETURNPOINTER(ppInstance);
     IFC(CreateInstanceImpl(name, ppInstance));
 Cleanup:

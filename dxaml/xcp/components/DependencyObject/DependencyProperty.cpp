@@ -338,6 +338,7 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::RepositionThemeTransition_IsStaggeringEnabled:
     case KnownPropertyIndex::ComboBox_IsTextSearchEnabled:
     case KnownPropertyIndex::AutomationProperties_IsDataValidForForm:
+    case KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors:
     case KnownPropertyIndex::Frame_IsNavigationStackEnabled:
     case KnownPropertyIndex::GridViewItemPresenter_SelectionCheckMarkVisualEnabled:
     case KnownPropertyIndex::ListViewItemPresenter_SelectionCheckMarkVisualEnabled:
