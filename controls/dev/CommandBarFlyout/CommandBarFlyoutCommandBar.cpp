@@ -664,7 +664,8 @@ void CommandBarFlyoutCommandBar::UpdateVisualState(
             winrt::VisualStateManager::GoToState(*this, L"Collapsed", false);
         }
 
-        winrt::VisualStateManager::GoToState(*this, shouldExpandUp ? L"ExpandedUp" : L"ExpandedDown", useTransitions && !isForSizeChange);
+        const bool useExpandTransition = useTransitions && !isForSizeChange;
+        winrt::VisualStateManager::GoToState(*this, shouldExpandUp ? L"ExpandedUp" : L"ExpandedDown", useExpandTransition);
 
         // Union of AvailableCommandsStates and ExpansionStates
         bool hasPrimaryCommands = (PrimaryCommands().Size() != 0);
@@ -679,6 +680,20 @@ void CommandBarFlyoutCommandBar::UpdateVisualState(
             {
                 winrt::VisualStateManager::GoToState(*this, L"OuterOverflowContentRootShadow", useTransitions);
                 winrt::VisualStateManager::GoToState(*this, L"ExpandedDownWithPrimaryCommands", useTransitions);
+            }
+
+            // The owning flyout drops its shadow when the overflow opens, and the Collapsed->Expanded storyboards put it
+            // back when they complete (see AttachEventsToSecondaryStoryboards). Without a transition those storyboards
+            // don't run, so put a missing shadow back here, unless the flyout dropped it to play its close animation.
+            const auto closingStoryboard = m_closingStoryboard.get();
+            const bool isPlayingCloseAnimation = closingStoryboard && closingStoryboard.GetCurrentState() == winrt::ClockState::Active;
+            const auto presenter = m_flyoutPresenter.get();
+            if (!useExpandTransition && !isPlayingCloseAnimation && presenter && !presenter.Shadow() && SharedHelpers::IsAnimationsEnabled())
+            {
+                if (const auto owningFlyout = m_owningFlyout.get())
+                {
+                    winrt::get_self<CommandBarFlyout>(owningFlyout)->AddDropShadow();
+                }
             }
         }
         else
@@ -1599,8 +1614,7 @@ void CommandBarFlyoutCommandBar::OnPropertyChanged(const winrt::DependencyProper
             {
                 if (!m_backdropLink)
                 {
-                    auto visual = winrt::ElementCompositionPreview::GetElementVisual(*this);
-                    auto compositor = visual.Compositor();
+                    auto compositor = winrt::CompositionTarget::GetCompositorForCurrentThread();
                     m_backdropLink = ContentExternalLinkHelper::BackdropLink::Create(compositor);
                     m_overflowPopupBackdropLink = ContentExternalLinkHelper::BackdropLink::Create(compositor);
                 }

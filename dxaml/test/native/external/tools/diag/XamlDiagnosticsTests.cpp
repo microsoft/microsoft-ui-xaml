@@ -18,6 +18,8 @@
 #include "PopupPage.xaml.h"
 #include "RuleTesterHelper.h"
 #include <ThemeHelper.h>
+#include <HostingCoverageTestHelpers.h>
+#include <algorithm>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Media;
@@ -282,6 +284,91 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(yellowRectangle.Handle, verifiedYellowRectangle);
         }
 
+        void XamlDiagnosticsTests::TestGetExistingElementVisual()
+        {
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"<Rectangle x:Name='Plain' Width='20' Height='20' Fill='Red'/>"
+                L"<Rectangle x:Name='Composed' Width='20' Height='20' Fill='Blue'>"
+                L"<Rectangle.Projection><PlaneProjection RotationY='30'/></Rectangle.Projection>"
+                L"</Rectangle></Grid>", callback);
+            test_infra::TestServices::WindowHelper->WaitForIdle();
+            const auto plain = callback->GetElementByName(L"Plain").Handle;
+            const auto composed = callback->GetElementByName(L"Composed").Handle;
+
+            RunOnUIThread([&]
+            {
+                VERIFY_ARE_EQUAL(E_POINTER, m_tap->TryGetExistingElementVisual(composed, nullptr));
+                wrl::ComPtr<IInspectable> visual;
+                VERIFY_ARE_EQUAL(E_NOTFOUND, m_tap->TryGetExistingElementVisual(0, &visual));
+                VERIFY_IS_NULL(visual.Get());
+            });
+            for (int attempt = 0; attempt < 2; ++attempt)
+            {
+                RunOnUIThread([&]
+                {
+                    wrl::ComPtr<IInspectable> visual;
+                    VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(plain, &visual));
+                    VERIFY_IS_NULL(visual.Get());
+                    VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(composed, &visual));
+                    VERIFY_IS_NOT_NULL(visual.Get());
+                    wrl::ComPtr<IInspectable> repeated;
+                    VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(composed, &repeated));
+                    wrl::ComPtr<IUnknown> identity;
+                    wrl::ComPtr<IUnknown> repeatedIdentity;
+                    VERIFY_SUCCEEDED(visual.As(&identity));
+                    VERIFY_SUCCEEDED(repeated.As(&repeatedIdentity));
+                    VERIFY_ARE_EQUAL(identity.Get(), repeatedIdentity.Get());
+                });
+                test_infra::TestServices::WindowHelper->WaitForIdle();
+            }
+            wrl::ComPtr<IInspectable> visual;
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, m_tap->TryGetExistingElementVisual(composed, &visual));
+            VERIFY_IS_NULL(visual.Get());
+        }
+
+        void XamlDiagnosticsTests::TestGetExistingElementVisualOwnerThread()
+        {
+            auto cleanup = XamlDiagnosticsTestHelpers::SetupGridAndWait();
+
+            InstanceHandle rectangleHandle = 0;
+            InstanceHandle rowHandle = 0;
+            auto unregister = wil::scope_exit([&]
+            {
+                if (rectangleHandle != 0u) m_tap->UnregisterInstance(rectangleHandle);
+                if (rowHandle != 0u) m_tap->UnregisterInstance(rowHandle);
+            });
+
+            xaml_shapes::Rectangle^ rectangle = nullptr;
+            RowDefinition^ row = nullptr;
+            RunOnUIThread([&]
+            {
+                rectangle = ref new xaml_shapes::Rectangle();
+                row = ref new RowDefinition();
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Registered from the test thread, but owned by the UI thread.
+            VERIFY_SUCCEEDED(m_tap->RegisterInstance(reinterpret_cast<IInspectable*>(rectangle), &rectangleHandle));
+            VERIFY_SUCCEEDED(m_tap->RegisterInstance(reinterpret_cast<IInspectable*>(row), &rowHandle));
+
+            RunOnUIThread([&]
+            {
+                wrl::ComPtr<IInspectable> visual;
+                VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(rectangleHandle, &visual));
+                VERIFY_IS_NULL(visual.Get());
+                VERIFY_SUCCEEDED(m_tap->TryGetExistingElementVisual(rowHandle, &visual));
+                VERIFY_IS_NULL(visual.Get());
+            });
+
+            wrl::ComPtr<IInspectable> visual;
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, m_tap->TryGetExistingElementVisual(rectangleHandle, &visual));
+            VERIFY_IS_NULL(visual.Get());
+            VERIFY_ARE_EQUAL(RPC_E_WRONG_THREAD, m_tap->TryGetExistingElementVisual(rowHandle, &visual));
+            VERIFY_IS_NULL(visual.Get());
+        }
+
         void XamlDiagnosticsTests::TestHitTest()
         {
             // We need to reset the window content here so this test is reliable. The tree is in a weird state where there
@@ -432,6 +519,242 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 foundCollapsed = foundCollapsed || handle == collapsed.Handle;
             }
             VERIFY_IS_TRUE(foundCollapsed);
+        }
+
+        void XamlDiagnosticsTests::TestHitTestSkipsControlWithoutHitContent()
+        {
+            // The rect is inside the hole of the Border's 10px border, where only the Rectangle is drawn. A UserControl
+            // has no content of its own to hit, so it is returned only as the parent of a hit element.
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+                L"      HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <UserControl x:Name='userControl' Width='100' Height='100'>"
+                L"    <Border x:Name='border' BorderBrush='Blue' BorderThickness='10'/>"
+                L"  </UserControl>"
+                L"  <Rectangle x:Name='rectangle' Width='20' Height='20' Fill='Red'/>"
+                L"</Grid>", callback);
+            const InstanceHandle userControl = callback->GetElementByName(L"userControl").Handle;
+            const InstanceHandle border = callback->GetElementByName(L"border").Handle;
+            const InstanceHandle rectangle = callback->GetElementByName(L"rectangle").Handle;
+
+            RECT rect = {};
+            RunOnUIThread([&]()
+            {
+                const auto origin = ih_cast<UserControl>(userControl)->TransformToVisual(nullptr)->TransformPoint(wf::Point(0, 0));
+                rect.left = static_cast<LONG>(origin.X) + 45;
+                rect.top = static_cast<LONG>(origin.Y) + 45;
+                rect.right = rect.left + 10;
+                rect.bottom = rect.top + 10;
+            });
+            LOG_OUTPUT(L"Hit testing {%d, %d, %d, %d}.", rect.left, rect.top, rect.right, rect.bottom);
+
+            auto verifyHits = [&](bool expectUserControl)
+            {
+                const auto handles = DoHitTest(rect);
+                const auto contains = [&](InstanceHandle handle) { return std::find(handles.begin(), handles.end(), handle) != handles.end(); };
+                VERIFY_IS_TRUE(contains(rectangle));
+                VERIFY_ARE_EQUAL(expectUserControl, contains(border));
+                VERIFY_ARE_EQUAL(expectUserControl, contains(userControl));
+            };
+
+            verifyHits(false);
+
+            LOG_OUTPUT(L"> Giving the Border a Background.");
+            RunOnUIThread([&]()
+            {
+                ih_cast<Border>(border)->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Yellow);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            verifyHits(true);
+        }
+
+        void XamlDiagnosticsTests::TestUiLayerForWindowOffsetsInAppToolbarBelowTitleBar()
+        {
+            namespace hosting = Microsoft::UI::Xaml::Tests::Common::HostingCoverage;
+            // The in-app toolbar that a diagnostics tool adds to a Window's UI layer is identified by the element name
+            // "InAppMenuRoot". With a custom title bar, the UI layer moves the toolbar's top margin to the title bar
+            // height so that the toolbar is not covered by it.
+            const double titleBarHeight = 40;
+            // No visual tree callback is advised: closing the Window would report its tree to it.
+            TestCleanupWrapper cleanup;
+
+            if (!TestServices::WindowHelper->IsFocusedWindow)
+            {
+                TestServices::WindowHelper->RestoreForegroundWindow();
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            auto restoreForeground = wil::scope_exit([]() { hosting::RestoreHostForegroundNoThrow(); });
+
+            hosting::ScopedDesktopWindow window;
+            Border^ titleBar = nullptr;
+            Grid^ uiLayer = nullptr;
+            wrl::ComPtr<IInspectable> layer;
+            std::vector<FrameworkElement^> added;
+            // Runs before the Window closes: take the test's elements out of the UI layer and release the Xaml objects
+            // on the UI thread.
+            auto release = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        for (auto element : added)
+                        {
+                            try
+                            {
+                                unsigned int index = 0;
+                                if (uiLayer && uiLayer->Children->IndexOf(element, &index))
+                                {
+                                    uiLayer->Children->RemoveAt(index);
+                                }
+                            }
+                            catch (...)
+                            {
+                                LOG_OUTPUT(L"Removing a test element from the UI layer failed.");
+                            }
+                        }
+                        added.clear();
+                        uiLayer = nullptr;
+                        layer.Reset();
+                        titleBar = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Releasing the UI layer test objects on the UI thread failed.");
+                }
+            });
+
+            HRESULT setupResult = E_UNEXPECTED;
+            RunOnUIThread([&]()
+            {
+                window.Create();
+                auto root = ref new Grid();
+                titleBar = ref new Border();
+                titleBar->Height = titleBarHeight;
+                titleBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+                titleBar->Background = ref new SolidColorBrush(Microsoft::UI::Colors::SteelBlue);
+                root->Children->Append(titleBar);
+                setupResult = hosting::CallAndGetHResult([&]()
+                {
+                    window->Content = root;
+                    window->ExtendsContentIntoTitleBar = true;
+                    window->SetTitleBar(titleBar);
+                    window->Activate();
+                });
+            });
+            VERIFY_SUCCEEDED(setupResult);
+            VERIFY_IS_TRUE(hosting::WaitForUICondition(
+                [&]() { return titleBar->XamlRoot != nullptr && titleBar->ActualHeight == titleBarHeight; },
+                L"the custom title bar to be laid out"));
+            TestServices::WindowHelper->WaitForIdle();
+
+            InstanceHandle xamlRootHandle = 0;
+            HRESULT handleResult = E_UNEXPECTED;
+            RunOnUIThread([&]()
+            {
+                handleResult = m_tap->GetHandleFromIInspectable(reinterpret_cast<IInspectable*>(titleBar->XamlRoot), &xamlRootHandle);
+            });
+            VERIFY_SUCCEEDED(handleResult);
+            auto unregisterXamlRoot = wil::scope_exit([&]()
+            {
+                if (xamlRootHandle != 0)
+                {
+                    m_tap->UnregisterInstance(xamlRootHandle);
+                }
+            });
+            VERIFY_SUCCEEDED(m_tap->GetUiLayerForXamlRoot(xamlRootHandle, &layer));
+            VERIFY_IS_NOT_NULL(layer.Get());
+
+            struct Observed
+            {
+                bool isGrid = false;
+                xaml::Thickness appendedToolbar = {};
+                xaml::Thickness appendedOther = {};
+                xaml::Thickness insertedToolbar = {};
+                xaml::Thickness insertedOther = {};
+                unsigned int insertedToolbarIndex = 0xFFFFFFFF;
+                HRESULT result = E_UNEXPECTED;
+            } observed;
+            RunOnUIThread([&]()
+            {
+                uiLayer = dynamic_cast<Grid^>(reinterpret_cast<Platform::Object^>(layer.Get()));
+                observed.isGrid = uiLayer != nullptr;
+                if (!observed.isGrid)
+                {
+                    return;
+                }
+
+                auto makeElement = [&](Platform::String^ name, double left, double top, double right, double bottom)
+                {
+                    auto element = ref new Border();
+                    element->Name = name;
+                    element->Width = 10;
+                    element->Height = 10;
+                    element->Margin = xaml::ThicknessHelper::FromLengths(left, top, right, bottom);
+                    added.push_back(element);
+                    return element;
+                };
+
+                observed.result = hosting::CallAndGetHResult([&]()
+                {
+                    auto appendedToolbar = makeElement(L"InAppMenuRoot", 5, 1, 7, 9);
+                    uiLayer->Children->Append(appendedToolbar);
+                    observed.appendedToolbar = appendedToolbar->Margin;
+
+                    auto appendedOther = makeElement(L"DiagnosticsAdorner", 2, 3, 4, 6);
+                    uiLayer->Children->Append(appendedOther);
+                    observed.appendedOther = appendedOther->Margin;
+
+                    // A second toolbar is inserted only after the first one left the layer.
+                    unsigned int index = 0;
+                    if (uiLayer->Children->IndexOf(appendedToolbar, &index))
+                    {
+                        uiLayer->Children->RemoveAt(index);
+                    }
+
+                    auto insertedToolbar = makeElement(L"InAppMenuRoot", 6, 2, 8, 10);
+                    uiLayer->Children->InsertAt(0, insertedToolbar);
+                    observed.insertedToolbar = insertedToolbar->Margin;
+                    uiLayer->Children->IndexOf(insertedToolbar, &observed.insertedToolbarIndex);
+
+                    auto insertedOther = makeElement(L"DiagnosticsHighlight", 3, 4, 5, 7);
+                    uiLayer->Children->InsertAt(0, insertedOther);
+                    observed.insertedOther = insertedOther->Margin;
+                });
+            });
+
+            auto logThickness = [](const wchar_t* label, const xaml::Thickness& value)
+            {
+                LOG_OUTPUT(L"%s: %.1f, %.1f, %.1f, %.1f", label, value.Left, value.Top, value.Right, value.Bottom);
+            };
+            logThickness(L"Appended toolbar margin", observed.appendedToolbar);
+            logThickness(L"Appended other margin", observed.appendedOther);
+            logThickness(L"Inserted toolbar margin", observed.insertedToolbar);
+            logThickness(L"Inserted other margin", observed.insertedOther);
+
+            VERIFY_IS_TRUE(observed.isGrid);
+            VERIFY_SUCCEEDED(observed.result);
+
+            LOG_OUTPUT(L"A toolbar appended to the UI layer moves below the title bar and keeps its other margins.");
+            VERIFY_ARE_EQUAL(5.0, observed.appendedToolbar.Left);
+            VERIFY_ARE_EQUAL(titleBarHeight, observed.appendedToolbar.Top);
+            VERIFY_ARE_EQUAL(7.0, observed.appendedToolbar.Right);
+            VERIFY_ARE_EQUAL(9.0, observed.appendedToolbar.Bottom);
+
+            LOG_OUTPUT(L"A toolbar inserted into the UI layer moves the same way.");
+            VERIFY_ARE_EQUAL(0u, observed.insertedToolbarIndex);
+            VERIFY_ARE_EQUAL(6.0, observed.insertedToolbar.Left);
+            VERIFY_ARE_EQUAL(titleBarHeight, observed.insertedToolbar.Top);
+            VERIFY_ARE_EQUAL(8.0, observed.insertedToolbar.Right);
+            VERIFY_ARE_EQUAL(10.0, observed.insertedToolbar.Bottom);
+
+            LOG_OUTPUT(L"Other UI layer children keep their margins.");
+            VERIFY_ARE_EQUAL(3.0, observed.appendedOther.Top);
+            VERIFY_ARE_EQUAL(2.0, observed.appendedOther.Left);
+            VERIFY_ARE_EQUAL(4.0, observed.insertedOther.Top);
+            VERIFY_ARE_EQUAL(3.0, observed.insertedOther.Left);
         }
 
         void XamlDiagnosticsTests::TestHitTestDoesntReturnElementsNotInTree()
@@ -1543,6 +1866,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(wcscmp(colorProperty.Value, L"Purple") == 0);
         }
 
+        void XamlDiagnosticsTests::TestChangedBasedOnPropertyOfUnusedStyle()
+        {
+            // Re-basing a Style that no element uses succeeds, the Style reports its new BasedOn, and no element changes.
+            TestCleanupWrapper testCleanup;
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(XamlDiagnosticsTestHelpers::stackPanelWithNestedStylesString, callback);
+
+            VisualElement button = callback->GetElementByName(L"button");
+            VisualElement panel = callback->GetElementByName(L"panel");
+            auto style1Handle = GetItemFromElementResources(panel, L"style1");
+            auto unusedStyleHandle = GetItemFromElementResources(panel, L"unusedStyle");
+
+            unsigned int basedOnIndex = 0;
+            VERIFY_SUCCEEDED(m_tap->GetPropertyIndex(unusedStyleHandle, L"Microsoft.UI.Xaml.Style.BasedOn", &basedOnIndex));
+            VERIFY_SUCCEEDED(TrySetPropertyByIndex(unusedStyleHandle, style1Handle, basedOnIndex));
+
+            InstanceHandle basedOnHandle = 0;
+            VERIFY_SUCCEEDED(m_tap->GetProperty(unusedStyleHandle, basedOnIndex, &basedOnHandle));
+            VERIFY_ARE_EQUAL(style1Handle, basedOnHandle, L"The unused Style is now based on style1.");
+
+            // The button uses style3 -> style2 -> style1, so it keeps its values.
+            unsigned int backgroundIndex = 0;
+            VERIFY_SUCCEEDED(m_tap->GetPropertyIndex(button.Handle, L"Microsoft.UI.Xaml.Controls.Control.Background", &backgroundIndex));
+            InstanceHandle backgroundHandle;
+            VERIFY_SUCCEEDED(m_tap->GetProperty(button.Handle, backgroundIndex, &backgroundHandle));
+            wil::unique_propertychainvalue colorProperty = GetPropertyChainValue(backgroundHandle, L"Color", BaseValueSourceLocal);
+            VERIFY_IS_TRUE(wcscmp(colorProperty.Value, L"Red") == 0);
+
+            unsigned int foregroundIndex = 0;
+            VERIFY_SUCCEEDED(m_tap->GetPropertyIndex(button.Handle, L"Microsoft.UI.Xaml.Controls.Control.Foreground", &foregroundIndex));
+            InstanceHandle foregroundHandle;
+            VERIFY_SUCCEEDED(m_tap->GetProperty(button.Handle, foregroundIndex, &foregroundHandle));
+            colorProperty = GetPropertyChainValue(foregroundHandle, L"Color", BaseValueSourceLocal);
+            VERIFY_IS_TRUE(wcscmp(colorProperty.Value, L"White") == 0);
+        }
+
         void XamlDiagnosticsTests::TestClearPropertyBinding()
         {
             wrl::ComPtr<VisualTreeServiceCallback> callback;
@@ -2030,6 +2389,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         }
 
+        void XamlDiagnosticsTests::TestColorValuesUseKnownColorNames()
+        {
+            auto xamlText = ref new Platform::String(
+                L"<StackPanel x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"    <Border x:Name='black' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FF000000'/></Border.Background></Border>"
+                L"    <Border x:Name='aqua' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FF00FFFF'/></Border.Background></Border>"
+                L"    <Border x:Name='fuchsia' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FFFF00FF'/></Border.Background></Border>"
+                L"    <Border x:Name='transparent' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#00FFFFFF'/></Border.Background></Border>"
+                L"    <Border x:Name='unnamed' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#80123456'/></Border.Background></Border>"
+                L"    <Border x:Name='almostBlack' Width='10' Height='10'><Border.Background><SolidColorBrush Color='#FF000001'/></Border.Background></Border>"
+                L"</StackPanel>");
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(xamlText, callback);
+
+            auto verifyColorValue = [&](const wchar_t* elementName, const wchar_t* expectedValue)
+            {
+                auto border = callback->GetElementByName(elementName);
+                auto background = GetPropertyChainValue(border.Handle, L"Background", BaseValueSourceLocal);
+                auto color = GetPropertyChainValue(std::stoll(background.Value), L"Color", BaseValueSourceLocal);
+                const std::wstring actualValue = color.Value ? std::wstring(color.Value) : std::wstring(L"<null>");
+                LOG_OUTPUT(L"%s: Color value '%s' (expected '%s')", elementName, actualValue.c_str(), expectedValue);
+                VERIFY_ARE_EQUAL(std::wstring(expectedValue), actualValue);
+            };
+
+            // Known colors are reported by name. When several names share a value (Aqua/Cyan, Fuchsia/Magenta), the first
+            // name in alphabetical order is used.
+            verifyColorValue(L"black", L"Black");
+            verifyColorValue(L"aqua", L"Aqua");
+            verifyColorValue(L"fuchsia", L"Fuchsia");
+            verifyColorValue(L"transparent", L"Transparent");
+
+            // Colors without a name are reported as #AARRGGBB.
+            verifyColorValue(L"unnamed", L"#80123456");
+            verifyColorValue(L"almostBlack", L"#FF000001");
+        }
+
         void XamlDiagnosticsTests::VerifyMutationEvents()
         {
             LOG_OUTPUT(L"Scenario 1: Basic adding/remove from Grid");
@@ -2136,6 +2531,56 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_NOT_NULL(mediaPlayerElement->Source);
                 VERIFY_ARE_NOT_EQUAL(previousSource, mediaPlayerElement->Source);
             });
+        }
+
+        void XamlDiagnosticsTests::TestCanCreateVector2AndMatrix3x2SimpleTypes()
+        {
+            TestCleanupWrapper testCleanup;
+
+            auto xamlText = ref new Platform::String(
+                L"<Grid x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"</Grid>");
+            wrl::ComPtr<VisualTreeServiceCallback> callback;
+            auto cleanup = m_connectionHelper->Advise(xamlText, callback);
+            auto root = callback->GetElementByName(L"root");
+
+            // XAML has no string conversion for these numerics types, so CreateInstance parses the comma separated
+            // values itself. Store each created value in Tag and read it back as the property value text.
+            auto vector2 = CreateInstance(L"Windows.Foundation.Numerics.Vector2", L"1.5,-2");
+            SetProperty(root.Handle, vector2, L"Microsoft.UI.Xaml.FrameworkElement.Tag");
+            auto vector2Chain = GetPropertyChainValue(root.Handle, L"Tag", BaseValueSourceLocal);
+            LOG_OUTPUT(L"Vector2 Tag value: %s (%s)", vector2Chain.Value, vector2Chain.ValueType);
+            VERIFY_ARE_EQUAL(std::wstring(L"1.500000,-2.000000"), std::wstring(vector2Chain.Value));
+
+            auto matrix3x2 = CreateInstance(L"Windows.Foundation.Numerics.Matrix3x2", L"1,2,3,4,5,6");
+            SetProperty(root.Handle, matrix3x2, L"Microsoft.UI.Xaml.FrameworkElement.Tag");
+            auto matrix3x2Chain = GetPropertyChainValue(root.Handle, L"Tag", BaseValueSourceLocal);
+            LOG_OUTPUT(L"Matrix3x2 Tag value: %s (%s)", matrix3x2Chain.Value, matrix3x2Chain.ValueType);
+            VERIFY_ARE_EQUAL(std::wstring(L"{1.000000,2.000000}, {3.000000,4.000000}, {5.000000,6.000000}"), std::wstring(matrix3x2Chain.Value));
+
+            // Text with too few values, and a TimeSpan with days and hours but no minutes, can't be parsed; the
+            // parsers report E_FAIL and CreateInstance returns it unchanged.
+            struct
+            {
+                const wchar_t* type;
+                const wchar_t* value;
+                HRESULT result;
+                InstanceHandle handle;
+            } invalid[] =
+            {
+                { L"Windows.Foundation.Numerics.Vector2", L"1", S_OK, 0 },
+                { L"Windows.Foundation.Numerics.Matrix3x2", L"1,2", S_OK, 0 },
+                { L"Windows.Foundation.TimeSpan", L"1.02", S_OK, 0 },
+            };
+            for (auto& entry : invalid)
+            {
+                entry.result = m_tap->CreateInstance(entry.type, entry.value, &entry.handle);
+                LOG_OUTPUT(L"CreateInstance(%s, '%s') returned 0x%08X", entry.type, entry.value, entry.result);
+            }
+            for (const auto& entry : invalid)
+            {
+                VERIFY_ARE_EQUAL(E_FAIL, entry.result);
+            }
         }
 
         // Private Test Helpers
