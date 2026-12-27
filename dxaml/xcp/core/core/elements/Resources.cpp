@@ -389,7 +389,8 @@ CResourceDictionary::GetKeyNoRefImpl(
     const ResourceKey& key,
     Resources::LookupScope scope,
     _Outptr_ CDependencyObject** keyNoRef,
-    _Out_opt_ xref_ptr<CResourceDictionary>* dictionaryReadFrom)
+    _Out_opt_ xref_ptr<CResourceDictionary>* dictionaryReadFrom,
+    _Inout_opt_ bool* keyBeingUndeferredInSubtree)
 {
     Diagnostics::EnterLeaveDictionaryLogger logger(m_pResourceLookupLoggerNoRef, this, key.GetKey());
 
@@ -426,13 +427,16 @@ CResourceDictionary::GetKeyNoRefImpl(
     }
 
     auto value = FindResourceByKey(modifiedKey);
-    bool undeferring = false;
+
+    // Set if this dictionary, or any dictionary searched below, skipped the key because it's still
+    // being undeferred further up the stack.
+    bool keyBeingUndeferred = false;
 
     if (!value)
     {
         IFC_RETURN(FindDeferredResource(
             modifiedKey,
-            undeferring,
+            keyBeingUndeferred,
             &value));
     }
 
@@ -465,7 +469,7 @@ CResourceDictionary::GetKeyNoRefImpl(
 
             xref_ptr<CResourceDictionary> currentDictionary;
             currentDictionary.attach(static_cast<CResourceDictionary*>(m_pMergedDictionaries->GetItemWithAddRef(i)));
-            IFC_RETURN(currentDictionary->GetKeyNoRefImpl(modifiedKey, scope, &value, dictionaryReadFrom));
+            IFC_RETURN(currentDictionary->GetKeyNoRefImpl(modifiedKey, scope, &value, dictionaryReadFrom, &keyBeingUndeferred));
             scope &= ~Resources::LookupScope::GlobalTheme;
         }
     }
@@ -475,9 +479,13 @@ CResourceDictionary::GetKeyNoRefImpl(
         IFC_RETURN(GetKeyFromThemeDictionariesNoRef(
             modifiedKey,
             &value,
-            dictionaryReadFrom));
+            dictionaryReadFrom,
+            &keyBeingUndeferred));
     }
 
+    // Global theme lookups don't need to report keyBeingUndeferred: a dictionary only caches misses when its
+    // scope is LocalOnly, and it passes that scope to its merged dictionaries, so a lookup that reaches
+    // the global theme resources can never feed a not-found cache.
     if (!value && Resources::DoesScopeMatch(scope,Resources::LookupScope::GlobalTheme))
     {
         IFC_RETURN(GetKeyFromGlobalThemeResourceNoRef(
@@ -488,9 +496,16 @@ CResourceDictionary::GetKeyNoRefImpl(
             dictionaryReadFrom));
     }
 
+    if (!value && keyBeingUndeferred && keyBeingUndeferredInSubtree)
+    {
+        *keyBeingUndeferredInSubtree = true;
+    }
+
+    // Only cache a definitive miss. If the key is still being undeferred in this dictionary or any
+    // dictionary it searched, the key will be added as soon as that undeferral completes.
     if (!value &&
         useKeysNotFoundCache &&
-        !undeferring)
+        !keyBeingUndeferred)
     {
         // Key was not found, and we are allowing caching.  Cache it!
 
@@ -654,7 +669,8 @@ _Check_return_ HRESULT CResourceDictionary::GetKeyForResourceResolutionNoRef(
 _Check_return_ HRESULT CResourceDictionary::GetKeyFromThemeDictionariesNoRef(
     const ResourceKey& key,
     _Outptr_ CDependencyObject** ppDO,
-    _Out_opt_ xref_ptr<CResourceDictionary>* themeResourcesReadFrom)
+    _Out_opt_ xref_ptr<CResourceDictionary>* themeResourcesReadFrom,
+    _Inout_opt_ bool* keyBeingUndeferredInSubtree)
 {
     *ppDO = nullptr;
 
@@ -668,7 +684,7 @@ _Check_return_ HRESULT CResourceDictionary::GetKeyFromThemeDictionariesNoRef(
 
         auto core = GetContext();
 
-        IFC_RETURN(m_pActiveThemeDictionary->GetKeyNoRefImpl(key, LookupScope::LocalOnly, ppDO, themeResourcesReadFrom));
+        IFC_RETURN(m_pActiveThemeDictionary->GetKeyNoRefImpl(key, LookupScope::LocalOnly, ppDO, themeResourcesReadFrom, keyBeingUndeferredInSubtree));
 
         if (*ppDO != nullptr)
         {

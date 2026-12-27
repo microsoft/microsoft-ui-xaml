@@ -1,0 +1,11 @@
+<Project>
+  <!-- Deliberately terminate Directory.Build.targets discovery at this tool boundary. -->
+  <ItemGroup Condition="'$(ProfilerInternalBuild)' == 'true' and ('$(MSBuildProjectName)' == 'WinUIProfiler.App' or '$(MSBuildProjectName)' == 'WinUIProfiler.Cli')">
+    <ProjectReference Include="$(ProfilerCriticalPathProject)" Condition="'$(ProfilerCriticalPathProject)' != ''" />
+  </ItemGroup>
+  <Target Name="ValidateProfilerCriticalPathProject" BeforeTargets="CollectPackageReferences;PrepareForBuild"
+          Condition="'$(ProfilerInternalBuild)' == 'true'">
+    <Error Condition="'$(ProfilerCriticalPathProject)' == '' or !Exists('$(ProfilerCriticalPathProject)')"
+           Text="Internal CPA builds require ProfilerCriticalPathProject to name the private CPA adapter project. Community builds must leave ProfilerInternalBuild=false." />
+  </Target>
+</Project>

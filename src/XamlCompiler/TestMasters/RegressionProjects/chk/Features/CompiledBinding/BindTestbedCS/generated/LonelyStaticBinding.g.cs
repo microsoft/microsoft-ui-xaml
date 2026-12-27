@@ -47,6 +47,15 @@ namespace BindTestbed
             // Static fields for each binding's enabled/disabled state
             private static bool isobj2IsCheckedDisabled = false;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.Nullable<global::System.Boolean>> twoWayState_obj2_IsChecked;
+
             private LonelyStaticBinding_obj1_BindingsTracking bindingsTracking;
 
             public LonelyStaticBinding_obj1_Bindings()
@@ -166,7 +175,7 @@ namespace BindTestbed
                     // LonelyStaticBinding.xaml line 14
                     if (!isobj2IsCheckedDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(this.obj2, obj, null);
+                        this.SetTwoWay_2_IsChecked(this.obj2, obj);
                     }
                 }
             }
@@ -174,9 +183,35 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj2_IsChecked.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj2.IsChecked;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.Nullable<global::System.Boolean>>.Default.Equals(currentTargetValue, this.twoWayState_obj2_IsChecked.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj2_IsChecked.TargetValue = currentTargetValue;
+                    }
                     if (global::BindTestbedModel.FakeSettings.Instance != null)
                     {
                         global::BindTestbedModel.FakeSettings.Instance.BoolSetting = (global::System.Boolean)this.obj2.IsChecked;
+                    }
+                }
+            }
+            private void SetTwoWay_2_IsChecked(global::Microsoft.UI.Xaml.Controls.Primitives.ToggleButton targetObj, global::System.Nullable<global::System.Boolean> targetValue)
+            {
+                this.twoWayState_obj2_IsChecked.TargetValue = targetValue;
+                this.twoWayState_obj2_IsChecked.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_Primitives_ToggleButton_IsChecked(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj2_IsChecked.Depth--;
+                    if (this.twoWayState_obj2_IsChecked.Depth == 0)
+                    {
+                        this.twoWayState_obj2_IsChecked.TargetValue = default(global::System.Nullable<global::System.Boolean>);
                     }
                 }
             }
