@@ -115,6 +115,9 @@ private:
     CTextBox(_In_ CCoreServices *pCore);
     ~CTextBox() override;
 
+    _Check_return_ HRESULT ApplySelectionFromPropertyIfChanged();
+    _Check_return_ HRESULT SyncSelectionPropertiesFromRichEdit();
+
     _Check_return_ HRESULT SetSelectedText(
         _In_ const xstring_ptr& strText
         );

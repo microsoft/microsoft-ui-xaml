@@ -32,7 +32,7 @@ namespace XamlGen.Templates.Code.Framework.Headers
             this.Write(")(_Out_ ");
             this.Write(this.ToStringHelper.ToStringWithCulture(Helper.PrefixAbiIfNeeded($"{Helper.GetRootNamespaceCpp()}::IDependencyProperty")));
             this.Write("** ppValue) ");
-            this.Write(this.ToStringHelper.ToStringWithCulture(VelocityFeatures.GetOverrideString(Model.DeclaringVersion.VelocityVersion)));
+            this.Write(this.ToStringHelper.ToStringWithCulture(VelocityFeatures.GetOverrideString(Model.DependencyPropertyVersion ?? Model.DeclaringVersion.VelocityVersion)));
             this.Write(";\r\n");
  } 
             return this.GenerationEnvironment.ToString();

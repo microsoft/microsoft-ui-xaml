@@ -23,7 +23,19 @@
 #else
 #define FEATURE_INPUTVALIDATION_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __TextBox_GUID "67027aca-57cd-4690-85b9-823162cd6eff"
+
+#pragma region forwarders
+namespace ctl
+{
+    
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -41,6 +53,8 @@ namespace DirectUI
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBox
         , public ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement
 #endif
@@ -57,6 +71,8 @@ namespace DirectUI
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBox)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBoxPriv2)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TextBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITextBoxFeature_HeaderPlacement)
 #endif
@@ -269,6 +285,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxFactory
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement
 #endif
@@ -276,6 +295,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(TextBoxFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxFactory)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(TextBoxFactory, ABI::Microsoft::UI::Xaml::Controls::ITextBoxStaticsFeature_HeaderPlacement)
 #endif
@@ -290,8 +312,8 @@ namespace DirectUI
         // Dependency properties.
         IFACEMETHOD(get_TextProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         
-        
-        
+        IFACEMETHOD(get_SelectionLengthProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(get_SelectionStartProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         IFACEMETHOD(get_MaxLengthProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_IsReadOnlyProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_AcceptsReturnProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;

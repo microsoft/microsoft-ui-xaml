@@ -957,4 +957,607 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    namespace SelectionDPTestTypes
+    {
+        ref class Int32CustomProperty sealed : public xaml_data::ICustomProperty
+        {
+        internal:
+            Int32CustomProperty(
+                Platform::String^ name,
+                std::function<int(Platform::Object^)> getter,
+                std::function<void(Platform::Object^, int)> setter)
+                : m_name(name)
+                , m_getter(std::move(getter))
+                , m_setter(std::move(setter))
+            {}
+
+        public:
+            virtual property bool CanRead { bool get() { return true; } }
+            virtual property bool CanWrite { bool get() { return true; } }
+            virtual property Platform::String^ Name { Platform::String^ get() { return m_name; } }
+            virtual property ::Windows::UI::Xaml::Interop::TypeName Type
+            {
+                ::Windows::UI::Xaml::Interop::TypeName get()
+                {
+                    ::Windows::UI::Xaml::Interop::TypeName typeName;
+                    typeName.Name = L"Int32";
+                    typeName.Kind = ::Windows::UI::Xaml::Interop::TypeKind::Primitive;
+                    return typeName;
+                }
+            }
+
+            virtual Platform::Object^ GetValue(Platform::Object^ target)
+            {
+                return wf::PropertyValue::CreateInt32(m_getter(target));
+            }
+
+            virtual void SetValue(Platform::Object^ target, Platform::Object^ value)
+            {
+                m_setter(target, safe_cast<int>(value));
+            }
+
+            virtual Platform::Object^ GetIndexedValue(Platform::Object^, Platform::Object^) { return nullptr; }
+            virtual void SetIndexedValue(Platform::Object^, Platform::Object^, Platform::Object^) {}
+
+        private:
+            Platform::String^ m_name;
+            std::function<int(Platform::Object^)> m_getter;
+            std::function<void(Platform::Object^, int)> m_setter;
+        };
+
+        ref class SelectionBindingViewModel sealed
+            : public xaml_data::INotifyPropertyChanged
+            , public xaml_data::ICustomPropertyProvider
+        {
+        internal:
+            SelectionBindingViewModel(int start, int length)
+                : m_start(start)
+                , m_length(length)
+            {}
+
+            void SetStart(int value)
+            {
+                if (m_start != value)
+                {
+                    m_start = value;
+                    PropertyChanged(this, ref new xaml_data::PropertyChangedEventArgs(L"Start"));
+                }
+            }
+
+            void SetLength(int value)
+            {
+                if (m_length != value)
+                {
+                    m_length = value;
+                    PropertyChanged(this, ref new xaml_data::PropertyChangedEventArgs(L"Length"));
+                }
+            }
+
+            int GetStart() const { return m_start; }
+            int GetLength() const { return m_length; }
+
+        public:
+            virtual event xaml_data::PropertyChangedEventHandler^ PropertyChanged;
+
+            virtual property ::Windows::UI::Xaml::Interop::TypeName Type
+            {
+                ::Windows::UI::Xaml::Interop::TypeName get()
+                {
+                    ::Windows::UI::Xaml::Interop::TypeName typeName;
+                    typeName.Name = L"SelectionBindingViewModel";
+                    typeName.Kind = ::Windows::UI::Xaml::Interop::TypeKind::Custom;
+                    return typeName;
+                }
+            }
+
+            virtual xaml_data::ICustomProperty^ GetCustomProperty(Platform::String^ name)
+            {
+                if (name == L"Start")
+                {
+                    return ref new Int32CustomProperty(
+                        L"Start",
+                        [](Platform::Object^ target) { return safe_cast<SelectionBindingViewModel^>(target)->GetStart(); },
+                        [](Platform::Object^ target, int value) { safe_cast<SelectionBindingViewModel^>(target)->SetStart(value); });
+                }
+                if (name == L"Length")
+                {
+                    return ref new Int32CustomProperty(
+                        L"Length",
+                        [](Platform::Object^ target) { return safe_cast<SelectionBindingViewModel^>(target)->GetLength(); },
+                        [](Platform::Object^ target, int value) { safe_cast<SelectionBindingViewModel^>(target)->SetLength(value); });
+                }
+                return nullptr;
+            }
+
+            virtual xaml_data::ICustomProperty^ GetIndexedProperty(Platform::String^, ::Windows::UI::Xaml::Interop::TypeName)
+            {
+                return nullptr;
+            }
+
+            virtual Platform::String^ GetStringRepresentation()
+            {
+                return L"SelectionBindingViewModel";
+            }
+
+        private:
+            int m_start;
+            int m_length;
+        };
+    }
+
+    void TextBoxIntegrationTests::VerifySelectionStartAndSelectionLengthDependencyPropertyMetadataAndClearValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto startProp = xaml_controls::TextBox::SelectionStartProperty;
+            auto lengthProp = xaml_controls::TextBox::SelectionLengthProperty;
+
+            VERIFY_IS_NOT_NULL(startProp);
+            VERIFY_IS_NOT_NULL(lengthProp);
+            VERIFY_ARE_NOT_EQUAL(startProp, lengthProp);
+
+            auto textBox = ref new xaml_controls::TextBox();
+            textBox->Text = L"Hello World";
+
+            VERIFY_ARE_EQUAL(0, safe_cast<int>(textBox->GetValue(startProp)));
+            VERIFY_ARE_EQUAL(0, safe_cast<int>(textBox->GetValue(lengthProp)));
+
+            int startCallbackCount = 0;
+            int lengthCallbackCount = 0;
+            auto startToken = textBox->RegisterPropertyChangedCallback(
+                startProp,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    ++startCallbackCount;
+                }));
+            auto lengthToken = textBox->RegisterPropertyChangedCallback(
+                lengthProp,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    ++lengthCallbackCount;
+                }));
+            auto unregisterCallbacks = wil::scope_exit([&]()
+            {
+                textBox->UnregisterPropertyChangedCallback(startProp, startToken);
+                textBox->UnregisterPropertyChangedCallback(lengthProp, lengthToken);
+            });
+
+            // SetValue updates typed properties, GetValue, SelectedText, and only the changed DP's callback.
+            textBox->SetValue(startProp, wf::PropertyValue::CreateInt32(2));
+            VERIFY_ARE_EQUAL(2, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(2, safe_cast<int>(textBox->GetValue(startProp)));
+            VERIFY_ARE_EQUAL(0, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(1, startCallbackCount);
+            VERIFY_ARE_EQUAL(0, lengthCallbackCount);
+
+            textBox->SetValue(lengthProp, wf::PropertyValue::CreateInt32(5));
+            VERIFY_ARE_EQUAL(2, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(5, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(5, safe_cast<int>(textBox->GetValue(lengthProp)));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"llo W"), textBox->SelectedText);
+            VERIFY_ARE_EQUAL(1, startCallbackCount);
+            VERIFY_ARE_EQUAL(1, lengthCallbackCount);
+
+            // ClearValue(SelectionStartProperty) resets SelectionStart to 0 and updates RichEdit selection.
+            textBox->ClearValue(startProp);
+            VERIFY_ARE_EQUAL(0, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(0, safe_cast<int>(textBox->GetValue(startProp)));
+            VERIFY_ARE_EQUAL(5, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Hello"), textBox->SelectedText);
+            VERIFY_ARE_EQUAL(2, startCallbackCount);
+            VERIFY_ARE_EQUAL(1, lengthCallbackCount);
+
+            // ClearValue(SelectionLengthProperty) resets SelectionLength to 0 and clears SelectedText.
+            textBox->ClearValue(lengthProp);
+            VERIFY_ARE_EQUAL(0, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(0, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(0, safe_cast<int>(textBox->GetValue(lengthProp)));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L""), textBox->SelectedText);
+            VERIFY_ARE_EQUAL(2, startCallbackCount);
+            VERIFY_ARE_EQUAL(2, lengthCallbackCount);
+
+            // Select() fires callbacks for both properties when both change.
+            textBox->Select(6, 5);
+            VERIFY_ARE_EQUAL(6, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(5, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"World"), textBox->SelectedText);
+            VERIFY_ARE_EQUAL(3, startCallbackCount);
+            VERIFY_ARE_EQUAL(3, lengthCallbackCount);
+        });
+    }
+
+    void TextBoxIntegrationTests::VerifySelectionStartAndSelectionLengthTwoWayBinding()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        SelectionDPTestTypes::SelectionBindingViewModel^ vm = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            vm = ref new SelectionDPTestTypes::SelectionBindingViewModel(1, 4);
+
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 300;
+            textBox->Text = L"Hello World";
+            textBox->DataContext = vm;
+
+            auto startBinding = ref new xaml_data::Binding();
+            startBinding->Path = ref new xaml::PropertyPath(L"Start");
+            startBinding->Mode = xaml_data::BindingMode::TwoWay;
+            textBox->SetBinding(xaml_controls::TextBox::SelectionStartProperty, startBinding);
+
+            auto lengthBinding = ref new xaml_data::Binding();
+            lengthBinding->Path = ref new xaml::PropertyPath(L"Length");
+            lengthBinding->Mode = xaml_data::BindingMode::TwoWay;
+            textBox->SetBinding(xaml_controls::TextBox::SelectionLengthProperty, lengthBinding);
+
+            loadedRegistration.Attach(textBox, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Initial binding sync: ViewModel -> TextBox.
+            VERIFY_ARE_EQUAL(1, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(4, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"ello"), textBox->SelectedText);
+
+            // ViewModel updates -> TextBox.
+            vm->SetStart(6);
+            vm->SetLength(5);
+            VERIFY_ARE_EQUAL(6, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(5, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"World"), textBox->SelectedText);
+
+            // TextBox Select API -> ViewModel (TwoWay).
+            textBox->Select(0, 5);
+            VERIFY_ARE_EQUAL(0, vm->GetStart());
+            VERIFY_ARE_EQUAL(5, vm->GetLength());
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Hello"), textBox->SelectedText);
+
+            // Transition SelectionLength to 0 -> ViewModel updates cleanly.
+            textBox->Select(3, 0);
+            VERIFY_ARE_EQUAL(3, vm->GetStart());
+            VERIFY_ARE_EQUAL(0, vm->GetLength());
+
+            // Verify BindingExpression is still alive after Select/CoercePropertyValue.
+            vm->SetStart(2);
+            vm->SetLength(3);
+            VERIFY_ARE_EQUAL(2, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(3, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"llo"), textBox->SelectedText);
+
+            textBox->Focus(xaml::FocusState::Programmatic);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        // User keyboard input: Home then Shift+Right twice -> Start=0, Length=2.
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_home#$u$_home");
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_right#$u$_right#$d$_right#$u$_right#$u$_shift");
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(2, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(0, vm->GetStart());
+            VERIFY_ARE_EQUAL(2, vm->GetLength());
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"He"), textBox->SelectedText);
+        });
+    }
+
+    void TextBoxIntegrationTests::VerifySelectionStartAndSelectionLengthClampingAndValidation()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            auto startProp = xaml_controls::TextBox::SelectionStartProperty;
+            auto lengthProp = xaml_controls::TextBox::SelectionLengthProperty;
+
+            // Setting SelectionStart/SelectionLength before Text is set clamps to 0.
+            auto emptyTextBox = ref new xaml_controls::TextBox();
+            emptyTextBox->SetValue(startProp, wf::PropertyValue::CreateInt32(5));
+            emptyTextBox->SetValue(lengthProp, wf::PropertyValue::CreateInt32(3));
+            VERIFY_ARE_EQUAL(0, emptyTextBox->SelectionStart);
+            VERIFY_ARE_EQUAL(0, emptyTextBox->SelectionLength);
+
+            auto textBox = ref new xaml_controls::TextBox();
+            textBox->Text = L"abc";
+            textBox->Select(1, 2);
+
+            // Negative values rejected with E_INVALIDARG on typed setters and boxed SetValue, preserving state.
+            VERIFY_THROWS_WINRT(textBox->SelectionStart = -1, Platform::InvalidArgumentException^);
+            VERIFY_THROWS_WINRT(textBox->SelectionLength = -1, Platform::InvalidArgumentException^);
+            VERIFY_THROWS_WINRT(textBox->SetValue(startProp, wf::PropertyValue::CreateInt32(-1)), Platform::InvalidArgumentException^);
+            VERIFY_THROWS_WINRT(textBox->SetValue(lengthProp, wf::PropertyValue::CreateInt32(-1)), Platform::InvalidArgumentException^);
+            VERIFY_ARE_EQUAL(1, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(2, textBox->SelectionLength);
+
+            // Out-of-range SelectionStart clamps to Text.Length (3), including when already at end of text.
+            textBox->SetValue(startProp, wf::PropertyValue::CreateInt32(10));
+            VERIFY_ARE_EQUAL(3, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(0, textBox->SelectionLength);
+
+            textBox->SetValue(startProp, wf::PropertyValue::CreateInt32(25));
+            VERIFY_ARE_EQUAL(3, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(0, textBox->SelectionLength);
+
+            // Out-of-range SelectionLength (and INT_MAX overflow) clamps to remaining text length.
+            textBox->SetValue(startProp, wf::PropertyValue::CreateInt32(1));
+            textBox->SetValue(lengthProp, wf::PropertyValue::CreateInt32(INT_MAX));
+            VERIFY_ARE_EQUAL(1, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(2, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"bc"), textBox->SelectedText);
+
+            // Pushing an out-of-range Start via TwoWay Binding clamps the TextBox to (3, 0).
+            // BindingExpression suppresses UpdateSource on the Start binding during UpdateTarget, so Start stays 100
+            // while the sibling Length binding updates to the clamped length 0.
+            auto vm = ref new SelectionDPTestTypes::SelectionBindingViewModel(1, 1);
+            textBox->DataContext = vm;
+
+            auto startBinding = ref new xaml_data::Binding();
+            startBinding->Path = ref new xaml::PropertyPath(L"Start");
+            startBinding->Mode = xaml_data::BindingMode::TwoWay;
+            textBox->SetBinding(startProp, startBinding);
+
+            auto lengthBinding = ref new xaml_data::Binding();
+            lengthBinding->Path = ref new xaml::PropertyPath(L"Length");
+            lengthBinding->Mode = xaml_data::BindingMode::TwoWay;
+            textBox->SetBinding(lengthProp, lengthBinding);
+
+            vm->SetStart(100);
+            VERIFY_ARE_EQUAL(3, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(0, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(100, vm->GetStart());
+            VERIFY_ARE_EQUAL(0, vm->GetLength());
+
+            // TwoWay binding remains active after clamping: subsequent Select updates ViewModel.
+            textBox->Select(1, 2);
+            VERIFY_ARE_EQUAL(1, vm->GetStart());
+            VERIFY_ARE_EQUAL(2, vm->GetLength());
+        });
+    }
+
+    void TextBoxIntegrationTests::VerifySelectionChangedSynchronizationWithDependencyProperties()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto selectionChangedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, Loaded);
+        auto selectionChangedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, SelectionChanged);
+
+        int eventCount = 0;
+        int observedStart = -1;
+        int observedLength = -1;
+        std::wstring observedSelectedText;
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 300;
+            textBox->Text = L"Hello World";
+
+            loadedRegistration.Attach(textBox, [loadedEvent]() { loadedEvent->Set(); });
+            selectionChangedRegistration.Attach(textBox, [&]()
+            {
+                auto startProp = xaml_controls::TextBox::SelectionStartProperty;
+                auto lengthProp = xaml_controls::TextBox::SelectionLengthProperty;
+                ++eventCount;
+                observedStart = safe_cast<int>(textBox->GetValue(startProp));
+                observedLength = safe_cast<int>(textBox->GetValue(lengthProp));
+                VERIFY_ARE_EQUAL(textBox->SelectionStart, observedStart);
+                VERIFY_ARE_EQUAL(textBox->SelectionLength, observedLength);
+                observedSelectedText = textBox->SelectedText->Data();
+                selectionChangedEvent->Set();
+            });
+
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedEvent->Reset();
+            textBox->SetValue(xaml_controls::TextBox::SelectionStartProperty, wf::PropertyValue::CreateInt32(6));
+        });
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(6, observedStart);
+            VERIFY_ARE_EQUAL(0, observedLength);
+        });
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedEvent->Reset();
+            textBox->SetValue(xaml_controls::TextBox::SelectionLengthProperty, wf::PropertyValue::CreateInt32(5));
+        });
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(6, observedStart);
+            VERIFY_ARE_EQUAL(5, observedLength);
+            VERIFY_ARE_EQUAL(std::wstring(L"World"), observedSelectedText);
+        });
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedEvent->Reset();
+            textBox->Select(0, 5);
+        });
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, observedStart);
+            VERIFY_ARE_EQUAL(5, observedLength);
+            VERIFY_ARE_EQUAL(std::wstring(L"Hello"), observedSelectedText);
+        });
+
+        RunOnUIThread([&]()
+        {
+            selectionChangedEvent->Reset();
+            textBox->ClearValue(xaml_controls::TextBox::SelectionLengthProperty);
+        });
+        selectionChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, observedStart);
+            VERIFY_ARE_EQUAL(0, observedLength);
+            VERIFY_ARE_EQUAL(std::wstring(L""), observedSelectedText);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(eventCount, 4);
+        });
+    }
+
+    void TextBoxIntegrationTests::VerifySelectionStartAndSelectionLengthReverseKeyboardTwoWayWriteBack()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        SelectionDPTestTypes::SelectionBindingViewModel^ vm = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, Loaded);
+
+        int64_t startToken = 0;
+        int64_t lengthToken = 0;
+        wf::EventRegistrationToken vmPropChangedToken{};
+        int writeBackCount = 0;
+
+        auto unregisterOnExit = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    if (vm != nullptr && vmPropChangedToken.Value != 0)
+                    {
+                        vm->PropertyChanged -= vmPropChangedToken;
+                        vmPropChangedToken = {};
+                    }
+                    if (textBox != nullptr)
+                    {
+                        if (startToken != 0)
+                        {
+                            textBox->UnregisterPropertyChangedCallback(xaml_controls::TextBox::SelectionStartProperty, startToken);
+                            startToken = 0;
+                        }
+                        if (lengthToken != 0)
+                        {
+                            textBox->UnregisterPropertyChangedCallback(xaml_controls::TextBox::SelectionLengthProperty, lengthToken);
+                            lengthToken = 0;
+                        }
+                    }
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            vm = ref new SelectionDPTestTypes::SelectionBindingViewModel(5, 0);
+
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 300;
+            textBox->Text = L"Hello World";
+
+            // Mirror TwoWay x:Bind to a notifying ViewModel: DP changes update the ViewModel, and
+            // INotifyPropertyChanged writes the current range back through the SelectionStart/SelectionLength setters.
+            startToken = textBox->RegisterPropertyChangedCallback(
+                xaml_controls::TextBox::SelectionStartProperty,
+                ref new xaml::DependencyPropertyChangedCallback([vm](xaml::DependencyObject^ sender, xaml::DependencyProperty^)
+                {
+                    vm->SetStart(safe_cast<xaml_controls::TextBox^>(sender)->SelectionStart);
+                }));
+            lengthToken = textBox->RegisterPropertyChangedCallback(
+                xaml_controls::TextBox::SelectionLengthProperty,
+                ref new xaml::DependencyPropertyChangedCallback([vm](xaml::DependencyObject^ sender, xaml::DependencyProperty^)
+                {
+                    vm->SetLength(safe_cast<xaml_controls::TextBox^>(sender)->SelectionLength);
+                }));
+            vmPropChangedToken = vm->PropertyChanged += ref new xaml_data::PropertyChangedEventHandler(
+                [textBox, vm, &writeBackCount](Platform::Object^, xaml_data::PropertyChangedEventArgs^ args)
+                {
+                    ++writeBackCount;
+                    if (args->PropertyName == L"Start")
+                    {
+                        textBox->SelectionStart = vm->GetStart();
+                    }
+                    else if (args->PropertyName == L"Length")
+                    {
+                        textBox->SelectionLength = vm->GetLength();
+                    }
+                });
+
+            loadedRegistration.Attach(textBox, [loadedEvent]() { loadedEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = textBox;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBox->Focus(xaml::FocusState::Programmatic);
+            textBox->Select(5, 0);
+            VERIFY_ARE_EQUAL(5, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(0, textBox->SelectionLength);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Consecutive Shift+Left presses must continue extending the selection leftward instead of shrinking.
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_left#$u$_left#$u$_shift");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(4, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(1, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(4, vm->GetStart());
+            VERIFY_ARE_EQUAL(1, vm->GetLength());
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"o"), textBox->SelectedText);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_left#$u$_left#$u$_shift");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(3, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(2, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(3, vm->GetStart());
+            VERIFY_ARE_EQUAL(2, vm->GetLength());
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"lo"), textBox->SelectedText);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_shift#$d$_left#$u$_left#$u$_shift");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, textBox->SelectionStart);
+            VERIFY_ARE_EQUAL(3, textBox->SelectionLength);
+            VERIFY_ARE_EQUAL(2, vm->GetStart());
+            VERIFY_ARE_EQUAL(3, vm->GetLength());
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"llo"), textBox->SelectedText);
+            VERIFY_IS_GREATER_THAN(writeBackCount, 0);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::TextBox

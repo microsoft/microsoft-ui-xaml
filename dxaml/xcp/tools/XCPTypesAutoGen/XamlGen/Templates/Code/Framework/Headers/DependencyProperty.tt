@@ -5,5 +5,5 @@
 <#@ import namespace="System.Collections.Generic" #>
 <#@ import namespace="OM" #>
 <# if (!Model.IdlDPInfo.IsExcluded && Model.IsHandlePublic) { #>
-IFACEMETHOD(<#= Model.HandleGetterName #>)(_Out_ <#= Helper.PrefixAbiIfNeeded($"{Helper.GetRootNamespaceCpp()}::IDependencyProperty") #>** ppValue) <#= VelocityFeatures.GetOverrideString(Model.DeclaringVersion.VelocityVersion) #>;
+IFACEMETHOD(<#= Model.HandleGetterName #>)(_Out_ <#= Helper.PrefixAbiIfNeeded($"{Helper.GetRootNamespaceCpp()}::IDependencyProperty") #>** ppValue) <#= VelocityFeatures.GetOverrideString(Model.DependencyPropertyVersion ?? Model.DeclaringVersion.VelocityVersion) #>;
 <# } #>
