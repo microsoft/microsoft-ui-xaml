@@ -22,7 +22,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TEST_METHOD_CLEANUP(TestCleanup)
 
         BEGIN_TEST_METHOD(VerifyPresenterNameFromLateFlyoutNameAndInvalidItemsSource)
-            TEST_METHOD_PROPERTY(L"Description", L"A MenuFlyout named only after its presenter was created reports its current AutomationProperties.Name through the presenter peer, and a standalone MenuFlyoutPresenter rejects an ItemsSource that is not a MenuFlyoutItemBase vector.")
+            TEST_METHOD_PROPERTY(L"Description", L"A MenuFlyout named only after its presenter was created reports its current AutomationProperties.Name through the presenter peer, and a standalone MenuFlyoutPresenter accepts an arbitrary Object vector ItemsSource as well as MenuFlyout.Items.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifySubItemCloseSubMenuTreeAndDisabledState)

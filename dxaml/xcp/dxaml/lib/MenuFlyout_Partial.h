@@ -15,6 +15,7 @@ static const XINT32 DefaultMenuShowDelay = 400; // in milliseconds
 namespace DirectUI
 {
     class Popup;
+    class MenuFlyoutPresenter;
 
     PARTIAL_CLASS(MenuFlyout)
     {
@@ -24,6 +25,11 @@ namespace DirectUI
         DirectUI::InputDeviceType GetInputDeviceTypeUsedToOpen() const
         {
             return m_inputDeviceTypeUsedToOpen;
+        }
+
+        UINT32 GetOpenGeneration() const
+        {
+            return m_openGeneration;
         }
 
         _Check_return_ HRESULT ShowAtImpl(
@@ -64,6 +70,11 @@ namespace DirectUI
 
         bool m_openWindowed{ true };
         bool m_itemsSourceRefreshPending{ false };
+        bool m_forwardedItemTemplate{ false };
+        bool m_forwardedItemTemplateSelector{ false };
+        bool m_forwardedItemContainerStyle{ false };
+        bool m_forwardedItemContainerStyleSelector{ false };
+        UINT32 m_openGeneration{ 0 };
 
     protected:
         MenuFlyout();
@@ -113,5 +124,15 @@ namespace DirectUI
         _Check_return_ HRESULT CloseSubMenu();
 
         _Check_return_ HRESULT RefreshItemsSource();
+
+        _Check_return_ HRESULT ForwardItemPropertiesToPresenter(
+            _In_ MenuFlyoutPresenter* pPresenter);
+
+        _Check_return_ HRESULT ForwardItemPropertyToPresenter(
+            _In_ MenuFlyoutPresenter* pPresenter,
+            _In_ KnownPropertyIndex propertyIndex);
+
+        _Check_return_ HRESULT GetEffectiveItemsSource(
+            _Outptr_result_maybenull_ IInspectable** ppItemsSource);
     };
 }

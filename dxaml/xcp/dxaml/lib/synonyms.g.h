@@ -401,6 +401,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControls IMediaTransportControls;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMediaTransportControlsHelper IMediaTransportControlsHelper;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyout IMenuFlyout;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutFeature_ExperimentalApi IMenuFlyoutFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItem IMenuFlyoutItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemBase IMenuFlyoutItemBase;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutPresenter IMenuFlyoutPresenter;

@@ -187,6 +187,24 @@ MenuFlyoutItem::Invoke()
     ClickEventSourceType* pEventSource = nullptr;
     ctl::ComPtr<RoutedEventArgs> spArgs;
     ctl::ComPtr<MenuFlyoutPresenter> spParentMenuFlyoutPresenter;
+    ctl::ComPtr<MenuFlyoutPresenter> spInitialParentPresenter;
+    ctl::ComPtr<IMenu> spInitialOwningMenu;
+    ctl::ComPtr<MenuFlyout> spInitialParentMenuFlyout;
+    UINT32 initialOpenGeneration = 0;
+
+    // Capture the invocation-time menu context before Click/Command callbacks so that if a callback
+    // removes this item from ItemsSource (clearing its parent presenter), we can still dismiss the
+    // same open menu session without accidentally closing a later reopen.
+    IFC_RETURN(GetParentMenuFlyoutPresenter(&spInitialParentPresenter));
+    if (spInitialParentPresenter)
+    {
+        IFC_RETURN(spInitialParentPresenter->get_OwningMenu(&spInitialOwningMenu));
+        IFC_RETURN(spInitialParentPresenter->GetParentMenuFlyout(&spInitialParentMenuFlyout));
+        if (spInitialParentMenuFlyout)
+        {
+            initialOpenGeneration = spInitialParentMenuFlyout->GetOpenGeneration();
+        }
+    }
 
     // Create the args
     IFC_RETURN(ctl::make(&spArgs));
@@ -207,19 +225,42 @@ MenuFlyoutItem::Invoke()
     {
         // Close the MenuFlyout.
         IFC_RETURN(GetParentMenuFlyoutPresenter(&spParentMenuFlyoutPresenter));
+        ctl::ComPtr<IMenu> owningMenu;
         if (spParentMenuFlyoutPresenter)
         {
-            ctl::ComPtr<IMenu> owningMenu;
-
             IFC_RETURN(spParentMenuFlyoutPresenter->get_OwningMenu(&owningMenu));
-            if (owningMenu)
+        }
+
+        if (!owningMenu && spInitialParentPresenter && spInitialOwningMenu)
+        {
+            bool stillSameOpenSession = false;
+            if (spInitialParentMenuFlyout)
             {
-                // We need to make close all menu flyout sub items before we hide the parent menu flyout,
-                // otherwise selecting an MenuFlyoutItem in a sub menu will hide the parent menu a
-                // significant amount of time before closing the sub menu.
-                IFC_RETURN(spParentMenuFlyoutPresenter->CloseSubMenu());
-                IFC_RETURN(owningMenu->Close());
+                BOOLEAN isOpen = FALSE;
+                IFC_RETURN(spInitialParentMenuFlyout->get_IsOpen(&isOpen));
+                stillSameOpenSession = isOpen && (spInitialParentMenuFlyout->GetOpenGeneration() == initialOpenGeneration);
             }
+            else
+            {
+                ctl::ComPtr<IMenu> currentOwningMenu;
+                IFC_RETURN(spInitialParentPresenter->get_OwningMenu(&currentOwningMenu));
+                stillSameOpenSession = ctl::are_equal(currentOwningMenu.Get(), spInitialOwningMenu.Get());
+            }
+
+            if (stillSameOpenSession)
+            {
+                spParentMenuFlyoutPresenter = spInitialParentPresenter;
+                owningMenu = spInitialOwningMenu;
+            }
+        }
+
+        if (spParentMenuFlyoutPresenter && owningMenu)
+        {
+            // We need to make close all menu flyout sub items before we hide the parent menu flyout,
+            // otherwise selecting an MenuFlyoutItem in a sub menu will hide the parent menu a
+            // significant amount of time before closing the sub menu.
+            IFC_RETURN(spParentMenuFlyoutPresenter->CloseSubMenu());
+            IFC_RETURN(owningMenu->Close());
         }
     }
 

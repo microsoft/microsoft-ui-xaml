@@ -60,6 +60,8 @@ namespace DirectUI
 
         _Check_return_ HRESULT QueueRefreshItemsSource();
 
+        _Check_return_ HRESULT CloseSubMenuForRemoval();
+
     protected:
         SplitMenuFlyoutItem();
 
@@ -123,7 +125,7 @@ namespace DirectUI
         _Check_return_ HRESULT EnsurePopupAndPresenter();
         _Check_return_ HRESULT UpdateParentOwner(
             _In_opt_ MenuFlyoutPresenter* parentMenuFlyoutPresenter);
-        _Check_return_ HRESULT SetIsOpen(_In_ BOOLEAN isOpen);
+        _Check_return_ HRESULT SetIsOpen(_In_ BOOLEAN isOpen, _In_ bool restoreFocus = true);
         _Check_return_ HRESULT ClearStateFlags();
         _Check_return_ HRESULT OnPresenterSizeChanged(
             _In_ IInspectable* pSender,

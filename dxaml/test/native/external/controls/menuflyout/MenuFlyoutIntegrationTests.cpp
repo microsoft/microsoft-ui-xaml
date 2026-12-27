@@ -8604,4 +8604,192 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    namespace
+    {
+        ref class TestMenuFlyoutTemplateSelector sealed : public xaml_controls::DataTemplateSelector
+        {
+        public:
+            property xaml::DataTemplate^ ItemTemplate;
+            property xaml::DataTemplate^ ToggleTemplate;
+            property xaml::DataTemplate^ SeparatorTemplate;
+
+        protected:
+            xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item) override
+            {
+                auto str = dynamic_cast<Platform::String^>(item);
+                if (str != nullptr)
+                {
+                    if (str == L"---")
+                    {
+                        return SeparatorTemplate;
+                    }
+                    if (str == L"Toggle")
+                    {
+                        return ToggleTemplate;
+                    }
+                    if (str == L"Fallback")
+                    {
+                        return nullptr;
+                    }
+                }
+                return ItemTemplate;
+            }
+        };
+
+        Platform::String^ S(const wchar_t* text)
+        {
+            return ref new Platform::String(text);
+        }
+
+        xaml_controls::Button^ SetupBindingTestButton()
+        {
+            auto root = ref new xaml_controls::Grid();
+            auto button = ref new xaml_controls::Button();
+            button->Content = L"Open";
+            root->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = root;
+            return button;
+        }
+
+        xaml::Style^ MakeStyleWithSetter(Platform::String^ targetTypeName, xaml::DependencyProperty^ dp, Platform::Object^ value)
+        {
+            wxaml_interop::TypeName tn = { targetTypeName, wxaml_interop::TypeKind::Metadata };
+            auto style = ref new xaml::Style(tn);
+            style->Setters->Append(ref new xaml::Setter(dp, value));
+            return style;
+        }
+
+        xaml::DataTemplate^ LoadDataTemplate(const wchar_t* innerXaml)
+        {
+            std::wstring xaml = L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>";
+            xaml += innerXaml;
+            xaml += L"</DataTemplate>";
+            return safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String(xaml.c_str())));
+        }
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateItemsSourceWithStringsAndDynamicUpdates()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutItem^ detachedItem = nullptr;
+        auto source = ref new Platform::Collections::Vector<Platform::Object^>();
+
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            auto staticItem = ref new xaml_controls::MenuFlyoutItem();
+            staticItem->Text = L"StaticFallback";
+            menuFlyout->Items->Append(staticItem);
+
+            source->Append(S(L"Cut"));
+            source->Append(S(L"Copy"));
+            source->Append(S(L"Paste"));
+            menuFlyout->ItemsSource = source;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetCurrentPresenter();
+            VERIFY_IS_NOT_NULL(presenter);
+            VERIFY_ARE_EQUAL(3u, presenter->Items->Size);
+            auto item0 = dynamic_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(0));
+            auto item2 = dynamic_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(2));
+            VERIFY_IS_NOT_NULL(item0);
+            VERIFY_IS_NOT_NULL(item2);
+            VERIFY_ARE_EQUAL(S(L"Cut"), item0->Text);
+            VERIFY_ARE_EQUAL(S(L"Paste"), item2->Text);
+            detachedItem = item0;
+
+            source->Append(S(L"Delete"));
+            source->RemoveAt(0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetCurrentPresenter();
+            VERIFY_ARE_EQUAL(3u, presenter->Items->Size);
+            VERIFY_ARE_EQUAL(S(L"Copy"), safe_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(0))->Text);
+            VERIFY_ARE_EQUAL(S(L"Delete"), safe_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(2))->Text);
+        });
+        FlyoutHelper::HideFlyout(menuFlyout);
+
+        // Clearing ItemsSource falls back to static Items; reusing a detached generated container preserves its app-owned DataContext.
+        RunOnUIThread([&]()
+        {
+            menuFlyout->ItemsSource = nullptr;
+            detachedItem->DataContext = S(L"AppOwnedContext");
+            menuFlyout->Items->Append(detachedItem);
+        });
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetCurrentPresenter();
+            VERIFY_ARE_EQUAL(2u, presenter->Items->Size);
+            VERIFY_ARE_EQUAL(S(L"StaticFallback"), safe_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(0))->Text);
+        });
+        FlyoutHelper::HideFlyout(menuFlyout);
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(S(L"AppOwnedContext"), safe_cast<Platform::String^>(detachedItem->DataContext)); });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateItemsSourceWithItemTemplateSelector()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            auto selector = ref new TestMenuFlyoutTemplateSelector();
+            selector->ItemTemplate = LoadDataTemplate(L"<MenuFlyoutItem Text='{Binding}' />");
+            selector->ToggleTemplate = LoadDataTemplate(L"<ToggleMenuFlyoutItem Text='{Binding}' IsChecked='True' />");
+            selector->SeparatorTemplate = LoadDataTemplate(L"<MenuFlyoutSeparator />");
+
+            auto source = ref new Platform::Collections::Vector<Platform::Object^>();
+            source->Append(S(L"One"));
+            source->Append(S(L"---"));
+            source->Append(S(L"Toggle"));
+            source->Append(S(L"Fallback"));
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->ItemTemplateSelector = selector;
+            menuFlyout->ItemsSource = source;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetCurrentPresenter();
+            VERIFY_IS_NOT_NULL(presenter);
+            VERIFY_ARE_EQUAL(4u, presenter->Items->Size);
+
+            auto c0 = dynamic_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(0));
+            auto c1 = dynamic_cast<xaml_controls::MenuFlyoutSeparator^>(presenter->ContainerFromIndex(1));
+            auto c2 = dynamic_cast<xaml_controls::ToggleMenuFlyoutItem^>(presenter->ContainerFromIndex(2));
+            auto c3 = dynamic_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(3));
+            VERIFY_IS_NOT_NULL(c0);
+            VERIFY_IS_NOT_NULL(c1);
+            VERIFY_IS_NOT_NULL(c2);
+            VERIFY_IS_NOT_NULL(c3);
+            VERIFY_ARE_EQUAL(S(L"One"), c0->Text);
+            VERIFY_IS_TRUE(c2->IsChecked);
+            VERIFY_ARE_EQUAL(S(L"Fallback"), c3->Text);
+
+            auto peer3 = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(c3);
+            VERIFY_ARE_EQUAL(3, peer3->GetSizeOfSet());
+            VERIFY_ARE_EQUAL(3, peer3->GetPositionInSet());
+
+            auto presenterPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(presenter);
+            VERIFY_ARE_EQUAL(3u, presenterPeer->GetChildren()->Size);
+        });
+        FlyoutHelper::HideFlyout(menuFlyout);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::MenuFlyout
