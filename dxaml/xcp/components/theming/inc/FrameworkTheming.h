@@ -39,11 +39,15 @@ public:
     bool HasRequestedTheme() const;
     void UnsetRequestedTheme();
 
+    // Sets the theme from Application.PreferredTheme, which takes precedence over the requested theme.
+    // Theme::None goes back to the requested theme, or to the system theme if there is none.
+    _Check_return_ HRESULT SetPreferredTheme(Theming::Theme preferredTheme, bool doNotifyThemeChange = true);
+
     bool HasHighContrastTheme() const;
 
     // Represents the theme that the framework is using.  It is a combination
-    // of the requested theme (if not set, then the system theme) and the
-    // high-contrast theme.
+    // of the preferred theme (if not set, then the requested theme, and if that
+    // is not set either, then the system theme) and the high-contrast theme.
     Theming::Theme GetTheme() const;
 
     // Helpers to get the base and high-constrast components to the theme.
@@ -74,6 +78,7 @@ private:
     NotifyThemeChangedFunc           m_notifyThemeChangedFunc;
 
     Theming::Theme m_requestedTheme;
+    Theming::Theme m_preferredTheme;
     Theming::Theme m_highContrastTheme;
     Theming::Theme m_systemTheme;
 

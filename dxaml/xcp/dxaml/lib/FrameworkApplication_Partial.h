@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <FrameworkApplication.g.h>
 #include <XamlIslandRootCollection.g.h>
 #include "theming\inc\Theme.h"
@@ -54,6 +55,12 @@ namespace DirectUI
         static FocusVisualKind GetFocusVisualKind();
 
         static Theming::Theme GetApplicationRequestedTheme();
+
+        // Returns the xaml::Application::PreferredTheme property value, where Theme::None stands for Default.
+        static Theming::Theme GetApplicationPreferredTheme();
+
+        // Updates the theme of the calling thread's core, if it has one, from Application.PreferredTheme.
+        static _Check_return_ HRESULT ApplyPreferredThemeToCurrentCore();
 
         static _Check_return_ HRESULT GetApplicationHighContrastAdjustment(_Out_ ApplicationHighContrastAdjustment* pApplicationHighContrastAdjustment);
 
@@ -122,6 +129,9 @@ namespace DirectUI
 
         _Check_return_ HRESULT get_RequestedThemeImpl(_Out_ xaml::ApplicationTheme* pValue);
         _Check_return_ HRESULT put_RequestedThemeImpl(_In_ xaml::ApplicationTheme value);
+
+        _Check_return_ HRESULT get_PreferredThemeImpl(_Out_ xaml::ElementTheme* pValue);
+        _Check_return_ HRESULT put_PreferredThemeImpl(_In_ xaml::ElementTheme value);
 
         _Check_return_ HRESULT get_RequiresPointerModeImpl(_Out_ xaml::ApplicationRequiresPointerMode* pValue);
         _Check_return_ HRESULT put_RequiresPointerModeImpl(_In_ xaml::ApplicationRequiresPointerMode value);
@@ -195,6 +205,9 @@ namespace DirectUI
         xaml::FocusVisualKind m_focusVisualKind { xaml::FocusVisualKind_DottedLine };
 
         Theming::Theme m_applicationRequestedTheme { Theming::Theme::None };
+
+        // Atomic because any thread can set it, and every UI thread reads it.
+        std::atomic<xaml::ElementTheme> m_preferredTheme { xaml::ElementTheme_Default };
 
         xaml::ApplicationHighContrastAdjustment m_highContrastAdjustment { xaml::ApplicationHighContrastAdjustment_Auto };
 
