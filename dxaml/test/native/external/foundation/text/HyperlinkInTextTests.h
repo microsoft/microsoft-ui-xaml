@@ -171,9 +171,22 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ValidateTextBlockSelectionDuringHyperlinkUnderlineChanges)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that hyperlink underline changes preserve TextBlock selection")
+        TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ValidateRichTextBlockSelectionDuringHyperlinkUnderlineChanges)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that hyperlink underline changes preserve RichTextBlock selection")
+        TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
     void ValidateHyperlinkInText(bool testPointerOver, bool withUnderline, bool useHighContrast);
+    void ValidateSelectionDuringHyperlinkUnderlineChanges(bool useRichTextBlock);
     void ValidateHyperlinkKeyInput(const Platform::String ^key);
     void ValidateForegroundBrushes(bool withSystemControlColors, bool withCustomSystemControlColors = false);
     bool IsSameColor(::Windows::UI::Color expected, ::Windows::UI::Color actual)

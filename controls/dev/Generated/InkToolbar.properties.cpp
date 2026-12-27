@@ -28,6 +28,7 @@ InkToolbarProperties::InkToolbarProperties()
     : m_activeToolChangedEventSource{static_cast<InkToolbar*>(this)}
     , m_eraseAllClickedEventSource{static_cast<InkToolbar*>(this)}
     , m_inkDrawingAttributesChangedEventSource{static_cast<InkToolbar*>(this)}
+    , m_isRulerButtonCheckedChangedEventSource{static_cast<InkToolbar*>(this)}
     , m_isStencilButtonCheckedChangedEventSource{static_cast<InkToolbar*>(this)}
 {
     EnsureProperties();
@@ -399,6 +400,16 @@ winrt::event_token InkToolbarProperties::InkDrawingAttributesChanged(winrt::Type
 void InkToolbarProperties::InkDrawingAttributesChanged(winrt::event_token const& token)
 {
     m_inkDrawingAttributesChangedEventSource.remove(token);
+}
+
+winrt::event_token InkToolbarProperties::IsRulerButtonCheckedChanged(winrt::TypedEventHandler<winrt::InkToolbar, winrt::IInspectable> const& value)
+{
+    return m_isRulerButtonCheckedChangedEventSource.add(value);
+}
+
+void InkToolbarProperties::IsRulerButtonCheckedChanged(winrt::event_token const& token)
+{
+    m_isRulerButtonCheckedChangedEventSource.remove(token);
 }
 
 winrt::event_token InkToolbarProperties::IsStencilButtonCheckedChanged(winrt::TypedEventHandler<winrt::InkToolbar, winrt::InkToolbarIsStencilButtonCheckedChangedEventArgs> const& value)
