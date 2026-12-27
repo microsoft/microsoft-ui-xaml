@@ -19148,7 +19148,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        163, // Property slot count
+        168, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.OrientedVirtualizingPanel
     {
@@ -37165,6 +37165,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::MenuFlyoutSubItem, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemContainerStyle
+    {
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyle, // Index name
+        KnownTypeIndex::Style, // Property type
+        KnownTypeIndex::MenuFlyoutSubItem, // Declaring type
+        KnownTypeIndex::MenuFlyoutSubItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemContainerStyleSelector
+    {
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyleSelector, // Index name
+        KnownTypeIndex::StyleSelector, // Property type
+        KnownTypeIndex::MenuFlyoutSubItem, // Declaring type
+        KnownTypeIndex::MenuFlyoutSubItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.Items
     {
         KnownPropertyIndex::MenuFlyoutSubItem_Items, // Index name
@@ -37172,6 +37188,30 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::MenuFlyoutSubItem, // Declaring type
         KnownTypeIndex::MenuFlyoutSubItem, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemsSource
+    {
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemsSource, // Index name
+        KnownTypeIndex::Object, // Property type
+        KnownTypeIndex::MenuFlyoutSubItem, // Declaring type
+        KnownTypeIndex::MenuFlyoutSubItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemTemplate
+    {
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplate, // Index name
+        KnownTypeIndex::DataTemplate, // Property type
+        KnownTypeIndex::MenuFlyoutSubItem, // Declaring type
+        KnownTypeIndex::MenuFlyoutSubItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemTemplateSelector
+    {
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector, // Index name
+        KnownTypeIndex::DataTemplateSelector, // Property type
+        KnownTypeIndex::MenuFlyoutSubItem, // Declaring type
+        KnownTypeIndex::MenuFlyoutSubItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.Text
     {
@@ -40616,8 +40656,13 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::MenuFlyoutPresenter_SystemBackdrop, // MenuFlyoutPresenter_IsDefaultShadowEnabled
     KnownPropertyIndex::MenuFlyoutPresenter_TemplateSettings, // MenuFlyoutPresenter_SystemBackdrop
     KnownPropertyIndex::ItemsControl_DisplayMemberPath, // MenuFlyoutPresenter_TemplateSettings
-    KnownPropertyIndex::MenuFlyoutSubItem_Items, // MenuFlyoutSubItem_Icon
-    KnownPropertyIndex::MenuFlyoutSubItem_Text, // MenuFlyoutSubItem_Items
+    KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyle, // MenuFlyoutSubItem_Icon
+    KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyleSelector, // MenuFlyoutSubItem_ItemContainerStyle
+    KnownPropertyIndex::MenuFlyoutSubItem_Items, // MenuFlyoutSubItem_ItemContainerStyleSelector
+    KnownPropertyIndex::MenuFlyoutSubItem_ItemsSource, // MenuFlyoutSubItem_Items
+    KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplate, // MenuFlyoutSubItem_ItemsSource
+    KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector, // MenuFlyoutSubItem_ItemTemplate
+    KnownPropertyIndex::MenuFlyoutSubItem_Text, // MenuFlyoutSubItem_ItemTemplateSelector
     KnownPropertyIndex::Control_Background, // MenuFlyoutSubItem_Text
     KnownPropertyIndex::Panel_Background, // OrientedVirtualizingPanel_IsContainerGeneratedForInsert
     KnownPropertyIndex::Page_Frame, // Page_BottomAppBar
@@ -42599,8 +42644,13 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     175, // MenuFlyoutPresenter_SystemBackdrop
     176, // MenuFlyoutPresenter_TemplateSettings
     160, // MenuFlyoutSubItem_Icon
-    161, // MenuFlyoutSubItem_Items
-    162, // MenuFlyoutSubItem_Text
+    161, // MenuFlyoutSubItem_ItemContainerStyle
+    162, // MenuFlyoutSubItem_ItemContainerStyleSelector
+    163, // MenuFlyoutSubItem_Items
+    164, // MenuFlyoutSubItem_ItemsSource
+    165, // MenuFlyoutSubItem_ItemTemplate
+    166, // MenuFlyoutSubItem_ItemTemplateSelector
+    167, // MenuFlyoutSubItem_Text
     0, // OrientedVirtualizingPanel_IsContainerGeneratedForInsert
     161, // Page_BottomAppBar
     162, // Page_Frame
@@ -44581,7 +44631,12 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"SystemBackdrop"),
     XSTRING_PTR_STORAGE(L"TemplateSettings"),
     XSTRING_PTR_STORAGE(L"Icon"),
+    XSTRING_PTR_STORAGE(L"ItemContainerStyle"),
+    XSTRING_PTR_STORAGE(L"ItemContainerStyleSelector"),
     XSTRING_PTR_STORAGE(L"Items"),
+    XSTRING_PTR_STORAGE(L"ItemsSource"),
+    XSTRING_PTR_STORAGE(L"ItemTemplate"),
+    XSTRING_PTR_STORAGE(L"ItemTemplateSelector"),
     XSTRING_PTR_STORAGE(L"Text"),
     XSTRING_PTR_STORAGE(L"IsContainerGeneratedForInsert"),
     XSTRING_PTR_STORAGE(L"BottomAppBar"),

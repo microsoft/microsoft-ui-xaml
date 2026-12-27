@@ -306,7 +306,15 @@ MenuFlyoutSubItem::EnsurePopupAndPresenter()
         IFC_RETURN(SetPtrValueWithQI(m_tpPresenter, spPresenter.Get()));
         IFC_RETURN(SetPtrValueWithQI(m_tpPopup, spPopup.Get()));
 
-        IFC_RETURN(static_cast<ItemsControl*>(m_tpPresenter.Get())->put_ItemsSource(ctl::as_iinspectable(m_tpItems.Get())));
+        m_forwardedItemTemplate = false;
+        m_forwardedItemTemplateSelector = false;
+        m_forwardedItemContainerStyle = false;
+        m_forwardedItemContainerStyleSelector = false;
+        IFC_RETURN(ForwardItemPropertiesToPresenter(m_tpPresenter.Cast<MenuFlyoutPresenter>()));
+
+        ctl::ComPtr<IInspectable> spEffectiveItemsSource;
+        IFC_RETURN(GetEffectiveItemsSource(&spEffectiveItemsSource));
+        IFC_RETURN(static_cast<ItemsControl*>(m_tpPresenter.Get())->put_ItemsSource(spEffectiveItemsSource.Get()));
 
         IFC_RETURN(spPresenter.As(&spPresenterAsFE));
         IFC_RETURN(m_epPresenterSizeChangedHandler.AttachEventHandler(
@@ -901,6 +909,8 @@ MenuFlyoutSubItem::OpenSubMenuImpl(wf::Point position)
     IFC_RETURN(EnsurePopupAndPresenter());
     IFC_RETURN(EnsureCloseExistingSubItems());
 
+    IFC_RETURN(ForwardItemPropertiesToPresenter(m_tpPresenter.Cast<MenuFlyoutPresenter>()));
+
     ctl::ComPtr<MenuFlyoutPresenter> parentMenuFlyoutPresenter;
     IFC_RETURN(GetParentMenuFlyoutPresenter(&parentMenuFlyoutPresenter));
 
@@ -1082,9 +1092,139 @@ MenuFlyoutSubItem::QueueRefreshItemsSource()
 }
 
 _Check_return_ HRESULT
+MenuFlyoutSubItem::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
+{
+    IFC_RETURN(MenuFlyoutSubItemGenerated::OnPropertyChanged2(args));
+
+    if (m_tpPresenter)
+    {
+        MenuFlyoutPresenter* pPresenter = m_tpPresenter.Cast<MenuFlyoutPresenter>();
+        switch (args.m_pDP->GetIndex())
+        {
+            case KnownPropertyIndex::MenuFlyoutSubItem_ItemsSource:
+            {
+                ctl::ComPtr<IInspectable> spEffectiveItemsSource;
+                IFC_RETURN(GetEffectiveItemsSource(&spEffectiveItemsSource));
+                IFC_RETURN(pPresenter->put_ItemsSource(spEffectiveItemsSource.Get()));
+                break;
+            }
+            case KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplate:
+            case KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector:
+            case KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyle:
+            case KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyleSelector:
+            {
+                IFC_RETURN(ForwardItemPropertyToPresenter(pPresenter, args.m_pDP->GetIndex()));
+                break;
+            }
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutSubItem::ForwardItemPropertyToPresenter(
+    _In_ MenuFlyoutPresenter* pPresenter,
+    _In_ KnownPropertyIndex propertyIndex)
+{
+    IFCPTR_RETURN(pPresenter);
+
+    // Only write a local value on the presenter when the property is non-null, and ClearValue when
+    // reverting a previously forwarded value so MenuFlyoutPresenterStyle defaults are not clobbered.
+    auto forwardProperty = [pPresenter](auto getter, auto setter, bool& forwarded, KnownPropertyIndex presenterProp) -> HRESULT
+    {
+        ctl::ComPtr<typename std::remove_pointer<decltype(getter())>::type> spValue;
+        spValue.Attach(getter());
+        if (spValue)
+        {
+            IFC_RETURN(setter(spValue.Get()));
+            forwarded = true;
+        }
+        else if (forwarded)
+        {
+            IFC_RETURN(pPresenter->ClearValue(MetadataAPI::GetDependencyPropertyByIndex(presenterProp)));
+            forwarded = false;
+        }
+        return S_OK;
+    };
+
+    switch (propertyIndex)
+    {
+        case KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplate:
+        {
+            ctl::ComPtr<xaml::IDataTemplate> spValue;
+            IFC_RETURN(get_ItemTemplate(&spValue));
+            return forwardProperty([&]() { return spValue.Detach(); }, [&](auto* v) { return pPresenter->put_ItemTemplate(v); }, m_forwardedItemTemplate, KnownPropertyIndex::ItemsControl_ItemTemplate);
+        }
+        case KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector:
+        {
+            ctl::ComPtr<xaml_controls::IDataTemplateSelector> spValue;
+            IFC_RETURN(get_ItemTemplateSelector(&spValue));
+            return forwardProperty([&]() { return spValue.Detach(); }, [&](auto* v) { return pPresenter->put_ItemTemplateSelector(v); }, m_forwardedItemTemplateSelector, KnownPropertyIndex::ItemsControl_ItemTemplateSelector);
+        }
+        case KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyle:
+        {
+            ctl::ComPtr<xaml::IStyle> spValue;
+            IFC_RETURN(get_ItemContainerStyle(&spValue));
+            return forwardProperty([&]() { return spValue.Detach(); }, [&](auto* v) { return pPresenter->put_ItemContainerStyle(v); }, m_forwardedItemContainerStyle, KnownPropertyIndex::ItemsControl_ItemContainerStyle);
+        }
+        case KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyleSelector:
+        {
+            ctl::ComPtr<xaml_controls::IStyleSelector> spValue;
+            IFC_RETURN(get_ItemContainerStyleSelector(&spValue));
+            return forwardProperty([&]() { return spValue.Detach(); }, [&](auto* v) { return pPresenter->put_ItemContainerStyleSelector(v); }, m_forwardedItemContainerStyleSelector, KnownPropertyIndex::ItemsControl_ItemContainerStyleSelector);
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutSubItem::ForwardItemPropertiesToPresenter(_In_ MenuFlyoutPresenter* pPresenter)
+{
+    IFCPTR_RETURN(pPresenter);
+
+    IFC_RETURN(ForwardItemPropertyToPresenter(pPresenter, KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplate));
+    IFC_RETURN(ForwardItemPropertyToPresenter(pPresenter, KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector));
+    IFC_RETURN(ForwardItemPropertyToPresenter(pPresenter, KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyle));
+    IFC_RETURN(ForwardItemPropertyToPresenter(pPresenter, KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyleSelector));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
+MenuFlyoutSubItem::GetEffectiveItemsSource(_Outptr_result_maybenull_ IInspectable** ppItemsSource)
+{
+    IFCPTR_RETURN(ppItemsSource);
+    *ppItemsSource = nullptr;
+
+    ctl::ComPtr<IInspectable> spItemsSource;
+    IFC_RETURN(get_ItemsSource(&spItemsSource));
+    if (spItemsSource)
+    {
+        *ppItemsSource = spItemsSource.Detach();
+    }
+    else if (m_tpItems)
+    {
+        ctl::ComPtr<IInspectable> spItems(ctl::as_iinspectable(m_tpItems.Get()));
+        *ppItemsSource = spItems.Detach();
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT
 MenuFlyoutSubItem::RefreshItemsSource()
 {
     m_itemsSourceRefreshPending = false;
+
+    ctl::ComPtr<IInspectable> spItemsSource;
+    IFC_RETURN(get_ItemsSource(&spItemsSource));
+    if (spItemsSource)
+    {
+        // When ItemsSource is explicitly set, MenuFlyoutSubItem.Items changes do not control the presenter.
+        return S_OK;
+    }
 
     ASSERT(m_tpPresenter);
 

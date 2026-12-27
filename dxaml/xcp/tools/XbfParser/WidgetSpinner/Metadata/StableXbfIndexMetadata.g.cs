@@ -3509,6 +3509,11 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         MenuFlyout_ItemsSource = 2494,
         MenuFlyout_ItemTemplate = 2495,
         MenuFlyout_ItemTemplateSelector = 2496,
+        MenuFlyoutSubItem_ItemContainerStyle = 2497,
+        MenuFlyoutSubItem_ItemContainerStyleSelector = 2498,
+        MenuFlyoutSubItem_ItemsSource = 2499,
+        MenuFlyoutSubItem_ItemTemplate = 2500,
+        MenuFlyoutSubItem_ItemTemplateSelector = 2501,
     }
 
     // Define the stable XBF event indices
@@ -6537,7 +6542,12 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.MenuFlyoutPresenter_SystemBackdrop, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter.SystemBackdrop", StableXbfTypeIndex.SystemBackdrop, StableXbfTypeIndex.MenuFlyoutPresenter, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.MenuFlyoutPresenter_TemplateSettings, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter.TemplateSettings", StableXbfTypeIndex.MenuFlyoutPresenterTemplateSettings, StableXbfTypeIndex.MenuFlyoutPresenter, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyoutSubItem_Icon, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.Icon", StableXbfTypeIndex.IconElement, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.MenuFlyoutSubItem_ItemContainerStyle, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemContainerStyle", StableXbfTypeIndex.Style, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.MenuFlyoutSubItem_ItemContainerStyleSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemContainerStyleSelector", StableXbfTypeIndex.StyleSelector, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyoutSubItem_Items, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.Items", StableXbfTypeIndex.MenuFlyoutItemBaseCollection, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.MenuFlyoutSubItem_ItemsSource, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemsSource", StableXbfTypeIndex.Object, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.MenuFlyoutSubItem_ItemTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemTemplate", StableXbfTypeIndex.DataTemplate, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.MenuFlyoutSubItem_ItemTemplateSelector, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.ItemTemplateSelector", StableXbfTypeIndex.DataTemplateSelector, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.MenuFlyoutSubItem_Text, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.MenuFlyoutSubItem.Text", StableXbfTypeIndex.String, StableXbfTypeIndex.MenuFlyoutSubItem, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.OrientedVirtualizingPanel_IsContainerGeneratedForInsert, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.OrientedVirtualizingPanel.IsContainerGeneratedForInsert", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.OrientedVirtualizingPanel, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Page_BottomAppBar, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Page.BottomAppBar", StableXbfTypeIndex.AppBar, StableXbfTypeIndex.Page, XamlPropertyFlags.None) },
