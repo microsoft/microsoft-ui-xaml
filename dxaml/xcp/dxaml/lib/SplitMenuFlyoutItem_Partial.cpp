@@ -407,7 +407,10 @@ SplitMenuFlyoutItem::OnKeyDown(_In_ xaml_input::IKeyRoutedEventArgs* args)
     // Similar to MenuFlyoutSubItem, we want to allow MenuHelper
     // to process the event even when external navigation takes place.
     IFC(m_menuHelper->OnKeyDown(args));
-    IFC(args->put_Handled(!!shouldHandleEvent));
+    if (shouldHandleEvent)
+    {
+        IFC(args->put_Handled(TRUE));
+    }
 
 Cleanup:
     RRETURN(hr);
@@ -1065,7 +1068,8 @@ SplitMenuFlyoutItem::SetIsOpen(_In_ BOOLEAN isOpen)
     BOOLEAN isOpened = FALSE;
     BOOLEAN focusUpdated = FALSE;
 
-    IFC_RETURN(m_tpPopup->get_IsOpen(&isOpened))
+    // There is no popup before the sub menu opens for the first time. get_IsOpen reports that as closed.
+    IFC_RETURN(get_IsOpen(&isOpened));
 
     if (isOpen != isOpened)
     {

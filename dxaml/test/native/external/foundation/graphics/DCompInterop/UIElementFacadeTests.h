@@ -298,6 +298,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Verify strict enforcement across Facades APIs")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(StrictChecksWithRunningFacadeAnimation)
+        TEST_METHOD_PROPERTY(L"Description", L"While an explicit Scale facade animation runs on a live element, non-strict properties (RenderTransform, Projection) are denied with E_ACCESSDENIED and not stored; once the animation is stopped RenderTransform can be set, which makes the element non-strict so the Scale animation is denied.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(TranslationTransition)
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
@@ -335,6 +339,10 @@ public:
     BEGIN_TEST_METHOD(PropertiesFromMarkup)
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(StrictModePromotionAndInUseDetection)
+        TEST_METHOD_PROPERTY(L"Description", L"A Canvas whose RenderTransform was set and cleared accepts Rotation and then rejects RenderTransform with E_ACCESSDENIED; a Storyboard animating RenderTransformOrigin makes Rotation fail with E_ACCESSDENIED (Rotation stays 0), also after ClearValue(RenderTransformOrigin), until the Storyboard is stopped; a running Rotation facade animation makes RenderTransform fail with E_ACCESSDENIED (RenderTransform stays null).")
     END_TEST_METHOD()
 
 private:

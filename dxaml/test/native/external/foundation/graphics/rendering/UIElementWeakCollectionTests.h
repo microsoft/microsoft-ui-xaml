@@ -22,6 +22,10 @@ public:
     TEST_METHOD(WeakRef)
 
     TEST_METHOD(NonDependencyObject)
+
+    BEGIN_TEST_METHOD(ThemeShadowReceiversValidateItems)
+        TEST_METHOD_PROPERTY(L"Description", L"ThemeShadow.Receivers rejects null and ancestors of the shadow's users (also through a ResourceDictionary owner) with E_INVALIDARG and keeps its items, markup with a non-UIElement receiver fails to load, and InsertAt places a receiver first.")
+    END_TEST_METHOD()
 };
 
 } } } } } }
