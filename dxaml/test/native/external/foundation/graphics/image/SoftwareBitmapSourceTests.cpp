@@ -15,6 +15,7 @@
 #include <TestCleanupWrapper.h>
 #include <MUX-ETWEvents.h>
 #include <ETWWaiterProxy.h>
+#include <GuardedUIThreadHelpers.h>
 #include <WUCRenderingScopeGuard.h>
 #include <ImageEventWaitingContext.h>
 
@@ -1275,9 +1276,8 @@ void SoftwareBitmapSourceTests::DeviceLost(bool isSoftwareBitmap)
 // Covers this specific scenario:
 // 1. Use an image control with an SBS (this will cause it to decode to hardware and throwaway the software)
 // 2. Remove the image control and trim the hardware resources.
-// 3. Reload the image in an ellipse so it must load software and hardware resources.
-// This causes the image to reload the content for software rendering which wasn't working properly because
-// the hardware resources weren't available.
+// 3. Reload the image in an ellipse so it must reload the trimmed hardware resources from the SoftwareBitmap.
+// This scenario wasn't working properly because the hardware resources weren't available.
 void SoftwareBitmapSourceTests::TFS_6246592()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
@@ -1340,9 +1340,14 @@ void SoftwareBitmapSourceTests::TFS_6246592()
         rootPanel->Children->Clear();
         rootPanel->UpdateLayout();
     });
+
+    // A frame only trims resources that left the tree at an earlier GetTickCount64 value, so wait for it to move on.
+    const ULONGLONG removedTickCount = ::GetTickCount64();
+    VERIFY_IS_TRUE(Guarded::WaitForConditionOnUIThread([&]() { return ::GetTickCount64() > removedTickCount; }));
     TestServices::WindowHelper->WaitForIdle();
 
-    // Put the image back in as an ellipse so that it reloads the software surface
+    // Put the image back in as an ellipse. The ellipse uploads the SoftwareBitmap to a hardware surface off-thread.
+    // The frame that WaitForIdle waits for only starts that upload, so also wait for the frame that uses the result.
     ETWWaiterProxy imageEtwWaiter;
 
     imageEtwWaiter.Start(

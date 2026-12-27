@@ -17,12 +17,12 @@
       <AcrylicBrush x:Key="SystemControlAcrylicElementMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemChromeMediumColor}" />
       <AcrylicBrush x:Key="SystemControlChromeMediumLowAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeMediumLowColor}" />
       <AcrylicBrush x:Key="SystemControlChromeMediumLowAcrylicElementMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeMediumLowColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemBaseHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
       <AcrylicBrush x:Key="SystemControlChromeLowAcrylicWindowBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeLowColor}" />
       <AcrylicBrush x:Key="SystemControlChromeLowAcrylicElementBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeLowColor}" />
       <AcrylicBrush x:Key="SystemControlChromeMediumAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeMediumColor}" />
@@ -69,12 +69,12 @@
       <AcrylicBrush x:Key="SystemControlAcrylicElementMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemChromeMediumColor}" />
       <AcrylicBrush x:Key="SystemControlChromeMediumLowAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeMediumLowColor}" />
       <AcrylicBrush x:Key="SystemControlChromeMediumLowAcrylicElementMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeMediumLowColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemBaseHighColor}" />
-      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemBaseHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumHighBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.7" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
+      <AcrylicBrush x:Key="SystemControlBaseHighAcrylicElementMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeAltHighColor}" />
       <AcrylicBrush x:Key="SystemControlChromeLowAcrylicWindowBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeLowColor}" />
       <AcrylicBrush x:Key="SystemControlChromeLowAcrylicElementBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.8" FallbackColor="{StaticResource SystemChromeLowColor}" />
       <AcrylicBrush x:Key="SystemControlChromeMediumAcrylicWindowMediumBrush" TintColor="{StaticResource SystemChromeAltHighColor}" TintOpacity="0.6" FallbackColor="{StaticResource SystemChromeMediumColor}" />

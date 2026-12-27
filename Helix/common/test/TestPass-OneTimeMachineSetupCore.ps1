@@ -56,49 +56,12 @@ foreach($procName in $processNamesToStop)
 Write-Host "All processes running after attempting to kill unwanted processes:"
 Get-Process | Format-Table -AutoSize
 
-$redistPlatform = $Platform
-if($Platform -eq "arm64ec")
+$dependencyInstaller = Join-Path $scriptDirectory "Install-TestAppDependencies.ps1"
+if(!(Test-Path -LiteralPath $dependencyInstaller -PathType Leaf))
 {
-    $redistPlatform = "x64"
+    throw "Test dependency installer was not found at '$dependencyInstaller'."
 }
-
-$packagesToInstall = @(
-    "Microsoft.VCLibs.$redistPlatform.Debug.14.00.appx",
-    "Microsoft.VCLibs.$redistPlatform.14.00.appx",
-    "Microsoft.VCLibs.$redistPlatform.Debug.14.00.Desktop.appx",
-    "Microsoft.VCLibs.$redistPlatform.14.00.Desktop.appx",
-    "Microsoft.NET.CoreRuntime.1.1.appx",
-    "Microsoft.NET.CoreRuntime.2.2.appx",
-    "Microsoft.NET.CoreFramework.Debug.2.2.appx",
-    "Microsoft.NET.Native.Framework.2.2.appx",
-    "Microsoft.NET.Native.Framework.Debug.2.2.appx",
-    "Microsoft.NET.Native.Runtime.2.2.appx"
-)
-
-foreach($package in $packagesToInstall)
-{
-    if(Test-Path Test\$package)
-    {
-        Write-Host "Installing $package"
-        Add-AppxPackage Test\$package -ErrorVariable appxerror -ErrorAction SilentlyContinue
-        if($appxerror)
-        {
-            foreach($error in $appxerror)
-            {
-                # In the case where the package does not install becasuse a higher version is already installed
-                # we don't want to print an error message, since that is just noise. Filter out such errors.
-                if(($error.Exception.Message -match "0x80073D06") -or ($error.Exception.Message -match "0x80073CFB"))
-                {
-                    Write-Host "The same or higher version of this package is already installed."
-                }
-                else
-                {
-                    Write-Error $error
-                }
-            }
-        }
-    }
-}
+& $dependencyInstaller -Platform $Platform -PayloadRoot $scriptDirectory
 
 function UninstallApps {
     Param([string[]]$appsToUninstall)
@@ -128,12 +91,45 @@ if($runningInHelix)
 
 
 # If we set the registry from a 32-bit process on a 64-bit machine, we will set the "virtualized" syswow registry.
-# For crash dump collection we always want to set the "native" registry, so we make sure to invoke the native cmd.exe
-$nativeCmdPath = "$env:SystemRoot\system32\cmd.exe"
+# For crash dump collection we always want to set the "native" registry, so we make sure to invoke the native cmd.exe / reg.exe
+$nativeSystem32 = "$env:SystemRoot\system32"
 if([Environment]::Is64BitOperatingSystem -and ![Environment]::Is64BitProcess)
 {
-    # The "sysnative" path is a 'magic' path that allows a 32-bit process to invoke the native 64-bit cmd.exe.
-    $nativeCmdPath = "$env:SystemRoot\sysnative\cmd.exe"
+    # The "sysnative" path is a 'magic' path that allows a 32-bit process to invoke native 64-bit tools.
+    $nativeSystem32 = "$env:SystemRoot\sysnative"
+}
+$nativeCmdPath = Join-Path $nativeSystem32 "cmd.exe"
+$nativeRegPath = Join-Path $nativeSystem32 "reg.exe"
+
+function Invoke-CheckedRegAdd {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$RegExecutable,
+        [Parameter(Mandatory = $true)]
+        [string[]]$RegArguments
+    )
+
+    & $RegExecutable add @RegArguments
+    if($LASTEXITCODE -ne 0)
+    {
+        throw "Registry write failed (exit code $LASTEXITCODE): $RegExecutable add $($RegArguments -join ' ')"
+    }
+}
+
+if($runningInHelix)
+{
+    # Suppress interactive WER and OS hard-error "Application Error" popups that otherwise linger over
+    # the desktop after a crashed test host and block subsequent work items. LocalDumps collection below
+    # continues to run normally with DontShowUI = 1.
+    Write-Host "Suppressing interactive Windows Error Reporting and application error dialogs"
+    Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:32")
+    Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Policies\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:32")
+    if([Environment]::Is64BitOperatingSystem)
+    {
+        Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:64")
+        Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\Software\Policies\Microsoft\Windows\Windows Error Reporting", "/v", "DontShowUI", "/t", "REG_DWORD", "/d", "1", "/f", "/reg:64")
+    }
+    Invoke-CheckedRegAdd -RegExecutable $nativeRegPath -RegArguments @("HKLM\System\CurrentControlSet\Control\Windows", "/v", "ErrorMode", "/t", "REG_DWORD", "/d", "2", "/f")
 }
 
 $dumpFolder = $env:HELIX_DUMP_FOLDER
@@ -154,8 +150,26 @@ function Enable-CrashDumpsForProcesses {
     }
 }
 
+function Disable-CrashDumpsForProcesses {
+    Param([string[]]$namesOfProcessesForDumpCollection)
 
-Enable-CrashDumpsForProcesses @("te.exe", "te.processhost.exe")
+    foreach($procName in $namesOfProcessesForDumpCollection )
+    {
+        Write-Host "Disabling local crash dumps for $procName"
+        $deleteCommand = "reg delete `"HKLM\Software\Microsoft\Windows\Windows Error Reporting\LocalDumps\$procName`" /f >nul 2>&1 & exit /b 0"
+        & $nativeCmdPath /d /c $deleteCommand
+    }
+}
+
+$testHostProcessNames = @("te.exe", "te.processhost.exe")
+if($env:HELIX_DISABLE_CRASH_DUMPS -eq "True")
+{
+    Disable-CrashDumpsForProcesses $testHostProcessNames
+}
+else
+{
+    Enable-CrashDumpsForProcesses $testHostProcessNames
+}
 
 
 if(Test-Path TestPass-OneTimeMachineSetup.ps1)
