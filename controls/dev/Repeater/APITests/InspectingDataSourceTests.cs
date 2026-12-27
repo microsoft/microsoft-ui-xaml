@@ -341,6 +341,104 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: create an ItemsSourceView over an app list that implements IBindableObservableVector (and IList) but
+        //           not INotifyCollectionChanged, then release the view.
+        // Expected: the view reads Count, GetAt and IndexOf through the list, has no key index mapping, subscribes to the
+        //           list's VectorChanged exactly once, and unsubscribes when it is released and collected.
+        // A failure means: bindable observable collections would not be followed, or the view would keep a handler on
+        //                  the app's collection after it is gone.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemsSourceView over an IBindableObservableVector reads items through it, subscribes to VectorChanged once and unsubscribes when collected.")]
+        public void VerifyBindableObservableVectorSourceSubscriptionLifetime()
+        {
+            BindableObservableList source = null;
+            WeakReference viewReference = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                source = new BindableObservableList(new object[] { "A", "B", "C" });
+                Verify.AreEqual(0, source.SubscriberCount);
+
+                var view = new ItemsSourceView(source);
+                viewReference = new WeakReference(view);
+                Verify.AreEqual(1, source.AddCount, "The view subscribes to VectorChanged once.");
+                Verify.AreEqual(0, source.RemoveCount);
+                Verify.AreEqual(3, view.Count);
+                Verify.AreEqual("A", view.GetAt(0));
+                Verify.AreEqual("C", view.GetAt(2));
+                Verify.AreEqual(1, view.IndexOf("B"));
+                Verify.AreEqual(-1, view.IndexOf("Z"));
+                Verify.IsFalse(view.HasKeyIndexMapping);
+                Verify.AreEqual(1, source.SubscriberCount);
+            });
+
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 10 && (viewReference.IsAlive || source.SubscriberCount != 0); i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                Log.Comment($"VectorChanged add calls: {source.AddCount}, remove calls: {source.RemoveCount}, view alive: {viewReference.IsAlive}");
+                Verify.IsFalse(viewReference.IsAlive, "The ItemsSourceView was collected.");
+                Verify.AreEqual(1, source.AddCount);
+                Verify.AreEqual(1, source.RemoveCount, "The released view unsubscribed from VectorChanged.");
+                Verify.AreEqual(0, source.SubscriberCount);
+            });
+        }
+
+        // A read-only list exposed to WinRT as IBindableVector + IBindableObservableVector (no INotifyCollectionChanged)
+        // that counts VectorChanged subscriptions. It never raises VectorChanged.
+        private sealed partial class BindableObservableList : Microsoft.UI.Xaml.Interop.IBindableObservableVector
+        {
+            private readonly List<object> _items;
+            private readonly object _lock = new object();
+            private Microsoft.UI.Xaml.Interop.BindableVectorChangedEventHandler _vectorChanged;
+            private int _addCount;
+            private int _removeCount;
+
+            public BindableObservableList(IEnumerable<object> items)
+            {
+                _items = new List<object>(items);
+            }
+
+            public int AddCount { get { lock (_lock) { return _addCount; } } }
+            public int RemoveCount { get { lock (_lock) { return _removeCount; } } }
+            public int SubscriberCount { get { lock (_lock) { return _vectorChanged == null ? 0 : _vectorChanged.GetInvocationList().Length; } } }
+
+            public event Microsoft.UI.Xaml.Interop.BindableVectorChangedEventHandler VectorChanged
+            {
+                add { lock (_lock) { _addCount++; _vectorChanged += value; } }
+                remove { lock (_lock) { _removeCount++; _vectorChanged -= value; } }
+            }
+
+            public object this[int index]
+            {
+                get { return _items[index]; }
+                set { throw new NotSupportedException(); }
+            }
+
+            public bool IsFixedSize { get { return true; } }
+            public bool IsReadOnly { get { return true; } }
+            public int Count { get { return _items.Count; } }
+            public bool IsSynchronized { get { return false; } }
+            public object SyncRoot { get { return _lock; } }
+
+            public int Add(object value) { throw new NotSupportedException(); }
+            public void Clear() { throw new NotSupportedException(); }
+            public bool Contains(object value) { return _items.Contains(value); }
+            public int IndexOf(object value) { return _items.IndexOf(value); }
+            public void Insert(int index, object value) { throw new NotSupportedException(); }
+            public void Remove(object value) { throw new NotSupportedException(); }
+            public void RemoveAt(int index) { throw new NotSupportedException(); }
+            public void CopyTo(Array array, int index) { ((ICollection)_items).CopyTo(array, index); }
+            public IEnumerator GetEnumerator() { return _items.GetEnumerator(); }
+        }
+
         private partial class ReadOnlyObservableList : IReadOnlyList<object>, INotifyCollectionChanged
         {
             private readonly List<object> _items;

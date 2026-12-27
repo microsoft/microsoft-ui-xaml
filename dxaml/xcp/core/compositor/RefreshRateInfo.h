@@ -40,4 +40,7 @@ private:
 
     // WaitForCompositorClock
     HMODULE m_dcompModule = 0;
+
+    // Simulated vblanks
+    wil::unique_handle m_refreshIntervalTimer;
 };

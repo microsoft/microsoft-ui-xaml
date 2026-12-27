@@ -82,14 +82,22 @@
     Fix: On non-VS design-time builds, add the generated code-behind (*.g.cs / *.g.i.cs) to @(Compile).
 
     Safeguards: Excludes files already compiled by other means (Roslyn generator output, intermediate
-    XAML, SDK AssemblyInfo / GlobalUsings, existing @(Compile)) to avoid CS0101 / CS0111 duplicates.
+    XAML, SDK AssemblyInfo / GlobalUsings, existing @(Compile), and @(_GeneratedCodeFiles) normalized
+    by FullPath) to avoid CS0101 / CS0111 duplicates. Skips fallback globbing once
+    DesignTimeMarkupCompilation succeeds (_WinUIDesignTimeMarkupCompilationSucceeded == 'true') so
+    stale generated files from deleted XAML pages in obj are not re-introduced. Tags added items with
+    _WinUIDesignTimeGeneratedXamlItem so
+    DeduplicateFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation drops all fallback
+    items when markup compilation succeeds and keeps only unreported last-good fallback files (such
+    as XamlTypeInfo.g.cs) when markup compilation is incomplete, while preserving all non-fallback
+    @(Compile) items and their metadata.
 
     Limitation: Only re-surfaces files from a prior real build; it does not regenerate them, so a
     fresh/cleaned project shows squiggles until built once.
   -->
   <Target Name="IncludeGeneratedXamlCompileItemsForDesignTime"
           BeforeTargets="CoreCompile"
-          Condition="'$(UsingMicrosoftNETSdk)' == 'true' And '$(DesignTimeBuild)' == 'true' And '$(BuildingInsideVisualStudio)' != 'true' And '$(UseWPF)' != 'true' And '$(UseUwpTools)' != 'true' And Exists('$(IntermediateOutputPath)')">
+          Condition="'$(UsingMicrosoftNETSdk)' == 'true' And '$(DesignTimeBuild)' == 'true' And '$(BuildingInsideVisualStudio)' != 'true' And '$(UseWPF)' != 'true' And '$(UseUwpTools)' != 'true' And '$(_WinUIDesignTimeMarkupCompilationSucceeded)' != 'true' And Exists('$(IntermediateOutputPath)')">
     <PropertyGroup>
       <!--
         Exclude Roslyn source-generator output, which the generators already add to the compilation.
@@ -99,10 +107,51 @@
       <_WinUIDesignTimeCompilerGeneratedExclude Condition="'$(CompilerGeneratedFilesOutputPath)' != ''">$(CompilerGeneratedFilesOutputPath)\**\*.cs;</_WinUIDesignTimeCompilerGeneratedExclude>
     </PropertyGroup>
     <ItemGroup>
-      <Compile Include="$(IntermediateOutputPath)**\*.g.cs;$(IntermediateOutputPath)**\*.g.i.cs"
-               Exclude="$(_WinUIDesignTimeCompilerGeneratedExclude)$(IntermediateOutputPath)generated\**;$(IntermediateOutputPath)intermediatexaml\**;$(IntermediateOutputPath)**\*.AssemblyInfo.g.cs;$(IntermediateOutputPath)**\*.AssemblyAttributes.g.cs;$(IntermediateOutputPath)**\*.GlobalUsings.g.cs;@(Compile)">
+      <_WinUIDesignTimeFallbackCandidates Include="$(IntermediateOutputPath)**\*.g.cs;$(IntermediateOutputPath)**\*.g.i.cs"
+                                          Exclude="$(_WinUIDesignTimeCompilerGeneratedExclude)$(IntermediateOutputPath)generated\**;$(IntermediateOutputPath)intermediatexaml\**;$(IntermediateOutputPath)**\*.AssemblyInfo.g.cs;$(IntermediateOutputPath)**\*.AssemblyAttributes.g.cs;$(IntermediateOutputPath)**\*.GlobalUsings.g.cs;@(Compile)" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_WinUIDesignTimeFallbackCandidates)' != ''">
+      <_WinUIDesignTimeFallbackCandidatesByFullPath Include="@(_WinUIDesignTimeFallbackCandidates->'%(FullPath)')" />
+      <_WinUIDesignTimeFallbackCandidatesByFullPath Remove="@(Compile->'%(FullPath)')" />
+      <_WinUIDesignTimeFallbackCandidatesByFullPath Remove="@(_GeneratedCodeFiles->'%(FullPath)')" />
+      <Compile Include="@(_WinUIDesignTimeFallbackCandidatesByFullPath)">
         <AutoGen>True</AutoGen>
         <Visible>false</Visible>
+        <_WinUIDesignTimeGeneratedXamlItem>true</_WinUIDesignTimeGeneratedXamlItem>
+      </Compile>
+    </ItemGroup>
+  </Target>
+
+  <!--
+    When a non-VS design-time host (such as Roslyn MSBuildWorkspace / dotnet format) runs
+    Compile;CoreCompile;DesignTimeMarkupCompilation, IncludeGeneratedXamlCompileItemsForDesignTime
+    runs before CoreCompile and globs prior-build *.g.cs/*.g.i.cs items, and then
+    DesignTimeMarkupCompilation appends generated files to @(Compile). Preserve all non-fallback
+    @(Compile) items (and their metadata), drop all tagged fallback items when markup compilation
+    succeeded (so stale generated files for deleted XAML pages are removed), and retain only
+    unreported fallback files when markup compilation was incomplete.
+  -->
+  <Target Name="DeduplicateFallbackGeneratedXamlCompileItemsAfterDesignTimeMarkupCompilation"
+          AfterTargets="DesignTimeMarkupCompilation"
+          Condition="'@(_GeneratedCodeFiles)' != '' Or '$(_WinUIDesignTimeMarkupCompilationSucceeded)' == 'true'">
+    <ItemGroup>
+      <_WinUIDesignTimeFallbackCompileItems Include="@(Compile)" Condition="'%(Compile._WinUIDesignTimeGeneratedXamlItem)' == 'true'" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_WinUIDesignTimeFallbackCompileItems)' != ''">
+      <_WinUIDesignTimePreservedCompileItems Include="@(Compile)" Condition="'%(Compile._WinUIDesignTimeGeneratedXamlItem)' != 'true'" />
+      <_WinUIDesignTimeRemainingFallbackByFullPath Condition="'$(_WinUIDesignTimeMarkupCompilationSucceeded)' != 'true'"
+                                                   Include="@(_WinUIDesignTimeFallbackCompileItems->'%(FullPath)')" />
+      <_WinUIDesignTimeRemainingFallbackByFullPath Condition="'$(_WinUIDesignTimeMarkupCompilationSucceeded)' != 'true'"
+                                                   Remove="@(_WinUIDesignTimePreservedCompileItems->'%(FullPath)')" />
+      <_WinUIDesignTimeRemainingFallbackByFullPath Condition="'$(_WinUIDesignTimeMarkupCompilationSucceeded)' != 'true'"
+                                                   Remove="@(_GeneratedCodeFiles->'%(FullPath)')" />
+      <Compile Remove="@(Compile)" />
+      <Compile Include="@(_WinUIDesignTimePreservedCompileItems)" />
+      <Compile Condition="'@(_WinUIDesignTimeRemainingFallbackByFullPath)' != ''"
+               Include="@(_WinUIDesignTimeRemainingFallbackByFullPath)">
+        <AutoGen>True</AutoGen>
+        <Visible>false</Visible>
+        <_WinUIDesignTimeGeneratedXamlItem>true</_WinUIDesignTimeGeneratedXamlItem>
       </Compile>
     </ItemGroup>
   </Target>
