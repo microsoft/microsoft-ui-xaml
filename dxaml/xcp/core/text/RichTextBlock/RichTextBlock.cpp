@@ -772,8 +772,9 @@ _Check_return_ HRESULT CRichTextBlock::OnContentChanged(
             m_currentLink.reset();
         }
 
-        // Clear selection, since content has changed selection start/end may no longer be valid.
-        if (IsSelectionEnabled() &&
+        // Decoration changes do not invalidate selection offsets.
+        if ((dp == nullptr || dp->GetIndex() != KnownPropertyIndex::TextElement_TextDecorations) &&
+            IsSelectionEnabled() &&
             m_pSelectionManager->GetTextSelection() != nullptr)
         {
             IFC_RETURN(m_pSelectionManager->GetTextSelection()->Select(0, 0, LineForwardCharacterBackward));

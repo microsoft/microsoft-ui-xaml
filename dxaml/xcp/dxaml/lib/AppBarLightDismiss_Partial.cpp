@@ -26,14 +26,15 @@ Cleanup:
 
 HRESULT AppBarLightDismiss::AutomationClick()
 {
-    HRESULT hr = S_OK;
     ctl::ComPtr<IApplicationBarService> applicationBarService;
     if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
     {
-        IFC(xamlRoot->GetApplicationBarService(applicationBarService));
+        IFC_RETURN(xamlRoot->GetApplicationBarService(applicationBarService));
     }
-    IFC(applicationBarService->CloseAllNonStickyAppBars());
+    if (applicationBarService)
+    {
+        IFC_RETURN(applicationBarService->CloseAllNonStickyAppBars());
+    }
 
-Cleanup:
-    RRETURN(hr);
+    return S_OK;
 }

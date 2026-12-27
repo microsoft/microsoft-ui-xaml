@@ -30,23 +30,15 @@ namespace MUXControlsTestApp
     {
         public static readonly string SetupWinRTDetoursParameter = "-SetupWinRTDetours";
 
-        [DllImport("AppTestAutomationHelpers.dll")]
-        private static extern void SetAsUnpackaged();
-
-        [DllImport("Microsoft.WindowsAppRuntime.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern int WindowsAppRuntime_EnsureIsLoaded();
-
         [STAThread]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Required parameter.")]
         public static void Main(string[] args)
         {
-            // In 19H1 and above, WinRT activation is set up for us.  Below 19H1, we need to manually set up detours.
-            if (PlatformConfiguration.IsOSVersionLessThan(OSVersion.NineteenH1))
-            {
-                SetAsUnpackaged();
-                _ = WindowsAppRuntime_EnsureIsLoaded();
-            }
-
+            // Do not detour GetCurrentPackageFullName (SetAsUnpackaged) here: the Windows App SDK module initializer
+            // has already loaded Microsoft.WindowsAppRuntime.dll before Main runs, so flipping IsPackagedProcess()
+            // afterwards causes DetoursShutdown to detach unattached detours and failfast (0xC0000409) on process exit.
+            // Pre-19H1 WinRT activation is already handled by AppxManifest registrations when packaged and by the
+            // module initializer when unpackaged.
             WinRT.ComWrappersSupport.InitializeComWrappers();
             Microsoft.UI.Xaml.Application.Start((p) => {
                 var context = new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());

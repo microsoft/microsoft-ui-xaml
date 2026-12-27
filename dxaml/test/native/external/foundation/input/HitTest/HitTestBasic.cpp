@@ -11,6 +11,9 @@
 #include <RuntimeEnabledFeatureOverride.h>
 #include "collection.h"
 #include <WUCRenderingScopeGuard.h>
+#include <MUX-ETWEvents.h>
+#include <evntprov.h>
+#include <winmeta.h>
 
 using namespace std;
 using namespace ::Windows::UI;
@@ -1741,6 +1744,358 @@ void HitTestBasic::ProgrammaticHitTestWithEmptyTree()
         LOG_OUTPUT(L"> Expecting E_FAIL when calling FindElementsInHostCoordinates with a null RootVisual.");
         VERIFY_ARE_EQUAL(hr, E_FAIL);
     });
+}
+
+void HitTestBasic::RoundedBorderWithoutBackgroundInScrollViewerHitsOnlyStroke()
+{
+    TestCleanupWrapper cleanup;
+
+    Grid^ root = nullptr;
+    Border^ border = nullptr;
+    Microsoft::UI::Xaml::Shapes::Rectangle^ child = nullptr;
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        auto scrollViewer = ref new ScrollViewer();
+        scrollViewer->Width = 200;
+        scrollViewer->Height = 200;
+        scrollViewer->HorizontalAlignment = HorizontalAlignment::Left;
+        scrollViewer->VerticalAlignment = VerticalAlignment::Top;
+
+        border = ref new Border();
+        border->Width = 180;
+        border->Height = 400;
+        border->HorizontalAlignment = HorizontalAlignment::Left;
+        border->VerticalAlignment = VerticalAlignment::Top;
+        border->CornerRadius = CornerRadiusHelper::FromUniformRadius(12);
+        border->BorderThickness = ThicknessHelper::FromUniformLength(6);
+        border->BorderBrush = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+
+        child = ref new Microsoft::UI::Xaml::Shapes::Rectangle();
+        child->Width = 20;
+        child->Height = 20;
+        child->HorizontalAlignment = HorizontalAlignment::Left;
+        child->VerticalAlignment = VerticalAlignment::Top;
+        child->Fill = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+        border->Child = child;
+
+        scrollViewer->Content = border;
+        root->Children->Append(scrollViewer);
+    });
+    WindowSetup(root);
+
+    // Compares COM identity, since the hit list and the test hold different interfaces of the same element.
+    auto IsSameObject = [](Platform::Object^ a, Platform::Object^ b)
+    {
+        Microsoft::WRL::ComPtr<IUnknown> identityA;
+        Microsoft::WRL::ComPtr<IUnknown> identityB;
+        return a && b
+            && SUCCEEDED(reinterpret_cast<IUnknown*>(a)->QueryInterface(IID_PPV_ARGS(&identityA)))
+            && SUCCEEDED(reinterpret_cast<IUnknown*>(b)->QueryInterface(IID_PPV_ARGS(&identityB)))
+            && identityA.Get() == identityB.Get();
+    };
+    struct Hits { bool border = false; bool child = false; };
+    auto hitsAt = [&](float x, float y)
+    {
+        Hits hits;
+        RunOnUIThread([&]()
+        {
+            const auto origin = border->TransformToVisual(nullptr)->TransformPoint(wf::Point(0, 0));
+            for (auto element : VisualTreeHelper::FindElementsInHostCoordinates(wf::Point(origin.X + x, origin.Y + y), root))
+            {
+                hits.border = hits.border || IsSameObject(element, border);
+                hits.child = hits.child || IsSameObject(element, child);
+            }
+        });
+        return hits;
+    };
+
+    const Hits onStroke = hitsAt(90, 3);
+    const Hits inInterior = hitsAt(90, 100);
+    const Hits onChild = hitsAt(16, 16);
+    LOG_OUTPUT(L"Stroke: border %d; interior: border %d; child point: border %d child %d.", onStroke.border, inInterior.border, onChild.border, onChild.child);
+
+    VERIFY_IS_TRUE(onStroke.border);
+    VERIFY_IS_FALSE(inInterior.border);
+    VERIFY_IS_TRUE(onChild.child);
+    VERIFY_IS_TRUE(onChild.border);
+}
+
+void HitTestBasic::HitTestReportsBoundsStatsWhenInputTracingEnabled()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    Grid^ root = nullptr;
+    Border^ target = nullptr;
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        root->Background = ref new SolidColorBrush(Microsoft::UI::Colors::White);
+        target = ref new Border();
+        target->Width = 100;
+        target->Height = 100;
+        target->HorizontalAlignment = HorizontalAlignment::Left;
+        target->VerticalAlignment = VerticalAlignment::Top;
+        target->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+        root->Children->Append(target);
+    });
+    WindowSetup(root);
+
+    // Every registration of the Xaml provider GUID gets the same enable state as Microsoft.UI.Xaml.dll's registration,
+    // so this one shows when the waiter's session has enabled the input keyword that BoundsTestEntry checks.
+    constexpr ULONGLONG xamlInputKeyword = WINDOWS_UI_XAML_ETW_PROVIDER_KEYWORD_Input;
+    REGHANDLE provider = 0;
+    VERIFY_ARE_EQUAL(static_cast<ULONG>(ERROR_SUCCESS), EventRegister(&WINDOWS_UI_XAML_ETW_PROVIDER, nullptr, nullptr, &provider));
+    auto unregisterProvider = wil::scope_exit([provider]() { EventUnregister(provider); });
+
+    // A first waiter (on the sibling InnerBoundsStats task, never waited on) enables the provider with the input keyword
+    // and keeps it enabled; the OuterBoundsStats waiter is armed only right before the two programmatic hit tests, so
+    // hit tests that run while the enable state settles cannot satisfy it.
+    auto startWaiter = [](Platform::String^ taskName)
+    {
+        test_infra::ETWWaiterHelper::StartWithTaskName(WINDOWS_UI_XAML_ETW_PROVIDER, taskName);
+        return wil::scope_exit([taskName]()
+        {
+            try
+            {
+                test_infra::ETWWaiterHelper::StopTaskName(WINDOWS_UI_XAML_ETW_PROVIDER, taskName);
+            }
+            catch (Platform::Exception^ e)
+            {
+                LOG_OUTPUT(L"Stopping the ETW waiter for %s failed with 0x%08X", taskName->Data(), e->HResult);
+            }
+        });
+    };
+    auto stopEnablingWaiter = startWaiter(L"InnerBoundsStats");
+
+    bool inputTracingEnabled = false;
+    for (int attempt = 0; attempt < 50 && !inputTracingEnabled; ++attempt)
+    {
+        wh->WaitForIdle();
+        inputTracingEnabled = !!EventProviderEnabled(provider, WINEVENT_LEVEL_INFO, xamlInputKeyword);
+    }
+    LOG_OUTPUT(L"Input keyword enabled at INFO level: %d", inputTracingEnabled);
+
+    Platform::String^ taskName = L"OuterBoundsStats";
+    auto stopWaiter = startWaiter(taskName);
+    LOG_OUTPUT(L"> Hit test inside and outside the target.");
+    const bool targetHit = VerifyPointContainsElementWithVisualTreeHelper(root, target, wf::Point(50.0f, 50.0f));
+    const bool targetHitOutside = VerifyPointContainsElementWithVisualTreeHelper(root, target, wf::Point(150.0f, 150.0f));
+
+    HRESULT waitHr = S_OK;
+    try
+    {
+        test_infra::ETWWaiterHelper::WaitForTaskName(WINDOWS_UI_XAML_ETW_PROVIDER, taskName, 10000);
+    }
+    catch (Platform::Exception^ e)
+    {
+        waitHr = e->HResult;
+    }
+    LOG_OUTPUT(L"OuterBoundsStats wait result 0x%08X", waitHr);
+
+    VERIFY_IS_TRUE(inputTracingEnabled);
+    VERIFY_IS_TRUE(targetHit);
+    VERIFY_IS_FALSE(targetHitOutside);
+    VERIFY_ARE_EQUAL(S_OK, waitHr);
+}
+
+void HitTestBasic::ProgrammaticHitTestOnDetachedSubtree()
+{
+    TestCleanupWrapper cleanup;
+    const auto& wh = TestServices::WindowHelper;
+
+    Grid^ root = nullptr;
+    Border^ liveBorder = nullptr;
+    Popup^ popup = nullptr;
+    Border^ popupChild = nullptr;
+    auto makeBorder = [](double size)
+    {
+        Border^ border = ref new Border();
+        border->Width = size;
+        border->Height = size;
+        border->HorizontalAlignment = HorizontalAlignment::Left;
+        border->VerticalAlignment = VerticalAlignment::Top;
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+        return border;
+    };
+
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        liveBorder = makeBorder(200);
+        root->Children->Append(liveBorder);
+        popup = ref new Popup();
+        popupChild = makeBorder(100);
+        popup->Child = popupChild;
+        root->Children->Append(popup);
+    });
+    WindowSetup(root);
+    RunOnUIThread([&]() { popup->IsOpen = true; });
+    wh->WaitForIdle();
+    auto closePopup = wil::scope_exit([&]()
+    {
+        try
+        {
+            RunOnUIThread([&]() { popup->IsOpen = false; });
+        }
+        catch (...)
+        {
+            LOG_OUTPUT(L"Closing the popup failed");
+        }
+    });
+
+    const wf::Point point(50.0f, 50.0f);
+    const wf::Rect rect(40.0f, 40.0f, 20.0f, 20.0f);
+    LOG_OUTPUT(L"> On the live content, the hit test returns the live element and the open popup's child.");
+    VERIFY_IS_TRUE(VerifyPointContainsElementWithVisualTreeHelper(root, liveBorder, point));
+    VERIFY_IS_TRUE(VerifyPointContainsElementWithVisualTreeHelper(root, popupChild, point));
+
+    HRESULT pointHr = E_FAIL, rectHr = E_FAIL;
+    unsigned int pointHits = 99, rectHits = 99;
+    RunOnUIThread([&]()
+    {
+        // The subtree has never been in a visual tree, so it has no popup root to hit test.
+        Border^ detached = makeBorder(100);
+        detached->Child = makeBorder(50);
+        auto countHits = [](IIterable<UIElement^>^ hits)
+        {
+            unsigned int count = 0;
+            for (auto it = hits->First(); it->HasCurrent; it->MoveNext())
+            {
+                ++count;
+            }
+            return count;
+        };
+
+        LOG_OUTPUT(L"> Point and rect hit tests on the detached subtree.");
+        try
+        {
+            pointHits = countHits(VisualTreeHelper::FindElementsInHostCoordinates(point, detached));
+            pointHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            pointHr = e->HResult;
+        }
+        try
+        {
+            rectHits = countHits(VisualTreeHelper::FindElementsInHostCoordinates(rect, detached));
+            rectHr = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            rectHr = e->HResult;
+        }
+        LOG_OUTPUT(L"Point 0x%08X (%u hits), rect 0x%08X (%u hits)", pointHr, pointHits, rectHr, rectHits);
+    });
+
+    // Neither the live content nor the open popup's child is returned.
+    VERIFY_ARE_EQUAL(S_OK, pointHr);
+    VERIFY_ARE_EQUAL(0u, pointHits);
+    VERIFY_ARE_EQUAL(S_OK, rectHr);
+    VERIFY_ARE_EQUAL(0u, rectHits);
+}
+
+void HitTestBasic::HitTestPathCurveSegments()
+{
+    TestCleanupWrapper cleanup;
+    TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(700, 500));
+
+    // No Stretch and no Geometry.Transform, so the segments reach the hit test sink as they are, in the Path's local space.
+    Platform::String^ xaml =
+            L"<Canvas xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='700' Height='500'>"
+            L"  <Path x:Name='cubic' Canvas.Left='20' Canvas.Top='10' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments>"
+            L"      <BezierSegment Point1='0,200' Point2='300,200' Point3='300,0'/>"
+            L"    </PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"  <Path x:Name='quadratic' Canvas.Left='360' Canvas.Top='10' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments>"
+            L"      <QuadraticBezierSegment Point1='150,300' Point2='300,0'/>"
+            L"    </PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"  <Path x:Name='polyQuadratic' Canvas.Left='20' Canvas.Top='190' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments>"
+            L"      <PolyQuadraticBezierSegment Points='150,300 300,0 450,200 600,0'/>"
+            L"    </PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"  <Path x:Name='figures' Canvas.Left='20' Canvas.Top='370' Fill='Red'><Path.Data><PathGeometry><PathGeometry.Figures>"
+            L"    <PathFigure StartPoint='0,0' IsClosed='True'><PathFigure.Segments><PolyLineSegment Points='100,0 100,80 0,80'/></PathFigure.Segments></PathFigure>"
+            L"    <PathFigure StartPoint='150,0' IsClosed='True' IsFilled='False'><PathFigure.Segments><PolyLineSegment Points='250,0 250,80 150,80'/></PathFigure.Segments></PathFigure>"
+            L"    <PathFigure StartPoint='300,0' IsClosed='True'><PathFigure.Segments><PolyLineSegment Points='350,0 350,80 300,80'/></PathFigure.Segments></PathFigure>"
+            L"  </PathGeometry.Figures></PathGeometry></Path.Data></Path>"
+            L"</Canvas>";
+
+    Canvas^ root = nullptr;
+    HRESULT loadResult = E_UNEXPECTED;
+    RunOnUIThread([&]()
+    {
+        try
+        {
+            root = safe_cast<Canvas^>(XamlReader::Load(xaml));
+            TestServices::WindowHelper->WindowContent = root;
+            loadResult = S_OK;
+        }
+        catch (Platform::Exception^ e)
+        {
+            loadResult = e->HResult;
+        }
+    });
+    VERIFY_SUCCEEDED(loadResult);
+    TestServices::WindowHelper->WaitForIdle();
+
+    // Expected results come from the curve equations (each point is at least 5 DIPs away from its curve), not from rendering:
+    // - cubic, from (0,0) with controls (0,200), (300,200) to (300,0): x = 900t^2 - 600t^3, y = 600t(1 - t), so the curve
+    //   is at y = 95.7 for x = 31 and at y = 122.8 for x = 240.
+    // - quadratic, from (0,0) with control (150,300) to (300,0): y = 2x(1 - x/300), so y = 96 for x = 60 and y = 112.5 for
+    //   x = 225.
+    // - poly-quadratic: the same first curve, then from (300,0) with control (450,200) to (600,0): y = 64 for x = 360.
+    // Every miss point is inside the control point polygon and has y < 150 (the lowest point of the curves), so only the
+    // curve itself excludes it.
+    struct PathPoint
+    {
+        const wchar_t* pathName;
+        wf::Point local;
+        bool expectHit;
+    };
+    const PathPoint checks[] =
+    {
+        { L"cubic", wf::Point(31, 86), true },
+        { L"cubic", wf::Point(31, 106), false },
+        { L"cubic", wf::Point(240, 112), true },
+        { L"cubic", wf::Point(240, 133), false },
+        { L"quadratic", wf::Point(60, 86), true },
+        { L"quadratic", wf::Point(60, 106), false },
+        { L"quadratic", wf::Point(225, 102), true },
+        { L"quadratic", wf::Point(225, 123), false },
+        { L"polyQuadratic", wf::Point(60, 86), true },
+        { L"polyQuadratic", wf::Point(60, 106), false },
+        { L"polyQuadratic", wf::Point(360, 54), true },
+        { L"polyQuadratic", wf::Point(360, 74), false },
+        // The hollow middle figure contributes nothing to the fill; the filled figures before and after it do.
+        { L"figures", wf::Point(50, 40), true },
+        { L"figures", wf::Point(200, 40), false },
+        { L"figures", wf::Point(325, 40), true },
+    };
+
+    for (const PathPoint& check : checks)
+    {
+        UIElement^ path = nullptr;
+        wf::Point hostPoint;
+        RunOnUIThread([&]()
+        {
+            path = dynamic_cast<xaml_shapes::Path^>(root->FindName(ref new Platform::String(check.pathName)));
+            if (path != nullptr)
+            {
+                hostPoint = path->TransformToVisual(root)->TransformPoint(check.local);
+            }
+        });
+        VERIFY_IS_NOT_NULL(path);
+
+        LOG_OUTPUT(L"%s local (%f, %f) at (%f, %f): expecting %s", check.pathName, check.local.X, check.local.Y, hostPoint.X, hostPoint.Y, check.expectHit ? L"hit" : L"miss");
+        VERIFY_ARE_EQUAL(check.expectHit, VerifyPointContainsElementWithVisualTreeHelper(root, path, hostPoint));
+    }
 }
 
 // return points of bounds of given UIElement in the coordinate space of the XamlRoot of root

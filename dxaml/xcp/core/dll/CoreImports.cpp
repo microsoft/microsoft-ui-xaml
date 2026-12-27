@@ -1225,8 +1225,9 @@ _Check_return_ HRESULT DependencyObject_ShouldCreatePeerWithStrongRef(
 
     if(
         // Types that have managed state but don't participate in the
-        // peer tree require a strong ref
-        pObject->ControlsManagedPeerLifetime()
+        // peer tree require a strong ref while an external native reference
+        // exists beyond the peer's own reference.
+        (pObject->ControlsManagedPeerLifetime() && pObject->GetRefCount() > 1)
 
         ||
         // If an object is being parsed (and it needs protection in the managed tree),
