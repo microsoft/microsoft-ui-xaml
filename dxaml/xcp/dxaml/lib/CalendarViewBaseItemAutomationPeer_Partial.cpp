@@ -105,6 +105,11 @@ _Check_return_ HRESULT CalendarViewBaseItemAutomationPeer::IsItemVisible(bool& i
     IFC_RETURN(get_Owner(&owner));
 
     auto parent = owner.Cast<CalendarViewBaseItem>()->GetParentCalendarView();
+    if (!parent)
+    {
+        // An item that an app creates itself belongs to no CalendarView, so it has no cell in a grid.
+        return S_OK;
+    }
 
     ctl::ComPtr<CalendarViewGeneratorHost> host;
     IFC_RETURN(parent->GetActiveGeneratorHost(&host));

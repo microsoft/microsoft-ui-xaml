@@ -8,6 +8,7 @@
 #include <XcpWindow.h>
 #include <RuntimeEnabledFeatures.h>
 #include <DependencyLocator.h>
+#include <wil/resource.h>
 #include "Microsoft.UI.Dispatching.h"
 
 #include "GraphicsTelemetry.h"
@@ -430,6 +431,8 @@ CXcpDispatcher::OnPaint()
         QueueReentrancyCheck();
     }
 
+    // Destroy the guard before restarting a timer consumed by a nested message pump.
+    auto restartDeferredTimer = wil::scope_exit([this] { RestartDeferredMessageTimer(); });
     CReentrancyGuard reentrancyGuard(&m_bMessageReentrancyGuard);
 
     if (!m_bInit)
@@ -658,6 +661,7 @@ CXcpDispatcher::OnReentrancyProtectedWindowMessage(
     // For example, the WM_INTERNAL_TICK handler can perform  layout.
     // Layout manager has callouts to user code, and that user
     // code may pump messages, causing reentrancy here.
+    auto restartDeferredTimer = wil::scope_exit([this] { RestartDeferredMessageTimer(); });
     CReentrancyGuard reentrancyGuard(&m_bMessageReentrancyGuard);
     if (FAILED(reentrancyGuard.CheckReentrancy(FALSE /*bNullAvOnReentrancy*/)))
     {
@@ -1229,8 +1233,12 @@ void CXcpDispatcher::MessageTimerCallback()
     // empty queue.
     if (workCount > 0)
     {
-        if (m_state == State::Suspended)
+        if (m_state == State::Suspended || m_bMessageReentrancyGuard)
         {
+            // A COM modal wait can fire this timer while a protected XAML frame is still on the stack.
+            // Leave its work queued and restart the single-shot timer when the outer guard is released.
+            m_messageTimerCallbackDeferred |= m_bMessageReentrancyGuard;
+
             // If we're suspended, we'll restart the timer when we unsuspend.
             TraceLoggingProviderWrite(
                 GraphicsTelemetry, "Dispatch_ReentrancyBlocked",
@@ -1255,6 +1263,24 @@ void CXcpDispatcher::MessageTimerCallback()
 
                 IFCFAILFAST(m_dispatcherQueueTimer->Start());
             }
+        }
+    }
+}
+
+void CXcpDispatcher::RestartDeferredMessageTimer()
+{
+    if (m_messageTimerCallbackDeferred && !m_bMessageReentrancyGuard && m_state != State::Suspended)
+    {
+        m_messageTimerCallbackDeferred = false;
+
+        // Dequeue's hasMoreWork predates the callout; work may have arrived during its nested pump.
+        if (m_bStarted && m_DeferredInvoke.GetWorkCount() > 0)
+        {
+            TraceLoggingProviderWrite(
+                GraphicsTelemetry, "Dispatch_StartDispatcherQueueTimer",
+                TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
+
+            IFCFAILFAST(m_dispatcherQueueTimer->Start());
         }
     }
 }
@@ -1406,6 +1432,7 @@ HRESULT CXcpDispatcher::CreateReentrancyGuardAndCheckReentrancy()
 void CXcpDispatcher::SetMessageReentrancyGuard(bool bMessageReentrancyGuard)
 {
     m_bMessageReentrancyGuard = bMessageReentrancyGuard;
+    RestartDeferredMessageTimer();
 }
 
 bool CXcpDispatcher::GetMessageReentrancyGuard() const

@@ -913,6 +913,15 @@ namespace BindTestbed
             private static bool isobj23TextDisabled = false;
             private static bool isobj24TextDisabled = false;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj24_Text;
+
             private Templates_obj21_BindingsTracking bindingsTracking;
 
             public Templates_obj21_Bindings()
@@ -1164,7 +1173,7 @@ namespace BindTestbed
                     // Templates.xaml line 34
                     if (!isobj24TextDisabled)
                     {
-                        XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(this.obj24, obj, null);
+                        this.SetTwoWay_24_Text(this.obj24, obj);
                     }
                 }
             }
@@ -1172,9 +1181,39 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj24_Text.Depth > 0)
+                    {
+                        var currentTargetValue = this.obj24.Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj24_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj24_Text.TargetValue = currentTargetValue;
+                    }
                     if (this.obj17 != null)
                     {
                         this.obj17.Text = this.obj24.Text;
+                    }
+                }
+            }
+            private void SetTwoWay_24_Text(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                this.twoWayState_obj24_Text.TargetValue = targetValue;
+                this.twoWayState_obj24_Text.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj24_Text.Depth--;
+                    if (this.twoWayState_obj24_Text.Depth == 0)
+                    {
+                        this.twoWayState_obj24_Text.TargetValue = default(global::System.String);
                     }
                 }
             }
@@ -2151,6 +2190,15 @@ namespace BindTestbed
             // Static fields for each binding's enabled/disabled state
             private static bool isobj26TextDisabled = false;
 
+            private struct TwoWayTargetUpdateState<T>
+            {
+                public int Depth;
+                public T TargetValue;
+            }
+
+            // Fields for two-way binding target update state.
+            private TwoWayTargetUpdateState<global::System.String> twoWayState_obj26_Text;
+
             private Templates_obj26_BindingsTracking bindingsTracking;
 
             public Templates_obj26_Bindings()
@@ -2306,9 +2354,12 @@ namespace BindTestbed
                     // Templates.xaml line 12
                     if (!isobj26TextDisabled)
                     {
-                        if ((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock) != null)
                         {
-                            XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text((this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock), obj, null);
+                            var targetObj = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock);
+                            if (targetObj != null)
+                            {
+                                this.SetTwoWay_26_Text(targetObj, obj);
+                            }
                         }
                     }
                 }
@@ -2317,9 +2368,39 @@ namespace BindTestbed
             {
                 if (this.initialized)
                 {
+                    if (this.twoWayState_obj26_Text.Depth > 0)
+                    {
+                        var currentTargetValue = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                        if (global::System.Collections.Generic.EqualityComparer<global::System.String>.Default.Equals(currentTargetValue, this.twoWayState_obj26_Text.TargetValue))
+                        {
+                            return;
+                        }
+                        this.twoWayState_obj26_Text.TargetValue = currentTargetValue;
+                    }
                     if (this.dataRoot != null)
                     {
                         this.dataRoot.LastName = (this.obj26.Target as global::Microsoft.UI.Xaml.Controls.TextBlock).Text;
+                    }
+                }
+            }
+            private void SetTwoWay_26_Text(global::Microsoft.UI.Xaml.Controls.TextBlock targetObj, global::System.String targetValue)
+            {
+                if (targetValue == null)
+                {
+                    targetValue = global::System.String.Empty;
+                }
+                this.twoWayState_obj26_Text.TargetValue = targetValue;
+                this.twoWayState_obj26_Text.Depth++;
+                try
+                {
+                    XamlBindingSetters.Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(targetObj, targetValue, null);
+                }
+                finally
+                {
+                    this.twoWayState_obj26_Text.Depth--;
+                    if (this.twoWayState_obj26_Text.Depth == 0)
+                    {
+                        this.twoWayState_obj26_Text.TargetValue = default(global::System.String);
                     }
                 }
             }
