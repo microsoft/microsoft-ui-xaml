@@ -191,7 +191,6 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             "Microsoft.UI.Xaml.Controls.CalendarViewSelectedDatesChangedEventArgs",
             "Microsoft.UI.Xaml.Controls.CandidateWindowBoundsChangedEventArgs",
             "Microsoft.UI.Xaml.Controls.CleanUpVirtualizedItemEventArgs",
-            "Microsoft.UI.Xaml.Controls.ColumnDefinitionCollection",
             "Microsoft.UI.Xaml.Controls.ComboBoxTextSubmittedEventArgs",
             "Microsoft.UI.Xaml.Controls.ContentDialogButtonClickDeferral",
             "Microsoft.UI.Xaml.Controls.ContentDialogButtonClickEventArgs",
