@@ -84,6 +84,8 @@ Here's how the pipelines and scripts are organized to do this work:
         * Each test command calls **RunHelixWorkItem.ps1**
           * Run the test command (a TAEF query that runs multiple tests)
           * For each failed test, re-run once.  If the re-run failed, run the test 9x in a loop.          
+          * If a te.exe run is still going after 60 minutes, dump and end it, and record the hang as a failed test (see [Hung TAEF runs](#hung-taef-runs)).
+          * If te.exe exits before it finishes its log, rebuild the log, and fail the work item if a selected test never ran (see [Incomplete TAEF runs](#incomplete-taef-runs)).
       * PublishTestResults
       * Call **UpdateUnreliableTests.ps1**
 
@@ -145,6 +147,61 @@ in these scripts:
 
 In the case where a test fails, we re-run it 10 more times. If it passes 5/10 times or more, we consider the test 
 'unreliable'. If it passes fewer than 5/10 times we consider the test a failure.
+
+### Hung TAEF runs
+
+On the pipeline agents, each te.exe run has a time limit, set by `-TeHangTimeoutMinutes` on
+**RunTestPassSliceOnBuildAgent.ps1** (60 minutes by default). If te.exe is still running when it expires,
+[TaefHangWatchdog.ps1](../../Helix/common/test/TaefHangWatchdog.ps1) writes dumps of te.exe and its test hosts to the
+work item's upload folder, ends them along with any surviving descendant processes, and records the hang as a failed
+`<work item>.TaefHang` test. After an isolated hang the rest of the slice still runs and then the job fails; if
+`-MaxConsecutiveHangs` consecutive work items hang (2 by default), the slice stops early instead of burning the full
+pipeline job timeout on a wedged machine.
+
+A hang dump includes a process's memory only if Windows Error Reporting is set to write full crash dumps of that
+process; otherwise it's a mini dump. While the System Composition tests run, the test host holds a token, so its crash
+dumps, and therefore its hang dumps, are limited to mini dumps.
+
+### AppX `0x80073D05` deployment storms
+
+Before each `te.exe` run, [TestPass-EnsureMachineStateCore.ps1](../../Helix/common/test/TestPass-EnsureMachineStateCore.ps1)
+waits for terminated test host processes to exit (logging a warning if a zombie process stays present in the process
+table) and runs a bounded `logman` check to stop any orphaned `TaefEnableEtwLoggingTrace_Kernel` ETW session left
+behind by a killed `te.exe` (avoiding a ~6-minute ETW startup stall on subsequent runs without blocking if `logman`
+stalls).
+
+If `te.exe` fails to create a test host with `0x80073CF6` / extended error `0x80073D05`
+(`ERROR_DELETING_EXISTING_APPLICATIONDATA_STORE_FAILED`), **RunHelixWorkItem.ps1** runs a bounded one-time recovery via
+`TestPass-EnsureMachineStateCore.ps1 -RecoverAppx` (default 30-second timeout). Package and `ApplicationData` folder
+removal only runs when the failing manifest resolves inside the payload and its exact `PackageFamilyName` matches the
+harness's own manifest; otherwise recovery checks for zombie hosts and stops orphaned ETW traces without uninstalling
+anything. If recovery detects a zombie `TE.ProcessHost` / `TaefHostApp` process or fails to enumerate/remove the stale
+package family or orphaned `ApplicationData` folder, **RunHelixWorkItem.ps1** skips reruns and writes
+`AppxDeploymentFailure.txt` to the work item's upload folder. If recovery completes cleanly, the single rerun (or a
+single verification attempt that must execute at least one test before the remaining 8 loop iterations when the first
+`0x80073D05` happens on the rerun) verifies deployment; if `0x80073D05` persists or recovery cannot be confirmed, the
+remaining `/isolationlevel:test` loop is skipped and `AppxDeploymentFailure.txt` is written. An isolated `0x80073D05`
+followed by subsequent successful test deployments in the same run does not write the marker. If
+`-MaxConsecutiveAppxDeploymentFailures` consecutive work items write `AppxDeploymentFailure.txt` (2 by default; `0`
+disables), **RunTestPassSliceOnBuildAgent.ps1** stops the slice early so a wedged machine fails fast and publishes
+results instead of burning the pipeline job timeout.
+
+### Incomplete TAEF runs
+
+te.exe buffers its log, `te.wtl`, so if it exits abnormally the log can end partway through an entry and can't be read.
+**RunHelixWorkItem.ps1** then rebuilds the log from its complete entries and from the results te.exe printed to its
+console, which it saves as `te_console.log`. It uploads the incomplete log as `te_<run>.incomplete.wtl`. A test that was
+running when te.exe exited is reported as failed, so the usual reruns retry it.
+
+The rebuilt log only has the tests te.exe got to. So when the first run's log had to be rebuilt, RunHelixWorkItem.ps1
+runs `te.exe /list` (bounded by a 3-minute timeout) with the work item's selection and checks that every selected test
+has a result. If one doesn't, or the tests can't be listed (including if `/list` times out), it records a failed
+`<work item>.TaefRunIncomplete` test that names what couldn't be verified or never ran. `/list` names a data-driven test
+once, so a data-driven test that te.exe was running, or had just run, when it exited also fails the check.
+
+Each te.exe run's exit code and log state are recorded in `TaefRuns.json` in the work item's upload folder. A work item
+that has no results, or didn't run every selected test, gets an error; the rest of the slice still runs, and then the
+job fails.
 
 ### Publish Test Results
 
