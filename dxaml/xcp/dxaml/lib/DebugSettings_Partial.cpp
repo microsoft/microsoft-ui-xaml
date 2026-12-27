@@ -178,9 +178,14 @@ std::vector<Microsoft::WRL::ComPtr<msy::IDispatcherQueue>> DebugSettings::GetDis
 Microsoft::WRL::ComPtr<msy::IDispatcherQueue> DebugSettings::GetDispatcherQueueForThreadId(DWORD threadId)
 {
     auto unlock = m_maplock.lock_shared();
-    auto& weakQueue =  m_dispatcherQueues[threadId];
+    auto it = m_dispatcherQueues.find(threadId);
+    if (it == m_dispatcherQueues.end())
+    {
+        return nullptr;
+    }
+
     wrl::ComPtr<msy::IDispatcherQueue> resolvedQueue;
-    if (SUCCEEDED(weakQueue.As(&resolvedQueue)) && resolvedQueue)
+    if (SUCCEEDED(it->second.As(&resolvedQueue)) && resolvedQueue)
     {
         return resolvedQueue;
     }

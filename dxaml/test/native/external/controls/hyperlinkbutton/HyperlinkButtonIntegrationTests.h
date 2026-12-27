@@ -38,6 +38,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that HyperlinkButton can successfully get and set the NavigatiouUri.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyInvokeWithBlockedNavigateUriSchemeRaisesClick)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that invoking a HyperlinkButton whose NavigateUri uses a scheme that is not handed to another app (file:, res:) succeeds, raises Click once per invoke and leaves NavigateUri unchanged.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateUIElementTree)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the UI element tree of HyperlinkButton in various visual states.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

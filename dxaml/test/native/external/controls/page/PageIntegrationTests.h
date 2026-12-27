@@ -59,6 +59,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(SwapChainBackgroundPanelMustBeChildOfPage)
+            TEST_METHOD_PROPERTY(L"Description", L"Appending a SwapChainBackgroundPanel to a Grid fails with E_FAIL and leaves the Grid empty and the panel without a parent; setting it as the Content of a parentless Page succeeds and the Page reports it as its Content.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFullWindowPageLaidOutToWindowBoundsTracksResize)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a page filling a desktop Window keeps its content clear of its app bars, fills the whole page while pages are laid out to the window bounds (debug ShrinkApplicationViewVisibleBounds feature; also after the Window is resized, which raises XamlRoot.Changed), leaves room for the app bars again afterwards, and re-lays itself out on a XamlRoot change that keeps the size (window hidden and shown) when the layout-bounds mode changed without the page being invalidated.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPageDataContextFlowsToAppBars)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting or changing Page.DataContext pushes the new value to its TopAppBar and BottomAppBar, and to a lone TopAppBar.")
+        END_TEST_METHOD()
+
     private:
         void ValidateRectanglePlacement(xaml_controls::Page^ rootPage);
         void ValidateToolTipPlacement(xaml_controls::Page^ rootPage);

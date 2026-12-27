@@ -10,6 +10,7 @@
     <Import_RootNamespace>SliderInteraction_APITests</Import_RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(MSBuildThisFileDirectory)SliderInteractionTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)SliderInteractionTests.cs" Condition="'$(UseInternalSDK)' == 'true' Or '$(MSBuildProjectExtension)' == '.shproj'" />
+    <Compile Include="$(MSBuildThisFileDirectory)SliderInteractionCoverageTests.cs" />
   </ItemGroup>
 </Project>

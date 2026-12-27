@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <XamlProfilerTracing.h>
 #include "Timeline.h"
 #include "DCompAnimationConversionContext.h"
 #include "RepeatBehavior.h"
@@ -424,6 +425,10 @@ bool CTimeline::ShouldDiscardDCompAnimationOnDetach()
 
 void CTimeline::ReleaseDCompResources()
 {
+    if (m_wucAnimator || m_wucScopedBatch)
+    {
+        TraceAnimationActivity(XamlAnimationOperation::WucResourcesReleased);
+    }
     __super::ReleaseDCompResources();
 
     DetachDCompAnimationInstancesFromTarget();
@@ -436,6 +441,7 @@ void CTimeline::ReleaseDCompResources()
     m_wucAnimationCompletedToken.value = 0;
     m_wucScopedBatch.Reset();
     m_wucAnimator.Reset();
+    // Dropping Xaml references does not prove that the native animation stopped.
 }
 
 void CTimeline::OnDCompAnimationTimeEventStatic(_In_opt_ void* pParam)
@@ -447,6 +453,7 @@ void CTimeline::OnDCompAnimationTimeEventStatic(_In_opt_ void* pParam)
 
     CTimeline *pTimelineNoRef = reinterpret_cast<CTimeline*>(pParam);
     FAIL_FAST_ASSERT(pTimelineNoRef != nullptr);
+    // This legacy callback carries no native generation identity and cannot retire a potentially newer handoff.
     pTimelineNoRef->OnDCompAnimationCompleted();
 }
 
@@ -488,6 +495,10 @@ void CTimeline::ResetCompletedEventFired()
 
 void CTimeline::DetachDCompCompletedHandlerOnStop()
 {
+    if (m_wucAnimationCompletedToken.value != 0 || IsWaitingForDCompAnimationCompleted())
+    {
+        TraceAnimationActivity(XamlAnimationOperation::CompletionTrackingDetached);
+    }
     if (m_wucAnimationCompletedToken.value != 0)
     {
         ASSERT(m_wucScopedBatch != nullptr);
@@ -501,8 +512,22 @@ void CTimeline::DetachDCompCompletedHandlerOnStop()
     }
 }
 
-void CTimeline::OnDCompAnimationCompleted()
+void CTimeline::OnDCompAnimationCompleted(_In_opt_ WUComp::ICompositionScopedBatch* completedBatch)
 {
+    // Synthetic or queued old-batch notifications must not end the current native handoff.
+    if (completedBatch && m_wucScopedBatch
+        && (XamlProfilerTracing::IsProfilerEnabled() || XamlProfilerTracing::HasAnimationState(this)))
+    {
+        wrl::ComPtr<IUnknown> completedIdentity;
+        wrl::ComPtr<IUnknown> currentIdentity;
+        if (SUCCEEDED(completedBatch->QueryInterface(IID_PPV_ARGS(&completedIdentity)))
+            && SUCCEEDED(m_wucScopedBatch.As(&currentIdentity))
+            && completedIdentity.Get() == currentIdentity.Get())
+        {
+            XamlProfilerTracing::EndAnimationHandoff(this);
+            TraceAnimationActivity(XamlAnimationOperation::WucCompleted);
+        }
+    }
     if (IsWaitingForDCompAnimationCompleted())
     {
         SetIsWaitingForDCompAnimationCompleted(false);
