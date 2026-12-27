@@ -38,6 +38,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         }
 
         [TestMethod]
+        public void VerifyNoSourceSelectionAtIntMaxIsReadable()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectionModel = new SelectionModel();
+                selectionModel.Select(int.MaxValue);
+
+                Verify.AreEqual(1, selectionModel.SelectedIndices.Count);
+                Verify.AreEqual(int.MaxValue, selectionModel.SelectedIndices[0].GetAt(0));
+                Verify.IsTrue(selectionModel.IsSelected(int.MaxValue).Value);
+            });
+        }
+
+        [TestMethod]
         public void ValidateOneLevelSingleSelection()
         {
             RunOnUIThread.Execute(() =>
@@ -943,8 +957,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Reading SelectedItem through ICustomPropertyProvider works (the invalid cast to ICustomProperty tracked by
+        // TODO 33512004 no longer occurs).
         [TestMethod]
-        [TestProperty("Ignore", "True")] // TODO 33512004: SelectionModel - GetCustomProperty("SelectedItem") throws invalid cast to ICustomProperty
         public void CanReadSelectedItemViaICustomPropertyProvider()
         {
             RunOnUIThread.Execute(() =>
@@ -1235,6 +1250,115 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: select overlapping ranges and single items of a flat source, then read the selection back.
+        // Expected: SelectedIndices and SelectedItems list each selected item once, in ascending order, and agree
+        //           with SelectedIndex, SelectedItem and IsSelected, also after a deselect and on a large source.
+        // A failure means: apps reading the selection could see duplicates, a wrong order or a wrong first item.
+        [TestMethod]
+        [TestProperty("Description", "Verifies SelectedIndices and SelectedItems are unique and in ascending order when selected ranges overlap.")]
+        public void VerifySelectedIndicesAreUniqueAndSortedWithOverlappingRanges()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = Enumerable.Range(0, 20).Select(i => i * 10).ToList();
+                var selectionModel = new SelectionModel() { Source = source };
+
+                selectionModel.SetAnchorIndex(12);
+                selectionModel.SelectRangeFromAnchor(16);
+                selectionModel.SetAnchorIndex(2);
+                selectionModel.SelectRangeFromAnchor(9);
+
+                Log.Comment("Select a range that partially overlaps both existing ranges and fills the gap between them.");
+                selectionModel.SetAnchorIndex(5);
+                selectionModel.SelectRangeFromAnchor(14);
+                selectionModel.Select(0);
+                selectionModel.Select(7);
+                VerifyFlatSelectionList(selectionModel, source, new[] { 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 });
+
+                Log.Comment("Deselect a range inside the merged range.");
+                selectionModel.SetAnchorIndex(4);
+                selectionModel.DeselectRangeFromAnchor(6);
+                VerifyFlatSelectionList(selectionModel, source, new[] { 0, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 });
+
+                Log.Comment("Select all of a large source over an existing selection.");
+                var largeSource = Enumerable.Range(0, 20000).ToList();
+                selectionModel.Source = largeSource;
+                selectionModel.SelectRange(Path(100), Path(199));
+                selectionModel.SelectAllFlat();
+                VerifyAllFlatItemsSelected(selectionModel, largeSource);
+                Verify.AreEqual(0, selectionModel.SelectedIndex.GetAt(0));
+                Verify.AreEqual(0, selectionModel.SelectedItem);
+                Verify.AreEqual(19999, selectionModel.SelectedIndices[19999].GetAt(0));
+            });
+        }
+
+        // Scenario: add overlapping and adjacent ranges, change the selection re-entrantly from SelectionChanged,
+        //   insert an item inside a selected range, then remove the unselected gap between two ranges.
+        // Expected: the selected set stays exact and ordered after every operation, and the collection changes do not
+        //           leave stale selection state. The re-entrant change finishes before the outer notification returns.
+        // A failure means: a canonical range was lost, split incorrectly, or merged with an unselected index.
+        [TestMethod]
+        [TestProperty("Description", "Verifies canonical selection ranges survive overlap, re-entrant changes and collection inserts/removes.")]
+        public void VerifySelectionRangesStayCanonicalAcrossMutations()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new ObservableCollection<int>(Enumerable.Range(0, 20));
+                var selectionModel = new SelectionModel { Source = source };
+
+                selectionModel.SelectRange(Path(12), Path(14));
+                selectionModel.SelectRange(Path(10), Path(16));
+                selectionModel.SelectRange(Path(4), Path(8));
+                selectionModel.SelectRange(Path(7), Path(11));
+                VerifyFlatSelection(selectionModel, source.Count, Enumerable.Range(4, 13).ToArray());
+
+                bool reentered = false;
+                selectionModel.SelectionChanged += (sender, args) =>
+                {
+                    if (!reentered)
+                    {
+                        reentered = true;
+                        sender.DeselectRange(Path(8), Path(8));
+                    }
+                };
+
+                selectionModel.SelectRange(Path(0), Path(3));
+                Verify.IsTrue(reentered, "SelectionChanged re-entered SelectionModel.");
+                VerifyFlatSelection(
+                    selectionModel,
+                    source.Count,
+                    Enumerable.Range(0, 8).Concat(Enumerable.Range(9, 8)).ToArray());
+
+                source.Insert(4, 100);
+                VerifyFlatSelection(
+                    selectionModel,
+                    source.Count,
+                    Enumerable.Range(0, 4).Concat(Enumerable.Range(5, 4)).Concat(Enumerable.Range(10, 8)).ToArray());
+
+                source.RemoveAt(4);
+                VerifyFlatSelection(
+                    selectionModel,
+                    source.Count,
+                    Enumerable.Range(0, 8).Concat(Enumerable.Range(9, 8)).ToArray());
+
+                source.RemoveAt(8);
+                VerifyFlatSelection(selectionModel, source.Count, Enumerable.Range(0, 16).ToArray());
+
+                Log.Comment("Split the selection into three ranges, then deselect one range that crosses all of them.");
+                selectionModel.Deselect(8);
+                selectionModel.Deselect(11);
+                VerifyFlatSelection(
+                    selectionModel,
+                    source.Count,
+                    Enumerable.Range(0, 8).Concat(new[] { 9, 10 }).Concat(Enumerable.Range(12, 4)).ToArray());
+
+                selectionModel.SetAnchorIndex(2);
+                selectionModel.DeselectRangeFromAnchor(13);
+                VerifyFlatSelectionList(selectionModel, source.ToList(), new[] { 0, 1, 14, 15 });
+                Verify.AreEqual(4, selectionModel.SelectedItems.Count);
+            });
+        }
+
         // Scenario: call SelectAll on a grouped (nested) source.
         // Expected: every group and every leaf item is realized and reported as selected.
         // A failure means: Select all in grouped UIs could leave items unselected.
@@ -1403,6 +1527,120 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual(typeof(SelectionModel).FullName, provider.Type.FullName);
                 Verify.IsNull(provider.GetCustomProperty("NotAProperty"));
                 Verify.IsNull(provider.GetIndexedProperty("SelectedItem", typeof(int)));
+            });
+        }
+
+        // Scenario: get SelectionModel's "SelectedItem" custom property (what {Binding SelectedItem} uses) and read it
+        //           while the selection changes, on this model and on another model.
+        // Expected: the property is named SelectedItem, typed Object, readable and not writable; GetValue returns the
+        //           selected item of the target passed to it (null without selection) and fails for a target that is not
+        //           a SelectionModel; the provider does not match other spellings of the name.
+        // A failure means: XAML bindings to SelectionModel.SelectedItem would show stale or wrong items.
+        // CanReadSelectedItemViaICustomPropertyProvider covers the basic read after one selection; this test covers the
+        // property's metadata, how the value follows selection changes, reads against another target and exact name
+        // matching.
+        [TestMethod]
+        [TestProperty("Description", "Verifies SelectionModel's SelectedItem ICustomProperty: Name, Type, CanRead/CanWrite and GetValue reading the target's current selection.")]
+        public void VerifySelectedItemCustomPropertyReadsTargetSelection()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectionModel = new SelectionModel() {
+                    SingleSelect = true,
+                    Source = Enumerable.Range(0, 10).Select(i => "Item #" + i).ToList()
+                };
+                var provider = (ICustomPropertyProvider)selectionModel;
+
+                var property = provider.GetCustomProperty("SelectedItem");
+                Verify.IsNotNull(property, "SelectionModel exposes SelectedItem as a custom property.");
+                Log.Comment($"Name={property.Name}, Type={property.Type?.FullName}, CanRead={property.CanRead}, CanWrite={property.CanWrite}");
+                Verify.AreEqual("SelectedItem", property.Name);
+                Verify.AreEqual(typeof(object), property.Type);
+                Verify.IsTrue(property.CanRead);
+                Verify.IsFalse(property.CanWrite);
+
+                Verify.IsNull(property.GetValue(selectionModel), "Nothing is selected yet.");
+
+                selectionModel.Select(3);
+                Verify.AreEqual("Item #3", property.GetValue(selectionModel));
+                Verify.AreEqual(selectionModel.SelectedItem, property.GetValue(selectionModel));
+
+                selectionModel.Select(7);
+                Verify.AreEqual("Item #7", property.GetValue(selectionModel), "Single selection replaces the selected item.");
+
+                selectionModel.Deselect(7);
+                Verify.IsNull(property.GetValue(selectionModel), "Deselecting the only selected item clears SelectedItem.");
+
+                // The getter reads the target it is given, not the model that created the property.
+                var otherModel = new SelectionModel() { Source = new List<string>() { "A", "B", "C" } };
+                otherModel.Select(1);
+                selectionModel.Select(2);
+                Verify.AreEqual("B", property.GetValue(otherModel));
+                Verify.AreEqual("Item #2", property.GetValue(selectionModel));
+
+                // A second lookup describes the same property.
+                var secondProperty = provider.GetCustomProperty("SelectedItem");
+                Verify.IsNotNull(secondProperty);
+                Verify.AreEqual(property.Name, secondProperty.Name);
+                Verify.AreEqual(property.Type, secondProperty.Type);
+                Verify.AreEqual(property.CanRead, secondProperty.CanRead);
+                Verify.AreEqual(property.CanWrite, secondProperty.CanWrite);
+                Verify.AreEqual("Item #2", secondProperty.GetValue(selectionModel));
+
+                // The property name is matched exactly.
+                Verify.IsNull(provider.GetCustomProperty("selectedItem"));
+                Verify.IsNull(provider.GetCustomProperty("SelectedItems"));
+
+                int hresult = CaptureHResult(() => property.GetValue(new List<string>() { "Not a SelectionModel" }));
+                Verify.AreEqual(E_NOINTERFACE, hresult, "GetValue on a target that is not a SelectionModel fails.");
+
+                selectionModel.ClearSelection();
+                Verify.IsNull(property.GetValue(selectionModel), "ClearSelection clears SelectedItem.");
+                Verify.AreEqual("B", property.GetValue(otherModel), "The other model's selection is unaffected.");
+            });
+        }
+
+        // Scenario: write the read-only SelectedItem custom property and use its indexed accessors.
+        // Expected: SetValue fails because the property has no setter, GetIndexedValue/SetIndexedValue fail with
+        //           E_NOTIMPL, and none of these calls changes the selection.
+        // A failure means: a binding writing back to SelectedItem could silently change or corrupt the selection.
+        [TestMethod]
+        [TestProperty("Description", "Verifies SelectionModel's SelectedItem ICustomProperty rejects SetValue and the indexed accessors without changing the selection.")]
+        public void VerifySelectedItemCustomPropertyRejectsWritesAndIndexedAccess()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var selectionModel = new SelectionModel() {
+                    SingleSelect = true,
+                    Source = Enumerable.Range(0, 10).Select(i => "Item #" + i).ToList()
+                };
+                selectionModel.Select(4);
+                var property = ((ICustomPropertyProvider)selectionModel).GetCustomProperty("SelectedItem");
+                Verify.IsNotNull(property);
+
+                Action verifySelectionUnchanged = () =>
+                {
+                    Verify.AreEqual("Item #4", selectionModel.SelectedItem);
+                    Verify.AreEqual(1, selectionModel.SelectedIndex.GetSize());
+                    Verify.AreEqual(4, selectionModel.SelectedIndex.GetAt(0));
+                    Verify.IsFalse(selectionModel.IsSelected(5).Value);
+                    Verify.AreEqual("Item #4", property.GetValue(selectionModel));
+                };
+
+                int hresult = CaptureHResult(() => property.SetValue(selectionModel, "Item #5"));
+                Log.Comment($"SetValue: HResult=0x{hresult:X8}");
+                Verify.AreNotEqual(0, hresult, "SetValue on a property without a setter fails.");
+                verifySelectionUnchanged();
+
+                hresult = CaptureHResult(() => property.SetValue(selectionModel, null));
+                Verify.AreNotEqual(0, hresult, "SetValue(null) on a property without a setter fails.");
+                verifySelectionUnchanged();
+
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.GetIndexedValue(selectionModel, 0)), "GetIndexedValue(0)");
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.GetIndexedValue(selectionModel, null)), "GetIndexedValue(null)");
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.SetIndexedValue(selectionModel, "Item #5", 0)), "SetIndexedValue(0)");
+                Verify.AreEqual(E_NOTIMPL, CaptureHResult(() => property.SetIndexedValue(selectionModel, null, null)), "SetIndexedValue(null)");
+                verifySelectionUnchanged();
             });
         }
 
@@ -1654,6 +1892,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.IsFalse(selectionModel.IsSelectedAt(Path(0)).Value, "The outer group is still unselected.");
                 Verify.AreEqual(0, selectionModel.SelectedIndices.Count);
             });
+        }
+
+        private void VerifyFlatSelectionList(SelectionModel selectionModel, List<int> source, int[] expectedSelected)
+        {
+            var indices = selectionModel.SelectedIndices.Select(path => path.GetAt(0)).ToArray();
+            Log.Comment("SelectedIndices: " + string.Join(",", indices));
+            Verify.AreEqual(string.Join(",", expectedSelected), string.Join(",", indices), "Each selected index once, in ascending order.");
+            Verify.AreEqual(string.Join(",", expectedSelected.Select(i => source[i])), string.Join(",", selectionModel.SelectedItems.Cast<int>()),
+                "SelectedItems in the same order as SelectedIndices.");
+            Verify.AreEqual(expectedSelected[0], selectionModel.SelectedIndex.GetAt(0));
+            Verify.AreEqual(source[expectedSelected[0]], selectionModel.SelectedItem);
+            for (int i = 0; i < source.Count; i++)
+            {
+                Verify.AreEqual(expectedSelected.Contains(i), selectionModel.IsSelected(i).Value, $"IsSelected({i})");
+            }
         }
 
         private void VerifyAllFlatItemsSelected(SelectionModel selectionModel, List<int> source)
