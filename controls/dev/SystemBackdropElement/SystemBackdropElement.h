@@ -26,6 +26,7 @@ private:
     void EnsureCompositionResources();
     void ReleaseCompositionResources();
     void TryConnectSystemBackdrop();
+    void UpdateSystemBackdropTheme();
 
     // Member variables
     ContentExternalLinkHelper::BackdropLink m_backdropLink{ nullptr };

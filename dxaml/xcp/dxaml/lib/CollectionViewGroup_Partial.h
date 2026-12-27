@@ -9,12 +9,26 @@ namespace DirectUI
 {
     class GroupedDataCollectionView;
 
-    PARTIAL_CLASS(CollectionViewGroup)
+    // A group of an IsSourceGrouped view; always a bottom-level group.
+    PARTIAL_CLASS(CollectionViewGroup),
+        public xaml_data::ICollectionViewGroup2
     {
     public:
 
         CollectionViewGroup();
         ~CollectionViewGroup() override;
+
+        // ICollectionViewGroup2
+        IFACEMETHOD(get_ItemCount)(_Out_ INT32* pValue) override;
+        IFACEMETHOD(get_IsBottomLevel)(_Out_ BOOLEAN* pValue) override;
+
+    protected:
+        HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override;
+
+        // Both read m_isGroup2Exposed so GetIids agrees with QueryInterfaceImpl. Feature_ExperimentalApi is true in C++
+        // in every build; only the IDL feature hides the interface from the stable WinMD.
+        INT GetImplementedIIDsCount() override;
+        void CopyIIDsToArray(INT first, IID* pResult) override;
 
     public:
 
@@ -56,5 +70,7 @@ namespace DirectUI
         TrackerPtr<IInspectable> m_tpGroupItems;
 
         ctl::EventPtr<VectorChangedEventCallback> m_epVectorChangedHandler;
+
+        const bool m_isGroup2Exposed;
     };
 }
