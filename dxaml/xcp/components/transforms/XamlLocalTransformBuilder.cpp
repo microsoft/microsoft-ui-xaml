@@ -140,15 +140,8 @@ void XamlLocalTransformBuilder::ApplyHandOffVisualTransform(
 
     ApplyTransform(pTransform, 0, 0);
 
-    // Incorporate the Translation facade, but only if it isn't 3D.  If it is 3D, we will incorporate it
-    // later in GetHitTestingTransform3DMatrix().
-    // Note:  When used during the RenderWalk, the presence of 3D will force a CompNode and we'll incorporate
-    // the X/Y channels correctly into the CompNode, however we will lose the sub-pixel offsets that contribute
-    // to the transform-to-root.  We should address this as part of Bug #18621253.
-    if (translationFacade.Z == 0)
-    {
-        m_pCombinedLocalTransform->AppendTranslation(translationFacade.X, translationFacade.Y);
-    }
+    // Incorporate the Translation facade's X and Y. Its Z is incorporated in GetHitTestingTransform3DMatrix().
+    m_pCombinedLocalTransform->AppendTranslation(translationFacade.X, translationFacade.Y);
 }
 
 void XamlLocalTransformBuilder::ApplyTransitionTargetRenderTransform(
