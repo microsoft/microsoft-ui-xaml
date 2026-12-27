@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "ButtonIntegrationTests.h"
 
+#include <cmath>
 #include <generic\DependencyObjectTests.h>
 #include <generic\FrameworkElementTests.h>
 #include <generic\ButtonBaseTests.h>
@@ -204,18 +205,77 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void ButtonIntegrationTests::VerifyStatesForMouseInteraction()
     {
-        TestCleanupWrapper cleanup([]()
+        xaml_controls::Button^ dummyButton = nullptr;
+        xaml_controls::Button^ testButton = nullptr;
+        xaml::VisualStateGroup^ buttonVisualStateGroup = nullptr;
+        bool leftButtonDown = false;
+
+        auto dummyPointerArrivedEvent = std::make_shared<Event>();
+        auto pointerEnteredEvent = std::make_shared<Event>();
+        auto pointerExitedEvent = std::make_shared<Event>();
+        auto pointerPressedEvent = std::make_shared<Event>();
+        auto pointerReleasedEvent = std::make_shared<Event>();
+
+        xaml_input::PointerEventHandler^ dummyCenterHandler = nullptr;
+        auto pointerEnteredHandler = ref new xaml_input::PointerEventHandler(
+            [pointerEnteredEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                pointerEnteredEvent->Set();
+            });
+        auto pointerExitedHandler = ref new xaml_input::PointerEventHandler(
+            [pointerExitedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                pointerExitedEvent->Set();
+            });
+        auto pointerPressedHandler = ref new xaml_input::PointerEventHandler(
+            [pointerPressedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                pointerPressedEvent->Set();
+            });
+        auto pointerReleasedHandler = ref new xaml_input::PointerEventHandler(
+            [pointerReleasedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                pointerReleasedEvent->Set();
+            });
+
+        TestCleanupWrapper cleanup([&]()
         {
-            TestServices::InputHelper->MoveMouse(wf::Point(0,0));
+            if (leftButtonDown && testButton != nullptr)
+            {
+                try
+                {
+                    TestServices::InputHelper->MouseButtonUp(testButton, 0, 0, MouseButton::Left);
+                }
+                catch (...)
+                {
+                }
+            }
+
+            if (dummyButton != nullptr || testButton != nullptr)
+            {
+                RunOnUIThread([dummyButton, testButton, dummyCenterHandler, pointerEnteredHandler, pointerExitedHandler, pointerPressedHandler, pointerReleasedHandler]()
+                {
+                    if (dummyButton != nullptr && dummyCenterHandler != nullptr)
+                    {
+                        dummyButton->RemoveHandler(xaml::UIElement::PointerEnteredEvent, dummyCenterHandler);
+                        dummyButton->RemoveHandler(xaml::UIElement::PointerMovedEvent, dummyCenterHandler);
+                    }
+                    if (testButton != nullptr)
+                    {
+                        testButton->RemoveHandler(xaml::UIElement::PointerEnteredEvent, pointerEnteredHandler);
+                        testButton->RemoveHandler(xaml::UIElement::PointerExitedEvent, pointerExitedHandler);
+                        testButton->RemoveHandler(xaml::UIElement::PointerPressedEvent, pointerPressedHandler);
+                        testButton->RemoveHandler(xaml::UIElement::PointerReleasedEvent, pointerReleasedHandler);
+                    }
+                });
+            }
+
+            TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
             TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
         });
 
         // Interact with a Button with the mouse and make sure that it goes to the correct VSM states.
         // We also verify the values of the IsPointerOver, IsPressed and FocusState properties.
-
-        xaml_controls::Button^ dummyButton = nullptr;
-        xaml_controls::Button^ testButton = nullptr;
-        xaml::VisualStateGroup^ buttonVisualStateGroup = nullptr;
 
         RunOnUIThread([&]()
         {
@@ -230,6 +290,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             dummyButton = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"dummyButton"));
             testButton = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"testButton"));
 
+            dummyCenterHandler = ref new xaml_input::PointerEventHandler(
+                [dummyButton, dummyPointerArrivedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    // Filter out EnsureInputReady's probes around (0, 0) in the top-left corner.
+                    const auto pos = args->GetCurrentPoint(dummyButton)->Position;
+                    if (std::abs(pos.X - static_cast<float>(dummyButton->ActualWidth) / 2.0f) <= 4.0f &&
+                        std::abs(pos.Y - static_cast<float>(dummyButton->ActualHeight) / 2.0f) <= 4.0f)
+                    {
+                        dummyPointerArrivedEvent->Set();
+                    }
+                });
+            dummyButton->AddHandler(xaml::UIElement::PointerEnteredEvent, dummyCenterHandler, true /* handledEventsToo */);
+            dummyButton->AddHandler(xaml::UIElement::PointerMovedEvent, dummyCenterHandler, true /* handledEventsToo */);
+
+            // ButtonBase handles PointerPressed and PointerReleased, so attach with handledEventsToo.
+            testButton->AddHandler(xaml::UIElement::PointerEnteredEvent, pointerEnteredHandler, true /* handledEventsToo */);
+            testButton->AddHandler(xaml::UIElement::PointerExitedEvent, pointerExitedHandler, true /* handledEventsToo */);
+            testButton->AddHandler(xaml::UIElement::PointerPressedEvent, pointerPressedHandler, true /* handledEventsToo */);
+            testButton->AddHandler(xaml::UIElement::PointerReleasedEvent, pointerReleasedHandler, true /* handledEventsToo */);
+
             TestServices::WindowHelper->WindowContent = rootPanel;
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -243,7 +323,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         // Move the mouse to a dummy control to be certain that the mouse is not over the test button.
+        dummyPointerArrivedEvent->Reset();
         TestServices::InputHelper->MoveMouse(dummyButton);
+        dummyPointerArrivedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -254,7 +336,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(Platform::StringReference(L"Normal"), buttonVisualStateGroup->CurrentState->Name);
         });
 
+        pointerEnteredEvent->Reset();
         TestServices::InputHelper->MoveMouse(testButton);
+        pointerEnteredEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -265,7 +349,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(Platform::StringReference(L"PointerOver"), buttonVisualStateGroup->CurrentState->Name);
         });
 
+        pointerPressedEvent->Reset();
+        leftButtonDown = true;
         TestServices::InputHelper->MouseButtonDown(testButton, 0, 0, MouseButton::Left);
+        pointerPressedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -276,7 +363,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(Platform::StringReference(L"Pressed"), buttonVisualStateGroup->CurrentState->Name);
         });
 
+        pointerReleasedEvent->Reset();
         TestServices::InputHelper->MouseButtonUp(testButton, 0, 0, MouseButton::Left);
+        leftButtonDown = false;
+        pointerReleasedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -287,7 +377,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(Platform::StringReference(L"PointerOver"), buttonVisualStateGroup->CurrentState->Name);
         });
 
+        pointerExitedEvent->Reset();
         TestServices::InputHelper->MoveMouse(dummyButton);
+        pointerExitedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
