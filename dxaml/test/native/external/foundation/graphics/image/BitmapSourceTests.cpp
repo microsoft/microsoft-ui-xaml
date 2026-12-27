@@ -26,6 +26,72 @@ using namespace ::Windows::Storage::Streams;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics { namespace Image {
 
+// A readable random access stream that reports a size above 4 GB and holds no data. Only Size and the stream's
+// IInputStream identity are used by the tests; every data access throws.
+ref class OversizedStreamDouble sealed : public IRandomAccessStream
+{
+public:
+    virtual ~OversizedStreamDouble()
+    {
+    }
+
+    virtual property bool CanRead
+    {
+        bool get() { return true; }
+    }
+
+    virtual property bool CanWrite
+    {
+        bool get() { return false; }
+    }
+
+    virtual property unsigned long long Position
+    {
+        unsigned long long get() { return 0; }
+    }
+
+    virtual property unsigned long long Size
+    {
+        unsigned long long get() { return 0x100000000ULL; }
+        void set(unsigned long long) { throw ref new Platform::NotImplementedException(); }
+    }
+
+    virtual IInputStream^ GetInputStreamAt(unsigned long long)
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+
+    virtual IOutputStream^ GetOutputStreamAt(unsigned long long)
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+
+    virtual void Seek(unsigned long long)
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+
+    virtual IRandomAccessStream^ CloneStream()
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+
+    virtual IAsyncOperationWithProgress<IBuffer^, unsigned int>^ ReadAsync(IBuffer^, unsigned int, InputStreamOptions)
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+
+    virtual IAsyncOperationWithProgress<unsigned int, unsigned int>^ WriteAsync(IBuffer^)
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+
+    virtual IAsyncOperation<bool>^ FlushAsync()
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+};
+
 Platform::String^ BitmapSourceTests::GetResourcesPath() const
 {
     return GetPackageFolder() + L"resources\\native\\external\\foundation\\graphics\\image\\";
@@ -132,6 +198,29 @@ void BitmapSourceTests::SetSourceAsync()
 
     TestServices::Utilities->SetMockDCompSurfaceIdMode(MockDComp::SurfaceIdMode::XmlOrder);
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
+}
+
+void BitmapSourceTests::SetSourceRejectsStreamLargerThan4GB()
+{
+    TestCleanupWrapper cleanup;
+
+    HRESULT setSourceResult = S_OK;
+    RunOnUIThread([&]()
+    {
+        auto bitmap = ref new BitmapImage();
+        try
+        {
+            bitmap->SetSource(ref new OversizedStreamDouble());
+        }
+        catch (Platform::Exception^ e)
+        {
+            setSourceResult = e->HResult;
+        }
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    LOG_OUTPUT(L"SetSource with a stream of 4 GB + 1 byte returned 0x%08X.", static_cast<unsigned int>(setSourceResult));
+    VERIFY_ARE_EQUAL(E_INVALIDARG, setSourceResult);
 }
 
 } } } } } } }
