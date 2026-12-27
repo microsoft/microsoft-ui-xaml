@@ -8,7 +8,6 @@
 #include "TableViewRowAutomationPeer.h"
 #include "TableViewCellAutomationPeer.h"
 #include "TableViewAutomationHelpers.h"
-#include "TableViewSource.h"
 #include "TableViewRowAutomationPeer.properties.cpp"
 
 #include <UIAutomationCore.h>
@@ -25,15 +24,13 @@ namespace
     {
         try
         {
-            // Grouping exists only on an app-assigned TableViewSource (the ItemsSource itself).
-            auto const source = tableImpl->ItemsSource().try_as<winrt::TableViewSource>();
             auto const repeater = tableImpl->GetRowsRepeaterInternal();
-            if (!source || !repeater)
+            if (!repeater)
             {
                 return false;
             }
 
-            auto const metadata = winrt::get_self<::TableViewSource>(source)->GetRowMetadata();
+            auto const metadata = tableImpl->RowMetadataInternal();
             return metadata && metadata->TryGetGroupMembership(repeater.ItemsSourceView(), rowIndex, positionInSet, sizeOfSet);
         }
         catch (...)
@@ -44,7 +41,7 @@ namespace
 
     bool TryGetGroupedRowSetMetadata(TableView* tableImpl, int32_t rowIndex, int32_t& positionInSet, int32_t& sizeOfSet)
     {
-        if (!tableImpl || rowIndex < 0 || !tableImpl->IsTableViewSourceGrouped())
+        if (!tableImpl || rowIndex < 0 || !tableImpl->IsGroupedRowSource())
         {
             return false;
         }
@@ -122,13 +119,6 @@ winrt::IInspectable TableViewRowAutomationPeer::GetPatternCore(winrt::PatternInt
         return *this;
     }
 
-    // Tree rows only (keyed off Level, not IsExpandable): a tree leaf reports LeafNode, while flat/
-    // grouped rows withhold the pattern so the grid isn't announced as a collapsed tree.
-    if (patternInterface == winrt::PatternInterface::ExpandCollapse && IsHierarchicalRow())
-    {
-        return *this;
-    }
-
     return __super::GetPatternCore(patternInterface);
 }
 
@@ -137,11 +127,20 @@ winrt::TableViewRow TableViewRowAutomationPeer::GetRow() const
     return Owner().try_as<winrt::TableViewRow>();
 }
 
-bool TableViewRowAutomationPeer::IsHierarchicalRow() const
+void TableViewRowAutomationPeer::ShowContextMenuCore()
 {
-    // Level: 0 for flat/grouped, 1-based for tree rows.
-    auto const row = GetRow();
-    return row && row.Level() > 0;
+    // A recycled row raising the request would open a menu for whatever item it holds next.
+    if (!GetOwningTableView())
+    {
+        ThrowElementNotAvailable();
+    }
+
+    if (auto const row = GetRow(); row && winrt::get_self<TableViewRow>(row)->ShowContextMenuFromPeer())
+    {
+        return;
+    }
+
+    __super::ShowContextMenuCore();
 }
 
 winrt::TableView TableViewRowAutomationPeer::GetOwningTableView()
@@ -226,7 +225,15 @@ void TableViewRowAutomationPeer::Realize()
 void TableViewRowAutomationPeer::RealizeCore()
 {
     auto const tableView = m_lastOwningTable.get();
-    const auto rowIndex = tableView ? GetTrackedItemIndex(tableView) : -1;
+    RealizeRowAt(tableView, tableView ? GetTrackedItemIndex(tableView) : -1,
+        [this, &tableView](winrt::TableViewRow const& row) { return IsTrackedRow(row, tableView); });
+}
+
+void TableViewRowAutomationPeer::RealizeRowAt(
+    winrt::TableView const& tableView,
+    int32_t rowIndex,
+    std::function<bool(winrt::TableViewRow const&)> const& isExpectedRow)
+{
     if (!tableView || rowIndex < 0)
     {
         ThrowElementNotAvailable();
@@ -245,12 +252,14 @@ void TableViewRowAutomationPeer::RealizeCore()
     }
 
     winrt::UIElement element{ nullptr };
+    bool madeAnchor = false;
     try
     {
         element = repeater.TryGetElement(rowIndex);
         if (!element)
         {
             element = repeater.GetOrCreateElement(rowIndex);
+            madeAnchor = true;
         }
     }
     catch (...)
@@ -258,22 +267,29 @@ void TableViewRowAutomationPeer::RealizeCore()
         ThrowElementNotAvailable();
     }
 
-    if (auto const row = element.try_as<winrt::TableViewRow>())
+    auto const row = element.try_as<winrt::TableViewRow>();
+    bool isExpected = row && isExpectedRow(row);
+    if (isExpected)
     {
-        if (!IsTrackedRow(row, tableView))
+        // Arranged first, as ItemsRepeater requires; layout runs app code that can change the source or recycle the row.
+        try
         {
-            ThrowElementNotAvailable();
+            row.UpdateLayout();
+        }
+        catch (winrt::hresult_error const&)
+        {
+            isExpected = false;
         }
     }
-    else
+    if (!isExpected || repeater.TryGetElement(rowIndex) != row || !isExpectedRow(row))
     {
+        if (madeAnchor)
+        {
+            tableImpl->ReleaseRowsRepeaterAnchor(element);
+        }
         ThrowElementNotAvailable();
     }
-
-    if (auto const frameworkElement = element.try_as<winrt::FrameworkElement>())
-    {
-        frameworkElement.StartBringIntoView();
-    }
+    row.StartBringIntoView();
 }
 
 winrt::IInspectable TableViewRowAutomationPeer::GetTrackedItem() const
@@ -299,7 +315,7 @@ int32_t TableViewRowAutomationPeer::GetTrackedItemIndex(winrt::TableView const& 
     const int32_t count = view.Count();
     if (m_lastKnownRowIndex >= 0 && m_lastKnownRowIndex < count)
     {
-        if (auto const candidate = tableImpl->UnwrapEditingDataItem(view.GetAt(m_lastKnownRowIndex));
+        if (auto const candidate = tableImpl->UnwrapDataItem(view.GetAt(m_lastKnownRowIndex));
             m_item.SameIdentityAs(candidate))
         {
             return m_lastKnownRowIndex;
@@ -309,7 +325,7 @@ int32_t TableViewRowAutomationPeer::GetTrackedItemIndex(winrt::TableView const& 
     int32_t occurrence = 0;
     for (int32_t index = 0; index < count; ++index)
     {
-        if (auto const candidate = tableImpl->UnwrapEditingDataItem(view.GetAt(index));
+        if (auto const candidate = tableImpl->UnwrapDataItem(view.GetAt(index));
             m_item.SameIdentityAs(candidate))
         {
             if (m_trackedItemOccurrence < 0 || occurrence == m_trackedItemOccurrence)
@@ -328,7 +344,7 @@ int32_t TableViewRowAutomationPeer::GetItemOccurrenceAtIndex(
     winrt::IInspectable const& item,
     int32_t targetIndex)
 {
-    if (!tableView || !item || targetIndex < 0)
+    if (!tableView || targetIndex < 0)
     {
         return -1;
     }
@@ -344,8 +360,8 @@ int32_t TableViewRowAutomationPeer::GetItemOccurrenceAtIndex(
     int32_t occurrence = 0;
     for (int32_t index = 0; index <= targetIndex; ++index)
     {
-        if (auto const candidate = tableImpl->UnwrapEditingDataItem(view.GetAt(index));
-            candidate && TableView::SameInspectableIdentity(candidate, item))
+        if (auto const candidate = tableImpl->UnwrapDataItem(view.GetAt(index));
+            TableView::SameInspectableIdentity(candidate, item))
         {
             if (index == targetIndex)
             {
@@ -365,10 +381,17 @@ bool TableViewRowAutomationPeer::IsTrackedRow(winrt::TableViewRow const& row, wi
         return false;
     }
 
-    auto const rowItem = winrt::get_self<TableView>(tableView)->UnwrapEditingDataItem(row.DataContext());
+    auto const rowItem = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext());
     if (!rowItem)
     {
-        return false;
+        auto const repeater = winrt::get_self<TableView>(tableView)->GetRowsRepeaterInternal();
+        const auto index = repeater ? repeater.GetElementIndex(row) : -1;
+        auto const view = repeater ? repeater.ItemsSourceView() : nullptr;
+        if (!view || index < 0 || index >= view.Count() ||
+            winrt::get_self<TableView>(tableView)->UnwrapDataItem(view.GetAt(index)))
+        {
+            return false;
+        }
     }
 
     if (!m_item.IsTracking())
@@ -403,17 +426,15 @@ void TableViewRowAutomationPeer::TrackRowItem(winrt::TableViewRow const& row, wi
 {
     if (row && tableView)
     {
-        if (auto const item = winrt::get_self<TableView>(tableView)->UnwrapEditingDataItem(row.DataContext()))
+        auto const item = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext());
+        m_item.Track(item);
+        m_trackedItemOccurrence = -1;
+        if (auto const repeater = winrt::get_self<TableView>(tableView)->GetRowsRepeaterInternal())
         {
-            m_item.Track(item);
-            m_trackedItemOccurrence = -1;
-            if (auto const repeater = winrt::get_self<TableView>(tableView)->GetRowsRepeaterInternal())
+            if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
             {
-                if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
-                {
-                    m_lastKnownRowIndex = rowIndex;
-                    m_trackedItemOccurrence = GetItemOccurrenceAtIndex(tableView, item, rowIndex);
-                }
+                m_lastKnownRowIndex = rowIndex;
+                m_trackedItemOccurrence = GetItemOccurrenceAtIndex(tableView, item, rowIndex);
             }
         }
     }
@@ -433,7 +454,11 @@ bool TableViewRowAutomationPeer::CanReuseForRowItem(
         return true;
     }
 
-    auto const item = winrt::get_self<TableView>(tableView)->UnwrapEditingDataItem(row.DataContext());
+    auto const item = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext());
+    if (!item)
+    {
+        return IsTrackedRow(row, tableView);
+    }
     return m_item.SameIdentityAs(item);
 }
 
@@ -445,11 +470,6 @@ void TableViewRowAutomationPeer::TrackCurrentRowItem(winrt::TableViewRow const& 
 void TableViewRowAutomationPeer::DropCellPeerCache()
 {
     m_cellPeerCache.clear();
-}
-
-[[noreturn]] void TableViewRowAutomationPeer::ThrowElementNotAvailable()
-{
-    throw winrt::hresult_error(UIA_E_ELEMENTNOTAVAILABLE);
 }
 
 hstring TableViewRowAutomationPeer::GetNameCore()
@@ -543,36 +563,26 @@ int32_t TableViewRowAutomationPeer::GetPositionInSetCore()
         return provided;
     }
 
-    // A tree row reports its place among its siblings, not its offset into the flat row axis.
-    int32_t position = 0;
-    int32_t sizeOfSet = 0;
-    if (TryGetSiblingPosition(position, sizeOfSet))
-    {
-        return position;
-    }
+    auto const tableView = GetOwningTableView();
+    return tableView ? PositionInSetAt(tableView, GetRowIndex()) : 0;
+}
 
-    const auto index = GetRowIndex();
-    if (index < 0)
+int32_t TableViewRowAutomationPeer::PositionInSetAt(winrt::TableView const& tableView, int32_t rowIndex)
+{
+    if (rowIndex < 0)
     {
         // 0 is UIA's "not specified"; -1 would reach the client verbatim.
         return 0;
     }
 
-    if (auto const tableView = GetOwningTableView())
+    auto const tableImpl = winrt::get_self<TableView>(tableView);
+    int32_t groupPosition = 0;
+    int32_t groupSize = 0;
+    if (TryGetGroupedRowSetMetadata(tableImpl, rowIndex, groupPosition, groupSize))
     {
-        auto const tableImpl = winrt::get_self<TableView>(tableView);
-
-        int32_t groupPosition = 0;
-        int32_t groupSize = 0;
-        if (TryGetGroupedRowSetMetadata(tableImpl, index, groupPosition, groupSize))
-        {
-            return groupPosition;
-        }
-
-        return tableImpl->GetDataRowPositionInSetInternal(index);
+        return groupPosition;
     }
-
-    return 0;
+    return tableImpl->GetDataRowPositionInSetInternal(rowIndex);
 }
 
 int32_t TableViewRowAutomationPeer::GetSizeOfSetCore()
@@ -582,30 +592,38 @@ int32_t TableViewRowAutomationPeer::GetSizeOfSetCore()
         return provided;
     }
 
-    int32_t position = 0;
-    int32_t sizeOfSet = 0;
-    if (TryGetSiblingPosition(position, sizeOfSet))
+    if (auto const tableView = GetOwningTableView())
     {
-        return sizeOfSet;
+        return SizeOfSetAt(tableView, GetRowIndex());
+    }
+
+    return 0;
+}
+
+int32_t TableViewRowAutomationPeer::SizeOfSetAt(winrt::TableView const& tableView, int32_t rowIndex)
+{
+    auto const tableImpl = winrt::get_self<TableView>(tableView);
+    int32_t groupPosition = 0;
+    int32_t groupSize = 0;
+    if (TryGetGroupedRowSetMetadata(tableImpl, rowIndex, groupPosition, groupSize))
+    {
+        return groupSize;
+    }
+    const auto count = tableImpl->GetDataRowSizeOfSetInternal();
+    return count > 0 ? count : 0;
+}
+
+int32_t TableViewRowAutomationPeer::GetLevelCore()
+{
+    if (const auto provided = __super::GetLevelCore(); provided > 0)
+    {
+        return provided;
     }
 
     if (auto const tableView = GetOwningTableView())
     {
-        auto const tableImpl = winrt::get_self<TableView>(tableView);
-
-        int32_t groupPosition = 0;
-        int32_t groupSize = 0;
-        if (TryGetGroupedRowSetMetadata(tableImpl, GetRowIndex(), groupPosition, groupSize))
-        {
-            return groupSize;
-        }
-
-        if (const auto count = tableImpl->GetDataRowSizeOfSetInternal(); count > 0)
-        {
-            return count;
-        }
+        return winrt::get_self<TableView>(tableView)->GetGroupedRowAutomationLevelInternal(GetRowIndex());
     }
-
     return 0;
 }
 
@@ -647,7 +665,12 @@ winrt::AutomationPeer TableViewRowAutomationPeer::GetOrCreateCellPeer(
     }
     // GetChildren normally establishes this relationship, but Grid.GetItem can be
     // the first and only acquisition route. Connect that same peer before publishing it.
-    peer.SetParent(*this);
+    winrt::AutomationPeer parent = EventsSource();
+    if (!parent)
+    {
+        parent = *this;
+    }
+    peer.SetParent(parent);
     m_cellPeerCache.emplace_back(this, cell, peer);
     return peer;
 }
@@ -683,149 +706,70 @@ winrt::IRawElementProviderSimple TableViewRowAutomationPeer::SelectionContainer(
 
 void TableViewRowAutomationPeer::AddToSelection()
 {
-    // The container is single-select, so "add" can only mean "make this the selection". XAML's own
-    // single-select peers (ListViewItemAutomationPeer) behave the same way rather than failing.
-    // Multiple must add to the selection instead of replacing it.
-    Select();
+    ApplySelectionItemAction(SelectionItemAction::Add);
 }
 
 void TableViewRowAutomationPeer::RemoveFromSelection()
 {
-    if (auto const tableView = GetOwningTableView())
-    {
-        if (const int32_t index = GetRowIndex(); index >= 0)
-        {
-            // Deselect only clears when THIS row is the selection, so a stale UIA call
-            // cannot wipe out a selection the user has since moved elsewhere.
-            winrt::get_self<TableView>(tableView)->Deselect(index);
-        }
-    }
+    ApplySelectionItemAction(SelectionItemAction::Remove);
 }
 
 void TableViewRowAutomationPeer::Select()
 {
-    if (auto const tableView = GetOwningTableView())
-    {
-        if (const int32_t index = GetRowIndex(); index >= 0)
-        {
-            // toggle=false: UIA Select() means "make this the selection", never "clear it".
-            winrt::get_self<TableView>(tableView)->SelectRowIndexFromInteraction(index, false);
-        }
-    }
+    ApplySelectionItemAction(SelectionItemAction::Select);
 }
 
-// ----- IExpandCollapseProvider -----
-
-winrt::ExpandCollapseState TableViewRowAutomationPeer::ExpandCollapseState()
+void TableViewRowAutomationPeer::ApplySelectionItemAction(SelectionItemAction action)
 {
-    auto const row = GetRow();
-    if (!row || !row.IsExpandable())
-    {
-        // Leaf or recycled row; non-tree rows never expose the pattern.
-        return winrt::ExpandCollapseState::LeafNode;
-    }
-
-    return row.IsExpanded()
-        ? winrt::ExpandCollapseState::Expanded
-        : winrt::ExpandCollapseState::Collapsed;
-}
-
-void TableViewRowAutomationPeer::Expand()
-{
-    SetExpansion(true);
-}
-
-void TableViewRowAutomationPeer::Collapse()
-{
-    SetExpansion(false);
-}
-
-void TableViewRowAutomationPeer::SetExpansion(bool expand)
-{
-    auto const row = GetRow();
-    if (!row || !row.IsExpandable())
-    {
-        return;
-    }
-
-    // Pass direction, not a toggle: the mutation is deferred, so IsExpanded() can't make it
-    // idempotent as ExpandCollapsePattern requires. Same entry point as the chevron gesture.
-    if (auto const tableView = GetOwningTableView())
-    {
-        winrt::get_self<TableView>(tableView)->SetGroupExpansion(row, expand);
-    }
-}
-
-void TableViewRowAutomationPeer::RaiseExpandCollapseAutomationEvent(
-    winrt::ExpandCollapseState oldState,
-    winrt::ExpandCollapseState newState)
-{
-    if (oldState == newState)
-    {
-        return;
-    }
-
-    if (!winrt::AutomationPeer::ListenerExists(winrt::AutomationEvents::PropertyChanged))
-    {
-        return;
-    }
-
-    try
-    {
-        RaisePropertyChangedEvent(
-            winrt::ExpandCollapsePatternIdentifiers::ExpandCollapseStateProperty(),
-            box_value(oldState),
-            box_value(newState));
-    }
-    catch (...)
-    {
-        // best-effort: the tree may be tearing down.
-    }
-}
-
-// ----- IAutomationPeerOverrides3 -----
-
-int32_t TableViewRowAutomationPeer::GetLevelCore()
-{
-    // Level is already 1-based. Non-tree rows defer to base (honours AutomationProperties.Level).
-    auto const row = GetRow();
-    const int32_t level = row ? row.Level() : 0;
-    return level > 0 ? level : __super::GetLevelCore();
-}
-
-// Position within the sibling set (not the flat axis), O(1) from the hierarchy descriptor.
-bool TableViewRowAutomationPeer::TryGetSiblingPosition(int32_t& positionInSet, int32_t& sizeOfSet)
-{
-    positionInSet = 0;
-    sizeOfSet = 0;
-
+    // Enabled first: an app-derived IsEnabledCore can change the rows the index is resolved against.
+    ThrowIfSelectionItemNotEnabled(IsEnabled());
     auto const tableView = GetOwningTableView();
-    if (!tableView || !IsHierarchicalRow())
-    {
-        return false;
-    }
-
-    const int32_t index = GetRowIndex();
-    if (index < 0)
-    {
-        return false;
-    }
-
-    auto const tableViewImpl = winrt::get_self<TableView>(tableView);
-
-    TableViewRowInfo info{};
-    if (!tableViewImpl->TryGetTableViewSourceRowInfo(index, info) ||
-        info.Kind != TableViewRowKind::Data ||
-        info.SizeOfSet == 0)
-    {
-        return false;
-    }
-
-    positionInSet = static_cast<int32_t>(info.PositionInSet);
-    sizeOfSet = static_cast<int32_t>(info.SizeOfSet);
-    return true;
+    const int32_t rowIndex = GetRowIndex();
+    ApplySelectionItemActionAt(action, tableView, rowIndex);
 }
 
+void TableViewRowAutomationPeer::ThrowIfSelectionItemNotEnabled(bool isEnabled)
+{
+    if (!isEnabled)
+    {
+        throw winrt::hresult_error(UIA_E_ELEMENTNOTENABLED);
+    }
+}
+
+void TableViewRowAutomationPeer::ApplySelectionItemActionAt(
+    SelectionItemAction action,
+    winrt::TableView const& tableView,
+    int32_t rowIndex)
+{
+    if (!tableView)
+    {
+        return;
+    }
+
+    auto const impl = winrt::get_self<TableView>(tableView);
+    // Per the UIA SelectionItem spec, single-select fails rather than replacing another row's selection.
+    // Ask the model: SelectedIndex and the row's IsSelected lag it while selection observers run.
+    if (action == SelectionItemAction::Add)
+    {
+        EnsureCanAddRowToSelection(*impl, rowIndex);
+    }
+    if (rowIndex < 0)
+    {
+        return;
+    }
+
+    if (action == SelectionItemAction::Remove)
+    {
+        // Deselect only clears when THIS row is the selection, so a stale UIA call
+        // cannot wipe out a selection the user has since moved elsewhere.
+        impl->Deselect(rowIndex);
+    }
+    else
+    {
+        // toggle=false: UIA Select() means "make this the selection", never "clear it".
+        impl->SelectRowIndexFromInteraction(rowIndex, false);
+    }
+}
 
 // See header comment for rationale.
 winrt::IVector<winrt::AutomationPeer> TableViewRowAutomationPeer::GetChildrenCore()

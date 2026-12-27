@@ -1165,7 +1165,11 @@ _Check_return_ HRESULT TextBox::ShouldHeaderBeVisible(_Out_ bool* visible)
         {
             wf::PropertyType type = wf::PropertyType_Empty;
 
-            IFC_RETURN(ctl::do_get_property_type(spHeaderValue.Get(), &type));
+            // Only a boxed value has a property type. For any other object, do_get_property_type fails.
+            if (ctl::is<wf::IPropertyValue>(spHeaderValue))
+            {
+                IFC_RETURN(ctl::do_get_property_type(spHeaderValue.Get(), &type));
+            }
 
             if (type == wf::PropertyType_String)
             {
