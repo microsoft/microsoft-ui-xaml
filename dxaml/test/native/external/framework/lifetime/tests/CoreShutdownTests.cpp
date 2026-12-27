@@ -377,4 +377,43 @@ void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()
     preservedElement = nullptr;
 }
 
+// An app can keep a window's XamlRoot after XAML shut down on that thread and release it later from another thread,
+// usually the finalizer. The content root behind the XamlRoot can only be torn down on its thread while the core
+// runs, so XAML releases it there during shutdown, and the late release frees only the XamlRoot.
+void CoreShutdownTests::XamlRootReleasedOffThreadAfterCoreShutdown()
+{
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml::XamlRoot^ preservedXamlRoot = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+        xaml_controls::Grid^ content = nullptr;
+        RunOnUIThread([&]
+        {
+            content = ref new xaml_controls::Grid();
+            TestServices::WindowHelper->WindowContent = content;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            preservedXamlRoot = content->XamlRoot;
+            content = nullptr;
+        });
+    }
+    VERIFY_IS_NOT_NULL(preservedXamlRoot, L"The window's content has a XamlRoot.");
+
+    // Shut down XAML while the test still holds the XamlRoot.
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"Releasing the XamlRoot on the test thread after XAML shut down.");
+    preservedXamlRoot = nullptr;
+}
+
 } } } } } }
