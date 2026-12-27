@@ -8,6 +8,9 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <WUCRenderingScopeGuard.h>
+#include <ControlHelper.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <set>
 
 using namespace ::Windows::Foundation;
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -1197,6 +1200,264 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             L"textBox5" /*targetName*/,
             0.0         /*expectedInnerVerticalOffset*/,
             184.0       /*expectedOuterVerticalOffset*/);
+    }
+
+    void UIElementIntegrationTests::VerifyRemovingOneOfManyHandledEventsTooHandlers()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Enough handlers that their handledEventsToo flags span three 32-bit words. Every fourth handler, including
+        // those at the word boundaries 32 and 64, is added with handledEventsToo; handler 0 marks the event handled, so
+        // only those handlers run after it.
+        const int handlerCount = 70;
+        auto invoked = std::make_shared<std::vector<int>>();
+        auto bubbledEvent = std::make_shared<Event>();
+        std::vector<Platform::Object^> handlers;
+        std::set<int> removed;
+        xaml_controls::Border^ parent = nullptr;
+        xaml_controls::Border^ target = nullptr;
+        Platform::Object^ parentHandler = nullptr;
+        // Detaches every handler that is still registered and releases the elements on the UI thread on every path.
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    for (size_t i = 0; target && i < handlers.size(); ++i)
+                    {
+                        if (removed.count(static_cast<int>(i)) == 0)
+                        {
+                            try { target->RemoveHandler(xaml::UIElement::BringIntoViewRequestedEvent, handlers[i]); } catch (...) {}
+                        }
+                    }
+                    if (parent && parentHandler)
+                    {
+                        try { parent->RemoveHandler(xaml::UIElement::BringIntoViewRequestedEvent, parentHandler); } catch (...) {}
+                    }
+                    handlers.clear();
+                    parentHandler = nullptr;
+                    parent = nullptr;
+                    target = nullptr;
+                });
+            }
+            catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Border();
+            target->Width = 50;
+            target->Height = 50;
+            parent = ref new xaml_controls::Border();
+            parent->Child = target;
+            for (int i = 0; i < handlerCount; ++i)
+            {
+                auto handler = ref new wf::TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>(
+                    [invoked, i](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^ args)
+                {
+                    invoked->push_back(i);
+                    if (i == 0)
+                    {
+                        args->Handled = true;
+                    }
+                });
+                handlers.push_back(handler);
+                target->AddHandler(xaml::UIElement::BringIntoViewRequestedEvent, handler, i % 4 == 0);
+            }
+            // Signals that the handled event bubbled past the target, after all of the target's handlers ran.
+            parentHandler = ref new wf::TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>(
+                [bubbledEvent](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^) { bubbledEvent->Set(); });
+            parent->AddHandler(xaml::UIElement::BringIntoViewRequestedEvent, parentHandler, true);
+            TestServices::WindowHelper->WindowContent = parent;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyInvokedHandlers = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                invoked->clear();
+                target->StartBringIntoView();
+            });
+            bubbledEvent->WaitForDefault();
+            std::vector<int> actual;
+            RunOnUIThread([&]() { actual = *invoked; });
+
+            std::vector<int> expected;
+            for (int i = 0; i < handlerCount; i += 4)
+            {
+                if (removed.count(i) == 0)
+                {
+                    expected.push_back(i);
+                }
+            }
+            std::wstring actualText;
+            for (int i : actual)
+            {
+                actualText += std::to_wstring(i) + L" ";
+            }
+            LOG_OUTPUT(L"Invoked handlers: %s", actualText.c_str());
+            VERIFY_ARE_EQUAL(expected.size(), actual.size());
+            VERIFY_IS_TRUE(expected == actual);
+        };
+
+        LOG_OUTPUT(L"All handlers registered: handler 0 and every later handledEventsToo handler run.");
+        verifyInvokedHandlers();
+
+        for (int index : { 5, 36, 68, 69 })
+        {
+            LOG_OUTPUT(L"Removing handler %d (handledEventsToo=%d).", index, index % 4 == 0);
+            RunOnUIThread([&]()
+            {
+                target->RemoveHandler(xaml::UIElement::BringIntoViewRequestedEvent, handlers[index]);
+            });
+            removed.insert(index);
+            verifyInvokedHandlers();
+        }
+
+        // Removing the handler at the last position of a 32-bit word (31 or 63) moves every later handledEventsToo
+        // flag down by one across the word boundary. Handlers 70 and 72 (handledEventsToo) and 71 are appended so that
+        // the flags change value after position 63 as they do after position 31.
+        std::vector<std::pair<int, bool>> order; // (handler, handledEventsToo) in registration order
+        for (int i = 0; i < handlerCount; ++i)
+        {
+            if (removed.count(i) == 0)
+            {
+                order.emplace_back(i, i % 4 == 0);
+            }
+        }
+        RunOnUIThread([&]()
+        {
+            for (int i = handlerCount; i < handlerCount + 3; ++i)
+            {
+                auto handler = ref new wf::TypedEventHandler<xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^>(
+                    [invoked, i](xaml::UIElement^, xaml::BringIntoViewRequestedEventArgs^) { invoked->push_back(i); });
+                handlers.push_back(handler);
+                target->AddHandler(xaml::UIElement::BringIntoViewRequestedEvent, handler, i % 2 == 0);
+            }
+        });
+        for (int i = handlerCount; i < handlerCount + 3; ++i)
+        {
+            order.emplace_back(i, i % 2 == 0);
+        }
+
+        // Handler 0 marks the event handled, so exactly the handledEventsToo handlers run, in registration order.
+        auto verifyInvokedHandlersInOrder = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                invoked->clear();
+                target->StartBringIntoView();
+            });
+            bubbledEvent->WaitForDefault();
+            std::vector<int> actual;
+            RunOnUIThread([&]() { actual = *invoked; });
+
+            std::vector<int> expected;
+            for (const auto& entry : order)
+            {
+                if (entry.second)
+                {
+                    expected.push_back(entry.first);
+                }
+            }
+            std::wstring actualText;
+            for (int i : actual)
+            {
+                actualText += std::to_wstring(i) + L" ";
+            }
+            LOG_OUTPUT(L"Invoked handlers: %s", actualText.c_str());
+            VERIFY_ARE_EQUAL(expected.size(), actual.size());
+            VERIFY_IS_TRUE(expected == actual);
+        };
+
+        LOG_OUTPUT(L"Handlers 70 and 72 (handledEventsToo) and 71 appended.");
+        verifyInvokedHandlersInOrder();
+
+        // Position 31 holds handler 32 (handledEventsToo, between 31 and 33 without it), then handler 33; position 63
+        // then holds handler 67 (no handledEventsToo), followed by handler 70 (handledEventsToo).
+        for (size_t position : { 31u, 31u, 63u })
+        {
+            const auto entry = order[position];
+            LOG_OUTPUT(L"Removing handler %d at position %u (handledEventsToo=%d; next handler %d, handledEventsToo=%d).",
+                entry.first, static_cast<unsigned int>(position), entry.second, order[position + 1].first, order[position + 1].second);
+            RunOnUIThread([&]()
+            {
+                target->RemoveHandler(xaml::UIElement::BringIntoViewRequestedEvent, handlers[entry.first]);
+            });
+            removed.insert(entry.first);
+            order.erase(order.begin() + position);
+            verifyInvokedHandlersInOrder();
+        }
+    }
+
+    void UIElementIntegrationTests::VerifyElementCannotBeAddedAsItsOwnChild()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        xaml_controls::Border^ border = nullptr;
+        xaml_controls::Border^ child = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { border = nullptr; child = nullptr; }); } catch (...) {}
+        });
+        HRESULT selfChildResult = S_OK;
+        bool childIsNull = false;
+        int childCount = -1;
+        bool parentIsNull = false;
+
+        RunOnUIThread([&]()
+        {
+            border = ref new xaml_controls::Border();
+            try
+            {
+                border->Child = border;
+            }
+            catch (Platform::Exception^ e)
+            {
+                selfChildResult = e->HResult;
+            }
+            childIsNull = border->Child == nullptr;
+            childCount = xaml_media::VisualTreeHelper::GetChildrenCount(border);
+            parentIsNull = xaml_media::VisualTreeHelper::GetParent(border) == nullptr;
+        });
+        LOG_OUTPUT(L"Setting the Border as its own Child returned 0x%08x; Child is null: %d, visual children: %d.", selfChildResult, childIsNull, childCount);
+        VERIFY_ARE_EQUAL(E_INVALIDARG, selfChildResult);
+        VERIFY_IS_TRUE(childIsNull);
+        VERIFY_ARE_EQUAL(0, childCount);
+        VERIFY_IS_TRUE(parentIsNull);
+
+        LOG_OUTPUT(L"Another Border can then become the child and is laid out inside it.");
+        RunOnUIThread([&]()
+        {
+            child = ref new xaml_controls::Border();
+            child->Width = 20;
+            child->Height = 20;
+            border->Child = child;
+            TestServices::WindowHelper->WindowContent = border;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool childIsSet = false;
+        int childCountAfter = -1;
+        bool childIsVisualChild = false;
+        bool borderIsParent = false;
+        double childWidth = -1;
+        RunOnUIThread([&]()
+        {
+            childIsSet = ControlHelper::AreSameObject(child, border->Child);
+            childCountAfter = xaml_media::VisualTreeHelper::GetChildrenCount(border);
+            childIsVisualChild = childCountAfter == 1 && ControlHelper::AreSameObject(child, xaml_media::VisualTreeHelper::GetChild(border, 0));
+            borderIsParent = ControlHelper::AreSameObject(border, xaml_media::VisualTreeHelper::GetParent(child));
+            childWidth = child->ActualWidth;
+        });
+        VERIFY_IS_TRUE(childIsSet);
+        VERIFY_ARE_EQUAL(1, childCountAfter);
+        VERIFY_IS_TRUE(childIsVisualChild);
+        VERIFY_IS_TRUE(borderIsParent);
+        VERIFY_ARE_EQUAL(20.0, childWidth);
     }
 
     void UIElementIntegrationTests::BringIntoViewVerticallyWithOptions(

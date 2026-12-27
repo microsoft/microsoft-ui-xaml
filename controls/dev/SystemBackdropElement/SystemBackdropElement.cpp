@@ -6,6 +6,7 @@
 #include "RuntimeProfiler.h"
 #include "SystemBackdropElement.h"
 #include "SharedHelpers.h"
+#include "winrt/Microsoft.UI.Composition.SystemBackdrops.h"
 
 SystemBackdropElement::SystemBackdropElement()
 {
@@ -23,8 +24,20 @@ SystemBackdropElement::SystemBackdropElement()
             // back in Loaded state.
             if (!IsLoaded())
             {
+                // Detach the placement visual too. Otherwise, if the backdrop is cleared while the element is
+                // unloaded, nothing detaches it and it stays attached after the element is loaded again.
+                if (m_backdropLink)
+                {
+                    winrt::Microsoft::UI::Xaml::Hosting::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
+                }
                 ReleaseCompositionResources();
             }
+        }
+    });
+    ActualThemeChanged({
+        [this](auto const&, auto const&)
+        {
+            UpdateSystemBackdropTheme();
         }
     });
 }
@@ -104,7 +117,7 @@ winrt::Size SystemBackdropElement::ArrangeOverride(winrt::Size const& finalSize)
 
 void SystemBackdropElement::UpdatePlacementVisual()
 {
-    if (!IsLoaded())
+    if (!IsLoaded() || !m_systemBackdrop)
     {
         return;
     }
@@ -214,7 +227,24 @@ void SystemBackdropElement::TryConnectSystemBackdrop()
         {
             m_systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
             m_registeredWithSystemBackdrop = true;
+            UpdateSystemBackdropTheme();
         }
+    }
+}
+
+// The backdrop's default configuration takes its theme from XamlRoot.Content. Use this element's theme instead, so a
+// SystemBackdropElement under a different RequestedTheme (e.g. a Dark CommandBar in a Light window) matches its content.
+void SystemBackdropElement::UpdateSystemBackdropTheme()
+{
+    auto xamlRoot = XamlRoot();
+    if (!m_registeredWithSystemBackdrop || !m_systemBackdrop || !m_backdropLink || !xamlRoot)
+    {
+        return;
+    }
+
+    if (auto configuration = m_systemBackdrop.GetDefaultSystemBackdropConfiguration(m_backdropLink.SystemBackdropTarget(), xamlRoot))
+    {
+        configuration.Theme(static_cast<winrt::Microsoft::UI::Composition::SystemBackdrops::SystemBackdropTheme>(ActualTheme()));
     }
 }
 

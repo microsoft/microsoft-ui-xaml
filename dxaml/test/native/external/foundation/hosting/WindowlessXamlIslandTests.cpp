@@ -48,8 +48,8 @@ namespace wrl = Microsoft::WRL;
 #define LOG_UIA(...) 
 //#define LOG_UIA(...) LOG_OUTPUT(__VA_ARGS__)
 
-#include "ApplicationWithMuxc.h"
 #include "XamlIslandTestUtil.h"
+#include "ApplicationWithMuxc.h"
 #include "TestAutomationNode.h"
 
 // Return a string that describes an automation element.
@@ -265,6 +265,12 @@ struct WindowlessXamlIslandScene
         link->ParentAutomationProviderRequested -= parentAutomationProviderRequestedToken;
         link->NextSiblingAutomationProviderRequested -= nextSiblingAutomationProviderRequestedToken;
         link->PreviousSiblingAutomationProviderRequested -= previousSiblingAutomationProviderRequestedToken;
+
+        inputFocusNavigationHost = nullptr;
+        xamlIsland = nullptr;
+        link = nullptr;
+        rootIsland = nullptr;
+        appWindow = nullptr;
     }
 
     AppWindow^ appWindow;
@@ -282,6 +288,24 @@ struct WindowlessXamlIslandScene
 
 };
 
+bool WindowlessXamlIslandTests::ClassSetup()
+{
+    // Prevent last-apartment COM teardown between tests while still allowing WinUI shutdown.
+    VERIFY_SUCCEEDED(::CoIncrementMTAUsage(&m_mtaUsageCookie));
+    return true;
+}
+
+bool WindowlessXamlIslandTests::ClassCleanup()
+{
+    ReleaseSharedXamlIslandTestApplication();
+    if (m_mtaUsageCookie)
+    {
+        VERIFY_SUCCEEDED(::CoDecrementMTAUsage(m_mtaUsageCookie));
+        m_mtaUsageCookie = nullptr;
+    }
+    return true;
+}
+
 bool WindowlessXamlIslandTests::TestSetup()
 {
     // Need a better way to do this. This breaks between every test. Without it, we don't get a chance to attach at all.
@@ -297,17 +321,19 @@ bool WindowlessXamlIslandTests::TestCleanup()
 
 void WindowlessXamlIslandTests::ValidateUiaTree()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
-        auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+        auto app = EnsureXamlIslandTestApplication();
+        auto manager = WindowsXamlManager::InitializeForCurrentThread();
+        VerifyCurrentXamlIslandTestApplication(app);
 
         windowlessXamlIslandScene.Create(dqc->DispatcherQueue);
 
@@ -319,7 +345,7 @@ void WindowlessXamlIslandTests::ValidateUiaTree()
         windowlessXamlIslandScene.Cleanup();
 
         dqc->ShutdownQueue();
-        app->Cleanup();
+        manager = nullptr;
 
         LOG_OUTPUT(L"  Exiting UI thread...");
     });
@@ -450,17 +476,19 @@ L"    Node Name=[Node3] Class=[TestClass] ParentName=[Node1]\n";
 
 void WindowlessXamlIslandTests::ValidateTabNavigation()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
-        auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+        auto app = EnsureXamlIslandTestApplication();
+        auto manager = WindowsXamlManager::InitializeForCurrentThread();
+        VerifyCurrentXamlIslandTestApplication(app);
 
         windowlessXamlIslandScene.Create(dqc->DispatcherQueue);
 
@@ -472,7 +500,7 @@ void WindowlessXamlIslandTests::ValidateTabNavigation()
         windowlessXamlIslandScene.Cleanup();
 
         dqc->ShutdownQueue();
-        app->Cleanup();
+        manager = nullptr;
 
         LOG_OUTPUT(L"  Exiting UI thread...");
     });
@@ -518,17 +546,19 @@ void WindowlessXamlIslandTests::ValidateTabNavigation()
 
 void WindowlessXamlIslandTests::ValidateDatePickerTimePickerDontCrash()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
-        auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+        auto app = EnsureXamlIslandTestApplication();
+        auto manager = WindowsXamlManager::InitializeForCurrentThread();
+        VerifyCurrentXamlIslandTestApplication(app);
 
         windowlessXamlIslandScene.Create(dqc->DispatcherQueue);
 
@@ -540,7 +570,7 @@ void WindowlessXamlIslandTests::ValidateDatePickerTimePickerDontCrash()
         windowlessXamlIslandScene.Cleanup();
 
         dqc->ShutdownQueue();
-        app->Cleanup();
+        manager = nullptr;
 
         LOG_OUTPUT(L"  Exiting UI thread...");
     });
@@ -579,17 +609,19 @@ void WindowlessXamlIslandTests::ValidateDatePickerTimePickerDontCrash()
 
 void WindowlessXamlIslandTests::ValidateWebView2DoesntCrash()
 {
-    VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
 
     DispatcherQueue^ uiThreadDq;
     Event uiThreadReady;
     WindowlessXamlIslandScene windowlessXamlIslandScene;
 
     auto uiThread = RunOnNewThread([&]() {
-        VERIFY_SUCCEEDED(::RoInitialize(RO_INIT_SINGLETHREADED));
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
         auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
 
-        auto app { ref new XamlIslandTests_ApplicationWithMuxc()};
+        auto app = EnsureXamlIslandTestApplication();
+        auto manager = WindowsXamlManager::InitializeForCurrentThread();
+        VerifyCurrentXamlIslandTestApplication(app);
 
         windowlessXamlIslandScene.Create(dqc->DispatcherQueue);
 
@@ -601,7 +633,7 @@ void WindowlessXamlIslandTests::ValidateWebView2DoesntCrash()
         windowlessXamlIslandScene.Cleanup();
 
         dqc->ShutdownQueue();
-        app->Cleanup();
+        manager = nullptr;
 
         LOG_OUTPUT(L"  Exiting UI thread...");
     });
