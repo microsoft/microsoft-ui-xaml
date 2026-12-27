@@ -1366,6 +1366,11 @@ Cleanup:
         const HRESULT detachedResult = spDetachedExpression->OnDetached(this);
         hr = FAILED(hr) ? hr : detachedResult;
     }
+    if (fBindingDone)
+    {
+        const HRESULT bindingSetResult = pExpression->OnBindingSet();
+        hr = FAILED(hr) ? hr : bindingSetResult;
+    }
     ctl::release_interface(pExpression);
     RRETURN(hr);
 }
