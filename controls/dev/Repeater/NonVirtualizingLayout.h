@@ -10,6 +10,8 @@ class NonVirtualizingLayout :
     public winrt::implementation::NonVirtualizingLayoutT<NonVirtualizingLayout, Layout>
 {
 public:
+    ForwardRefToBaseReferenceTracker(Layout)
+
     NonVirtualizingLayout();
 
 #pragma region INonVirtualizingLayoutOverrides

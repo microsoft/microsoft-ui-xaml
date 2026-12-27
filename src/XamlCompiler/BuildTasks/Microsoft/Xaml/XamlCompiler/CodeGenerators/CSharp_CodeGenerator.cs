@@ -86,6 +86,16 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             return $"({Globalize(destinationType)}){sourceName}";
         }
 
+        // C# union types are surfaced to templates as a boxed wrapper (an IUnion) around the actual case value,
+        // so DataTemplate items need to be unwrapped before being cast to the template's x:DataType. This only
+        // applies to templates that receive items, and not to ControlTemplates (whose data root is the templated
+        // parent), and only if a union with a case type related to the data type exists, so no other template
+        // pays any cost for this.
+        public bool NeedsUnionUnwrapping(BindUniverse bindUniverse)
+        {
+            return bindUniverse.NeedsIDataTemplateExtension && ProjectInfo.UnionTypes.CanBeUnionCase(bindUniverse.DataRootType);
+        }
+
         public string NotCLSCompliantAttribute
         {
             get

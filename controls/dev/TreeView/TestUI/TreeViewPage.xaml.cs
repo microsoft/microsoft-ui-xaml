@@ -16,6 +16,7 @@ using Microsoft.UI.Private.Media;
 using System.Collections.ObjectModel;
 using MUXControlsTestApp.Utilities;
 using System.Threading.Tasks;
+using System.Runtime.InteropServices;
 
 namespace MUXControlsTestApp
 {
@@ -141,6 +142,16 @@ namespace MUXControlsTestApp
             }
         }
 
+        // Reports the focused TreeViewItem and its FocusState, e.g. "Root.0:Keyboard" (or the type of any other focused
+        // element). Clicking this button through UIA Invoke doesn't move focus, so this reads what had focus before.
+        private void GetFocusedItemState_Click(object sender, RoutedEventArgs e)
+        {
+            var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot);
+            var node = focused is TreeViewItem item ? TestTreeView.NodeFromContainer(item) : null;
+            var name = node != null ? node.Content.ToString() : (focused != null ? focused.GetType().Name : "null");
+            Results.Text = name + ":" + ((focused as UIElement)?.FocusState.ToString() ?? "none");
+        }
+
         private void TestTreeView_ItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
         {
             var data = ((TreeViewNode)args.InvokedItem).Content.ToString();
@@ -151,7 +162,40 @@ namespace MUXControlsTestApp
                 var node = args.InvokedItem as TreeViewNode;
                 node.IsExpanded = !node.IsExpanded;
             }
+
+            if (_nativeEdit != IntPtr.Zero)
+            {
+                // Like an app that moves focus to a native control outside the XAML island when an item is invoked.
+                SetFocus(_nativeEdit);
+            }
         }
+
+        // Adds a native EDIT window outside the XAML island; TestTreeView's ItemInvoked then moves Win32 focus to it.
+        private void MoveFocusOutsideIslandOnInvoke_Click(object sender, RoutedEventArgs e)
+        {
+            if (_nativeEdit == IntPtr.Zero)
+            {
+                const int WS_CHILD = 0x40000000, WS_VISIBLE = 0x10000000, WS_BORDER = 0x00800000;
+                _nativeEdit = CreateWindowEx(0, "EDIT", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 0, 0, 4, 4,
+                    WinRT.Interop.WindowNative.GetWindowHandle(App.CurrentWindow), IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                Unloaded += (s, args) =>
+                {
+                    DestroyWindow(_nativeEdit);
+                    _nativeEdit = IntPtr.Zero;
+                };
+            }
+        }
+
+        private IntPtr _nativeEdit;
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr CreateWindowEx(int exStyle, string className, string windowName, int style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+
+        [DllImport("user32.dll")]
+        private static extern bool DestroyWindow(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SetFocus(IntPtr hwnd);
 
         private void TestTreeViewContentMode_ItemInvoked(TreeView sender, TreeViewItemInvokedEventArgs args)
         {
@@ -398,6 +442,12 @@ namespace MUXControlsTestApp
                 listControl = FindVisualChildByName(ContentModeTestTreeView, "ListControl") as TreeViewList;
             }
             Results.Text = (listControl.Items.Count).ToString();
+        }
+
+        private void GetRoot0IsExpanded_Click(object sender, RoutedEventArgs e)
+        {
+            var treeView = IsInContentMode() ? ContentModeTestTreeView : TestTreeView;
+            Results.Text = treeView.RootNodes[0].Children[0].IsExpanded.ToString();
         }
 
         private void GetTree2ItemCount_Click(object sender, RoutedEventArgs e)
@@ -666,6 +716,21 @@ namespace MUXControlsTestApp
                     Results.Text = "Expanding Raised";
                 };
             }
+        }
+
+        private void SetRoot1RetainedContainerState_Click(object sender, RoutedEventArgs e)
+        {
+            var node = ContentModeTestTreeView.RootNodes[0].Children[1];
+            var container = (TreeViewItem)ContentModeTestTreeView.ContainerFromNode(node);
+            node.IsExpanded = false;
+
+            // Recreate the state after reuse without depending on deferred-clear/scroll timing:
+            // the container retains its lazy-child flag, but the new node has not received it.
+            container.HasUnrealizedChildren = true;
+            node.HasUnrealizedChildren = false;
+            // Container preparation shows the chevron based on the retained container flag.
+            container.GlyphOpacity = 1;
+            Results.Text = $"Container: {container.HasUnrealizedChildren}; Node: {node.HasChildren}";
         }
 
         private void SetupDragDropHandlersForApiTest_Click(object sender, RoutedEventArgs e)
