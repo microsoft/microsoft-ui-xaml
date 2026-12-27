@@ -237,6 +237,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(RevealFocusTravelingSpotlight)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal focus down, up, right and left between 200x100 buttons animates the traveling spotlight from outside the new element (on the side focus came from) to its center, with a duration proportional to the distance traveled; the first focus has no traveling spotlight")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RevealFocusTravelingThreshold)
+                TEST_METHOD_PROPERTY(L"Description", L"The traveling spotlight runs only when the new element is more than 70 DIPs long in the direction of travel (70 does not, 71 does, vertically and horizontally), and an exactly diagonal move travels vertically")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(RevealFocusColorChangeKeepsGlowSurface)
+                TEST_METHOD_PROPERTY(L"Description", L"Moving reveal keyboard focus from a red to a blue FocusVisualPrimaryBrush button of the same primary thickness, and then to a blue button with another primary thickness, draws each focused button's focus border in its own color (and not the previous one) with exactly one reveal glow visual; which reveal brushes are rebuilt or reused is only logged")
+            END_TEST_METHOD()
+
             struct NudgeInsideArgs
             {
                 ::Windows::UI::Color PrimaryColor = Microsoft::UI::Colors::Yellow;

@@ -21,6 +21,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <ClInclude Include="AllocationUnitTests.h"/>
         <ClInclude Include="BitVectorUnitTests.h"/>
         <ClInclude Include="RenderingResourceDiagnosticsTests.h"/>
         <ClInclude Include="CompactInlineVectorUnitTests.h"/>
@@ -29,6 +30,7 @@
         <ClInclude Include="ThreadLocalStorageUnitTests.h"/>
         <ClInclude Include="VectorTreeUnitTests.h"/>
 
+        <ClCompile Include="AllocationUnitTests.cpp"/>
         <ClCompile Include="CompactInlineVectorUnitTests.cpp"/>
         <ClCompile Include="IndexedListUnitTests.cpp"/>
         <ClCompile Include="SmartPointerUnitTests.cpp"/>

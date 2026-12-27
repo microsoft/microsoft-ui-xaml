@@ -7,7 +7,7 @@
 #include "NonVirtualizingLayout.g.h"
 
 class Layout :
-    public winrt::implementation::LayoutT<Layout, winrt::composable>
+    public ReferenceTracker<Layout, winrt::implementation::LayoutT, winrt::composable>
 {
 public:
 #pragma region ILayout

@@ -18,6 +18,7 @@
 #include "Window.g.h"
 #include "DragDropInternal.h"
 #include "focusmgr.h"
+#include <FocusProperties.h>
 #include "VisualTreeHelper.h"
 #include "IncrementalLoadingAdapter.h"
 #include "ConnectedAnimation.g.h"
@@ -189,6 +190,7 @@ _Check_return_ HRESULT ListViewBase::OnPropertyChanged2(_In_ const PropertyChang
         // so that when tabbing into the control we dont jump to the remembered index. It
         // is likely not representing the same data item
         SetLastFocusedIndex(0);
+        m_isReorderBlockedByViewValid = false;
     case KnownPropertyIndex::ListViewBase_IncrementalLoadingTrigger:
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         {
@@ -3041,12 +3043,63 @@ ListViewBase::OnGettingFocus(_In_ xaml::IUIElement* sender, _In_ xaml_input::IGe
                 }
 
                 // Scroll once, directly to the padded position the focus change would otherwise correct to, unless focus is
-                // not moving to the container after all (a handler canceled the change or focus cannot be redirected).
+                // not moving to the container (or its preserved child) after all (a handler canceled the change or focus
+                // cannot be redirected).
                 BOOLEAN isCanceled = FALSE;
                 IFC_RETURN(args->get_Cancel(&isCanceled));
                 if (focusMoved && !isCanceled)
                 {
-                    IFC_RETURN(ScrollIntoViewWithFocusPadding(focusIndexContainer.Cast<UIElement>(), focusIndex));
+                    ctl::ComPtr<IDependencyObject> targetBeforeLayout;
+                    IFC_RETURN(args->get_NewFocusedElement(&targetBeforeLayout));
+
+                    ctl::ComPtr<IUIElement> focusTarget;
+                    if (isAncestor)
+                    {
+                        focusTarget = newFocusedElement.AsOrNull<IUIElement>();
+                    }
+                    if (!focusTarget)
+                    {
+                        focusTarget = focusIndexContainer.AsOrNull<IUIElement>();
+                    }
+                    if (focusTarget)
+                    {
+                        IFC_RETURN(ScrollIntoViewWithFocusPadding(focusTarget.Cast<UIElement>(), focusIndex));
+                    }
+
+                    // ScrollIntoViewWithFocusPadding can flush layout synchronously (running LayoutUpdated/ViewChanged
+                    // handlers) before UpdateFocus commits. Recheck the final target if no callback canceled or
+                    // redirected focus, so UpdateFocus never receives an unfocusable target.
+                    IFC_RETURN(args->get_Cancel(&isCanceled));
+                    if (!isCanceled)
+                    {
+                        ctl::ComPtr<IDependencyObject> finalTarget;
+                        IFC_RETURN(args->get_NewFocusedElement(&finalTarget));
+                        if (finalTarget && ctl::are_equal(finalTarget.Get(), targetBeforeLayout.Get()))
+                        {
+                            CDependencyObject* finalTargetCore = finalTarget.Cast<DependencyObject>()->GetHandle();
+                            if (!FocusProperties::IsFocusable(finalTargetCore, true /*ignoreOffScreenPosition*/))
+                            {
+                                BOOLEAN recovered = FALSE;
+                                if (isAncestor && !ctl::are_equal(finalTarget.Get(), focusIndexContainer.Get()))
+                                {
+                                    CDependencyObject* containerCore = focusIndexContainer.Cast<DependencyObject>()->GetHandle();
+                                    if (FocusProperties::IsFocusable(containerCore, true /*ignoreOffScreenPosition*/))
+                                    {
+                                        IFC_RETURN(static_cast<GettingFocusEventArgs*>(args)->TrySetNewFocusedElement(focusIndexContainer.Get(), &recovered));
+                                        if (recovered)
+                                        {
+                                            IFC_RETURN(args->put_Handled(TRUE));
+                                        }
+                                    }
+                                }
+                                if (!recovered)
+                                {
+                                    BOOLEAN canceled = FALSE;
+                                    IFC_RETURN(static_cast<GettingFocusEventArgs*>(args)->TryCancel(&canceled));
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

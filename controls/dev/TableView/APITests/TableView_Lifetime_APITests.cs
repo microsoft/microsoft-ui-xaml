@@ -10,6 +10,7 @@ using MUXControlsTestApp.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
@@ -98,8 +99,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a TableView bound through a shaped source with live sort-key tracking is still collected after unload.")]
-        public void VerifyTableViewIsCollectedAfterShapedSourceWithLiveTracking()
+        [TestProperty("Description", "Verifies a TableView whose header sorted its internal view is still collected after unload.")]
+        public void VerifyTableViewIsCollectedAfterHeaderSort()
         {
             var items = new ObservableCollection<NotifyingPerson>(
                 Enumerable.Range(0, 40).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i % 5}" }));
@@ -119,6 +120,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
             Verify.AreEqual(40, items.Count, "The items must still be alive after the table was collected.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies the views a CollectionViewSource replaces when its Source changes, and their sources, are collected while the CollectionViewSource (with a sort rule and a Filter handler) and the header-sorted TableView bound to it stay alive.")]
+        public void VerifyReplacedCollectionViewSourceViewsAreCollected()
+        {
+            CollectionViewSource cvs = null;
+            TableView tableView = null;
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() =>
+            {
+                cvs = new CollectionViewSource { Source = MakeNotifyingPeople() };
+                cvs.SortDescriptions.Add(new Microsoft.UI.Xaml.Data.SortDescription("Role", CollectionViewSortDirection.Ascending));
+                cvs.Filter += (sender, args) => args.Accepted = true;
+                tableView = CreateTableView(cvs.View, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+                tableView.SetBinding(TableView.ItemsSourceProperty, new Binding { Source = cvs });
+                LoadContent(tableView);
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Precondition: the Name column sorts."));
+            SettleAfterLoad();
+
+            for (var replacement = 0; replacement < 5; replacement++)
+            {
+                var name = $"Replacement {replacement}";
+                RunOnUIThread.Execute(() => TrackViewAndReplaceSource(cvs, tracked, name));
+                SettleAfterLoad();
+            }
+
+            AssertCollected(tracked);
+
+            RunOnUIThread.Execute(() => Verify.AreSame(cvs.View, tableView.ItemsSource, "The table shows the current View."));
+            GC.KeepAlive(cvs);
+            GC.KeepAlive(tableView);
+        }
+
+        private static ObservableCollection<NotifyingPerson> MakeNotifyingPeople()
+            => new ObservableCollection<NotifyingPerson>(
+                Enumerable.Range(0, 20).Select(i => new NotifyingPerson { Name = $"Person {i}", Role = $"Role {i % 5}" }));
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void TrackViewAndReplaceSource(CollectionViewSource cvs, Dictionary<string, WeakReference> tracked, string name)
+        {
+            tracked[name + " view"] = new WeakReference(cvs.View);
+            tracked[name + " source"] = new WeakReference(cvs.Source);
+            cvs.Source = MakeNotifyingPeople();
         }
 
         [TestMethod]
@@ -190,182 +239,45 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "Verifies a TableViewSource whose shaping delegates capture the source is collected after its TableView unloads (GitHub #12474).")]
-        [TestProperty("data:Shaping", "{GroupBy, GroupByWithIdentity, Sort, Filter, ParentBy}")]
-        public void VerifyShapedSourceIsCollectedWhenItsDelegatesCaptureIt()
+        [TestProperty("Description", "Verifies source changes that reach an unloaded TableView released on the finalizer thread, before its queued delete runs, do not call into it.")]
+        public void VerifySourceChangesSkipATableViewReleasedOffThread()
         {
-            var shaping = ((string)TestContext.DataRow["Shaping"]).Trim();
             var items = new ObservableCollection<Person>(MakeManyItems(40));
             var tracked = new Dictionary<string, WeakReference>();
+            var selectionChanges = new int[1];
 
-            RunOnUIThread.Execute(() => CreateAndLoadSelfCapturingShapedTable(items, shaping, tracked));
-
-            SettleAfterLoad();
-
-            RunOnUIThread.Execute(() => Content = null);
-
-            AssertCollected(tracked);
-
-            Verify.AreEqual(40, items.Count, "The items must still be alive after the source was collected.");
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a cleared or replaced shaping delegate is released while its TableViewSource stays alive.")]
-        [TestProperty("data:Change", "{ClearGroupBy, ReplaceGroupBy, ClearFilter, ReplaceFilter, ClearSort, RemoveSort}")]
-        public void VerifyClearedOrReplacedDelegateIsReleasedWhileTheSourceLives()
-        {
-            var change = ((string)TestContext.DataRow["Change"]).Trim();
-            var items = new ObservableCollection<Person>(MakeManyItems(40));
-            var tracked = new Dictionary<string, WeakReference>();
-            TableViewSource source = null;
-            TableView tableView = null;
-
-            RunOnUIThread.Execute(() =>
-            {
-                source = TableViewSource.From(items);
-                tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 300);
-                LoadContent(tableView);
-                tracked["Delegate"] = DeclareThenClearOrReplace(source, change);
-                tableView.UpdateLayout();
-            });
-
-            SettleAfterLoad();
-
-            AssertCollected(tracked);
-
-            // The replacement delegates must still shape a new item after the GC.
-            RunOnUIThread.Execute(() =>
-            {
-                items.Add(new Person { Name = "Person 40", Role = "Excluded" });
-                items.Add(new Person { Name = "Person 41", Role = "Role 41" });
-            });
-            SettleAfterLoad();
-
-            RunOnUIThread.Execute(() =>
-            {
-                var projected = GetProjectedItems(tableView);
-                switch (change)
-                {
-                    case "ReplaceGroupBy":
-                        Verify.AreEqual(42 * 2, projected.Count, "Grouped by Name, every item must head its own group.");
-                        Verify.AreEqual(42, projected.OfType<Person>().Count(), "Every item, including the new one, must project once.");
-                        break;
-                    case "ReplaceFilter":
-                        Verify.AreEqual(41, projected.Count, "The replacement predicate must exclude the new Excluded item.");
-                        Verify.IsFalse(projected.OfType<Person>().Any(p => p.Role == "Excluded"), "The Excluded item must be filtered out.");
-                        break;
-                    default:
-                        Verify.AreEqual(42, projected.Count, "With the shaping cleared, every item must project as a plain row.");
-                        break;
-                }
-            });
-            GC.KeepAlive(source);
-            GC.KeepAlive(tableView);
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a TableViewSource whose shaping delegates capture it keeps shaping across GCs, and after an unload and a reload into a new TableView.")]
-        [TestProperty("data:Shaping", "{GroupBy, GroupByWithIdentity, Sort, Filter, ParentBy}")]
-        public void VerifyShapedSourceKeepsShapingAcrossUnloadReloadAndCollection()
-        {
-            var shaping = ((string)TestContext.DataRow["Shaping"]).Trim();
-            var grouped = shaping.StartsWith("GroupBy");
-            var items = new ObservableCollection<Person>(
-                new[] { "A", "B", "A", "B", "C", "A" }.Select((role, i) => new Person { Name = $"Person {i}", Role = role }));
-            // GroupBy: 3 headers and 6 rows. Filter drops C; ParentBy nests C, collapsed, under Person 0.
-            var shapedCount = grouped ? 6 + 3 : shaping == "Sort" ? 6 : 5;
-            var firstTable = new Dictionary<string, WeakReference>();
-            TableViewSource source = null;
-            TableView tableView = null;
-
-            RunOnUIThread.Execute(() =>
-            {
-                source = CreateSelfCapturingShapedSource(items, shaping);
-                firstTable["TableView"] = LoadInNewTable(source);
-            });
-            SettleAfterLoad();
-
-            RunOnUIThread.Execute(() => Content = null);
-            AssertCollected(firstTable);
-
-            RunOnUIThread.Execute(() =>
-            {
-                tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 600);
-                LoadContent(tableView);
-            });
-            SettleAfterLoad();
-
-            RunOnUIThread.Execute(() =>
-            {
-                Verify.AreEqual(shapedCount, GetProjectedCount(tableView), "A reloaded source must still be shaped.");
-                // From here only the loaded table keeps the source and its delegates alive.
-                source = null;
-            });
-
-            CollectGarbage();
-
-            RunOnUIThread.Execute(() =>
-            {
-                items.Add(new Person { Name = "Person 6", Role = "D" });
-                // Filtered out, or a collapsed child of Person 0 under ParentBy.
-                items.Add(new Person { Name = "Person 7", Role = "C" });
-            });
-            SettleAfterLoad();
-
-            RunOnUIThread.Execute(() =>
-            {
-                switch (shaping)
-                {
-                    case "Sort":
-                        Verify.AreEqual(shapedCount + 2, GetProjectedCount(tableView), "Both new items must project.");
-                        Verify.AreEqual("D", ((Person)GetProjectedItem(tableView, 0)).Role, "The key selector must still sort the new D item first, descending.");
-                        break;
-                    case "Filter":
-                    case "ParentBy":
-                        Verify.AreEqual(shapedCount + 1, GetProjectedCount(tableView), "Only the new D item may project as a new row.");
-                        Verify.IsFalse(GetProjectedItems(tableView).OfType<Person>().Any(p => p.Name == "Person 7"), "The delegates must still keep Person 7 out of the projection.");
-                        break;
-                    default:
-                        Verify.AreEqual(shapedCount + 2 + 1, GetProjectedCount(tableView), "The key selector must still bucket the new items: one into C, one into a new group D.");
-                        var keys = GetProjectedElements(tableView).OfType<TableViewGroupHeader>().Select(h => (h.Content as TableViewGroupInfo)?.Key as string).ToList();
-                        Verify.IsTrue(keys.Contains("D"), $"The new item must start group D; groups: {string.Join(", ", keys)}.");
-                        break;
-                }
-            });
-        }
-
-        [TestMethod]
-        [TestProperty("Description", "Verifies a collection change that reaches a shaped source after the GC collected its delegates, but before the source's posted delete runs, does not throw into the app's collection call.")]
-        [TestProperty("data:Shaping", "{GroupBy, GroupByWithIdentity, ParentBy}")]
-        public void VerifyCollectionChangeOnCollectedSourceDoesNotThrow()
-        {
-            var shaping = ((string)TestContext.DataRow["Shaping"]).Trim();
-            var items = new ObservableCollection<Person>(MakeManyItems(40));
-            var tracked = new Dictionary<string, WeakReference>();
-
-            RunOnUIThread.Execute(() => CreateAndLoadSelfCapturingShapedTable(items, shaping, tracked));
+            RunOnUIThread.Execute(() => CreateAndLoadSelectedTable(items, tracked, selectionChanges));
             SettleAfterLoad();
             RunOnUIThread.Execute(() => Content = null);
             SettleAfterLoad();
 
             var collected = false;
+            var raisedBefore = 0;
             Exception thrown = null;
             RunOnUIThread.Execute(() =>
             {
-                // Collected on the UI thread, so the delete the finalizer posts here cannot run before the Add.
+                raisedBefore = selectionChanges[0];
+                // Collected on the UI thread, so the delete the finalizer posts here cannot run before the changes.
                 for (var attempt = 0; attempt < 5 && !collected; attempt++)
                 {
                     GC.Collect();
                     GC.WaitForPendingFinalizers();
                     GC.Collect();
-                    collected = !tracked["KeySelector"].IsAlive;
+                    collected = !tracked["TableView"].IsAlive;
                 }
+
+                // The second collection queues more finalizers (CsWinRT's event source and object references hold the
+                // table too); until they run, the table is still referenced, not released.
+                GC.WaitForPendingFinalizers();
 
                 if (collected)
                 {
                     try
                     {
-                        items.Add(new Person { Name = "Person 40", Role = "Role 40" });
+                        // Removes the selected row, inserts one, then resets.
+                        items.RemoveAt(0);
+                        items.Insert(0, new Person { Name = "Person 40", Role = "Role 40" });
+                        items.Clear();
                     }
                     catch (Exception e)
                     {
@@ -373,11 +285,105 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }
             });
+            SettleAfterLoad();
 
-            Verify.IsTrue(collected, "Precondition: the key selector was collected while the source was still subscribed.");
-            Verify.IsNull(thrown, $"A collection change must not throw into the app once the source is obsolete: {thrown}");
-            Verify.AreEqual(41, items.Count, "The app's Add must complete.");
+            Verify.IsTrue(collected, "Precondition: the TableView was collected while its rows were still subscribed to the source.");
+            Verify.IsNull(thrown, $"A source change must not reach a released TableView: {thrown}");
+            Verify.AreEqual(raisedBefore, selectionChanges[0], "A released TableView must not raise SelectionChanged for later source changes.");
+            Verify.AreEqual(0, items.Count, "The app's changes must complete.");
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a templated TableView's native object is deleted once its wrapper is collected: an app column it holds is released.")]
+        public void VerifyCollectedTableViewIsDeleted()
+        {
+            var items = new SubscriberCountingCollection(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            WeakReference column = null;
+
+            RunOnUIThread.Execute(() => column = CreateAndLoadTableWithAppColumn(items, tracked));
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Verify.IsGreaterThan(items.Subscribers, 0, "Precondition: the table listens to the source."));
+
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+            RunOnUIThread.Execute(() => Log.Comment($"Source subscribers after unload: {items.Subscribers}."));
             AssertCollected(tracked);
+
+            // Only the table's columns collection holds the app's column (a plain COM reference), so it is collected only
+            // once the table is deleted; the release reaching zero off the UI thread queues the delete there.
+            for (var attempt = 0; attempt < 5 && column.IsAlive; attempt++)
+            {
+                CollectGarbage(passes: 1);
+            }
+            RunOnUIThread.Execute(() => Log.Comment($"Source subscribers after collection: {items.Subscribers}."));
+
+            Verify.IsFalse(column.IsAlive, "A collected TableView must be deleted and release its columns.");
+            Verify.AreEqual(0, items.Subscribers, "Nothing of the deleted table listens to the source.");
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private WeakReference CreateAndLoadTableWithAppColumn(object itemsSource, Dictionary<string, WeakReference> tracked)
+        {
+            CreateAndLoadSelectedTable(itemsSource, tracked, new int[1]);
+            var tableView = (TableView)Content;
+            var column = new ProbeColumn { Header = "Probe" };
+            tableView.Columns.Add(column);
+            tableView.UpdateLayout();
+            return new WeakReference(column);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a TableView the app keeps across removal from the tree and a collection, then puts back, still follows its source.")]
+        public void VerifyTableViewReattachedAfterCollectionFollowsItsSource()
+        {
+            var items = new ObservableCollection<Person>(MakeManyItems(40));
+            var tracked = new Dictionary<string, WeakReference>();
+            TableView tableView = null;
+            object selected = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                CreateAndLoadSelectedTable(items, tracked, new int[1]);
+                tableView = (TableView)Content;
+                selected = tableView.SelectedItem;
+            });
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() => Content = null);
+            SettleAfterLoad();
+            CollectGarbage();
+            Verify.IsTrue(tracked["TableView"].IsAlive, "Precondition: the app keeps the table.");
+
+            RunOnUIThread.Execute(() => LoadContent(tableView));
+            SettleAfterLoad();
+
+            var added = new Person { Name = "A new person", Role = "Role" };
+            RunOnUIThread.Execute(() => items.Insert(0, added));
+            SettleAfterLoad();
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.UpdateLayout();
+                Verify.AreSame(selected, tableView.SelectedItem, "The selection stays on its item.");
+                Verify.AreEqual(1, tableView.SelectedIndex, "SelectedIndex moved with the item.");
+                var first = GetRowsRepeater(tableView).TryGetElement(0) as FrameworkElement;
+                Verify.IsNotNull(first, "The first row is realized.");
+                Verify.AreSame(added, first.DataContext, "The first row shows the inserted item.");
+            });
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void CreateAndLoadSelectedTable(object itemsSource, Dictionary<string, WeakReference> tracked, int[] selectionChanges)
+        {
+            var tableView = CreateTableView(itemsSource, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+            tableView.SelectionChanged += (s, e) => selectionChanges[0]++;
+            LoadContent(tableView);
+            tableView.UpdateLayout();
+            tableView.Select(0);
+            Verify.AreEqual(0, tableView.SelectedIndex, "Precondition: row 0 is selected.");
+
+            tracked["TableView"] = new WeakReference(tableView);
         }
 
         [TestMethod]
@@ -403,14 +409,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyGroupHeaderPeersDoNotKeepTheTableAlive()
         {
             var items = Enumerable.Range(0, 80).Select(i => new Person { Name = $"Person {i}", Role = $"G{i / 10}" }).ToList();
-            TableViewSource source = null;
+            Microsoft.UI.Xaml.Data.CollectionViewSource source = null;
             var tracked = new Dictionary<string, WeakReference>();
 
             RunOnUIThread.Execute(() =>
             {
-                source = TableViewSource.From(items);
-                source.GroupBy(item => (object)((Person)item).Role);
-                CreateAndLoadTable(source, tracked);
+                source = TableViewShapingTestHelpers.MakeShapingView(items, "Role");
+                CreateAndLoadTable(source.View, tracked);
             });
             SettleAfterLoad();
 
@@ -543,104 +548,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void CreateAndLoadShapedTable(object itemsSource, Dictionary<string, WeakReference> tracked)
         {
-            var source = TableViewSource.From(itemsSource);
-            source.Sort("Name", SortDirection.Ascending);
-
-            var tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 300);
-            LoadContent(tableView);
-
-            tracked["TableView"] = new WeakReference(tableView);
-            tracked["TableViewSource"] = new WeakReference(source);
-        }
-
-        // Each delegate captures the source, as an app closure that also uses the source does.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private void CreateAndLoadSelfCapturingShapedTable(object itemsSource, string shaping, Dictionary<string, WeakReference> tracked)
-        {
-            TableViewSource source = null;
-            source = TableViewSource.From(itemsSource);
-            var key = new TableViewKeySelector(item => source == null ? null : ((Person)item).Role);
-            switch (shaping)
-            {
-                case "GroupBy": source.GroupBy(key); break;
-                case "GroupByWithIdentity":
-                    var identity = new TableViewIdentitySelector(k => source == null ? null : (string)k);
-                    tracked["IdentitySelector"] = new WeakReference(identity);
-                    source.GroupBy(key, identity);
-                    break;
-                case "Sort": source.Sort(key, SortDirection.Descending); break;
-                case "Filter":
-                    var predicate = new TableViewPredicate(item => source != null);
-                    tracked["Predicate"] = new WeakReference(predicate);
-                    source.Filter(predicate);
-                    break;
-                case "ParentBy":
-                    var parentKey = new TableViewKeySelector(item => source == null ? "" : null);
-                    tracked["ParentKeySelector"] = new WeakReference(parentKey);
-                    source.ParentBy(key, parentKey);
-                    break;
-            }
-
-            var tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 300);
+            var tableView = CreateTableView(itemsSource, headers: new[] { "Name", "Role" }, width: 400, height: 300);
             LoadContent(tableView);
             tableView.UpdateLayout();
-            Verify.IsGreaterThan(GetRealizedRows(tableView).Count, 0, "The shaped source must project rows.");
+            // A header sort writes a SortDescription to the view the table wraps the collection in.
+            Verify.IsTrue(tableView.SortByColumn(tableView.Columns[0], SortDirection.Ascending), "Precondition: the Name column sorts.");
 
             tracked["TableView"] = new WeakReference(tableView);
-            tracked["TableViewSource"] = new WeakReference(source);
-            if (shaping != "Filter")
-            {
-                tracked["KeySelector"] = new WeakReference(key);
-            }
-        }
-
-        // Captures 'change' so the compiler does not cache the delegates in static fields.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static WeakReference DeclareThenClearOrReplace(TableViewSource source, string change)
-        {
-            var key = new TableViewKeySelector(item => change == null ? null : ((Person)item).Role);
-            var predicate = new TableViewPredicate(item => change != null);
-            switch (change)
-            {
-                case "ClearGroupBy": source.GroupBy(key).ClearGroupBy(); break;
-                case "ReplaceGroupBy": source.GroupBy(key).GroupBy(item => change == null ? null : ((Person)item).Name); break;
-                case "ClearFilter": source.Filter(predicate).ClearFilter(); return new WeakReference(predicate);
-                case "ReplaceFilter": source.Filter(predicate).Filter(item => change != null && ((Person)item).Role != "Excluded"); return new WeakReference(predicate);
-                case "ClearSort": source.Sort(key, SortDirection.Ascending).ClearSort(); break;
-                case "RemoveSort": source.Sort(key, SortDirection.Ascending).Sort(key, SortDirection.None); break;
-            }
-
-            return new WeakReference(key);
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private static TableViewSource CreateSelfCapturingShapedSource(object itemsSource, string shaping)
-        {
-            TableViewSource source = null;
-            source = TableViewSource.From(itemsSource);
-            TableViewKeySelector role = item => source == null ? null : ((Person)item).Role;
-            switch (shaping)
-            {
-                case "GroupBy": source.GroupBy(role); break;
-                case "GroupByWithIdentity": source.GroupBy(role, k => source == null ? null : (string)k); break;
-                case "Sort": source.Sort(role, SortDirection.Descending); break;
-                case "Filter": source.Filter(item => source != null && ((Person)item).Role != "C"); break;
-                case "ParentBy":
-                    source.ParentBy(
-                        item => source == null ? null : ((Person)item).Name,
-                        item => source == null || ((Person)item).Role != "C" ? null : "Person 0");
-                    break;
-            }
-
-            return source;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        private WeakReference LoadInNewTable(TableViewSource source)
-        {
-            var tableView = CreateTableView(source, headers: new[] { "Name", "Role" }, width: 400, height: 600);
-            LoadContent(tableView);
-            return new WeakReference(tableView);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
@@ -770,6 +684,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             window.Activate();
             dispatcher.RunEventLoop();
             return templatesPooled;
+        }
+    }
+
+    // Counts the handlers subscribed to CollectionChanged: native ones leave only when their owner is deleted.
+    internal sealed class SubscriberCountingCollection : ObservableCollection<Person>
+    {
+        public SubscriberCountingCollection(IEnumerable<Person> items) : base(items) { }
+
+        public int Subscribers { get; private set; }
+
+        public override event NotifyCollectionChangedEventHandler CollectionChanged
+        {
+            add { base.CollectionChanged += value; Subscribers++; }
+            remove { base.CollectionChanged -= value; Subscribers--; }
         }
     }
 

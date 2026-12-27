@@ -1701,18 +1701,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 // Get the bounds of the webview without any scaling
                 Rectangle preScaleBounds = webview.BoundingRectangle;
 
-                // Scale the webview up by 1.2 in both directions and get the new bounds
+                // Scale the webview up by 1.2 in both directions, wait for XAML render and Chromium's
+                // compositor frame commit, and read the scaled bounds.
                 CompleteTestAndWaitForResult("ScaledTouchTest");
                 Rectangle postScaleBounds = webview.BoundingRectangle;
                 int halfDelta = (postScaleBounds.Width - preScaleBounds.Width) / 2;
+                Log.Comment("ScaledTouchTest bounds: pre={0}, post={1}, halfDelta={2}", preScaleBounds, postScaleBounds, halfDelta);
+                Verify.IsTrue(
+                    halfDelta > 0,
+                    $"Expected visible WebView2 width to expand after applying 1.2x scale transform (pre={preScaleBounds}, post={postScaleBounds}).");
 
                 // TODO_WebView2Input - Task 30555367 - Stack Overflow in WebView2 pointer tests when (MUXC) test infra calls WV2.GetClickablePoint()
-                //                      Workaround to avoid any calls to WebView2.GetClickablePoint
-                /*
-                // Test tap injection outside of bounds of unscaled button.
-                InputHelper.Tap(webview, preScaleBounds.Width + halfDelta, preScaleBounds.Height / 2);
-                */
-                webview.Tap(preScaleBounds.Width + halfDelta, preScaleBounds.Height / 2);
+                //                      Workaround to avoid any calls to WebView2.GetClickablePoint.
+                // Tap outside the unscaled bounds using TouchInjection.Run to retry only Windows error 87
+                // touch-frame rejections (bug 65248069) without swallowing other failures.
+                TouchInjection.Run("Tap", () => webview.Tap(preScaleBounds.Width + halfDelta, preScaleBounds.Height / 2));
 
                 WaitForWebMessageResult("ScaledTouchTest");
             }

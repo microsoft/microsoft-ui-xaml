@@ -3,7 +3,6 @@
 
 using System;
 using Common;
-using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common;
 
 using WEX.TestExecution;
@@ -623,31 +622,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // ---------- Test page ----------
-
-        // MUXTestInfra's AppWatcherThread kills the test host once ONE app instance has run for 15 minutes
-        // (Application.cs: "Test app process ran for an unexpectedly long time"). A TableView class with ~30 passing
-        // tests keeps a single instance alive past that, so the test that happens to straddle the mark fails with
-        // 0xE0434352 before it starts. Call from every TestCleanup: once the instance is older than the threshold, the
-        // next TestSetupHelper restarts it.
-        private static readonly TimeSpan s_appRestartThreshold = TimeSpan.FromMinutes(10);
-
-        internal static void RestartAppIfLongRunning()
-        {
-            try
-            {
-                var process = TestEnvironment.Application.Process;
-                if (process != null && !process.HasExited && DateTime.Now - process.StartTime > s_appRestartThreshold)
-                {
-                    Log.Comment("Test app has run for over {0} minutes; scheduling a restart before the AppWatcherThread limit.",
-                        s_appRestartThreshold.TotalMinutes);
-                    TestEnvironment.ShouldRestartApplication = true;
-                }
-            }
-            catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
-            {
-                // The process could not be queried; leave the restart decision to the infra.
-            }
-        }
 
         // Call last inside the TestSetupHelper scope of a test that leaves a column header focused. On 25H2 the UIA
         // call after GoBack (back-button InvokeAndWait, or the next test's page lookup) has blocked until the TAEF

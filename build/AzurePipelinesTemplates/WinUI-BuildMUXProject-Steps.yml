@@ -80,6 +80,9 @@ parameters:
   # path uses .dotnet only.
   msbuildInstallDir: ''
   msbuildInstallLogsDir: ''
+  # MSBuild project-level concurrency switch. Defaults to bare /m; high-core hosts (e.g. D64)
+  # can pass /m:<N> so /m x /MP stays within the machine's commit limit.
+  msbuildMaxCpuArg: '/m'
 
 steps:
   - task: NuGetAuthenticate@1
@@ -222,6 +225,8 @@ steps:
       }
       nuget install $env:LkgVcToolsName -version $env:LkgVcToolsVersion -source $(WinUILKGCompilerFeedUri) -ConfigFile $(Build.SourcesDirectory)\nuget.config
     displayName: Install native compiler override
+    # Without an override, Directory.Build.props leaves the image's own compiler in place.
+    condition: and(succeeded(), ne(variables['compilerOverridePackageName'], ''))
 
   # Inject the Azure Maps token into the MapControl test page. Standalone only — the MapControl
   # test page is part of MUXControls.sln test infra which monobuild does NOT build (gated by IsMonobuild).
@@ -247,7 +252,7 @@ steps:
       solutionName: XamlCompilerPrerequisites.sln
       solutionPath: $(Build.SourcesDirectory)
       nugetConfigPath: nuget.config
-      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /m ${{parameters.additionalMSBuildOptions}}'
+      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}}'
       msbuildInstallDir: $(_buildToolsDirectory)
       projectCaching: ${{ parameters.projectCaching }}
       runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -259,7 +264,7 @@ steps:
         solutionName: Microsoft.UI.Xaml.sln
         solutionPath: $(Build.SourcesDirectory)\dxaml
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -329,7 +334,7 @@ steps:
         solutionName: Microsoft.UI.Xaml-Product.sln
         solutionPath: $(Build.SourcesDirectory)
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -384,7 +389,7 @@ steps:
         solutionName: MUXControls.sln
         solutionPath: $(Build.SourcesDirectory)\controls
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true /m ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -400,6 +405,7 @@ steps:
         MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
         additionalMSBuildOptions: ${{ parameters.additionalMSBuildOptions }}
         msbuildInstallDir: $(_buildToolsDirectory)
+        msbuildMaxCpuArg: ${{ parameters.msbuildMaxCpuArg }}
 
   # Tabular builds as part of MUXControls.sln. Microsoft.UI.Xaml.Controls.Tabular.vcxproj carries
   # build-order-only ProjectReferences to MergedWinMD and to MUXC's controls DLL, so the solution
@@ -544,19 +550,21 @@ steps:
     condition: and(succeeded(), eq(variables['buildConfiguration'], 'Release'))
     inputs:
       sourceFolder: ${{ parameters.buildArtifactsDirectory }}\packaging\
-      # We only want to copy GenXbf from the packaging output if its target architecture
-      # actually matches the target architecture of the current build (that is, it exists
-      # because it is an intended product binary, not a side effect of needing to satisfy
-      # a build-time dependency)
+      # We only want to copy GenXbf and the XAML compiler from the packaging output if their
+      # target architecture actually matches the target architecture of the current build (that
+      # is, they exist because they are intended product binaries, not a side effect of needing
+      # to satisfy a build-time dependency: every flavor builds the x64 ones it runs)
       contents: |
         **\*
         !**\*.pdb
         !**\tools\!($(buildPlatform))\GenXbf.dll
+        !**\tools\!(win-$(buildPlatform))\XamlCompiler.exe
       targetFolder: $(ob_outputDirectory)\packaging
 
   - ${{ each step in parameters.prePublishSymbolsSteps }}:
     - ${{ step }}
 
+  # Authenticate symbol publishing with the job's System.AccessToken instead of relying on an external PAT.
   - task: PublishSymbols@2
     displayName: 'Publish full symbols to internal symbol server'
     condition: and(succeeded(), ne(variables['Build.Repository.Provider'], 'GitHub'), ne(variables['Build.Repository.Provider'], 'GitHubEnterprise'))
@@ -564,6 +572,7 @@ steps:
       SearchPattern: '${{ parameters.buildArtifactsDirectory }}\bin\$(buildOutput)$(normalizedConfiguration)\Symbols\Product\**\*.pdb'
       SymbolServerType: 'TeamServices'
       IndexSources: ${{ parameters.indexSources }}
+      Pat: $(System.AccessToken)
     # There is a bug which causes this task to fail if LIB includes an inaccessible path (even though it does not depend on it).
     # To work around this issue, we just force LIB to be any dir that we know exists.
     env:
@@ -577,6 +586,7 @@ steps:
       inputs:
         SearchPattern: '${{ parameters.buildArtifactsDirectory }}\bin\$(buildOutput)$(normalizedConfiguration)\Symbols\Test\TestInfra\**\*.pdb'
         SymbolServerType: 'TeamServices'
+        Pat: $(System.AccessToken)
       env:
         LIB: $(Build.SourcesDirectory)
 
@@ -649,9 +659,7 @@ steps:
             **/Microsoft.ui.xaml.resources.19h1.dll
             **/Microsoft.ui.xaml.resources.common.dll
             **/WinUIEdit.dll
-            **/Microsoft.UI.Xaml.Markup.Compiler.dll
-            **/Microsoft.UI.Xaml.Markup.Compiler.IO.dll
-            **/Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.dll
+            **/Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll
             **/Microsoft.UI.Xaml.Design.dll
             **/XamlCompiler.exe
             **/GenXbf.dll

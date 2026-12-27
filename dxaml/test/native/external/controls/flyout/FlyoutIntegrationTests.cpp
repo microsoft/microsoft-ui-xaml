@@ -17,6 +17,7 @@
 #include <ComboBoxHelper.h>
 #include <CommonInputHelper.h>
 #include <DateTimePickerHelper.h>
+#include <PopupsAndMenusTestHelpers.h>
 #include <WUCRenderingScopeGuard.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -2576,6 +2577,147 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         closedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
+    }
+
+    // Loads a button with a flyout that lets pointer input through to the button while it is open, and closes without an animation.
+    void SetupPassThroughButtonTest(xaml_controls::Flyout^& flyout, xaml_controls::Button^& button)
+    {
+        SetupBasicFlyoutTest(flyout, button);
+
+        RunOnUIThread([&]()
+        {
+            // Away from the left edge of the window: several tests that click a button there are marked as failing on Windows 11 23H2.
+            button->HorizontalAlignment = xaml::HorizontalAlignment::Center;
+
+            flyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+            flyout->AreOpenCloseAnimationsEnabled = false;
+            flyout->OverlayInputPassThroughElement = button;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void FlyoutIntegrationTests::ValidateButtonOpensFlyoutAgainWithMouseStillOverIt()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Flyout^ flyout = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        SetupPassThroughButtonTest(flyout, button);
+        auto hideOnExit = wil::scope_exit([&flyout]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(flyout); });
+
+        auto openedEvent = std::make_shared<Event>();
+        auto closedEvent = std::make_shared<Event>();
+        auto pointerMovedEvent = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        auto pointerMovedRegistration = CreateSafeEventRegistration(xaml_controls::Button, PointerMoved);
+        openedRegistration.Attach(flyout, [openedEvent]() { openedEvent->Set(); });
+        closedRegistration.Attach(flyout, [closedEvent]() { closedEvent->Set(); });
+        pointerMovedRegistration.Attach(button, [pointerMovedEvent]() { pointerMovedEvent->Set(); });
+
+        const auto opensAgain = [&](const wchar_t* description, const std::function<void()>& closeFlyout, const std::function<void()>& activateButton)
+        {
+            LOG_OUTPUT(L"%s", description);
+
+            // Start with the mouse somewhere else, so that the button has forgotten the input of the round before.
+            TestServices::InputHelper->MoveMouse(wf::Point(500, 500));
+            TestServices::WindowHelper->WaitForIdle();
+            FlyoutHelper::OpenFlyout(flyout, button, FlyoutOpenMethod::Mouse);
+
+            // The flyout lets this move through to the button.
+            pointerMovedEvent->Reset();
+            TestServices::InputHelper->MoveMouse(button, 5, 0);
+            pointerMovedEvent->WaitForDefault();
+
+            closedEvent->Reset();
+            closeFlyout();
+            closedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            openedEvent->Reset();
+            activateButton();
+            const bool opened = openedEvent->WaitForNoThrow(std::chrono::milliseconds(5000));
+            LOG_OUTPUT(L"The flyout %s again.", opened ? L"opened" : L"did not open");
+            if (opened)
+            {
+                FlyoutHelper::HideFlyout(flyout);
+            }
+            return opened;
+        };
+
+        const auto pressEscape = []() { TestServices::KeyboardHelper->Escape(); };
+        const auto clickButton = [&button]() { TestServices::InputHelper->LeftMouseClick(button); };
+
+        const bool opensByClickAfterEscape = opensAgain(L"Escape closes the flyout, then a click.", pressEscape, clickButton);
+        const bool opensByEnterAfterEscape = opensAgain(L"Escape closes the flyout, then Enter.", pressEscape, []() { TestServices::KeyboardHelper->Enter(); });
+        const bool opensByInvokeAfterHide = opensAgain(
+            L"The app closes the flyout, then a UI Automation client invokes the button.",
+            [&flyout]() { RunOnUIThread([&flyout]() { flyout->Hide(); }); },
+            [&button]()
+            {
+                RunOnUIThread([&button]()
+                {
+                    auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+                    safe_cast<xaml_automation_peers::ButtonAutomationPeer^>(peer)->Invoke();
+                });
+            });
+        const bool opensByClickAfterMiddleButton = opensAgain(
+            L"The middle mouse button on the button closes the flyout, then a click with the left one.",
+            [&button]() { TestServices::InputHelper->ClickMouseButton(MouseButton::Middle, button); },
+            clickButton);
+
+        VERIFY_IS_TRUE(opensByClickAfterEscape, L"The first click after Escape should open the flyout.");
+        VERIFY_IS_TRUE(opensByEnterAfterEscape, L"The first Enter after Escape should open the flyout.");
+        VERIFY_IS_TRUE(opensByInvokeAfterHide, L"The first Invoke after the app closed the flyout should open it.");
+        VERIFY_IS_TRUE(opensByClickAfterMiddleButton, L"The first click after the middle mouse button closed the flyout should open it.");
+    }
+
+    void FlyoutIntegrationTests::ValidateClickOnButtonClosesFlyoutWithoutReopeningIt()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Flyout^ flyout = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        SetupPassThroughButtonTest(flyout, button);
+        auto hideOnExit = wil::scope_exit([&flyout]() { PopupsAndMenusTestHelpers::HideFlyoutNoThrow(flyout); });
+
+        auto closedEvent = std::make_shared<Event>();
+        auto clickEvent = std::make_shared<Event>();
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        closedRegistration.Attach(flyout, [closedEvent]() { closedEvent->Set(); });
+        clickRegistration.Attach(button, [clickEvent]() { clickEvent->Set(); });
+
+        const auto verifyStaysClosed = [&](FlyoutOpenMethod openMethod, const std::function<void()>& press, const std::function<void()>& release)
+        {
+            FlyoutHelper::OpenFlyout(flyout, button, openMethod);
+
+            // Release only after the flyout is closed. A flyout that is still closing ignores the request to open again.
+            closedEvent->Reset();
+            clickEvent->Reset();
+            press();
+            const bool closedByPress = closedEvent->WaitForNoThrow();
+            release();
+            VERIFY_IS_TRUE(closedByPress, L"Pressing the button should close its open flyout.");
+            clickEvent->WaitForDefault();
+
+            bool isOpen = true;
+            RunOnUIThread([&]() { isOpen = flyout->IsOpen; });
+            VERIFY_IS_FALSE(isOpen, L"The click that closed the flyout should not open it again.");
+        };
+
+        LOG_OUTPUT(L"Click the button with the mouse while its flyout is open.");
+        verifyStaysClosed(
+            FlyoutOpenMethod::Mouse,
+            [&button]() { TestServices::InputHelper->MouseButtonDown(button, 0, 0, MouseButton::Left); },
+            [&button]() { TestServices::InputHelper->MouseButtonUp(button, 0, 0, MouseButton::Left); });
+
+        LOG_OUTPUT(L"Tap the button while its flyout is open.");
+        verifyStaysClosed(
+            FlyoutOpenMethod::Touch,
+            [&button]() { TestServices::InputHelper->DynamicPressCenter(button, 0, 0, PointerFinger::Finger1); },
+            []() { TestServices::InputHelper->DynamicRelease(PointerFinger::Finger1); });
     }
 
     void FlyoutIntegrationTests::ValidatePresenterLoadedWithoutShowAtDoesNotCrash()

@@ -20,6 +20,8 @@ public sealed partial class MetricChart : UserControl
     private long frequency = Stopwatch.Frequency;
     private long totalSamples;
     private long firstTimestampQpc;
+    private MetricChartData? chartData;
+    private string emptyStateResourceKey = "Waiting";
     public MetricChart()
     {
         InitializeComponent();
@@ -27,13 +29,15 @@ public sealed partial class MetricChart : UserControl
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new FrameworkElementAutomationPeer(this);
-    public void ShowSeries(MetricHistory? history, bool isPercent, long qpcFrequency)
+    internal void ShowSeries(MetricChartData? data, bool isPercent, string emptyStateKey)
     {
         percent = isPercent;
-        frequency = qpcFrequency;
-        totalSamples = history?.TotalSamples ?? 0;
-        firstTimestampQpc = history?.FirstTimestampQpc ?? 0;
-        series = history?.Snapshot().Where(item => item.IsPercent == percent).ToArray() ?? [];
+        frequency = data?.QpcFrequency ?? Stopwatch.Frequency;
+        totalSamples = data?.TotalSamples ?? 0;
+        firstTimestampQpc = data?.FirstTimestampQpc ?? 0;
+        chartData = data;
+        emptyStateResourceKey = emptyStateKey;
+        series = data?.ForChart(percent).Where(item => item.Points.Count > 0).ToArray() ?? [];
         Heading.Text = Text(percent ? "UtilizationHeading" : "MemoryHeading");
         AutomationProperties.SetName(this, Text(percent ? "UtilizationAutomation" : "MemoryAutomation"));
         Render();
@@ -52,7 +56,7 @@ public sealed partial class MetricChart : UserControl
 
         var width = Plot.ActualWidth;
         var height = Plot.ActualHeight;
-        var layout = MetricChartLayout.Create(series, percent, firstTimestampQpc, frequency);
+        var layout = chartData?.Layout(percent) ?? MetricChartLayout.Create(series, percent, firstTimestampQpc, frequency);
         AxisScale.Text = Format("ChartScale", layout.Maximum.ToString("G4", CultureInfo.CurrentCulture), percent ? "%" : "MiB");
         var elapsed = (layout.StartQpc - firstTimestampQpc) / (double)frequency;
         WindowStart.Text = Format("ChartTime", elapsed.ToString("N0", CultureInfo.CurrentCulture));
@@ -79,7 +83,7 @@ current?.UnavailableReason ?? "");
 
         Paths.ItemsSource = presentation;
         Legend.ItemsSource = presentation;
-        EmptyState.Text = Text("Waiting");
+        EmptyState.Text = Text(emptyStateResourceKey);
         EmptyState.Visibility = series.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetItemStatus(this,
 JsonSerializer.Serialize(new
@@ -98,7 +102,7 @@ JsonSerializer.Serialize(new
     {
         var geometry = new PathGeometry();
         PathFigure? figure = null;
-        long? previous = null;
+        MetricPoint? previous = null;
         foreach (var point in item.Points)
         {
             if (point.Value is not { } number || width <= 0 || height <= 0)
@@ -109,9 +113,7 @@ JsonSerializer.Serialize(new
             }
 
             var position = new Point(layout.GetX(point.TimestampQpc, width), height - Math.Clamp(number / layout.Maximum, 0, 1) * height);
-            if (figure is null ||
-previous.HasValue &&
-point.TimestampQpc - previous.Value > frequency * MetricHistory.SamplingInterval.TotalSeconds * 3)
+            if (figure is null || MetricChartData.StartsSegment(point, previous, frequency))
             {
                 figure = new PathFigure
                 {
@@ -126,7 +128,7 @@ point.TimestampQpc - previous.Value > frequency * MetricHistory.SamplingInterval
                 figure.Segments.Add(new LineSegment { Point = position });
             }
 
-            previous = point.TimestampQpc;
+            previous = point;
         }
 
         return geometry;

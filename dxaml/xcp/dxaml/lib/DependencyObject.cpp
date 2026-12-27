@@ -854,31 +854,22 @@ DependencyObject::ClearPeerReferences()
         pDO->ClearPeerReferences();
     }
 
-    // TODO: Can we just delete in DependencyObject destructor, so we don't need to
-    //       loop through it and manually call RemovePtrValue?
     // Release references to property value peers.
-    if (m_pPropertyValueReferences != nullptr)
-    {
-        for (auto& entry : *m_pPropertyValueReferences)
+    ctl::for_each_detached(
+        m_pPropertyValueReferences,
+        [this](auto& entry)
         {
             // Remove the TrackerPtr from 'this'.
             RemovePtrValue(entry.second);
-        }
-
-        // Delete the list and its TrackerPtrs.
-        m_pPropertyValueReferences = nullptr;
-    }
+        });
 
     // Release references to item peers (core children)
-    if (m_pItemReferences != nullptr)
-    {
-        for (auto& entry : *m_pItemReferences)
+    ctl::for_each_detached(
+        m_pItemReferences,
+        [this](auto& entry)
         {
             ReleaseForPeerReference(entry);
-        }
-
-        m_pItemReferences = nullptr;
-    }
+        });
 
     // Remove temporary parent list (see bug 101268). This is where re-entrancy may occur.
     if (m_pM3Parents != nullptr)

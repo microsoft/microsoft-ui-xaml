@@ -111,6 +111,14 @@ struct __declspec(uuid("6B1E52C4-3D7A-4F0B-9E21-8C5A0D47F3B6")) __declspec(novta
     virtual HRESULT __stdcall GetBoundContainer(_Outptr_result_maybenull_ ::IInspectable** container) noexcept = 0;
 };
 
+// Lets FindItemByProperty resolve a startAfter element that has no realized container.
+struct __declspec(uuid("2F8C6A1D-5B3E-4C79-A0D4-7E91B3C25F68")) __declspec(novtable)
+    ITableViewItemAutomationPeerAccess : ::IUnknown
+{
+    // The element's source index in `table`, or -1 when it belongs elsewhere or is no longer available.
+    virtual int32_t __stdcall GetSourceIndex(::IUnknown* table) noexcept = 0;
+};
+
 inline winrt::UIElement TryGetBoundContainer(winrt::AutomationPeer const& peer)
 {
     winrt::com_ptr<::IInspectable> container;

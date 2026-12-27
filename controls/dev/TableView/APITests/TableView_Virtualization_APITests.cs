@@ -170,6 +170,318 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         #endregion
+
+        #region StartBringItemIntoView
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView realizes a far row and scrolls it fully into the body viewport.")]
+        public void VerifyStartBringItemIntoViewRealizesAndShowsAFarRow()
+        {
+            const int target = 400;
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(500));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(target), "Precondition: the target row starts unrealized.");
+                tableView.StartBringItemIntoView(target, new BringIntoViewOptions { AnimationDesired = false });
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetRowsRepeater(tableView).TryGetElement(target) as TableViewRow;
+                Verify.IsNotNull(row, "The target row must be realized.");
+                Verify.AreEqual($"Person {target}", (row?.DataContext as Person)?.Name, "The realized row must be the target item.");
+
+                var scroller = GetBodyScroller(tableView);
+                var top = row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
+                Log.Comment($"Target row top {top}, height {row.ActualHeight}, viewport {scroller.ViewportHeight}.");
+                Verify.IsTrue(top >= -0.5 && top + row.ActualHeight <= scroller.ViewportHeight + 0.5,
+                    "The target row must lie fully inside the body viewport.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView rejects an index outside the displayed projection.")]
+        public void VerifyStartBringItemIntoViewRejectsAnInvalidIndex()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(20));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.Throws<ArgumentException>(() => tableView.StartBringItemIntoView(-1, null), "A negative index must throw.");
+                Verify.Throws<ArgumentException>(() => tableView.StartBringItemIntoView(20, null), "An index past the last row must throw.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView honours VerticalAlignmentRatio 0.5 by centring the row in the body viewport.")]
+        public void VerifyStartBringItemIntoViewCentresWithAlignmentRatio()
+        {
+            const int target = 250;
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(500));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() => tableView.StartBringItemIntoView(target,
+                new BringIntoViewOptions { AnimationDesired = false, VerticalAlignmentRatio = 0.5 }));
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = RequireVisibleRow(tableView, target);
+                var scroller = GetBodyScroller(tableView);
+                var centre = RowTop(row, scroller) + row.ActualHeight / 2;
+                Log.Comment($"Row centre {centre}, viewport centre {scroller.ViewportHeight / 2}.");
+                Verify.IsTrue(Math.Abs(centre - scroller.ViewportHeight / 2) <= row.ActualHeight,
+                    "A 0.5 vertical alignment ratio must centre the row in the viewport.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView with a frozen leading column scrolls only vertically, leaving HorizontalOffset unchanged.")]
+        public void VerifyStartBringItemIntoViewKeepsHorizontalOffsetWithFrozenColumns()
+        {
+            const int target = 300;
+            TableView tableView = null;
+            double horizontalBefore = 0.0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(500), columnCount: 10);
+                tableView.Columns[0].FrozenEdge = TableViewFrozenEdge.Leading;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Horizontal, 200);
+
+            RunOnUIThread.Execute(() =>
+            {
+                horizontalBefore = GetBodyScroller(tableView).HorizontalOffset;
+                tableView.StartBringItemIntoView(target, new BringIntoViewOptions { AnimationDesired = false });
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                RequireVisibleRow(tableView, target);
+                Verify.IsTrue(Math.Abs(GetBodyScroller(tableView).HorizontalOffset - horizontalBefore) < 0.5,
+                    "Bringing a row into view must not scroll horizontally.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView takes a grouped projection index from IndexOf and shows that item's row.")]
+        public void VerifyStartBringItemIntoViewWithGroupedIndex()
+        {
+            TableView tableView = null;
+            List<Person> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = MakeManyItems(300);
+                for (var i = 0; i < items.Count; i++)
+                {
+                    items[i].Role = $"Mod {i % 3}";
+                }
+
+                tableView = CreateVirtualizationTable(new List<Person>());
+                tableView.ItemsSource = TableViewShapingTestHelpers.MakeShapingView(items, "Role").View;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            int index = -1;
+            RunOnUIThread.Execute(() =>
+            {
+                index = tableView.IndexOf(items[250]);
+                Verify.IsGreaterThan(index, 100, "Precondition: the item sits in the second group, below the first group's rows.");
+                tableView.StartBringItemIntoView(index, new BringIntoViewOptions { AnimationDesired = false });
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+                Verify.AreSame(items[250], RequireVisibleRow(tableView, index).DataContext, "The row at the grouped index must be the target item."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies StartBringItemIntoView called before Loaded shows the row after a single idle, with no forced layout pass.")]
+        public void VerifyStartBringItemIntoViewBeforeLoaded()
+        {
+            const int target = 300;
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(500));
+                tableView.StartBringItemIntoView(target, new BringIntoViewOptions { AnimationDesired = false });
+                // Hosted without LoadContent's synchronous UpdateLayout, so only the normal layout passes run.
+                EnsureTabularControlsResources();
+                Content = tableView;
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => RequireVisibleRow(tableView, target));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies an ItemsSource swap before layout cancels a pending StartBringItemIntoView.")]
+        public void VerifyItemsSourceSwapCancelsPendingBringIntoView()
+        {
+            TableView tableView = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(500));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.StartBringItemIntoView(400, new BringIntoViewOptions { AnimationDesired = false });
+                tableView.ItemsSource = MakeManyItems(500);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0.0, GetBodyScroller(tableView).VerticalOffset, "The request for the old source must not scroll the new one.");
+                Verify.IsNull(GetRowsRepeater(tableView).TryGetElement(400), "The old request must not realize the far row.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a StartBringItemIntoView request replaced by app code while the far row it realized is laid out releases that row as the repeater's anchor: the viewport keeps its rows and the realized rows follow a later scroll.")]
+        public void VerifyBringIntoViewReplacedDuringLayoutReleasesAnchor()
+        {
+            VerifyBringIntoViewInterruptedDuringLayoutReleasesAnchor(
+                tableView => tableView.StartBringItemIntoView(0, new BringIntoViewOptions { AnimationDesired = false }));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a StartBringItemIntoView request cancelled by an ItemsSource swap while the far row it realized is laid out releases that row as the repeater's anchor: the viewport keeps its rows and the realized rows follow a later scroll.")]
+        public void VerifyBringIntoViewCancelledDuringLayoutReleasesAnchor()
+        {
+            VerifyBringIntoViewInterruptedDuringLayoutReleasesAnchor(tableView => tableView.ItemsSource = MakeManyItems(500));
+        }
+
+        // interrupt runs from LayoutUpdated, which the attempt's UpdateLayout of the far row it realized raises.
+        private void VerifyBringIntoViewInterruptedDuringLayoutReleasesAnchor(Action<TableView> interrupt)
+        {
+            const int target = 400;
+            TableView tableView = null;
+            bool interrupted = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateVirtualizationTable(MakeManyItems(500));
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "Precondition: the target row starts unrealized.");
+                EventHandler<object> onLayoutUpdated = null;
+                onLayoutUpdated = (sender, args) =>
+                {
+                    if (!interrupted && repeater.TryGetElement(target) != null)
+                    {
+                        interrupted = true;
+                        tableView.LayoutUpdated -= onLayoutUpdated;
+                        interrupt(tableView);
+                    }
+                };
+                tableView.LayoutUpdated += onLayoutUpdated;
+                tableView.StartBringItemIntoView(target, new BringIntoViewOptions { AnimationDesired = false });
+            });
+
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(interrupted, "Precondition: the request was interrupted while its row was laid out.");
+                Verify.IsTrue(GetBodyScroller(tableView).VerticalOffset < 0.5, "The interrupted request must not scroll.");
+                Verify.IsNotNull(GetRowsRepeater(tableView).TryGetElement(0), "The top rows must be realized.");
+            });
+
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 2000.0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                var scroller = GetBodyScroller(tableView);
+                var visible = GetRealizedRows(tableView).Where(row =>
+                {
+                    if (repeater.GetElementIndex(row) < 0)
+                    {
+                        return false;
+                    }
+                    var top = RowTop(row, scroller);
+                    return top + row.ActualHeight > 0.5 && top < scroller.ViewportHeight - 0.5;
+                }).ToList();
+                Verify.IsGreaterThan(visible.Count, 0, "The realized rows must follow the scroll; a stuck anchor leaves the viewport blank.");
+            });
+
+            ScrollBodyTo(tableView, ScrollAxis.Vertical, 0.0);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = GetRowsRepeater(tableView);
+                Verify.IsNull(repeater.TryGetElement(target), "The row the interrupted request realized must have been released.");
+                Verify.IsNotNull(repeater.TryGetElement(0), "The top rows must stay realized; a stuck anchor leaves the viewport blank.");
+            });
+        }
+
+        private static double RowTop(FrameworkElement row, ScrollViewer scroller)
+            => row.TransformToVisual(scroller).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
+
+        private static TableViewRow RequireVisibleRow(TableView tableView, int index)
+        {
+            var row = GetRowsRepeater(tableView).TryGetElement(index) as TableViewRow;
+            Verify.IsNotNull(row, $"Row {index} must be realized.");
+            var scroller = GetBodyScroller(tableView);
+            var top = row == null ? double.NaN : RowTop(row, scroller);
+            Verify.IsTrue(row != null && top >= -0.5 && top + row.ActualHeight <= scroller.ViewportHeight + 0.5,
+                $"Row {index} must lie fully inside the body viewport (top {top}).");
+            return row;
+        }
+
+        #endregion
     }
 
     internal static class TableViewVirtualizationTestHelpers

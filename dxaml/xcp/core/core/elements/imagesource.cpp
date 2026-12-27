@@ -607,7 +607,8 @@ CImageSource::DecodeStream(
         GetDecodeWidth(),
         GetDecodeHeight(),
         &decodeWidthInPhysicalPixels,
-        &decodeHeightInPhysicalPixels);
+        &decodeHeightInPhysicalPixels,
+        &m_logicalDecodeScale);
 
     IFC_RETURN(DecodeStreamWithSize(
         spImageAvailableCallback,
@@ -928,14 +929,17 @@ CImageSource::GetDecodePixelWidthAndHeightInPhysicalPixels(
     _In_  const XUINT32         decodePixelWidth,
     _In_  const XUINT32         decodePixelHeight,
     _Out_       XUINT32 * const pDecodePixelWidthInPhysicalPixels,
-    _Out_       XUINT32 * const pDecodePixelHeightInPhysicalPixels)
+    _Out_       XUINT32 * const pDecodePixelHeightInPhysicalPixels,
+    _Out_opt_   float * const pScaleFactor)
 {
+    float scaleFactor = 1.0f;
+
     if (DirectUI::DecodePixelType::Logical == decodePixelType)
     {
         // Warning: This may not work correctly with AppWindows
         //     Task 19490172: CImageSource::RegisterWithReloadManager must be AppWindow aware
         const auto root = VisualTree::GetContentRootForElement(this);
-        const auto scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
+        scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
 
         *pDecodePixelWidthInPhysicalPixels  = XcpRound(decodePixelWidth  * scaleFactor);
         *pDecodePixelHeightInPhysicalPixels = XcpRound(decodePixelHeight * scaleFactor);
@@ -945,6 +949,11 @@ CImageSource::GetDecodePixelWidthAndHeightInPhysicalPixels(
         ASSERT(DirectUI::DecodePixelType::Physical == decodePixelType);
         *pDecodePixelWidthInPhysicalPixels  = decodePixelWidth;
         *pDecodePixelHeightInPhysicalPixels = decodePixelHeight;
+    }
+
+    if (pScaleFactor)
+    {
+        *pScaleFactor = scaleFactor;
     }
 }
 
@@ -2280,7 +2289,7 @@ XUINT32 CImageSource::GetHeight() const
 //------------------------------------------------------------------------
 XUINT32
 CImageSource::GetDecodeWidth(
-    )
+    ) const
 {
     return MAX(m_decodePixelWidth, 0);
 }
@@ -2293,7 +2302,7 @@ CImageSource::GetDecodeWidth(
 //------------------------------------------------------------------------
 XUINT32
 CImageSource::GetDecodeHeight(
-    )
+    ) const
 {
     return MAX(m_decodePixelHeight, 0);
 }
@@ -2382,14 +2391,8 @@ CImageSource::GetLogicalSize(XUINT32 physicalSize) const
     XUINT32 logicalSize;
     if (HasLogicalDecodeSize())
     {
-        // Warning: This may not work correctly with AppWindows
-        //     Task 19490172: CImageSource::RegisterWithReloadManager must be AppWindow aware
-        const auto contentRootCoordinator = GetContext()->GetContentRootCoordinator();
-        const auto root = contentRootCoordinator->Unsafe_IslandsIncompatible_CoreWindowContentRoot();
-        const auto scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
-
-        // Return the logical size at plateau 1.0 if the image has a logical decode size.
-        logicalSize = XcpRound(static_cast<XFLOAT>(physicalSize) / scaleFactor);
+        // Return the logical size at plateau 1.0 by undoing the scale DecodeStream applied.
+        logicalSize = XcpRound(static_cast<XFLOAT>(physicalSize) / m_logicalDecodeScale);
     }
     else if (IsMetadataAvailable() && m_imageMetadataView->GetImageMetadata()->scalePercentage != 0)
     {
@@ -2420,7 +2423,7 @@ CImageSource::HasLogicalDecodeSize() const
     // the optical scale would enlarge the image a second time and cause it to appear too large, relative to other
     // UIElements.
     return DirectUI::DecodePixelType::Logical == m_decodePixelType
-        && (m_decodePixelHeight || m_decodePixelWidth);
+        && (GetDecodeWidth() || GetDecodeHeight());
 }
 
 //------------------------------------------------------------------------

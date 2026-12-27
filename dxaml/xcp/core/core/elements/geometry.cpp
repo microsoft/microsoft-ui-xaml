@@ -276,6 +276,7 @@ CGeometryBuilder::CloseFigure()
         {
             ASSERT(m_pCurrentPathFigure != NULL);
             m_pCurrentPathFigure->m_bClosed = true;
+            m_pptCurr = &m_ptStart;
         }
     }
     else

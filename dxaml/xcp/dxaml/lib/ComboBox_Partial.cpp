@@ -80,6 +80,7 @@ ComboBox::ComboBox()
     , m_isEditModeConfigured(false)
     , m_shouldMoveFocusToTextBox(false)
     , m_IsPointerOverDropDownOverlay(false)
+    , m_hasArrangedOpenPopup(false)
 {
     m_inputDeviceTypeUsedToOpen = DirectUI::InputDeviceType::None;
     m_previousInputDeviceTypeUsedToOpen = DirectUI::InputDeviceType::None;
@@ -552,6 +553,8 @@ _Check_return_ HRESULT ComboBox::SetupElementPopup()
         // ComboBoxes should always use a windowed popup to break out of the bounds of the main island/window.
         IFC_RETURN(m_tpPopupPart.Cast<Popup>()->put_ShouldConstrainToRootBounds(false));
 
+        ResetItemLayoutHeightCache();
+
         if (m_tpElementPopupChild)
         {
             IFC_RETURN(m_tpElementPopupChild.Get()->put_MaxHeight(CarouselPanel::m_InitialMeasureHeight));
@@ -562,6 +565,12 @@ _Check_return_ HRESULT ComboBox::SetupElementPopup()
             {
                 IFC_RETURN(popupChildAsBorder.Get()->get_Child(&popupScrollViewer));
                 ctl::ComPtr<xaml_controls::IContentControl> popupScrollViewerAsCC = popupScrollViewer.AsOrNull<IContentControl>();
+                if (!popupScrollViewerAsCC)
+                {
+                    // The ScrollViewer may not be PopupBorder's direct child (the default template wraps it with a
+                    // SystemBackdropElement); fall back to finding it by name.
+                    IFC_RETURN(GetTemplatePart<xaml_controls::IContentControl>(STR_LEN_PAIR(L"ScrollViewer"), popupScrollViewerAsCC.ReleaseAndGetAddressOf()));
+                }
                 if (popupScrollViewerAsCC)
                 {
                     IFC_RETURN(popupScrollViewerAsCC.Get()->get_Content(&popupContent));
@@ -1298,6 +1307,16 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
 
     case KnownPropertyIndex::ItemsControl_DisplayMemberPath:
         m_spPropertyPathListener.Reset();
+        ResetItemLayoutHeightCache();
+        break;
+
+    case KnownPropertyIndex::ItemsControl_ItemTemplate:
+    case KnownPropertyIndex::ItemsControl_ItemTemplateSelector:
+    case KnownPropertyIndex::ItemsControl_ItemContainerStyle:
+    case KnownPropertyIndex::ItemsControl_ItemContainerStyleSelector:
+    case KnownPropertyIndex::Control_FontSize:
+    case KnownPropertyIndex::Control_FontFamily:
+        ResetItemLayoutHeightCache();
         break;
 
     case KnownPropertyIndex::ComboBox_Text:
@@ -1645,6 +1664,7 @@ _Check_return_ HRESULT ComboBox::OnOpen()
     }
 
     m_isClosingDueToCancel = false;
+    ResetItemLayoutHeightCache();
 
     if (m_tpPopupPart)
     {
@@ -1855,6 +1875,7 @@ ComboBox::FinishClosingDropDown()
 
     m_isExpanded = false;
     m_isDropDownClosing = false;
+    ResetItemLayoutHeightCache();
     m_previousInputDeviceTypeUsedToOpen = m_inputDeviceTypeUsedToOpen;
     m_inputDeviceTypeUsedToOpen = DirectUI::InputDeviceType::None;
 
@@ -2215,7 +2236,7 @@ _Check_return_ HRESULT ComboBox::HasFocus(
             IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(spFocused, &spFocusedAsDO));
             ctl::ComPtr<IDependencyObject> spFocusedAsI;
             spFocusedAsDO.As<IDependencyObject>(&spFocusedAsI);
-            IFC_RETURN(IsChildOfTarget(spFocusedAsI.Get(), true, false, pbHasFocus));
+            IFC_RETURN(IsChildOfTarget(spFocusedAsI.Get(), true, pbHasFocus));
         }
     }
 
@@ -3777,6 +3798,7 @@ _Check_return_ HRESULT ComboBox::OnItemsChanged(
     // Cache the new item count
     IFC(GetItemCount(m_itemCount));
     IFC(get_IsDropDownOpen(&isDropDownOpen));
+    ResetItemLayoutHeightCache();
 
     IFC(ComboBoxGenerated::OnItemsChanged(e));
 
@@ -4521,7 +4543,7 @@ _Check_return_ HRESULT ComboBox::IsEventSourceTarget(
     ctl::ComPtr<IDependencyObject> spOriginalSourceAsDO;
     IFC(pArgs->get_OriginalSource(&spOriginalSourceAsI));
     IFC(spOriginalSourceAsI.As(&spOriginalSourceAsDO));
-    IFC(IsChildOfTarget(spOriginalSourceAsDO.Get(), FALSE, TRUE, pIsEventSourceChildOfTarget));
+    IFC(IsChildOfTarget(spOriginalSourceAsDO.Get(), FALSE, pIsEventSourceChildOfTarget));
 
 Cleanup:
     RRETURN(hr);
@@ -4552,16 +4574,10 @@ bool ComboBox::IsDropDownOverlay(
 _Check_return_ HRESULT ComboBox::IsChildOfTarget(
     _In_opt_ IDependencyObject* pChild,
     _In_ BOOLEAN doSearchLogicalParents,
-    _In_ BOOLEAN doCacheResult,
     _Out_ BOOLEAN* pIsChildOfTarget)
 {
-    // Simple perf optimization: most pointer events have the same source as the previous
-    // event, so we'll cache the most recent result and reuse it whenever possible.
-    static IDependencyObject* pMostRecentSearchChildNoRef = NULL;
-    static BOOLEAN mostRecentResult = FALSE;
-
     HRESULT hr = S_OK;
-    BOOLEAN result = mostRecentResult;
+    BOOLEAN result = FALSE;
     ctl::ComPtr<IDependencyObject> spHeaderPresenterAsDO;
     ctl::ComPtr<IDependencyObject> spCurrentDO(pChild);
     ctl::ComPtr<IDependencyObject> spParentDO;
@@ -4580,12 +4596,7 @@ _Check_return_ HRESULT ComboBox::IsChildOfTarget(
 
     while (spCurrentDO && !isFound)
     {
-        if (spCurrentDO.Get() == pMostRecentSearchChildNoRef)
-        {
-            // use the cached result
-            isFound = TRUE;
-        }
-        else if (spCurrentDO.Get() == pThisAsDONoRef)
+        if (spCurrentDO.Get() == pThisAsDONoRef)
         {
             result = TRUE;
             isFound = TRUE;
@@ -4614,17 +4625,6 @@ _Check_return_ HRESULT ComboBox::IsChildOfTarget(
             // addref the new one.
             spCurrentDO.Attach(spParentDO.Detach());
         }
-    }
-
-    if (!isFound)
-    {
-        result = FALSE;
-    }
-
-    if (doCacheResult)
-    {
-        pMostRecentSearchChildNoRef = pChild;
-        mostRecentResult = result;
     }
 
     *pIsChildOfTarget = result;
@@ -4656,6 +4656,13 @@ IFACEMETHODIMP ComboBox::ArrangeOverride(
     return S_OK;
 }
 
+void ComboBox::ResetItemLayoutHeightCache()
+{
+    m_cachedItemLayoutHeights.clear();
+    m_fallbackItemLayoutHeight = 0.0;
+    m_hasArrangedOpenPopup = false;
+}
+
 _Check_return_ HRESULT ComboBox::GetItemLayoutHeight(
     _In_ INT index,
     _In_ wf::Size availableSize,
@@ -4673,6 +4680,22 @@ _Check_return_ HRESULT ComboBox::GetItemLayoutHeight(
 
     if (spUIElement == nullptr)
     {
+        // Reuse the height previously measured for this index while the dropdown is open,
+        // or a latched fallback height, rather than re-sampling CarouselPanel's first realized
+        // child whose index shifts with PopupBorder.MaxHeight and can trigger a layout cycle.
+        const auto cachedHeight = m_cachedItemLayoutHeights.find(index);
+        if (cachedHeight != m_cachedItemLayoutHeights.end())
+        {
+            itemHeight = cachedHeight->second;
+            return S_OK;
+        }
+
+        if (m_fallbackItemLayoutHeight > 0.0)
+        {
+            itemHeight = m_fallbackItemLayoutHeight;
+            return S_OK;
+        }
+
         // Get the first child from the carousel panel and then it will also
         // apply the visual state properly with the input mode.
         IFC_RETURN(GetRealizedFirstChildFromCarouselPanel(&spUIElement));
@@ -4708,6 +4731,24 @@ _Check_return_ HRESULT ComboBox::GetItemLayoutHeight(
     }
 
     itemHeight = desiredSize.Height;
+
+    if (spUIElement != nullptr)
+    {
+        CUIElement* pUIElementCore = static_cast<CUIElement*>(spUIElement.Cast<UIElement>()->GetHandle());
+        const bool isMeasureDirty = pUIElementCore->GetIsMeasureDirty() || pUIElementCore->GetIsOnMeasureDirtyPath();
+
+        if (!isMeasureDirty)
+        {
+            if (spContainer != nullptr)
+            {
+                m_cachedItemLayoutHeights[index] = itemHeight;
+            }
+            else if (m_hasArrangedOpenPopup && itemHeight > 0.0)
+            {
+                m_fallbackItemLayoutHeight = itemHeight;
+            }
+        }
+    }
 
     return S_OK;
 }
@@ -5554,6 +5595,10 @@ _Check_return_ HRESULT ComboBox::ArrangePopup(
     }
 
     m_bShouldCenterSelectedItem = false;
+    if (childHeight > 0.0)
+    {
+        m_hasArrangedOpenPopup = true;
+    }
 
     return S_OK;
 }

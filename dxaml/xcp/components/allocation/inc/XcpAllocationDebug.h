@@ -118,16 +118,15 @@ struct  ObjectOwnerBlock
     void       *owner;      // Base address of object's owner
 };
 
-extern wil::critical_section* g_pCheckedMemoryChainLock;
+// Guards g_RootCheckBlock links, g_pLastFreedMemory, and per-block AddRef lists.
+// Backed by a statically initialized SRWLOCK (SRWLOCK_INIT) so it is active from
+// DLL load through teardown without per-module initialization.
+// Not recursive: do not allocate, free, trace, or assert while holding this lock.
+WI_NODISCARD wil::rwlock_release_exclusive_scope_exit EnterCheckedMemoryChainLock();
 
-void InitCheckedMemoryChainLock();
-
-void DeleteCheckedMemoryChainLock();
-
-wil::cs_leave_scope_exit EnterCheckedMemoryChainLock();
+void XcpDebugReleaseLastFreedMemory();
 
 extern LONG  g_AllocationCount;
-extern void  *g_pLastFreedMemory;
 
 // Memory allocator for new / malloc, that in debug builds adds check blocks
 // before and after the allocated memory, and sends a message to the monitoring

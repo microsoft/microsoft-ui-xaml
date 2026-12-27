@@ -1,0 +1,63 @@
+﻿<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.ItemContainerCoveragePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <StackPanel Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Padding="24" Spacing="8" HorizontalAlignment="Left">
+        <TextBlock Text="ItemContainer raising SelectionItem automation events" Style="{ThemeResource BodyStrongTextBlockStyle}"/>
+        <CheckBox x:Name="MultipleModeCheckBox" AutomationProperties.Name="MultipleModeCheckBox" Content="MultiSelectMode=Multiple" Checked="MultipleModeCheckBox_Checked" Unchecked="MultipleModeCheckBox_Unchecked"/>
+        <controls:ItemContainer x:Name="EventsItemContainer" AutomationProperties.Name="EventsItemContainer" Width="200" Height="48" HorizontalAlignment="Left">
+            <TextBlock Text="Selection events container" VerticalAlignment="Center" Margin="8,0"/>
+        </controls:ItemContainer>
+
+        <TextBlock Text="ItemContainer whose child captures the pointer" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,16,0,0"/>
+        <controls:ItemContainer x:Name="CaptureItemContainer" AutomationProperties.Name="CaptureItemContainer" Width="200" Height="80" HorizontalAlignment="Left">
+            <Border x:Name="CaptureBorder" Background="LightGray" PointerPressed="CaptureBorder_PointerPressed" PointerCaptureLost="CaptureBorder_PointerCaptureLost"/>
+        </controls:ItemContainer>
+        <Button x:Name="ReleaseCaptureButton" AutomationProperties.Name="ReleaseCaptureButton" Content="Release CaptureBorder pointer captures" Click="ReleaseCaptureButton_Click"/>
+        <CheckBox x:Name="CaptureContainerEnabledCheckBox" AutomationProperties.Name="CaptureContainerEnabledCheckBox" Content="CaptureItemContainer.IsEnabled" IsChecked="True" Checked="CaptureContainerEnabledCheckBox_Checked" Unchecked="CaptureContainerEnabledCheckBox_Unchecked"/>
+
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="CaptureItemContainer CombinedStates:"/>
+            <TextBlock x:Name="CaptureContainerStateTextBlock" AutomationProperties.Name="CaptureContainerStateTextBlock"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="CaptureBorder captures lost:"/>
+            <TextBlock x:Name="CaptureLostCountTextBlock" AutomationProperties.Name="CaptureLostCountTextBlock" Text="0"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="CaptureItemContainer PointerExited events:"/>
+            <TextBlock x:Name="CaptureContainerPointerExitedCountTextBlock" AutomationProperties.Name="CaptureContainerPointerExitedCountTextBlock" Text="0"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="ItemInvoked log:"/>
+            <TextBlock x:Name="ItemInvokedLogTextBlock" AutomationProperties.Name="ItemInvokedLogTextBlock"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="Other ItemInvoked triggers:"/>
+            <TextBlock x:Name="OtherItemInvokedLogTextBlock" AutomationProperties.Name="OtherItemInvokedLogTextBlock"/>
+        </StackPanel>
+
+        <TextBlock Text="ItemContainer nested in another ItemContainer" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,16,0,0"/>
+        <controls:ItemContainer x:Name="OuterItemContainer" AutomationProperties.Name="OuterItemContainer" Width="260" Height="72" HorizontalAlignment="Left">
+            <Grid Background="Transparent">
+                <TextBlock Text="Outer" VerticalAlignment="Center" Margin="8,0"/>
+                <controls:ItemContainer x:Name="InnerItemContainer" AutomationProperties.Name="InnerItemContainer" Width="110" Height="44" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0">
+                    <TextBlock Text="Inner" VerticalAlignment="Center" Margin="8,0"/>
+                </controls:ItemContainer>
+            </Grid>
+        </controls:ItemContainer>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="OuterItemContainer CombinedStates:"/>
+            <TextBlock x:Name="OuterContainerStateTextBlock" AutomationProperties.Name="OuterContainerStateTextBlock"/>
+            <TextBlock Text="InnerItemContainer CombinedStates:"/>
+            <TextBlock x:Name="InnerContainerStateTextBlock" AutomationProperties.Name="InnerContainerStateTextBlock"/>
+        </StackPanel>
+    </StackPanel>
+</local:TestPage>

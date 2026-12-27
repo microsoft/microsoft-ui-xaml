@@ -1253,6 +1253,9 @@ CCoreServices::Create(_Out_ CCoreServices **ppCore)
         FxCallbacks::FrameworkApplication_GetApplicationRequestedTheme(),
         false /* doNotifyThemeChange */));
 
+    // Like RequestedTheme, FocusVisualKind may have been set on the Application before this core existed.
+    pCore->m_isApplicationFocusVisualKindReveal = FxCallbacks::FrameworkApplication_GetFocusVisualKind() == DirectUI::FocusVisualKind::Reveal;
+
     pCore->m_themeWalkResourceCache.reset(new ThemeWalkResourceCache());
 
     // Create the queue manager for deferring certain types of media event processing

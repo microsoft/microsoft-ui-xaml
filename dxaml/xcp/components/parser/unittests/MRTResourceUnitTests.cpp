@@ -8,7 +8,6 @@
 
 #include <MRTResource.h>
 #include <PALMemoryProxy.h>
-#include <XcpAllocationDebug.h>
 #include <memorybuffer.h>
 #include <winuri.h>
 #include <algorithm>
@@ -207,22 +206,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(std::equal(expectedBytes.begin(), expectedBytes.end(), buffer));
         }
-    }
-
-    bool MRTResourceUnitTests::ClassSetup()
-    {
-#if XCP_MONITOR
-        InitCheckedMemoryChainLock();
-#endif
-        return true;
-    }
-
-    bool MRTResourceUnitTests::ClassCleanup()
-    {
-#if XCP_MONITOR
-        DeleteCheckedMemoryChainLock();
-#endif
-        return true;
     }
 
     void MRTResourceUnitTests::EmbeddedDataMemoryRetainsResource()

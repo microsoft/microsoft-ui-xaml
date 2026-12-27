@@ -110,6 +110,9 @@ namespace ComboBoxCoverageIntegrationTestTypes {
         int wheelCount = 0;
         int appliedCount = 0;
         InputOverrideMode lastApplied = InputOverrideMode::None;
+        // Injected input is processed asynchronously, so WaitForIdle alone can return before it arrives.
+        Event wheelEvent;
+        Event appliedEvent;
     };
 
     ref class CbCovInputOverrideComboBox sealed : public xaml_controls::ComboBox
@@ -142,6 +145,7 @@ namespace ComboBoxCoverageIntegrationTestTypes {
             ++m_log->wheelCount;
             DisableIf(InputOverrideMode::WheelDisables);
             xaml_controls::ComboBox::OnPointerWheelChanged(e);
+            m_log->wheelEvent.Set();
         }
 
         virtual void OnPointerPressed(xaml_input::PointerRoutedEventArgs^ e) override
@@ -175,6 +179,7 @@ namespace ComboBoxCoverageIntegrationTestTypes {
             m_log->mode = InputOverrideMode::None;
             m_log->lastApplied = mode;
             ++m_log->appliedCount;
+            m_log->appliedEvent.Set();
             return true;
         }
 
@@ -315,21 +320,95 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return static_cast<int>(std::count(log.unhandled.begin(), log.unhandled.end(), key));
         }
 
-        void AttachTapLog(xaml::UIElement^ element, std::shared_ptr<TapLog> log)
+        std::shared_ptr<Event> AttachTapLog(xaml::UIElement^ element, std::shared_ptr<TapLog> log)
         {
+            auto tapped = std::make_shared<Event>();
             element->AddHandler(
                 xaml::UIElement::TappedEvent,
-                ref new xaml_input::TappedEventHandler([log](Platform::Object^, xaml_input::TappedRoutedEventArgs^ args)
+                ref new xaml_input::TappedEventHandler([log, tapped](Platform::Object^, xaml_input::TappedRoutedEventArgs^ args)
                 {
                     ++log->observedCount;
                     log->handledCount += args->Handled ? 1 : 0;
+                    tapped->Set();
                 }),
                 true /*handledEventsToo*/);
             element->Tapped += ref new xaml_input::TappedEventHandler([log](Platform::Object^, xaml_input::TappedRoutedEventArgs^)
             {
                 ++log->unhandledHandlerCount;
             });
+            return tapped;
         }
+
+        std::shared_ptr<Event> AttachPointerReleasedEvent(xaml::UIElement^ element)
+        {
+            auto released = std::make_shared<Event>();
+            element->AddHandler(
+                xaml::UIElement::PointerReleasedEvent,
+                ref new xaml_input::PointerEventHandler([released](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+                {
+                    released->Set();
+                }),
+                true /*handledEventsToo*/);
+            return released;
+        }
+
+        // Synchronizes asynchronous OS mouse moves injected through InputHelper::MoveMouse with XAML routing.
+        // Watching both PointerEntered and PointerMoved at the root handles moves from outside the window
+        // (XCP_POINTERENTER) as well as intra-window moves (XCP_POINTERUPDATE), and guarantees enter/leave and
+        // descendant handlers have completed before WaitForIdle runs. Checking the center neighborhood filters out
+        // EnsureInputReady's top-left corner probes.
+        class PointerMoveWaiter
+        {
+        public:
+            // Must be called on the UI thread.
+            void Attach(xaml::UIElement^ root)
+            {
+                auto state = m_state;
+                auto handler = ref new xaml_input::PointerEventHandler(
+                    [state](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+                    {
+                        auto target = state->target;
+                        if (target == nullptr)
+                        {
+                            return;
+                        }
+
+                        const auto pos = args->GetCurrentPoint(target)->Position;
+                        if (std::abs(pos.X - static_cast<float>(target->ActualWidth) / 2.0f) <= 4.0f
+                            && std::abs(pos.Y - static_cast<float>(target->ActualHeight) / 2.0f) <= 4.0f)
+                        {
+                            state->target = nullptr;
+                            state->arrived->Set();
+                        }
+                    });
+                root->AddHandler(xaml::UIElement::PointerEnteredEvent, handler, true /*handledEventsToo*/);
+                root->AddHandler(xaml::UIElement::PointerMovedEvent, handler, true /*handledEventsToo*/);
+            }
+
+            // Moves the mouse to the center of 'target' and waits for XAML to route the pointer there.
+            // Callers must move from a distinct location because zero-delta moves may be suppressed by Win32.
+            void MoveMouseAndWait(xaml::FrameworkElement^ target)
+            {
+                auto state = m_state;
+                RunOnUIThread([state, target]()
+                {
+                    state->arrived->Reset();
+                    state->target = target;
+                });
+                TestServices::InputHelper->MoveMouse(target);
+                state->arrived->WaitForDefault();
+                WaitForIdle();
+            }
+
+        private:
+            struct State
+            {
+                xaml::FrameworkElement^ target = nullptr;
+                std::shared_ptr<Event> arrived = std::make_shared<Event>();
+            };
+
+            std::shared_ptr<State> m_state = std::make_shared<State>();
+        };
 
         void AppendStrings(xaml_controls::ComboBox^ comboBox, std::initializer_list<const wchar_t*> items)
         {
@@ -945,7 +1024,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CbCovInputOverrideComboBox^ comboBox = nullptr;
         xaml_controls::Button^ otherButton = nullptr;
         auto inputLog = std::make_shared<InputOverrideLog>();
+        std::shared_ptr<Event> pointerReleased;
         DropDownTracker dd;
+        PointerMoveWaiter pointerMoves;
 
         RunOnUIThread([&]()
         {
@@ -956,12 +1037,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             dd.Attach(comboBox);
             otherButton = ref new xaml_controls::Button();
             otherButton->Content = ref new Platform::String(L"Other");
-            SetContent(ref new xaml_controls::StackPanel(), { comboBox, otherButton });
+            auto root = ref new xaml_controls::StackPanel();
+            // Transparent background keeps the root hit-testable when the override disables the ComboBox during
+            // PointerPressed so the matching mouse-up still routes PointerReleased before the next step re-enables it.
+            root->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Transparent);
+            pointerMoves.Attach(root);
+            pointerReleased = AttachPointerReleasedEvent(root);
+            SetContent(root, { comboBox, otherButton });
         });
         WaitForIdle();
 
         auto setMode = [comboBox, inputLog](InputOverrideMode mode)
         {
+            inputLog->appliedEvent.Reset();
+            inputLog->wheelEvent.Reset();
             RunOnUIThread([comboBox, inputLog, mode]()
             {
                 comboBox->IsEnabled = true;
@@ -969,6 +1058,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
             WaitForIdle();
             FocusAndWait(comboBox);
+        };
+        auto waitForApplied = [inputLog]()
+        {
+            inputLog->appliedEvent.WaitForDefault();
+            WaitForIdle();
         };
         auto verifyApplied = [&](int count, InputOverrideMode mode)
         {
@@ -989,6 +1083,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"A KeyDown already marked handled by the override does not move the selection.");
         setMode(InputOverrideMode::KeyDownHandled);
         Down();
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(1, InputOverrideMode::KeyDownHandled);
@@ -1000,6 +1095,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LOG_OUTPUT(L"F4 does not open a ComboBox that was disabled before the base KeyDown runs.");
         setMode(InputOverrideMode::KeyDownDisables);
         PressKeys(L"$d$_f4#$u$_f4");
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(2, InputOverrideMode::KeyDownDisables);
@@ -1013,6 +1109,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Not discriminating for the !isEnabled guard in ComboBox::OnKeyUpPrivate: only gamepad KeyUp handling follows it.
         setMode(InputOverrideMode::KeyUpDisables);
         Down();
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(3, InputOverrideMode::KeyUpDisables);
@@ -1023,10 +1120,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"The mouse wheel over the focused ComboBox moves the selection (control case).");
         setMode(InputOverrideMode::None);
-        TestServices::InputHelper->MoveMouse(comboBox);
-        WaitForIdle();
         int selectedAfterWheel = -1;
         TestServices::InputHelper->ScrollMouseWheel(comboBox, -1);
+        inputLog->wheelEvent.WaitForDefault();
         WaitForIdle();
         RunOnUIThread([&]()
         {
@@ -1039,10 +1135,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"The mouse wheel does nothing once the override disabled the ComboBox.");
         setMode(InputOverrideMode::WheelDisables);
-        TestServices::InputHelper->MoveMouse(comboBox);
-        WaitForIdle();
         TestServices::InputHelper->ScrollMouseWheel(comboBox, -1);
-        WaitForIdle();
+        inputLog->wheelEvent.WaitForDefault();
+        waitForApplied();
         RunOnUIThread([&]()
         {
             verifyApplied(4, InputOverrideMode::WheelDisables);
@@ -1055,8 +1150,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         for (auto mode : { InputOverrideMode::PointerPressedDisables, InputOverrideMode::PointerReleasedDisables })
         {
             setMode(mode);
+            pointerReleased->Reset();
             TestServices::InputHelper->LeftMouseClick(comboBox);
-            WaitForIdle();
+            pointerReleased->WaitForDefault();
+            waitForApplied();
             RunOnUIThread([&]()
             {
                 verifyApplied(++expectedApplied, mode);
@@ -1072,10 +1169,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             setMode(mode);
             // Entering the ComboBox from outside clears a press left over from an earlier step.
-            TestServices::InputHelper->MoveMouse(otherButton);
-            WaitForIdle();
+            pointerMoves.MoveMouseAndWait(otherButton);
+            pointerReleased->Reset();
             TestServices::InputHelper->LeftMouseClick(comboBox);
-            WaitForIdle();
+            pointerReleased->WaitForDefault();
+            waitForApplied();
             RunOnUIThread([&]()
             {
                 verifyApplied(++expectedApplied, mode);
@@ -1108,6 +1206,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::ComboBox^ comboBox = nullptr;
         xaml_controls::TextBox^ textBox = nullptr;
         auto tapLog = std::make_shared<TapLog>();
+        std::shared_ptr<Event> tapped;
+        std::shared_ptr<Event> pointerReleased;
         DropDownTracker dd;
 
         RunOnUIThread([&]()
@@ -1116,7 +1216,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             comboBox->IsEditable = true;
             dd.Attach(comboBox);
             auto root = ref new xaml_controls::Grid();
-            AttachTapLog(root, tapLog);
+            tapped = AttachTapLog(root, tapLog);
+            pointerReleased = AttachPointerReleasedEvent(root);
             SetContent(root, { comboBox });
         });
         WaitForIdle();
@@ -1131,6 +1232,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Clicking the editable ComboBox focuses its text box without opening the drop-down.");
         TestServices::InputHelper->LeftMouseClick(comboBox);
+        pointerReleased->WaitForDefault();
         WaitForIdle();
 
         TapLog tapsAfterFirstClick;
@@ -1152,6 +1254,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // this step always names where it happened.
         try
         {
+            tapped->Reset();
             TestServices::InputHelper->LeftMouseClick(textBox);
             LOG_OUTPUT(L"Second click injected.");
             RunOnUIThread([&]()
@@ -1159,6 +1262,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 LOG_OUTPUT(L"Right after the second click: IsDropDownOpen=%d, opened=%d.", comboBox->IsDropDownOpen, dd->openedCount);
                 VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
             });
+            tapped->WaitForDefault();
             WaitForIdle();
             LOG_OUTPUT(L"Idle after the second click.");
         }
@@ -1193,6 +1297,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         xaml_controls::ComboBox^ comboBox = nullptr;
         auto tapLog = std::make_shared<TapLog>();
+        auto rightTapped = std::make_shared<Event>();
         DropDownTracker dd;
 
         RunOnUIThread([&]()
@@ -1202,10 +1307,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto root = ref new xaml_controls::Grid();
             root->AddHandler(
                 xaml::UIElement::RightTappedEvent,
-                ref new xaml_input::RightTappedEventHandler([tapLog](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^ args)
+                ref new xaml_input::RightTappedEventHandler([tapLog, rightTapped](Platform::Object^, xaml_input::RightTappedRoutedEventArgs^ args)
                 {
                     ++tapLog->observedCount;
                     tapLog->handledCount += args->Handled ? 1 : 0;
+                    rightTapped->Set();
                 }),
                 true /*handledEventsToo*/);
             SetContent(root, { comboBox });
@@ -1214,6 +1320,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Right-click the ComboBox body.");
         TestServices::InputHelper->ClickMouseButton(MouseButton::Right, comboBox);
+        rightTapped->WaitForDefault();
         WaitForIdle();
 
         RunOnUIThread([&]()
@@ -1651,6 +1758,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
 
         xaml_controls::ComboBox^ comboBox = nullptr;
+        std::shared_ptr<Event> pointerReleased;
         DropDownTracker dd;
 
         RunOnUIThread([&]()
@@ -1673,7 +1781,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 L"<x:String>One</x:String><x:String>Two</x:String><x:String>Three</x:String>"
                 L"</ComboBox>");
             dd.Attach(comboBox);
-            SetContent(ref new xaml_controls::Grid(), { comboBox });
+            auto root = ref new xaml_controls::Grid();
+            pointerReleased = AttachPointerReleasedEvent(root);
+            SetContent(root, { comboBox });
         });
         WaitForIdle();
 
@@ -1687,6 +1797,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Without a drop-down overlay a click focuses the editable ComboBox but does not open it.");
         TestServices::InputHelper->LeftMouseClick(comboBox);
+        pointerReleased->WaitForDefault();
         WaitForIdle();
         RunOnUIThread([&]()
         {
@@ -1748,6 +1859,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml::FrameworkElement^ buttonHeaderBody = nullptr;
         DropDownTracker dd;
         DropDownTracker buttonHeaderDd;
+        PointerMoveWaiter pointerMoves;
         auto clickCount = std::make_shared<int>(0);
         auto clickEvent = std::make_shared<Event>();
         auto clickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
@@ -1777,7 +1889,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             neutralButton = ref new xaml_controls::Button();
             neutralButton->Content = ref new Platform::String(L"Neutral");
-            SetContent(ref new xaml_controls::StackPanel(), { neutralButton, comboBox, buttonHeaderComboBox });
+            auto root = ref new xaml_controls::StackPanel();
+            pointerMoves.Attach(root);
+            SetContent(root, { neutralButton, comboBox, buttonHeaderComboBox });
         });
         WaitForIdle();
 
@@ -1792,14 +1906,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Moves the mouse over the element and checks the ComboBox's CommonStates state.
         auto moveAndVerifyState = [&](xaml::FrameworkElement^ target, const wchar_t* expectedState)
         {
-            TestServices::InputHelper->MoveMouse(target);
-            WaitForIdle();
+            pointerMoves.MoveMouseAndWait(target);
             RunOnUIThread([&]() { VerifyState(comboBox, L"CommonStates", expectedState); });
         };
 
         LOG_OUTPUT(L"Pointer enters the ComboBox over the header: not over the ComboBox target area.");
-        TestServices::InputHelper->MoveMouse(neutralButton);
-        WaitForIdle();
+        pointerMoves.MoveMouseAndWait(neutralButton);
         moveAndVerifyState(header, L"Normal");
 
         LOG_OUTPUT(L"Moving between the header and the body enters and leaves the target area.");
@@ -1840,6 +1952,95 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, *clickCount);
         });
         buttonHeaderDd.SetOpenAndWait(false);
+    }
+
+    void ComboBoxCoverageIntegrationTests::NestedComboBoxInHeaderDoesNotLeakTargetClassification()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ outerComboBox = nullptr;
+        xaml_controls::ComboBox^ innerComboBox = nullptr;
+        xaml_controls::Button^ neutralButton = nullptr;
+        xaml::FrameworkElement^ outerBody = nullptr;
+        xaml::FrameworkElement^ innerBody = nullptr;
+        DropDownTracker outerDd;
+        DropDownTracker innerDd;
+        PointerMoveWaiter pointerMoves;
+
+        RunOnUIThread([&]()
+        {
+            innerComboBox = NewComboBox(160, { L"InnerOne", L"InnerTwo" });
+            innerDd.Attach(innerComboBox);
+
+            outerComboBox = NewComboBox(200, { L"OuterOne", L"OuterTwo" });
+            outerComboBox->Header = innerComboBox;
+            outerDd.Attach(outerComboBox);
+
+            neutralButton = ref new xaml_controls::Button();
+            neutralButton->Content = ref new Platform::String(L"Neutral");
+
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Spacing = 12;
+            panel->Margin = xaml::ThicknessHelper::FromUniformLength(20);
+            panel->Children->Append(outerComboBox);
+            panel->Children->Append(neutralButton);
+            pointerMoves.Attach(panel);
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto outerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(outerComboBox, 0));
+            outerBody = outerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(outerTemplateRoot->FindName(L"Background")) : nullptr;
+            auto innerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(innerComboBox, 0));
+            innerBody = innerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(innerTemplateRoot->FindName(L"Background")) : nullptr;
+        });
+        VERIFY_IS_NOT_NULL(outerBody);
+        VERIFY_IS_NOT_NULL(innerBody);
+        VERIFY_IS_FALSE(outerBody == innerBody);
+        if (!outerBody || !innerBody)
+        {
+            return;
+        }
+
+        // Hovering innerBody evaluates ComboBox::IsChildOfTarget on innerComboBox first (true), then bubbles the
+        // same OriginalSource to outerComboBox where it belongs to outerComboBox's Header (false).
+        pointerMoves.MoveMouseAndWait(neutralButton);
+        RunOnUIThread([&]()
+        {
+            VerifyState(innerComboBox, L"CommonStates", L"Normal");
+            VerifyState(outerComboBox, L"CommonStates", L"Normal");
+        });
+
+        pointerMoves.MoveMouseAndWait(innerBody);
+        RunOnUIThread([&]()
+        {
+            VerifyState(innerComboBox, L"CommonStates", L"PointerOver");
+            VerifyState(outerComboBox, L"CommonStates", L"Normal");
+        });
+
+        // Clicking innerBody opens only innerComboBox and focuses an item in its popup, exercising the logical-parent
+        // lookup path in ComboBox::IsChildOfTarget (via ComboBox::HasFocus) after pointer input.
+        innerDd->opened.Reset();
+        TestServices::InputHelper->LeftMouseClick(innerBody);
+        innerDd->opened.WaitForDefault();
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(innerComboBox->IsDropDownOpen);
+            VERIFY_IS_FALSE(outerComboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(0, outerDd->openedCount);
+            VerifyState(outerComboBox, L"CommonStates", L"Normal");
+        });
+        innerDd.SetOpenAndWait(false);
+
+        pointerMoves.MoveMouseAndWait(outerBody);
+        RunOnUIThread([&]()
+        {
+            VerifyState(innerComboBox, L"CommonStates", L"Normal");
+            VerifyState(outerComboBox, L"CommonStates", L"PointerOver");
+        });
     }
 
     void ComboBoxCoverageIntegrationTests::ConstrainedPopupRepositionsNearWindowEdges()

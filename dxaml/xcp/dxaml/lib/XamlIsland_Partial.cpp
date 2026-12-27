@@ -42,7 +42,9 @@ _Check_return_ HRESULT XamlIsland::Initialize()
 {
     IFC_RETURN(WeakReferenceSourceNoThreadId::Initialize());
 
-    ctl::ComPtr<IActivationFactory> activationFactory(CreateActivationFactory_WindowsXamlManager());
+    ctl::ComPtr<IActivationFactory> activationFactory;
+    activationFactory.Attach(CreateActivationFactory_WindowsXamlManager());
+    IFCPTR_RETURN(activationFactory.Get());
     ctl::ComPtr<xaml_hosting::IWindowsXamlManagerStatics> coreFactory;
     IFC_RETURN(activationFactory.As(&coreFactory));
     ctl::ComPtr<xaml_hosting::IWindowsXamlManager> core;
@@ -377,9 +379,12 @@ _Check_return_ HRESULT XamlIsland::UpdateSystemBackdrop(bool connected)
             // Directly get the XamlRoot, creating it if necessary, so this works even if
             // no Content has yet been set on this XamlIsland.
             ctl::ComPtr<IInspectable> root = m_pXamlIslandCore->GetContentRootNoRef()->GetOrCreateXamlRootNoRef();
-            ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
-            IFC_RETURN(root.As(&xamlRoot));
-            IFC_RETURN(systemBackdrop->InvokeOnTargetConnected(this, xamlRoot.Get()));
+            if (root)
+            {
+                ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
+                IFC_RETURN(root.As(&xamlRoot));
+                IFC_RETURN(systemBackdrop->InvokeOnTargetConnected(this, xamlRoot.Get()));
+            }
         }
         else
         {

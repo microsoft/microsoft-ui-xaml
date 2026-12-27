@@ -9,6 +9,7 @@
 #include "VectorChangedEventArgs.h"
 #include "TreeViewList.h"
 #include <HashMap.h>
+#include "TreeViewTrace.h"
 
 // Need to update node selection states on UI before vector changes.
 // Listen on vector change events don't solve the problem because the event already happened when the event handler gets called.
@@ -770,11 +771,23 @@ void ViewModel::Clear()
 
 void ViewModel::ReplaceAll(winrt::array_view<winrt::IInspectable const> items)
 {
+    for (uint32_t i = 0; i < Size(); ++i)
+    {
+        auto node = winrt::get_self<TreeViewNode>(GetNodeAt(i));
+        node->ChildrenChanged(m_collectionChangedEventTokenVector[i]);
+        node->RemoveExpandedChanged(m_IsExpandedChangedEventTokenVector[i]);
+    }
+
+    m_collectionChangedEventTokenVector.clear();
+    m_IsExpandedChangedEventTokenVector.clear();
     m_items.clear();
     RaiseVectorChanged(winrt::CollectionChange::Reset, 0u);
-    for (auto value : items)
+    for (auto const& value : items)
     {
+        auto node = winrt::get_self<TreeViewNode>(value.as<winrt::TreeViewNode>());
         m_items.push_back(MakeFlatListItem(value));
+        m_collectionChangedEventTokenVector.push_back(node->ChildrenChanged({ this, &ViewModel::TreeViewNodeVectorChanged }));
+        m_IsExpandedChangedEventTokenVector.push_back(node->AddExpandedChanged({ this, &ViewModel::TreeViewNodePropertyChanged }));
         RaiseVectorChanged(winrt::CollectionChange::ItemInserted, m_items.size() - 1);
     }
 }
@@ -1483,6 +1496,11 @@ void ViewModel::TreeViewNodePropertyChanged(winrt::TreeViewNode const& sender, w
 void ViewModel::TreeViewNodeIsExpandedPropertyChanged(winrt::TreeViewNode const& sender, winrt::IDependencyPropertyChangedEventArgs const& args)
 {
     auto targetNode = sender.as<winrt::TreeViewNode>();
+    TREEVIEW_TRACE_PERF("TreeViewExpandCollapse", WINEVENT_OPCODE_START,
+        TraceLoggingBool(targetNode.IsExpanded(), "IsExpanded"),
+        TraceLoggingUInt32(targetNode.Children().Size(), "ChildCount"),
+        TraceLoggingUInt32(Size(), "RowCount"));
+
     if (targetNode.IsExpanded())
     {
         if (targetNode.Children().Size() != 0)
@@ -1515,6 +1533,9 @@ void ViewModel::TreeViewNodeIsExpandedPropertyChanged(winrt::TreeViewNode const&
         //Notify TreeView that a node is being collapsed
         m_nodeCollapsedEventSource(targetNode, nullptr);
     }
+
+    TREEVIEW_TRACE_PERF("TreeViewExpandCollapse", WINEVENT_OPCODE_STOP,
+        TraceLoggingUInt32(Size(), "RowCount"));
 }
 
 void ViewModel::TreeViewNodeHasChildrenPropertyChanged(winrt::TreeViewNode const& sender, winrt::IDependencyPropertyChangedEventArgs const& args)
