@@ -3,9 +3,20 @@
 
 namespace WinUICppRuntimeComponent
 {
+    enum SampleOption
+    {
+        First,
+        Second,
+        Third,
+    };
+
     [default_interface]
     runtimeclass UserControl1 : Microsoft.UI.Xaml.Controls.UserControl
     {
         UserControl1();
+
+        SampleOption Option;
+        static Microsoft.UI.Xaml.DependencyProperty OptionProperty{ get; };
+        String GetOptionName(SampleOption option);
     }
 }

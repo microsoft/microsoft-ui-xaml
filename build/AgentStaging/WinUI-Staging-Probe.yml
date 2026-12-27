@@ -1,0 +1,253 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-Probe (WI-44): culprit-search probe. Builds one staging commit on the failing architecture and runs only
+# the failing tests, then records pass | fail | unbuildable for the incident.
+# Queue it on the staging head: the pipeline YAML, templates and agentstaging tools come from the head, and the build
+# and payload jobs switch the product sources to parameters.sha (scripts\Use-ProbeSources.ps1), so probes of older
+# commits get current pipeline fixes. The Validate stage fails unless parameters.sha is the checked-out commit or one of
+# its ancestors. arm64 probes also build x64fre, which provides the TAEF tools used to generate the test work items.
+
+trigger: none
+pr: none
+
+name: WinUI-Staging-Probe_$(Date:yyyyMMdd)$(Rev:.r)
+
+parameters:
+- name: incidentId
+  displayName: 'Incident id'
+  type: string
+- name: sha
+  displayName: 'Staging commit to probe (the checked-out commit or an ancestor; queue the run on the staging head)'
+  type: string
+- name: tests
+  displayName: "Failing tests: TAEF selectors or test names separated by ';'"
+  type: string
+- name: archs
+  displayName: 'Architectures'
+  type: string
+  default: 'x64fre'
+  values:
+  - 'x64fre'
+  - 'arm64fre'
+  - 'x64fre,arm64fre'
+- name: includeScenarioTests
+  displayName: 'The failing tests include scenario app tests'
+  type: boolean
+  default: false
+- name: arm64Win11_25H2Image
+  displayName: 'WinDevPool-Arm64 ImageOverride for Win11-25H2'
+  type: string
+  default: 'Win11-25H2-pro-arm64'
+
+variables:
+- template: AzurePipelinesTemplates\WindowsAppSDK-Versions.yml@WindowsAppSDKVersionConfig
+- template: /build/AzurePipelinesTemplates/WinUI-BuildVariables.yml@self
+- group: WinUI-Variable-Library
+
+resources:
+  repositories:
+    - repository: templates
+      type: git
+      name: OneBranch.Pipelines/GovernedTemplates
+      ref: refs/heads/main
+    - repository: WindowsAppSDKConfig
+      type: git
+      name: ProjectReunion/WindowsAppSDKConfig
+      ref: refs/heads/main
+    - repository: WindowsAppSDKVersionConfig
+      type: git
+      name: ProjectReunion/WindowsAppSDKConfig
+      ref: refs/heads/main
+
+extends:
+  template: v2/Microsoft.NonOfficial.yml@templates
+  parameters:
+    featureFlags:
+      EnableCDPxPAT: false
+      WindowsHostVersion:
+        Version: 2025
+        Network: KS3
+    platform:
+      name: 'windows_undocked'
+    git:
+      submodules: recursive
+    globalsdl:
+      tsa:
+        enabled: false
+      enableXFGCheck: false
+      codeql:
+        tsandjs:
+          enabled: false
+        python:
+          enabled: false
+        psscriptanalyzer:
+          enable: true
+      prefast:
+        enabled: false
+        break: true
+      apiscan:
+        enabled: false
+        break: false
+      binskim:
+        enabled: true
+        analyzeTargetGlob: $(BinskimExclusion)
+        break: true
+
+    stages:
+    - stage: Plan
+      displayName: Validate probe request
+      jobs:
+      - job: PlanJob
+        displayName: Validate commit and tests
+        pool:
+          type: windows
+          # Python steps need a VM with internet (UsePythonVersion, pip): the OneBranch build container has neither.
+          isCustom: true
+          name: Azure Pipelines
+          vmImage: 'windows-2022'
+        variables:
+          ob_outputDirectory: '$(Build.SourcesDirectory)\out'
+        steps:
+        - checkout: self
+          fetchDepth: 0
+          submodules: false
+
+        - pwsh: |
+            # Parameters arrive as data (env), never as script text. Every later stage depends on this check.
+            $sha = "$env:PROBE_SHA".Trim().ToLowerInvariant()
+            if ($sha -notmatch '^[0-9a-f]{40}$') { throw "The probe commit must be a full 40-character commit id." }
+            $actual = '$(Build.SourceVersion)'
+            git merge-base --is-ancestor $sha $actual
+            if ($LASTEXITCODE -ne 0) {
+              throw "Probe commit $sha is not $actual or one of its ancestors. Queue the run on the staging head."
+            }
+            Write-Host "Probing $sha (tools from $actual) for incident $env:PROBE_INCIDENT on $env:PROBE_ARCHS."
+          displayName: Check the probe commit
+          env:
+            PROBE_SHA: ${{ parameters.sha }}
+            PROBE_INCIDENT: ${{ parameters.incidentId }}
+            PROBE_ARCHS: ${{ parameters.archs }}
+
+        - task: PowerShell@2
+          name: plan
+          displayName: Build the TAEF query
+          inputs:
+            targetType: filePath
+            filePath: build\AgentStaging\scripts\Set-PlanOutputs.ps1
+            arguments: -Selectors "${{ parameters.tests }}"
+
+        - pwsh: |
+            if ('$(plan.changeTests)' -ne 'true') { throw 'No tests to probe.' }
+          displayName: Require at least one test
+
+    - template: /build/AgentStaging/Templates/WinUI-Staging-BuildWinUI-Stage.yml@self
+      parameters:
+        stageName: Build
+        pipelineKind: Staging
+        ${{ if contains(parameters.archs, 'arm64fre') }}:
+          stagingArchs: [x64fre, arm64fre]
+        ${{ else }}:
+          stagingArchs: [x64fre]
+        buildScenarioApps: ${{ parameters.includeScenarioTests }}
+        MUXFinalRelease: false
+        runStaticAnalysis: false
+        pgoBuildModeMSBuildArg: '/p:PGOBuildMode=Off'
+        buildProductOnly: false
+        sourceSha: ${{ parameters.sha }}
+        dependsOn: Plan
+        condition: succeeded()
+
+    - template: /build/AgentStaging/Templates/WinUI-Staging-RunTests-Stage.yml@self
+      parameters:
+        stageName: ProbeTests
+        displayName: Failing tests
+        dependsOn: [Plan, Build]
+        condition: succeeded()
+        legKind: changeTests
+        ${{ if eq(parameters.archs, 'x64fre,arm64fre') }}:
+          stagingArchs: [x64fre, arm64fre]
+        ${{ elseif eq(parameters.archs, 'arm64fre') }}:
+          stagingArchs: [arm64fre]
+        ${{ else }}:
+          stagingArchs: [x64fre]
+        arm64TestsEnabled: false  # arm64 is build-only: an arm64 probe reproduces build failures only
+        arm64Win11_25H2Image: ${{ parameters.arm64Win11_25H2Image }}
+        taefQueryFromPlanOutput: changeTestsQuery
+        includeScenarioTests: ${{ parameters.includeScenarioTests }}
+        timeoutInMinutes: 60
+        sourceSha: ${{ parameters.sha }}
+
+    - stage: Record
+      displayName: Record probe result
+      dependsOn: [Plan, Build, ProbeTests]
+      condition: and(always(), eq(dependencies.Plan.result, 'Succeeded'))
+      jobs:
+      - job: RecordJob
+        displayName: Record probe result
+        pool:
+          type: windows
+          # Python steps need a VM with internet (UsePythonVersion, pip): the OneBranch build container has neither.
+          isCustom: true
+          name: Azure Pipelines
+          vmImage: 'windows-2022'
+        variables:
+        - group: AgentStaging-Secrets
+        - name: ob_outputDirectory
+          value: '$(Build.SourcesDirectory)\out'
+        - name: stagingArtifactsDir
+          value: '$(Pipeline.Workspace)\staging'
+        - name: stagingResultsDir
+          value: '$(Build.ArtifactStagingDirectory)\results'
+        steps:
+        - checkout: self
+          fetchDepth: 1
+          submodules: false
+
+        - task: DownloadBuildArtifacts@1
+          displayName: Download leg results
+          inputs:
+            buildType: current
+            downloadType: specific
+            itemPattern: |
+              leg_*/**
+              drop_*/staging-leg/**
+            downloadPath: $(stagingArtifactsDir)
+
+        - task: PowerShell@2
+          name: probe
+          displayName: Classify the probe result
+          env:
+            SYSTEM_ACCESSTOKEN: $(System.AccessToken)  # -CheckJobOutcomes reads the build timeline
+          inputs:
+            targetType: inline
+            pwsh: false
+            script: |
+              $archs = '${{ parameters.archs }}'
+              & "$(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1" -Kind merge -InputDir "$(stagingArtifactsDir)" -OutDir "$(stagingResultsDir)" -Archs $archs -TestArchs $archs -ExpectChangeTests -SkipBvt -CheckJobOutcomes
+              Write-Host "##vso[artifact.upload containerfolder=probe-results;artifactname=probe-results]$(stagingResultsDir)"
+              $summary = Get-Content "$(stagingResultsDir)\summary.json" -Raw | ConvertFrom-Json
+              $legs = @($summary.legs.PSObject.Properties | ForEach-Object { $_.Value })
+              $result = 'pass'
+              if (@($legs | Where-Object { $_.build -eq 'fail' -and -not $_.infraReason }).Count -gt 0) { $result = 'unbuildable' }
+              elseif (@($legs | Where-Object { @($_.failures).Count -gt 0 }).Count -gt 0) { $result = 'fail' }
+              elseif (@($legs | Where-Object { $_.infraReason -or $_.build -ne 'pass' -or $_.changeTests -ne 'pass' }).Count -gt 0) { $result = 'infra' }
+              Write-Host "Probe result: $result"
+              Write-Host "##vso[task.setvariable variable=result;isOutput=true]$result"
+
+        - template: /build/AgentStaging/Templates/WinUI-Staging-AgentStagingCli-Steps.yml@self
+          parameters:
+            needsGatekeeper: false  # probe-record only writes the state store
+            toolsRef: 'staging/agentic_signoff'  # the run's own tools if it was queued on an older commit
+            condition: and(succeeded(), ne(variables['probe.result'], 'infra'))
+            scripts:
+            - displayName: 'agentstaging probe-record'
+              script: |
+                python -m agentstaging --store "$(AgentStagingStore)" probe-record --incident "${{ parameters.incidentId }}" --sha ${{ parameters.sha }} --result $(probe.result) --tests-run "$(stagingResultsDir)\summary.json"
+                exit $LASTEXITCODE
+
+        - pwsh: |
+            Write-Host "##vso[task.logissue type=error]The probe could not complete for infrastructure reasons; no result was recorded."
+            exit 1
+          displayName: Infra failure (not recorded)
+          condition: eq(variables['probe.result'], 'infra')

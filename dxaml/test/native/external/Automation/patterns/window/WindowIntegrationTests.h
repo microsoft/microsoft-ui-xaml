@@ -25,6 +25,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(CanRaiseWindowEvents)
             TEST_METHOD_PROPERTY(L"Description", L"Validates End to End scenario for Events raised by IWindowProvider and Window Event Handler.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPropertyGetters)
