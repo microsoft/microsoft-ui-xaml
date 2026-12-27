@@ -1,0 +1,65 @@
+# Merge gate for PRs into the agentic staging branch. Publishes commit statuses that the staging ruleset requires:
+#   winui-agent-review/primary, winui-agent-review/verifier: placeholder success while the agent reviewers are not
+#     wired up (agent-review-policy.json review.placeholderAutoApprove).
+#   staging-human-signoff: success once every login in repository secret STAGING_REQUIRED_SIGNOFFS (comma-separated)
+#     has approved the PR's latest commit (an author counts as their own sign-off); enabled by humanSignoff.enabled.
+# Re-evaluated on every push and every review. The gate code is read from the base commit, never from the PR.
+# Uses pull_request, not pull_request_target: pull_request_target always runs the default branch's workflows, and
+# this workflow exists only on the staging branch. The required check is pinned to GitHub Actions in the ruleset.
+
+name: Staging Merge Gate
+
+on:
+  pull_request:
+    branches: [staging/agentic_signoff]
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: staging-merge-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: staging-merge-gate
+    if: github.event.pull_request.base.ref == 'staging/agentic_signoff'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          sparse-checkout: |
+            .github
+            build/AgentStaging
+          persist-credentials: false
+      - name: Check gate is installed on base
+        id: installed
+        run: |
+          if [ -f build/AgentStaging/agentstaging/merge_gate.py ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "The base commit has no merge gate yet (bootstrap PR). Nothing to publish." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        if: steps.installed.outputs.present == 'true'
+        with:
+          python-version: "3.12"
+      - name: Publish merge gate statuses
+        if: steps.installed.outputs.present == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PYTHONPATH: build/AgentStaging
+          # A secret, not a variable: Actions prints step env values in the public log; secrets are masked.
+          STAGING_REQUIRED_SIGNOFFS: ${{ secrets.STAGING_REQUIRED_SIGNOFFS }}
+        run: >-
+          python -m agentstaging --repo "${{ github.repository }}" merge-gate
+          --pr ${{ github.event.pull_request.number }}
+          --url "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

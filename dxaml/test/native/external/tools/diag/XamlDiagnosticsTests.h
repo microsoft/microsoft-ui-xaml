@@ -69,6 +69,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestGetExistingElementVisual)
+                TEST_METHOD_PROPERTY(L"Description", L"Read-only visual lookup preserves existing peers without materializing missing peers.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestGetExistingElementVisualOwnerThread)
+                TEST_METHOD_PROPERTY(L"Description", L"Read-only visual lookup checks the object's owning thread and returns null for non-UIElement objects.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestHitTest)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully call into XamlDiagnostics and hit test the tree.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -102,6 +112,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             BEGIN_TEST_METHOD(TestHitTestAfterChangingVisiblity)
                 TEST_METHOD_PROPERTY(L"Description", L"This test get's a little fancy. We are going to make sure that once an element goes "
                                      L"from collapsed to visible, that we can now hit test it.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestHitTestSkipsControlWithoutHitContent)
+                TEST_METHOD_PROPERTY(L"Description", L"A diagnostics hit test of a rect inside the hole of a UserControl's Border (border brush only) returns neither the UserControl nor the Border, but returns both once the Border has a Background.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestUiLayerForWindowOffsetsInAppToolbarBelowTitleBar)
+                TEST_METHOD_PROPERTY(L"Description", L"The UI layer of a Window with a custom title bar moves an in-app toolbar (named InAppMenuRoot) added through Append or InsertAt down to the title bar height and keeps its other margins; other children keep their margins.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
@@ -330,6 +352,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestChangedBasedOnPropertyOfUnusedStyle)
+                TEST_METHOD_PROPERTY(L"Description", L"Changing the BasedOn property of a Style that no element uses succeeds, the Style reports the new BasedOn, and elements using other Styles keep their values")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestClearPropertyBinding)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that clearing a Binding works as expected")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -393,6 +421,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestColorValuesUseKnownColorNames)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that Color property values are reported with their known color name, or as #AARRGGBB when the color has no name")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestCanUseIPropertyValueTypes)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify we can get and set types used by IPropertyValue")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -410,6 +443,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             BEGIN_TEST_METHOD(ModifyMediaPlayerElementSource)
                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestCanCreateVector2AndMatrix3x2SimpleTypes)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CreateInstance parses Vector2 and Matrix3x2 values from text (reported back through a property value), and fails for Vector2, Matrix3x2 and TimeSpan text with too few or malformed parts")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
             
         private:
