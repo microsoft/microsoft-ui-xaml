@@ -250,6 +250,7 @@ descriptions evolve.
 |------------|----------|----------------------------------------|----------|
 | `Perf2026` | 60952725 | Breaking perf changes shipped in 2026. | Disabled |
 | `CollectionMoveNotifications` | 1503 | Adapt collection Move notifications without resetting the entire list. | Disabled |
+| `SymbolIconNoGridOptimization` | 66119899 | `SymbolIcon` adds its glyph directly instead of inside a transparent `Grid`. | Disabled |
 
 _Spec note: The team will add new values here as future optional changes
 are introduced.  When a value is promoted to default-on it will be marked
@@ -339,6 +340,29 @@ arguments (such as empty or mismatched ranges or negative indices) still cause
 `E_INVALIDARG`, but index bounds are not validated against a source size that
 may have changed during preparation. A getter failure still triggers recovery
 and preserves the original error.
+
+### SymbolIconNoGridOptimization
+
+This value is available starting with WinUIContract 12 (WinAppSDK 3.0).
+Enable it before XAML initialization:
+
+```csharp
+XamlOptionalChanges.EnableChange(XamlChangeId.SymbolIconNoGridOptimization);
+```
+
+By default, `SymbolIcon` puts its glyph `TextBlock` inside a transparent
+`Grid`. With this change enabled, the `TextBlock` is the icon's only child.
+This removes one element and one composition visual per icon, including icons
+that `IconSourceElement` creates from a `SymbolIconSource`. The glyph, font,
+size, foreground, theme, language and flow direction are unchanged.
+
+Apps can observe two differences: `VisualTreeHelper.GetChild(symbolIcon, 0)`
+returns the `TextBlock` instead of a `Grid`, and pointer input over the empty
+area around the glyph no longer hits the icon. `IconSourceElement` keeps its
+own `Grid`.
+
+`IconNoGridOptimization` makes the same change for `FontIcon` and `BitmapIcon`
+only. It does not affect `SymbolIcon`.
 
 ## XamlOptionalChanges class
 

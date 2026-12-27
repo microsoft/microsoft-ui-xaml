@@ -9,6 +9,7 @@ using System.Linq;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
+using Microsoft.UI.Xaml.Data;
 using TableViewSampleApp.Data;
 using TableViewSampleApp.Helpers;
 using TableViewSampleApp.Models;
@@ -18,8 +19,8 @@ using TableViewDensity = Microsoft.UI.Xaml.Controls.Tabular.TableViewDensity;
 namespace TableViewSampleApp.Pages;
 
 /// <summary>
-/// Density: TableView.Density (Compact / Standard / Comfortable) switched live over text and
-/// read-only template cells, alongside grouping, whose headers keep a fixed height.
+/// Density: TableView.Density (Compact / Standard / Comfortable) switched live over text,
+/// read-only template cells and group headers.
 /// </summary>
 public sealed partial class DensityPage : SamplePageBase
 {
@@ -29,32 +30,38 @@ public sealed partial class DensityPage : SamplePageBase
     public DensityPage()
     {
         // <snippet>
-        Source = TableViewSource.From(People);     // created once; reshaped in place, never rebuilt
+        Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
         InitializeComponent();
         // </snippet>
+        PeopleTable.SelectionChanged += OnSelectionChanged;
         InitializeSample(Status, Shaping.Attach(PeopleTable, Source));
     }
 
+    // <snippet>
     public ObservableCollection<Person> People { get; } = PersonData.Take(40);
-
-    public TableViewSource Source { get; }
+    // </snippet>
 
     // <snippet>
+    public CollectionViewSource Source { get; }
+    // </snippet>
+
     // ---- Density ------------------------------------------------------------------------
 
+    // <snippet>
     private void OnDensityChanged(object sender, SelectionChangedEventArgs e)
     {
-        // Fires during InitializeComponent (SelectedIndex="1"), when the table already uses the
-        // Standard default.
-        if (PeopleTable is null || DensitySelector is null || !IsLoaded)
-        {
-            return;
-        }
+        // Fires during InitializeComponent (SelectedIndex="1"), when the table already uses the // snippet:skip
+        // Standard default. // snippet:skip
+        if (PeopleTable is null || DensitySelector is null || !IsLoaded) // snippet:skip
+        { // snippet:skip
+            return; // snippet:skip
+        } // snippet:skip
 
-        var density = Enum.Parse<TableViewDensity>(SampleShaping.SelectedTag(DensitySelector, "Standard"));
+        var density = Enum.Parse<TableViewDensity>((string)((ComboBoxItem)((ComboBox)sender).SelectedItem).Tag);
         PeopleTable.Density = density;
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Density -> {0}", density));
     }
+    // </snippet>
 
     // ---- Actions ------------------------------------------------------------------------
 
@@ -67,7 +74,7 @@ public sealed partial class DensityPage : SamplePageBase
         }
 
         var key = IsGrouped ? AppliedGroupKey : nameof(Person.Department);
-        var from = SampleShaping.KeyOf(person, key); // snippet:skip
+        var from = SampleShaping.KeyOf(person, key);
         switch (key)
         {
             case nameof(Person.Role):
@@ -81,12 +88,10 @@ public sealed partial class DensityPage : SamplePageBase
                 break;
         }
 
-        // GroupBy takes a delegate, not a property path, so the control cannot re-bucket the row
-        // on PropertyChanged; re-apply the grouping when the grouped-on value changed.
+        // Grouping does not follow PropertyChanged: refresh so the row moves to its new group.
         ReapplyIfGroupedOn(key);
         SetLastAction(string.Format(CultureInfo.CurrentCulture, "Moved {0} from {1} to {2}", person.FullName, from, SampleShaping.KeyOf(person, key)));
     }
-    // </snippet>
 
     private void OnAddPersonClick(object sender, RoutedEventArgs e)
     {

@@ -513,6 +513,14 @@ HRESULT CollectionView::RaiseVectorChanged(_In_ wfc::IVectorChangedEventArgs *pA
     RRETURN(m_vectorChangedHandlers.Raise(this, pArgs));
 }
 
+void CollectionView::SetCurrentNoRaise(_In_opt_ IInspectable* pItem, INT position, UINT size)
+{
+    m_currentPosition = position;
+    SetPtrValue(m_tpCurrentItem, pItem);
+    m_isCurrentAfterLast = (position >= static_cast<INT>(size));
+    m_isCurrentBeforeFirst = (position < 0);
+}
+
 _Check_return_
 HRESULT
 CollectionView::ProcessCollectionChange(_In_ wfc::IVectorChangedEventArgs *pArgs)
@@ -528,6 +536,25 @@ CollectionView::ProcessCollectionChange(_In_ wfc::IVectorChangedEventArgs *pArgs
     ctl::ComPtr<IInspectable> spCurrentItem;
 
     IFC(pArgs->get_CollectionChange(&change));
+
+#ifdef MUX_PRERELEASE
+    {
+        // Only a shaped VectorCollectionView places its currency itself; other views keep the code below.
+        bool isHandled = false;
+        bool isRaisePending = false;
+        IFC(AdjustCurrencyForChange(pArgs, false /* isRaised */, &isRaisePending, &isHandled));
+        if (isHandled)
+        {
+            // The currency is placed even when a VectorChanged handler fails; the first failure is returned.
+            const HRESULT hrRaise = RaiseVectorChanged(pArgs);
+            const HRESULT hrAdjust = AdjustCurrencyForChange(pArgs, true /* isRaised */, &isRaisePending, &isHandled);
+            IFC(hrRaise);
+            IFC(hrAdjust);
+            goto Cleanup;
+        }
+    }
+#endif
+
     IFC(RaiseVectorChanged(pArgs));
 
     iCurrentIndex = m_currentPosition;
