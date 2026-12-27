@@ -119,6 +119,11 @@ winrt::AutomationControlType RatingControlAutomationPeer::GetAutomationControlTy
     return winrt::AutomationControlType::Slider;
 }
 
+hstring RatingControlAutomationPeer::GetClassNameCore()
+{
+    return winrt::hstring_name_of<winrt::RatingControl>();
+}
+
 // Protected methods
 void RatingControlAutomationPeer::RaisePropertyChangedEvent(double newValue)
 {
@@ -189,13 +194,22 @@ int RatingControlAutomationPeer::DetermineSignificantDigits(double value, int fr
 winrt::hstring RatingControlAutomationPeer::GenerateValue_ValueString(const winrt::hstring& resourceString, double ratingValue)
 {
     winrt::DecimalFormatter formatter;
+
+    // The maximum comes first, because the rounder is for the rating and would round the maximum too.
+    formatter.FractionDigits(0);
+    winrt::hstring maxRatingString = formatter.FormatInt(GetRatingControl().MaxRating());
+
     winrt::SignificantDigitsNumberRounder rounder;
     formatter.NumberRounder(rounder);
 
-    std::wstring maxRatingString = std::to_wstring(GetRatingControl().MaxRating());
-
     const int fractionDigits = DetermineFractionDigits(ratingValue);
-    const int sigDigits = DetermineSignificantDigits(ratingValue, fractionDigits);
+    int sigDigits = DetermineSignificantDigits(ratingValue, fractionDigits);
+    if (sigDigits == 0)
+    {
+        // Too small for two decimals, so it reads as 0. The rounder needs at least one digit.
+        ratingValue = 0;
+        sigDigits = 1;
+    }
     formatter.FractionDigits(fractionDigits);
     rounder.SignificantDigits(sigDigits);
     winrt::hstring ratingString = formatter.Format(ratingValue);

@@ -20,6 +20,7 @@ TabViewItem::TabViewItem()
 
     Loaded({ this, &TabViewItem::OnLoaded });
     SizeChanged({ this, &TabViewItem::OnSizeChanged });
+    DropCompleted({ this, &TabViewItem::OnDropCompleted });
 
     RegisterPropertyChangedCallback(winrt::SelectorItem::IsSelectedProperty(), { this, &TabViewItem::OnIsSelectedPropertyChanged });
     RegisterPropertyChangedCallback(winrt::Control::ForegroundProperty(), { this, &TabViewItem::OnForegroundPropertyChanged });
@@ -103,21 +104,49 @@ void TabViewItem::UpdateTabGeometry()
     auto const leftCorner = popupRadius.TopLeft;
     auto const rightCorner = popupRadius.TopRight;
 
-    // Assumes 4px curving-out corners, which are hardcoded in the markup
-    auto data = L"<Geometry xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>F1 M0,%f  a 4,4 0 0 0 4,-4  L 4,%f  a %f,%f 0 0 1 %f,-%f  l %f,0  a %f,%f 0 0 1 %f,%f  l 0,%f  a 4,4 0 0 0 4,4 Z</Geometry>";
+    // The geometry of this path markup:
+    //   F1 M0,h  a 4,4 0 0 0 4,-4  L 4,lc  a lc,lc 0 0 1 lc,-lc  l w,0  a rc,rc 0 0 1 rc,rc  l 0,h2  a 4,4 0 0 0 4,4 Z
+    // with w = width - (lc + rc) and h2 = height - (4 + rc). Relative points are made absolute in single precision,
+    // as the markup parser does. Assumes 4px curving-out corners at the bottom.
+    const float lc = static_cast<float>(leftCorner);
+    const float rc = static_cast<float>(rightCorner);
+    const float w = static_cast<float>(ActualWidth() - (leftCorner + rightCorner));
+    const float h2 = static_cast<float>(height - (4.0f + rightCorner));
 
-    WCHAR strOut[1024];
-    // Use locale-invariant formatting to ensure decimal separator is always '.' regardless of system locale
-    // This prevents issues in European locales where ',' is used as the decimal separator
-    static _locale_t cLocale = _wcreate_locale(LC_ALL, L"C");
-    _swprintf_s_l(strOut, ARRAYSIZE(strOut), data, cLocale,
-        height,
-        leftCorner, leftCorner, leftCorner, leftCorner, leftCorner,
-        ActualWidth() - (leftCorner + rightCorner),
-        rightCorner, rightCorner, rightCorner, rightCorner,
-        height - (4.0f + rightCorner));
+    winrt::Point current{ 0.0f, static_cast<float>(height) };
+    winrt::PathFigure figure;
+    figure.StartPoint(current);
+    figure.IsClosed(true);
+    const auto segments = figure.Segments();
 
-    const auto geometry = winrt::XamlReader::Load(strOut).try_as<winrt::Geometry>();
+    const auto addArc = [&segments, &current](float dx, float dy, float radius, winrt::SweepDirection sweepDirection)
+    {
+        current = { current.X + dx, current.Y + dy };
+        winrt::ArcSegment arc;
+        arc.Point(current);
+        arc.Size({ radius, radius });
+        arc.SweepDirection(sweepDirection);
+        segments.Append(arc);
+    };
+    const auto addLine = [&segments, &current](winrt::Point point)
+    {
+        current = point;
+        winrt::LineSegment line;
+        line.Point(point);
+        segments.Append(line);
+    };
+
+    addArc(4.0f, -4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
+    addLine({ 4.0f, lc });
+    addArc(lc, -lc, lc, winrt::SweepDirection::Clockwise);
+    addLine({ current.X + w, current.Y });
+    addArc(rc, rc, rc, winrt::SweepDirection::Clockwise);
+    addLine({ current.X, current.Y + h2 });
+    addArc(4.0f, 4.0f, 4.0f, winrt::SweepDirection::Counterclockwise);
+
+    winrt::PathGeometry geometry;
+    geometry.FillRule(winrt::FillRule::Nonzero);
+    geometry.Figures().Append(figure);
 
     templateSettings->TabGeometry(geometry);
 }
@@ -219,6 +248,13 @@ void TabViewItem::OnTabDragCompleted(const winrt::IInspectable& sender, const wi
     StopCheckingForDrag(m_dragPointerId);
     UpdateDragDropVisualState(false);
     UpdateForeground();
+}
+
+// Neither PointerReleased nor TabDragCompleted is raised for a drag that can only reorder (CanDragTabs is false).
+void TabViewItem::OnDropCompleted(const winrt::UIElement&, const winrt::DropCompletedEventArgs&)
+{
+    StopCheckingForDrag(m_dragPointerId);
+    UpdateDragDropVisualState(false);
 }
 
 winrt::AutomationPeer TabViewItem::OnCreateAutomationPeer()

@@ -92,7 +92,7 @@ extends:
     featureFlags:
       EnableCDPxPAT: false
       WindowsHostVersion:
-        Version: 2022
+        Version: 2025
         Network: KS3
     platform:
       name: 'windows_undocked' # windows undocked
@@ -130,16 +130,19 @@ extends:
     # itself is NOT rebuilt here for the configs the mono-build publishes: consumeProductFromBuildId
     # makes the Release x86/x64/arm64 jobs download the parent mono-build's Build-WinUI-<plat>-Release
     # output into BuildOutput\bin and build the test surface against it (eng\consumebinaries.targets).
-    # Debug / arm64ec jobs still build the product (the mono-build is Release x86/x64/arm64 only).
+    # Debug / arm64ec jobs still build the product (the mono-build is Release x86/x64/arm64 only),
+    # against the parent's component packages like every other job.
     # pipelineKind: PR reuses the same build matrix the standalone WinUI-PR pipeline runs.
     - template: AzurePipelinesTemplates\WinUI-BuildWinUI-Stage.yml
       parameters:
         pipelineKind: PR
         stageDisplayName: 'Build Test Infra'
-        # BuildMUX is CPU-bound: msbuild already runs /m with uncapped /MP, but the default
-        # OneBranch host is an 8-vCPU M8ms. Give it a 64-vCPU host to shorten this stage,
-        # which is the first half of this pipeline's critical path.
+        # BuildMUX is CPU-bound: the default OneBranch host is an 8-vCPU M8ms, so use a 64-vCPU
+        # D64 host to shorten this stage (the first half of the critical path), while bounding
+        # /m x /MP (12 x 4 <= 48 cl.exe workers) so peak commit stays within host RAM.
         buildHostSku: D64
+        msbuildMaxCpuCount: '12'
+        clMPCount: '4'
         buildScenarioApps: true
         MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -172,7 +175,6 @@ extends:
       parameters:
         componentName: 'WinUI'
         sourceBuildId: ${{ parameters.sourceBuildId }}
-        retryParentTestGate: ${{ eq(parameters.sourcePipeline, 'Monobuild-Official') }}
         dependsOn:
           - RunTests
           - RunStaticTests
