@@ -312,6 +312,12 @@ DECLARE_INTERFACE_IID_(IXamlTestHooks, IXamlLoggerTestHooks, "43d4bcbd-4f02-4651
     // This is a one-time override. To clear it, call it again with true
     IFACEMETHOD(SetXamlVisibilityOverride)(_In_ BOOLEAN isVisible) = 0;
 
+    // Deliver a session display on/off notification, as the GUID_SESSION_DISPLAY_STATUS callback does.
+    IFACEMETHOD(SimulateDisplayStatusChanged)(_In_ BOOLEAN isDisplayOn) = 0;
+
+    // Apply SetXamlVisibilityOverride, then deliver a visibility notification, as a window or island change does.
+    IFACEMETHOD(SimulateXamlVisibilityChanged)(_In_ BOOLEAN isVisible) = 0;
+
     IFACEMETHOD(SetBrushForXamlRoot)(
         _In_ xaml_media::IXamlCompositionBrushBase* xcbb,
         _In_ IInspectable* xamlRoot,
@@ -364,4 +370,11 @@ DECLARE_INTERFACE_IID_(IXamlTestHooks, IXamlLoggerTestHooks, "43d4bcbd-4f02-4651
     IFACEMETHOD_(size_t, GetAllocationCount)() = 0;
     IFACEMETHOD_(size_t, GetAllocationSize)() = 0;
     IFACEMETHOD_(size_t, GetDeallocationCount)() = 0;
+
+    // Positive values limit texture size; zero or negative values restore the device limit.
+    IFACEMETHOD_(void, SetMaxTextureSizeOverride)(int maxTextureSize) = 0;
+
+    // Core event listener registration/unregistration counting for a single target DependencyObject.
+    IFACEMETHOD_(void, SetCoreEventListenerCountingTarget)(_In_opt_ xaml::IDependencyObject* target) = 0;
+    IFACEMETHOD_(void, GetCoreEventListenerCounts)(_Out_ UINT32* addCount, _Out_ UINT32* removeCount) = 0;
 };
