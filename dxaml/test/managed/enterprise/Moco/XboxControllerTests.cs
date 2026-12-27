@@ -29,7 +29,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
         [ClassInitialize]
         [TestProperty("BinaryUnderTest", "Microsoft.UI.Xaml.dll")]
         [TestProperty("RunAs", "UAP")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("Classification", "Integration")]
         [TestProperty("UAP:Praid", "XamlManagedTAEFTests")]
         [TestProperty("IsolationLevel", "Class")]
@@ -1940,6 +1940,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
         }
 
         [TestMethod]
+        [TestProperty("Hosting:Mode", "UAP")]
         public void ScrollViewer2DNavigation()
         {
             ScrollViewer sv = null;
@@ -2037,7 +2038,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
         }
 
         [TestMethod]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("Ignore", "TRUE")]    // [DCPPTest] Xaml tests are failing because Xaml no longer applies the plateau scale
         public void ScrollViewer2DPageNavigationHiDpi()
         {
@@ -2239,7 +2240,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
         }
 
         [TestMethod]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
         [TestProperty("Ignore", "TRUE")]    // [DCPPTest] Xaml tests are failing because Xaml no longer applies the plateau scale
         public void ScrollViewerEngagementHiDpi()
@@ -2347,7 +2348,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
         }
 
         [TestMethod]
-        [TestProperty("Hosting:Mode", "UAP")] // fails in WPF mode due to rendering scopeguard not working in WPF yet
+        [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("HasAssociatedMasterFile", "True")]
         public void ListBoxEngagement()
         {
@@ -2359,6 +2360,11 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
 
             {
                 TestServices.WindowHelper.SetWindowSizeOverride(new Size(400, 400));
+
+                // Move the pointer off the top-left 'before' button so leftover cursor position
+                // does not put it in PointerOver state during the MockDComp visual tree dump.
+                TestServices.InputHelper.MoveMouse(new Point(350, 350));
+                TestServices.WindowHelper.WaitForIdle();
 
                 ListBox lb = null;
                 Button before = null;
@@ -2872,4 +2878,3 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
         }
     }
 }
-

@@ -180,6 +180,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // XamlObjects events can be fired after its parent Island has been Dispose
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(ProgrammaticEngagementKeptWhenFocusingPopupsOpenedDuringEngagement)
+                TEST_METHOD_PROPERTY(L"Description", L"A control engaged with IsFocusEngaged=true stays engaged (no FocusDisengaged) while focus moves into either of two popups opened during the engagement, in both orders; focusing a button outside the engaged control and those popups then disengages it once.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         private:
             Platform::String^ GetPathToFiles() const;
             void CheckFocusStatusForAllControls(
