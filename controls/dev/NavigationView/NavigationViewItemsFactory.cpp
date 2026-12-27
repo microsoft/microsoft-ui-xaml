@@ -6,6 +6,8 @@
 #include "NavigationViewItemBase.h"
 #include "NavigationViewItem.h"
 #include "ItemTemplateWrapper.h"
+#include "ItemsRepeater.h"
+#include "ItemsRepeater.common.h"
 
 void NavigationViewItemsFactory::UserElementFactory(winrt::IInspectable const& newValue)
 {
@@ -52,6 +54,23 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
     // Element is already of expected type, just return it
     if (auto const newItem = newContent.try_as<winrt::NavigationViewItemBase>())
     {
+        // When reusing a recycled data-bound container from the pool that has neither a classic {Binding}
+        // nor compiled {x:Bind} (where IDataTemplateComponent::Recycle only releases source listeners and
+        // leaves target-to-source TwoWay callbacks pointing at the previous dataRoot until ProcessBindings),
+        // clear stale IsSelected before ViewManager prepares the container for the new data item.
+        if (newItem != args.Data() &&
+            ItemsRepeater::TryGetVirtualizationInfo(newItem) &&
+            !newItem.GetBindingExpression(winrt::NavigationViewItemBase::IsSelectedProperty()) &&
+            !CachedVisualTreeHelpers::GetDataTemplateComponent(newItem))
+        {
+            if (newItem.IsSelected())
+            {
+                newItem.IsSelected(false);
+            }
+        }
+        // The compiled {x:Bind} containers skipped above are reset in NavigationView::OnRepeaterElementPrepared, or after the last
+        // x:Phase, unless a binding sets IsSelected for the new item before that.
+        winrt::get_self<NavigationViewItemBase>(newItem)->IsSelectedSetForCurrentItem(false);
         return newItem;
     }
 
@@ -61,12 +80,17 @@ winrt::UIElement NavigationViewItemsFactory::GetElementCore(winrt::ElementFactor
         {
             auto nvi = navigationViewItemPool.back();
             navigationViewItemPool.pop_back();
+            if (nvi.IsSelected())
+            {
+                nvi.IsSelected(false);
+            }
             return nvi;
         }
         return winrt::make<NavigationViewItem>();
     }();
     auto const nviImpl = winrt::get_self<NavigationViewItem>(nvi);
     nviImpl->CreatedByNavigationViewItemsFactory(true);
+    nviImpl->IsSelectedSetForCurrentItem(false);
 
     // If a user provided item template exists, just pass the template and data down to the ContentPresenter of the NavigationViewItem
     if (m_itemTemplateWrapper)
