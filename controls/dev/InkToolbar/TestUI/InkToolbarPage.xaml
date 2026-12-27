@@ -59,6 +59,7 @@
             <TextBlock x:Name="OrientationText" AutomationProperties.Name="OrientationText" Text="Horizontal" />
             <TextBlock x:Name="FlyoutPlacementText" AutomationProperties.Name="FlyoutPlacementText" Text="Auto" />
             <TextBlock x:Name="ActiveToolText" AutomationProperties.Name="ActiveToolText" Text="None" />
+            <TextBlock x:Name="LastPointerEnteredStencilItemText" AutomationProperties.Name="LastPointerEnteredStencilItemText" AutomationProperties.AutomationId="LastPointerEnteredStencilItemText" Text="none" />
         </StackPanel>
 
         <Grid Grid.Row="2">

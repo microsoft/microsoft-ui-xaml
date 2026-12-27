@@ -5153,6 +5153,59 @@ namespace Microsoft::UI::Xaml::Tests::Framework {
         }
     }
 
+    // Moves normal(oldIndex) to newIndex in the children of s_markup3 (normal0, deferred0, normal1, deferred1), then
+    // realizes deferred0 and deferred1. 'expected' lists the final children: N >= 0 is deferredN, -N-1 is normalN.
+    static void ValidateMoveOfNormalElementScenario(unsigned oldIndex, unsigned newIndex, const array<int, 4>& expected)
+    {
+        TestCleanupWrapper cleanup;
+
+        Log::Comment(String().Format(L"Move(%u, %u)", oldIndex, newIndex));
+
+        Grid^ rootPanel = LoadXamlEnterAndWait<Grid>(s_markup3);
+
+        RunOnUIThread([&]()
+        {
+            array<Button^, 2> normal = {};
+            array<Button^, 2> realized = {};
+
+            normal[0] = safe_cast<Button^>(rootPanel->FindName(GetElementName(ElementType::Normal, 0)));
+            normal[1] = safe_cast<Button^>(rootPanel->FindName(GetElementName(ElementType::Normal, 1)));
+
+            rootPanel->Children->Move(oldIndex, newIndex);
+            VERIFY_ARE_EQUAL(2U, rootPanel->Children->Size);
+
+            for (unsigned i = 0; i < realized.size(); ++i)
+            {
+                realized[i] = safe_cast<Button^>(rootPanel->FindName(GetElementName(ElementType::Deferred, i)));
+                VERIFY_IS_NOT_NULL(realized[i]);
+            }
+
+            VERIFY_ARE_EQUAL(4U, rootPanel->Children->Size);
+            for (unsigned i = 0; i < expected.size(); ++i)
+            {
+                Button^ expectedElement = (expected[i] < 0) ? normal[-expected[i] - 1] : realized[expected[i]];
+                VERIFY_ARE_EQUAL(expectedElement, safe_cast<Button^>(rootPanel->Children->GetAt(i)));
+            }
+
+            ClearArray(normal);
+            ClearArray(realized);
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void ElementDeferralTests::ValidateMoveOfNormalElement()
+    {
+        // Deferred elements start at insertion positions 1 (deferred0) and 2 (deferred1). A move updates them like
+        // a removal at the old index followed by an insertion at the new index.
+
+        // Moving normal0 behind normal1: deferred0 -> 0, deferred1 -> 2.
+        ValidateMoveOfNormalElementScenario(0, 1, { 0, -2, -1, 1 });
+
+        // Moving normal1 in front of normal0: deferred0 -> 2, deferred1 -> 2 (realized in declaration order).
+        ValidateMoveOfNormalElementScenario(1, 0, { -2, -1, 0, 1 });
+    }
+
     static void ValidateRealizedElementRemoveAndInsertScenario(unsigned deferredToRemove, int insertIndex, const array<int, 3>& expected)
     {
         TestCleanupWrapper cleanup;

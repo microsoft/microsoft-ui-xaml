@@ -8,6 +8,8 @@
 #include "MediaPlayerPresenter.h"
 #include "MediaPlayerExtensions.h"
 #include "MediaTransportControls_partial.h"
+#include "MediaPlayerElementAutomationPeer.g.h"
+#include "AutomationProperties.h"
 #include "Panel_partial.h"
 #include "ContentPresenter_partial.h"
 #include "Window.g.h"
@@ -347,6 +349,42 @@ MediaPlayerElement::OnApplyTemplate()
     IFC_RETURN(UpdateIsFullWindow());
 #endif // DISABLE_FULL_WINDOW
     IFC_RETURN(UpdatePosterImageVisibility());
+
+    return S_OK;
+}
+
+IFACEMETHODIMP MediaPlayerElement::OnCreateAutomationPeer(_Outptr_result_maybenull_ xaml_automation_peers::IAutomationPeer** ppAutomationPeer)
+{
+    IFCPTR_RETURN(ppAutomationPeer);
+    *ppAutomationPeer = nullptr;
+
+    wrl_wrappers::HString name;
+    ctl::ComPtr<xaml::IUIElement> labeledBy;
+    BOOLEAN areTransportControlsEnabled = FALSE;
+    xaml_automation_peers::AccessibilityView accessibilityView = xaml_automation_peers::AccessibilityView_Raw;
+
+    IFC_RETURN(AutomationProperties::GetNameStatic(this, name.GetAddressOf()));
+    IFC_RETURN(AutomationProperties::GetLabeledByStatic(this, &labeledBy));
+    IFC_RETURN(get_AreTransportControlsEnabled(&areTransportControlsEnabled));
+    if (IsPropertySet(KnownPropertyIndex::AutomationProperties_AccessibilityView))
+    {
+        IFC_RETURN(AutomationProperties::GetAccessibilityViewStatic(this, &accessibilityView));
+    }
+
+    // A player without a name and without transport controls may be decoration. Leave it to the base class, unless the app
+    // asks for it with AutomationProperties.AccessibilityView.
+    if (WindowsIsStringEmpty(name.Get()) &&
+        !labeledBy &&
+        !areTransportControlsEnabled &&
+        accessibilityView == xaml_automation_peers::AccessibilityView_Raw)
+    {
+        return MediaPlayerElementGenerated::OnCreateAutomationPeer(ppAutomationPeer);
+    }
+
+    ctl::ComPtr<MediaPlayerElementAutomationPeer> automationPeer;
+    IFC_RETURN(ActivationAPI::ActivateAutomationInstance(KnownTypeIndex::MediaPlayerElementAutomationPeer, GetHandle(), automationPeer.GetAddressOf()));
+    IFC_RETURN(automationPeer->put_Owner(this));
+    *ppAutomationPeer = automationPeer.Detach();
 
     return S_OK;
 }
