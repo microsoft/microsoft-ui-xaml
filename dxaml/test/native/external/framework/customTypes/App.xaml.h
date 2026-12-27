@@ -11,6 +11,7 @@
 #include "CustomObject.h"
 #include "CustomUserControl.h"
 #include "DataItem.h"
+#include "ReentrantResourceTemplateSelector.h"
 #include "DefaultStyleControl.h"
 #include "DefaultStyleResourceUriControl.h"
 #include "Layering.CustomTypes.h"

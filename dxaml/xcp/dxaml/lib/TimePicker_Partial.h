@@ -43,6 +43,7 @@ namespace DirectUI
             _Check_return_ HRESULT OnIsEnabledChanged(_In_ DirectUI::IsEnabledChangedEventArgs* pArgs) override;
             
             _Check_return_ HRESULT OnLoaded(_In_ IInspectable* sender, _In_ xaml::IRoutedEventArgs* args);
+            _Check_return_ HRESULT OnUnloaded(_In_ IInspectable* sender, _In_ xaml::IRoutedEventArgs* args);
 
             _Check_return_ IFACEMETHOD(OnKeyDown)(_In_ xaml_input::IKeyRoutedEventArgs* pArgs) override;
 
@@ -122,6 +123,18 @@ namespace DirectUI
             _Check_return_ HRESULT GetTimeFormatter(
                 _In_ HSTRING strClockIdentifier,
                 _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter ** ppDateFormatter);
+
+            void ClearCachedFormatters();
+            _Check_return_ HRESULT SetCalendar(_In_ wg::ICalendar* pCalendar);
+            _Check_return_ HRESULT AttachActivationHandler();
+            void DetachActivationHandler();
+
+            _Check_return_ HRESULT GetCachedFormatterWithClock(
+                _In_ HSTRING strFormat,
+                _In_ HSTRING strClockIdentifier,
+                _Inout_ TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter>& tpFormatter,
+                _Inout_ wrl_wrappers::HString& strCachedClockIdentifier,
+                _Outptr_ wg::DateTimeFormatting::IDateTimeFormatter** ppDateFormatter);
 
             // Sets our sentinel date to the given calendar. This date is 21st of July 2011 midnight.
             // On this day there are no known daylight saving transitions.
@@ -276,6 +289,20 @@ namespace DirectUI
             // This calendar will be used over and over while we are generating the ItemsSources instead
             // of creating new calendars.
             TrackerPtr<wg::ICalendar> m_tpCalendar;
+            wrl_wrappers::HString m_strCalendarTimeZone;
+
+            // Cached DateTimeFormatters keyed by clock identifier.
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpTimeFormatter;
+            wrl_wrappers::HString m_strTimeFormatterClockIdentifier;
+
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpHourFormatter;
+            wrl_wrappers::HString m_strHourFormatterClockIdentifier;
+
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpMinuteFormatter;
+            wrl_wrappers::HString m_strMinuteFormatterClockIdentifier;
+
+            TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpPeriodFormatter;
+            wrl_wrappers::HString m_strPeriodFormatterClockIdentifier;
 
             ctl::EventPtr<SelectionChangedEventCallback> m_epHourSelectionChangedHandler;
             ctl::EventPtr<SelectionChangedEventCallback> m_epMinuteSelectionChangedHandler;
@@ -283,9 +310,14 @@ namespace DirectUI
 
             ctl::EventPtr<ButtonBaseClickEventCallback> m_epFlyoutButtonClickHandler;
 
-            // Events and references used to respond to Window.Activated
+            // Events and references used to respond to Window.Activated / XamlRoot activation
             ctl::EventPtr<WindowActivatedEventCallback> m_windowActivatedHandler;
             ctl::EventPtr<FrameworkElementLoadedEventCallback> m_loadedEventHandler;
+            ctl::EventPtr<FrameworkElementUnloadedEventCallback> m_unloadedEventHandler;
+            ctl::WeakRefPtr m_weakActivationWindow;
+            ctl::WeakRefPtr m_weakActivationXamlRoot;
+            EventRegistrationToken m_xamlRootInputActivationChangedToken{};
+            bool m_isActivationWindowUwp{ false };
 
             // The default Time value if no Time is set.
             wf::TimeSpan m_defaultTime;
@@ -298,5 +330,6 @@ namespace DirectUI
             TrackerPtr<IAsyncInfo> m_tpAsyncSelectionInfo;
 
             bool m_isPropagatingTime{ false };
+            bool m_flyoutButtonContentUpdated{ false };
     };
 }

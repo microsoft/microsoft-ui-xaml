@@ -11,5 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)ScrollViewTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollViewCoverageTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)ScrollViewCoverageAnimationSettings.cs" />
   </ItemGroup>
 </Project>

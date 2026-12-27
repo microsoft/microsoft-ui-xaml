@@ -1,0 +1,917 @@
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Licensed under the MIT License. See LICENSE in the project root for license information.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Runtime.InteropServices.WindowsRuntime;
+using System.Threading;
+using System.Threading.Tasks;
+using Windows.ApplicationModel.Contacts;
+using Windows.Foundation;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
+
+using MUXControlsTestApp.Utilities;
+
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Shapes;
+
+using WEX.TestExecution;
+using WEX.TestExecution.Markup;
+using WEX.Logging.Interop;
+
+namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
+{
+    // PersonPicture behaviors that need no real input: how display names and contact names in different scripts
+    // become initials (PersonPicture.TemplateSettings.ActualInitials, shown by the InitialsTextBlock template part),
+    // the badge parts of a loaded control, the automation peer class name, contact thumbnails (including picture
+    // loads that are cancelled or fail) and size changes.
+    [TestClass]
+    public class PersonPictureCoverageTests : ApiTestBase
+    {
+        private const string PersonGlyph = "\uE77B";
+        private static readonly TimeSpan LoadTimeout = TimeSpan.FromSeconds(10);
+
+        // Runs a step on the UI thread. An exception thrown by the step (for example a missing template part)
+        // is reported as a test failure on the test thread instead of escaping on the UI thread and taking down
+        // the test host.
+        private static void RunOnUI(Action action)
+        {
+            Exception error = null;
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    action();
+                }
+                catch (Exception e)
+                {
+                    error = e;
+                }
+            });
+            if (error != null)
+            {
+                Verify.Fail("Unexpected exception on the UI thread: " + error);
+            }
+        }
+
+        // Script blocks whose letters make a name "glyph" or "symbolic": such names get no initials.
+        // Each entry lists the first and last code point of the block (U+FEFF is excluded because it ends the
+        // name scan) and one letter inside it.
+        private static readonly int[][] NoInitialsBlocks = new int[][]
+        {
+            new[] { 0x0250, 0x02AF, 0x0259 }, // IPA Extensions
+            new[] { 0x0600, 0x06FF, 0x0627 }, // Arabic
+            new[] { 0x0750, 0x077F, 0x0760 }, // Arabic Supplement
+            new[] { 0x08A0, 0x08FF, 0x08B0 }, // Arabic Extended-A
+            new[] { 0xFB50, 0xFDFF, 0xFB56 }, // Arabic Presentation Forms-A
+            new[] { 0xFE70, 0xFEFE, 0xFE8D }, // Arabic Presentation Forms-B
+            new[] { 0x0900, 0x097F, 0x0905 }, // Devanagari
+            new[] { 0xA8E0, 0xA8FF, 0xA8F2 }, // Devanagari Extended
+            new[] { 0x0980, 0x09FF, 0x0985 }, // Bangla
+            new[] { 0x0A00, 0x0A7F, 0x0A05 }, // Gurmukhi
+            new[] { 0x0A80, 0x0AFF, 0x0A85 }, // Gujarati
+            new[] { 0x0B00, 0x0B7F, 0x0B05 }, // Odia
+            new[] { 0x0B80, 0x0BFF, 0x0B85 }, // Tamil
+            new[] { 0x0C00, 0x0C7F, 0x0C05 }, // Telugu
+            new[] { 0x0C80, 0x0CFF, 0x0C85 }, // Kannada
+            new[] { 0x0D00, 0x0D7F, 0x0D05 }, // Malayalam
+            new[] { 0x0D80, 0x0DFF, 0x0D85 }, // Sinhala
+            new[] { 0x0E00, 0x0E7F, 0x0E01 }, // Thai
+            new[] { 0x0E80, 0x0EFF, 0x0E81 }, // Lao
+            new[] { 0x4E00, 0x9FFF, 0x674E }, // CJK Unified Ideographs
+            new[] { 0x3400, 0x4DBF, 0x3500 }, // CJK Unified Ideographs Extension A
+            new[] { 0x2E80, 0x2EFF, 0x2E81 }, // CJK Radicals Supplement
+            new[] { 0x3000, 0x303F, 0x3005 }, // CJK Symbols and Punctuation
+            new[] { 0x31C0, 0x31EF, 0x31C1 }, // CJK Strokes
+            new[] { 0x3200, 0x32FF, 0x3220 }, // Enclosed CJK Letters and Months
+            new[] { 0x3300, 0x33FF, 0x3300 }, // CJK Compatibility
+            new[] { 0xF900, 0xFAFF, 0xF91D }, // CJK Compatibility Ideographs
+            new[] { 0xFE30, 0xFE4F, 0xFE35 }, // CJK Compatibility Forms
+            new[] { 0x0370, 0x03FF, 0x0391 }, // Greek and Coptic
+            new[] { 0x0590, 0x05FF, 0x05D0 }, // Hebrew
+            new[] { 0x0530, 0x058F, 0x0531 }, // Armenian
+        };
+
+        // Latin and Cyrillic blocks (and combining diacritical marks) whose letters keep a name's initials:
+        // first code point, last code point and one letter inside the block.
+        private static readonly int[][] InitialsBlocks = new int[][]
+        {
+            new[] { 0x0080, 0x00FF, 0x00C9 }, // Latin-1 Supplement
+            new[] { 0x0100, 0x017F, 0x0141 }, // Latin Extended-A
+            new[] { 0x0180, 0x024F, 0x01B5 }, // Latin Extended-B
+            new[] { 0x2C60, 0x2C7F, 0x2C62 }, // Latin Extended-C
+            new[] { 0xA720, 0xA7FF, 0xA732 }, // Latin Extended-D
+            new[] { 0xAB30, 0xAB6F, 0xAB50 }, // Latin Extended-E
+            new[] { 0x1E00, 0x1EFF, 0x1E9E }, // Latin Extended Additional
+            new[] { 0x0400, 0x04FF, 0x0416 }, // Cyrillic
+            new[] { 0x0500, 0x052F, 0x0510 }, // Cyrillic Supplement
+            new[] { 0x0300, 0x036F, 0x0301 }, // Combining Diacritical Marks
+        };
+
+        // Code points next to the blocks above that belong to none of them. They neither give nor block initials.
+        private static readonly int[] NeutralCodePoints = new int[]
+        {
+            0x02B0, 0x0700, 0x074F, 0x0780, 0x089F, 0x0F00, 0x1DFF, 0x1F00, 0x2C5F, 0x2C80, 0x2DFF, 0x2F00, 0x3040,
+            0x31BF, 0x31F0, 0x4DC0, 0xA000, 0xA71F, 0xA800, 0xA8DF, 0xA900, 0xAB2F, 0xAB70, 0xF8FF, 0xFB00, 0xFB4F,
+            0xFE00, 0xFE50, 0xFE6F, 0xFF21,
+        };
+
+        [TestMethod]
+        [TestProperty("Description", "A display name whose first characters include a letter of an Arabic, Indic, Thai, Lao, IPA, CJK, Greek, Hebrew or Armenian block gets no initials, even next to Latin letters, and shows the person glyph.")]
+        public void CheckPersonPictureInitialsSuppressedForGlyphAndSymbolicScripts()
+        {
+            RunOnUI(() =>
+            {
+                foreach (var block in NoInitialsBlocks)
+                {
+                    foreach (var codePoint in block)
+                    {
+                        string c = ((char)codePoint).ToString();
+                        VerifyInitials(c, "");
+                        VerifyInitials(c + "a", "");
+                        VerifyInitials("a" + c, "");
+                    }
+                }
+
+                // Mixed Arabic and CJK letters give no initials in either order.
+                VerifyInitials("\u0627\u674E", "");
+                VerifyInitials("\u674E\u0627", "");
+
+                var personPicture = new PersonPicture { DisplayName = "\u0627\u0628 Zed" };
+                Content = personPicture;
+                Content.UpdateLayout();
+                var initialsTextBlock = Require<TextBlock>(VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock"), "InitialsTextBlock");
+                Verify.AreEqual("", personPicture.TemplateSettings.ActualInitials, "ActualInitials of an Arabic display name");
+                Verify.AreEqual(PersonGlyph, initialsTextBlock.Text, "A name without initials shows the person glyph");
+                Verify.AreEqual("\u0627\u0628 Zed", AutomationProperties.GetName(personPicture), "The automation name is still the display name");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A display name starting with a Latin-1, Latin Extended, Cyrillic or combining letter keeps that letter as its initial, ASCII letters are upper-cased, and characters of other blocks neither give nor block initials.")]
+        public void CheckPersonPictureInitialsKeptForLatinCyrillicAndOtherScripts()
+        {
+            RunOnUI(() =>
+            {
+                foreach (var block in InitialsBlocks)
+                {
+                    foreach (var codePoint in block)
+                    {
+                        string c = ((char)codePoint).ToString();
+                        VerifyInitialsIgnoringCase(c, c);
+                        VerifyInitialsIgnoringCase(c + " Zed", c + "Z");
+                    }
+                }
+
+                foreach (var codePoint in NeutralCodePoints)
+                {
+                    string c = ((char)codePoint).ToString();
+                    VerifyInitials(c, "");
+                    VerifyInitialsIgnoringCase(c + "a", c);
+                }
+
+                // A supplementary character (a surrogate pair) on its own gives no initials.
+                VerifyInitials("\U00020000", "");
+
+                // ASCII upper-casing does not depend on the C runtime locale, so it is compared exactly.
+                VerifyInitials("zed quinn", "ZQ");
+
+                var personPicture = new PersonPicture { DisplayName = "\u00C9lodie Zola" };
+                Content = personPicture;
+                Content.UpdateLayout();
+                var initialsTextBlock = Require<TextBlock>(VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock"), "InitialsTextBlock");
+                VerifyEqualIgnoringCase("\u00C9Z", personPicture.TemplateSettings.ActualInitials, "ActualInitials of a Latin-1 display name");
+                Verify.AreEqual(personPicture.TemplateSettings.ActualInitials, initialsTextBlock.Text, "InitialsTextBlock shows ActualInitials");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Only the first three characters of a display name decide whether it gets initials; a glyph or symbolic letter among them wins over Latin letters, other characters are neutral and U+FEFF ends the scan.")]
+        public void CheckPersonPictureInitialsFirstThreeCharacterPrecedence()
+        {
+            RunOnUI(() =>
+            {
+                VerifyInitials("ABC\u674E", "A");
+                VerifyInitials("AB\u674E", "");
+                VerifyInitials("\u674EAB", "");
+                VerifyInitials("A\u0627B", "");
+                VerifyInitials("\u3042a b", "\u3042B");
+                VerifyInitials("\u3042\u3044\u3046", "");
+                VerifyInitials("\u3042\u3044\u3046a", "");
+                VerifyInitials("\uFEFFAb", "");
+                VerifyInitials("A\uFEFF\u674E", "A");
+                VerifyInitials("john ronald tolkien", "JT");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Initials skip leading ASCII punctuation of a word (but not digits, [ or `), fall back to the first character of an all-punctuation word, and keep the combining diacritical marks that follow the initial.")]
+        public void CheckPersonPictureInitialsSkipLeadingPunctuationKeepDiacritics()
+        {
+            RunOnUI(() =>
+            {
+                VerifyInitials("!ann /bob", "AB");
+                VerifyInitials("\"ann *bob", "AB");
+                VerifyInitials(":ann @bob", "AB");
+                VerifyInitials("<ann ?bob", "AB");
+                VerifyInitials("{ann ~bob", "AB");
+                VerifyInitials("|ann }bob", "AB");
+                VerifyInitials("0ann 9bob", "09");
+                VerifyInitials("[ann", "[");
+                VerifyInitials("`ann", "`");
+                VerifyInitials("--- smith", "-S");
+                VerifyInitials("!!!", "!");
+                // Mixed punctuation shows that the fallback is the word's FIRST character.
+                VerifyInitials("!?#", "!");
+                VerifyInitials("-?! smith", "-S");
+                VerifyInitials("E\u0301mile zola", "E\u0301Z");
+                VerifyInitials("A\u0300\u036Fb", "A\u0300\u036F");
+                VerifyInitials("A\u02FFb", "A");
+                VerifyInitials("A\u0301\u0301\u0370x", "A\u0301\u0301");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Initials come from the first and last of at most 25 space-separated tokens (empty tokens count), one trailing bracket group is removed, and a name with no words gets no initials.")]
+        public void CheckPersonPictureInitialsWordSplitAndTrailingBrackets()
+        {
+            RunOnUI(() =>
+            {
+                VerifyInitials("   ", "");
+                VerifyInitials("(OSG)", "");
+                VerifyInitials("John Smith)", "JS");
+                VerifyInitials("John Smith}", "JS");
+                VerifyInitials("John Smith]", "JS");
+                VerifyInitials("John {Smith}", "J");
+                // Only the final bracket group is removed, not everything from the first opening bracket.
+                VerifyInitials("John (Jr) Smith (OSG)", "JS");
+                VerifyInitials("John [Smith)", "J[");
+
+                VerifyInitials(Words(24), "AX");
+                VerifyInitials(Words(25), "AY");
+                VerifyInitials(Words(26), "AY");
+                VerifyInitials("A" + new string(' ', 24) + "B", "AB");
+                VerifyInitials("A" + new string(' ', 25) + "B", "A");
+
+                var personPicture = new PersonPicture { DisplayName = "   " };
+                Content = personPicture;
+                Content.UpdateLayout();
+                var initialsTextBlock = Require<TextBlock>(VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock"), "InitialsTextBlock");
+                Verify.AreEqual(PersonGlyph, initialsTextBlock.Text, "A blank display name shows the person glyph");
+                Verify.AreEqual("   ", AutomationProperties.GetName(personPicture), "The automation name is the display name as given");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A Contact with first and last name gets initials from both only when the first name is Latin; otherwise its display name is used. DisplayName and Initials take precedence over the contact, and clearing them falls back to it.")]
+        public void CheckPersonPictureContactNamesDriveInitials()
+        {
+            RunOnUI(() =>
+            {
+                var cjk = new Contact { FirstName = "\u674E", LastName = "\u738B" };
+                var personPicture = new PersonPicture { Contact = cjk };
+                Verify.IsFalse(string.IsNullOrEmpty(cjk.DisplayName), "Precondition: the CJK contact has a display name");
+                Verify.AreEqual("", personPicture.TemplateSettings.ActualInitials, "A CJK first name gives no initials, even with a display name");
+                Verify.AreEqual(cjk.DisplayName, AutomationProperties.GetName(personPicture), "The automation name is the contact's display name");
+
+                VerifyContactInitials(new Contact { FirstName = "\u0905\u092E\u093F\u0924", LastName = "Shah" }, "", "Devanagari first name");
+                VerifyContactInitials(new Contact { FirstName = "john", LastName = "doe" }, "JD", "Latin first and last name");
+                VerifyContactInitials(new Contact { FirstName = "John", LastName = "\u738B" }, "J\u738B", "Latin first name with CJK last name");
+                VerifyContactInitials(new Contact { FirstName = "Ann" }, "A", "First name only (via the contact display name)");
+                VerifyContactInitials(new Contact { DisplayNameOverride = "   " }, "", "Blank display name");
+                VerifyContactInitials(new Contact(), "", "Contact without names");
+
+                var person = new PersonPicture { Contact = new Contact { FirstName = "john", LastName = "doe" } };
+                Verify.AreEqual("JD", person.TemplateSettings.ActualInitials, "Contact initials");
+                person.DisplayName = "Zed Quinn";
+                Verify.AreEqual("ZQ", person.TemplateSettings.ActualInitials, "DisplayName wins over the contact");
+                person.Initials = "XY";
+                Verify.AreEqual("XY", person.TemplateSettings.ActualInitials, "Initials win over DisplayName");
+                person.Initials = "";
+                Verify.AreEqual("ZQ", person.TemplateSettings.ActualInitials, "Clearing Initials falls back to DisplayName");
+                person.DisplayName = "";
+                Verify.AreEqual("JD", person.TemplateSettings.ActualInitials, "Clearing DisplayName falls back to the contact");
+                person.Contact = null;
+                Verify.AreEqual("", person.TemplateSettings.ActualInitials, "Clearing the contact leaves no initials");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "On a loaded PersonPicture, BadgeGlyph and positive BadgeNumber values show the badge with the glyph or number, an empty glyph or a non-positive number hides it, the automation name follows, and the peer reports the PersonPicture class name.")]
+        public void CheckPersonPictureTemplatedBadgeGlyphNumberAndPeer()
+        {
+            RunOnUI(() =>
+            {
+                var personPicture = new PersonPicture { DisplayName = "Jane Doe" };
+                Content = personPicture;
+                Content.UpdateLayout();
+
+                var badgeGrid = Require<FrameworkElement>(VisualTreeUtils.FindVisualChildByName(personPicture, "BadgeGrid"), "BadgeGrid");
+                var glyphIcon = Require<FontIcon>(VisualTreeUtils.FindVisualChildByName(personPicture, "BadgeGlyphIcon"), "BadgeGlyphIcon");
+                var numberText = Require<TextBlock>(VisualTreeUtils.FindVisualChildByName(personPicture, "BadgeNumberTextBlock"), "BadgeNumberTextBlock");
+                Verify.AreEqual(Visibility.Collapsed, badgeGrid.Visibility, "No badge initially");
+
+                personPicture.BadgeGlyph = "\uE765";
+                Verify.AreEqual("\uE765", glyphIcon.Glyph, "The badge shows the glyph");
+                Verify.AreEqual(Visibility.Visible, badgeGrid.Visibility, "A glyph badge is visible");
+                Verify.AreEqual("Jane Doe, icon", AutomationProperties.GetName(personPicture), "Automation name with a glyph badge");
+
+                personPicture.BadgeGlyph = "";
+                Verify.AreEqual("", glyphIcon.Glyph, "Clearing the glyph clears the badge glyph");
+                Verify.AreEqual(Visibility.Collapsed, badgeGrid.Visibility, "Clearing the glyph hides the badge");
+                Verify.AreEqual("Jane Doe", AutomationProperties.GetName(personPicture), "Automation name without a badge");
+
+                personPicture.BadgeNumber = 7;
+                Verify.AreEqual("7", numberText.Text, "The badge shows the number");
+                Verify.AreEqual(Visibility.Visible, badgeGrid.Visibility, "A number badge is visible");
+
+                personPicture.BadgeNumber = -3;
+                Verify.AreEqual("", numberText.Text, "A negative number clears the badge text");
+                Verify.AreEqual(Visibility.Collapsed, badgeGrid.Visibility, "A negative number hides the badge");
+                Verify.AreEqual("Jane Doe", AutomationProperties.GetName(personPicture), "A negative number adds nothing to the automation name");
+
+                personPicture.BadgeNumber = 21;
+                Verify.AreEqual("21", numberText.Text, "Badge text for 21");
+                Verify.AreEqual(Visibility.Visible, badgeGrid.Visibility, "Badge 21 is visible");
+                Verify.AreEqual("Jane Doe, 21 items", AutomationProperties.GetName(personPicture), "Automation name for 21");
+
+                personPicture.BadgeNumber = 22;
+                Verify.AreEqual("22", numberText.Text, "Badge text for 22");
+                Verify.AreEqual("Jane Doe, 22 items", AutomationProperties.GetName(personPicture), "Automation name for 22");
+
+                personPicture.BadgeNumber = 0;
+                Verify.AreEqual(Visibility.Collapsed, badgeGrid.Visibility, "BadgeNumber 0 hides the badge");
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(personPicture);
+                Verify.IsNotNull(peer, "PersonPicture automation peer");
+                if (peer != null)
+                {
+                    Verify.AreEqual(typeof(PersonPicture).FullName, peer.GetClassName(), "Peer class name");
+                    Verify.AreEqual(AutomationControlType.Text, peer.GetAutomationControlType(), "Peer control type");
+                    Verify.AreEqual("Jane Doe", peer.GetName(), "Peer name");
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A BadgeImageSource set before the PersonPicture is loaded is shown as an image badge once the template is applied, is announced as an icon, and clearing it hides the badge.")]
+        public void CheckPersonPictureBadgeImageSourceShowsImageBadge()
+        {
+            RunOnUI(() =>
+            {
+                var personPicture = new PersonPicture { DisplayName = "Jane Doe" };
+                personPicture.BadgeImageSource = new BitmapImage(new Uri("ms-appx:/Assets/rating_set.png"));
+                Verify.AreEqual("Jane Doe, icon", AutomationProperties.GetName(personPicture), "An image badge is announced as an icon");
+
+                Content = personPicture;
+                Content.UpdateLayout();
+
+                var badgeGrid = Require<FrameworkElement>(VisualTreeUtils.FindVisualChildByName(personPicture, "BadgeGrid"), "BadgeGrid");
+                var badgingEllipse = Require<Ellipse>(VisualTreeUtils.FindVisualChildByName(personPicture, "BadgingEllipse"), "BadgingEllipse");
+                Verify.AreEqual(Visibility.Visible, badgeGrid.Visibility, "The image badge is visible");
+                var brush = Require<ImageBrush>(badgingEllipse.Fill, "BadgingEllipse.Fill image brush");
+                var source = Require<BitmapImage>(brush.ImageSource, "Badge image");
+                Verify.IsTrue(source.UriSource.ToString().EndsWith("/Assets/rating_set.png", StringComparison.OrdinalIgnoreCase), "The badge shows BadgeImageSource (" + source.UriSource + ")");
+
+                personPicture.BadgeImageSource = null;
+                Verify.AreEqual(Visibility.Collapsed, badgeGrid.Visibility, "Clearing BadgeImageSource hides the badge");
+                Verify.AreEqual("Jane Doe", AutomationProperties.GetName(personPicture), "Automation name without a badge");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A contact thumbnail is decoded to the control size along its shorter side and shown as the photo; replacing the contact with one of the same Id keeps the current photo until the new one is loaded, while a contact with a new Id and no picture removes it.")]
+        public void CheckPersonPictureContactThumbnailLoadsAndSameIdKeepsPhoto()
+        {
+            var landscape = CreatePng(40, 20);
+            var portrait = CreatePng(20, 40);
+
+            PersonPicture personPicture = null;
+            VisualStateGroup commonStates = null;
+            ImageBrush brush = null;
+            long sourceToken = 0;
+            var photoShown = new ManualResetEvent(false);
+            var photoReplaced = new ManualResetEvent(false);
+            VisualStateChangedEventHandler onStateChanged = (sender, args) =>
+            {
+                if (args.NewState != null && args.NewState.Name == "Photo")
+                {
+                    photoShown.Set();
+                }
+            };
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    Verify.AreEqual(96.0, personPicture.Height, "Default PersonPicture size");
+
+                    commonStates = CommonStates(personPicture);
+                    commonStates.CurrentStateChanged += onStateChanged;
+
+                    personPicture.Contact = new Contact { Id = "c1", FirstName = "Ann", LastName = "Lee", Thumbnail = landscape };
+                    Verify.AreEqual("AL", personPicture.TemplateSettings.ActualInitials, "Initials of the first contact");
+                    Verify.IsNull(personPicture.TemplateSettings.ActualImageBrush, "No photo until the thumbnail is loaded");
+                    Verify.AreEqual("Initials", commonStates.CurrentState?.Name, "Initials are shown while the thumbnail loads");
+                });
+
+                Verify.IsTrue(photoShown.WaitOne(LoadTimeout), "The first contact's thumbnail is shown");
+
+                RunOnUI(() =>
+                {
+                    brush = Require<ImageBrush>(personPicture.TemplateSettings.ActualImageBrush, "ActualImageBrush");
+                    var photo = Require<BitmapImage>(brush.ImageSource, "Photo of the first contact");
+                    Verify.AreEqual(Stretch.UniformToFill, brush.Stretch, "The photo fills the circle");
+                    Verify.AreEqual(DecodePixelType.Logical, photo.DecodePixelType, "Decode size is in logical pixels");
+                    Verify.AreEqual(96, photo.DecodePixelHeight, "A landscape image is decoded to the control height");
+                    Verify.AreEqual(0, photo.DecodePixelWidth, "A landscape image keeps its aspect ratio (no decode width)");
+
+                    sourceToken = brush.RegisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, (sender, property) => photoReplaced.Set());
+
+                    personPicture.Contact = new Contact { Id = "c1", Thumbnail = portrait };
+                    var stillShown = Require<BitmapImage>(Require<ImageBrush>(personPicture.TemplateSettings.ActualImageBrush, "ActualImageBrush after the same-Id contact").ImageSource, "Photo right after the same-Id contact");
+                    Verify.AreEqual(96, stillShown.DecodePixelHeight, "The same-Id contact keeps showing the current (landscape) photo");
+                    Verify.AreEqual(0, stillShown.DecodePixelWidth, "Still the landscape photo");
+                    Verify.AreEqual("Photo", commonStates.CurrentState?.Name, "The photo state is kept");
+                });
+
+                Verify.IsTrue(photoReplaced.WaitOne(LoadTimeout), "The same-Id contact's thumbnail replaces the photo");
+
+                RunOnUI(() =>
+                {
+                    var photo = Require<BitmapImage>(brush.ImageSource, "Photo of the same-Id contact");
+                    Verify.AreEqual(96, photo.DecodePixelWidth, "A portrait image is decoded to the control width");
+                    Verify.AreEqual(0, photo.DecodePixelHeight, "A portrait image keeps its aspect ratio (no decode height)");
+
+                    personPicture.Contact = new Contact { Id = "c3", FirstName = "Cy", LastName = "Doe" };
+                    Verify.IsNull(personPicture.TemplateSettings.ActualImageBrush, "A new contact without a picture removes the photo");
+                    Verify.AreEqual("CD", personPicture.TemplateSettings.ActualInitials, "Initials of the new contact");
+                    Verify.AreEqual("Initials", commonStates.CurrentState?.Name, "The new contact shows its initials");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (commonStates != null)
+                    {
+                        commonStates.CurrentStateChanged -= onStateChanged;
+                    }
+                    if (brush != null && sourceToken != 0)
+                    {
+                        brush.UnregisterPropertyChangedCallback(ImageBrush.ImageSourceProperty, sourceToken);
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "While a contact picture is still being opened, replacing the contact or unloading the PersonPicture cancels the pending open; the replacement contact's initials are shown without a photo.")]
+        public void CheckPersonPicturePendingContactPictureIsCancelled()
+        {
+            var replacedPicture = new ControlledPictureReference();
+            var unloadedPicture = new ControlledPictureReference();
+            PersonPicture personPicture = null;
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+
+                    personPicture.Contact = new Contact { Id = "p1", FirstName = "Ann", LastName = "Lee", Thumbnail = replacedPicture };
+                    Verify.AreEqual(1, replacedPicture.OpenCount, "The contact picture is opened once");
+                    Verify.AreEqual("AL", personPicture.TemplateSettings.ActualInitials, "Initials while the picture is opened");
+                    Verify.IsFalse(replacedPicture.CancelRequested.WaitOne(0), "The open is pending, not cancelled");
+
+                    personPicture.Contact = new Contact { Id = "p2", FirstName = "Bo", LastName = "Ray" };
+                });
+
+                Verify.IsTrue(replacedPicture.CancelRequested.WaitOne(LoadTimeout), "Replacing the contact cancels the pending picture open");
+
+                RunOnUI(() =>
+                {
+                    Verify.AreEqual("BR", personPicture.TemplateSettings.ActualInitials, "Initials of the replacement contact");
+                    Verify.IsNull(personPicture.TemplateSettings.ActualImageBrush, "The replacement contact has no photo");
+                    Verify.AreEqual("Initials", CommonStates(personPicture).CurrentState?.Name, "The replacement contact shows its initials");
+
+                    // A second PersonPicture: the first one's cancelled open completes asynchronously and is not part of
+                    // the unload scenario.
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    personPicture.Contact = new Contact { Id = "p3", FirstName = "Cy", LastName = "Doe", Thumbnail = unloadedPicture };
+                    Verify.AreEqual(1, unloadedPicture.OpenCount, "The loaded PersonPicture's contact picture is opened once");
+                    Verify.IsFalse(unloadedPicture.CancelRequested.WaitOne(0), "The loaded PersonPicture's open is pending");
+
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+
+                Verify.IsTrue(unloadedPicture.CancelRequested.WaitOne(LoadTimeout), "Unloading the PersonPicture cancels the pending picture open");
+            }
+            finally
+            {
+                // Let nothing stay pending after the test.
+                replacedPicture.Fail(new OperationCanceledException("test cleanup"));
+                unloadedPicture.Fail(new OperationCanceledException("test cleanup"));
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A contact picture that fails to open, whose stream is too large to read, or whose stream read fails is ignored: the PersonPicture keeps showing the contact's initials without a photo, and a later contact with a valid picture still shows its photo, also with PreferSmallImage set.")]
+        public void CheckPersonPictureContactPictureLoadFailuresKeepInitials()
+        {
+            PersonPicture personPicture = null;
+            VisualStateGroup commonStates = null;
+            var photoShown = new ManualResetEvent(false);
+            VisualStateChangedEventHandler onStateChanged = (sender, args) =>
+            {
+                if (args.NewState != null && args.NewState.Name == "Photo")
+                {
+                    photoShown.Set();
+                }
+            };
+
+            var openFails = new ControlledPictureReference();
+            var tooLarge = new ControlledPictureReference();
+            var tooLargeStream = new UnreadableStream(ulong.MaxValue, failReads: false);
+            var readFails = new ControlledPictureReference();
+            var readFailsStream = new UnreadableStream(16, failReads: true);
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    personPicture = new PersonPicture();
+                    Content = personPicture;
+                    Content.UpdateLayout();
+                    commonStates = CommonStates(personPicture);
+                    commonStates.CurrentStateChanged += onStateChanged;
+                });
+
+                // The open itself fails.
+                ShowContactWithFailingPicture(personPicture, "f1", "Ann", "Lee", openFails, () => openFails.Fail(new InvalidOperationException("The picture cannot be opened")), openFails.CompletionHandled);
+                VerifyInitialsWithoutPhoto(personPicture, "AL", "Picture that fails to open");
+
+                // The opened stream reports a size above 4 GB, which BitmapImage.SetSourceAsync rejects as an invalid argument.
+                ShowContactWithFailingPicture(personPicture, "f2", "Bo", "Ray", tooLarge, () => tooLarge.Complete(tooLargeStream), tooLargeStream.SizeRead);
+                VerifyInitialsWithoutPhoto(personPicture, "BR", "Picture stream larger than 4 GB");
+
+                // The opened stream cannot be read, so the asynchronous SetSourceAsync fails.
+                ShowContactWithFailingPicture(personPicture, "f3", "Cy", "Doe", readFails, () => readFails.Complete(readFailsStream), readFailsStream.ReadAttempted);
+                VerifyInitialsWithoutPhoto(personPicture, "CD", "Picture stream whose read fails");
+
+                Verify.IsFalse(photoShown.WaitOne(0), "No photo was shown for any failing picture");
+
+                RunOnUI(() =>
+                {
+                    personPicture.PreferSmallImage = true;
+                    personPicture.Contact = new Contact { Id = "f4", FirstName = "Di", LastName = "Fox", Thumbnail = CreatePng(20, 20) };
+                });
+                Verify.IsTrue(photoShown.WaitOne(LoadTimeout), "A valid picture after the failures is shown (with PreferSmallImage)");
+                RunOnUI(() =>
+                {
+                    var brush = Require<ImageBrush>(personPicture.TemplateSettings.ActualImageBrush, "ActualImageBrush of the valid picture");
+                    Require<BitmapImage>(brush.ImageSource, "Photo of the valid picture");
+                });
+            }
+            finally
+            {
+                openFails.Fail(new OperationCanceledException("test cleanup"));
+                tooLarge.Fail(new OperationCanceledException("test cleanup"));
+                readFails.Fail(new OperationCanceledException("test cleanup"));
+                RunOnUIThread.Execute(() =>
+                {
+                    if (commonStates != null)
+                    {
+                        commonStates.CurrentStateChanged -= onStateChanged;
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "When a PersonPicture's size is changed and restored within one layout pass, its SizeChanged reports no change and the control keeps its size and initials font size.")]
+        public void CheckPersonPictureSizeRestoredWithinLayoutPassKeepsSize()
+        {
+            RunOnUI(() =>
+            {
+                var personPicture = new PersonPicture { DisplayName = "Jane Doe", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                var host = new Grid { Width = 300, Height = 300 };
+                host.Children.Add(personPicture);
+                Content = host;
+                Content.UpdateLayout();
+
+                var initials = Require<TextBlock>(VisualTreeUtils.FindVisualChildByName(personPicture, "InitialsTextBlock"), "InitialsTextBlock");
+                Verify.AreEqual(96.0, personPicture.ActualWidth, "Default PersonPicture width");
+                double initialsFontSize = initials.FontSize;
+                Verify.IsTrue(Math.Abs(96.0 * 0.42 - initialsFontSize) < 1e-4, "Initials font size is 42% of the size (" + initialsFontSize.ToString(CultureInfo.InvariantCulture) + ")");
+
+                // The effective viewport pass of a layout runs before its SizeChanged events, so restoring the size
+                // there leaves one queued SizeChanged whose previous and new sizes are equal.
+                bool restorePending = false;
+                int unchangedSizeEvents = 0;
+                TypedEventHandler<FrameworkElement, EffectiveViewportChangedEventArgs> onViewportChanged = (sender, args) =>
+                {
+                    if (restorePending)
+                    {
+                        restorePending = false;
+                        personPicture.Width = 96;
+                        personPicture.Height = 96;
+                    }
+                };
+                SizeChangedEventHandler onSizeChanged = (sender, args) =>
+                {
+                    if (args.PreviousSize == args.NewSize)
+                    {
+                        unchangedSizeEvents++;
+                    }
+                };
+
+                personPicture.EffectiveViewportChanged += onViewportChanged;
+                personPicture.SizeChanged += onSizeChanged;
+                try
+                {
+                    Content.UpdateLayout();
+                    restorePending = true;
+                    personPicture.Width = 48;
+                    personPicture.Height = 48;
+                    Content.UpdateLayout();
+                }
+                finally
+                {
+                    personPicture.EffectiveViewportChanged -= onViewportChanged;
+                    personPicture.SizeChanged -= onSizeChanged;
+                }
+
+                Verify.IsFalse(restorePending, "Precondition: the size was restored during the layout pass");
+                Verify.AreEqual(1, unchangedSizeEvents, "Precondition: one SizeChanged reported equal previous and new sizes");
+                // A SizeChanged without a size change must leave the control as it is: these fail if the control resizes
+                // itself on such an event (for example to 0 or to the intermediate 48) or rescales its initials.
+                Verify.AreEqual(96.0, personPicture.Width, "Width is kept");
+                Verify.AreEqual(96.0, personPicture.Height, "Height is kept");
+                Verify.AreEqual(96.0, personPicture.ActualWidth, "Actual width is kept");
+                Verify.AreEqual(initialsFontSize, initials.FontSize, "Initials font size is kept");
+            });
+            RunOnUIThread.Execute(() => Content = null);
+        }
+
+        // Shows a contact whose picture is 'picture', then makes the picture fail with 'fail' and waits until the
+        // control has received the failure ('consumed': the open's completion handler ran, or the control read the
+        // opened stream) and, with two more UI ticks, finished the handling it queued on the UI thread.
+        private static void ShowContactWithFailingPicture(PersonPicture personPicture, string id, string firstName, string lastName,
+            ControlledPictureReference picture, Action fail, ManualResetEvent consumed)
+        {
+            RunOnUI(() =>
+            {
+                personPicture.Contact = new Contact { Id = id, FirstName = firstName, LastName = lastName, Thumbnail = picture };
+                Verify.AreEqual(1, picture.OpenCount, id + ": the contact picture is opened once");
+            });
+
+            fail();
+            Verify.IsTrue(consumed.WaitOne(LoadTimeout), id + ": the control receives the picture failure");
+            RunOnUI(() => { });
+            IdleSynchronizer.Wait();
+            RunOnUI(() => { });
+        }
+
+        private static void VerifyInitialsWithoutPhoto(PersonPicture personPicture, string initials, string what)
+        {
+            RunOnUI(() =>
+            {
+                Verify.AreEqual(initials, personPicture.TemplateSettings.ActualInitials, what + ": the contact's initials");
+                Verify.IsNull(personPicture.TemplateSettings.ActualImageBrush, what + ": no photo");
+                Verify.AreEqual("Initials", CommonStates(personPicture).CurrentState?.Name, what + ": the initials are shown");
+            });
+        }
+
+        // A contact picture whose open the test controls: OpenReadAsync returns an operation that stays pending until
+        // the test completes or fails it, that reports when the caller cancels it, and that reports when the caller's
+        // completion handler has run.
+        private sealed class ControlledPictureReference : IRandomAccessStreamReference
+        {
+            private readonly TaskCompletionSource<IRandomAccessStreamWithContentType> m_result =
+                new TaskCompletionSource<IRandomAccessStreamWithContentType>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private int m_openCount;
+
+            public ManualResetEvent CancelRequested { get; } = new ManualResetEvent(false);
+            public ManualResetEvent CompletionHandled { get; } = new ManualResetEvent(false);
+
+            public int OpenCount => Volatile.Read(ref m_openCount);
+
+            public IAsyncOperation<IRandomAccessStreamWithContentType> OpenReadAsync()
+            {
+                Interlocked.Increment(ref m_openCount);
+                var operation = AsyncInfo.Run(async token =>
+                {
+                    var cancelled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    using (token.Register(() =>
+                    {
+                        CancelRequested.Set();
+                        cancelled.TrySetResult(true);
+                    }))
+                    {
+                        await Task.WhenAny(m_result.Task, cancelled.Task);
+                    }
+                    token.ThrowIfCancellationRequested();
+                    return await m_result.Task;
+                });
+                return new ObservedOperation(operation, CompletionHandled);
+            }
+
+            public void Complete(IRandomAccessStreamWithContentType stream)
+            {
+                m_result.TrySetResult(stream);
+            }
+
+            public void Fail(Exception error)
+            {
+                m_result.TrySetException(error);
+            }
+        }
+
+        // Forwards to the real operation and signals 'handlerRan' once the caller's Completed handler has returned.
+        private sealed class ObservedOperation : IAsyncOperation<IRandomAccessStreamWithContentType>
+        {
+            private readonly IAsyncOperation<IRandomAccessStreamWithContentType> m_inner;
+            private readonly ManualResetEvent m_handlerRan;
+            private AsyncOperationCompletedHandler<IRandomAccessStreamWithContentType> m_handler;
+
+            public ObservedOperation(IAsyncOperation<IRandomAccessStreamWithContentType> inner, ManualResetEvent handlerRan)
+            {
+                m_inner = inner;
+                m_handlerRan = handlerRan;
+            }
+
+            public AsyncOperationCompletedHandler<IRandomAccessStreamWithContentType> Completed
+            {
+                get
+                {
+                    return m_handler;
+                }
+                set
+                {
+                    m_handler = value;
+                    m_inner.Completed = (operation, status) =>
+                    {
+                        try
+                        {
+                            value?.Invoke(this, status);
+                        }
+                        finally
+                        {
+                            m_handlerRan.Set();
+                        }
+                    };
+                }
+            }
+
+            public uint Id => m_inner.Id;
+            public AsyncStatus Status => m_inner.Status;
+            public Exception ErrorCode => m_inner.ErrorCode;
+            public IRandomAccessStreamWithContentType GetResults() => m_inner.GetResults();
+            public void Cancel() => m_inner.Cancel();
+            public void Close() => m_inner.Close();
+        }
+
+        // An opened picture stream that cannot be decoded: it either reports 'size' (a size above 4 GB is rejected
+        // before reading) or fails every read.
+        private sealed class UnreadableStream : IRandomAccessStreamWithContentType
+        {
+            private readonly ulong m_size;
+            private readonly bool m_failReads;
+
+            public UnreadableStream(ulong size, bool failReads)
+            {
+                m_size = size;
+                m_failReads = failReads;
+            }
+
+            public ManualResetEvent SizeRead { get; } = new ManualResetEvent(false);
+            public ManualResetEvent ReadAttempted { get; } = new ManualResetEvent(false);
+
+            public string ContentType => "image/png";
+            public bool CanRead => true;
+            public bool CanWrite => false;
+            public ulong Position => 0;
+
+            public ulong Size
+            {
+                get
+                {
+                    SizeRead.Set();
+                    return m_size;
+                }
+                set
+                {
+                    throw new NotSupportedException();
+                }
+            }
+
+            public IAsyncOperationWithProgress<IBuffer, uint> ReadAsync(IBuffer buffer, uint count, InputStreamOptions options)
+            {
+                ReadAttempted.Set();
+                if (m_failReads)
+                {
+                    return AsyncInfo.Run<IBuffer, uint>((token, progress) => Task.FromException<IBuffer>(new InvalidOperationException("The picture stream cannot be read")));
+                }
+                return AsyncInfo.Run<IBuffer, uint>((token, progress) => Task.FromResult(buffer));
+            }
+
+            public IRandomAccessStream CloneStream() => throw new NotSupportedException();
+            public IInputStream GetInputStreamAt(ulong position) => throw new NotSupportedException();
+            public IOutputStream GetOutputStreamAt(ulong position) => throw new NotSupportedException();
+            public void Seek(ulong position) { }
+            public IAsyncOperationWithProgress<uint, uint> WriteAsync(IBuffer buffer) => throw new NotSupportedException();
+            public IAsyncOperation<bool> FlushAsync() => throw new NotSupportedException();
+            public void Dispose() { }
+        }
+
+        private static T Require<T>(object value, string what) where T : class
+        {
+            var typed = value as T;
+            if (typed == null)
+            {
+                throw new InvalidOperationException(what + " was not found (got " + (value == null ? "null" : value.GetType().FullName) + ").");
+            }
+            return typed;
+        }
+
+        private static string Words(int count)
+        {
+            return string.Join(" ", Enumerable.Range(0, count).Select(i => ((char)('A' + i)).ToString()));
+        }
+
+        private static string Describe(string text)
+        {
+            return string.Join(" ", text.Select(c => "U+" + ((int)c).ToString("X4", CultureInfo.InvariantCulture)));
+        }
+
+        private static string InitialsOf(string displayName)
+        {
+            return new PersonPicture { DisplayName = displayName }.TemplateSettings.ActualInitials;
+        }
+
+        private static void VerifyInitials(string displayName, string expected)
+        {
+            string actual = InitialsOf(displayName);
+            Verify.AreEqual(expected, actual, "Initials of [" + Describe(displayName) + "]: expected [" + Describe(expected) + "], actual [" + Describe(actual) + "]");
+        }
+
+        // Non-ASCII upper-casing goes through the C runtime's locale-dependent towupper, so these initials are
+        // compared without case.
+        private static void VerifyInitialsIgnoringCase(string displayName, string expected)
+        {
+            VerifyEqualIgnoringCase(expected, InitialsOf(displayName), "Initials of [" + Describe(displayName) + "]");
+        }
+
+        private static void VerifyEqualIgnoringCase(string expected, string actual, string what)
+        {
+            Verify.IsTrue(string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase),
+                what + ": expected [" + Describe(expected) + "], actual [" + Describe(actual) + "]");
+        }
+
+        private static void VerifyContactInitials(Contact contact, string expected, string what)
+        {
+            var personPicture = new PersonPicture { Contact = contact };
+            Verify.AreEqual(expected, personPicture.TemplateSettings.ActualInitials, what);
+        }
+
+        private static VisualStateGroup CommonStates(PersonPicture personPicture)
+        {
+            var root = Require<FrameworkElement>(VisualTreeUtils.FindVisualChildByName(personPicture, "RootGrid"), "RootGrid");
+            return Require<VisualStateGroup>(VisualStateManager.GetVisualStateGroups(root).FirstOrDefault(g => g.Name == "CommonStates"), "CommonStates group");
+        }
+
+        // Encodes a solid PNG of the given size into memory, as a stream reference usable as a contact thumbnail.
+        private static RandomAccessStreamReference CreatePng(uint width, uint height)
+        {
+            var stream = new InMemoryRandomAccessStream();
+            var create = BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream).AsTask();
+            Verify.IsTrue(create.Wait(LoadTimeout), "Creating the PNG encoder");
+            var encoder = create.Result;
+            var pixels = Enumerable.Repeat((byte)0xFF, (int)(width * height * 4)).ToArray();
+            encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, width, height, 96, 96, pixels);
+            Verify.IsTrue(encoder.FlushAsync().AsTask().Wait(LoadTimeout), "Encoding the PNG");
+            Verify.IsTrue(stream.Size > 0, "The PNG stream has content");
+            stream.Seek(0);
+            return RandomAccessStreamReference.CreateFromStream(stream);
+        }
+    }
+}

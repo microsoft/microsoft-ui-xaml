@@ -41,7 +41,7 @@ public:
         {
             attrs.Color(solid.Color());
         }
-        auto self = this->try_as<winrt::InkToolbarPenButton>();
+        auto self = get_strong().as<winrt::InkToolbarPenButton>();
         float w = InkToolbarPenButton::DetermineStrokeWidth(self);
         attrs.Size({ w, w });
         return attrs;
