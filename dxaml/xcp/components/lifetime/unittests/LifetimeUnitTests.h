@@ -31,6 +31,14 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             TEST_METHOD_PROPERTY(L"Description", L"Description")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PropertyReferenceCleanupDetachesBeforeRelease)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that property reference cleanup is detached before reentrant release callbacks.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ItemReferenceCleanupDetachesBeforeRelease)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that item reference cleanup is detached before reentrant release callbacks.")
+        END_TEST_METHOD()
+
     private:
 
         DirectUI::FakeDXamlCore* m_dxamlCore;
