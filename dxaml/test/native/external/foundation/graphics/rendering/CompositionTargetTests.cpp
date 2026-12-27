@@ -8,6 +8,8 @@
 #include "FileLoader.h"
 #include <TestCleanupWrapper.h>
 #include <SafeEventRegistration.h>
+#include <Microsoft.UI.Dispatching.h>
+#include <RuntimeEnabledFeatureOverride.h>
 
 using namespace ::Windows::Foundation;
 using namespace ::Windows::UI;
@@ -647,6 +649,197 @@ void CompositionTargetTests::RenderingDoesNotStarveInput()
     ih->Tap(clickGrid);
 
     pointerPressedEvent->WaitForDefault();
+}
+
+// Synopsis: Reproduces microsoft-ui-xaml#11099. A Rendering handler blocks in an STA wait that pumps messages while
+// XAML's reentrancy guard is held. The nested XAML timer tick must be deferred instead of reentering (fail-fast), and
+// the deferred work must still run once the handler returns.
+void CompositionTargetTests::RenderingHandlerNestedPumpDoesNotCrashOrStall()
+{
+    static constexpr int64_t c_sentinelTimerInterval100ns = 100 * 10000; // 100 ms
+    static constexpr DWORD c_nestedWaitTimeoutMs = 5000;
+
+    const auto& wh = TestServices::WindowHelper;
+    // When enabled, these checks intentionally fail-fast on any nested pump, which this test exercises.
+    RuntimeEnabledFeatureOverride reentrancyChecks(
+        RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecks, false);
+    RuntimeEnabledFeatureOverride reentrancyChecksAllowPaused(
+        RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableReentrancyChecksAllowPaused, false);
+    ::Windows::Foundation::EventRegistrationToken renderingEventToken = {};
+    auto renderingCompleted = std::make_shared<Event>();
+    // Recorded on the UI thread and verified on the test thread.
+    auto sentinelFired = std::make_shared<bool>(false);
+    auto waitResult = std::make_shared<HRESULT>(E_PENDING);
+
+    TestCleanupWrapper cleanup([&]()
+    {
+        RunOnUIThread([&]()
+        {
+            if (renderingEventToken.Value != 0)
+            {
+                CompositionTarget::Rendering::remove(renderingEventToken);
+            }
+        });
+        wh->ResetWindowContentAndWaitForIdle();
+    });
+
+    RunOnUIThread([&]()
+    {
+        wh->WindowContent = ref new Canvas();
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        renderingEventToken = CompositionTarget::Rendering::add(
+            ref new ::Windows::Foundation::EventHandler<Platform::Object^>(
+                [&renderingEventToken, renderingCompleted, sentinelFired, waitResult](Platform::Object^, Platform::Object^)
+        {
+            auto signalCompleted = wil::scope_exit([&] { renderingCompleted->Set(); });
+            CompositionTarget::Rendering::remove(renderingEventToken);
+            renderingEventToken = {};
+
+            LOG_OUTPUT(L"> Queueing protected XAML work from inside Rendering");
+            TestServices::WindowHelper->RequestExecuteImageTaskDispatcher();
+
+            wil::unique_event sentinelEvent(wil::EventOptions::ManualReset);
+            auto timer = Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread()->CreateTimer();
+            timer->IsRepeating = false;
+            ::Windows::Foundation::TimeSpan interval = {};
+            interval.Duration = c_sentinelTimerInterval100ns;
+            timer->Interval = interval;
+
+            auto timerToken = timer->Tick += ref new ::Windows::Foundation::TypedEventHandler<
+                Microsoft::UI::Dispatching::DispatcherQueueTimer^, Platform::Object^>(
+                [&sentinelEvent, sentinelFired](Microsoft::UI::Dispatching::DispatcherQueueTimer^, Platform::Object^)
+            {
+                *sentinelFired = true;
+                sentinelEvent.SetEvent();
+            });
+            TestCleanupWrapper timerCleanup([&]()
+            {
+                timer->Stop();
+                timer->Tick -= timerToken;
+            });
+            timer->Start();
+
+            // Same wait the CLR uses for a C# lock on an STA thread; it dispatches the XAML timer nested.
+            LOG_OUTPUT(L"> Pumping via CoWaitForMultipleHandles while the reentrancy guard is held");
+            HANDLE handles[] = { sentinelEvent.get() };
+            DWORD index = 0;
+            *waitResult = ::CoWaitForMultipleHandles(
+                COWAIT_DISPATCH_WINDOW_MESSAGES | COWAIT_DISPATCH_CALLS,
+                c_nestedWaitTimeoutMs,
+                ARRAYSIZE(handles),
+                handles,
+                &index);
+        }));
+    });
+
+    renderingCompleted->WaitForDefault();
+    VERIFY_SUCCEEDED(*waitResult);
+    // Proves the nested wait dispatched DispatcherQueue timers, which is how the XAML timer gets reentered.
+    VERIFY_IS_TRUE(*sentinelFired);
+
+    // If the skipped single-shot XAML timer were never restarted, XAML would stop ticking and this would time out.
+    LOG_OUTPUT(L"> Verifying XAML still ticks after the handler returns");
+    wh->SynchronouslyTickUIThread(1);
+    wh->WaitForIdle();
+}
+
+void CompositionTargetTests::RenderingNeedsVisibleWindowAndDisplayOn()
+{
+    // Synopsis:
+    // Change content every tick and count CompositionTarget.Rendered while delivering
+    // display status and visibility notifications in different orders:
+    //   display off, then a visibility notification for the visible window -> no frames
+    //   window hidden, then the display turns on                         -> no frames
+    //   window shown with the display on                                 -> frames resume
+    const auto& wh = TestServices::WindowHelper;
+    ::Windows::Foundation::EventRegistrationToken renderedEventToken = {};
+
+    // Only touched on the UI thread. Declared before cleanup so it outlives the Rendered handler.
+    int renderedCount = 0;
+
+    TestCleanupWrapper cleanup([&]()
+    {
+        if (renderedEventToken.Value != 0)
+        {
+            RunOnUIThread([&]()
+            {
+                CompositionTarget::Rendered::remove(renderedEventToken);
+            });
+        }
+
+        wh->SimulateXamlVisibilityChanged(true);
+        wh->SimulateDisplayStatusChanged(true);
+
+        wh->ResetWindowContentAndWaitForIdle();
+    });
+
+    // Start from a known display state, whatever the machine reports.
+    wh->SimulateDisplayStatusChanged(true);
+
+    xaml_shapes::Rectangle^ rect = nullptr;
+    RunOnUIThread([&]()
+    {
+        rect = ref new xaml_shapes::Rectangle();
+        rect->Width = 100;
+        rect->Height = 100;
+        rect->Fill = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
+
+        Canvas^ rootCanvas = ref new Canvas();
+        rootCanvas->Children->Append(rect);
+        wh->WindowContent = rootCanvas;
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        renderedEventToken = CompositionTarget::Rendered::add(
+            ref new ::Windows::Foundation::EventHandler<RenderedEventArgs^>([&](Platform::Object^, RenderedEventArgs^)
+        {
+            renderedCount++;
+        }));
+    });
+
+    // Changes the rectangle on each tick and returns how many frames were rendered.
+    auto countFramesWhileChanging = [&]()
+    {
+        int before = 0;
+        RunOnUIThread([&]() { before = renderedCount; });
+
+        for (int i = 0; i < 3; i++)
+        {
+            RunOnUIThread([&]()
+            {
+                rect->Fill = ref new xaml_media::SolidColorBrush((i % 2 == 0) ? mu::Colors::Green : mu::Colors::Blue);
+            });
+            wh->SynchronouslyTickUIThread(1);
+        }
+
+        int after = 0;
+        RunOnUIThread([&]() { after = renderedCount; });
+        LOG_OUTPUT(L"  frames rendered: %d", after - before);
+        return after - before;
+    };
+
+    LOG_OUTPUT(L"> Window visible, display on");
+    VERIFY_IS_GREATER_THAN(countFramesWhileChanging(), 0);
+
+    LOG_OUTPUT(L"> Display off, then a visibility notification for the visible window");
+    wh->SimulateDisplayStatusChanged(false);
+    wh->SimulateXamlVisibilityChanged(true);
+    VERIFY_ARE_EQUAL(0, countFramesWhileChanging());
+
+    LOG_OUTPUT(L"> Window hidden, then the display turns on");
+    wh->SimulateXamlVisibilityChanged(false);
+    wh->SimulateDisplayStatusChanged(true);
+    VERIFY_ARE_EQUAL(0, countFramesWhileChanging());
+
+    LOG_OUTPUT(L"> Window shown with the display on");
+    wh->SimulateXamlVisibilityChanged(true);
+    VERIFY_IS_GREATER_THAN(countFramesWhileChanging(), 0);
 }
 
 } } } } } }

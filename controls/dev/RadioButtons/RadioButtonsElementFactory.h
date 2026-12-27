@@ -9,6 +9,8 @@ class RadioButtonsElementFactory :
     public winrt::implements<RadioButtonsElementFactory, ElementFactory>
 {
 public:
+    ForwardRefToBaseReferenceTracker(ElementFactory)
+
     RadioButtonsElementFactory();
 
     void UserElementFactory(const winrt::IInspectable& newValue);

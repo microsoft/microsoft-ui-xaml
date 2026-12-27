@@ -4015,7 +4015,8 @@ MediaTransportControls::UpdatePlaybackRateFlyout()
         while(i < AvailablePlaybackRateCount)
         {
             wrl_wrappers::HString strLabel;
-            WCHAR szLabelBuffer[5];
+            // Fits every rate, also a negative one while rewinding. swprintf_s ends the process if the text doesn't fit.
+            WCHAR szLabelBuffer[_CVTBUFSIZE];
             wrl_wrappers::HString strProcessedLabel;
 
             if (!selectItemCompleted && playbackRate <= AvailablePlaybackRateList[i])

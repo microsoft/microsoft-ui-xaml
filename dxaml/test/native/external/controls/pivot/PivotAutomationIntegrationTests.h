@@ -65,6 +65,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"OneCore")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyPivotItemIsNamedAfterItsHeader)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that a PivotItem takes its automation name from its header before the text of its content, and that a name or a label from the app wins over both.")
+            END_TEST_METHOD()
+
         private:
             xaml_controls::Pivot^ SetupPivotAutomationTest();
             xaml::FrameworkElement^ GetPivotHeader(xaml_controls::Pivot^ pivot, int index);

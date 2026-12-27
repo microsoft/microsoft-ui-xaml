@@ -3,6 +3,7 @@
 
 using MUXControlsTestApp.Utilities;
 
+using System;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -645,6 +646,69 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: a loaded RadioButtons whose header is a TextBlock. The TextBlock gets another text and a name of its own,
+        //           then the header becomes a string, a panel without and with a name, and another TextBlock. Finally the app
+        //           gives the RadioButtons a label and a name.
+        // Expected: the automation peer returns the header's own name, else the text of the TextBlock, else the string. A
+        //           panel without a name gives none. The label and the name from the app come before the header.
+        // Failure means: RadioButtonsAutomationPeer::GetNameCore finds no name in a header that is an element, so nothing
+        //           tells what the choice is about, or the header hides a label or a name from the app.
+        [TestMethod]
+        public void VerifyAutomationNameWithElementHeader()
+        {
+            RadioButtons radioButtons = null;
+            TextBlock header = null;
+            TextBlock label = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                header = new TextBlock() { Text = "Size" };
+                label = new TextBlock() { Text = "Shirt" };
+                radioButtons = new RadioButtons()
+                {
+                    Header = header,
+                    ItemsSource = new List<string>() { "Small", "Large" }
+                };
+
+                var panel = new StackPanel();
+                panel.Children.Add(label);
+                panel.Children.Add(radioButtons);
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var peer = Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer.CreatePeerForElement(radioButtons);
+                Verify.AreEqual("Size", peer.GetName(), "A TextBlock header names the group with its text.");
+
+                header.Text = "Shoe size";
+                Verify.AreEqual("Shoe size", peer.GetName(), "The name follows the text of the header.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(header, "Shoe size in inches");
+                Verify.AreEqual("Shoe size in inches", peer.GetName(), "The header's own name comes before its text.");
+
+                radioButtons.Header = "Color";
+                Verify.AreEqual("Color", peer.GetName(), "A string header names the group with the string.");
+
+                var panelHeader = new StackPanel();
+                radioButtons.Header = panelHeader;
+                Verify.AreEqual("", peer.GetName(), "A panel without a name gives none.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(panelHeader, "Material");
+                Verify.AreEqual("Material", peer.GetName(), "A panel with a name gives that name.");
+
+                radioButtons.Header = new TextBlock() { Text = "Fit" };
+                Verify.AreEqual("Fit", peer.GetName(), "A TextBlock header set after loading gives its text.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetLabeledBy(radioButtons, label);
+                Verify.AreEqual("Shirt", peer.GetName(), "The label from the app comes before the header.");
+
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(radioButtons, "Fit of the shirt");
+                Verify.AreEqual("Fit of the shirt", peer.GetName(), "The name from the app comes before the label and the header.");
+            });
+        }
+
         // Scenario: SelectedItem and test hooks set before a RadioButtons is loaded; SelectedItem changes after load
         //           (in and not in the list); a checked RadioButton added to a loaded RadioButtons; null test-hook arguments.
         // Expected: pre-load SelectedItem selects its index on load; hooks enabled before load report layout changes;
@@ -979,6 +1043,166 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             owner.ClearValue(property);
             Verify.AreEqual(defaultValue, getClrValue());
+        }
+
+        // Scenario: a loaded RadioButtons whose Items are RadioButtons A (IsChecked = null, indeterminate), B and C. Select B,
+        //           uncheck A (false) and make it indeterminate again (null), add an indeterminate D (in its own RadioButton
+        //           group) at the end and remove it again (no existing item changes index), insert Z at index 0 (A and B move
+        //           down), then remove A.
+        // Expected: the indeterminate A never takes the selection: nothing is selected after load; B stays the selection,
+        //           with no SelectionChanged, when the unselected A goes to false and then to null, and when the
+        //           indeterminate D is added and removed (D stays indeterminate); the selection moves with B to index 2 when
+        //           Z is inserted, and to index 1 when A is removed (removing the indeterminate A does not clear the
+        //           selection); A is never checked.
+        // A failure means: RadioButtons treats an indeterminate (null IsChecked) RadioButton as checked when it is
+        //           prepared, moved, cleared or changed, so the selection jumps to it or is dropped.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an indeterminate RadioButton item never takes or drops the RadioButtons selection.")]
+        public void VerifyIndeterminateRadioButtonDoesNotTakeOrDropSelection()
+        {
+            RadioButtons radioButtons = null;
+            RadioButton a = null, b = null, c = null, d = null, z = null;
+            int selectionChangedCount = 0;
+            SelectionChangedEventHandler selectionChangedHandler = (sender, args) => selectionChangedCount++;
+
+            RunOnUIThreadGuarded(() =>
+            {
+                a = new RadioButton() { Content = "A", IsChecked = null };
+                b = new RadioButton() { Content = "B" };
+                c = new RadioButton() { Content = "C" };
+                radioButtons = new RadioButtons();
+                radioButtons.Items.Add(a);
+                radioButtons.Items.Add(b);
+                radioButtons.Items.Add(c);
+                Content = radioButtons;
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                RunOnUIThreadGuarded(() =>
+                {
+                    Verify.AreEqual(-1, radioButtons.SelectedIndex, "After load: an indeterminate item is not selected");
+                    Verify.IsNull(radioButtons.SelectedItem, "After load: no selected item");
+                    Verify.IsNull(a.IsChecked, "After load: A is still indeterminate");
+                    Verify.IsTrue(b.IsChecked == false && c.IsChecked == false, "After load: B and C are unchecked");
+
+                    radioButtons.SelectedIndex = 1;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThreadGuarded(() =>
+                {
+                    Verify.AreEqual(1, radioButtons.SelectedIndex, "After selecting B");
+                    Verify.IsTrue(b.IsChecked == true, "After selecting B: B is checked");
+                    radioButtons.SelectionChanged += selectionChangedHandler;
+                    a.IsChecked = false;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThreadGuarded(() =>
+                {
+                    Verify.IsTrue(a.IsChecked == false, "A unchecked: A is false");
+                    Verify.AreEqual(1, radioButtons.SelectedIndex, "A unchecked: B stays selected (A was not the selection)");
+                    Verify.IsTrue(ReferenceEquals(b, radioButtons.SelectedItem), "A unchecked: the selected item is B");
+                    a.IsChecked = null;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThreadGuarded(() =>
+                {
+                    Verify.IsNull(a.IsChecked, "A indeterminate: A is null");
+                    Verify.AreEqual(1, radioButtons.SelectedIndex, "A from unchecked to indeterminate: A is not selected and B stays selected");
+                    Verify.IsTrue(ReferenceEquals(b, radioButtons.SelectedItem), "A from unchecked to indeterminate: the selected item is B");
+                    Verify.IsTrue(b.IsChecked == true, "A from unchecked to indeterminate: B is still checked");
+                    Verify.AreEqual(0, selectionChangedCount, "Unchecking A and making it indeterminate raise no SelectionChanged");
+
+                    // An indeterminate item added after the selected item (no index of an existing item changes). It gets its own
+                    // GroupName so that the RadioButton group behaviour of the platform cannot change B; only RadioButtons' own
+                    // handling of an indeterminate item is observed.
+                    d = new RadioButton() { Content = "D", IsChecked = null, GroupName = "IndeterminateItemGroup" };
+                    radioButtons.Items.Add(d);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThreadGuarded(() =>
+                {
+                    Verify.AreEqual(4, radioButtons.Items.Count, "After adding D: A, B, C, D");
+                    Verify.AreEqual(1, radioButtons.SelectedIndex, "After adding the indeterminate D: B stays selected");
+                    Verify.IsTrue(ReferenceEquals(b, radioButtons.SelectedItem), "After adding the indeterminate D: the selected item is B");
+                    Verify.IsTrue(b.IsChecked == true, "After adding the indeterminate D: B is still checked");
+                    Verify.IsNull(d.IsChecked, "After adding D: D is still indeterminate");
+                    Verify.AreEqual(0, selectionChangedCount, "Adding the indeterminate D raises no SelectionChanged");
+
+                    radioButtons.Items.Remove(d);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThreadGuarded(() =>
+                {
+                    radioButtons.SelectionChanged -= selectionChangedHandler;
+                    Verify.AreEqual(3, radioButtons.Items.Count, "After removing D: A, B, C");
+                    Verify.AreEqual(1, radioButtons.SelectedIndex, "After removing the indeterminate D: B stays selected");
+                    Verify.IsTrue(ReferenceEquals(b, radioButtons.SelectedItem), "After removing the indeterminate D: the selected item is B");
+                    Verify.IsTrue(b.IsChecked == true, "After removing the indeterminate D: B is still checked");
+                    Verify.IsNull(d.IsChecked, "After removing D: D is still indeterminate");
+                    Verify.AreEqual(0, selectionChangedCount, "Removing the indeterminate D raises no SelectionChanged");
+
+                    z = new RadioButton() { Content = "Z" };
+                    radioButtons.Items.Insert(0, z);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThreadGuarded(() =>
+                {
+                    Verify.AreEqual(2, radioButtons.SelectedIndex, "After inserting Z at 0: the selection moves with B to index 2");
+                    Verify.IsTrue(ReferenceEquals(b, radioButtons.SelectedItem), "After inserting Z at 0: the selected item is B");
+                    // A is only required not to be checked here: its exact IsChecked value (null or false) is not asserted after
+                    // index shifts because of a known product issue that can uncheck the item at the previous selected index.
+                    Verify.IsFalse(a.IsChecked == true, "After inserting Z at 0: A is not checked");
+                    Verify.IsTrue(z.IsChecked == false, "After inserting Z at 0: Z is unchecked");
+
+                    radioButtons.Items.Remove(a);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThreadGuarded(() =>
+                {
+                    Verify.AreEqual(3, radioButtons.Items.Count, "After removing A: Z, B, C remain");
+                    Verify.AreEqual(1, radioButtons.SelectedIndex, "After removing A: the selection moves with B to index 1");
+                    Verify.IsTrue(ReferenceEquals(b, radioButtons.SelectedItem), "After removing A: the selected item is still B");
+                    Verify.IsTrue(b.IsChecked == true, "After removing A: B is still checked");
+                    Verify.IsFalse(a.IsChecked == true, "After removing A: A is not checked");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (radioButtons != null)
+                    {
+                        radioButtons.SelectionChanged -= selectionChangedHandler;
+                    }
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        // Runs the body on the UI thread; a product exception fails the test instead of escaping the UI thread.
+        private static void RunOnUIThreadGuarded(Action body)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    body();
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail("Unexpected exception on the UI thread: " + e);
+                }
+            });
         }
 
         private partial class ParityTemplateSelector : DataTemplateSelector

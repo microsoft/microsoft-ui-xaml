@@ -10,6 +10,8 @@ class NavigationViewItemsFactory :
     public winrt::implements<NavigationViewItemsFactory, ElementFactory>
 {
 public:
+    ForwardRefToBaseReferenceTracker(ElementFactory)
+
     void UserElementFactory(winrt::IInspectable const& newValue);
     void SettingsItem(winrt::NavigationViewItemBase const& settingsItem);
 
