@@ -183,6 +183,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:MaxOSVer", WINDOWS_OS_VERSION_22H2) // This test is currently failing on 23h2.
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateButtonOpensFlyoutAgainWithMouseStillOverIt)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the first click, Enter or Invoke opens a button's flyout again after it was closed with Escape, by the app or with the middle mouse button, when the mouse stayed over the button and the flyout let its input through.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateClickOnButtonClosesFlyoutWithoutReopeningIt)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking or tapping a button while its flyout is open closes the flyout and doesn't open it again, when the flyout lets the input through to the button.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidatePresenterLoadedWithoutShowAtDoesNotCrash)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that OnPresenterLoaded being raised without ShowAt having first been called does not crash the app.")
         END_TEST_METHOD()
@@ -250,8 +260,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates the flyout will respond to a theme change when open.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateThemeChangeWhileStaged)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a theme change does not crash a staged flyout without a presenter and is applied when the flyout opens.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateHideInOpeningCancelsOpening)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that calling Hide() when opening a flyout cancels the opening.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidatePressAndHoldOnlyOpensOnce)

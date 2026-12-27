@@ -72,9 +72,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Scenario: a ProgressBar named "Bar" goes through combinations of IsIndeterminate, ShowPaused and ShowError; a
         //           peer is also constructed directly.
         // Expected: class name and control type ProgressBar; a determinate, normal bar is named "Bar"; indeterminate,
-        //           paused and error each add a status prefix; error wins over paused, paused over indeterminate; the
-        //           direct peer matches.
-        // A failure means: screen readers would announce the wrong or no status for a busy, paused or failed bar.
+        //           paused and error each put their status and a space in front of it, or only their status when the
+        //           bar has no name; error wins over paused, paused over indeterminate; the direct peer matches.
+        // A failure means: screen readers would announce the wrong or no status for a busy, paused or failed bar, or
+        //                  read the status and the name as one word.
         [TestMethod]
         public void AutomationPeerNameReflectsStatusPrecedence()
         {
@@ -98,16 +99,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 progressBar.IsIndeterminate = true;
                 var busyName = peer.GetName();
-                VerifyNameHasStatusPrefix(busyName, "Bar", "indeterminate");
+                VerifyNameHasStatusPrefix(busyName, "Bar", "Busy");
 
                 progressBar.ShowPaused = true;
                 var pausedName = peer.GetName();
-                VerifyNameHasStatusPrefix(pausedName, "Bar", "paused");
+                VerifyNameHasStatusPrefix(pausedName, "Bar", "Paused");
                 Verify.AreNotEqual(busyName, pausedName, "Paused status takes precedence over indeterminate status.");
 
                 progressBar.ShowError = true;
                 var errorName = peer.GetName();
-                VerifyNameHasStatusPrefix(errorName, "Bar", "error");
+                VerifyNameHasStatusPrefix(errorName, "Bar", "Error");
                 Verify.AreNotEqual(pausedName, errorName, "Error status takes precedence over paused status.");
                 Verify.AreNotEqual(busyName, errorName, "Error status takes precedence over indeterminate status.");
 
@@ -125,6 +126,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var explicitPeer = new ProgressBarAutomationPeer(progressBar);
                 Verify.AreEqual("Microsoft.UI.Xaml.Controls.ProgressBar", explicitPeer.GetClassName());
                 Verify.AreEqual("Bar", explicitPeer.GetName());
+
+                // Without a name from the app only the status is left, with no space at the end.
+                progressBar.ClearValue(AutomationProperties.NameProperty);
+                progressBar.IsIndeterminate = true;
+                Verify.AreEqual("Busy", peer.GetName());
+                progressBar.ShowPaused = true;
+                Verify.AreEqual("Paused", peer.GetName());
+                progressBar.ShowError = true;
+                Verify.AreEqual("Error", peer.GetName());
             });
         }
 
@@ -363,8 +373,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private static void VerifyNameHasStatusPrefix(string name, string baseName, string status)
         {
             Log.Comment($"Automation name for {status}: '{name}'");
-            Verify.IsTrue(name.EndsWith(baseName), $"The {status} name should end with the element's name.");
-            Verify.IsTrue(name.Length > baseName.Length, $"The {status} name should include a status prefix.");
+            Verify.AreEqual($"{status} {baseName}", name, "The status is separated from the name by a space.");
         }
 
         private static void VerifyState(ProgressBar progressBar, string expectedState)

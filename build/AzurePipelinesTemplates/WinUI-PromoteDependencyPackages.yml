@@ -11,6 +11,7 @@ stages:
   dependsOn: []
   jobs:
   - job: Fetch
+    timeoutInMinutes: 120
     pool:
       type: windows
     variables:
@@ -50,6 +51,7 @@ stages:
   jobs:
   - job: PushToShineOSS
     displayName: Push packages to shine-oss
+    timeoutInMinutes: 120
     pool:
       type: windows
     variables:

@@ -1126,7 +1126,12 @@ _Check_return_ HRESULT PointerInputProcessor::HitTestWithLightDismissAwareness(
                                     IFC_RETURN(FxCallbacks::FlyoutBase_GetPlacementTargetNoRef(associatedFlyoutNoRef, &placementTargetNoRef));
                                 }
 
-                                if (placementTargetNoRef->IsAncestorOf(subtreeHitTestDO))
+                                // Only a press with the left mouse button, touch or pen counts, because only that closes the flyout and also
+                                // clicks the button. If other input counted, such as the mouse moving over the button, the button would skip
+                                // its next opening even after the flyout was closed in another way, for example with Escape.
+                                if (ShouldEventCloseFlyout(message) &&
+                                    pointerInfo->m_bLeftButtonPressed &&
+                                    placementTargetNoRef->IsAncestorOf(subtreeHitTestDO))
                                 {
                                     if (auto placementTargetAsButtonNoRef = do_pointer_cast<CButton>(placementTargetNoRef))
                                     {

@@ -32,7 +32,7 @@ namespace Microsoft.UI.Xaml.Tests.Foundation.Win32.Common
         [TestProperty("Classification", "Integration")]
         public static void Setup(TestContext context)
         {
-            DispatcherQueue.GetForCurrentThread().DoEvents();
+            DispatcherQueue.GetForCurrentThread()?.DoEvents();
         }
 
         [ClassCleanup]
@@ -44,7 +44,22 @@ namespace Microsoft.UI.Xaml.Tests.Foundation.Win32.Common
         [TestCleanup]
         public override void TestCleanup()
         {
-            DispatcherQueue.GetForCurrentThread().DoEvents();
+            DispatcherQueue.GetForCurrentThread()?.DoEvents();
+
+            // Each test creates and shuts down a DispatcherQueueController on the shared STA test thread.
+            // CoreMessagingXP's ~DispatcherQueue() unconditionally clears the thread's MessageSession
+            // DispatcherQueue slot (SetDispatcherQueue(nullptr, false)), even after CompleteShutdown()
+            // already cleared it. If a prior test's DispatcherQueue/DispatcherQueueController RCW is
+            // finalized on the GC thread after a later test creates a new DispatcherQueue on the same
+            // thread, ~DispatcherQueue() clears the new live DispatcherQueue out of MessageSession,
+            // causing DispatcherQueue.GetForCurrentThread() to return null mid-test.
+            // Drain GC and finalizers here (once the test method's locals are out of scope) so the
+            // shut-down DispatcherQueue is destroyed before the next test creates a new one.
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true);
+            GC.WaitForPendingFinalizers();
+            GC.Collect(2, GCCollectionMode.Forced, blocking: true);
+            GC.WaitForPendingFinalizers();
+
             // Don't call base
         }
 
@@ -52,83 +67,95 @@ namespace Microsoft.UI.Xaml.Tests.Foundation.Win32.Common
         public void CanNestWindowsXamlManager()
         {
             DispatcherQueueController dqc = DispatcherQueueController.CreateOnCurrentThread();
-
-            using (WindowsXamlManager.InitializeForCurrentThread())
+            try
             {
-                Log.Comment("Manager 1");
-                var bt1 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt1);
                 using (WindowsXamlManager.InitializeForCurrentThread())
                 {
-                    Log.Comment("Nest manager 2");
-                    var bt2 = new Button() { Height = 10, Width = 10, };
-                    Verify.IsNotNull(bt2);
+                    Log.Comment("Manager 1");
+                    var bt1 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt1);
+                    using (WindowsXamlManager.InitializeForCurrentThread())
+                    {
+                        Log.Comment("Nest manager 2");
+                        var bt2 = new Button() { Height = 10, Width = 10, };
+                        Verify.IsNotNull(bt2);
+                    }
+                    var bt3 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt3);
                 }
-                var bt3 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt3);
+                dqc.DispatcherQueue.DoEvents();
+                Log.Comment("Nesting completed");
             }
-            dqc.DispatcherQueue.DoEvents();
-            Log.Comment("Nesting completed");
-
-            dqc.ShutdownQueue();
+            finally
+            {
+                dqc.ShutdownQueue();
+            }
         }
 
         [TestMethod]
         public void CanCreateMultipleWindowsXamlManager()
         {
             DispatcherQueueController dqc = DispatcherQueueController.CreateOnCurrentThread();
-
-            using (WindowsXamlManager.InitializeForCurrentThread())
+            try
             {
-                Log.Comment("Manager 1");
-                var bt1 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt1);
+                using (WindowsXamlManager.InitializeForCurrentThread())
+                {
+                    Log.Comment("Manager 1");
+                    var bt1 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt1);
+                }
+
+                // Note: On System Xaml, the next line throws an exception because the message pump hasn't been drained
+                using (WindowsXamlManager.InitializeForCurrentThread()){};
+                
+                DispatcherQueue.GetForCurrentThread().DoEvents();
+
+                using (WindowsXamlManager.InitializeForCurrentThread())
+                {
+                    Log.Comment("Manager 2");
+                    var bt2 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt2);
+                }
+                DispatcherQueue.GetForCurrentThread().DoEvents();
+                Log.Comment("Creation completed");
             }
-
-            // Note: On System Xaml, the next line throws an exception because the message pump hasn't been drained
-            using (WindowsXamlManager.InitializeForCurrentThread()){};
-            
-            DispatcherQueue.GetForCurrentThread().DoEvents();
-
-            using (WindowsXamlManager.InitializeForCurrentThread())
+            finally
             {
-                Log.Comment("Manager 2");
-                var bt2 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt2);
+                dqc.ShutdownQueue();
             }
-            DispatcherQueue.GetForCurrentThread().DoEvents();
-            Log.Comment("Creation completed");
-
-            dqc.ShutdownQueue();
         }
 
         [TestMethod]
         public void CanCreateMultipleDesktopWindowXamlSource()
         {
             DispatcherQueueController dqc = DispatcherQueueController.CreateOnCurrentThread();
-
-            using (new DesktopWindowXamlSource())
+            try
             {
-                var bt1 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt1);
-                Log.Comment("XamlSource 1");
+                using (new DesktopWindowXamlSource())
+                {
+                    var bt1 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt1);
+                    Log.Comment("XamlSource 1");
+                }
+
+                // Note: On System Xaml, the next line throws an exception because the message pump hasn't been drained
+
+                using (new DesktopWindowXamlSource()){};
+
+                DispatcherQueue.GetForCurrentThread().DoEvents();
+
+                using (new DesktopWindowXamlSource())
+                {
+                    var bt2 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt2);
+                    Log.Comment("XamlSource 2");
+                }
+                DispatcherQueue.GetForCurrentThread().DoEvents();
             }
-
-            // Note: On System Xaml, the next line throws an exception because the message pump hasn't been drained
-
-            using (new DesktopWindowXamlSource()){};
-
-            DispatcherQueue.GetForCurrentThread().DoEvents();
-
-            using (new DesktopWindowXamlSource())
+            finally
             {
-                var bt2 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt2);
-                Log.Comment("XamlSource 2");
+                dqc.ShutdownQueue();
             }
-            DispatcherQueue.GetForCurrentThread().DoEvents();
-
-            dqc.ShutdownQueue();
         }
 
         [TestMethod]
@@ -157,29 +184,33 @@ namespace Microsoft.UI.Xaml.Tests.Foundation.Win32.Common
         public void CanCreateMultipleXamlIsland()
         {
             DispatcherQueueController dqc = DispatcherQueueController.CreateOnCurrentThread();
-
-            using (new XamlIsland())
+            try
             {
-                var bt1 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt1);
-                Log.Comment("XamlIsland 1");
+                using (new XamlIsland())
+                {
+                    var bt1 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt1);
+                    Log.Comment("XamlIsland 1");
+                }
+
+                // Note: On System Xaml, the next line throws an exception because the message pump hasn't been drained
+
+                using (new XamlIsland()){};
+
+                DispatcherQueue.GetForCurrentThread().DoEvents();
+
+                using (new XamlIsland())
+                {
+                    var bt2 = new Button() { Height = 10, Width = 10, };
+                    Verify.IsNotNull(bt2);
+                    Log.Comment("XamlIsland 2");
+                }
+                DispatcherQueue.GetForCurrentThread().DoEvents();
             }
-
-            // Note: On System Xaml, the next line throws an exception because the message pump hasn't been drained
-
-            using (new XamlIsland()){};
-
-            DispatcherQueue.GetForCurrentThread().DoEvents();
-
-            using (new XamlIsland())
+            finally
             {
-                var bt2 = new Button() { Height = 10, Width = 10, };
-                Verify.IsNotNull(bt2);
-                Log.Comment("XamlIsland 2");
+                dqc.ShutdownQueue();
             }
-            DispatcherQueue.GetForCurrentThread().DoEvents();
-
-            dqc.ShutdownQueue();
         }
 
         [TestMethod]

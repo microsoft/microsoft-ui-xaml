@@ -47,11 +47,6 @@ winrt::hstring SelectorBarItemAutomationPeer::GetNameCore()
     return returnHString;
 }
 
-winrt::hstring SelectorBarItemAutomationPeer::GetLocalizedControlTypeCore()
-{
-    return ResourceAccessor::GetLocalizedStringResource(SR_SelectorBarItemDefaultControlName);
-}
-
 winrt::hstring SelectorBarItemAutomationPeer::GetClassNameCore()
 {
     return winrt::hstring_name_of<winrt::SelectorBarItem>();
