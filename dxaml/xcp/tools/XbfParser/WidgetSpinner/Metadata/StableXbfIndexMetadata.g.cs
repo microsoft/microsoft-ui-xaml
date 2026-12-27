@@ -3513,6 +3513,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         ValidationError_ErrorContent = 2495,
         Validation_Errors = 2496,
         Validation_HasError = 2497,
+        Validation_ErrorTemplate = 2498,
+        Validation_ErrorVisual = 2499,
     }
 
     // Define the stable XBF event indices
@@ -4879,6 +4881,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Typography_StylisticSet9, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Typography.StylisticSet9", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Typography, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Typography_Variants, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Typography.Variants", StableXbfTypeIndex.FontVariants, StableXbfTypeIndex.Typography, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Validation_Errors, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Validation.Errors", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.Validation, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.Validation_ErrorTemplate, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Validation.ErrorTemplate", StableXbfTypeIndex.ControlTemplate, StableXbfTypeIndex.Validation, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.Validation_ErrorVisual, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Validation.ErrorVisual", StableXbfTypeIndex.ContentControl, StableXbfTypeIndex.Validation, XamlPropertyFlags.IsVisualTreeProperty | XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Validation_HasError, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Validation.HasError", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Validation, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.XamlBindingHelper_DataTemplateComponent, new XamlPropertyInfo("Microsoft.UI.Xaml.Markup.XamlBindingHelper.DataTemplateComponent", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.XamlBindingHelper, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.AppBarButtonTemplateSettings.KeyboardAcceleratorTextMinWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.AppBarButtonTemplateSettings, XamlPropertyFlags.None) },

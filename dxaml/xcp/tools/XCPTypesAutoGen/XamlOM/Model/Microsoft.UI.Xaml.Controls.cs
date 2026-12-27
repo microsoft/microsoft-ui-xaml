@@ -7967,7 +7967,7 @@ namespace Microsoft.UI.Xaml.Controls
         }
     }
 
-    // WPF's System.Windows.Controls.Validation.
+    // WPF's System.Windows.Controls.Validation. See docs\design-notes\input-validation.md.
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental, ForcePrimaryInterfaceGeneration = true)]
     [VelocityFeature("Feature_ExperimentalApi")]
     [DXamlIdlGroup("coretypes2")]
@@ -7991,6 +7991,23 @@ namespace Microsoft.UI.Xaml.Controls
         {
             get;
             internal set;
+        }
+
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        public static Microsoft.UI.Xaml.Controls.ControlTemplate AttachedErrorTemplate
+        {
+            get;
+            set;
+        }
+
+        // The element that shows ErrorTemplate. It enters and leaves the tree with the element it is set on.
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.UIElement))]
+        [DependencyPropertyModifier(Modifier.Private)]
+        internal static Microsoft.UI.Xaml.Controls.ContentControl AttachedErrorVisual
+        {
+            get;
+            set;
         }
 
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]

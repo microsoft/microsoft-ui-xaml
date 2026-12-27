@@ -82,6 +82,7 @@
         <ClCompile Include="..\TranslateTransform.cpp"/>
         <ClCompile Include="..\transitiontarget.cpp"/>
         <ClCompile Include="..\uielement.cpp"/>
+        <ClCompile Include="..\ValidationErrorVisual.cpp"/>
         <ClCompile Include="..\deferredkeys.cpp"/>
         <ClCompile Include="..\stackpanel.cpp"/>
         <ClCompile Include="..\grid.cpp"/>

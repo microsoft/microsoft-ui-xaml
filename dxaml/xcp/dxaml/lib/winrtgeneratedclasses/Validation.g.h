@@ -56,6 +56,13 @@ namespace DirectUI
         static _Check_return_ HRESULT GetErrorsStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Controls::ValidationError*>** ppValue);
         IFACEMETHOD(get_ErrorsProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         IFACEMETHOD(GetErrors)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Controls::ValidationError*>** ppValue);
+        static _Check_return_ HRESULT GetErrorTemplateStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate** ppValue);
+        static _Check_return_ HRESULT SetErrorTemplateStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate* pValue);
+        IFACEMETHOD(get_ErrorTemplateProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetErrorTemplate)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate** ppValue);
+        IFACEMETHOD(SetErrorTemplate)(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate* pValue);
+        static _Check_return_ HRESULT GetErrorVisualStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IContentControl** ppValue);
+        static _Check_return_ HRESULT SetErrorVisualStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IContentControl* pValue);
 
         // Static methods.
         IFACEMETHOD(AddErrorHandler)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_ ABI::Windows::Foundation::IEventHandler<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventArgs*>* pHandler) FEATURE_EXPERIMENTALAPI_OVERRIDE;

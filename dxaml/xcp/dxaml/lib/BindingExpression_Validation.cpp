@@ -2,7 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 //  Abstract:
-//      Validation for BindingExpression, matching WPF.
+//      Validation for BindingExpression, matching WPF. See docs\design-notes\input-validation.md.
 
 #include "precomp.h"
 #include "BindingExpression.g.h"

@@ -3509,6 +3509,8 @@ namespace Parser
         ValidationError_ErrorContent = 2495,
         Validation_Errors = 2496,
         Validation_HasError = 2497,
+        Validation_ErrorTemplate = 2498,
+        Validation_ErrorVisual = 2499,
     };
 
     enum class StableEventIndex: UINT16
@@ -3858,6 +3860,6 @@ namespace Parser
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::Validation) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Validation_HasError) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Validation_ErrorVisual) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }

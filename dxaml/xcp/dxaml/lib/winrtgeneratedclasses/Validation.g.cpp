@@ -71,6 +71,41 @@ IFACEMETHODIMP DirectUI::ValidationFactory::GetErrors(_In_ ABI::Microsoft::UI::X
 {
     RRETURN(GetErrorsStatic(pElement, ppValue));
 }
+_Check_return_ HRESULT DirectUI::ValidationFactory::GetErrorTemplateStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate** ppValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::Validation_ErrorTemplate, ppValue));
+}
+
+_Check_return_ HRESULT DirectUI::ValidationFactory::SetErrorTemplateStatic(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate* pValue)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::DependencyObject*>(pElement), KnownPropertyIndex::Validation_ErrorTemplate, pValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ValidationFactory::get_ErrorTemplateProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Validation_ErrorTemplate, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::ValidationFactory::GetErrorTemplate(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate** ppValue)
+{
+    RRETURN(GetErrorTemplateStatic(pElement, ppValue));
+}
+
+IFACEMETHODIMP DirectUI::ValidationFactory::SetErrorTemplate(_In_ ABI::Microsoft::UI::Xaml::IDependencyObject* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IControlTemplate* pValue)
+{
+    RRETURN(SetErrorTemplateStatic(pElement, pValue));
+}
+_Check_return_ HRESULT DirectUI::ValidationFactory::GetErrorVisualStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IContentControl** ppValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Validation_ErrorVisual, ppValue));
+}
+
+_Check_return_ HRESULT DirectUI::ValidationFactory::SetErrorVisualStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _In_opt_ ABI::Microsoft::UI::Xaml::Controls::IContentControl* pValue)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Validation_ErrorVisual, pValue));
+}
 
 // Static properties.
 

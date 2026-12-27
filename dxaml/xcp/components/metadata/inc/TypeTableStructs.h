@@ -619,6 +619,12 @@ public:
         _In_opt_ CDependencyObject* targetObject,
         _Outptr_ CDependencyObject** ppBrush);
 
+    // Returns null if the app's resources replaced the template with {x:Null}.
+    static _Check_return_ HRESULT GetDefaultValidationErrorTemplate(
+        _In_ CCoreServices* core,
+        _In_opt_ CDependencyObject* targetObject,
+        _Outptr_result_maybenull_ CDependencyObject** errorTemplate);
+
     static _Check_return_ HRESULT GetDefaultFontIconFontFamily(
         _In_ CCoreServices* core,
         _Outptr_ CDependencyObject** fontFamily);

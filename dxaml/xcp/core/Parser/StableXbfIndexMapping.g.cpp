@@ -4528,6 +4528,8 @@ namespace Parser
         KnownPropertyIndex::ValidationError_ErrorContent,
         KnownPropertyIndex::Validation_Errors,
         KnownPropertyIndex::Validation_HasError,
+        KnownPropertyIndex::Validation_ErrorTemplate,
+        KnownPropertyIndex::Validation_ErrorVisual,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4635,6 +4637,8 @@ namespace Parser
         StableXbfPropertyIndex::Typography_StylisticSet9,
         StableXbfPropertyIndex::Typography_Variants,
         StableXbfPropertyIndex::Validation_Errors,
+        StableXbfPropertyIndex::Validation_ErrorTemplate,
+        StableXbfPropertyIndex::Validation_ErrorVisual,
         StableXbfPropertyIndex::Validation_HasError,
         StableXbfPropertyIndex::XamlBindingHelper_DataTemplateComponent,
         StableXbfPropertyIndex::AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth,

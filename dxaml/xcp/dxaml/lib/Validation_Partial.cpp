@@ -6,9 +6,79 @@
 #include "ValidationError_Partial.h"
 #include "ValidationErrorCollection.h"
 #include "ValidationErrorEventArgs.g.h"
+#include "AutomationProperties.h"
+#include "ContentControl.g.h"
+#include "ControlTemplate.g.h"
+#include "FrameworkElement.g.h"
+#include "FrameworkElementAutomationPeer.g.h"
 #include "UIElement.g.h"
+#include <set>
 
 using namespace DirectUI;
+
+namespace
+{
+    // Tells UI Automation clients about the two properties that validation errors supply, unless the app sets them.
+    class AutomationChangeNotifier
+    {
+    public:
+        explicit AutomationChangeNotifier(_In_ DependencyObject* target)
+        {
+            BOOLEAN isListening = FALSE;
+            m_element = ctl::query_interface_cast<xaml::IUIElement>(target).Cast<UIElement>();
+            if (m_element
+                && SUCCEEDED(AutomationPeer::ListenerExistsHelper(xaml_automation_peers::AutomationEvents_PropertyChanged, &isListening))
+                && isListening)
+            {
+                m_isListening = true;
+                m_hadError = Validation::HasError(m_element.Get());
+                IGNOREHR(Validation::GetErrorText(m_element.Get(), m_oldText.GetAddressOf()));
+            }
+        }
+
+        _Check_return_ HRESULT Raise()
+        {
+            if (!m_isListening)
+            {
+                return S_OK;
+            }
+
+            ctl::ComPtr<xaml_automation_peers::IAutomationPeer> peer;
+            IFC_RETURN(m_element->GetOrCreateAutomationPeer(&peer));
+            if (!peer)
+            {
+                return S_OK;
+            }
+
+            const bool hasError = Validation::HasError(m_element.Get());
+            if (hasError != m_hadError
+                && m_element->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_IsDataValidForForm))
+            {
+                IFC_RETURN(peer.Cast<AutomationPeer>()->RaisePropertyChangedEventById(
+                    UIAXcp::APIsDataValidForFormProperty, static_cast<BOOLEAN>(!m_hadError), static_cast<BOOLEAN>(!hasError)));
+            }
+
+            if (m_element->GetHandle()->IsPropertyDefaultByIndex(KnownPropertyIndex::AutomationProperties_HelpText))
+            {
+                wrl_wrappers::HString newText;
+                IFC_RETURN(Validation::GetErrorText(m_element.Get(), newText.GetAddressOf()));
+                if (newText != m_oldText)
+                {
+                    IFC_RETURN(peer.Cast<AutomationPeer>()->RaisePropertyChangedEventById(
+                        UIAXcp::APHelpTextProperty, m_oldText.Get(), newText.Get()));
+                }
+            }
+
+            return S_OK;
+        }
+
+    private:
+        ctl::ComPtr<UIElement> m_element;
+        wrl_wrappers::HString m_oldText;
+        bool m_isListening = false;
+        bool m_hadError = false;
+    };
+}
 
 _Check_return_ HRESULT ValidationError::Create(
     _In_opt_ IInspectable* errorContent,
@@ -76,6 +146,8 @@ _Check_return_ HRESULT Validation::UpdateHasError(_In_ DependencyObject* target)
 
 _Check_return_ HRESULT Validation::AddError(_In_ DependencyObject* target, _In_ ValidationError* error, bool raiseEvent)
 {
+    AutomationChangeNotifier automation(target);
+
     ctl::ComPtr<ValidationErrorCollection> errors;
     IFC_RETURN(TryGetErrors(target, &errors));
 
@@ -91,13 +163,19 @@ _Check_return_ HRESULT Validation::AddError(_In_ DependencyObject* target, _In_ 
         IFC_RETURN(errors->InternalAppend(ctl::iinspectable_cast(error)));
     }
 
+    // If an event handler fails, finish the update before reporting that.
     const HRESULT eventResult = raiseEvent ? RaiseErrorEvent(target, error, xaml_controls::ValidationErrorEventAction_Added) : S_OK;
+    IFC_RETURN(UpdateErrorVisual(target));
+    IFC_RETURN(automation.Raise());
     IFC_RETURN(eventResult);
     return S_OK;
 }
 
 _Check_return_ HRESULT Validation::RemoveError(_In_ DependencyObject* target, _In_ ValidationError* error, bool raiseEvent)
 {
+    // This reads the text of the errors, which can run app code. So do it before looking for the error.
+    AutomationChangeNotifier automation(target);
+
     ctl::ComPtr<ValidationErrorCollection> errors;
     IFC_RETURN(TryGetErrors(target, &errors));
 
@@ -126,6 +204,8 @@ _Check_return_ HRESULT Validation::RemoveError(_In_ DependencyObject* target, _I
     }
 
     const HRESULT eventResult = raiseEvent ? RaiseErrorEvent(target, error, xaml_controls::ValidationErrorEventAction_Removed) : S_OK;
+    IFC_RETURN(UpdateErrorVisual(target));
+    IFC_RETURN(automation.Raise());
     IFC_RETURN(eventResult);
     return S_OK;
 }
@@ -178,6 +258,124 @@ _Check_return_ HRESULT Validation::RaiseErrorEvent(
         IFC_RETURN(element->RaiseBindingValidationError(args.Get()));
     }
 
+    return S_OK;
+}
+
+_Check_return_ HRESULT Validation::UpdateErrorVisual(_In_ DependencyObject* target)
+{
+    auto element = ctl::query_interface_cast<xaml::IUIElement>(target);
+    if (!element)
+    {
+        return S_OK;
+    }
+
+    auto core = static_cast<CUIElement*>(target->GetHandle());
+    if (core->HasValidationErrorVisual() == HasError(target))
+    {
+        if (core->HasValidationErrorVisual())
+        {
+            // An event handler can have replaced the last error, and the collection with it.
+            ctl::ComPtr<xaml_controls::IContentControl> visual;
+            ctl::ComPtr<wfc::IVectorView<xaml_controls::ValidationError*>> errors;
+            ctl::ComPtr<IInspectable> dataContext;
+            IFC_RETURN(ValidationFactory::GetErrorVisualStatic(element.Get(), &visual));
+            IFC_RETURN(ValidationFactory::GetErrorsStatic(target, &errors));
+            IFC_RETURN(errors.As(&dataContext));
+            IFC_RETURN(visual.Cast<ContentControl>()->put_DataContext(dataContext.Get()));
+        }
+        return S_OK;
+    }
+
+    if (core->HasValidationErrorVisual())
+    {
+        core->SetHasValidationErrorVisual(false);
+        IFC_RETURN(core->ClearValueByIndex(KnownPropertyIndex::Validation_ErrorVisual));
+        return S_OK;
+    }
+
+    ctl::ComPtr<xaml_controls::IControlTemplate> errorTemplate;
+    IFC_RETURN(ValidationFactory::GetErrorTemplateStatic(target, &errorTemplate));
+    if (!errorTemplate)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<wfc::IVectorView<xaml_controls::ValidationError*>> errors;
+    IFC_RETURN(ValidationFactory::GetErrorsStatic(target, &errors));
+    ctl::ComPtr<IInspectable> dataContext;
+    IFC_RETURN(errors.As(&dataContext));
+
+    ctl::ComPtr<ContentControl> visual;
+    IFC_RETURN(ctl::make(&visual));
+    IFC_RETURN(visual->put_IsTabStop(FALSE));
+    IFC_RETURN(visual->put_DataContext(dataContext.Get()));
+    IFC_RETURN(visual->put_Template(errorTemplate.Get()));
+    IFC_RETURN(ValidationFactory::SetErrorVisualStatic(element.Get(), visual.Get()));
+
+    core->SetHasValidationErrorVisual(true);
+    return S_OK;
+}
+
+_Check_return_ HRESULT Validation::OnErrorTemplateChanged(_In_ DependencyObject* target)
+{
+    if (HasError(target) && ctl::is<xaml::IUIElement>(target))
+    {
+        auto core = static_cast<CUIElement*>(target->GetHandle());
+        core->SetHasValidationErrorVisual(false);
+        IFC_RETURN(core->ClearValueByIndex(KnownPropertyIndex::Validation_ErrorVisual));
+        IFC_RETURN(UpdateErrorVisual(target));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT Validation::GetErrorText(_In_ DependencyObject* target, _Out_ HSTRING* text)
+{
+    *text = nullptr;
+
+    ctl::ComPtr<ValidationErrorCollection> errors;
+    IFC_RETURN(TryGetErrors(target, &errors));
+    if (!errors)
+    {
+        return S_OK;
+    }
+
+    std::wstring result;
+    std::set<std::wstring> messages;
+    for (UINT i = 0; ; ++i)
+    {
+        // Reading the text can run app code that removes errors.
+        UINT size = 0;
+        IFC_RETURN(errors->get_Size(&size));
+        if (i >= size)
+        {
+            break;
+        }
+
+        ctl::ComPtr<xaml_controls::IValidationError> error;
+        ctl::ComPtr<IInspectable> content;
+        wrl_wrappers::HString contentText;
+        IFC_RETURN(errors->GetAt(i, error.GetAddressOf()));
+        IFC_RETURN(error->get_ErrorContent(&content));
+        if (content)
+        {
+            IFC_RETURN(FrameworkElement::GetStringFromObject(content.Get(), contentText.GetAddressOf()));
+        }
+
+        // An object that is both the source and the value of a binding reports its errors twice. Say them once.
+        UINT32 length = 0;
+        const WCHAR* buffer = contentText.GetRawBuffer(&length);
+        if (length > 0 && messages.insert(std::wstring(buffer, length)).second)
+        {
+            if (!result.empty())
+            {
+                result.push_back(L'\n');
+            }
+            result.append(buffer, length);
+        }
+    }
+
+    IFC_RETURN(wrl_wrappers::HStringReference(result.c_str(), static_cast<UINT32>(result.size())).CopyTo(text));
     return S_OK;
 }
 

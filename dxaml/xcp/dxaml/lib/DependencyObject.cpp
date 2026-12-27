@@ -8,6 +8,7 @@
 #include "ToolTip_Partial.h"
 #include "CustomDependencyProperty.h"
 #include "ToolTipService.g.h"
+#include "Validation_Partial.h"
 #include "ModernCollectionBasePanel_Partial.h"
 #include "PropertyChangedParamsHelper.h"
 #include <MUX-ETWEvents.h>
@@ -2318,6 +2319,9 @@ DependencyObject::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
     case KnownPropertyIndex::ToolTipService_ToolTip:
     case KnownPropertyIndex::ToolTipService_KeyboardAcceleratorToolTip:
         IFC(ToolTipService::OnToolTipChanged(this, args));
+        break;
+    case KnownPropertyIndex::Validation_ErrorTemplate:
+        IFC(Validation::OnErrorTemplateChanged(this));
         break;
     }
 

@@ -23958,6 +23958,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::DependencyObject, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.Validation.ErrorTemplate
+    {
+        KnownPropertyIndex::Validation_ErrorTemplate, // Index name
+        KnownTypeIndex::ControlTemplate, // Property type
+        KnownTypeIndex::Validation, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Validation.ErrorVisual
+    {
+        KnownPropertyIndex::Validation_ErrorVisual, // Index name
+        KnownTypeIndex::ContentControl, // Property type
+        KnownTypeIndex::Validation, // Declaring type
+        KnownTypeIndex::UIElement, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.Validation.HasError
     {
         KnownPropertyIndex::Validation_HasError, // Index name
@@ -39072,7 +39088,9 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Typography_StylisticSet9, // Typography_StylisticSet8
     KnownPropertyIndex::Typography_Variants, // Typography_StylisticSet9
     KnownPropertyIndex::UnknownType_UnknownProperty, // Typography_Variants
-    KnownPropertyIndex::Validation_HasError, // Validation_Errors
+    KnownPropertyIndex::Validation_ErrorTemplate, // Validation_Errors
+    KnownPropertyIndex::Validation_ErrorVisual, // Validation_ErrorTemplate
+    KnownPropertyIndex::Validation_HasError, // Validation_ErrorVisual
     KnownPropertyIndex::UnknownType_UnknownProperty, // Validation_HasError
     KnownPropertyIndex::UnknownType_UnknownProperty, // XamlBindingHelper_DataTemplateComponent
     KnownPropertyIndex::DependencyObject_Column, // AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth
@@ -41056,6 +41074,8 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     0, // Typography_StylisticSet9
     0, // Typography_Variants
     0, // Validation_Errors
+    0, // Validation_ErrorTemplate
+    0, // Validation_ErrorVisual
     0, // Validation_HasError
     0, // XamlBindingHelper_DataTemplateComponent
     8, // AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth
@@ -43039,6 +43059,8 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"StylisticSet9"),
     XSTRING_PTR_STORAGE(L"Variants"),
     XSTRING_PTR_STORAGE(L"Errors"),
+    XSTRING_PTR_STORAGE(L"ErrorTemplate"),
+    XSTRING_PTR_STORAGE(L"ErrorVisual"),
     XSTRING_PTR_STORAGE(L"HasError"),
     XSTRING_PTR_STORAGE(L"DataTemplateComponent"),
     XSTRING_PTR_STORAGE(L"KeyboardAcceleratorTextMinWidth"),
