@@ -2697,7 +2697,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Scenario: the user types into a box in the last item of the bar, and the app selects an item in the overflow menu, for example for Back. The
-        // last item has to make room. The text gets into the app's data when the box loses the focus, and that event can come after the layout.
+        // last item has to make room. The text gets into the app's data when the box loses the focus, and the focus events can come after the layout.
         // Expected: the last item stays in the bar until then, so the text is not lost. The selected item moves into the bar after that.
         [TestMethod]
         public void VerifyTextInBarItemIsKeptWhenOverflowItemIsSelectedInCode()
@@ -2705,7 +2705,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             // The containers of the first template get the data of another item when they are used again. Those of the second one lose their data.
             foreach (string template in new[] { "{0}", "<NavigationViewItem>{0}</NavigationViewItem>" })
             {
-                foreach (string newFocus in new[] { "page", "item", "none" })
+                foreach (string newFocus in new[] { "page", "item", "box", "none" })
                 {
                     string scenario = $"{template}, the app moves the focus to: {newFocus}";
                     var items = Enumerable.Range(0, 8).Select(i => new Category(null, $"Item {i}", null, null, true)).ToList();
@@ -2722,15 +2722,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         lastItem = (Category)bar.ItemsSourceView.GetAt(last);
                         container = (Control)bar.TryGetElement(last);
                         itemBox = VisualTreeUtils.FindVisualChildByType<TextBox>(container);
-                        Verify.IsTrue(itemBox.Focus(FocusState.Programmatic), $"Precondition: the box in the last item got the focus ({scenario}).");
+                        if (newFocus != "box")
+                        {
+                            Verify.IsTrue(itemBox.Focus(FocusState.Programmatic), $"Precondition: the box in the last item got the focus ({scenario}).");
+                        }
                     });
                     // The GotFocus event has to come before the user types.
                     DrainLowPriorityDispatcherQueue();
 
                     RunOnUIThread.Execute(() =>
                     {
+                        if (newFocus == "box")
+                        {
+                            Verify.IsTrue(itemBox.Focus(FocusState.Programmatic), $"Precondition: the box in the last item got the focus ({scenario}).");
+                        }
                         itemBox.Text = "New text";
-                        if (newFocus != "none")
+                        if (newFocus == "page" || newFocus == "item")
                         {
                             Verify.IsTrue((newFocus == "page" ? pageBox : container).Focus(FocusState.Programmatic), $"Precondition: the focus moved ({scenario}).");
                         }
@@ -2739,7 +2746,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     });
                     DrainLowPriorityDispatcherQueue();
 
-                    if (newFocus == "none")
+                    if (newFocus == "box" || newFocus == "none")
                     {
                         RunOnUIThread.Execute(() =>
                         {

@@ -3862,15 +3862,21 @@ void NavigationView::OnPreviewKeyDown(winrt::KeyRoutedEventArgs const& e)
 void NavigationView::OnGotFocus(winrt::RoutedEventArgs const& e)
 {
     __super::OnGotFocus(e);
-    m_isTextBoxInBarFocused = SharedHelpers::IsAncestor(e.OriginalSource().try_as<winrt::TextBox>(), m_topNavRepeater.get());
+    UpdateIsTextBoxInBarFocused(e.OriginalSource());
 }
 
 void NavigationView::OnLostFocus(winrt::RoutedEventArgs const& e)
 {
     __super::OnLostFocus(e);
-    if (m_isTextBoxInBarFocused)
+    UpdateIsTextBoxInBarFocused(nullptr);
+}
+
+void NavigationView::UpdateIsTextBoxInBarFocused(winrt::IInspectable const& focusedElement)
+{
+    const bool wasTextBoxInBarFocused = m_isTextBoxInBarFocused;
+    m_isTextBoxInBarFocused = SharedHelpers::IsAncestor(focusedElement.try_as<winrt::TextBox>(), m_topNavRepeater.get());
+    if (wasTextBoxInBarFocused && !m_isTextBoxInBarFocused)
     {
-        m_isTextBoxInBarFocused = false;
         // A selected item in the overflow menu can have waited for this, see HandleTopNavigationMeasureOverride.
         InvalidateMeasure();
     }
@@ -4476,9 +4482,17 @@ void NavigationView::HandleTopNavigationMeasureOverride(winrt::Size const& avail
         {
             m_isMovingSelectedOverflowItem = false;
         });
-    // Text that is typed into a box in the bar gets into the app's data when the box loses the focus. If its item had to make room before, the text
-    // would be lost. So the selected item waits for that, see OnLostFocus.
-    m_isMovingSelectedOverflowItem = !m_isTextBoxInBarFocused && IsSelectedItemInClosedOverflowMenu();
+    if (IsSelectedItemInClosedOverflowMenu())
+    {
+        // Text that is typed into a box in the bar gets into the app's data when the box loses the focus. If its item had to make room before, the
+        // text would be lost. So the selected item waits for that, see UpdateIsTextBoxInBarFocused. The GotFocus event of a box can come after this
+        // layout, so FocusManager is asked too.
+        if (auto const xamlRoot = XamlRoot(); xamlRoot && !m_isTextBoxInBarFocused)
+        {
+            UpdateIsTextBoxInBarFocused(winrt::FocusManager::GetFocusedElement(xamlRoot));
+        }
+        m_isMovingSelectedOverflowItem = !m_isTextBoxInBarFocused;
+    }
     if (m_isMovingSelectedOverflowItem)
     {
         // The app can have focused something else since it selected the item, for example a box on its page. The bar gets that event after the

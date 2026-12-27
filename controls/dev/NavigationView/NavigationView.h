@@ -248,6 +248,7 @@ private:
     bool IsSelectedItemInOverflowMenu();
     bool IsSelectedItemInClosedOverflowMenu();
     void MoveSelectedOverflowItem(float availableWidth);
+    void UpdateIsTextBoxInBarFocused(winrt::IInspectable const& focusedElement);
     double GetPaneToggleButtonWidth();
     double GetPaneToggleButtonHeight();
 
@@ -558,7 +559,7 @@ private:
     // Set while the layout moves an item that was selected in code out of the overflow menu.
     bool m_isMovingSelectedOverflowItem{ false };
 
-    // Set from GotFocus to LostFocus of a TextBox in the top bar.
+    // Set while a TextBox in the top bar has the focus, until its LostFocus event.
     bool m_isTextBoxInBarFocused{ false };
 
     bool m_shouldIgnoreUIASelectionRaiseAsExpandCollapseWillRaise{ false };
