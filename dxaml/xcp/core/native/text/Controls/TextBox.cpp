@@ -177,7 +177,7 @@ _Check_return_ HRESULT CTextBox::SetValue(_In_ const SetValueParams& args)
 
         case KnownPropertyIndex::TextBox_SelectionStart:
         case KnownPropertyIndex::TextBox_SelectionLength:
-            IFC(Select(m_iSelectionStart, m_iSelectionLength));
+            IFC(ApplySelectionFromPropertyIfChanged());
             break;
 
         case KnownPropertyIndex::TextBox_TextWrapping:
@@ -546,6 +546,9 @@ _Check_return_ HRESULT CTextBox::OnSelectionChanged()
         m_proofingMenuIsValid = false;
     }
 
+    const XINT32 oldSelectionStart = m_iSelectionStart;
+    const XINT32 oldSelectionLength = m_iSelectionLength;
+
     m_iLastSelectionStart = m_iSelectionStart;
     m_iLastSelectionLength = m_iSelectionLength;
 
@@ -582,19 +585,29 @@ _Check_return_ HRESULT CTextBox::OnSelectionChanged()
         }
     }
 
-    newValue.SetSigned(m_iSelectionStart);
-    IFC_RETURN(NotifyPropertyChanged(
-        PropertyChangedParams(
-        pSelectionStartProperty,
-        CValue(),
-        newValue)));
+    if (oldSelectionStart != m_iSelectionStart)
+    {
+        CValue oldValue;
+        oldValue.SetSigned(oldSelectionStart);
+        newValue.SetSigned(m_iSelectionStart);
+        IFC_RETURN(NotifyPropertyChanged(
+            PropertyChangedParams(
+                pSelectionStartProperty,
+                oldValue,
+                newValue)));
+    }
 
-    newValue.SetSigned(m_iSelectionLength);
-    IFC_RETURN(NotifyPropertyChanged(
-        PropertyChangedParams(
-        pSelectionLengthProperty,
-        CValue(),
-        newValue)));
+    if (oldSelectionLength != m_iSelectionLength)
+    {
+        CValue oldValue;
+        oldValue.SetSigned(oldSelectionLength);
+        newValue.SetSigned(m_iSelectionLength);
+        IFC_RETURN(NotifyPropertyChanged(
+            PropertyChangedParams(
+                pSelectionLengthProperty,
+                oldValue,
+                newValue)));
+    }
 
     newValue.SetString(m_strSelectedText);
     IFC_RETURN(NotifyPropertyChanged(
@@ -602,6 +615,86 @@ _Check_return_ HRESULT CTextBox::OnSelectionChanged()
         pSelectedTextProperty,
         CValue(),
         newValue)));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::ApplySelectionFromPropertyIfChanged()
+{
+    wrl::ComPtr<ITextSelection2> spSelection;
+    long actualStart = 0;
+    long actualEnd = 0;
+
+    IFC_RETURN(GetSelection(&spSelection));
+    IFC_RETURN(spSelection->GetStart(&actualStart));
+    IFC_RETURN(spSelection->GetEnd(&actualEnd));
+
+    const XINT32 currentStart = static_cast<XINT32>(actualStart);
+    const XINT32 currentLength = static_cast<XINT32>(actualEnd - actualStart);
+
+    // Skip redundant SetRange calls when RichEdit already has the exact same range so we do not
+    // overwrite a reverse selection's active/anchor direction (e.g. TwoWay x:Bind write-back during Shift+Left).
+    if (currentStart == m_iSelectionStart && currentLength == m_iSelectionLength)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(Select(m_iSelectionStart, m_iSelectionLength));
+    IFC_RETURN(SyncSelectionPropertiesFromRichEdit());
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::SyncSelectionPropertiesFromRichEdit()
+{
+    wrl::ComPtr<ITextSelection2> spSelection;
+    long actualStart = 0;
+    long actualEnd = 0;
+
+    IFC_RETURN(GetSelection(&spSelection));
+    IFC_RETURN(spSelection->GetStart(&actualStart));
+    IFC_RETURN(spSelection->GetEnd(&actualEnd));
+
+    const XINT32 clampedStart = static_cast<XINT32>(actualStart);
+    const XINT32 clampedLength = static_cast<XINT32>(actualEnd - actualStart);
+
+    if (m_iSelectionStart != clampedStart || m_iSelectionLength != clampedLength)
+    {
+        const XINT32 oldSelectionStart = m_iSelectionStart;
+        const XINT32 oldSelectionLength = m_iSelectionLength;
+
+        const CDependencyProperty* pSelectionStartProperty = GetPropertyByIndexInline(KnownPropertyIndex::TextBox_SelectionStart);
+        const CDependencyProperty* pSelectionLengthProperty = GetPropertyByIndexInline(KnownPropertyIndex::TextBox_SelectionLength);
+
+        IFC_RETURN(CoercePropertyValue(pSelectionStartProperty, &m_iSelectionStart, clampedStart));
+        IFC_RETURN(CoercePropertyValue(pSelectionLengthProperty, &m_iSelectionLength, clampedLength));
+
+        if (oldSelectionStart != m_iSelectionStart)
+        {
+            CValue oldValue;
+            CValue newValue;
+            oldValue.SetSigned(oldSelectionStart);
+            newValue.SetSigned(m_iSelectionStart);
+            IFC_RETURN(NotifyPropertyChanged(
+                PropertyChangedParams(
+                    pSelectionStartProperty,
+                    oldValue,
+                    newValue)));
+        }
+
+        if (oldSelectionLength != m_iSelectionLength)
+        {
+            CValue oldValue;
+            CValue newValue;
+            oldValue.SetSigned(oldSelectionLength);
+            newValue.SetSigned(m_iSelectionLength);
+            IFC_RETURN(NotifyPropertyChanged(
+                PropertyChangedParams(
+                    pSelectionLengthProperty,
+                    oldValue,
+                    newValue)));
+        }
+    }
 
     return S_OK;
 }
@@ -688,7 +781,10 @@ _Check_return_ HRESULT CTextBox::Select(_In_ XINT32 start, _In_ XINT32 length)
     wrl::ComPtr<ITextSelection2> pSelection;
     IFC_RETURN(GetSelection(&pSelection));
 
-    IFC_RETURN(pSelection->SetRange(start, start + length));
+    const long selectionEnd = static_cast<long>(std::min<int64_t>(
+        static_cast<int64_t>(start) + static_cast<int64_t>(length),
+        INT_MAX));
+    IFC_RETURN(pSelection->SetRange(start, selectionEnd));
 
     return S_OK;
 }
