@@ -28,6 +28,7 @@ parameters:
   MUXFinalRelease: false
   additionalMSBuildOptions: ''
   msbuildInstallDir: ''
+  msbuildMaxCpuArg: '/m'
 
 steps:
   # Build + install the WinUI component package locally so the AppTestAutomationHelpers.vcxproj
@@ -62,7 +63,7 @@ steps:
       solutionName: AppTestAutomationHelpers.vcxproj
       solutionPath: $(Build.SourcesDirectory)\Samples\AppTestAutomationHelpers
       nugetConfigPath: nuget.config
-      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{ parameters.additionalMSBuildOptions }}'
+      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{ parameters.additionalMSBuildOptions }}'
       msbuildInstallDir: ${{ parameters.msbuildInstallDir }}
       # Test infra is not product code; skip the PREfast SDL native-rules scan.
       runStaticAnalysis: false
@@ -73,6 +74,6 @@ steps:
       solutionName: MUXTestInfra.csproj
       solutionPath: $(Build.SourcesDirectory)\controls\test\testinfra\MUXTestInfra
       nugetConfigPath: nuget.config
-      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{ parameters.additionalMSBuildOptions }}'
+      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{ parameters.additionalMSBuildOptions }}'
       msbuildInstallDir: ${{ parameters.msbuildInstallDir }}
       runStaticAnalysis: false

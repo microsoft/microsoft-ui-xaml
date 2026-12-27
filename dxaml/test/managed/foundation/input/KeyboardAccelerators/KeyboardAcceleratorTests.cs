@@ -2388,6 +2388,84 @@ namespace Microsoft.UI.Xaml.Tests.Input.KeyboardAcceleratorTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Validates that later menu items do not clear a handled accelerator.")]
+        [TestProperty("VelocityTestPass:OneCoreStrict", "Desktop")]
+        public void VerifyMenuFlyoutPreservesHandledAccelerator()
+        {
+            for (int matchingItemIndex = 0; matchingItemIndex < 3; matchingItemIndex++)
+            {
+                VerifyMenuFlyoutAcceleratorHandling(matchingItemIndex, false);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Validates that a handled menu accelerator prevents duplicate invocation.")]
+        [TestProperty("VelocityTestPass:OneCoreStrict", "Desktop")]
+        public void VerifyMenuFlyoutStopsAfterHandledAccelerator()
+        {
+            VerifyMenuFlyoutAcceleratorHandling(0, true);
+        }
+
+        private void VerifyMenuFlyoutAcceleratorHandling(int matchingItemIndex, bool duplicateAccelerator)
+        {
+            Button focusButton = null;
+            MenuFlyout flyout = null;
+            int invocationCount = 0;
+            bool handled = false;
+
+            UIExecutor.Execute(() =>
+            {
+                focusButton = new Button { Content = "Accelerator target" };
+                flyout = new MenuFlyout();
+
+                for (int i = 0; i < 3; i++)
+                {
+                    var item = new MenuFlyoutItem { Text = "Item " + i };
+                    var accelerator = new KeyboardAccelerator
+                    {
+                        Modifiers = VirtualKeyModifiers.Control,
+                        Key = i == matchingItemIndex || (duplicateAccelerator && i == 2)
+                            ? VirtualKey.Number1 : VirtualKey.Number2
+                    };
+                    accelerator.Invoked += (sender, args) =>
+                    {
+                        invocationCount++;
+                        args.Handled = true;
+                    };
+                    item.KeyboardAccelerators.Add(accelerator);
+                    flyout.Items.Add(item);
+                }
+
+                TestServices.WindowHelper.WindowContent = focusButton;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+            FocusHelper.EnsureFocus(focusButton, FocusState.Keyboard);
+
+            var processAccelerators = new Action<object, ProcessKeyboardAcceleratorEventArgs>((sender, args) =>
+            {
+                if (args.Key == VirtualKey.Number1 && args.Modifiers == VirtualKeyModifiers.Control)
+                {
+                    flyout.TryInvokeKeyboardAccelerator(args);
+                    handled = args.Handled;
+                }
+            });
+
+            using (var processed = new EventTester<Button, ProcessKeyboardAcceleratorEventArgs>(
+                focusButton, "ProcessKeyboardAccelerators", processAccelerators))
+            {
+                TestServices.KeyboardHelper.PressKeySequence("$d$_ctrlscan#$d$_1#$u$_1#$u$_ctrlscan");
+                processed.Wait();
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    Verify.AreEqual(1, invocationCount);
+                    Verify.IsTrue(handled);
+                });
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Validates that a UIElement (Rectangle) fires the accelerators on its ContextFlyout MenuFlyout.")]
         [TestProperty("VelocityTestPass:OneCoreStrict", "Desktop")]
         public void VerifyUIElementContextFlyoutWithMenuFlyoutCanInvokeAcceleratorDefinedOnMenuItem()

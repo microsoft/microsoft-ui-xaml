@@ -95,6 +95,11 @@ public:
 
     static bool IsActiveVisualState(_In_ CVisualState* visualState);
 private:
+    static _Check_return_ HRESULT OnStateTriggerSelectionChanged(
+        _In_ CControl* pControl,
+        VisualStateToken selection,
+        VisualStateToken previousSelection,
+        bool isInitialEvaluation);
     static xref_ptr<CVisualStateGroupCollection> GetGroupCollectionFromControl(_In_ CControl* pControl);
     static xref_ptr<CVisualStateGroupCollection> GetGroupCollectionFromVisualState(_In_ const CVisualState* state);
     static std::shared_ptr<StateTriggerVariantMap> CreateStateTriggerVariantMap(_In_ CControl* pControl, int groupIndex); 

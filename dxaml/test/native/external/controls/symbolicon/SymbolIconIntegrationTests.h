@@ -39,6 +39,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifySymbolGlyphText)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the glyph output of the Symbol enum.")
+            TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{true,false}")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{SymbolIconNoGridOptimization:true|IconNoGridOptimization:false,SymbolIconNoGridOptimization:false|IconNoGridOptimization:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInheritedProperties)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates SymbolIcon text formatting and theme inheritance with and without the wrapper Grid.")
+            TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{true,false}")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{SymbolIconNoGridOptimization:true|IconNoGridOptimization:false,SymbolIconNoGridOptimization:false|IconNoGridOptimization:true}")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyAutoSuggestBoxFontSizeInheritance)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the AutoSuggestBox query icon inherits its font size with and without the wrapper Grid.")
+            TEST_METHOD_PROPERTY(L"Data:PerfOptIn", L"{true,false}")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{SymbolIconNoGridOptimization:true|IconNoGridOptimization:false,SymbolIconNoGridOptimization:false|IconNoGridOptimization:true}")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanCreateFromXamlUsingTypeConverter)
@@ -51,7 +65,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ValidateSymbolsRS3)
             TEST_METHOD_PROPERTY(L"Description", L"Validates new Symbols added to enumeration in Redstone 3.")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // Move windowed popups to lifted input
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
