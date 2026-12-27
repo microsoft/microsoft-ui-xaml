@@ -63,7 +63,6 @@
                     </Mask>
                   </MaskBrush>
                 </wucSpriteVisual>
-$$HyperlinkHoverUnderline$$
                 <wucSpriteVisual SizeX="111" SizeY="26" BorderMode="Hard" OffsetX="19" OffsetY="73" OffsetZ="0">
                   <MaskBrush>
                     <Source>
@@ -77,7 +76,7 @@ $$HyperlinkHoverUnderline$$
                 <wucSpriteVisual SizeX="62" SizeY="16" BorderMode="Hard" OffsetX="140" OffsetY="86" OffsetZ="0">
                   <MaskBrush>
                     <Source>
-                      <ColorBrush Color="$$HyperlinkHoverColor$$" />
+                      <ColorBrush Color="rgb {0.651, 0.8471, 1}" />
                     </Source>
                     <Mask>
                       <SurfaceBrush Stretch="Fill" Transform="Identity" Surface="6" />
