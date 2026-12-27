@@ -1,0 +1,120 @@
+﻿<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.AnnotatedScrollBarCoveragePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Page.Resources>
+        <DataTemplate x:Key="CoverageDetailLabelTemplate">
+            <Border>
+                <TextBlock Text="{Binding}" Foreground="DarkBlue" Margin="0,0,0,2"/>
+            </Border>
+        </DataTemplate>
+        <DataTemplate x:Key="CoverageDetailLabelSelectorTemplate">
+            <Border>
+                <TextBlock Text="{Binding}" Foreground="DarkRed" Margin="0,0,0,2"/>
+            </Border>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <controls:ScrollView
+            x:Name="pageScrollView"
+            Width="300"
+            Height="400"
+            VerticalAlignment="Top"
+            VerticalScrollBarVisibility="Hidden"
+            Background="LightGray">
+            <Rectangle Width="300" Height="4000" Fill="SteelBlue"/>
+        </controls:ScrollView>
+
+        <controls:AnnotatedScrollBar
+            x:Name="pageAnnotatedScrollBar"
+            Grid.Column="1"
+            Height="400"
+            Margin="0,0,48,0"
+            VerticalAlignment="Top"
+            HorizontalAlignment="Right"/>
+
+        <StackPanel Grid.Column="2" Margin="12,0,0,0">
+            <CheckBox x:Name="chkDetailLabelContent" AutomationProperties.AutomationId="chkDetailLabelContent" Content="Return detail label content"/>
+            <CheckBox x:Name="chkUseDetailLabelTemplateSelector" AutomationProperties.AutomationId="chkUseDetailLabelTemplateSelector" Content="DetailLabelTemplate is a DataTemplateSelector"/>
+            <CheckBox x:Name="chkDisableOnDrag" AutomationProperties.AutomationId="chkDisableOnDrag" Content="Disable on first Drag Scrolling event"/>
+            <CheckBox x:Name="chkDetachController" AutomationProperties.AutomationId="chkDetachController" Content="Detach controller from the ScrollPresenter"/>
+            <Button x:Name="btnEnable" AutomationProperties.AutomationId="btnEnable" Content="Enable AnnotatedScrollBar"/>
+            <Button x:Name="btnResetCounters" AutomationProperties.AutomationId="btnResetCounters" Content="Reset counters"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="160"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="Scrolling count:"/>
+                <TextBox Grid.Row="0" Grid.Column="1" x:Name="txtScrollingCount" AutomationProperties.AutomationId="txtScrollingCount" IsReadOnly="True" Text="0"/>
+                <TextBlock Grid.Row="1" Text="Last Scrolling kind:"/>
+                <TextBox Grid.Row="1" Grid.Column="1" x:Name="txtLastScrollingKind" AutomationProperties.AutomationId="txtLastScrollingKind" IsReadOnly="True" Text="None"/>
+                <TextBlock Grid.Row="2" Text="Last Scrolling offset:"/>
+                <TextBox Grid.Row="2" Grid.Column="1" x:Name="txtLastScrollingOffset" AutomationProperties.AutomationId="txtLastScrollingOffset" IsReadOnly="True" Text="0"/>
+                <TextBlock Grid.Row="3" Text="DetailLabelRequested count:"/>
+                <TextBox Grid.Row="3" Grid.Column="1" x:Name="txtDetailLabelRequestedCount" AutomationProperties.AutomationId="txtDetailLabelRequestedCount" IsReadOnly="True" Text="0"/>
+                <TextBlock Grid.Row="4" Text="ToolTip IsOpen:"/>
+                <TextBox Grid.Row="4" Grid.Column="1" x:Name="txtToolTipIsOpen" AutomationProperties.AutomationId="txtToolTipIsOpen" IsReadOnly="True" Text="False"/>
+                <TextBlock Grid.Row="5" Text="ToolTip content:"/>
+                <TextBox Grid.Row="5" Grid.Column="1" x:Name="txtToolTipContent" AutomationProperties.AutomationId="txtToolTipContent" IsReadOnly="True" Text=""/>
+                <TextBlock Grid.Row="6" Text="ToolTip template:"/>
+                <TextBox Grid.Row="6" Grid.Column="1" x:Name="txtToolTipTemplateKind" AutomationProperties.AutomationId="txtToolTipTemplateKind" IsReadOnly="True" Text="None"/>
+                <TextBlock Grid.Row="7" Text="ToolTip PlacementRect:"/>
+                <TextBox Grid.Row="7" Grid.Column="1" x:Name="txtToolTipPlacementRect" AutomationProperties.AutomationId="txtToolTipPlacementRect" IsReadOnly="True" Text=""/>
+                <TextBlock Grid.Row="8" Text="Selector calls:"/>
+                <TextBox Grid.Row="8" Grid.Column="1" x:Name="txtSelectorCallCount" AutomationProperties.AutomationId="txtSelectorCallCount" IsReadOnly="True" Text="0"/>
+                <TextBlock Grid.Row="9" Text="IsScrollingWithMouse changes:"/>
+                <TextBox Grid.Row="9" Grid.Column="1" x:Name="txtIsScrollingWithMouseChanges" AutomationProperties.AutomationId="txtIsScrollingWithMouseChanges" IsReadOnly="True" Text=""/>
+                <TextBlock Grid.Row="10" Text="CanScroll:"/>
+                <TextBox Grid.Row="10" Grid.Column="1" x:Name="txtCanScroll" AutomationProperties.AutomationId="txtCanScroll" IsReadOnly="True" Text=""/>
+                <TextBlock Grid.Row="11" Text="IsEnabled:"/>
+                <TextBox Grid.Row="11" Grid.Column="1" x:Name="txtIsEnabled" AutomationProperties.AutomationId="txtIsEnabled" IsReadOnly="True" Text="True"/>
+                <TextBlock Grid.Row="12" Text="Grid captures before disable:"/>
+                <TextBox Grid.Row="12" Grid.Column="1" x:Name="txtCapturesBeforeDisable" AutomationProperties.AutomationId="txtCapturesBeforeDisable" IsReadOnly="True" Text=""/>
+                <TextBlock Grid.Row="13" Text="Grid captures after disable:"/>
+                <TextBox Grid.Row="13" Grid.Column="1" x:Name="txtCapturesAfterDisable" AutomationProperties.AutomationId="txtCapturesAfterDisable" IsReadOnly="True" Text=""/>
+                <TextBlock Grid.Row="14" Text="ScrollView offset:"/>
+                <TextBox Grid.Row="14" Grid.Column="1" x:Name="txtScrollViewOffset" AutomationProperties.AutomationId="txtScrollViewOffset" IsReadOnly="True" Text="0"/>
+                <TextBlock Grid.Row="15" Text="Scrolling kinds:"/>
+                <TextBox Grid.Row="15" Grid.Column="1" x:Name="txtScrollingKinds" AutomationProperties.AutomationId="txtScrollingKinds" IsReadOnly="True" Text=""/>
+                <TextBlock Grid.Row="16" Text="Event journal:"/>
+                <TextBox Grid.Row="16" Grid.Column="1" x:Name="txtEventLog" AutomationProperties.AutomationId="txtEventLog" IsReadOnly="True" Text=""/>
+            </Grid>
+        </StackPanel>
+    </Grid>
+</local:TestPage>
