@@ -60,7 +60,7 @@ public:
         {
             attrs.Color(solid.Color());
         }
-        auto self = this->try_as<winrt::InkToolbarPenButton>();
+        auto self = get_strong().as<winrt::InkToolbarPenButton>();
         float w = InkToolbarPenButton::DetermineStrokeWidth(self);
         // UWP highlighter uses a chisel nib: Width = strokeWidth / 3, Height = strokeWidth.
         attrs.Size({ w / 3.0f, w });

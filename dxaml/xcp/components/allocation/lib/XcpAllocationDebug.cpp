@@ -8,10 +8,11 @@
 #include "XcpAllocation.h"
 #include "XcpAllocationDebug.h"
 
-// Used to guarantee exclusive access to the pPrevious and pNext pointers
-// in memory check blocks. Allows the blocks to be inserted into and
-// removed from a doubly-linked list from multiple processes.
-wil::critical_section* g_pCheckedMemoryChainLock = nullptr;
+// Guards g_RootCheckBlock links, g_pLastFreedMemory, and per-block AddRef lists.
+// Statically initialized so it is active from DLL load through teardown without
+// heap-allocating the lock or requiring per-module initialization.
+// Not recursive: do not allocate, free, trace, or assert while holding this lock.
+static SRWLOCK g_checkedMemoryChainLock = SRWLOCK_INIT;
 
 // Memory header check blocks are kept in a doubly linked circular
 // list. This node is always present, an empty list being represented
@@ -45,40 +46,30 @@ DebugMemoryCheckBlock g_RootCheckBlock =
     (XUINT64)"XcpMRtE"          // chXcpE
 };
 
-void InitCheckedMemoryChainLock()
+wil::rwlock_release_exclusive_scope_exit EnterCheckedMemoryChainLock()
 {
-    ASSERT(g_pCheckedMemoryChainLock == nullptr);
-    g_pCheckedMemoryChainLock = new wil::critical_section();
-    XcpDebugSetLeakDetectionFlag(g_pCheckedMemoryChainLock, true);
-}
-
-void DeleteCheckedMemoryChainLock()
-{
-    if (g_pCheckedMemoryChainLock != nullptr)
-    {
-        // This lock is itself a heap allocation.  If we just call delete on it then the allocation tracker will
-        // call into EnterCheckedMemoryChainLock and try to enter the lock that we just deleted.  Move it into
-        // a local variable and null the global pointer before that happens so that EnterCheckedMemoryChainLock
-        // is a NOOP.
-        wil::critical_section* localLock = g_pCheckedMemoryChainLock;
-        g_pCheckedMemoryChainLock = nullptr;
-        delete localLock;
-    }
-}
-
-wil::cs_leave_scope_exit EnterCheckedMemoryChainLock()
-{
-    if (g_pCheckedMemoryChainLock)
-    {
-        return g_pCheckedMemoryChainLock->lock();
-    }
-    return nullptr;
+    return wil::AcquireSRWLockExclusive(&g_checkedMemoryChainLock);
 }
 
 LONG  g_AllocationCount  = 0;
-void  *g_pLastFreedMemory = nullptr;
+static void  *g_pLastFreedMemory = nullptr;
 // Marks objects as free to leak.
 INT16  g_bMarkLeakable = 0;
+
+void XcpDebugReleaseLastFreedMemory()
+{
+    void* lastFreedMemory = nullptr;
+    {
+        auto lock = EnterCheckedMemoryChainLock();
+        lastFreedMemory = g_pLastFreedMemory;
+        g_pLastFreedMemory = nullptr;
+    }
+
+    if (lastFreedMemory)
+    {
+        XcpAllocation::OSMemoryFree(lastFreedMemory);
+    }
+}
 
 wil::details::lambda_call<std::function<void(void)>> XcpDebugStartIgnoringLeaks()
 {
@@ -258,29 +249,6 @@ _Check_return_ __declspec(allocator) void *XcpDebugAllocate(
     XcpDebugTrace(MonitorAllocation, allocationClass, pNewMemory, cSize);
 
     return pNewMemory;
-}
-
-// Returns the originally requested size for a live allocation returned by
-// XcpDebugAllocate. pAddress may be null, in which case 0 is returned.
-// Header validation detects allocator metadata corruption; this function must
-// not be used to probe arbitrary pointers.
-_Check_return_ UINT64 XcpDebugGetAllocationSize(_In_opt_ const void *pAddress) noexcept
-{
-    if (pAddress == nullptr)
-    {
-        return 0;
-    }
-
-    const DebugMemoryCheckBlock *pHeader = static_cast<const DebugMemoryCheckBlock*>(pAddress) - 1;
-
-    if (pHeader->chXcpB != XcpHdrB ||
-        pHeader->chXcpE != XcpHdrE ||
-        pHeader->blockSignature != BLOCK_SIGNATURE)
-    {
-        return 0;
-    }
-
-    return pHeader->cSize;
 }
 
 void XcpDebugFreeStackTrace(void* pCallers)
@@ -576,18 +544,19 @@ void XcpDebugFree(
                 // reallocate it on the next allocation call, which helps us find
                 // stale pointer usage in code.
 
+                void* previousFreedMemory = nullptr;
                 {
                     auto lock = EnterCheckedMemoryChainLock();
-
-                    if (g_pLastFreedMemory)
-                    {
-                        // Free the previously released memory block. Note that the OS
-                        // memory free code will usually reuse the first couple of
-                        // bytes for its own memory management data.
-                        XcpAllocation::OSMemoryFree(g_pLastFreedMemory);
-                    }
-
+                    previousFreedMemory = g_pLastFreedMemory;
                     g_pLastFreedMemory = pHeader;
+                }
+
+                if (previousFreedMemory)
+                {
+                    // Free the previously released memory block. Note that the OS
+                    // memory free code will usually reuse the first couple of
+                    // bytes for its own memory management data.
+                    XcpAllocation::OSMemoryFree(previousFreedMemory);
                 }
 
                 if (pThreadMonitor != NULL)

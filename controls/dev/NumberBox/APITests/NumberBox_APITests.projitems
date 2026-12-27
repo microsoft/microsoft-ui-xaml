@@ -10,5 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)NumberBoxTests.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)NumberBoxCoverageTests.cs" />
   </ItemGroup>
 </Project>

@@ -18,31 +18,29 @@ using namespace DirectUI;
 // Activates a type.
 _Check_return_ HRESULT ActivationAPI::ActivateInstance(_In_ const CClassInfo* pType, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInstance)
 {
-    HRESULT hr = S_OK;
     DXamlCore* pCore = DXamlCore::GetCurrent();
     CREATEPARAMETERS cp(pCore->GetHandle());
-    CDependencyObject* pCoreObject = nullptr;
+    xref_ptr<CDependencyObject> spCoreObject;
     ctl::ComPtr<DependencyObject> spDO;
 
     if (pType->IsBuiltinType())
     {
         // Create the core object first.
         const CREATEPFN pfnCreate = pType->GetCoreConstructor();
-        IFC(pfnCreate(&pCoreObject, &cp));
+        IFC_RETURN(pfnCreate(spCoreObject.ReleaseAndGetAddressOf(), &cp));
 
-        // And then create the framework object.
-        IFC(pCore->GetPeer(pOuter, pCoreObject, &spDO));
+        // And then create the framework object, passing ownership of spCoreObject
+        // so its temporary activation ref is released before NotifyHasManagedPeer.
+        IFC_RETURN(pCore->CreatePeerForActivatedCoreObject(pOuter, std::move(spCoreObject), &spDO));
         *ppInstance = ctl::iinspectable_cast(spDO.Detach());
     }
     else
     {
         // Delegate activation to the IXamlType.
-        IFC(pType->AsCustomType()->GetXamlTypeNoRef()->ActivateInstance(ppInstance));
+        IFC_RETURN(pType->AsCustomType()->GetXamlTypeNoRef()->ActivateInstance(ppInstance));
     }
 
-Cleanup:
-    ReleaseInterface(pCoreObject);
-    RRETURN(hr);
+    return S_OK;
 }
 
 _Check_return_ HRESULT ActivationAPI::ActivateInstance2(_In_ const CClassInfo* type, _Outptr_ IInspectable** instance)
@@ -163,10 +161,9 @@ _Check_return_ HRESULT ActivationAPI::ActivateInstanceFromString(_In_ const CCla
 // Activates a type for automation.
 _Check_return_ HRESULT ActivationAPI::ActivateAutomationInstance(_In_ const CClassInfo* pType, _In_ CDependencyObject* pOwner, _In_opt_ IInspectable* pOuter, _Outptr_ IInspectable** ppInstance)
 {
-    HRESULT hr = S_OK;
     DXamlCore* pCore = DXamlCore::GetCurrent();
     CREATEPARAMETERS cp(pCore->GetHandle());
-    CDependencyObject* pCoreObject = nullptr;
+    xref_ptr<CDependencyObject> spCoreObject;
     ctl::ComPtr<DependencyObject> spDO;
 
     if (pOwner)
@@ -176,15 +173,14 @@ _Check_return_ HRESULT ActivationAPI::ActivateAutomationInstance(_In_ const CCla
 
     // Create the core object first.
     const CREATEPFN pfnCreate = pType->GetCoreConstructor();
-    IFC(pfnCreate(&pCoreObject, &cp));
+    IFC_RETURN(pfnCreate(spCoreObject.ReleaseAndGetAddressOf(), &cp));
 
-    // And then create the framework object.
-    IFC(pCore->GetPeer(pOuter, pCoreObject, &spDO));
+    // And then create the framework object, passing ownership of spCoreObject
+    // so its temporary activation ref is released before NotifyHasManagedPeer.
+    IFC_RETURN(pCore->CreatePeerForActivatedCoreObject(pOuter, std::move(spCoreObject), &spDO));
     *ppInstance = ctl::iinspectable_cast(spDO.Detach());
 
-Cleanup:
-    ReleaseInterface(pCoreObject);
-    RRETURN(hr);
+    return S_OK;
 }
 
 _Check_return_ HRESULT ActivationAPI::ActivateAutomationInstance(_In_ KnownTypeIndex eTypeIndex, _In_ CDependencyObject* pOwner, _In_ REFIID iid, _Outptr_ void** ppInstance)
