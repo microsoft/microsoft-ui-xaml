@@ -325,7 +325,15 @@ _Check_return_ HRESULT ComboBox::SetupEditableMode()
 
     ctl::ComPtr<IInspectable> spSelectedItem;
     IFC_RETURN(get_SelectedItem(&spSelectedItem));
+
+    ctl::ComPtr<IInspectable> spSelectionBoxItem;
+    IFC_RETURN(get_SelectionBoxItem(&spSelectionBoxItem));
     IFC_RETURN(UpdateEditableTextBox(spSelectedItem.Get(), false /*selectText*/, false /*selectAll*/));
+
+    if (spSelectionBoxItem)
+    {
+        IFC_RETURN(RefillSelectionBoxAfterTextChange());
+    }
 
     auto pEditableTextPartAsTextBox = m_tpEditableTextPart.Cast<TextBox>();
 
@@ -1340,6 +1348,9 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
             else
             {
                 IFC_RETURN(DisableEditableMode());
+
+                // Text that wasn't committed has emptied the selection box.
+                IFC_RETURN(RefillSelectionBoxAfterTextChange());
             }
         }
         break;
@@ -1359,6 +1370,34 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
             if (spSelectedItem && selectedIndex == -1)
             {
                 m_customValueRef = spSelectedItem;
+
+                // A closed ComboBox doesn't commit a custom value below, so fill the selection box here. The new text
+                // doesn't empty it again, because SetContentPresenter keeps SelectionBoxItem while m_customValueRef is set.
+                // Until the edit mode is set up, for example while markup is loaded, Selector doesn't keep custom values.
+                if (m_isEditModeConfigured)
+                {
+                    wrl_wrappers::HString itemString;
+                    IFC_RETURN(EnsurePropertyPathListener());
+                    IFC_RETURN(TryGetStringValue(spSelectedItem.Get(), m_spPropertyPathListener.Get(), itemString.GetAddressOf()));
+
+                    // Read this after the string: app code can run while the string is made.
+                    BOOLEAN isOpen = FALSE;
+                    IFC_RETURN(get_IsDropDownOpen(&isOpen));
+
+                    if (!isOpen)
+                    {
+                        // If the text is already this value, it doesn't change below and nothing else would show it.
+                        // For an empty string, the placeholder from OnSelectionChanged stays.
+                        if (m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock && itemString.Length() > 0)
+                        {
+                            IFC_RETURN(m_tpEditableContentPresenterTextBlock->put_Text(itemString.Get()));
+                            IFC_RETURN(m_tpContentPresenterPart->put_Content(m_tpEditableContentPresenterTextBlock.Get()));
+                        }
+
+                        IFC_RETURN(put_SelectionBoxItem(spSelectedItem.Get()));
+                        IFC_RETURN(put_SelectionBoxItemTemplate(NULL));
+                    }
+                }
             }
 
             IFC_RETURN(UpdateEditableTextBox(spSelectedItem.Get(), true /*selectText*/, true /*selectAll*/));
@@ -1475,8 +1514,9 @@ _Check_return_ HRESULT ComboBox::OnSelectionChanged(
         }
         else if (m_tpContentPresenterPart)
         {
-            // The user is cycling through values in the SelectionBox
-            IFC_RETURN(SetContentPresenter(newSelectedIndex));
+            // The user is cycling through values in the SelectionBox. If nothing is selected anymore, a custom value
+            // must not stay there. m_customValueRef is kept: the next commit compares the old text with it.
+            IFC_RETURN(SetContentPresenter(newSelectedIndex, !pNewSelectedItem /*forceSelectionBoxToNull*/));
         }
 
         spElement = m_tpEmptyContent.AsOrNull<IUIElement>();
@@ -2460,6 +2500,29 @@ _Check_return_ HRESULT ComboBox::UpdateEditableContentPresenterTextBlock(const w
     return S_OK;
 }
 
+// A new text empties the selection box. This shows the selected item there again, or the placeholder if no item is
+// selected, unless the drop-down is open.
+// The box must be filled before the text changes too: that takes a UIElement out of its ComboBoxItem, whose string
+// is then empty. With the text of such an item in the TextBox, the next commit would submit it as a custom value.
+_Check_return_ HRESULT ComboBox::RefillSelectionBoxAfterTextChange()
+{
+    ctl::ComPtr<IInspectable> spSelectionBoxItem;
+    BOOLEAN isDropDownOpen = FALSE;
+    INT selectedIndex = -1;
+
+    // App code runs while the text changes and can have changed all of these.
+    IFC_RETURN(get_SelectionBoxItem(&spSelectionBoxItem));
+    IFC_RETURN(get_IsDropDownOpen(&isDropDownOpen));
+    IFC_RETURN(get_SelectedIndex(&selectedIndex));
+
+    if (!spSelectionBoxItem && !isDropDownOpen && !IsInline())
+    {
+        IFC_RETURN(SetContentPresenter(selectedIndex));
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreValue)
 {
     if (!m_tpEditableTextPart)
@@ -2605,6 +2668,8 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
         }
 
         IFC_RETURN(UpdateEditableTextBox(spSelectedItem.Get(), true /*selectText*/, true /*selectAll*/));
+
+        IFC_RETURN(RefillSelectionBoxAfterTextChange());
     }
     else
     {

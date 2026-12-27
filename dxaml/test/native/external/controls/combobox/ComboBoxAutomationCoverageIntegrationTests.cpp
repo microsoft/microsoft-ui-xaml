@@ -9,6 +9,7 @@
 #include <TestCleanupWrapper.h>
 #include <TreeHelper.h>
 #include <ControlHelper.h>
+#include <FocusTestHelper.h>
 #include <DisableErrorReportingScopeGuard.h>
 
 #undef GetClassName // Conflicts with automation peer method of the same name
@@ -51,6 +52,74 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
             root->Children->Append(comboBox);
             return comboBox;
+        }
+
+        xaml_controls::TextBox^ EditableTextOf(xaml_controls::ComboBox^ comboBox)
+        {
+            auto textBox = dynamic_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+            return textBox;
+        }
+
+        xaml_controls::ContentPresenter^ FaceplateOf(xaml_controls::ComboBox^ comboBox)
+        {
+            auto faceplate = dynamic_cast<xaml_controls::ContentPresenter^>(TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter"));
+            VERIFY_IS_NOT_NULL(faceplate);
+            return faceplate;
+        }
+
+        // Verifies the SelectionBoxItem and the value of the automation peer of an editable ComboBox. Null means empty.
+        void VerifySelectionBox(xaml_controls::ComboBox^ comboBox, const wchar_t* expectedValue)
+        {
+            if (expectedValue)
+            {
+                VerifyString(expectedValue, comboBox->SelectionBoxItem, L"SelectionBoxItem");
+            }
+            else
+            {
+                VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+            }
+
+            auto peer = PeerFor(comboBox);
+            auto valueProvider = peer != nullptr
+                ? dynamic_cast<xaml_automation::Provider::IValueProvider^>(peer->GetPattern(PatternInterface::Value))
+                : nullptr;
+            VERIFY_IS_NOT_NULL(valueProvider);
+            if (valueProvider != nullptr)
+            {
+                VerifyString(expectedValue ? expectedValue : L"", valueProvider->Value, L"Value of the automation peer");
+            }
+        }
+
+        // The faceplate shows the string itself for an item of the list, and a TextBlock for a custom value.
+        void VerifyFaceplate(xaml_controls::ComboBox^ comboBox, int expectedIndex, const wchar_t* expectedText)
+        {
+            auto faceplate = FaceplateOf(comboBox);
+            if (faceplate == nullptr)
+            {
+                return;
+            }
+            if (expectedIndex >= 0)
+            {
+                VerifyString(expectedText, faceplate->Content, L"Content of the faceplate");
+                return;
+            }
+            auto textBlock = dynamic_cast<xaml_controls::TextBlock^>(faceplate->Content);
+            VERIFY_IS_NOT_NULL(textBlock);
+            if (textBlock != nullptr)
+            {
+                VerifyString(expectedText, textBlock->Text, L"Text of the faceplate");
+            }
+        }
+
+        // Verifies that a closed editable ComboBox shows the selected string everywhere.
+        void VerifySelectedString(xaml_controls::ComboBox^ comboBox, int expectedIndex, const wchar_t* expectedValue)
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(expectedIndex, comboBox->SelectedIndex);
+            VerifyString(expectedValue, comboBox->Text, L"Text");
+            VerifySelectionBox(comboBox, expectedValue);
+            VerifyFaceplate(comboBox, expectedIndex, expectedValue);
         }
 
         void VerifySameRect(wf::Rect expected, wf::Rect actual, const wchar_t* what)
@@ -383,6 +452,573 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(0, editable->SelectedIndex);
             VERIFY_ARE_EQUAL(2, plain->SelectedIndex);
         });
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableEscapeKeepsValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_automation::Provider::IValueProvider^ valueProvider = nullptr;
+        DropDownTracker dd;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = CreateComboBoxWithStringItems();
+            comboBox->IsEditable = true;
+            comboBox->SelectedIndex = 1;
+            dd.Attach(comboBox);
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textBox = dynamic_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+            auto peer = PeerFor(comboBox);
+            VERIFY_IS_NOT_NULL(peer);
+            if (peer != nullptr)
+            {
+                valueProvider = dynamic_cast<xaml_automation::Provider::IValueProvider^>(peer->GetPattern(PatternInterface::Value));
+            }
+            VERIFY_IS_NOT_NULL(valueProvider);
+        });
+        if (textBox == nullptr || valueProvider == nullptr)
+        {
+            return;
+        }
+
+        auto verifySecondItem = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+                VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+                VerifyString(L"Two", textBox->Text, L"Text");
+                VerifyString(L"Two", comboBox->SelectionBoxItem, L"SelectionBoxItem");
+                VerifyString(L"Two", valueProvider->Value, L"Value of the automation peer");
+                VerifyFaceplate(comboBox, 1, L"Two");
+                VERIFY_ARE_EQUAL(0, dd->selectionChangedCount);
+            });
+        };
+        auto verifyTextBeforeEscape = [&](const wchar_t* expectedText)
+        {
+            RunOnUIThread([&]()
+            {
+                VerifyString(expectedText, textBox->Text, L"Text before Escape");
+                VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            });
+        };
+
+        verifySecondItem();
+
+        LOG_OUTPUT(L"Open the list, move to the third item with Down and close the list with Escape.");
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        dd->opened.Reset();
+        TestServices::KeyboardHelper->Down();
+        dd->opened.WaitForDefault();
+        WaitForIdle();
+        TestServices::KeyboardHelper->Down();
+        WaitForIdle();
+        verifyTextBeforeEscape(L"Three");
+
+        dd->closed.Reset();
+        TestServices::KeyboardHelper->Escape();
+        dd->closed.WaitForDefault();
+        WaitForIdle();
+        verifySecondItem();
+
+        LOG_OUTPUT(L"With the list closed, type a letter and press Escape.");
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        RunOnUIThread([&]() { textBox->SelectAll(); });
+        TestServices::KeyboardHelper->PressKeySequence(L"o");
+        WaitForIdle();
+
+        // Which character the key types, and so whether it completes to "One", depends on the keyboard layout.
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Text before Escape: '%s'", textBox->Text->Data());
+            VERIFY_IS_TRUE(textBox->Text != L"Two");
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+        });
+
+        TestServices::KeyboardHelper->Escape();
+        WaitForIdle();
+        verifySecondItem();
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableCommitWithoutNewSelectionKeepsValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        auto textSubmittedCount = std::make_shared<int>(0);
+        DropDownTracker dd;
+        auto textSubmittedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            TestServices::WindowHelper->WindowContent = root;
+            comboBox = CreateComboBoxWithStringItems(root);
+            button = ref new xaml_controls::Button();
+            button->Content = L"Button";
+            root->Children->Append(button);
+            comboBox->IsEditable = true;
+            comboBox->SelectedIndex = 1;
+            dd.Attach(comboBox);
+            textSubmittedRegistration.Attach(comboBox,
+                ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
+                    [textSubmittedCount](xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+                    {
+                        ++*textSubmittedCount;
+                        args->Handled = true;
+                    }));
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]() { textBox = EditableTextOf(comboBox); });
+        if (textBox == nullptr)
+        {
+            return;
+        }
+
+        auto setTextAndCommit = [&](const wchar_t* text, bool pressEnter, int expectedTextSubmittedCount)
+        {
+            LOG_OUTPUT(L"Set the text to '%s' and %s.", text, pressEnter ? L"press Enter" : L"move the focus to the button");
+            FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+            RunOnUIThread([&]() { textBox->Text = ref new Platform::String(text); });
+            WaitForIdle();
+            if (pressEnter)
+            {
+                TestServices::KeyboardHelper->Enter();
+            }
+            else
+            {
+                FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+            }
+            WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(expectedTextSubmittedCount, *textSubmittedCount);
+                VERIFY_ARE_EQUAL(0, dd->selectionChangedCount);
+                VerifySelectedString(comboBox, 1, L"Two");
+            });
+        };
+
+        setTextAndCommit(L"", true /* pressEnter */, 0);
+        setTextAndCommit(L"no such item", true /* pressEnter */, 1);
+        setTextAndCommit(L"", false /* pressEnter */, 1);
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableTurnedOnAgainKeepsValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = CreateComboBoxWithStringItems();
+            comboBox->IsEditable = true;
+            comboBox->SelectedIndex = 1;
+        });
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, 1, L"Two"); });
+
+        for (bool changeText : { false, true })
+        {
+            LOG_OUTPUT(L"Turn IsEditable off and on, %s.", changeText ? L"after a new text that isn't committed" : L"with the text of the selected item");
+            RunOnUIThread([&]()
+            {
+                if (changeText)
+                {
+                    comboBox->Text = L"no such item";
+                }
+                VERIFY_IS_TRUE(CallProduct(L"IsEditable = false", [&]() { comboBox->IsEditable = false; }));
+            });
+            WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+                VerifyString(L"Two", comboBox->SelectionBoxItem, L"SelectionBoxItem");
+                VERIFY_IS_TRUE(CallProduct(L"IsEditable = true", [&]() { comboBox->IsEditable = true; }));
+            });
+            WaitForIdle();
+            RunOnUIThread([&]() { VerifySelectedString(comboBox, 1, L"Two"); });
+        }
+
+        LOG_OUTPUT(L"Remove the template and apply it again.");
+        RunOnUIThread([&]()
+        {
+            auto originalTemplate = comboBox->Template;
+            VERIFY_IS_NOT_NULL(originalTemplate);
+            comboBox->Template = nullptr;
+            comboBox->UpdateLayout();
+            comboBox->Template = originalTemplate;
+            comboBox->UpdateLayout();
+        });
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, 1, L"Two"); });
+
+        LOG_OUTPUT(L"With no item selected, turn IsEditable off after a new text that isn't committed.");
+        xaml_controls::ContentPresenter^ faceplate = nullptr;
+        Platform::Object^ placeholder = nullptr;
+        RunOnUIThread([&]()
+        {
+            faceplate = FaceplateOf(comboBox);
+            comboBox->SelectedIndex = -1;
+        });
+        WaitForIdle();
+        if (faceplate == nullptr)
+        {
+            return;
+        }
+        RunOnUIThread([&]()
+        {
+            placeholder = faceplate->Content;
+            VERIFY_IS_NOT_NULL(placeholder);
+            comboBox->Text = L"no such item";
+            VerifySame(placeholder, faceplate->Content, false /* same */);
+            VERIFY_IS_TRUE(CallProduct(L"IsEditable = false", [&]() { comboBox->IsEditable = false; }));
+        });
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+            VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+            VerifySame(placeholder, faceplate->Content);
+        });
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableCustomSelectedItemUpdatesValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        DropDownTracker dd;
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            TestServices::WindowHelper->WindowContent = root;
+            comboBox = CreateComboBoxWithStringItems(root);
+            button = ref new xaml_controls::Button();
+            button->Content = L"Button";
+            root->Children->Append(button);
+            comboBox->IsEditable = true;
+            comboBox->SelectedIndex = 1;
+            dd.Attach(comboBox);
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]() { textBox = EditableTextOf(comboBox); });
+        if (textBox == nullptr)
+        {
+            return;
+        }
+
+        auto clearSelection = [&]()
+        {
+            LOG_OUTPUT(L"Set SelectedItem to null.");
+            RunOnUIThread([&]() { VERIFY_IS_TRUE(CallProduct(L"SelectedItem", [&]() { comboBox->SelectedItem = nullptr; })); });
+            WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(comboBox->SelectedItem);
+                VerifySelectionBox(comboBox, nullptr);
+            });
+        };
+
+        auto selectCustomValue = [&](const wchar_t* value)
+        {
+            LOG_OUTPUT(L"Set SelectedItem to '%s', which isn't in the list.", value);
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(CallProduct(L"SelectedItem", [&]() { comboBox->SelectedItem = ref new Platform::String(value); }));
+            });
+            WaitForIdle();
+        };
+
+        selectCustomValue(L"first");
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"first"); });
+
+        selectCustomValue(L"second");
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"second"); });
+
+        clearSelection();
+
+        // Clearing the selection keeps the text, so this value doesn't change it.
+        RunOnUIThread([&]() { VerifyString(L"second", comboBox->Text, L"Text"); });
+        selectCustomValue(L"second");
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"second"); });
+
+        LOG_OUTPUT(L"With the list open, the selection box stays empty until the list is closed.");
+        dd.SetOpenAndWait(true);
+        selectCustomValue(L"third");
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+            VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+        });
+        dd.SetOpenAndWait(false);
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"third"); });
+
+        LOG_OUTPUT(L"Commit a new text by moving the focus to the button.");
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        RunOnUIThread([&]() { textBox->Text = L"no such item"; });
+        WaitForIdle();
+        FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"no such item"); });
+
+        clearSelection();
+
+        LOG_OUTPUT(L"The next commit doesn't bring the cleared value back.");
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+            VerifyString(L"", comboBox->Text, L"Text");
+            VerifySelectionBox(comboBox, nullptr);
+        });
+
+        // Nothing is selected and the text is empty, so the faceplate shows the placeholder now.
+        Platform::Object^ placeholder = nullptr;
+        RunOnUIThread([&]()
+        {
+            placeholder = TreeHelper::GetVisualChildByName(comboBox, L"PlaceholderTextBlock");
+            VERIFY_IS_NOT_NULL(placeholder);
+        });
+
+        LOG_OUTPUT(L"Select an item of the list again.");
+        RunOnUIThread([&]() { comboBox->SelectedIndex = 0; });
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, 0, L"One"); });
+
+        auto selectEmptyString = [&]()
+        {
+            LOG_OUTPUT(L"Set SelectedItem to an empty string: the placeholder replaces the text before.");
+            RunOnUIThread([&]()
+            {
+                // An empty Platform::String^ is null and would clear the selection.
+                VERIFY_IS_TRUE(CallProduct(L"SelectedItem", [&]() { comboBox->SelectedItem = wf::PropertyValue::CreateString(L""); }));
+            });
+            WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NOT_NULL(comboBox->SelectedItem);
+                VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+                VerifyString(L"", comboBox->Text, L"Text");
+                auto faceplate = FaceplateOf(comboBox);
+                if (faceplate != nullptr)
+                {
+                    VerifySame(placeholder, faceplate->Content);
+                }
+            });
+        };
+
+        selectEmptyString();
+        selectCustomValue(L"fourth");
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"fourth"); });
+        selectEmptyString();
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableMarkupSelectedItemOutsideListIsNotShown()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            // IsEditable has to be set before SelectedItem.
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ComboBox x:Name='comboBox' Width='200' IsEditable='True' SelectedItem='no such item'>"
+                L"    <x:String>One</x:String><x:String>Two</x:String><x:String>Three</x:String>"
+                L"  </ComboBox>"
+                L"</StackPanel>"));
+            comboBox = safe_cast<xaml_controls::ComboBox^>(root->FindName(L"comboBox"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"The value from markup isn't selected, so nothing may report it.");
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+            VerifyString(L"", comboBox->Text, L"Text");
+            VerifySelectionBox(comboBox, nullptr);
+
+            LOG_OUTPUT(L"Set the same value again, now that the ComboBox is loaded.");
+            VERIFY_IS_TRUE(CallProduct(L"SelectedItem", [&]() { comboBox->SelectedItem = L"no such item"; }));
+        });
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"no such item"); });
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableTextCallbackDuringEscape()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        DropDownTracker dd;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = CreateComboBoxWithStringItems();
+            comboBox->IsEditable = true;
+            comboBox->SelectedIndex = 1;
+            dd.Attach(comboBox);
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]() { textBox = EditableTextOf(comboBox); });
+        if (textBox == nullptr)
+        {
+            return;
+        }
+
+        // Changes the text and presses Escape. The action runs once, in the first Text callback that Escape causes.
+        auto escapeWithTextCallback = [&](std::function<void(xaml_controls::ComboBox^)> action)
+        {
+            auto callCount = std::make_shared<int>(0);
+            long long token = 0;
+
+            FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+            RunOnUIThread([&]() { textBox->Text = L"no such item"; });
+            WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                token = comboBox->RegisterPropertyChangedCallback(xaml_controls::ComboBox::TextProperty,
+                    ref new xaml::DependencyPropertyChangedCallback([callCount, action](xaml::DependencyObject^ sender, xaml::DependencyProperty^)
+                    {
+                        if (++*callCount == 1)
+                        {
+                            action(safe_cast<xaml_controls::ComboBox^>(sender));
+                        }
+                    }));
+            });
+
+            TestServices::KeyboardHelper->Escape();
+            WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                comboBox->UnregisterPropertyChangedCallback(xaml_controls::ComboBox::TextProperty, token);
+                VERIFY_IS_TRUE(*callCount > 0);
+            });
+        };
+
+        LOG_OUTPUT(L"The callback opens the drop-down: the selection box is empty until the drop-down is closed.");
+        dd->opened.Reset();
+        escapeWithTextCallback([](xaml_controls::ComboBox^ sender) { sender->IsDropDownOpen = true; });
+        dd->opened.WaitForDefault();
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+        });
+        dd.SetOpenAndWait(false);
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, 1, L"Two"); });
+
+        LOG_OUTPUT(L"The callback selects the third item: the selection box shows that item.");
+        escapeWithTextCallback([](xaml_controls::ComboBox^ sender) { sender->SelectedIndex = 2; });
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex);
+            // ComboBox.Text and textBox->Text aren't checked: the two-way binding transfer from Escape's restore overwrites textBox->Text after the re-entrant SelectedIndex change returns.
+            VerifySelectionBox(comboBox, L"Three");
+        });
+    }
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableElementItemsKeepSelectionOnCommit()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::ComboBoxItem^ secondItem = nullptr;
+        Platform::Object^ secondContent = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        auto textSubmittedCount = std::make_shared<int>(0);
+        DropDownTracker dd;
+        auto textSubmittedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->Width = 200;
+            comboBox->IsEditable = true;
+            for (auto text : { L"One", L"Two", L"Three" })
+            {
+                auto content = ref new xaml_controls::TextBlock();
+                content->Text = ref new Platform::String(text);
+                auto item = ref new xaml_controls::ComboBoxItem();
+                item->Content = content;
+                comboBox->Items->Append(item);
+            }
+            secondItem = safe_cast<xaml_controls::ComboBoxItem^>(comboBox->Items->GetAt(1));
+            secondContent = secondItem->Content;
+            button = ref new xaml_controls::Button();
+            button->Content = L"Button";
+            root->Children->Append(comboBox);
+            root->Children->Append(button);
+            TestServices::WindowHelper->WindowContent = root;
+            dd.Attach(comboBox);
+            textSubmittedRegistration.Attach(comboBox, [textSubmittedCount]() { ++*textSubmittedCount; });
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]() { textBox = EditableTextOf(comboBox); });
+        if (textBox == nullptr)
+        {
+            return;
+        }
+
+        auto verifySecondItem = [&]()
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+                VerifySame(secondItem, comboBox->SelectedItem);
+                VerifySame(secondContent, comboBox->SelectionBoxItem);
+                VERIFY_ARE_EQUAL(1, dd->selectionChangedCount);
+                VERIFY_ARE_EQUAL(0, *textSubmittedCount);
+            });
+        };
+
+        LOG_OUTPUT(L"Select the second item in the open list and close the list.");
+        dd.SetOpenAndWait(true);
+        RunOnUIThread([&]() { comboBox->SelectedIndex = 1; });
+        WaitForIdle();
+        dd.SetOpenAndWait(false);
+        verifySecondItem();
+
+        LOG_OUTPUT(L"Press Enter with the list closed.");
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        TestServices::KeyboardHelper->Enter();
+        WaitForIdle();
+        verifySecondItem();
+
+        LOG_OUTPUT(L"Move the focus to the button.");
+        FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        verifySecondItem();
     }
 
     void ComboBoxAutomationCoverageIntegrationTests::LightDismissPeerInvokeClosesDropDown()
