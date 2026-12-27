@@ -363,6 +363,12 @@ _Check_return_ HRESULT CalendarViewBaseItem::SetIsBlackout(_In_ bool state)
     return pChrome->SetIsBlackout(state);
 }
 
+bool CalendarViewBaseItem::IsBlackout() const
+{
+    const CCalendarViewBaseItemChrome* pChrome = static_cast<const CCalendarViewBaseItemChrome*>(GetHandle());
+    return pChrome->IsBlackout();
+}
+
 _Check_return_ HRESULT CalendarViewBaseItem::SetIsHovered(_In_ bool state)
 {
     CCalendarViewBaseItemChrome* pChrome = static_cast<CCalendarViewBaseItemChrome*>(GetHandle());

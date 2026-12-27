@@ -18,6 +18,19 @@ namespace DirectUI
     class DateComparer;
     enum class TrackableDateCollection_CollectionChanging;
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    MIDL_INTERFACE("ddd9b071-d3e8-4e5b-8ade-a0371de53881")
+    ICalendarViewItemChangingEventSource : public IUnknown
+    {
+    };
+
+    typedef CFrameworkEventSource<
+        ICalendarViewItemChangingEventSource,
+        wf::ITypedEventHandler<xaml_controls::CalendarView*, xaml_controls::CalendarViewItemChangingEventArgs*>,
+        xaml_controls::ICalendarView,
+        xaml_controls::ICalendarViewItemChangingEventArgs> CalendarViewItemChangingEventSource;
+#endif
+
     namespace CalendarConstants
     {
         const INT64 s_ticksPerDay = 864000000000L;       // 24 hours, the regular days
@@ -112,6 +125,20 @@ namespace DirectUI
         _Check_return_ HRESULT OnDayItemBlackoutChanged(_In_ CalendarViewDayItem* pItem, _In_ bool isBlackout);
 
         _Check_return_ HRESULT OnSelectMonthYearItem(_In_ CalendarViewItem* pItem, _In_ xaml::FocusState focusState);
+
+        _Check_return_ HRESULT RaiseCalendarViewItemChanging(
+            _In_ CalendarViewItem* pItem,
+            _In_ xaml_controls::CalendarViewDisplayMode displayMode,
+            _In_ bool inRecycleQueue);
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT AddCalendarViewItemChangingEventHandler(
+            _In_ wf::ITypedEventHandler<xaml_controls::CalendarView*, xaml_controls::CalendarViewItemChangingEventArgs*>* pHandler,
+            _Out_ EventRegistrationToken* pToken);
+        _Check_return_ HRESULT RemoveCalendarViewItemChangingEventHandler(EventRegistrationToken token);
+#endif
+
+        void OnReferenceTrackerWalk(INT walkType) override;
 
         _Check_return_ HRESULT IsSelected(_In_ wf::DateTime date, _Out_ bool *pIsSelected);
 
@@ -426,6 +453,10 @@ namespace DirectUI
 
         // After navigationbutton clicked, the head text doesn't change immediately. so we use this flag to tell if the update text is from navigation button
         bool m_isNavigationButtonClicked : 1;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        ctl::ComPtr<CalendarViewItemChangingEventSource> m_spCalendarViewItemChangingEventSource;
+#endif
 
 #ifdef DBG
         bool m_roundedCalendarViewBaseItemChromeFallbackPropertiesSet{ false };

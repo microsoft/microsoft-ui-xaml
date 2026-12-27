@@ -75,7 +75,10 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorYearViewHost::PrepareItemCont
     // today state will be updated in CalendarViewGeneratorHost::PrepareItemContainer
 
     // YearView doesn't have selection state
-    
+
+    // Reset blackout state when container is prepared/recycled before raising CalendarViewItemChanging.
+    IFC(spContainer->put_IsBlackout(FALSE));
+
     // Make a grid effect on YearView.
     // For MonthView, we put a margin on CalendarViewDayItem in the template to achieve the grid effect.
     // For YearView and DecadeView, we can't do the same because there is no template for MonthItem and YearItem
@@ -91,8 +94,29 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorYearViewHost::PrepareItemCont
 
     IFC(CalendarViewGeneratorHost::PrepareItemContainer(pContainer, pItem));
 
+    IFC(GetOwner()->RaiseCalendarViewItemChanging(
+        spContainer.Get(),
+        xaml_controls::CalendarViewDisplayMode_Year,
+        false /* inRecycleQueue */));
+
 Cleanup:
     return hr;
+}
+
+_Check_return_ IFACEMETHODIMP CalendarViewGeneratorYearViewHost::ClearContainerForItem(
+    _In_ xaml::IDependencyObject* pContainer,
+    _In_ IInspectable* pItem)
+{
+    ctl::ComPtr<CalendarViewItem> spContainer(static_cast<CalendarViewItem*>(pContainer));
+
+    IFC_RETURN(spContainer->put_IsBlackout(FALSE));
+    IFC_RETURN(GetOwner()->RaiseCalendarViewItemChanging(
+        spContainer.Get(),
+        xaml_controls::CalendarViewDisplayMode_Year,
+        true /* inRecycleQueue */));
+    IFC_RETURN(CalendarViewGeneratorHost::ClearContainerForItem(pContainer, pItem));
+
+    return S_OK;
 }
 
 _Check_return_ HRESULT CalendarViewGeneratorYearViewHost::UpdateLabel(_In_ CalendarViewBaseItem* pItem, _In_ bool isLabelVisible)

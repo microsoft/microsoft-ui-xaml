@@ -59,6 +59,9 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorDecadeViewHost::PrepareItemCo
 
     // DecadeView doesn't have label, selection state
 
+    // Reset blackout state when container is prepared/recycled before raising CalendarViewItemChanging.
+    IFC(spContainer->put_IsBlackout(FALSE));
+
     // Make a grid effect on DecadeView.
     // For MonthView, we put a margin on CalendarViewDayItem in the template to achieve the grid effect.
     // For YearView and DecadeView, we can't do the same because there is no template for MonthItem and YearItem
@@ -74,8 +77,29 @@ _Check_return_ IFACEMETHODIMP CalendarViewGeneratorDecadeViewHost::PrepareItemCo
 
     IFC(CalendarViewGeneratorHost::PrepareItemContainer(pContainer, pItem));
 
+    IFC(GetOwner()->RaiseCalendarViewItemChanging(
+        spContainer.Get(),
+        xaml_controls::CalendarViewDisplayMode_Decade,
+        false /* inRecycleQueue */));
+
 Cleanup:
     return hr;
+}
+
+_Check_return_ IFACEMETHODIMP CalendarViewGeneratorDecadeViewHost::ClearContainerForItem(
+    _In_ xaml::IDependencyObject* pContainer,
+    _In_ IInspectable* pItem)
+{
+    ctl::ComPtr<CalendarViewItem> spContainer(static_cast<CalendarViewItem*>(pContainer));
+
+    IFC_RETURN(spContainer->put_IsBlackout(FALSE));
+    IFC_RETURN(GetOwner()->RaiseCalendarViewItemChanging(
+        spContainer.Get(),
+        xaml_controls::CalendarViewDisplayMode_Decade,
+        true /* inRecycleQueue */));
+    IFC_RETURN(CalendarViewGeneratorHost::ClearContainerForItem(pContainer, pItem));
+
+    return S_OK;
 }
 
 _Check_return_ HRESULT CalendarViewGeneratorDecadeViewHost::GetIsFirstItemInScope(_In_ int index, _Out_ bool* pIsFirstItemInScope)

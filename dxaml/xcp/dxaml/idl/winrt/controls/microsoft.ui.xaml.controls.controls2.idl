@@ -661,6 +661,16 @@ namespace Microsoft.UI.Xaml.Controls
         [method_name("RegisterUpdateCallbackWithPhase")] void RegisterUpdateCallback(UInt32 callbackPhase, Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.CalendarView,Microsoft.UI.Xaml.Controls.CalendarViewDayItemChangingEventArgs> callback);
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass CalendarViewItemChangingEventArgs
+    {
+        Microsoft.UI.Xaml.Controls.Primitives.CalendarViewItem Item{ get; };
+        Microsoft.UI.Xaml.Controls.CalendarViewDisplayMode DisplayMode{ get; };
+        Boolean InRecycleQueue{ get; };
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     runtimeclass CalendarViewSelectedDatesChangedEventArgs
@@ -1236,6 +1246,13 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty CalendarItemBorderThicknessProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty CalendarViewDayItemStyleProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty CalendarItemCornerRadiusProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [interface_name("Microsoft.UI.Xaml.Controls.ICalendarViewFeature_ExperimentalApi")]
+        {
+            event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.CalendarView,Microsoft.UI.Xaml.Controls.CalendarViewItemChangingEventArgs> CalendarViewItemChanging;
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -2387,6 +2404,18 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         : Microsoft.UI.Xaml.Controls.Panel
     {
         CalendarPanel();
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass CalendarViewItem
+        : Microsoft.UI.Xaml.Controls.Control
+    {
+        Windows.Foundation.DateTime Date{ get; };
+        Boolean IsBlackout;
+        static Microsoft.UI.Xaml.DependencyProperty DateProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsBlackoutProperty{ get; };
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

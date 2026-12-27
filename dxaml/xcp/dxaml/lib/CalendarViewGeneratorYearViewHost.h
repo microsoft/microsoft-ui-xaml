@@ -25,6 +25,10 @@ namespace DirectUI
             _In_ xaml::IDependencyObject* pContainer,
             _In_ IInspectable* pItem) override;
 
+        _Check_return_ IFACEMETHOD(ClearContainerForItem)(
+            _In_ xaml::IDependencyObject* pContainer,
+            _In_ IInspectable* pItem) override;
+
 
         _Check_return_ HRESULT GetPossibleItemStrings(_Outptr_ const std::vector<wrl_wrappers::HString>** ppStrings) override;
 

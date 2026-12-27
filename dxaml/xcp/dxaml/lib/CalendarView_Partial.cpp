@@ -14,6 +14,7 @@
 #include "CalendarViewBaseItem.g.h"
 #include "CalendarViewDayItem.g.h"
 #include "CalendarViewItem.g.h"
+#include "CalendarViewItemChangingEventArgs.g.h"
 #include "Button.g.h"
 #include "Grid.g.h"
 #include "ScrollViewer.g.h"
@@ -2791,3 +2792,106 @@ void CalendarView::SetRoundedCalendarViewBaseItemChromeFallbackProperties()
     }
 }
 #endif // DBG
+
+void CalendarView::OnReferenceTrackerWalk(INT walkType)
+{
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (m_spCalendarViewItemChangingEventSource)
+    {
+        m_spCalendarViewItemChangingEventSource->ReferenceTrackerWalk(static_cast<EReferenceTrackerWalkType>(walkType));
+    }
+#endif
+
+    CalendarViewGenerated::OnReferenceTrackerWalk(walkType);
+}
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE CalendarViewGenerated::add_CalendarViewItemChanging(
+    _In_ wf::ITypedEventHandler<xaml_controls::CalendarView*, xaml_controls::CalendarViewItemChangingEventArgs*>* pValue,
+    _Out_ EventRegistrationToken* pToken)
+{
+#ifdef MUX_PRERELEASE
+    IFC_RETURN(CheckThread());
+    IFC_RETURN(static_cast<CalendarView*>(this)->AddCalendarViewItemChangingEventHandler(pValue, pToken));
+    return S_OK;
+#else
+    UNREFERENCED_PARAMETER(pValue);
+    ARG_VALIDRETURNPOINTER(pToken);
+    *pToken = {};
+    static constexpr WCHAR c_message[] = L"CalendarView.CalendarViewItemChanging is an experimental API that this build does not include.";
+    return ErrorHelper::OriginateError(E_NOTIMPL, ARRAYSIZE(c_message) - 1, c_message);
+#endif
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE CalendarViewGenerated::remove_CalendarViewItemChanging(EventRegistrationToken token)
+{
+    IFC_RETURN(CheckThread());
+    IFC_RETURN(static_cast<CalendarView*>(this)->RemoveCalendarViewItemChangingEventHandler(token));
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::AddCalendarViewItemChangingEventHandler(
+    _In_ wf::ITypedEventHandler<xaml_controls::CalendarView*, xaml_controls::CalendarViewItemChangingEventArgs*>* pHandler,
+    _Out_ EventRegistrationToken* pToken)
+{
+    ARG_NOTNULL_RETURN(pHandler, "value");
+    ARG_VALIDRETURNPOINTER(pToken);
+
+    if (!m_spCalendarViewItemChangingEventSource)
+    {
+        ctl::ComPtr<CalendarViewItemChangingEventSource> spEvents;
+        IFC_RETURN(ctl::ComObject<CalendarViewItemChangingEventSource>::CreateInstance(spEvents.ReleaseAndGetAddressOf()));
+        AutoReentrantReferenceLock lock(DXamlServices::GetPeerTableHost());
+        m_spCalendarViewItemChangingEventSource = std::move(spEvents);
+    }
+
+    IFC_RETURN(m_spCalendarViewItemChangingEventSource->AddHandler(pHandler));
+    pToken->value = reinterpret_cast<INT64>(pHandler);
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarView::RemoveCalendarViewItemChangingEventHandler(EventRegistrationToken token)
+{
+    auto pHandler = reinterpret_cast<wf::ITypedEventHandler<xaml_controls::CalendarView*, xaml_controls::CalendarViewItemChangingEventArgs*>*>(token.value);
+
+    if (!m_spCalendarViewItemChangingEventSource || !pHandler)
+    {
+        return S_OK;
+    }
+
+    IFC_RETURN(m_spCalendarViewItemChangingEventSource->RemoveHandler(pHandler));
+    return S_OK;
+}
+#endif
+
+_Check_return_ HRESULT CalendarView::RaiseCalendarViewItemChanging(
+    _In_ CalendarViewItem* pItem,
+    _In_ xaml_controls::CalendarViewDisplayMode displayMode,
+    _In_ bool inRecycleQueue)
+{
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (m_spCalendarViewItemChangingEventSource && m_spCalendarViewItemChangingEventSource->HasHandlers())
+    {
+        ctl::ComPtr<CalendarViewItemChangingEventArgs> spArgs;
+        IFC_RETURN(ctl::make(&spArgs));
+
+        ctl::ComPtr<xaml_primitives::ICalendarViewItem> spItem;
+        IFC_RETURN(ctl::do_query_interface(spItem, pItem));
+
+        IFC_RETURN(spArgs->put_Item(spItem.Get()));
+        IFC_RETURN(spArgs->put_DisplayMode(displayMode));
+        IFC_RETURN(spArgs->put_InRecycleQueue(inRecycleQueue ? TRUE : FALSE));
+
+        IFC_RETURN(m_spCalendarViewItemChangingEventSource->Raise(
+            this,
+            ctl::interface_cast<xaml_controls::ICalendarViewItemChangingEventArgs>(spArgs.Get())));
+    }
+#else
+    UNREFERENCED_PARAMETER(pItem);
+    UNREFERENCED_PARAMETER(displayMode);
+    UNREFERENCED_PARAMETER(inRecycleQueue);
+#endif
+
+    return S_OK;
+}
+

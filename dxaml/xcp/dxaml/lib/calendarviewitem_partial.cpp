@@ -27,11 +27,20 @@ IFACEMETHODIMP CalendarViewItem::OnTapped(
 
         if (spParentCalendarView)
         {
-            IFC(spParentCalendarView->OnSelectMonthYearItem(this, xaml::FocusState::FocusState_Pointer));
-            IFC(pArgs->put_Handled(TRUE));
+            if (IsBlackout())
+            {
+                bool ignored = false;
+                IFC(FocusSelfOrChild(xaml::FocusState::FocusState_Pointer, &ignored));
+                IFC(pArgs->put_Handled(TRUE));
+            }
+            else
+            {
+                IFC(spParentCalendarView->OnSelectMonthYearItem(this, xaml::FocusState::FocusState_Pointer));
+                IFC(pArgs->put_Handled(TRUE));
 
-            ElementSoundPlayerService* soundPlayerService = DXamlCore::GetCurrent()->GetElementSoundPlayerServiceNoRef();
-            IFC(soundPlayerService->RequestInteractionSoundForElement(xaml::ElementSoundKind_Invoke, this));
+                ElementSoundPlayerService* soundPlayerService = DXamlCore::GetCurrent()->GetElementSoundPlayerServiceNoRef();
+                IFC(soundPlayerService->RequestInteractionSoundForElement(xaml::ElementSoundKind_Invoke, this));
+            }
         }
     }
 
@@ -62,14 +71,16 @@ IFACEMETHODIMP CalendarViewItem::OnKeyDown(
 
             if (key == wsy::VirtualKey_Space || key == wsy::VirtualKey_Enter)
             {
-                IFC(spParentCalendarView->OnSelectMonthYearItem(this, xaml::FocusState::FocusState_Keyboard));
+                if (!IsBlackout())
+                {
+                    IFC(spParentCalendarView->OnSelectMonthYearItem(this, xaml::FocusState::FocusState_Keyboard));
+                    ElementSoundPlayerService* soundPlayerService = DXamlCore::GetCurrent()->GetElementSoundPlayerServiceNoRef();
+                    IFC(soundPlayerService->RequestInteractionSoundForElement(xaml::ElementSoundKind_Invoke, this));
+                }
                 IFC(pArgs->put_Handled(true));
                 // note: though we are going to change the display mode and move the focus to the new item,
                 // we still want to show a keyboard focus border before that happens (in case later we have an animation to change the display mode).
                 IFC(SetIsKeyboardFocused(true));
-
-                ElementSoundPlayerService* soundPlayerService = DXamlCore::GetCurrent()->GetElementSoundPlayerServiceNoRef();
-                IFC(soundPlayerService->RequestInteractionSoundForElement(xaml::ElementSoundKind_Invoke, this));
             }
             else
             {
@@ -93,6 +104,50 @@ _Check_return_ HRESULT CalendarViewItem::put_Date(wf::DateTime value)
 
 Cleanup:
     return hr;
+}
+#endif
+
+_Check_return_ HRESULT CalendarViewItem::OnPropertyChanged2(
+    _In_ const PropertyChangedParams& args)
+{
+    IFC_RETURN(CalendarViewItemGenerated::OnPropertyChanged2(args));
+
+    if (args.m_pDP->GetIndex() == KnownPropertyIndex::CalendarViewItem_IsBlackout)
+    {
+        bool isBlackout = false;
+        IFC_RETURN(args.m_pNewValue->GetBool(isBlackout));
+        IFC_RETURN(SetIsBlackout(isBlackout));
+    }
+
+    return S_OK;
+}
+
+#ifndef MUX_PRERELEASE
+_Check_return_ HRESULT CalendarViewItem::GetRuntimeClassNameImpl(_Out_ HSTRING* pClassName)
+{
+    return CalendarViewBaseItem::GetRuntimeClassNameImpl(pClassName);
+}
+
+HRESULT CalendarViewItem::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
+{
+    if (InlineIsEqualGUID(iid, __uuidof(DirectUI::CalendarViewItem)))
+    {
+        *ppObject = static_cast<DirectUI::CalendarViewItem*>(this);
+        AddRefOuter();
+        return S_OK;
+    }
+
+    return CalendarViewBaseItem::QueryInterfaceImpl(iid, ppObject);
+}
+
+INT CalendarViewItem::GetImplementedIIDsCount()
+{
+    return CalendarViewBaseItem::GetImplementedIIDsCount();
+}
+
+void CalendarViewItem::CopyIIDsToArray(INT first, IID* pResult)
+{
+    CalendarViewBaseItem::CopyIIDsToArray(first, pResult);
 }
 #endif
 

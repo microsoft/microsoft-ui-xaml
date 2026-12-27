@@ -135,11 +135,54 @@ IFACEMETHODIMP CalendarView::OnKeyDown(
 
             if (newMode != mode)
             {
+                bool isTargetBlackout = false;
+                if (key == wsy::VirtualKey_Down &&
+                    (mode == xaml_controls::CalendarViewDisplayMode_Year || mode == xaml_controls::CalendarViewDisplayMode_Decade))
+                {
+                    ctl::ComPtr<DependencyObject> spFocusedElement;
+                    IFC_RETURN(GetFocusedElement(&spFocusedElement));
+                    if (spFocusedElement)
+                    {
+                        ctl::ComPtr<CalendarViewItem> spFocusedItem;
+                        if (SUCCEEDED(spFocusedElement.As(&spFocusedItem)) && spFocusedItem && spFocusedItem->IsBlackout())
+                        {
+                            isTargetBlackout = true;
+                        }
+                    }
+
+                    if (!isTargetBlackout)
+                    {
+                        ctl::ComPtr<CalendarViewGeneratorHost> spHost;
+                        IFC_RETURN(GetActiveGeneratorHost(&spHost));
+                        if (auto pPanel = spHost->GetPanel())
+                        {
+                            int index = -1;
+                            IFC_RETURN(spHost->CalculateOffsetFromMinDate(m_lastDisplayedDate, &index));
+                            if (index >= 0)
+                            {
+                                ctl::ComPtr<IDependencyObject> spChildAsI;
+                                IFC_RETURN(pPanel->ContainerFromIndex(index, &spChildAsI));
+                                if (spChildAsI)
+                                {
+                                    ctl::ComPtr<CalendarViewItem> spContainer;
+                                    if (SUCCEEDED(spChildAsI.As(&spContainer)) && spContainer && spContainer->IsBlackout())
+                                    {
+                                        isTargetBlackout = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
                 handled = true;
-                // after display mode changed, we want the new item to be focused by keyboard.
-                m_focusItemAfterDisplayModeChanged = true;
-                m_focusStateAfterDisplayModeChanged = xaml::FocusState::FocusState_Keyboard;
-                IFC_RETURN(put_DisplayMode(newMode));
+                if (!isTargetBlackout)
+                {
+                    // after display mode changed, we want the new item to be focused by keyboard.
+                    m_focusItemAfterDisplayModeChanged = true;
+                    m_focusStateAfterDisplayModeChanged = xaml::FocusState::FocusState_Keyboard;
+                    IFC_RETURN(put_DisplayMode(newMode));
+                }
             }
         }
             break;

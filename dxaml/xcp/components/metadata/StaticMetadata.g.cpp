@@ -4618,7 +4618,7 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
     {
         KnownTypeIndex::CalendarViewItem, // Index name
         KnownTypeIndex::CalendarViewBaseItem, // Base index name
-        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::RequiresPeerActivation)), // Type flags
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::RequiresPeerActivation)), // Type flags
     },
     // Microsoft.UI.Xaml.Controls.Primitives.CarouselPanel
     {
@@ -18932,7 +18932,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        161, // Property slot count
+        162, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.CarouselPanel
     {
@@ -21814,7 +21814,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::IButtonBase),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarPanel),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarViewDayItem),
-    GUID{} /*GUID_NULL*/,
+    __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICalendarViewItem),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::Primitives::ICarouselPanel),
     __uuidof(ABI::Microsoft::UI::Xaml::Automation::Peers::ICheckBoxAutomationPeer),
     __uuidof(ABI::Microsoft::UI::Xaml::Automation::Peers::IComboBoxAutomationPeer),
@@ -36043,7 +36043,15 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::DateTime, // Property type
         KnownTypeIndex::CalendarViewItem, // Declaring type
         KnownTypeIndex::CalendarViewItem, // Target type
-        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Primitives.CalendarViewItem.IsBlackout
+    {
+        KnownPropertyIndex::CalendarViewItem_IsBlackout, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::CalendarViewItem, // Declaring type
+        KnownTypeIndex::CalendarViewItem, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Controls.ContentDialog.CloseButtonCommand
     {
@@ -40436,7 +40444,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::ModernCollectionBasePanel_AreStickyGroupHeadersEnabledBase, // CalendarPanel_StartIndex
     KnownPropertyIndex::CalendarViewDayItem_IsBlackout, // CalendarViewDayItem_Date
     KnownPropertyIndex::Control_Background, // CalendarViewDayItem_IsBlackout
-    KnownPropertyIndex::Control_Background, // CalendarViewItem_Date
+    KnownPropertyIndex::CalendarViewItem_IsBlackout, // CalendarViewItem_Date
+    KnownPropertyIndex::Control_Background, // CalendarViewItem_IsBlackout
     KnownPropertyIndex::ContentDialog_CloseButtonCommandParameter, // ContentDialog_CloseButtonCommand
     KnownPropertyIndex::ContentDialog_CloseButtonStyle, // ContentDialog_CloseButtonCommandParameter
     KnownPropertyIndex::ContentDialog_CloseButtonText, // ContentDialog_CloseButtonStyle
@@ -42414,6 +42423,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     160, // CalendarViewDayItem_Date
     161, // CalendarViewDayItem_IsBlackout
     160, // CalendarViewItem_Date
+    161, // CalendarViewItem_IsBlackout
     165, // ContentDialog_CloseButtonCommand
     166, // ContentDialog_CloseButtonCommandParameter
     167, // ContentDialog_CloseButtonStyle
@@ -44391,6 +44401,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Date"),
     XSTRING_PTR_STORAGE(L"IsBlackout"),
     XSTRING_PTR_STORAGE(L"Date"),
+    XSTRING_PTR_STORAGE(L"IsBlackout"),
     XSTRING_PTR_STORAGE(L"CloseButtonCommand"),
     XSTRING_PTR_STORAGE(L"CloseButtonCommandParameter"),
     XSTRING_PTR_STORAGE(L"CloseButtonStyle"),
