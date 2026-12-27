@@ -162,15 +162,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 {
                     Button runTestButton = new Button(FindElement.ById("RunTestButton"));
                     runTestButton.Invoke();
-                    LogBrushSate();
-
-                    if (result.Value.Equals("VerifyDisconnectedState: Skipped"))
-                    {
-                        Log.Error("Error: FallbackBrush in use - expecting effect brush");
-                        return;
-                    }
-
                     waiter.Wait();
+                }
+
+                LogBrushSate();
+
+                if (result.Value.Equals("VerifyDisconnectedState: Skipped"))
+                {
+                    Log.Error("Error: FallbackBrush in use - expecting effect brush");
+                    return;
                 }
 
                 Verify.AreEqual(result.Value, "VerifyDisconnectedState: Passed");

@@ -595,6 +595,7 @@ namespace Microsoft.UI.Xaml
     [CodeGen(partial: true)]
     [NativeName("CUIElement")]
     [Platform("Feature_Xaml2018", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "c47ebf2e-f068-42c2-996a-be695fa71839")]
     [Velocity(Feature = "Feature_Xaml2018")]
     [Implements(typeof(Microsoft.UI.Composition.IAnimationObject), Version = 1)]
@@ -3566,6 +3567,18 @@ namespace Microsoft.UI.Xaml
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
         [DependencyPropertyModifier(Modifier.Private)]
         public Windows.Foundation.Double MaxHeight
+        {
+            get;
+            set;
+        }
+
+        // Packaged apps restore on the first Activate and save on native destruction or session end.
+        // A private DP supports markup; CWindow::SetValue forwards it to the custom setter.
+        // See docs\design-notes\window-placement.md.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public string PlacementId
         {
             get;
             set;
