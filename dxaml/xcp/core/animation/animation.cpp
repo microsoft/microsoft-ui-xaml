@@ -469,6 +469,8 @@ _Check_return_ HRESULT CAnimation::OnBegin()
 
     auto core = GetContext();
 
+    BeginProfilerAnimationRun();
+
     // we are in the middle of an animation - this has to be valid
     ASSERT(pTimeManager);
 
@@ -498,6 +500,8 @@ _Check_return_ HRESULT CAnimation::OnBegin()
     // This may update the target object and target dependency property returned by
     // GetTargetObjectWeakRef and GetTargetDependencyPropertyIndex, respectively.
     IFC(ResolveLocalTarget(core, GetTimingParent()));
+    // Records of this run name the target it resolved, which can differ from an earlier run's.
+    CacheProfilerAnimationTarget();
 
     // Validate strictness of the property being animated.  Although we also validate all the
     // way down in UpdateEffectiveValue(), validating here will generate a failure for Storyboard.Start()

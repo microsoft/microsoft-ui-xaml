@@ -93,6 +93,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         public bool IsInputValidationEnabled { get; set; }
+
+        // Whether (and for which data types) generated C# needs to unwrap C# union items bound to DataTemplates.
+        public UnionTypeSupport UnionTypes { get; set; } = UnionTypeSupport.Unsupported;
+
         public Version TargetPlatformMinVersion { get; set; }
 
         public String XamlTypeInfoNamespace

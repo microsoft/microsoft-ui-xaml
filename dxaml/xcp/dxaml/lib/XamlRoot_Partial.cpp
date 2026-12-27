@@ -318,6 +318,10 @@ _Check_return_ HRESULT XamlRoot::GetApplicationBarService(_Out_ ctl::ComPtr<IApp
 
         IFC_RETURN(ctl::do_query_interface(service, m_applicationBarService.Get()));
         service->SetXamlRoot(this);
+
+        // ApplicationBarService depends on LayoutBoundsChangedHelper::UpdateApplicationBarServiceBounds
+        // to update app bar host bounds when the window or XamlRoot resizes.
+        GetLayoutBoundsHelperNoRef();
     }
     else
     {
