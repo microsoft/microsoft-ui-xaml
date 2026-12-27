@@ -42,12 +42,16 @@ parameters:
   runStaticAnalysis: true
   projectCaching: false
   buildProductOnly: false
+  # Monobuild supplies repository-aware indexing before the first upload; standalone defaults are unchanged.
+  indexSources: true
+  prePublishSymbolsSteps: []
   # When set (mono-build test pipeline only), download the WinUI product from the parent mono-build
   # instead of rebuilding it: for Release x86/x64/arm64 jobs, skip the Microsoft.UI.Xaml.sln product
   # build and lay the mono-build's Build-WinUI-<plat>-Release output into BuildOutput\bin so
   # MUXControls.sln (test) + scenario apps consume it via eng\consumebinaries.targets. Empty
   # (default) = standalone behavior (build the product). Debug and arm64ec jobs always build the
-  # product (the mono-build publishes Release x86/x64/arm64 only).
+  # product (the mono-build publishes Release x86/x64/arm64 only), but every job restores the
+  # mono-build's component packages.
   consumeProductFromBuildId: ''
   consumeProductFromPipeline: ''
   pgoBuildModeMSBuildArg: '/p:PGOBuildMode=$(pgoBuildMode)'
@@ -76,6 +80,9 @@ parameters:
   # path uses .dotnet only.
   msbuildInstallDir: ''
   msbuildInstallLogsDir: ''
+  # MSBuild project-level concurrency switch. Defaults to bare /m; high-core hosts (e.g. D64)
+  # can pass /m:<N> so /m x /MP stays within the machine's commit limit.
+  msbuildMaxCpuArg: '/m'
 
 steps:
   - task: NuGetAuthenticate@1
@@ -120,6 +127,9 @@ steps:
 
   - task: PowerShell@2
     displayName: GenerateVersionInfo
+    ${{ if eq(parameters.IsMonobuild, 'true') }}:
+      env:
+        WindowsAppSDKBinaryVersion: $(WindowsAppSDKBinaryVersion)
     inputs:
       filePath: '$(REPOROOT)\build\PipelineScripts\GenerateVersionInfo.ps1'
       arguments: >
@@ -139,10 +149,13 @@ steps:
   # projections). This must precede WinUI-InstallDependencies-Steps.yml: that template restores the
   # component packages at these versions, so pinning afterwards leaves the build looking for a version
   # that was never restored (W1007 on the Foundation transport winmd).
+  # Run in every job, including Debug and arm64ec, which rebuild the WinUI product: their test
+  # payloads (x86chk feeds every RunTests job) must exercise the mono-build's components, not the
+  # eng\Versions.props fallbacks.
   - ${{ if ne(parameters.consumeProductFromBuildId, '') }}:
     - task: DownloadPipelineArtifact@2
       displayName: 'Consume product: download mono-build component packages'
-      condition: and(succeeded(), eq(variables['normalizedConfiguration'],'fre'), in(variables['buildPlatform'],'x86','x64','arm64'))
+      condition: succeeded()
       inputs:
         source: specific
         runVersion: specific
@@ -157,7 +170,7 @@ steps:
         targetPath: $(Build.ArtifactStagingDirectory)\MonobuildComponents
     - task: PowerShell@2
       displayName: 'Consume product: stage component packages + pin version'
-      condition: and(succeeded(), eq(variables['normalizedConfiguration'],'fre'), in(variables['buildPlatform'],'x86','x64','arm64'))
+      condition: succeeded()
       inputs:
         targetType: inline
         script: |
@@ -212,6 +225,8 @@ steps:
       }
       nuget install $env:LkgVcToolsName -version $env:LkgVcToolsVersion -source $(WinUILKGCompilerFeedUri) -ConfigFile $(Build.SourcesDirectory)\nuget.config
     displayName: Install native compiler override
+    # Without an override, Directory.Build.props leaves the image's own compiler in place.
+    condition: and(succeeded(), ne(variables['compilerOverridePackageName'], ''))
 
   # Inject the Azure Maps token into the MapControl test page. Standalone only — the MapControl
   # test page is part of MUXControls.sln test infra which monobuild does NOT build (gated by IsMonobuild).
@@ -237,7 +252,7 @@ steps:
       solutionName: XamlCompilerPrerequisites.sln
       solutionPath: $(Build.SourcesDirectory)
       nugetConfigPath: nuget.config
-      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /m ${{parameters.additionalMSBuildOptions}}'
+      msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}}'
       msbuildInstallDir: $(_buildToolsDirectory)
       projectCaching: ${{ parameters.projectCaching }}
       runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -249,7 +264,7 @@ steps:
         solutionName: Microsoft.UI.Xaml.sln
         solutionPath: $(Build.SourcesDirectory)\dxaml
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -319,7 +334,7 @@ steps:
         solutionName: Microsoft.UI.Xaml-Product.sln
         solutionPath: $(Build.SourcesDirectory)
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} /m ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:WinUIVersion=${{ parameters.winUIVersion }} ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -374,7 +389,7 @@ steps:
         solutionName: MUXControls.sln
         solutionPath: $(Build.SourcesDirectory)\controls
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true /m ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
@@ -390,6 +405,7 @@ steps:
         MUXFinalRelease: ${{ parameters.MUXFinalRelease }}
         additionalMSBuildOptions: ${{ parameters.additionalMSBuildOptions }}
         msbuildInstallDir: $(_buildToolsDirectory)
+        msbuildMaxCpuArg: ${{ parameters.msbuildMaxCpuArg }}
 
   # Tabular builds as part of MUXControls.sln. Microsoft.UI.Xaml.Controls.Tabular.vcxproj carries
   # build-order-only ProjectReferences to MergedWinMD and to MUXC's controls DLL, so the solution
@@ -412,16 +428,21 @@ steps:
   # localized .mui that come from Microsoft.Internal.WinUILocalizationResources (split from a
   # differently-versioned binary). Windows silently rejects a mismatched .mui and falls back to
   # UltimateFallbackLanguage (en-US), so every non-English string renders in English. Re-stamp each
-  # .mui with the checksum of the binary it sits beside. Content is already correct for this source;
-  # only the stamp is wrong.
+  # .mui with the unified version, WinUI source revision, and checksum before signing.
+  # Windows can also read the visible version properties from these localized satellites.
   - ${{ if eq(parameters.IsMonobuild, 'true') }}:
     - task: PowerShell@2
-      displayName: 'Re-stamp localized .mui checksums against the built binaries'
+      displayName: 'Stamp localized .mui versions, source revisions, and checksums'
       inputs:
         targetType: inline
         script: |
+          Set-StrictMode -Version 2.0
           $ErrorActionPreference = 'Stop'
           $root = '${{ parameters.buildArtifactsDirectory }}'
+          $sourceRevision = & git -C '$(Build.SourcesDirectory)' rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $sourceRevision -notmatch '^[0-9a-fA-F]{40}$') {
+              throw 'Could not resolve the WinUI source revision for localized version metadata.'
+          }
 
           $muirct = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter 'muirct.exe' -ErrorAction SilentlyContinue |
                     Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
@@ -446,6 +467,7 @@ steps:
                   foreach ($langDir in $langDirs) {
                       $mui = Join-Path $langDir.FullName "$dllName.mui"
                       if (-not (Test-Path $mui)) { continue }
+                      & '$(Build.SourcesDirectory)\build\PipelineScripts\Set-LocalizedResourceVersion.ps1' -Path $mui -Version '$(WindowsAppSDKBinaryVersion)' -SourceRevision $sourceRevision | Out-Null
                       if ((Get-MuiChecksum $mui) -eq $want) { $alreadyOk++; continue }
                       & $muirct.FullName -c $dll.FullName -e $mui 2>&1 | Out-Null
                       if ((Get-MuiChecksum $mui) -eq $want) {
@@ -528,22 +550,29 @@ steps:
     condition: and(succeeded(), eq(variables['buildConfiguration'], 'Release'))
     inputs:
       sourceFolder: ${{ parameters.buildArtifactsDirectory }}\packaging\
-      # We only want to copy GenXbf from the packaging output if its target architecture
-      # actually matches the target architecture of the current build (that is, it exists
-      # because it is an intended product binary, not a side effect of needing to satisfy
-      # a build-time dependency)
+      # We only want to copy GenXbf and the XAML compiler from the packaging output if their
+      # target architecture actually matches the target architecture of the current build (that
+      # is, they exist because they are intended product binaries, not a side effect of needing
+      # to satisfy a build-time dependency: every flavor builds the x64 ones it runs)
       contents: |
         **\*
         !**\*.pdb
         !**\tools\!($(buildPlatform))\GenXbf.dll
+        !**\tools\!(win-$(buildPlatform))\XamlCompiler.exe
       targetFolder: $(ob_outputDirectory)\packaging
 
+  - ${{ each step in parameters.prePublishSymbolsSteps }}:
+    - ${{ step }}
+
+  # Authenticate symbol publishing with the job's System.AccessToken instead of relying on an external PAT.
   - task: PublishSymbols@2
     displayName: 'Publish full symbols to internal symbol server'
     condition: and(succeeded(), ne(variables['Build.Repository.Provider'], 'GitHub'), ne(variables['Build.Repository.Provider'], 'GitHubEnterprise'))
     inputs:
       SearchPattern: '${{ parameters.buildArtifactsDirectory }}\bin\$(buildOutput)$(normalizedConfiguration)\Symbols\Product\**\*.pdb'
       SymbolServerType: 'TeamServices'
+      IndexSources: ${{ parameters.indexSources }}
+      Pat: $(System.AccessToken)
     # There is a bug which causes this task to fail if LIB includes an inaccessible path (even though it does not depend on it).
     # To work around this issue, we just force LIB to be any dir that we know exists.
     env:
@@ -557,6 +586,7 @@ steps:
       inputs:
         SearchPattern: '${{ parameters.buildArtifactsDirectory }}\bin\$(buildOutput)$(normalizedConfiguration)\Symbols\Test\TestInfra\**\*.pdb'
         SymbolServerType: 'TeamServices'
+        Pat: $(System.AccessToken)
       env:
         LIB: $(Build.SourcesDirectory)
 
@@ -611,6 +641,7 @@ steps:
   - ${{ if eq(parameters.signOutput, true) }}:
     - template: WinUI-EsrpCodeSigning-Wrapper.yml
       parameters:
+        IsOfficial: ${{ parameters.IsOfficial }}
         IsMonobuild: ${{ parameters.IsMonobuild }}
         InnerParams:
           FolderPath: '$(ob_outputDirectory)'
@@ -628,9 +659,7 @@ steps:
             **/Microsoft.ui.xaml.resources.19h1.dll
             **/Microsoft.ui.xaml.resources.common.dll
             **/WinUIEdit.dll
-            **/Microsoft.UI.Xaml.Markup.Compiler.dll
-            **/Microsoft.UI.Xaml.Markup.Compiler.IO.dll
-            **/Microsoft.UI.Xaml.Markup.Compiler.MSBuildInterop.dll
+            **/Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll
             **/Microsoft.UI.Xaml.Design.dll
             **/XamlCompiler.exe
             **/GenXbf.dll
