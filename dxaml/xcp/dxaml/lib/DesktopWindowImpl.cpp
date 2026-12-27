@@ -510,6 +510,78 @@ _Check_return_ HRESULT DesktopWindowImpl::put_PlacementIdImpl(_In_opt_ HSTRING v
     return S_OK;
 }
 
+void DesktopWindowImpl::ConvertWindowPlacementToRestoreBoundsInDips(RECT normalRect, _Out_ wf::Rect* pValue)
+{
+    // GetWindowPlacement returns workspace coordinates for top-level windows without
+    // WS_EX_TOOLWINDOW, and screen coordinates when WS_EX_TOOLWINDOW is set.
+    const LONG_PTR exStyle = ::GetWindowLongPtrW(m_hwnd.get(), GWL_EXSTYLE);
+    if ((exStyle & WS_EX_TOOLWINDOW) == 0)
+    {
+        HMONITOR monitor = ::MonitorFromWindow(m_hwnd.get(), MONITOR_DEFAULTTONEAREST);
+        if (monitor != nullptr)
+        {
+            MONITORINFO monitorInfo{};
+            monitorInfo.cbSize = sizeof(monitorInfo);
+            if (::GetMonitorInfoW(monitor, &monitorInfo) != 0)
+            {
+                const LONG deltaX = monitorInfo.rcWork.left - monitorInfo.rcMonitor.left;
+                const LONG deltaY = monitorInfo.rcWork.top - monitorInfo.rcMonitor.top;
+                ::OffsetRect(&normalRect, deltaX, deltaY);
+            }
+        }
+    }
+
+    const UINT dpi = ::GetDpiForWindow(m_hwnd.get());
+    const double rasterizationScale = (dpi != 0)
+        ? (static_cast<double>(dpi) / static_cast<double>(USER_DEFAULT_SCREEN_DPI))
+        : 1.0;
+
+    pValue->X = static_cast<float>(normalRect.left / rasterizationScale);
+    pValue->Y = static_cast<float>(normalRect.top / rasterizationScale);
+    pValue->Width = static_cast<float>((std::max)(0L, normalRect.right - normalRect.left) / rasterizationScale);
+    pValue->Height = static_cast<float>((std::max)(0L, normalRect.bottom - normalRect.top) / rasterizationScale);
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::GetWin32RestoreBoundsInDips(_Out_ wf::Rect* pValue)
+{
+    IFCPTR_RETURN(pValue);
+    *pValue = {};
+
+    WINDOWPLACEMENT placement{};
+    placement.length = sizeof(placement);
+    if (::GetWindowPlacement(m_hwnd.get(), &placement) == 0)
+    {
+        HRESULT hr = HRESULT_FROM_WIN32(::GetLastError());
+        IFC_RETURN(ErrorHelper::OriginateErrorUsingResourceID(SUCCEEDED(hr) ? E_FAIL : hr, ERROR_WINDOW_DESKTOP_BOUNDS_FAILED));
+    }
+
+    ConvertWindowPlacementToRestoreBoundsInDips(placement.rcNormalPosition, pValue);
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::get_RestoreBoundsImpl(_Out_ wf::Rect* pValue)
+{
+    ASSERT(AreNewWindowingApisEnabled());
+
+    IFCPTR_RETURN(pValue);
+    *pValue = {};
+
+    IFC_RETURN(CheckIsWindowClosed());
+
+    // In a non-sizing presenter (FullScreen/CompactOverlay), the OS overwrites
+    // WINDOWPLACEMENT.rcNormalPosition with the live full-screen or PiP rect.
+    // Return the restored outer bounds tracked while on an Overlapped presenter,
+    // matching Width/Height's fallback behavior.
+    if (!AppWindowPresenterSupportsSizing() && m_trackedRestoredOuterBounds)
+    {
+        *pValue = *m_trackedRestoredOuterBounds;
+        return S_OK;
+    }
+
+    IFC_RETURN(GetWin32RestoreBoundsInDips(pValue));
+    return S_OK;
+}
+
 bool DesktopWindowImpl::HasOverlappedPresenter()
 {
     // Check the live presenter: apps can switch presenters between activation and close.
@@ -655,6 +727,11 @@ void DesktopWindowImpl::TryApplySavedWindowPlacement()
             const float scale = GetWindowScale();
             SetTrackedRestoredSize(restoredClientSize,
                 wf::Size{ static_cast<float>(chromePx.cx) / scale, static_cast<float>(chromePx.cy) / scale });
+            wf::Rect restoredOuterBounds{};
+            if (SUCCEEDED(GetWin32RestoreBoundsInDips(&restoredOuterBounds)))
+            {
+                m_trackedRestoredOuterBounds = restoredOuterBounds;
+            }
 
             return;
         }
@@ -757,6 +834,7 @@ _Check_return_ HRESULT DesktopWindowImpl::ActivateImpl()
     {
         m_placementState = PlacementState::SavingDisabledForPresenter;
         RefreshWindowPlacementEligibility();
+        TrackLastRestoredClientSize();
     }
 
     return S_OK;
@@ -1226,6 +1304,12 @@ _Check_return_ HRESULT DesktopWindowImpl::ApplyRestoredClientSizeInDips(std::opt
                       static_cast<float>((restoredOuterHeight - chromeSize.cy) / scale) },
             wf::Size{ static_cast<float>(chromeSize.cx) / scale,
                       static_cast<float>(chromeSize.cy) / scale });
+        if (!m_bIsClosed)
+        {
+            wf::Rect restoredOuterBounds{};
+            ConvertWindowPlacementToRestoreBoundsInDips(placement.rcNormalPosition, &restoredOuterBounds);
+            m_trackedRestoredOuterBounds = restoredOuterBounds;
+        }
 
         return S_OK;
     }
@@ -2122,11 +2206,21 @@ void DesktopWindowImpl::TrackLastRestoredClientSize()
             wf::Size{ bounds.Width, bounds.Height },
             wf::Size{ static_cast<float>(chromePx.cx) / scale, static_cast<float>(chromePx.cy) / scale });
     }
+
+    wf::Rect restoredOuterBounds{};
+    if (SUCCEEDED(GetWin32RestoreBoundsInDips(&restoredOuterBounds)))
+    {
+        m_trackedRestoredOuterBounds = restoredOuterBounds;
+    }
 }
 
 _Check_return_ HRESULT DesktopWindowImpl::OnMoved(WPARAM wParam, LPARAM lParam)
 {
     RepositionWindowToDesktopWindowXamlSourceWindowDimensions(wParam, lParam);
+    if (AreNewWindowingApisEnabled() && m_hwnd && !m_inSizeMove)
+    {
+        ScheduleTrackLastRestoredClientSize();
+    }
     return S_OK;
 }
 

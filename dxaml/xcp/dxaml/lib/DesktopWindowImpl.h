@@ -38,6 +38,7 @@ namespace DirectUI
         _Check_return_ HRESULT put_TitleImpl(_In_opt_ HSTRING value) override;
         _Check_return_ HRESULT get_PlacementIdImpl(_Out_ HSTRING* value) override;
         _Check_return_ HRESULT put_PlacementIdImpl(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT get_RestoreBoundsImpl(_Out_ wf::Rect* pValue) override;
         IFACEMETHOD(add_Activated)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
         IFACEMETHOD(remove_Activated)(EventRegistrationToken tToken) override;
         IFACEMETHOD(add_Closed)(_In_ wf::ITypedEventHandler<IInspectable*, xaml::WindowEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken) override;
@@ -177,6 +178,9 @@ namespace DirectUI
         // Reads the Win32 restore size (rcNormalPosition) while maximized/minimized. Sets the out flag
         // only in that case; otherwise the caller falls back to another source.
         _Check_return_ HRESULT TryGetWin32RestoredClientSizeInDips(_Out_ bool* pUseRestoredClientSize, _Out_ wf::Size* pValue);
+        // Reads WINDOWPLACEMENT.rcNormalPosition and converts it to screen coordinates in DIPs.
+        _Check_return_ HRESULT GetWin32RestoreBoundsInDips(_Out_ wf::Rect* pValue);
+        void ConvertWindowPlacementToRestoreBoundsInDips(RECT normalRect, _Out_ wf::Rect* pValue);
 
         // Live chrome (outer minus client) in pixels
         _Check_return_ HRESULT MeasureLiveChromeInPixels(_Out_ SIZE* pChromeSize);
@@ -277,6 +281,10 @@ namespace DirectUI
             bool extendsContentIntoTitleBar = false;
         };
         std::optional<TrackedRestoredSize> m_trackedRestoredSize;
+
+        // Restored outer bounds (in screen DIPs) tracked while the window is in an Overlapped
+        // presenter so RestoreBounds does not report the live FullScreen/CompactOverlay rect.
+        std::optional<wf::Rect> m_trackedRestoredOuterBounds;
 
         // When true, we're applying a restored-size request through SetWindowPos and expect a synchronous WM_SIZE.
         // On the next WM_SIZE, clear this flag and track the size before raising Window.SizeChanged.
