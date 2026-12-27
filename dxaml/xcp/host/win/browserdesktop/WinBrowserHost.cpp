@@ -334,10 +334,16 @@ CXcpBrowserHost::OnTick()
         m_fForceRedraw = false;
 
         // Call CORE drawing
-        IFC(m_pNWRenderTarget->Draw(
+        const HRESULT hrDraw = m_pNWRenderTarget->Draw(
             m_pcs,
             forceRedraw,
-            &frameDrawn));
+            &frameDrawn);
+        if (FAILED(hrDraw))
+        {
+            // The redraw may not have happened, so the next frame still has to do it.
+            m_fForceRedraw = m_fForceRedraw || forceRedraw;
+        }
+        IFC(hrDraw);
 
         // TODO: HWPC: Move frame rate counter to CCoreServices
         if (frameDrawn)

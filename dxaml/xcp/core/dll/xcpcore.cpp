@@ -3390,6 +3390,7 @@ CCoreServices::CLR_CleanupNativePeers()
 _Check_return_ HRESULT
 CCoreServices::FlushDeferredAnimationOperationQueue(bool doDeferredOperation)
 {
+    HRESULT hr = S_OK;
     bool hadQueuedOperation = !m_deferredAnimationOperationQueue.empty();
 
     while (m_deferredAnimationOperationQueue.size() > 0)
@@ -3404,23 +3405,25 @@ CCoreServices::FlushDeferredAnimationOperationQueue(bool doDeferredOperation)
             // assuming it didn't result in a failfast, we'll abort flushing the queue
             // for now, but leave it untouched and pick it up again at some point in
             // the future.
-            const HRESULT hr = deferredAnimationOperation->Execute();
+            hr = deferredAnimationOperation->Execute();
             if (FAILED(hr))
             {
                 // Ask for a frame to do that. If this error ends a frame, the new one also
                 // does the layout and rendering that are still missing.
                 RequestAdditionalFrame(RequestFrameReason::AnimationTick);
-                IFC_RETURN(hr);
+                break;
             }
         }
     }
 
-    if (hadQueuedOperation)
+    // If the last operation failed, the queue is empty too, and no later flush would report it.
+    if (hadQueuedOperation && m_deferredAnimationOperationQueue.empty())
     {
         IFCFAILFAST(SetHasDeferredAnimationOperationsEventSignaledStatus(FALSE /* bSignaled */));
         IFCFAILFAST(SetDeferredAnimationOperationsCompleteEvent());
     }
 
+    IFC_RETURN(hr);
     return S_OK;
 }
 
@@ -4388,18 +4391,12 @@ _Check_return_ HRESULT CCoreServices::Tick(
             hasActiveFiniteAnimations
             );
 
-        // If there are any pending SetValue calls (queued during Tick),
-        // invoke them or remove them now, depending on whether the Tick worked
-        // or not.
-        if (SUCCEEDED(hrTick))
-        {
-            IFC_RETURN(FlushDeferredAnimationOperationQueue());
-        }
-        else
-        {
-            IGNOREHR(FlushDeferredAnimationOperationQueue(false /*fDoDeferredOperation*/));
-            IFC_RETURN(hrTick);
-        }
+        // If the Tick failed, pending SetValue calls (queued during Tick) stay in
+        // the queue. The app can handle the error, and an animation that has ended
+        // doesn't queue its last value again. They are invoked after the next Tick
+        // that works.
+        IFC_RETURN(hrTick);
+        IFC_RETURN(FlushDeferredAnimationOperationQueue());
     }
 
     if (m_pEventManager)

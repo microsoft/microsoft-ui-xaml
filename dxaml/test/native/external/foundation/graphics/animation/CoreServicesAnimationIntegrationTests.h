@@ -41,6 +41,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // Unhandled errors are process-wide state; the method runs in its own process.
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(RefusedValueKeepsLastValuesOfOtherAnimations)
+            TEST_METHOD_PROPERTY(L"Description", L"When a property refuses the value of an animation in the frame in which other animations end, those still set their last value: one of another storyboard on a library control's own property, and one that comes later in the same nested storyboard. The app gets one error for each refused animation.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(WindowGetsIdleAfterErrorInLastAnimatedValue)
+            TEST_METHOD_PROPERTY(L"Description", L"When a property changed callback of the app throws for the only animated value of a frame, the window still gets idle after the app has handled the error, without a call to the storyboard.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SeekWorksAgainAfterRefusedValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Storyboard.SeekAlignedToLastTick fails for a time at which the property refuses the value of the animation. After the app has caught that error, a seek to another time of the same storyboard sets the value of that time.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

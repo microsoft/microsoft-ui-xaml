@@ -26,11 +26,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         using xaml_animation::ClockState;
         using xaml_animation::Storyboard;
 
-        xaml::Duration DurationFromSeconds(double seconds)
+        wf::TimeSpan TimeSpanFromSeconds(double seconds)
         {
             wf::TimeSpan span;
             span.Duration = static_cast<INT64>(seconds * 10000000.0);
-            return xaml::DurationHelper::FromTimeSpan(span);
+            return span;
+        }
+
+        xaml::Duration DurationFromSeconds(double seconds)
+        {
+            return xaml::DurationHelper::FromTimeSpan(TimeSpanFromSeconds(seconds));
         }
 
         xaml_animation::DoubleAnimation^ MakeDoubleAnimation(double to)
@@ -47,6 +52,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             animation->To = to;
             animation->Duration = DurationFromSeconds(0);
             return animation;
+        }
+
+        void AppendAnimation(Storyboard^ storyboard, xaml_animation::Timeline^ animation, xaml::DependencyObject^ target, Platform::String^ path)
+        {
+            Storyboard::SetTarget(animation, target);
+            Storyboard::SetTargetProperty(animation, path);
+            storyboard->Children->Append(animation);
+        }
+
+        void AppendPaddingKeyFrame(xaml_animation::ObjectAnimationUsingKeyFrames^ animation, double seconds, double padding)
+        {
+            auto keyFrame = ref new xaml_animation::DiscreteObjectKeyFrame();
+            keyFrame->KeyTime = xaml_animation::KeyTimeHelper::FromTimeSpan(TimeSpanFromSeconds(seconds));
+            keyFrame->Value = xaml::Thickness{ padding, padding, padding, padding };
+            animation->KeyFrames->Append(keyFrame);
+        }
+
+        // Must run on the UI thread. The event is set for each unhandled error, and the app goes on.
+        wf::EventRegistrationToken HandleUnhandledErrors(const std::shared_ptr<Event>& error)
+        {
+            return xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
+                [error](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
+                {
+                    LOG_OUTPUT(L"UnhandledException 0x%08x", args->Exception.Value);
+                    args->Handled = true;
+                    error->Set();
+                });
         }
 
         struct BeginResult
@@ -640,13 +672,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         RunOnUIThread([&]()
         {
-            unhandledToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
-                [error](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
-                {
-                    LOG_OUTPUT(L"UnhandledException 0x%08x", args->Exception.Value);
-                    args->Handled = true;
-                    error->Set();
-                });
+            unhandledToken = HandleUnhandledErrors(error);
 
             border = ref new xaml_controls::Border();
             border->Height = 20;
@@ -749,6 +775,220 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         wh->WaitForIdle();
         VERIFY_ARE_EQUAL(1, error->TimesFired());
+    }
+
+    void CoreServicesAnimationIntegrationTests::RefusedValueKeepsLastValuesOfOtherAnimations()
+    {
+        // No TestCleanupWrapper: it would wait for minutes if the window is not drawn any more.
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        auto error = std::make_shared<Event>();
+        auto resized = std::make_shared<Event>();
+        xaml_controls::Border^ border = nullptr;
+        xaml_controls::ProgressRing^ ring = nullptr;
+        Storyboard^ refused = nullptr;
+        Storyboard^ other = nullptr;
+        wf::EventRegistrationToken unhandledToken = {};
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            xaml::Application::Current->UnhandledException -= unhandledToken;
+            for (auto storyboard : { refused, other })
+            {
+                if (storyboard)
+                {
+                    storyboard->Stop();
+                }
+            }
+            refused = nullptr;
+            other = nullptr;
+            border = nullptr;
+            ring = nullptr;
+        });
+
+        RunOnUIThread([&]()
+        {
+            unhandledToken = HandleUnhandledErrors(error);
+            border = ref new xaml_controls::Border();
+            border->Height = 20;
+            // Value is not a built-in XAML property. An animation sets such a property after all animations have ticked.
+            ring = ref new xaml_controls::ProgressRing();
+            ring->IsIndeterminate = false;
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(border);
+            root->Children->Append(ring);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        LOG_OUTPUT(L"> An animation of another storyboard ends in the same frame.");
+        RunOnUIThread([&]()
+        {
+            refused = ref new Storyboard();
+            auto padding = ref new xaml_animation::ObjectAnimationUsingKeyFrames();
+            AppendPaddingKeyFrame(padding, 0, -1);
+            AppendAnimation(refused, padding, border, L"Padding");
+            other = ref new Storyboard();
+            auto value = MakeDoubleAnimation(42);
+            value->EnableDependentAnimation = true;
+            AppendAnimation(other, value, ring, L"(Value)");
+
+            // The storyboard that begins last ticks first, so its value is waiting when the other one fails.
+            refused->Begin();
+            other->Begin();
+        });
+        error->WaitForDefault();
+        wh->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(42.0, ring->Value, L"The other animation has set its last value.");
+            VERIFY_ARE_EQUAL(0.0, border->Padding.Top);
+            refused->Stop();
+        });
+        VERIFY_ARE_EQUAL(1, error->TimesFired());
+
+        LOG_OUTPUT(L"> A later animation of the same nested storyboard ends in the same frame.");
+        error->Reset();
+        RunOnUIThread([&]()
+        {
+            border->SizeChanged += ref new xaml::SizeChangedEventHandler([resized](Platform::Object^, xaml::SizeChangedEventArgs^)
+            {
+                resized->Set();
+            });
+
+            auto nested = ref new Storyboard();
+            auto padding = ref new xaml_animation::ObjectAnimationUsingKeyFrames();
+            AppendPaddingKeyFrame(padding, 0, -1);
+            AppendAnimation(nested, padding, border, L"Padding");
+            auto height = MakeDoubleAnimation(40);
+            height->EnableDependentAnimation = true;
+            AppendAnimation(nested, height, border, L"Height");
+
+            // The outer storyboard goes on after the nested one has ended.
+            refused = ref new Storyboard();
+            refused->Duration = xaml::DurationHelper::Forever;
+            refused->Children->Append(nested);
+            refused->Begin();
+        });
+        error->WaitForDefault();
+        VERIFY_IS_TRUE(resized->WaitForNoThrow(), L"The later animation has set its last value.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(40.0, border->ActualHeight);
+            VERIFY_ARE_EQUAL(0.0, border->Padding.Top);
+        });
+        VERIFY_ARE_EQUAL(1, error->TimesFired());
+    }
+
+    void CoreServicesAnimationIntegrationTests::WindowGetsIdleAfterErrorInLastAnimatedValue()
+    {
+        // No TestCleanupWrapper: it would wait for minutes if the window doesn't get idle.
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        auto error = std::make_shared<Event>();
+        xaml_controls::ProgressRing^ ring = nullptr;
+        Storyboard^ storyboard = nullptr;
+        wf::EventRegistrationToken unhandledToken = {};
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            xaml::Application::Current->UnhandledException -= unhandledToken;
+            if (storyboard)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            ring = nullptr;
+        });
+
+        RunOnUIThread([&]()
+        {
+            unhandledToken = HandleUnhandledErrors(error);
+            ring = ref new xaml_controls::ProgressRing();
+            ring->IsIndeterminate = false;
+            auto root = ref new xaml_controls::Canvas();
+            root->Children->Append(ring);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto thrown = std::make_shared<bool>(false);
+            ring->RegisterPropertyChangedCallback(xaml_controls::ProgressRing::ValueProperty, ref new xaml::DependencyPropertyChangedCallback(
+                [thrown](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    if (!*thrown)
+                    {
+                        *thrown = true;
+                        throw ref new Platform::FailureException();
+                    }
+                }));
+
+            storyboard = ref new Storyboard();
+            auto value = MakeDoubleAnimation(42);
+            value->EnableDependentAnimation = true;
+            AppendAnimation(storyboard, value, ring, L"(Value)");
+            storyboard->Begin();
+        });
+        error->WaitForDefault();
+
+        // Storyboard.Stop would hide a window that doesn't get idle, so it comes later.
+        wh->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(42.0, ring->Value); });
+        VERIFY_ARE_EQUAL(1, error->TimesFired());
+    }
+
+    void CoreServicesAnimationIntegrationTests::SeekWorksAgainAfterRefusedValue()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        xaml_controls::Border^ border = nullptr;
+        Storyboard^ storyboard = nullptr;
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            if (storyboard)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            border = nullptr;
+        });
+
+        RunOnUIThread([&]()
+        {
+            border = ref new xaml_controls::Border();
+            wh->WindowContent = border;
+
+            auto padding = ref new xaml_animation::ObjectAnimationUsingKeyFrames();
+            padding->Duration = DurationFromSeconds(1);
+            AppendPaddingKeyFrame(padding, 0.1, 5);
+            AppendPaddingKeyFrame(padding, 0.5, -1);
+            storyboard = ref new Storyboard();
+            AppendAnimation(storyboard, padding, border, L"Padding");
+            storyboard->Begin();
+            storyboard->Pause();
+        });
+        wh->WaitForIdle();
+
+        HRESULT refusedSeek = E_PENDING;
+        HRESULT otherSeek = E_PENDING;
+        double otherPadding = -1;
+        RunOnUIThread([&]()
+        {
+            refusedSeek = CaptureHResult([&]() { storyboard->SeekAlignedToLastTick(TimeSpanFromSeconds(0.6)); });
+            otherSeek = CaptureHResult([&]() { storyboard->SeekAlignedToLastTick(TimeSpanFromSeconds(0.2)); });
+            otherPadding = border->Padding.Top;
+            storyboard->Stop();
+        });
+        wh->WaitForIdle();
+
+        LOG_OUTPUT(L"Seek to the refused value: 0x%08x, to the other one: 0x%08x, padding %f", refusedSeek, otherSeek, otherPadding);
+        VERIFY_IS_TRUE(FAILED(refusedSeek) && refusedSeek != E_PENDING);
+        VERIFY_SUCCEEDED(otherSeek);
+        VERIFY_ARE_EQUAL(5.0, otherPadding, L"The second seek sets the value of its time.");
     }
 
 } } } } } }
