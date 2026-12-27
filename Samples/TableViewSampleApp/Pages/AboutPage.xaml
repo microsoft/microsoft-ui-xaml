@@ -17,7 +17,7 @@
             <controls:SamplePageHeader
                 Grid.Row="0"
                 Title="About"
-                Description="A samples app that ships alongside the in-development Microsoft.UI.Xaml.Controls.Tabular.TableView control and shows its model-first TableView and TableViewSource surface page by page."/>
+                Description="A samples app that ships alongside the in-development Microsoft.UI.Xaml.Controls.Tabular.TableView control and shows its TableView surface, shaped through CollectionViewSource, page by page."/>
 
             <Grid Grid.Row="1" RowSpacing="12" ColumnSpacing="32">
                 <Grid.ColumnDefinitions>
@@ -38,7 +38,7 @@
                 <TextBlock Grid.Row="0" Grid.Column="0" Text="Audience" VerticalAlignment="Top"
                            Style="{ThemeResource BodyStrongTextBlockStyle}"/>
                 <TextBlock Grid.Row="0" Grid.Column="1"
-                           Text="Partner teams (File Explorer, Task Manager, and other Windows surfaces) evaluating the aligned TableView and TableViewSource API surface."
+                           Text="Partner teams (File Explorer, Task Manager, and other Windows surfaces) evaluating the aligned TableView API surface."
                            Style="{ThemeResource BodyTextBlockStyle}"
                            TextWrapping="Wrap"/>
 
@@ -78,10 +78,10 @@
                 <TextBlock Grid.Row="4" Grid.Column="0" Text="API snapshot" VerticalAlignment="Top"
                            Style="{ThemeResource BodyStrongTextBlockStyle}"/>
                 <StackPanel Grid.Row="4" Grid.Column="1" Spacing="2">
-                    <TextBlock Text="ItemsSource is set in code-behind from TableViewSource.From(items).Filter(...).GroupBy(..., identity).Sort(...)."
+                    <TextBlock Text="ItemsSource is a CollectionViewSource View with Filter, GroupDescriptions and SortDescriptions."
                                Style="{ThemeResource BodyTextBlockStyle}"
                                TextWrapping="Wrap"/>
-                    <TextBlock Text="Columns: TableViewTextColumn (lightweight bound text, sortable via SortMemberPath) and TableViewTemplateColumn (DataTemplate cells)."
+                    <TextBlock Text="Columns: TableViewTemplateColumn (DataTemplate cells; a TextBlock template gives bound text, sortable via SortMemberPath)."
                                Style="{ThemeResource CaptionTextBlockStyle}"
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                TextWrapping="Wrap"/>
@@ -107,12 +107,11 @@
                     <TextBlock TextWrapping="Wrap" Style="{ThemeResource BodyTextBlockStyle}">
                         <Run Text="Report a bug in the public Microsoft UI XAML repository:"/>
                     </TextBlock>
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Button x:Name="ReportIssueButton" Content="Report on GitHub"
-                                AutomationProperties.AutomationId="AboutReportIssueButton"
-                                AutomationProperties.Name="Report an issue on GitHub"
-                                AutomationProperties.HelpText="Opens the public Microsoft UI XAML bug report template in a browser."
-                                ToolTipService.ToolTip="Opens the public Microsoft UI XAML bug report template on GitHub."/>
+                    <StackPanel Spacing="8">
+                        <HyperlinkButton x:Name="ReportIssueButton" Content="Report an issue on GitHub"
+                                         AutomationProperties.AutomationId="AboutReportIssueButton"
+                                         AutomationProperties.HelpText="Opens the public Microsoft UI XAML bug report template in a browser."
+                                         ToolTipService.ToolTip="Opens the public Microsoft UI XAML bug report template on GitHub."/>
                         <Button x:Name="CopyAutoFillButton"
                                 AutomationProperties.AutomationId="AboutCopyAutoFillButton"
                                 AutomationProperties.Name="Copy auto-fill details"

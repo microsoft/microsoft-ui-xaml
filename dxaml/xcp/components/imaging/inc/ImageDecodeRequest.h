@@ -48,6 +48,7 @@ public:
     XSIZE GetDecodedSize() const override;
 
     bool HasDecoder() const override { return m_imageDecoder != nullptr; }
+    bool IsWaitingForDecode() const { return m_isWaitingForDecode; }
 
 private:
     void AddToGlobalCount();
@@ -61,4 +62,5 @@ private:
     std::unique_ptr<AsyncImageDecoder> m_imageDecoder;
     xref_ptr<ImageDecodeParams> m_decodeParams;
     bool m_inPendingGlobalCount;
+    bool m_isWaitingForDecode;
 };

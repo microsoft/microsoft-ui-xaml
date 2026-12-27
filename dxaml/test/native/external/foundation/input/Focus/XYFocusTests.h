@@ -37,7 +37,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(MediaTransportControlsTest)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies automatic focus when Media Transport controls are showing")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Te.ProcessHost.exe crash
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // _MEDIA_REMOVED_
             END_TEST_METHOD()
 
@@ -202,6 +202,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"When using private api: IgnoreOcclusivity, we should choose a candidate even when occluded")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(FindNextFocusWithClipHonorsIgnoreClipping)
+                TEST_METHOD_PROPERTY(L"Description", L"FindNextFocusWithSearchRootIgnoreEngagementWithClip ranks a candidate scrolled out of a ScrollViewer only when ignoreClipping is set and a candidate outside the directional cone only when ignoreCone is set; rejects a null, non-DependencyObject or None-direction query")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(NoFocusCandidateFoundFromHyperlinkRaisedOnTextBlock)
+                TEST_METHOD_PROPERTY(L"Description", L"An arrow key with no XY candidate from a keyboard-focused Hyperlink raises NoFocusCandidateFound once on the containing TextBlock with the Hyperlink as OriginalSource; from a Button it is raised on the Button")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AutoFocusRuntimeOverridesApplied)
+                TEST_METHOD_PROPERTY(L"Description", L"A focus manager created while the AutoFocus runtime overrides are enabled ranks XY candidates with the overridden weights (unset registry values give weight 0)")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+                TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method") // The overridden XY ranking weights are process-wide and are never restored.
             END_TEST_METHOD()
 
         private:
