@@ -1,0 +1,58 @@
+<!-- Copyright (c) Microsoft Corporation. All rights reserved. Licensed under the MIT License. See LICENSE in the project root for license information. -->
+<local:TestPage
+    x:Class="MUXControlsTestApp.MenuBarCoveragePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:MUXControlsTestApp"
+    xmlns:muxc="using:Microsoft.UI.Xaml.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <Grid Background="{ThemeResource ApplicationPageBackgroundThemeBrush}" Margin="12">
+        <StackPanel>
+            <TextBlock Text="Right-to-left menu bar" Style="{ThemeResource StandardGroupHeader}"/>
+            <muxc:MenuBar x:Name="RtlMenuBar" AutomationProperties.AutomationId="RtlMenuBar" FlowDirection="RightToLeft">
+                <muxc:MenuBarItem x:Name="FirstItem" AutomationProperties.AutomationId="FirstItem" Title="First">
+                    <MenuFlyoutItem Text="First one"/>
+                    <MenuFlyoutItem Text="First two"/>
+                </muxc:MenuBarItem>
+                <muxc:MenuBarItem x:Name="SecondItem" AutomationProperties.AutomationId="SecondItem" Title="Second">
+                    <MenuFlyoutItem Text="Second one"/>
+                    <MenuFlyoutItem Text="Second two"/>
+                </muxc:MenuBarItem>
+                <muxc:MenuBarItem x:Name="ThirdItem" AutomationProperties.AutomationId="ThirdItem" Title="Third">
+                    <MenuFlyoutItem Text="Third one"/>
+                    <MenuFlyoutItem Text="Third two"/>
+                </muxc:MenuBarItem>
+            </muxc:MenuBar>
+
+            <TextBlock Text="Submenu arrow navigation menu bar" Style="{ThemeResource StandardGroupHeader}" Margin="0,12,0,0"/>
+            <muxc:MenuBar x:Name="SubMenuNavMenuBar" AutomationProperties.AutomationId="SubMenuNavMenuBar">
+                <muxc:MenuBarItem x:Name="Menu1Item" AutomationProperties.AutomationId="Menu1Item" Title="Menu 1">
+                    <MenuFlyoutItem Text="Menu 1 leaf"/>
+                </muxc:MenuBarItem>
+                <muxc:MenuBarItem x:Name="Menu2Item" AutomationProperties.AutomationId="Menu2Item" Title="Menu 2">
+                    <MenuFlyoutSubItem Text="Menu 2 sub">
+                        <MenuFlyoutItem Text="Sub leaf" GotFocus="SubLeaf_GotFocus"/>
+                        <MenuFlyoutSubItem Text="Nested sub">
+                            <MenuFlyoutItem Text="Nested leaf"/>
+                        </MenuFlyoutSubItem>
+                    </MenuFlyoutSubItem>
+                    <MenuFlyoutSubItem Text="Empty sub"/>
+                    <SplitMenuFlyoutItem Text="Split sub">
+                        <MenuFlyoutItem Text="Split leaf"/>
+                    </SplitMenuFlyoutItem>
+                </muxc:MenuBarItem>
+                <muxc:MenuBarItem x:Name="Menu3Item" AutomationProperties.AutomationId="Menu3Item" Title="Menu 3">
+                    <MenuFlyoutSubItem Text="Menu 3 sub">
+                        <MenuFlyoutItem Text="Menu 3 sub leaf"/>
+                    </MenuFlyoutSubItem>
+                </muxc:MenuBarItem>
+            </muxc:MenuBar>
+            <CheckBox x:Name="CancelFocusMoveCheckBox" AutomationProperties.AutomationId="CancelFocusMoveCheckBox" Content="Try to move focus from Sub leaf to the button, and cancel it"/>
+            <Button x:Name="FocusMoveTarget" AutomationProperties.AutomationId="FocusMoveTarget" Content="Focus move target" GettingFocus="FocusMoveTarget_GettingFocus"/>
+            <TextBlock x:Name="FocusMoveStatus" AutomationProperties.AutomationId="FocusMoveStatus" Text="None"/>
+        </StackPanel>
+    </Grid>
+</local:TestPage>

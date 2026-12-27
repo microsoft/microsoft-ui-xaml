@@ -31,6 +31,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies the clickable point is the center of the ToggleSwitch thumb.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyTogglePatternTogglesAndRejectsDisabled)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that IToggleProvider.Toggle flips IsOn and raises Toggled once with ToggleState following IsOn, and that on a disabled ToggleSwitch it fails with UIA_E_ELEMENTNOTENABLED without changing IsOn or raising Toggled.")
+        END_TEST_METHOD()
+
     };
 
 } } } } } }

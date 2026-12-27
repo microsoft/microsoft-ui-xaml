@@ -19,10 +19,12 @@ This type of crash might manifest as a crash in your app, usually with a functio
 
 ### Using WinDbg
 
-In [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/debugger-download-tools), use `.dump /ma <filename>` to save a full memory dump to the specified file when the crash happens.
+In [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/), use
+`.dump /ma <filename>` to save a full memory dump to the specified file when the crash happens.
+
 * If the crash happens sometime after app launch, then you can launch the app, attach to the app with WinDbg, and then do the repro steps to hit the crash.
-* If the crash happens on launch, then [WinDbg Preview](https://www.microsoft.com/store/p/windbg/9pgjgd53tn86) is recommended, since it contains a "Launch app package" option in
-"Start Debugging" which can launch and debug UWP and packaged apps from launch.
+* If the crash happens on launch, then WinDbg is recommended, since it contains a "Launch app package"
+  option in "Start Debugging" which can launch and debug UWP and packaged apps from launch.
 
 ### Other options
 
@@ -44,6 +46,10 @@ At this point you can launch the app (e.g. from Start menu if you've already dep
 
 The script will then copy the contents of the log to the clipboard, open the log file in notepad, and launch the browser to file an issue in the WinUI repo, where you can paste the stack trace into the bug template.
 
+Before sharing crash dumps or analysis logs, review them for sensitive information. Full memory
+dumps can contain credentials, personal data, and application content. Do not attach sensitive dumps
+or logs to public issues.
+
 ## How to get a good callstack for crashes
 
 For some crashes, such as access violations, the direct crash callstack is usually the right stack to use.
@@ -53,11 +59,68 @@ But if it is a stowed exception crash, which has exception code: 0xc000027b, the
 
 Stowed exception crashes save away a possible error, which gets used later if no one handles the exception.
 XAML sometimes decides the error is fatal immediately, in which case the direct crash stack may be good, but more frequently the stack has unwound before it was determined to be fatal.
-For stowed exception crashes, you can get more info on the crash by loading a crash dump in WinDbg and then using !pde.dse to dump the stowed exceptions.
-The PDE debugger extension is included in modern versions of [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/debugger-download-tools).
-Load it with `.load pde` and then run `!pde.dse` to dump stowed exception information.
+For stowed exception crashes, use the
+[WinUI JavaScript debugger extension](../../dbgext/xamlthread/winui-dbgext.js) to recover the
+original error codes, messages, and callstacks:
+
+1. Install the public [WinDbg](https://learn.microsoft.com/en-us/windows-hardware/drivers/debugger/)
+   debugger.
+2. Download [winui-dbgext.js] and save it locally, for example as `C:\temp\winui-dbgext.js`.
+3. Open the crash dump in WinDbg. Prefer a full memory dump (`.dump /ma` or WER `DumpType=2`) so
+   that the saved exception data is available.
+4. Run the following commands in the debugger command window, adjusting the local paths as needed:
+
+    ```text
+    .scriptrun C:\temp\winui-dbgext.js
+    !xamltriage
+    ```
+
+If you hit any issues, try running these commands and then re-run the commands above:
+
+```text
+.symfix C:\symbols
+.reload
+.load jsprovider.dll
+```
+
+`.symfix` configures Microsoft's public symbol server and a local cache. The same commands work in
+the command-line debugger, `cdb.exe`.
+
+`!xamltriage` prints the HRESULT and saved callstack for each stowed exception, and the error
+message and nested exception information when available. For managed exceptions, it can also show
+the original managed callstack through the debugger's SOS extension. For example, an unhandled
+`InvalidOperationException` in a WinUI `DispatcherTimer.Tick` handler can report HRESULT
+`0x80131509`, the exception message, and the handler's name, even though the direct crash stack
+ends in XAML's fail-fast handling. An HRESULT may be shown as `<Unable to get error code text>`;
+the numeric code, message, and callstack are still useful.
+
+The extension automatically prints the stacks only on the first invocation. Run `!xamltriage 5` to
+print up to five stacks again (or choose another count).
+
+If the extension reports that `combase.dll` symbols are unavailable, check `.sympath` and run
+`.reload /f combase.dll`. Matching Windows symbols are required to read the stowed-exception
+structures; matching XAML symbols enable additional XAML details. If the exception memory is
+unavailable, collect a full memory dump and retry.
 
 Frequently there will be multiple stowed exceptions, with some at the end which got handled/ignored.
 Most commonly, the first stowed exception is the interesting one.
 In some cases, the first stowed exception may be a re-throw of the second, so if the second stowed exception shows deeper into the same stack as the first, then the second exception may be the origination of the error.
 The error code shown with each stowed exception is also valuable, since that provides the HRESULT associated with that exception.
+
+### Additional Helpful Commands
+
+The `!xamltriage` command is primarily useful for stowed exception crashes. Here are some additional
+commands provided by the WinUI debugger extension which can be useful for any crash or even to
+provide more context on unexpected behavior in an app:
+
+* `!xamlstowed`: Similar to `!xamltriage`, this dumps the HRESULT and saved callstack for each
+  exception XAML observed and stowed on the thread.
+* `!xamlthreads`: This shows all of the XAML threads in the debugged dump or process, which can be
+  helpful for getting to the right thread if the crash happened on a background thread.
+* `dx @$curthread.UI.Xaml`: This shows some of the key XAML objects and stowed exceptions for the
+  current thread.
+* `!xamltools().ShowHelp()`: This shows some help output of some useful commands, including those
+  mentioned above.
+
+[winui-dbgext.js]:
+https://raw.githubusercontent.com/microsoft/microsoft-ui-xaml/main/dbgext/xamlthread/winui-dbgext.js
