@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -393,17 +393,53 @@ void CoreShutdownTests::XamlRootReleasedOffThreadAfterCoreShutdown()
     {
         // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
         TestCleanupWrapper cleanup;
-        xaml_controls::Grid^ content = nullptr;
+
+        // A page's bottom app bar makes the XamlRoot create its app bar service and layout bounds helper, and showing
+        // a dialog creates its dialog list. XAML releases all of them with the content root during shutdown.
+        xaml_controls::Page^ content = nullptr;
+        xaml_controls::ContentDialog^ dialog = nullptr;
         RunOnUIThread([&]
         {
-            content = ref new xaml_controls::Grid();
+            content = ref new xaml_controls::Page();
+            content->BottomAppBar = ref new xaml_controls::CommandBar();
             TestServices::WindowHelper->WindowContent = content;
         });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto openedEvent = std::make_shared<Event>();
+        auto closedEvent = std::make_shared<Event>();
+        RunOnUIThread([&]
+        {
+            dialog = ref new xaml_controls::ContentDialog();
+            dialog->CloseButtonText = L"Close";
+            dialog->XamlRoot = content->XamlRoot;
+            openedRegistration.Attach(dialog,
+                ref new TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogOpenedEventArgs^>(
+                    [openedEvent](xaml_controls::ContentDialog^, xaml_controls::ContentDialogOpenedEventArgs^)
+            {
+                openedEvent->Set();
+            }));
+            closedRegistration.Attach(dialog,
+                ref new TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosedEventArgs^>(
+                    [closedEvent](xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosedEventArgs^)
+            {
+                closedEvent->Set();
+            }));
+            dialog->ShowAsync();
+        });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&] { dialog->Hide(); });
+        closedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]
         {
             preservedXamlRoot = content->XamlRoot;
+            dialog = nullptr;
             content = nullptr;
         });
     }
