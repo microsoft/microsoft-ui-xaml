@@ -75,7 +75,7 @@ void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sen
     auto autoSuggestBox = sender.as<winrt::AutoSuggestBox>();
     auto revokers = autoSuggestBox.GetValue(AutoSuggestEventRevokersProperty()).try_as<AutoSuggestEventRevokers>();
     auto popup = GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox);
-    if (!revokers || revokers->m_popup.get() == popup)
+    if (!revokers || (popup && revokers->m_popup.get() == popup))
     {
         return;
     }
@@ -94,12 +94,32 @@ void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sen
     auto popupWeakRef = winrt::make_weak(popup);
     revokers->m_popup = popupWeakRef;
 
+    const auto updateAfterPlacement = [autoSuggestBoxWeakRef, popupWeakRef]()
+    {
+        if (auto popup = popupWeakRef.get(); popup && popup.IsOpen())
+        {
+            // Opened and offset callbacks can run before the popup applies its new position.
+            SharedHelpers::QueueCallbackForCompositionRendering([autoSuggestBoxWeakRef, popupWeakRef]()
+            {
+                auto autoSuggestBox = autoSuggestBoxWeakRef.get();
+                auto popup = popupWeakRef.get();
+                if (autoSuggestBox && autoSuggestBox.IsLoaded() && popup && popup.IsOpen() &&
+                    GetKeepInteriorCornersSquare(autoSuggestBox) &&
+                    popup == GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox))
+                {
+                    UpdateCornerRadius(autoSuggestBox, /*isPopupOpen=*/true);
+                }
+            });
+        }
+    };
+
     revokers->m_popupOpenedRevoker = popup.Opened(winrt::auto_revoke,
-        [autoSuggestBoxWeakRef](const winrt::IInspectable&, const winrt::IInspectable&)
+        [autoSuggestBoxWeakRef, updateAfterPlacement](const winrt::IInspectable&, const winrt::IInspectable&)
         {
             if (auto autoSuggestBox = autoSuggestBoxWeakRef.get())
             {
                 UpdateCornerRadius(autoSuggestBox, /*isPopupOpen=*/true);
+                updateAfterPlacement();
             }
         });
 
@@ -113,23 +133,9 @@ void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sen
         });
 
     const winrt::DependencyPropertyChangedCallback onOffsetChanged =
-        [autoSuggestBoxWeakRef, popupWeakRef](const winrt::DependencyObject&, const winrt::DependencyProperty&)
+        [updateAfterPlacement](const winrt::DependencyObject&, const winrt::DependencyProperty&)
         {
-            if (auto popup = popupWeakRef.get(); popup && popup.IsOpen())
-            {
-                // The offset callback can run before the popup applies its new position.
-                SharedHelpers::QueueCallbackForCompositionRendering([autoSuggestBoxWeakRef, popupWeakRef]()
-                {
-                    auto autoSuggestBox = autoSuggestBoxWeakRef.get();
-                    auto popup = popupWeakRef.get();
-                    if (autoSuggestBox && popup && popup.IsOpen() &&
-                        GetKeepInteriorCornersSquare(autoSuggestBox) &&
-                        popup == GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox))
-                    {
-                        UpdateCornerRadius(autoSuggestBox, /*isPopupOpen=*/true);
-                    }
-                });
-            }
+            updateAfterPlacement();
         };
 
     // The placement code writes to the transform when that template part is present.
