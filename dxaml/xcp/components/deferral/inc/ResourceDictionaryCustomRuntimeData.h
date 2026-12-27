@@ -63,6 +63,10 @@ protected:
 
 #pragma region Runtime Methods
 public:
+    _Check_return_ HRESULT HasConnectionId(
+        _In_ XamlBinaryFormatSubReader2* reader,
+        _Out_ bool* hasConnectionId) const override;
+
     _Success_(return != false)
     bool TryGetResourceOffset(_In_ const ResourceKey& key,
         _Out_ StreamOffsetToken& token);

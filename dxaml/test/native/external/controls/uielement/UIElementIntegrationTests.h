@@ -183,6 +183,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that StartBringIntoView brings a TextBox into view")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyRemovingOneOfManyHandledEventsTooHandlers)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that with 70 BringIntoViewRequested handlers on one element (every fourth one added with handledEventsToo), removing handlers before, inside and at the end of the list, and (after appending three more handlers) at positions 31 and 63, the last position of a 32-bit word, keeps the handledEventsToo flag of every remaining handler: after the first handler marks the event handled, exactly the remaining handledEventsToo handlers run, in registration order.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyElementCannotBeAddedAsItsOwnChild)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that setting a Border as its own Child fails with E_INVALIDARG and leaves the Border without a child, and that another element can then become its child.")
+        END_TEST_METHOD()
+
     private:
         void BringIntoViewVerticallyWithOptions(
             BringIntoViewOptions^ options,
