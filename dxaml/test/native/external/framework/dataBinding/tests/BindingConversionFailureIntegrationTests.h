@@ -29,6 +29,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(FailingSourceSetterIsSwallowedAndReportedThroughBindingFailed)
             TEST_METHOD_PROPERTY(L"Description", L"When the source property setter of a TwoWay binding throws, UpdateSource does not throw, the target keeps the new value and the source keeps the old one; with binding tracing not forced no BindingFailed event is raised (checked when no debugger is attached), with tracing forced exactly one BindingFailed reports the failed write-back for Path='Value'.")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{BindingValidation:true;BindingValidation:false}")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(BuiltInValueForCustomTypedPropertyFallsBack)

@@ -37,6 +37,14 @@ public:
 
     virtual _Check_return_ HRESULT GetType(_Outptr_ const CClassInfo **ppType) = 0;
 
+    // The object that this step reads from, or null, and the name of the property it reads. The name is empty when the
+    // step is the object itself.
+    virtual _Check_return_ HRESULT GetSource(_Outptr_result_maybenull_ IInspectable **ppSource) = 0;
+    virtual _Check_return_ HRESULT GetSourcePropertyName(_Out_ std::wstring *pName) = 0;
+
+    // Changes whenever the step may have been connected to a different source. Never 0 once a source has been set.
+    UINT32 GetSourceVersion() const { return m_sourceVersion; }
+
     virtual WCHAR *DebugGetPropertyName() { return nullptr; }
 
 protected:
@@ -53,6 +61,11 @@ protected:
 
     _Check_return_ HRESULT RaiseSourceChanged();
 
+    void UpdateSourceVersion() { ++m_sourceVersion; }
+
+    // ppSource receives pSource, or what it refers to if it is a weak reference.
+    static void ResolveSource(_In_opt_ IInspectable *pSource, _Outptr_result_maybenull_ IInspectable **ppSource);
+
 protected:
 
     TrackerPtr<PropertyPathStep> m_tpNext;
@@ -60,6 +73,9 @@ protected:
     
     ctl::EventPtr<CurrentChangedEventCallback> m_epCurrentChangedHandler;
     TrackerPtr<xaml_data::ICollectionView> m_tpSourceAsCV;
+
+private:
+    UINT32 m_sourceVersion = 0;
 };
 
 }

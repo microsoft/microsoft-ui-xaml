@@ -106,6 +106,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(CanLocalValueOverrideBinding)
                 TEST_METHOD_PROPERTY(L"Description",
                     L"Create a tree set data context on root, create a binding on the leaf, then override that binding and verify the explicit value sticks")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{BindingValidation:true;BindingValidation:false}")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CanContentPresenterUpdateContentBinding)
@@ -146,6 +147,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(CanValueConverterExceptionPropagateToApp)
                 TEST_METHOD_PROPERTY(L"Description",
                     L"Validate that an exception thrown by a ValueConverter propagates to the app")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{BindingValidation:true;BindingValidation:false}")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CanValueConverterHandleSpecialXamlTypes)
@@ -501,6 +503,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             BEGIN_TEST_METHOD(VerifyBindingRefreshCountOnThemeChange)
                 TEST_METHOD_PROPERTY(L"Description", L"Verify that various configurations of Binding are refreshed the expected number of times when the theme changes.")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{BindingValidation:true;BindingValidation:false}")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyBindingSwallowsErrorsOnThemeChange)
@@ -542,6 +545,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(LocalValueSetWhileAttachingBindingIsReplacedByBindingValue)
                 TEST_METHOD_PROPERTY(L"Description", L"A converter that sets the target's Tag while a Tag binding is being set is called once and sees its local value applied; once SetBinding returns, Tag is the bound source object and the binding expression is attached.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+                TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{BindingValidation:true;BindingValidation:false}")
             END_TEST_METHOD()
 
         private:

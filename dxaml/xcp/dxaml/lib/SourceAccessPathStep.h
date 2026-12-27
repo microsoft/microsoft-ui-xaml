@@ -18,6 +18,7 @@ public:
 
     _Check_return_ HRESULT ReConnect(_In_ IInspectable *pSource) override
     {
+        UpdateSourceVersion();
         SetPtrValue(m_Source, pSource);
 
 #ifdef TRACE_BINDINGS
@@ -37,6 +38,18 @@ public:
     _Check_return_ HRESULT GetType(_Outptr_ const CClassInfo **ppType) override;
 
     _Check_return_ HRESULT GetSourceType(_Outptr_ const CClassInfo **ppType) override;
+    _Check_return_ HRESULT GetSource(_Outptr_result_maybenull_ IInspectable **ppSource) override
+    {
+        ResolveSource(m_Source.Get(), ppSource);
+        return S_OK;
+    }
+
+    _Check_return_ HRESULT GetSourcePropertyName(_Out_ std::wstring *pName) override
+    {
+        pName->clear();
+        return S_OK;
+    }
+
     bool IsConnected() override
     { return m_Source.Get() != NULL; }
 

@@ -597,6 +597,7 @@ DiagnosticsInterop::ClearDependencyProperty(
         }
         // If the peer has state, then there could be an EffectiveValueEntry for a Binding, we'll want
         // to detach that before. Otherwise, there's no need to create a peer if it doesn't exist.
+        ctl::ComPtr<BindingExpressionBase> expressionBase;
         auto peer = obj->GetDXamlPeer();
         if (peer)
         {
@@ -605,7 +606,6 @@ DiagnosticsInterop::ClearDependencyProperty(
             {
                 auto expressionInspectable = valueEntry->GetBaseValue();
 
-                ctl::ComPtr<BindingExpressionBase> expressionBase;
                 IFC_RETURN(expressionInspectable.As(&expressionBase));
 
                 IFC_RETURN(peer->DetachExpression(prop, expressionBase.Get()));
@@ -615,6 +615,10 @@ DiagnosticsInterop::ClearDependencyProperty(
             }
         }
         IFC_RETURN(obj->ClearValue(prop));
+        if (expressionBase)
+        {
+            IFC_RETURN(expressionBase->OnDetached(peer));
+        }
 
         //If the object we cleared from is a Setter, we need to do some extra work to propagate the change
         auto coreSetter = do_pointer_cast<CSetter>(obj);

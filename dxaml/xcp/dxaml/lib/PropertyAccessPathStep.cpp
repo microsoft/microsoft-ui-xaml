@@ -32,6 +32,8 @@ PropertyAccessPathStep::ReConnect(_In_ IInspectable *pSource)
 {
     HRESULT hr = S_OK;
 
+    UpdateSourceVersion();
+
     // Disconnect from the current source
     Disconnect();
 
@@ -75,6 +77,45 @@ bool PropertyAccessPathStep::IsConnected()
     {
         return m_tpPropertyAccess && m_tpPropertyAccess->IsConnected();
     }
+}
+
+_Check_return_
+HRESULT
+PropertyAccessPathStep::GetSource(_Outptr_result_maybenull_ IInspectable **ppSource)
+{
+    *ppSource = nullptr;
+
+    if (IsConnected())
+    {
+        if (IsInlineDOAccessEnabled() && IsUsingInlineDOAccess())
+        {
+            ResolveSource(m_inlineDO.m_tpSource.Get(), ppSource);
+        }
+        else
+        {
+            ctl::ComPtr<IInspectable> spSource;
+            IFC_RETURN(m_tpPropertyAccess->GetSource(&spSource));
+            ResolveSource(spSource.Get(), ppSource);
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_
+HRESULT
+PropertyAccessPathStep::GetSourcePropertyName(_Out_ std::wstring *pName)
+{
+    if (m_szProperty)
+    {
+        *pName = m_szProperty;
+    }
+    else
+    {
+        *pName = m_pDP->GetName().GetBuffer();
+    }
+
+    return S_OK;
 }
 
 _Check_return_
@@ -291,6 +332,8 @@ PropertyAccessPathStep::ConnectPropertyAccessForObject(
     ctl::ComPtr<IInspectable> spInsp;
     ctl::ComPtr<IInspectable> spSourceForDP;
     const CClassInfo* pSourceType = NULL;
+
+    UpdateSourceVersion();
 
     *pbConnected = FALSE;
 
