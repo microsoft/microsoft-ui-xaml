@@ -96,7 +96,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
         private void Inject(Point point, uint flags, string expectedEvent)
         {
             string before = inputReport?.GetText();
-            bool isAtNewPoint = point != position;
+            bool isDrag = pressed && point != position;
             lock (injectionLock)
             {
                 InjectFrame(point, flags);
@@ -106,8 +106,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             }
             if (inputReport != null)
             {
-                // A pressed pen keeps raising PointerMoved where it is, so a move has arrived only when the position changes.
-                bool hasArrived(string text) => expectedEvent == "Moved" && isAtNewPoint
+                // A pressed pen keeps raising PointerMoved where it is, so a drag has arrived only when the position changes.
+                // A hovering pen doesn't, and it can start where the pen of the test before was, so there the count matters.
+                bool hasArrived(string text) => expectedEvent == "Moved" && isDrag
                     ? GetPosition(text) != GetPosition(before)
                     : GetCount(text, expectedEvent) > GetCount(before, expectedEvent);
                 string after = Wait.ForText(inputReport, hasArrived, $"the app to raise Pointer{expectedEvent} for the pen");
