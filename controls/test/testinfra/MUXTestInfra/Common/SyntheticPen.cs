@@ -62,7 +62,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
         {
             if (pressed) { throw new InvalidOperationException("The pen is already pressed."); }
             Inject(point, InRange | InContact | FirstButton | Down, "Pressed");
-            pressed = true;
         }
 
         // Contact with the barrel button held: a secondary (non-primary) pen press.
@@ -71,7 +70,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             if (pressed) { throw new InvalidOperationException("The pen is already pressed."); }
             penFlags = BarrelFlag;
             Inject(point, InRange | InContact | SecondButton | Down, "Pressed");
-            pressed = true;
         }
 
         public void Move(Point point)
@@ -85,7 +83,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             if (pressed)
             {
                 Inject(position, InRange | Up, "Released");
-                pressed = false;
                 penFlags = 0;
             }
         }
@@ -104,14 +101,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             {
                 InjectFrame(point, flags);
                 position = point;
-                contactFlags = (flags & InContact) != 0 ? (flags & ~Down) | Update : 0;
+                pressed = (flags & InContact) != 0;
+                contactFlags = pressed ? (flags & ~Down) | Update : 0;
             }
             if (inputReport != null)
             {
                 // A pressed pen keeps raising PointerMoved where it is, so a move has arrived only when the position changes.
-                Wait.ForText(inputReport,
-                    text => expectedEvent == "Moved" && isAtNewPoint ? GetPosition(text) != GetPosition(before) : GetCount(text, expectedEvent) > GetCount(before, expectedEvent),
-                    $"the app to raise Pointer{expectedEvent} for the pen");
+                bool hasArrived(string text) => expectedEvent == "Moved" && isAtNewPoint
+                    ? GetPosition(text) != GetPosition(before)
+                    : GetCount(text, expectedEvent) > GetCount(before, expectedEvent);
+                string after = Wait.ForText(inputReport, hasArrived, $"the app to raise Pointer{expectedEvent} for the pen");
+                if (!hasArrived(after))
+                {
+                    // Without the input, a check that nothing has happened would pass without testing anything.
+                    throw new TimeoutException($"The app didn't raise Pointer{expectedEvent} for the pen at {point}. Its last report is '{after}'.");
+                }
             }
             Wait.ForIdle();
         }
