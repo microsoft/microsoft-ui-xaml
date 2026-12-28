@@ -771,16 +771,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         error->WaitForDefault();
         VERIFY_IS_TRUE(otherResized->WaitForNoThrow(), L"The window is still drawn after the error in the callback.");
 
+        auto borderResized = std::make_shared<Event>();
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(80.0, other->ActualHeight);
-            otherResized->Reset();
-            other->Height = 90;
+            border->SizeChanged += ref new xaml::SizeChangedEventHandler([borderResized](Platform::Object^, xaml::SizeChangedEventArgs^)
+            {
+                borderResized->Set();
+            });
+            border->Height = 90;
         });
-        VERIFY_IS_TRUE(otherResized->WaitForNoThrow(), L"Subsequent frames keep drawing and the failing custom-property animation stays stopped.");
+        VERIFY_IS_TRUE(borderResized->WaitForNoThrow(), L"Subsequent frames keep drawing and the failing custom-property animation stays stopped.");
         RunOnUIThread([&]()
         {
-            VERIFY_ARE_EQUAL(90.0, other->ActualHeight);
+            VERIFY_ARE_EQUAL(90.0, border->ActualHeight);
             storyboard->Stop();
         });
         wh->WaitForIdle();

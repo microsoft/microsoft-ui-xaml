@@ -35,7 +35,7 @@ void CDeferredAnimationOperation::StopSourceAnimationIfUnchanged()
 {
     if (auto animation = m_sourceAnimation.lock())
     {
-        animation->StopAfterFailedTick(m_animationControlCount);
+        animation->StopAfterFailedTick(m_animationControlCount, false /*clearAnimatedValue*/);
     }
 }
 

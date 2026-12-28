@@ -818,17 +818,42 @@ void CAnimation::ReleaseControlOfTarget()
     m_hasControlOfTarget = false;
 }
 
-void CAnimation::StopAfterFailedTick(unsigned int controlCount)
+void CAnimation::StopAfterFailedTick(unsigned int controlCount, bool clearAnimatedValue)
 {
     xref_ptr<CAnimation> self(this);
-    if (controlCount == m_controlCount)
+    if (controlCount != m_controlCount)
+    {
+        return;
+    }
+
+    if (clearAnimatedValue)
     {
         IGNOREHR(FinalizeIteration());
+        if (controlCount == m_controlCount)
+        {
+            ReleaseControlOfTarget();
+        }
+        return;
     }
-    if (controlCount == m_controlCount)
+
+    if (GetTargetObjectWeakRef() && m_pTargetDependencyProperty != nullptr)
     {
-        ReleaseControlOfTarget();
+        if (CTimeManager* pTimeManager = GetTimeManager())
+        {
+            auto pOtherAnimation = pTimeManager->GetAnimationOnProperty(
+                GetTargetObjectWeakRef(),
+                m_pTargetDependencyProperty->GetIndex());
+            if (pOtherAnimation == this)
+            {
+                pTimeManager->ClearAnimationOnProperty(
+                    GetTargetObjectWeakRef(),
+                    m_pTargetDependencyProperty->GetIndex());
+            }
+        }
     }
+
+    ReleaseControlOfTarget();
+    IGNOREHR(CTimeline::FinalizeIteration());
 }
 
 _Check_return_ HRESULT CAnimation::FinalizeIteration()
