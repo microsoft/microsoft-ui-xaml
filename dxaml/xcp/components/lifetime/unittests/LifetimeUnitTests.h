@@ -39,6 +39,10 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             TEST_METHOD_PROPERTY(L"Description", L"Validates that item reference cleanup is detached before reentrant release callbacks.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(TrackerPtrBookkeepingDoesNotWaitForStaticLock)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that recording a tracker pointer in debug builds doesn't wait for the static lock, which an off-thread delete holds while it takes the reference locks.")
+        END_TEST_METHOD()
+
     private:
 
         DirectUI::FakeDXamlCore* m_dxamlCore;
