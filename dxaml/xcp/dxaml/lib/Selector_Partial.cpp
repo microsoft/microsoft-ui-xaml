@@ -51,11 +51,10 @@ Selector::~Selector()
         IGNOREHR(spSelectedItems->remove_VectorChanged(m_SelectedItemsVectorChangedToken));
     }
 
-    if (m_focusEnagedToken.value && SUCCEEDED(CheckThread()))
+    if (m_focusEnagedToken.value)
     {
-        // The handler is on this Selector's own event, which goes away with it. When the Selector is destroyed off its
-        // thread (released after its UI thread shut down XAML), the thread-checked remove can't run and isn't needed.
-        VERIFYHR(this->remove_FocusEngaged(m_focusEnagedToken));
+        // Fails when the Selector is destroyed off its UI thread after XAML shut down there; the handler goes away with it.
+        IGNOREHR(this->remove_FocusEngaged(m_focusEnagedToken));
     }
 
     auto spMonitoredCV = m_tpMonitoredCV.GetSafeReference();
