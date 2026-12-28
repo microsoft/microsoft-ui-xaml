@@ -1295,6 +1295,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 }
 
+                // The test host can have numbers of its own in the C runtime, so the scope must not end with "C".
+                using (new CRuntimeLocaleScope("fr-FR"))
+                {
+                    var found = CRuntimeLocaleScope.Current;
+                    new CRuntimeLocaleScope("de-DE").Dispose();
+                    Verify.AreEqual(found, CRuntimeLocaleScope.Current, "The scope should give back the locale it found.");
+                }
+
                 Content = null;
             });
         }
@@ -1739,10 +1747,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             private static extern uint LocaleNameToLCID(string localeName, uint flags);
         }
 
-        // Gives the C runtime of the app and the controls the numbers of a locale, and the "C" locale back when disposed.
+        // Gives the C runtime of the app and the controls the numbers of a locale, and the previous ones back when disposed.
         private sealed class CRuntimeLocaleScope : IDisposable
         {
             private const int LC_NUMERIC = 4;
+            private readonly string _previousLocale = Current;
+
+            public static string Current => Marshal.PtrToStringAnsi(setlocale(LC_NUMERIC, null));
 
             public CRuntimeLocaleScope(string localeName)
             {
@@ -1751,7 +1762,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             public void Dispose()
             {
-                setlocale(LC_NUMERIC, "C");
+                setlocale(LC_NUMERIC, _previousLocale);
             }
 
             [DllImport("ucrtbase.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Ansi)]
