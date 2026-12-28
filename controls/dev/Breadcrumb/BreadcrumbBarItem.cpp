@@ -5,6 +5,7 @@
 #include "common.h"
 #include "BreadcrumbBarItem.h"
 #include "RuntimeProfiler.h"
+#include "ResourceAccessor.h"
 #include "ItemTemplateWrapper.h"
 #include "BreadcrumbBar.h"
 #include "BreadcrumbBarItemAutomationPeer.h"
@@ -516,8 +517,11 @@ void BreadcrumbBarItem::InstantiateFlyout()
 
             m_ellipsisItemsRepeater.set(ellipsisItemsRepeater);
 
+            // The flyout is named like the button that opens it. Its AutomationId is the same in every language.
+            winrt::AutomationProperties::SetAutomationId(ellipsisFlyout, s_ellipsisFlyoutAutomationId);
+            winrt::AutomationProperties::SetName(ellipsisFlyout, ResourceAccessor::GetLocalizedStringResource(SR_AutomationNameEllipsisBreadcrumbBarItem));
+
             // Set the repeater as the content.
-            winrt::AutomationProperties::SetName(ellipsisFlyout, s_ellipsisFlyoutAutomationName);
             ellipsisFlyout.Content(ellipsisItemsRepeater);
             ellipsisFlyout.Placement(winrt::FlyoutPlacementMode::Bottom);
 

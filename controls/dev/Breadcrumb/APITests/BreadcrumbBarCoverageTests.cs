@@ -223,6 +223,67 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "The ellipsis flyout has the localized name of the ellipsis button, not a technical name. The technical name stays as its AutomationId.")]
+        public void VerifyEllipsisFlyoutHasLocalizedName()
+        {
+            var items = new List<string>
+            {
+                "Root folder with a long name",
+                "Second level with a long name",
+                "Current",
+            };
+            BreadcrumbBar breadcrumb = null;
+
+            RunOnUI(() =>
+            {
+                breadcrumb = new BreadcrumbBar { Width = 220, ItemsSource = items };
+                Content = breadcrumb;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
+                    if (ellipsis == null)
+                    {
+                        Verify.Fail("The ellipsis container was not found.");
+                        return;
+                    }
+                    InvokeItem(ellipsis);
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUI(() =>
+                {
+                    DependencyObject element = FindOpenDropDownRepeater();
+                    while (element != null && !(element is FlyoutPresenter))
+                    {
+                        element = VisualTreeHelper.GetParent(element);
+                    }
+                    var presenter = element as FlyoutPresenter;
+                    if (presenter == null)
+                    {
+                        Verify.Fail("The presenter of the open ellipsis flyout was not found.");
+                        return;
+                    }
+                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(presenter);
+                    Verify.AreEqual("More", peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
+                    Verify.AreEqual("EllipsisFlyout", peer.GetAutomationId(), "The flyout should still be found by its AutomationId.");
+                });
+            }
+            finally
+            {
+                RunOnUI(() => CloseOpenPopups());
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Invoking the ellipsis lists the hidden items nearest-first in its flyout, and opens an empty flyout without raising ItemClicked when nothing is hidden.")]
         public void VerifyEllipsisFlyoutListsHiddenItemsNearestFirst()
         {

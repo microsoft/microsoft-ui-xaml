@@ -291,7 +291,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("1", GetText("ClickCountTextBlock"), "Releasing the left button on the item should raise ItemClicked once.");
                 Verify.AreEqual(SecondAncestor, GetText("LastClickedItemTextBlock"), "ItemClicked.Item should be the clicked drop-down item.");
                 Verify.AreEqual("1", GetText("LastClickedIndexTextBlock"), "ItemClicked.Index should be the item's index in the ItemsSource.");
-                VerifyElement.NotFound("EllipsisFlyout", FindBy.Name);
+                VerifyElement.NotFound("EllipsisFlyout", FindBy.Id);
 
                 Log.Comment("Right button press and release on another drop-down item.");
                 OpenEllipsisFlyout(overflowBar);
@@ -331,7 +331,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsTrue(afterRightClick.Contains(ThirdAncestor + ":PointerOver;"), "Hovering the item should show PointerOver. Log: " + afterRightClick);
                 Verify.IsFalse(afterRightClick.Contains(ThirdAncestor + ":Pressed;"), "A right button press should not show Pressed. Log: " + afterRightClick);
                 Verify.AreEqual("1", GetText("ClickCountTextBlock"), "Releasing the right button should not raise ItemClicked.");
-                VerifyElement.Found("EllipsisFlyout", FindBy.Name);
+                VerifyElement.Found("EllipsisFlyout", FindBy.Id);
 
                 InputHelper.MoveMouse(root, 0, 0);
                 string afterLeaving = GetText("DropDownStatesTextBlock");
@@ -341,7 +341,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsTrue(afterLeaving.Contains(RootAncestor + ":PointerOver;"), "The newly hovered item should show PointerOver. Log: " + afterLeaving);
 
                 PressKeyAndWait(Key.Escape);
-                VerifyElement.NotFound("EllipsisFlyout", FindBy.Name);
+                VerifyElement.NotFound("EllipsisFlyout", FindBy.Id);
                 Verify.AreEqual("1", GetText("ClickCountTextBlock"), "Closing the flyout should not raise ItemClicked.");
             }
         }
@@ -437,7 +437,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 string afterRelease = GetText("DropDownStatesTextBlock");
                 Verify.IsFalse(afterRelease.Contains(ThirdAncestor + ":Pressed;"), "A right button press should not show Pressed. Log: " + afterRelease);
                 Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Losing the capture should not raise ItemClicked.");
-                VerifyElement.Found("EllipsisFlyout", FindBy.Name);
+                VerifyElement.Found("EllipsisFlyout", FindBy.Id);
 
                 // The item currently leaves PointerOver on any capture loss (BreadcrumbBarItem::OnPointerCaptureLost), even for
                 // the mouse that is still over it; framework controls keep PointerOver for the mouse (PC-8), so neither is
@@ -449,7 +449,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.AreEqual("0", GetText("ClickCountTextBlock"), "Moving the mouse should not raise ItemClicked.");
 
                 PressKeyAndWait(Key.Escape);
-                VerifyElement.NotFound("EllipsisFlyout", FindBy.Name);
+                VerifyElement.NotFound("EllipsisFlyout", FindBy.Id);
             }
         }
 
@@ -459,12 +459,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             Verify.IsFalse(ellipsis.IsOffscreen, "Precondition: the ellipsis of the overflowing bar is visible.");
             InputHelper.LeftClick(ellipsis);
             Wait.ForIdle();
-            VerifyElement.Found("EllipsisFlyout", FindBy.Name);
+            VerifyElement.Found("EllipsisFlyout", FindBy.Id);
         }
 
         private static UIObject GetDropDownItem(string name)
         {
-            var flyout = FindElement.ByName("EllipsisFlyout");
+            var flyout = FindElement.ById("EllipsisFlyout");
             if (flyout == null)
             {
                 Verify.Fail("The ellipsis flyout is not open.");

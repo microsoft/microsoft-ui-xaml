@@ -855,7 +855,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private Button GetDropDownItemByName(string dropDownItemName)
         {
-            var ellipsisFlyout = FindElement.ByName("EllipsisFlyout");
+            var ellipsisFlyout = FindElement.ById("EllipsisFlyout");
 
             foreach (var child in ellipsisFlyout.Children)
             {

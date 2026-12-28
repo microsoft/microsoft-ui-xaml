@@ -164,6 +164,6 @@ private:
     static constexpr std::wstring_view s_itemEllipsisFlyoutPartName{ L"PART_EllipsisFlyout"sv };
 
     // Automation Names
-    static constexpr std::wstring_view s_ellipsisFlyoutAutomationName{ L"EllipsisFlyout"sv };
+    static constexpr std::wstring_view s_ellipsisFlyoutAutomationId{ L"EllipsisFlyout"sv };
     static constexpr std::wstring_view s_ellipsisItemsRepeaterAutomationName{ L"EllipsisItemsRepeater"sv };
 };
