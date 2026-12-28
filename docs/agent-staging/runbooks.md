@@ -122,10 +122,17 @@ Then commit and push as a fast-forward of staging (never a force push):
 
 ```powershell
 git commit -m "Merge main into staging/agentic_signoff (reconnect after squash-merged promotion #<pr>)"
+git rev-parse HEAD^1                                               # must print staging's head, not main's
 git merge-base --is-ancestor origin/staging/agentic_signoff HEAD   # must succeed: fast-forward of staging
 git merge-base --is-ancestor origin/main HEAD                      # must succeed: main is connected again
 git push origin HEAD:refs/heads/staging/agentic_signoff
 ```
+
+Make the merge from staging's side, as above, so its **first parent is staging**. The validation planner walks staging's
+first-parent history from the LKG; a merge made from main's side (first parent `main`) makes it treat every `main`
+commit since the LKG as a new staging commit, select their change tests and fail the run. If that happened, push a
+fast-forward that restores the order without changing the tree:
+`git commit-tree <merge>^{tree} -p <staging LKG sha> -p <merge> -m "Merge main into staging/agentic_signoff (re-parent)"`.
 
 If the staging ruleset blocks the push, use [Ruleset break-glass](#ruleset-break-glass). Afterwards:
 
