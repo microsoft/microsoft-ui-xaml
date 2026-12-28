@@ -59,8 +59,12 @@ void ItemContainer::OnApplyTemplate()
 
     // The panel of the previous template can still be alive, for example while the mouse rests on the Child or because
     // the app holds it. Take the Child out, since the new panel can't take an element that still has a parent.
-    if (auto&& oldRootPanel = m_rootPanel.get())
+    if (const auto oldRootPanel = m_rootPanel.get())
     {
+        // While a hide animation keeps the old panel in the tree, taking the Child out can run code of the app that
+        // sets another one. Clear m_rootPanel first, so that the other one doesn't go into the old panel.
+        m_rootPanel.set(nullptr);
+
         unsigned int childIndex{};
 
         if (oldRootPanel.Children().IndexOf(Child(), childIndex))

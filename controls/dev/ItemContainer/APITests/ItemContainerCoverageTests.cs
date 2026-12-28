@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
@@ -317,6 +318,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     VerifyNewTemplateHasChild(itemContainer, nextChild, defaultRoot);
                     Verify.IsNull(VisualTreeHelper.GetParent(child), "The first child is gone.");
+                }
+            });
+        }
+
+        // Scenario: a disabled ItemContainer gets another Template while a hide animation keeps the panel of the old one in the tree.
+        //   Taking the Child out of that panel enables it, and the app sets another Child from there.
+        // Expected: the new template shows the other Child.
+        // A failure means: the other Child goes into the old panel, and the layout pass that applies the new template fails.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a new template shows the Child that an app sets while the old template gives the previous one back.")]
+        public void VerifyNewTemplateShowsChildSetWhileOldPanelGivesChildBack()
+        {
+            RunWithItemContainer((itemContainer, child) =>
+            {
+                var button = new Button() { Content = "Child" };
+                var nextChild = new Border() { Width = 40, Height = 20 };
+                itemContainer.Child = button;
+                itemContainer.IsEnabled = false;
+                Content.UpdateLayout();
+                Verify.IsFalse(button.IsEnabled, "The item disables its child.");
+
+                button.RegisterPropertyChangedCallback(Control.IsEnabledProperty, (sender, property) =>
+                {
+                    if (button.IsEnabled)
+                    {
+                        itemContainer.Child = nextChild;
+                    }
+                });
+
+                Panel defaultRoot = GetContainerRoot(itemContainer);
+                var hideAnimation = ElementCompositionPreview.GetElementVisual(defaultRoot).Compositor.CreateScalarKeyFrameAnimation();
+                hideAnimation.InsertKeyFrame(1.0f, 0.0f);
+                hideAnimation.Duration = global::System.TimeSpan.FromSeconds(5);
+                hideAnimation.Target = "Opacity";
+                ElementCompositionPreview.SetImplicitHideAnimation(defaultRoot, hideAnimation);
+
+                itemContainer.Template = (ControlTemplate)XamlReader.Load(c_newTemplateXaml);
+                Verify.IsFalse(button.IsEnabled, "The hide animation keeps the child in the old panel.");
+                if (TryApplyTemplate())
+                {
+                    Verify.AreSame(nextChild, itemContainer.Child, "The app set another child when the old panel gave the first one back.");
+                    VerifyNewTemplateHasChild(itemContainer, nextChild, defaultRoot);
+                    Verify.IsNull(VisualTreeHelper.GetParent(button), "The first child is gone.");
                 }
             });
         }
