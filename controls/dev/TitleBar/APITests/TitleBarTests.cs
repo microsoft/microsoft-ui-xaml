@@ -713,6 +713,56 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: switch a TitleBar with a back button, an icon and a right header to right-to-left and back at runtime,
+        //           first through its parent and then on the TitleBar itself.
+        // Expected: after each switch the padding columns match the caption insets, and the passthrough (clickable) and icon
+        //           regions match the bounds of the elements, which are on the other side now.
+        // A failure means: the regions stay on the old side, so clicking the back button drags the window, and an empty part
+        //                  of the TitleBar can't be used to drag it.
+        [TestMethod]
+        public void VerifyRegionsFollowFlowDirectionChange()
+        {
+            Func<TitleBar> createTitleBar = () => new TitleBar()
+            {
+                IsBackButtonVisible = true,
+                IconSource = new SymbolIconSource() { Symbol = Symbol.Home },
+                RightHeader = new Button() { Content = "Right" },
+            };
+
+            using (var host = new TitleBarWindowHost(createTitleBar))
+            {
+                Action<string, FlowDirection, Action> change = (description, direction, action) =>
+                {
+                    Log.Comment(description);
+                    RunOnUIThread.Execute(action);
+                    host.WaitForLayout();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        bool isRightToLeft = direction == FlowDirection.RightToLeft;
+                        Verify.AreEqual(direction, host.TitleBar.FlowDirection);
+
+                        var layoutRoot = GetTemplatePart(host.TitleBar, "PART_LayoutRoot");
+                        var appTitleBar = host.Window.AppWindow.TitleBar;
+                        double scale = host.TitleBar.XamlRoot.RasterizationScale;
+                        VerifyColumnWidth((isRightToLeft ? appTitleBar.RightInset : appTitleBar.LeftInset) / scale, (ColumnDefinition)layoutRoot.FindName("LeftPaddingColumn"));
+                        VerifyColumnWidth((isRightToLeft ? appTitleBar.LeftInset : appTitleBar.RightInset) / scale, (ColumnDefinition)layoutRoot.FindName("RightPaddingColumn"));
+
+                        var backButton = GetTemplatePart(host.TitleBar, "PART_BackButton");
+                        var rightHeader = GetTemplatePart(host.TitleBar, "PART_RightHeaderPresenter");
+                        Verify.AreEqual(isRightToLeft, GetExpectedRegion(backButton).X > GetExpectedRegion(rightHeader).X, "The back button is to the right of the right header");
+                        VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Passthrough), backButton, rightHeader);
+                        VerifyRegionRects(host.GetRegionRects(NonClientRegionKind.Icon), GetTemplatePart(host.TitleBar, "PART_Icon"));
+                    });
+                };
+
+                change("Parent to right-to-left", FlowDirection.RightToLeft, () => ((FrameworkElement)host.Window.Content).FlowDirection = FlowDirection.RightToLeft);
+                change("Parent to left-to-right", FlowDirection.LeftToRight, () => ((FrameworkElement)host.Window.Content).FlowDirection = FlowDirection.LeftToRight);
+                change("TitleBar to right-to-left", FlowDirection.RightToLeft, () => host.TitleBar.FlowDirection = FlowDirection.RightToLeft);
+                change("TitleBar to left-to-right", FlowDirection.LeftToRight, () => host.TitleBar.FlowDirection = FlowDirection.LeftToRight);
+            }
+        }
+
         // Scenario: a TitleBar is removed and replaced by another one, as when navigating between pages that each have their
         //           own, while the removed one is kept in memory; then the window is resized.
         // Expected: the passthrough (clickable) region still matches the back button of the new TitleBar.

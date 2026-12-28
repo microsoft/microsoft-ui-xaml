@@ -223,9 +223,8 @@ void TitleBar::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::Rout
     UpdatePadding();
 
     // New padding moves the headers after SizeChanged has updated their clickable regions, and the TitleBar can be in
-    // another window now. The padding may not have changed, so make sure that there is a layout pass.
-    m_updateRegionsAfterLayout = true;
-    InvalidateArrange();
+    // another window now.
+    UpdateRegionsAfterLayout();
 
     // Another TitleBar can have set the regions of the window since this one was unloaded. Don't do this the first time, so
     // that a TitleBar without buttons doesn't clear regions that the app has set.
@@ -252,9 +251,16 @@ void TitleBar::OnXamlRootChanged(const winrt::XamlRoot& /*sender*/, const winrt:
     UpdatePadding();
 
     // New padding moves the headers, and the regions are in physical pixels, so they depend on RasterizationScale too.
-    // Without a SizeChanged nothing else updates them. The padding may not have changed, so make sure that there is a
-    // layout pass.
+    // Without a SizeChanged nothing else updates them.
+    UpdateRegionsAfterLayout();
+}
+
+// Updates the clickable and icon regions once the elements are in their new places.
+void TitleBar::UpdateRegionsAfterLayout()
+{
     m_updateRegionsAfterLayout = true;
+
+    // The padding may not have changed, so make sure that there is a layout pass.
     InvalidateArrange();
 }
 
@@ -316,6 +322,9 @@ void TitleBar::OnFlowDirectionChanged(const winrt::DependencyObject& /*sender*/,
     TITLEBAR_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
     UpdatePadding();
+
+    // The buttons and headers move to the other side while the TitleBar keeps its size.
+    UpdateRegionsAfterLayout();
 }
 
 void TitleBar::OnInputActivationChanged(const winrt::InputActivationListener& sender, const winrt::InputActivationListenerActivationChangedEventArgs& args)
