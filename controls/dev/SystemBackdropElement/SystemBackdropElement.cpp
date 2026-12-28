@@ -235,7 +235,13 @@ void SystemBackdropElement::TryConnectSystemBackdrop()
             if (auto windowContent = xamlRoot.Content().try_as<winrt::FrameworkElement>())
             {
                 m_windowContentActualThemeChangedRevoker = windowContent.ActualThemeChanged(winrt::auto_revoke,
-                    [this](auto&&, auto&&) { UpdateSystemBackdropTheme(); });
+                    [weakThis = winrt::make_weak(static_cast<winrt::SystemBackdropElement>(*this))](auto&&, auto&&)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<SystemBackdropElement>(strongThis)->UpdateSystemBackdropTheme();
+                        }
+                    });
             }
         }
     }
