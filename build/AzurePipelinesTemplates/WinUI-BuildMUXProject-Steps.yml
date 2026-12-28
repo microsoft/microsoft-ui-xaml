@@ -53,7 +53,11 @@ parameters:
   # product (the mono-build publishes Release x86/x64/arm64 only), but every job restores the
   # mono-build's component packages.
   consumeProductFromBuildId: ''
+  consumeUpstreamFromBuildId: ''
   consumeProductFromPipeline: ''
+  monoBuildComponents: [Base, Foundation, InteractiveExperiences, WinUIDetails]
+  # Opt-in for non-Official mono-build test runs consuming test-signed component .nupkgs (NU3018).
+  allowTestSignedMonoBuildPackages: false
   pgoBuildModeMSBuildArg: '/p:PGOBuildMode=$(pgoBuildMode)'
   IsMonobuild: false
   IsOfficial: false
@@ -153,6 +157,8 @@ steps:
   # payloads (x86chk feeds every RunTests job) must exercise the mono-build's components, not the
   # eng\Versions.props fallbacks.
   - ${{ if ne(parameters.consumeProductFromBuildId, '') }}:
+    # Keep the single download for packages built alongside WinUI. The product build
+    # may also have reused components from several different, earlier builds.
     - task: DownloadPipelineArtifact@2
       displayName: 'Consume product: download mono-build component packages'
       condition: succeeded()
@@ -168,25 +174,186 @@ steps:
           Component-InteractiveExperiences-Final/**/*.nupkg
           Component-WinUIDetails-Final/**/*.nupkg
         targetPath: $(Build.ArtifactStagingDirectory)\MonobuildComponents
+    - template: Build/WindowsAppSDK/AzurePipelinesTemplates/WindowsAppSDK-ResolveArtifactSources-Steps.yml@WinAppSDK
+      parameters:
+        ConsumerSourceBuildId: ${{ parameters.consumeProductFromBuildId }}
+    # Older builds without WasdkArtifactProvenance resolve every component to the product run.
+    # If any producer differs, trust the recorded mix and fail on missing packages rather than
+    # substituting a stale copy from the reference. When all four resolve to the product run
+    # but one or more component packages are missing locally, re-verify build properties with
+    # retries so a failed provenance lookup is never mistaken for a legacy build.
     - task: PowerShell@2
-      displayName: 'Consume product: stage component packages + pin version'
+      displayName: 'Consume product: verify provenance and resolve legacy fallback'
       condition: succeeded()
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+        PRODUCT_BUILD_ID: ${{ parameters.consumeProductFromBuildId }}
+        REFERENCE_BUILD_ID: ${{ parameters.consumeUpstreamFromBuildId }}
       inputs:
         targetType: inline
         script: |
           Set-StrictMode -Version 2.0
           $ErrorActionPreference = 'Stop'
-          $src = "$(Build.ArtifactStagingDirectory)\MonobuildComponents"
+
+          $components = '${{ join(';', parameters.monoBuildComponents) }}'.Split(';')
+          foreach ($component in $components) {
+            if ([Environment]::GetEnvironmentVariable("SrcBuildId_Component_${component}_Final") -ne $env:PRODUCT_BUILD_ID) {
+              return
+            }
+          }
+
+          $missing = @($components | Where-Object {
+            $dir = "$(Build.ArtifactStagingDirectory)\MonobuildComponents\Component-$_-Final"
+            -not ((Test-Path -LiteralPath $dir) -and (@(Get-ChildItem -LiteralPath $dir -Recurse -Filter '*.nupkg' -File).Count -gt 0))
+          })
+          if ($missing.Count -eq 0) {
+            return
+          }
+
+          if ([string]::IsNullOrWhiteSpace($env:SYSTEM_ACCESSTOKEN)) {
+            throw "Missing local component package(s) [$($missing -join ', ')] from build $env:PRODUCT_BUILD_ID and SYSTEM_ACCESSTOKEN is unavailable to verify artifact provenance."
+          }
+
+          $uri = "$(System.CollectionUri)".TrimEnd('/') + "/$(System.TeamProjectId)/_apis/build/builds/$($env:PRODUCT_BUILD_ID)/properties?api-version=7.1-preview.1"
+          $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+          $maxAttempts = 3
+          $resp = $null
+          $lastError = $null
+          for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+            try {
+              $resp = Invoke-RestMethod -Uri $uri -Headers $headers -Method Get
+              $lastError = $null
+              break
+            }
+            catch {
+              $lastError = $_
+              if ($attempt -lt $maxAttempts) {
+                $delaySeconds = $attempt * 5
+                Write-Host "##[warning]Provenance check attempt $attempt/$maxAttempts for build $env:PRODUCT_BUILD_ID failed: $($_.Exception.Message). Retrying in ${delaySeconds}s..."
+                Start-Sleep -Seconds $delaySeconds
+              }
+            }
+          }
+          if ($null -ne $lastError) {
+            throw "Failed to read artifact provenance for build $env:PRODUCT_BUILD_ID after $maxAttempts attempts ($($lastError.Exception.Message)); refusing to fall back to reference build."
+          }
+
+          $valueProp = if ($resp -is [System.Management.Automation.PSCustomObject]) { $resp.PSObject.Properties['value'] } else { $null }
+          if ($null -eq $valueProp -or -not ($valueProp.Value -is [System.Management.Automation.PSCustomObject])) {
+            throw "Unexpected build properties response for build $env:PRODUCT_BUILD_ID (expected 'value' JSON object); refusing to fall back to reference build."
+          }
+
+          $provProp = $valueProp.Value.PSObject.Properties['WasdkArtifactProvenance']
+          if ($null -ne $provProp) {
+            $pVal = $provProp.Value
+            if ($pVal -is [System.Management.Automation.PSCustomObject]) {
+              $innerValProp = $pVal.PSObject.Properties['$value']
+              if ($null -ne $innerValProp) { $pVal = $innerValProp.Value }
+            }
+            if ($null -eq $pVal -or [string]::IsNullOrWhiteSpace([string]$pVal)) {
+              throw "Build $env:PRODUCT_BUILD_ID has an empty WasdkArtifactProvenance property; refusing to fall back to reference build."
+            }
+            $doc = ([string]$pVal) | ConvertFrom-Json
+            $artifactsProp = if ($doc -is [System.Management.Automation.PSCustomObject]) { $doc.PSObject.Properties['artifacts'] } else { $null }
+            if ($null -eq $artifactsProp -or -not ($artifactsProp.Value -is [System.Management.Automation.PSCustomObject])) {
+              throw "Build $env:PRODUCT_BUILD_ID has WasdkArtifactProvenance without an 'artifacts' JSON object; refusing to fall back to reference build."
+            }
+            $applied = 0
+            foreach ($component in $components) {
+              $artifactName = "Component-$component-Final"
+              $entryProp = $artifactsProp.Value.PSObject.Properties[$artifactName]
+              if ($null -ne $entryProp) {
+                $recorded = [string]$entryProp.Value
+                if ($recorded -notmatch '^[1-9][0-9]*$') {
+                  throw "Invalid recorded producer '$recorded' for $artifactName in build $env:PRODUCT_BUILD_ID."
+                }
+                if ($recorded -ne $env:PRODUCT_BUILD_ID) {
+                  Write-Host "Recovered recorded producer $recorded for $artifactName from build $env:PRODUCT_BUILD_ID provenance."
+                  Write-Host "##vso[task.setvariable variable=SrcBuildId_Component_${component}_Final]$recorded"
+                  $applied++
+                }
+              }
+            }
+            if ($applied -eq 0) {
+              throw "Build $env:PRODUCT_BUILD_ID declares WasdkArtifactProvenance with no alternate producer for missing component(s) [$($missing -join ', ')]; refusing to fall back to reference build."
+            }
+            return
+          }
+
+          # Provenance property is confirmed absent (legacy build predating provenance).
+          if ([string]::IsNullOrWhiteSpace($env:REFERENCE_BUILD_ID) -or $env:REFERENCE_BUILD_ID -eq $env:PRODUCT_BUILD_ID) {
+            throw "Build $env:PRODUCT_BUILD_ID has no WasdkArtifactProvenance and is missing component package(s) [$($missing -join ', ')] with no alternate upstreamArtifactBuildId supplied."
+          }
+          if ($env:REFERENCE_BUILD_ID -notmatch '^[1-9][0-9]*$') {
+            throw "Expected a numeric upstream artifact build ID, got '$($env:REFERENCE_BUILD_ID)'."
+          }
+          foreach ($component in $missing) {
+            Write-Host "Confirmed no WasdkArtifactProvenance on legacy build $env:PRODUCT_BUILD_ID; using reference build $env:REFERENCE_BUILD_ID for $component."
+            Write-Host "##vso[task.setvariable variable=SrcBuildId_Component_${component}_Final]$env:REFERENCE_BUILD_ID"
+          }
+    - ${{ each component in parameters.monoBuildComponents }}:
+      - task: DownloadPipelineArtifact@2
+        displayName: 'Consume product: download inherited ${{ component }} packages'
+        condition: and(succeeded(), ne(variables['SrcBuildId_Component_${{ component }}_Final'], '${{ parameters.consumeProductFromBuildId }}'))
+        inputs:
+          source: specific
+          runVersion: specific
+          project: $(System.TeamProjectId)
+          pipeline: ${{ parameters.consumeProductFromPipeline }}
+          pipelineId: $(SrcBuildId_Component_${{ component }}_Final)
+          artifactName: Component-${{ component }}-Final
+          patterns: '**/*.nupkg'
+          targetPath: $(Build.ArtifactStagingDirectory)\MonobuildInherited\Component-${{ component }}-Final
+    - task: PowerShell@2
+      displayName: 'Consume product: stage component packages + pin version'
+      condition: succeeded()
+      env:
+        PRODUCT_BUILD_ID: ${{ parameters.consumeProductFromBuildId }}
+      inputs:
+        targetType: inline
+        script: |
+          Set-StrictMode -Version 2.0
+          $ErrorActionPreference = 'Stop'
+          $requiredPackages = @{
+            Base                   = @('Microsoft.WindowsAppSDK.Base')
+            Foundation             = @('Microsoft.WindowsAppSDK.Foundation', 'Microsoft.WindowsAppSDK.Foundation.TransportPackage')
+            InteractiveExperiences = @('Microsoft.WindowsAppSDK.InteractiveExperiences', 'Microsoft.ProjectReunion.InteractiveExperiences.TransportPackage', 'Microsoft.FrameworkUdk')
+            WinUIDetails           = @('Microsoft.Internal.WinUIDetails')
+          }
+          $components = '${{ join(';', parameters.monoBuildComponents) }}'.Split(';')
+          $packagesByComponent = @{}
+          $producerByComponent = @{}
+          foreach ($component in $components) {
+            $producer = [Environment]::GetEnvironmentVariable("SrcBuildId_Component_${component}_Final")
+            $root = if ($producer -eq $env:PRODUCT_BUILD_ID) { 'MonobuildComponents' } else { 'MonobuildInherited' }
+            $dir = "$(Build.ArtifactStagingDirectory)\$root\Component-$component-Final"
+            $packages = @(if (Test-Path -LiteralPath $dir) { Get-ChildItem -LiteralPath $dir -Recurse -Filter '*.nupkg' -File })
+            if ($packages.Count -eq 0) { throw "No packages found in Component-$component-Final from build $producer." }
+            $packagesByComponent[$component] = $packages
+            $producerByComponent[$component] = $producer
+          }
+          $basePkgs = @($packagesByComponent['Base'] | Where-Object { $_.BaseName -match '^Microsoft\.WindowsAppSDK\.Base\.\d' })
+          if ($basePkgs.Count -eq 0) { throw "Microsoft.WindowsAppSDK.Base.<version>.nupkg not found in Component-Base-Final from build $($producerByComponent['Base']); cannot pin mono-build version." }
+          if ($basePkgs.Count -gt 1) { throw "Multiple Microsoft.WindowsAppSDK.Base.<version>.nupkg files found in Component-Base-Final from build $($producerByComponent['Base']): $(@($basePkgs | ForEach-Object { $_.Name } | Sort-Object) -join ', ')." }
+          $version = $basePkgs[0].BaseName -replace '^Microsoft\.WindowsAppSDK\.Base\.', ''
+          foreach ($component in $components) {
+            if (-not $requiredPackages.ContainsKey($component)) { continue }
+            $packages = $packagesByComponent[$component]
+            $producer = $producerByComponent[$component]
+            foreach ($id in $requiredPackages[$component]) {
+              $expectedName = "$id.$version.nupkg"
+              $matched = @($packages | Where-Object { $_.Name -ieq $expectedName })
+              if ($matched.Count -eq 0) {
+                $foundNames = (@($packages | ForEach-Object { $_.Name } | Sort-Object) -join ', ')
+                throw "Required package '$expectedName' not found in Component-$component-Final from build $producer (found: $foundNames)."
+              }
+            }
+          }
+          $nupkgs = @(foreach ($component in $components) { $packagesByComponent[$component] })
           $store = "$(Build.SourcesDirectory)\packagestore"
           New-Item -ItemType Directory -Force -Path $store | Out-Null
-          $nupkgs = @(Get-ChildItem -Path $src -Recurse -Filter '*.nupkg' -File)
-          if ($nupkgs.Count -eq 0) { throw "No mono-build component .nupkg found under $src (expected Component-*-Final)." }
-          foreach ($p in $nupkgs) { Copy-Item -Path $p.FullName -Destination $store -Force }
+          foreach ($p in $nupkgs) { Copy-Item -LiteralPath $p.FullName -Destination $store -Force }
           Write-Host "Staged $($nupkgs.Count) mono-build component packages into $store"
-          $basePkg = Get-ChildItem -Path $store -Filter 'Microsoft.WindowsAppSDK.Base.*.nupkg' -File |
-              Where-Object { $_.BaseName -match '^Microsoft\.WindowsAppSDK\.Base\.\d' } | Select-Object -First 1
-          if (-not $basePkg) { throw "Microsoft.WindowsAppSDK.Base.<version>.nupkg not found in $store; cannot pin mono-build version." }
-          $version = $basePkg.BaseName -replace '^Microsoft\.WindowsAppSDK\.Base\.', ''
           Write-Host "Pinning WindowsAppSDKVersionPinned to mono-build version: $version"
           Write-Host "##vso[task.setvariable variable=WindowsAppSDKVersionPinned]$version"
 
@@ -389,7 +556,10 @@ steps:
         solutionName: MUXControls.sln
         solutionPath: $(Build.SourcesDirectory)\controls
         nugetConfigPath: nuget.config
-        msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        ${{ if and(ne(parameters.consumeProductFromBuildId, ''), eq(parameters.allowTestSignedMonoBuildPackages, 'true')) }}:
+          msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true /p:AllowTestSignedMonoBuildPackages=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
+        ${{ else }}:
+          msBuildArgs: '/p:MUXFinalRelease=${{ parameters.MUXFinalRelease }} ${{ parameters.pgoBuildModeMSBuildArg }} /p:DisableWarnForInvalidRestoreProjects=true ${{ parameters.msbuildMaxCpuArg }} ${{parameters.additionalMSBuildOptions}} /p:WinUIVersion=${{ parameters.winUIVersion }} /p:PublishAot=$(publishAotValue)'
         msbuildInstallDir: $(_buildToolsDirectory)
         projectCaching: ${{ parameters.projectCaching }}
         runStaticAnalysis: ${{ parameters.runStaticAnalysis }}
