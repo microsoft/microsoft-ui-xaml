@@ -5073,6 +5073,7 @@ void DoubleAnimationTests::EasingBelowZeroDoesNotStopAnimation()
         addAnimation(border, L"Width", 200, 0);
         addAnimation(border, L"Height", 100, -10);
         addAnimation(textBlock, L"FontSize", 20, 0);
+        addAnimation(textBlock, L"LineHeight", 30, 0);
         completedRegistration.Attach(storyboard, ref new wf::EventHandler<Object^>([completedEvent](Object^, Object^) { completedEvent->Set(); }));
 
         storyboard->Begin();
@@ -5086,12 +5087,14 @@ void DoubleAnimationTests::EasingBelowZeroDoesNotStopAnimation()
         VERIFY_IS_LESS_THAN(std::abs(border->Height - 39.6), 0.5);
         fontSize = textBlock->FontSize;
         VERIFY_IS_LESS_THAN(std::abs(fontSize - 9.0), 0.5);
+        VERIFY_IS_LESS_THAN(std::abs(textBlock->LineHeight - 13.5), 0.5);
 
         LOG_OUTPUT(L"> BackEase swings past the end, to a value below 0.");
         seek(700);
         VERIFY_ARE_EQUAL(0.0, border->Width);
         VERIFY_ARE_EQUAL(0.0, border->Height);
         VERIFY_ARE_EQUAL(fontSize, textBlock->FontSize);
+        VERIFY_ARE_EQUAL(0.0, textBlock->LineHeight);
 
         stopOnFailure.release();
         storyboard->Resume();
@@ -5108,6 +5111,7 @@ void DoubleAnimationTests::EasingBelowZeroDoesNotStopAnimation()
         VERIFY_ARE_EQUAL(0.0, border->ActualWidth);
         VERIFY_ARE_EQUAL(0.0, border->ActualHeight);
         VERIFY_ARE_EQUAL(fontSize, textBlock->FontSize);
+        VERIFY_ARE_EQUAL(0.0, textBlock->LineHeight);
     });
 }
 } } } } } }

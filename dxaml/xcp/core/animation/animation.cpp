@@ -826,9 +826,13 @@ void CAnimation::StopAfterFailedTick(unsigned int controlCount, bool onlyIfActiv
         return;
     }
 
-    // A deferred animation that already reached Filling/Stopped will not tick again; keep it
-    // attached so Storyboard.Stop() can still clear its animated value back to the base value.
-    if (onlyIfActive && m_clockState != DirectUI::ClockState::Active)
+    // A deferred animation whose own clock and root storyboard are no longer Active (e.g. already
+    // Filling/Stopped) will not tick again; keep it attached so Storyboard.Stop() can still clear
+    // its animated value back to the base value.
+    const CTimeline* rootParent = GetRootTimingParent();
+    const bool isActive = (m_clockState == DirectUI::ClockState::Active)
+        || (rootParent != nullptr && rootParent->m_clockState == DirectUI::ClockState::Active);
+    if (onlyIfActive && !isActive)
     {
         return;
     }
@@ -1138,7 +1142,12 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
                 // the property doesn't accept 0 either (FontSize).
                 const auto isRefused = [&]()
                 {
-                    return FAILED(ValidateFloatValue(m_pTargetDependencyProperty->GetIndex(), value.AsFloat()));
+                    const auto propertyIndex = m_pTargetDependencyProperty->GetIndex();
+                    if (propertyIndex == KnownPropertyIndex::ContentPresenter_LineHeight && value.AsFloat() < 0.0f)
+                    {
+                        return true;
+                    }
+                    return FAILED(ValidateFloatValue(propertyIndex, value.AsFloat()));
                 };
                 if (value.GetType() == valueFloat && IsFiniteF(value.AsFloat()) && isRefused())
                 {
