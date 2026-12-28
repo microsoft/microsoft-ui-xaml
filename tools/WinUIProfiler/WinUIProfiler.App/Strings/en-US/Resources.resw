@@ -833,4 +833,13 @@ Composition node: {2}</value></data>
   <data name="GpuInspectElement.Content" xml:space="preserve"><value>Inspect element in Objects</value></data>
   <data name="GpuShowShared.Content" xml:space="preserve"><value>Show elements sharing this texture address</value></data>
   <data name="GpuMatchAdapter.Content" xml:space="preserve"><value>Show this adapter's memory</value></data>
+  <data name="GpuAttributionHeading.Text" xml:space="preserve"><value>Process GPU memory: known and unknown ownership</value></data>
+  <data name="GpuAttributionKnown.Text" xml:space="preserve"><value>Known resident ownership: not established by this capture. No known slice is claimed.</value></data>
+  <data name="GpuAttributionScope.Text" xml:space="preserve"><value>The total is the app's last observed usage for the selected adapter, physical GPU and memory segment, not its budget or whole-device usage. Resource links and allocation sizes do not establish resident bytes at that time. All nonzero usage therefore remains unknown ownership; shared textures are not counted per element. A missing or zero total has no pie percentages.</value></data>
+  <data name="GpuAttributionTotal" xml:space="preserve"><value>Total process usage: {0}, observed at {1} ms from recording start.</value></data>
+  <data name="GpuAttributionNoUsage" xml:space="preserve"><value>Total process usage is unknown: no usage observation for this selection.</value></data>
+  <data name="GpuAttributionZeroUsage" xml:space="preserve"><value>Observed usage is zero. No pie percentages.</value></data>
+  <data name="GpuAttributionUnknown" xml:space="preserve"><value>Unknown ownership: {0} (100% of observed process usage).</value></data>
+  <data name="GpuAttributionUnknownMissing" xml:space="preserve"><value>Unknown ownership: bytes and percentage unavailable.</value></data>
+  <data name="GpuAttributionUnknownZero" xml:space="preserve"><value>Unknown ownership: 0 bytes; percentage not applicable.</value></data>
 </root>

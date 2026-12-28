@@ -263,6 +263,7 @@ public sealed partial class GpuView : UserControl
         if (MemoryPlot is null) return;
         MemoryPlot.Children.Clear();
         var selected = (MemorySeries.SelectedItem as GpuMemoryChoice)?.Series;
+        DrawAttribution(selected);
         var points = selected?.Usage.Concat(selected.Budget).ToArray() ?? [];
         MemoryEmpty.Visibility = points.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         MemorySummary.Text = selected is null ? "" : Format("GpuMemorySummary",
@@ -319,6 +320,24 @@ public sealed partial class GpuView : UserControl
         AutomationProperties.SetHelpText(MemoryPlot, Format("GpuGraphAccessibility", selected.Usage.Count, selected.Budget.Count,
             MemoryStart.Text, MemoryEnd.Text));
         AutomationProperties.SetHelpText(MemorySummary, AutomationProperties.GetHelpText(MemoryPlot));
+    }
+
+    private void DrawAttribution(GpuMemorySeries? selected)
+    {
+        var usage = selected?.Usage.LastOrDefault();
+        AttributionPie.Visibility = usage is { Bytes: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        AttributionEmpty.Visibility = AttributionPie.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+        AttributionSummary.Text = usage is null ? Text("GpuAttributionNoUsage")
+            : Format("GpuAttributionTotal", Bytes(usage.Bytes),
+                usage.Milliseconds.ToString("N1", CultureInfo.CurrentCulture));
+        AttributionEmpty.Text = Text(usage is null ? "GpuAttributionNoUsage" : "GpuAttributionZeroUsage");
+        AttributionUnknown.Text = usage is null ? Text("GpuAttributionUnknownMissing")
+            : usage.Bytes == 0 ? Text("GpuAttributionUnknownZero")
+            : Format("GpuAttributionUnknown", Bytes(usage.Bytes));
+        // Allocation size and element links do not establish resident bytes in this process/adapter/segment.
+        // Until that attribution is recorded, no allocation can be subtracted from the process usage total.
+        AutomationProperties.SetName(AttributionPie, AttributionUnknown.Text);
+        AutomationProperties.SetHelpText(AttributionPie, Text("GpuAttributionScope/Text"));
     }
 
     private void MemorySeries_SelectionChanged(object sender, SelectionChangedEventArgs args) => DrawMemory();

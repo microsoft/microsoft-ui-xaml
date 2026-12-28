@@ -32,6 +32,34 @@
                     <TextBlock x:Uid="GpuMemoryScope" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
                 </StackPanel>
             </Border>
+            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GpuAttributionHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="AttributionSummary" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+                        <Grid Width="160" Height="160" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Ellipse x:Name="AttributionPie" Fill="{ThemeResource SystemFillColorCautionBrush}"
+                                     Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1"
+                                     Visibility="Collapsed" />
+                            <TextBlock x:Name="AttributionEmpty" TextWrapping="Wrap"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                            <Grid ColumnDefinitions="12,*" ColumnSpacing="8">
+                                <Ellipse Width="12" Height="12" Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                         VerticalAlignment="Center" />
+                                <TextBlock x:Uid="GpuAttributionKnown" Grid.Column="1" TextWrapping="Wrap" />
+                            </Grid>
+                            <Grid ColumnDefinitions="12,*" ColumnSpacing="8">
+                                <Ellipse Width="12" Height="12" Fill="{ThemeResource SystemFillColorCautionBrush}"
+                                         VerticalAlignment="Center" />
+                                <TextBlock x:Name="AttributionUnknown" Grid.Column="1" TextWrapping="Wrap" />
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Uid="GpuAttributionScope" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+            </Border>
             <TextBlock x:Uid="GpuLinksHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
             <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="12">
                 <TextBox x:Name="ElementFilter" x:Uid="GpuElementFilter" />

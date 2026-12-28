@@ -1193,6 +1193,16 @@ step series: neither is known before its first observation. These are memory
 bytes, not GPU utilization. The display retains the newest 20,000 memory events
 and explicitly reports truncation, invalid observations and capture loss.
 
+The **Process GPU memory: known and unknown ownership** pie uses the app's
+last observed usage for the selected adapter, physical GPU and memory segment,
+not its budget or device-wide usage. Current resource/allocation links do not
+establish resident bytes at that observation's time, so all nonzero usage is
+shown as **unknown ownership**, with no known slice claimed. Allocation sizes
+are not subtracted from usage and shared textures are not counted per element.
+Missing usage and observed zero usage have distinct messages and no pie
+percentages. The total's observation time is displayed; this is not a claim
+of current usage between recorded changes.
+
 The tab's paged element/texture list reads `ElementTextures`. Select a row for
 the recorded element -> visual -> surface -> texture -> device allocation ->
 adapter allocation -> adapter path, including the element's reported peer and
