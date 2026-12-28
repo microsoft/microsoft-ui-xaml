@@ -96,6 +96,7 @@ public:
 
     void TakeControlOfTarget(_In_ CAnimation *pPreviousAnimation);
     void ReleaseControlOfTarget();
+    void StopAfterFailedTick(unsigned int controlCount);
 
     bool IsAnimation() final { return true; }
 

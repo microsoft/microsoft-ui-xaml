@@ -818,8 +818,24 @@ void CAnimation::ReleaseControlOfTarget()
     m_hasControlOfTarget = false;
 }
 
+void CAnimation::StopAfterFailedTick(unsigned int controlCount)
+{
+    xref_ptr<CAnimation> self(this);
+    if (controlCount == m_controlCount)
+    {
+        IGNOREHR(FinalizeIteration());
+    }
+    if (controlCount == m_controlCount)
+    {
+        ReleaseControlOfTarget();
+    }
+}
+
 _Check_return_ HRESULT CAnimation::FinalizeIteration()
 {
+    xref_ptr<CAnimation> self(this);
+    HRESULT hrClear = S_OK;
+
     if (m_clockState != DirectUI::ClockState::Stopped)
     {
         m_clockState = DirectUI::ClockState::Stopped;
@@ -853,16 +869,16 @@ _Check_return_ HRESULT CAnimation::FinalizeIteration()
             // AnimationValueClear resets to base value if a HoldEnd value is not
             // provided.
             const auto controlCount = m_controlCount;
-            IFC_RETURN(DoAnimationValueOperation(
+            hrClear = DoAnimationValueOperation(
                 dummy, // pValue (No HoldEnd value)
                 AnimationValueClear,
                 FALSE /*isValueChangeIndependent*/
-                ));
+                );
 
             // A callback of the app has begun this animation again, keep the new run.
             if (controlCount != m_controlCount)
             {
-                return S_OK;
+                return hrClear;
             }
         }
     }
@@ -872,9 +888,9 @@ _Check_return_ HRESULT CAnimation::FinalizeIteration()
     // ReleaseTarget. Those animation instance may now belong to some other Xaml animation altogether.
     ReleaseControlOfTarget();
 
-    IFC_RETURN(CTimeline::FinalizeIteration());
+    const HRESULT hrBase = CTimeline::FinalizeIteration();
 
-    return S_OK;
+    return FAILED(hrClear) ? hrClear : hrBase;
 }
 
 // Resolve target name and target property
@@ -1071,6 +1087,7 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
 {
     const bool shouldStoreSourceInfo = DXamlServices::ShouldStoreSourceInformation();
     HRESULT hr = S_OK;
+    xref_ptr<CAnimation> self(this);
     bool peggedPeer = false;
     bool peerIsPendingDelete = false;
     const auto controlCount = m_controlCount;
@@ -1190,6 +1207,8 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
             if (peggedPeer)
             {
                 // Queue the deferred operation
+                const bool stopOnTickFailure =
+                    (operation == AnimationValueSet) && GetTimeManager()->ShouldCollectIATargets();
                 GetContext()->EnqueueDeferredAnimationOperation(
                     std::make_shared<CDeferredAnimationOperation>(
                         std::make_pair(pDO, m_pTargetDependencyProperty->GetIndex()),
@@ -1198,7 +1217,9 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
                         (operation == AnimationValueSet)
                         ? CDeferredAnimationOperation::DeferredOperation::Set
                         : CDeferredAnimationOperation::DeferredOperation::Clear,
-                        sourceInfo));
+                        sourceInfo,
+                        stopOnTickFailure ? xref::get_weakref(this) : xref::weakref_ptr<CAnimation>{},
+                        controlCount));
 
                 // CDeferredAnimationOperation's dtor will unpeg
                 peggedPeer = FALSE;
@@ -1212,20 +1233,15 @@ Cleanup:
         pDO->UnpegManagedPeer();
     }
 
-    if (FAILED(hr) && operation == AnimationValueSet && GetTimeManager()->ShouldCollectIATargets())
+    if (FAILED(hr) && GetTimeManager()->ShouldCollectIATargets())
     {
-        // The app gets this error and can go on. The value would be refused again in every frame, and a frame that fails
-        // does no layout and no rendering. So this animation stops here, and the next frame goes on with everything else.
-        // This is only for the tick of a frame. A seek returns the error to its caller, who can seek to another time.
-        // A callback of the app may have begun this animation again, before it threw or while the value is cleared here.
-        // That new run is not the failed one.
-        if (controlCount == m_controlCount)
+        // The app gets this error and can go on. For a failing value set, the value would be refused again in every frame,
+        // and a frame that fails does no layout and no rendering. Stop the failing animation so the next frame goes on with
+        // everything else. For both set and clear failures during a tick, request another frame so queued work and rendering
+        // resume. This is only for the tick of a frame; a seek returns the error to its caller.
+        if (operation == AnimationValueSet)
         {
-            IGNOREHR(FinalizeIteration());
-        }
-        if (controlCount == m_controlCount)
-        {
-            ReleaseControlOfTarget();
+            StopAfterFailedTick(controlCount);
         }
         GetContext()->RequestAdditionalFrame(RequestFrameReason::AnimationTick);
     }

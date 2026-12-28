@@ -3406,12 +3406,16 @@ CCoreServices::FlushDeferredAnimationOperationQueue(bool doDeferredOperation)
             // operations and return the first error. Leaving them in the queue would
             // make it grow in every frame in which more than one operation fails.
             const HRESULT hrOperation = deferredAnimationOperation->Execute();
-            if (FAILED(hrOperation) && SUCCEEDED(hr))
+            if (FAILED(hrOperation))
             {
-                hr = hrOperation;
-                // If this error ends a frame, the new one does the layout and rendering
-                // that are still missing.
-                RequestAdditionalFrame(RequestFrameReason::AnimationTick);
+                deferredAnimationOperation->StopSourceAnimationIfUnchanged();
+                if (SUCCEEDED(hr))
+                {
+                    hr = hrOperation;
+                    // If this error ends a frame, the new one does the layout and rendering
+                    // that are still missing.
+                    RequestAdditionalFrame(RequestFrameReason::AnimationTick);
+                }
             }
         }
     }

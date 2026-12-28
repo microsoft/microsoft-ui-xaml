@@ -3,6 +3,8 @@
 
 #pragma once
 
+class CAnimation;
+
 // This is a wrapper object used to hold animation operations
 // that we don't want to perform immediately. Used by Animations
 // and VSM Setters for modifying the animated values of custom
@@ -28,11 +30,14 @@ public:
         _In_ CValue& value,
         _In_ bool targetHasPeggedPeer,
         _In_ DeferredOperation operation,
-        _In_ xref_ptr<CDependencyObject> sourceSetter);
+        _In_ xref_ptr<CDependencyObject> sourceSetter,
+        _In_ xref::weakref_ptr<CAnimation> sourceAnimation = {},
+        _In_ unsigned int animationControlCount = 0);
     CDeferredAnimationOperation(CDeferredAnimationOperation&& other) = default;
     ~CDeferredAnimationOperation();
 
     _Check_return_ HRESULT Execute();
+    void StopSourceAnimationIfUnchanged();
     const auto& Target() const { return m_target; }
 
 private:
@@ -41,7 +46,9 @@ private:
 
     std::pair<xref_ptr<CDependencyObject>, const KnownPropertyIndex> m_target;
     xref_ptr<CDependencyObject> m_sourceSetter;
+    xref::weakref_ptr<CAnimation> m_sourceAnimation;
     CValue m_vValue;
     DeferredOperation m_operation;
+    unsigned int m_animationControlCount = 0;
     bool m_targetHasPeggedPeer;
 };

@@ -142,6 +142,7 @@ _Check_return_ HRESULT CTimelineGroup::ComputeStateImpl(
     _Out_ bool *pHasIndependentAnimation
     )
 {
+    xref_ptr<CTimelineGroup> self(this);
     DirectUI::ClockState previousState = m_clockState;
 
     // Compute local state

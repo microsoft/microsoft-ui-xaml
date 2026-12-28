@@ -743,25 +743,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_ARE_EQUAL(1, error->TimesFired());
 
-        LOG_OUTPUT(L"> A property changed callback of the app throws in the frame that also changes a size.");
+        LOG_OUTPUT(L"> A property changed callback of the app throws on every tick of a repeating custom-property animation.");
         error->Reset();
         otherResized->Reset();
         RunOnUIThread([&]()
         {
-            auto thrown = std::make_shared<bool>(false);
             ring->RegisterPropertyChangedCallback(xaml_controls::ProgressRing::ValueProperty, ref new xaml::DependencyPropertyChangedCallback(
-                [thrown](xaml::DependencyObject^, xaml::DependencyProperty^)
+                [](xaml::DependencyObject^, xaml::DependencyProperty^)
                 {
-                    if (!*thrown)
-                    {
-                        *thrown = true;
-                        throw ref new Platform::FailureException();
-                    }
+                    throw ref new Platform::FailureException();
                 }));
 
             storyboard->Stop();
             storyboard = ref new Storyboard();
-            addDoubleAnimation(ring, L"(Value)", 42, 0);
+            auto repeatingRingAnim = ref new DoubleAnimation();
+            repeatingRingAnim->From = 10.0;
+            repeatingRingAnim->To = 90.0;
+            repeatingRingAnim->Duration = xaml::Duration(wf::TimeSpan{ 50000000 }); // 5s
+            repeatingRingAnim->RepeatBehavior = xaml_animation::RepeatBehaviorHelper::Forever;
+            repeatingRingAnim->EnableDependentAnimation = true;
+            Storyboard::SetTarget(repeatingRingAnim, ring);
+            Storyboard::SetTargetProperty(repeatingRingAnim, L"(Value)");
+            storyboard->Children->Append(repeatingRingAnim);
+
             addDoubleAnimation(other, L"Height", 80, 0);
             storyboard->Begin();
         });
@@ -771,6 +775,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(80.0, other->ActualHeight);
+            otherResized->Reset();
+            other->Height = 90;
+        });
+        VERIFY_IS_TRUE(otherResized->WaitForNoThrow(), L"Subsequent frames keep drawing and the failing custom-property animation stays stopped.");
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(90.0, other->ActualHeight);
             storyboard->Stop();
         });
         wh->WaitForIdle();

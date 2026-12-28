@@ -3245,6 +3245,14 @@ _Check_return_ HRESULT CDependencyObject::ValidateFloatValue(_In_ KnownPropertyI
         }
         break;
 
+    case KnownPropertyIndex::TextBlock_LineHeight:
+    case KnownPropertyIndex::RichTextBlock_LineHeight:
+        if (IsInfiniteF(value) || IsNanF(value) || value < 0)
+        {
+            return E_INVALIDARG;
+        }
+        break;
+
     case KnownPropertyIndex::FrameworkElement_MaxHeight:
     case KnownPropertyIndex::FrameworkElement_MaxWidth:
     case KnownPropertyIndex::RowDefinition_MaxHeight:
