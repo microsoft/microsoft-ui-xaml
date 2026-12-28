@@ -36,6 +36,77 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public static void Setup(TestContext context) { }
 
         [TestMethod]
+        public void FocusOnContainerReportsWhetherFocusChanged()
+        {
+            StackPanel root = null;
+            Grid container = null;
+            TextBox source = null;
+            TextBox destination = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                root = new StackPanel();
+                container = new Grid();
+                source = new TextBox { Text = "Source" };
+                destination = new TextBox { Text = "Destination" };
+                container.Children.Add(source);
+                root.Children.Add(container);
+                root.Children.Add(destination);
+                MUXControlsTestApp.App.TestContentRoot = root;
+            });
+            IdleSynchronizer.TryWait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(source.Focus(FocusState.Keyboard));
+                Verify.AreEqual(source, FocusManager.GetFocusedElement(root.XamlRoot));
+                Verify.IsFalse(container.Focus(FocusState.Keyboard));
+                Verify.AreEqual(source, FocusManager.GetFocusedElement(root.XamlRoot));
+                Verify.AreEqual(FocusState.Keyboard, source.FocusState);
+
+                Verify.IsTrue(source.Focus(FocusState.Keyboard));
+                Verify.IsTrue(destination.Focus(FocusState.Keyboard));
+                Verify.IsTrue(container.Focus(FocusState.Keyboard));
+                Verify.AreEqual(source, FocusManager.GetFocusedElement(root.XamlRoot));
+                Verify.AreEqual(FocusState.Unfocused, destination.FocusState);
+                Verify.IsFalse(container.Focus(FocusState.Keyboard));
+
+                container.IsTabStop = true;
+                Verify.IsTrue(container.Focus(FocusState.Keyboard));
+                Verify.AreEqual(container, FocusManager.GetFocusedElement(root.XamlRoot));
+                Verify.AreEqual(FocusState.Unfocused, source.FocusState);
+            });
+            IdleSynchronizer.TryWait();
+        }
+
+        [TestMethod]
+        public void FocusOnContainerPreservesDescendantFocusStateChanges()
+        {
+            Grid container = null;
+            TextBox source = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                container = new Grid();
+                source = new TextBox { Text = "Source" };
+                container.Children.Add(source);
+                MUXControlsTestApp.App.TestContentRoot = container;
+            });
+            IdleSynchronizer.TryWait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(source.Focus(FocusState.Pointer));
+                Verify.AreEqual(FocusState.Pointer, source.FocusState);
+                Verify.IsTrue(container.Focus(FocusState.Keyboard));
+                Verify.AreEqual(source, FocusManager.GetFocusedElement(container.XamlRoot));
+                Verify.AreEqual(FocusState.Keyboard, source.FocusState);
+                Verify.IsFalse(container.Focus(FocusState.Keyboard));
+            });
+            IdleSynchronizer.TryWait();
+        }
+
+        [TestMethod]
         public void FocusManagerWithXamlRootScope()
         {
             StackPanel root = null;
