@@ -95,8 +95,11 @@ public:
         _Out_ XFLOAT *pScaleY
         );
 
+    // Only the render walk passes the element scale. A hidden image can decode again when it is first drawn.
     virtual _Check_return_ HRESULT AdjustDecodeRectForStretch(
-        _Inout_ XRECTF *pDecodeBounds
+        _Inout_ XRECTF *pDecodeBounds,
+        float scaleX = 1.0f,
+        float scaleY = 1.0f
         );
 
     virtual IPALSurface *GetSurface()

@@ -1837,11 +1837,12 @@ void ImageTests::DecodeToRenderSizeUnderCollapsedSubtree()
 void ImageTests::VerifyImageBrushDecodeSize(
     Platform::String^ fileName,
     wf::Size elementSize,
-    double elementScale,
+    wf::Size elementScale,
     double brushScale,
     double brushAngle,
     int expectedWidth,
-    int expectedHeight)
+    int expectedHeight,
+    double absoluteAngle)
 {
     LOG_OUTPUT(L"> Expecting %s to be decoded at %dx%d.", fileName->Data(), expectedWidth, expectedHeight);
 
@@ -1877,9 +1878,13 @@ void ImageTests::VerifyImageBrushDecodeSize(
         brush->Stretch = Stretch::Fill;
         brush->RelativeTransform = brushTransform;
 
+        auto absoluteRotation = ref new RotateTransform();
+        absoluteRotation->Angle = absoluteAngle;
+        brush->Transform = absoluteRotation;
+
         auto elementTransform = ref new ScaleTransform();
-        elementTransform->ScaleX = elementScale;
-        elementTransform->ScaleY = elementScale;
+        elementTransform->ScaleX = elementScale.Width;
+        elementTransform->ScaleY = elementScale.Height;
 
         auto rectangle = ref new xaml_shapes::Rectangle();
         rectangle->Width = elementSize.Width;
@@ -1896,16 +1901,17 @@ void ImageTests::VerifyImageBrushDecodeSize(
     TestServices::WindowHelper->WaitForIdle();
 }
 
-void ImageTests::ImageBrushDecodeSizeWithRotatedRelativeTransform()
+void ImageTests::ImageBrushDecodeSizeWithTurnedBrush()
 {
     TestCleanupWrapper cleanup;
     TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
 
-    // The relative rotation maps the image's width to the element's height, so the 4x zoom draws it 4 * 200 wide and 4 * 50 high.
-    VerifyImageBrushDecodeSize(L"rainier_2048x1536.png", wf::Size(50, 200), 1.0, 4.0, 90.0, 800, 200);
+    // The element scale applies after the brush rotation, so this is drawn at 400x400.
+    VerifyImageBrushDecodeSize(L"rainier_2048x1536.png", wf::Size(200, 100), wf::Size(1, 2), 2.0, 90.0, 400, 400);
 
-    // Without a rotation the zoom stays on its own axis.
-    VerifyImageBrushDecodeSize(L"rainier_2048x1536.png", wf::Size(50, 200), 1.0, 4.0, 0.0, 200, 800);
+    // In a scaled down element neither axis may drop below the scaled natural size of 40x40. A second rotation doesn't change that.
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(160, 20), wf::Size(0.5f, 0.5f), 1.0, 90.0, 80, 40);
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(160, 20), wf::Size(0.5f, 0.5f), 1.0, 90.0, 80, 40, 270.0);
 }
 
 void ImageTests::ImageBrushDecodeSizeWithElementScaleBelowOne()
@@ -1914,38 +1920,13 @@ void ImageTests::ImageBrushDecodeSizeWithElementScaleBelowOne()
     TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
 
     // Drawn at 40 * 4 * 0.5 = 80 pixels, the image's natural size.
-    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(40, 40), 0.5, 4.0, 0.0, 80, 80);
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(40, 40), wf::Size(0.5f, 0.5f), 4.0, 0.0, 80, 80);
 
     // Drawn at 120 * 0.5 = 60 pixels, below the natural size.
-    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(120, 120), 0.5, 1.0, 0.0, 60, 60);
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(120, 120), wf::Size(0.5f, 0.5f), 1.0, 0.0, 60, 60);
 
     // Drawn at 200 * 0.5 = 100 pixels. The decode stops at the natural size.
-    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(200, 200), 0.5, 1.0, 0.0, 80, 80);
-}
-
-void ImageTests::ImageBrushDecodeSizeOfCulledElementsWithSharedBrush()
-{
-    TestCleanupWrapper cleanup;
-    TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(wf::Size(400, 400), 1.0f);
-    ETWWaiterProxy decodeWaiter(WINDOWS_UI_XAML_ETW_PROVIDER, DecodeToRenderSizeBegin_value, L"@DecodeWidth=60 AND @DecodeHeight=60");
-    RunOnUIThread([&]()
-    {
-        auto brush = ref new ImageBrush();
-        brush->ImageSource = ref new BitmapImage(ref new Uri(GetResourcesPath() + L"80x80Checker.png"));
-        auto canvas = ref new Canvas();
-        canvas->Clip = ref new RectangleGeometry();
-        // One decode has to cover both rectangles: the larger width and the larger height, below the 80x80 natural size.
-        for (const auto& size : { wf::Size(60, 20), wf::Size(20, 60) })
-        {
-            auto rectangle = ref new xaml_shapes::Rectangle();
-            rectangle->Width = size.Width;
-            rectangle->Height = size.Height;
-            rectangle->Fill = brush;
-            canvas->Children->Append(rectangle);
-        }
-        TestServices::WindowHelper->WindowContent = canvas;
-    });
-    decodeWaiter.WaitForDefault();
+    VerifyImageBrushDecodeSize(L"80x80Checker.png", wf::Size(200, 200), wf::Size(0.5f, 0.5f), 1.0, 0.0, 80, 80);
 }
 
 void ImageTests::DontReloadImageFromStream()

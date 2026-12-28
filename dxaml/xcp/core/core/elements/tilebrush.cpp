@@ -253,7 +253,9 @@ CTileBrush::ComputeStretchAndAlignment(
 //
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
-    _Inout_ XRECTF *pDecodeBounds
+    _Inout_ XRECTF *pDecodeBounds,
+    float scaleX,
+    float scaleY
     )
 {
     XRECTF naturalBounds;
@@ -267,9 +269,6 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
     // AdjustDecodeRectForStretch in that case.
     ASSERT(pDecodeBounds->Width != 0.0f);
     ASSERT(pDecodeBounds->Height != 0.0f);
-
-    // The aspect ratio of the render bounds, for the RelativeTransform. The stretch below changes pDecodeBounds.
-    const float renderAspect = pDecodeBounds->Width / pDecodeBounds->Height;
 
     GetNaturalBounds(&naturalBounds);
 
@@ -295,6 +294,7 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
 
         case DirectUI::Stretch::Fill:
             // Do nothing, use the current render bounds
+            // Except clamp to natural Bounds
             break;
 
         case DirectUI::Stretch::Uniform:
@@ -331,8 +331,8 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
         }
 
         // The brush Transform and RelativeTransform scale the image when it is drawn (see ComputeDeviceToSource), so an
-        // enlarging transform needs a larger decode. Smaller scales keep the current size. An SVG lays out its artwork inside
-        // the decoded size, so it keeps the current size too.
+        // enlarging transform needs a larger decode, capped by the clamp below. Smaller scales keep the current size. An
+        // SVG lays out its artwork inside the decoded size, so it keeps the current size too.
         const bool isSvg =
             OfTypeByIndex<KnownTypeIndex::ImageBrush>() &&
             static_cast<CImageBrush*>(this)->m_pImageSource &&
@@ -344,8 +344,6 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
             {
                 CMILMatrix matrix(FALSE);
                 relativeTransform->GetTransform(&matrix);
-                matrix._21 *= renderAspect;
-                matrix._12 /= renderAspect;
                 brushTransform.Append(matrix);
             }
             if (auto transform = GetTransform())
@@ -361,20 +359,29 @@ _Check_return_ HRESULT CTileBrush::AdjustDecodeRectForStretch(
             pDecodeBounds->Height *= std::max(brushScaleY, 1.0f);
         }
 
-        // Clamp an SVG to natural bounds. CImageSource::DecodeToRenderSize clamps every other image, in file pixels and after
-        // the rasterization scale.
-        if (isSvg && !hasIntrinsicSize && (pDecodeBounds->Width > naturalBounds.Width))
+        // Clamp to natural bounds
+        const XRECTF unclampedBounds = *pDecodeBounds;
+        if (!hasIntrinsicSize && (pDecodeBounds->Width > naturalBounds.Width))
         {
             pDecodeBounds->Width = naturalBounds.Width;
 
             pDecodeBounds->Height = naturalBounds.Height;
         }
 
-        if (isSvg && !hasIntrinsicSize && (pDecodeBounds->Height > naturalBounds.Height))
+        if (!hasIntrinsicSize && (pDecodeBounds->Height > naturalBounds.Height))
         {
             pDecodeBounds->Height = naturalBounds.Height;
 
             pDecodeBounds->Width = naturalBounds.Width;
+        }
+
+        // An element scale below 1 applies after this clamp and would shrink the natural size too, so keep the larger size on
+        // each axis. CImageSource::DecodeToRenderSize clamps after the scale, and takes a size of 0 as the full image.
+        if (!isSvg && (scaleX < 1.0f) && (scaleY < 1.0f) &&
+            (naturalBounds.Width * scaleX >= 1.0f) && (naturalBounds.Height * scaleY >= 1.0f))
+        {
+            pDecodeBounds->Width = std::max(pDecodeBounds->Width, unclampedBounds.Width);
+            pDecodeBounds->Height = std::max(pDecodeBounds->Height, unclampedBounds.Height);
         }
     }
 

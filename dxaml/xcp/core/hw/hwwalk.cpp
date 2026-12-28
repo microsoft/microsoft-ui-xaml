@@ -3188,14 +3188,13 @@ HWWalk::RequestImageDecode(
             if (requestDecode)
             {
                 XRECTF tempBounds = *pBounds;
+                CMILMatrix transform2D = myRP.GetRasterizationScaleTransform(pUIElement);
 
                 // Adjust the bounds based on the stretch of the brush in order to get the
                 // proper decode resolution for the stretch
-                IFC_RETURN(pImageBrush->AdjustDecodeRectForStretch(&tempBounds));
+                IFC_RETURN(pImageBrush->AdjustDecodeRectForStretch(&tempBounds, transform2D.GetM11(), transform2D.GetM22()));
 
                 // Adjust the bounds based on the world transform from the UI element
-                CMILMatrix transform2D = myRP.GetRasterizationScaleTransform(pUIElement);
-
                 transform2D.TransformBounds(&tempBounds, &decodeBounds);
 
                 // Windows Blue Bug #598504
