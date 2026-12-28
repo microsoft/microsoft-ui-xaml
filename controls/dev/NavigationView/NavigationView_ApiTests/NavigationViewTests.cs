@@ -6808,6 +6808,101 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        [TestMethod]
+        [TestProperty("Description", "NavigationView limits the items when one is too wide, but keeps a MaxWidth that the app sets on them.")]
+        public void VerifyMaxWidthOfAppOnTopItemsIsKept()
+        {
+            foreach (bool useBinding in new[] { false, true })
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"UseBinding={useBinding}");
+                    var wideItem = new NavigationViewItem { Content = new string('C', 100) };
+                    var navView = new NavigationView { PaneDisplayMode = NavigationViewPaneDisplayMode.Top, Width = 240, Height = 300 };
+                    navView.MenuItems.Add(new NavigationViewItem { Content = "AA" });
+                    navView.MenuItems.Add(wideItem);
+                    navView.SelectedItem = wideItem;
+                    Content = navView;
+                    Content.UpdateLayout();
+
+                    var itemsHost = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                    Verify.IsTrue(itemsHost.MaxWidth < 220, "NavigationView should limit the item.");
+
+                    var source = new Border { Width = 220 };
+                    if (useBinding)
+                    {
+                        itemsHost.SetBinding(FrameworkElement.MaxWidthProperty, new Binding { Source = source, Path = new PropertyPath("Width") });
+                    }
+                    else
+                    {
+                        itemsHost.MaxWidth = 220;
+                    }
+
+                    // The item is too wide, has room, and is too wide again.
+                    foreach (double width in new[] { 250.0, 2000.0, 240.0 })
+                    {
+                        navView.Width = width;
+                        Content.UpdateLayout();
+                        Verify.AreEqual(220.0, itemsHost.MaxWidth, $"The MaxWidth of the app should be kept with a width of {width}.");
+                    }
+
+                    if (useBinding)
+                    {
+                        source.Width = 210;
+                        Verify.AreEqual(210.0, itemsHost.MaxWidth, "The binding of the app should still work.");
+                    }
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "The limit for an item that is too wide does not cut the other items after that item is removed.")]
+        public void VerifyTopItemsAreNotCutAfterTooWideItemIsRemoved()
+        {
+            NavigationView navView = null;
+            ItemsRepeater itemsHost = null;
+            ObservableCollection<NavigationViewItem> items = null;
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<NavigationViewItem>();
+                foreach (double width in new[] { 600.0, 60.0, 70.0, 80.0 })
+                {
+                    items.Add(new NavigationViewItem { Content = "Item", Width = width });
+                }
+                navView = new NavigationView
+                {
+                    PaneDisplayMode = NavigationViewPaneDisplayMode.Top,
+                    IsBackButtonVisible = NavigationViewBackButtonVisible.Collapsed,
+                    IsSettingsVisible = false,
+                    Width = 240,
+                    Height = 300,
+                    MenuItemsSource = items
+                };
+                Content = navView;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                itemsHost = (ItemsRepeater)VisualTreeUtils.FindVisualChildByName(navView, "TopNavMenuItemsHost");
+                Verify.IsTrue(itemsHost.MaxWidth < 240, "NavigationView should limit the first item.");
+                items.RemoveAt(0);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                int count = itemsHost.ItemsSourceView.Count;
+                var lastItemRight = Microsoft.UI.Xaml.Controls.Primitives.LayoutInformation.GetLayoutSlot((FrameworkElement)itemsHost.TryGetElement(count - 1)).Right;
+                Log.Comment($"{count} items in the bar, the last one ends at {lastItemRight}, MaxWidth {itemsHost.MaxWidth}");
+                Verify.IsTrue(lastItemRight <= Math.Min(itemsHost.MaxWidth, navView.ActualWidth), "The last item in the bar should be fully visible.");
+
+                var overflowButton = (Button)VisualTreeUtils.FindVisualChildByName(navView, "TopNavOverflowButton");
+                Verify.AreEqual(count < items.Count, overflowButton.Visibility == Visibility.Visible, "Items that are not in the bar should be in the overflow menu.");
+            });
+        }
+
         private static void VerifyOverflowButtonIsInViewAfterItem(NavigationView navView, Button overflowButton, NavigationViewItem item)
         {
             Verify.AreEqual(item, navView.SelectedItem);
