@@ -1535,10 +1535,10 @@ _Check_return_ HRESULT ComboBox::UpdateEditableTextBox(_In_ wrl_wrappers::HStrin
         return S_OK;
     }
 
-    if (m_tpEditableTextPart)
+    if (const ctl::ComPtr<xaml_controls::ITextBox> spEditableText = m_tpEditableTextPart.Get())
     {
         wrl_wrappers::HString textBoxText;
-        m_tpEditableTextPart->get_Text(textBoxText.GetAddressOf());
+        spEditableText->get_Text(textBoxText.GetAddressOf());
 
         if (AreStringsEqual(*str, textBoxText))
         {
@@ -1550,23 +1550,23 @@ _Check_return_ HRESULT ComboBox::UpdateEditableTextBox(_In_ wrl_wrappers::HStrin
         if (selectAll)
         {
             // Selects all the text.
-            IFC_RETURN(m_tpEditableTextPart->put_Text(m_searchString));
+            IFC_RETURN(spEditableText->put_Text(m_searchString));
 
-            if (selectText)
+            if (selectText && m_tpEditableTextPart.Get() == spEditableText.Get())
             {
-                IFC_RETURN(m_tpEditableTextPart->SelectAll());
+                IFC_RETURN(spEditableText->SelectAll());
             }
         }
         else
         {
             // Selects auto-completed text for quick replacement.
             INT selectionStart = 0;
-            m_tpEditableTextPart->get_SelectionStart(&selectionStart);
-            IFC_RETURN(m_tpEditableTextPart->put_Text(m_searchString));
+            spEditableText->get_SelectionStart(&selectionStart);
+            IFC_RETURN(spEditableText->put_Text(m_searchString));
 
-            if (selectText)
+            if (selectText && m_tpEditableTextPart.Get() == spEditableText.Get())
             {
-                IFC_RETURN(m_tpEditableTextPart->Select(selectionStart, str->Length() - selectionStart));
+                IFC_RETURN(spEditableText->Select(selectionStart, str->Length() - selectionStart));
             }
         }
     }
@@ -2609,11 +2609,14 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
     }
     else
     {
-        // A TextSubmitted or SelectionChanged handler can apply a template without an EditableText part.
-        if (m_tpEditableTextPart)
+        // A TextSubmitted, SelectionChanged or TextChanged callback can apply a template without an EditableText part.
+        if (const ctl::ComPtr<xaml_controls::ITextBox> spEditableText = m_tpEditableTextPart.Get())
         {
-            IFC_RETURN(m_tpEditableTextPart->put_Text(nullptr));
-            IFC_RETURN(m_tpEditableTextPart->SelectAll());
+            IFC_RETURN(spEditableText->put_Text(nullptr));
+            if (m_tpEditableTextPart.Get() == spEditableText.Get())
+            {
+                IFC_RETURN(spEditableText->SelectAll());
+            }
         }
         IFC_RETURN(SetContentPresenter(-1));
     }
