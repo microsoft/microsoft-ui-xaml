@@ -438,13 +438,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Point end = target.GetClickablePoint();
             TouchDrag(obj, end, (touch, start) =>
             {
-                // The app raises DragOver only while the finger moves, so move a little on the target.
-                for (int step = 0; step <= 10; step++)
-                {
-                    touch.Move(0, new Point(end.X + step, end.Y));
-                    Thread.Sleep(20);
-                }
-                touch.HoldUntil(canDrop, "the app to accept a drop on the target");
+                // The app raises DragOver only while the finger moves, and it can start the drag late. So go to the target at
+                // once, and keep moving there until the app accepts the drop.
+                touch.Move(0, end);
+                touch.MoveUntil(0, new Point(end.X + 2, end.Y), end, canDrop, "the app to accept a drop on the target");
             });
         }
 

@@ -93,9 +93,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             }
         }
 
-        // Keeps every contact still until the condition is true. The condition is checked on another thread, so that a
-        // slow answer from the app doesn't interrupt the reports.
+        // Keeps every contact still until the condition is true.
         public void HoldUntil(Func<bool> condition, string description)
+        {
+            ReportUntil(condition, description, 10, () => InjectFrame(-1, 0));
+        }
+
+        // Moves the contact back and forth between two points until the condition is true.
+        public void MoveUntil(int contact, Point first, Point second, Func<bool> condition, string description)
+        {
+            bool isAtFirst = false;
+            ReportUntil(condition, description, 20, () =>
+            {
+                isAtFirst = !isAtFirst;
+                Move(contact, isAtFirst ? first : second);
+            });
+        }
+
+        // The condition is checked on another thread, so that a slow answer from the app doesn't interrupt the reports.
+        private static void ReportUntil(Func<bool> condition, string description, int interval, Action report)
         {
             bool isAbandoned = false;
             Task check = Task.Run(() =>
@@ -108,13 +124,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             var clock = Stopwatch.StartNew();
             try
             {
-                while (!check.Wait(10))
+                while (!check.Wait(interval))
                 {
                     if (clock.Elapsed > ConditionTimeout)
                     {
                         throw new TimeoutException($"Timed out waiting for {description} while the touch contact was held.");
                     }
-                    InjectFrame(-1, 0);
+                    report();
                 }
             }
             finally
