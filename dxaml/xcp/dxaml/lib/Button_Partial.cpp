@@ -26,6 +26,8 @@ _Check_return_ HRESULT Button::ChangeVisualState(
     IFC(get_IsPointerOver(&bIsPointerOver));
     IFC(get_FocusState(&focusState));
 
+    const bool isCommonStateNormal = bIsEnabled && !bIsPressed && !bIsPointerOver;
+
     if (!bIsEnabled)
     {
         IFC(GoToState(bUseTransitions, L"Disabled", &bIgnored));
@@ -59,8 +61,55 @@ _Check_return_ HRESULT Button::ChangeVisualState(
         IFC(GoToState(bUseTransitions, L"Unfocused", &bIgnored));
     }
 
+    {
+        BOOLEAN bIsDefaulted = FALSE;
+        IFC(get_IsDefaulted(&bIsDefaulted));
+        if (bIsDefaulted && bIsEnabled)
+        {
+            if (m_wasDefaulted && isCommonStateNormal && m_wasCommonStateNonNormal)
+            {
+                IFC(GoToState(false, L"NotDefaulted", &bIgnored));
+            }
+            IFC(GoToState(bUseTransitions, L"Defaulted", &bIgnored));
+            m_wasDefaulted = true;
+        }
+        else if (m_wasDefaulted)
+        {
+            IFC(GoToState(bUseTransitions, L"NotDefaulted", &bIgnored));
+            m_wasDefaulted = false;
+        }
+    }
+
+    m_wasCommonStateNonNormal = !isCommonStateNormal;
+
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT Button::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
+{
+    IFC_RETURN(ButtonGenerated::OnPropertyChanged2(args));
+
+    switch (args.m_pDP->GetIndex())
+    {
+        case KnownPropertyIndex::Button_IsDefault:
+        {
+            auto coreButton = static_cast<CButton*>(GetHandle());
+            IFC_RETURN(coreButton->OnIsDefaultChanged(coreButton->GetIsDefault()));
+            break;
+        }
+        case KnownPropertyIndex::Button_IsCancel:
+        {
+            auto coreButton = static_cast<CButton*>(GetHandle());
+            IFC_RETURN(coreButton->OnIsCancelChanged(coreButton->GetIsCancel()));
+            break;
+        }
+        case KnownPropertyIndex::Button_IsDefaulted:
+            IFC_RETURN(UpdateVisualState());
+            break;
+    }
+
+    return S_OK;
 }
 
 // Raises the Click routed event.
@@ -175,5 +224,15 @@ _Check_return_ HRESULT Button::OnProcessKeyboardAcceleratorsImplLocal(_In_ xaml_
     ASSERT(ctl::is<IButton>(buttonPeer));
 
     buttonPeer.Cast<Button>()->m_suppressFlyoutOpening = true;
+    return S_OK;
+}
+
+/* static */ _Check_return_ HRESULT Button::ProgrammaticClickFromCore(_In_ CButton* button)
+{
+    ctl::ComPtr<DependencyObject> buttonPeer;
+    IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(button, &buttonPeer));
+    ASSERT(ctl::is<IButton>(buttonPeer));
+
+    IFC_RETURN(buttonPeer.Cast<Button>()->ProgrammaticClick());
     return S_OK;
 }

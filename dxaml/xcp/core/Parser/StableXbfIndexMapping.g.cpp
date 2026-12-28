@@ -4514,6 +4514,9 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::Button_IsCancel,
+        KnownPropertyIndex::Button_IsDefault,
+        KnownPropertyIndex::Button_IsDefaulted,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -6321,6 +6324,9 @@ namespace Parser
         StableXbfPropertyIndex::ToolTip_VerticalOffset,
         StableXbfPropertyIndex::WindowChrome_CaptionVisibility,
         StableXbfPropertyIndex::Button_Flyout,
+        StableXbfPropertyIndex::Button_IsCancel,
+        StableXbfPropertyIndex::Button_IsDefault,
+        StableXbfPropertyIndex::Button_IsDefaulted,
         StableXbfPropertyIndex::ComboBox_Description,
         StableXbfPropertyIndex::ComboBox_ErrorTemplate,
         StableXbfPropertyIndex::ComboBox_HasValidationErrors,

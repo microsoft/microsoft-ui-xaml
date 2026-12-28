@@ -93,6 +93,64 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Validates that setting the Command property to a UICommand does not cause a Button to overwrite an already-set value of the properties.")
     END_TEST_METHOD()
 
+#ifdef MUX_PRERELEASE
+    BEGIN_TEST_METHOD(CanInvokeDefaultButtonWithEnter)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Enter invokes a Button with IsDefault=true when unhandled by the focused control.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(CanInvokeCancelButtonWithEscape)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape invokes a Button with IsCancel=true when unhandled by the focused control.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(IsDefaultedTracksFocusAndAcceptsReturn)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that Button.IsDefaulted tracks focus, AcceptsReturn controls, CheckBox, another Button, and IsDefault changes.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DisabledCollapsedDetachedButtonsAreNotInvoked)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that disabled, collapsed, or detached IsDefault/IsCancel buttons are not invoked and have IsDefaulted=false.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(MultipleDefaultAndCancelButtonsAreDeterministic)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates deterministic selection among multiple IsDefault/IsCancel buttons in the same scope.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(NestedPopupScopeIsolatesAndRestoresDefaultAndCancel)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that an open Popup isolates its own IsDefault/IsCancel scope and restores the background scope when closed.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ModifierKeysDoNotInvokeDefaultButton)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that Ctrl+Enter does not invoke a default Button.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(HyperlinkPriorityAndPopupScopeIsolation)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that focused Hyperlink keeps Enter priority and resolves its containing popup scope for Escape.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(LightDismissPopupAndFocusClearIsolation)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates light-dismiss Popup self-focus isolation and clearing IsDefaulted when focus clears.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ReentrancyAndLifecycleEdgeCases)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates IsDefaulted callback reentrancy, styled LeaveImpl unregistration, and effective IsCancel re-reads.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DefaultedVisualStateSurvivesPointerHover)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that Defaulted applies a distinct BorderBrush without resizing and survives PointerOver.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(GlobalAcceleratorsSuppressDefaultAndCancel)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that Enter and Escape KeyboardAccelerators do not also invoke default or cancel Buttons on KeyUp.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ScopeChangeBetweenKeyDownAndKeyUpDoesNotInvoke)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that changing popup scope between KeyDown and KeyUp does not invoke a button in the new scope.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(EnterConsumingControlsSuppressIsDefaulted)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that AutoSuggestBox, ComboBox, ListViewItem, NumberBox, SplitButton, and ContentDialog.DefaultButton suppress IsDefaulted.")
+    END_TEST_METHOD()
+#endif // MUX_PRERELEASE
+
 private:
     Platform::String^ m_commandParameter = "buttonCommandParameter1";
 };
