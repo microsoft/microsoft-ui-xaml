@@ -66,6 +66,10 @@ private:
 
     _Check_return_ HRESULT EnsureItemCollection( _In_ CDependencyObject *pNamescopeOwner = nullptr, _In_ EnterParams *pParams = nullptr );
 
+public:
+    CItemsPresenter* GetItemsPresenterNoRef() const { return m_pItemsPresenter; }
+    _Check_return_ HRESULT InvalidateItemsHostForPanelChange() { return InvalidateItemsHost(/*bHostIsReplaced*/ true); }
+
 // CItemsControl public fields
 public:
 

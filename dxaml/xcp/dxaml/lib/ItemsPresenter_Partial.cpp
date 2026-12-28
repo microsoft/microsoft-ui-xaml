@@ -726,8 +726,8 @@ IFACEMETHODIMP ItemsPresenter::OnApplyTemplate()
     switch(indexPanel)
     {
     case KnownTypeIndex::ItemsStackPanel:
-        // enable KnownTypeIndex::ItemsStackPanel for ListBox (P2 scenario)
-        if (KnownTypeIndex::ListBox == indexItemsControl)
+        // enable KnownTypeIndex::ItemsStackPanel for ListBox (P2 scenario) and ComboBox (grouping support)
+        if (KnownTypeIndex::ListBox == indexItemsControl || KnownTypeIndex::ComboBox == indexItemsControl)
         {
             hr = S_OK;
             break;

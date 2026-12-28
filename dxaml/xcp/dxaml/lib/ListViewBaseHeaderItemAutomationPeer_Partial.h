@@ -14,6 +14,7 @@ namespace DirectUI
     {
         public:
             IFACEMETHOD(GetChildrenCore)(_Outptr_ wfc::IVector<xaml_automation_peers::AutomationPeer*>** returnValue);
+            IFACEMETHOD(GetNameCore)(_Out_ HSTRING* returnValue);
             IFACEMETHOD(GetClassNameCore)(_Out_ HSTRING* returnValue);
             IFACEMETHOD(GetAutomationControlTypeCore)(_Out_ xaml_automation_peers::AutomationControlType* pReturnValue);
             IFACEMETHOD(GetBoundingRectangleCore)(_Out_ wf::Rect* returnValue);
