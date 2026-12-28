@@ -9,6 +9,10 @@
 #include "ResourceAccessor.h"
 #include "TypeLogging.h"
 #include "RuntimeProfiler.h"
+#include <cmath>
+
+// Not in CppWinRTIncludes.h: Microsoft.UI.h's WindowId conflicts with Microsoft.UI.Content.h's.
+#include <winrt\Microsoft.UI.Interop.h>
 
 bool TitleBarTrace::s_IsDebugOutputEnabled{ false };
 bool TitleBarTrace::s_IsVerboseDebugOutputEnabled{ false };
@@ -630,6 +634,21 @@ void TitleBar::UpdateRightHeader()
     UpdateInteractableElementsList();
 }
 
+// True if the window has the WS_EX_LAYOUTRTL style, which also moves the caption buttons to the left. It doesn't depend on
+// FlowDirection: an app can set either one without the other.
+bool TitleBar::IsWindowMirrored()
+{
+    const auto appWindowId = GetAppWindowId();
+    if (appWindowId.Value == 0)
+    {
+        return false;
+    }
+
+    const auto hwnd = winrt::Microsoft::UI::GetWindowFromWindowId(appWindowId);
+    return (::GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) != 0;
+}
+
+// Returns the bounds of an element in the coordinates that InputNonClientPointerSource uses.
 winrt::Windows::Graphics::RectInt32 const TitleBar::GetBounds(const winrt::FrameworkElement& element)
 {
     const auto transformBounds = element.TransformToVisual(nullptr);
@@ -641,13 +660,22 @@ winrt::Windows::Graphics::RectInt32 const TitleBar::GetBounds(const winrt::Frame
         static_cast<float>(width),
         static_cast<float>(height) });
 
-    const auto scale = XamlRoot().RasterizationScale();
-    const auto returnRect = winrt::Windows::Graphics::RectInt32{
+    const auto xamlRoot = XamlRoot();
+    const auto scale = xamlRoot.RasterizationScale();
+    auto returnRect = winrt::Windows::Graphics::RectInt32{
         static_cast<int32_t>(bounds.X * scale),
         static_cast<int32_t>(bounds.Y * scale),
         static_cast<int32_t>(bounds.Width * scale),
         static_cast<int32_t>(bounds.Height * scale),
     };
+
+    if (IsWindowMirrored())
+    {
+        // XAML coordinates always start at the left edge, but InputNonClientPointerSource uses the client coordinates of
+        // the window. Those start at the right edge in a mirrored window, and X increases to the left.
+        const auto windowWidth = static_cast<int32_t>(std::lround(xamlRoot.Size().Width * scale));
+        returnRect.X = windowWidth - returnRect.X - returnRect.Width;
+    }
 
     TITLEBAR_TRACE_VERBOSE(*this, TRACE_MSG_METH_STR_STR,
         METH_NAME, this,

@@ -71,6 +71,7 @@ private:
     winrt::InputNonClientPointerSource const& GetInputNonClientPointerSource();
     winrt::Windows::Graphics::RectInt32 const GetBounds(const winrt::FrameworkElement& element);
     winrt::WindowId GetAppWindowId();
+    bool IsWindowMirrored();
     winrt::Microsoft::UI::Windowing::AppWindow TryGetAppWindow();
 
     winrt::event_token m_inputActivationChangedToken{};

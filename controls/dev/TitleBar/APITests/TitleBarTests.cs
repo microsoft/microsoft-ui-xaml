@@ -4,6 +4,7 @@
 using Common;
 using System;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Automation;
@@ -26,6 +27,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class TitleBarTests : ApiTestBase
     {
         private const string HostWindowTitle = "TitleBar API test window";
+
+        private const int GWL_EXSTYLE = -20;
+        private const int WS_EX_LAYOUTRTL = 0x00400000;
+
+        [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+        private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+        [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+        private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int newLong);
 
         // Scenario: create a TitleBar in code without putting it in a window.
         // Expected: every public property has its documented default (empty Title/Subtitle, no icon/headers/content,
@@ -999,6 +1009,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: mirror the window (WS_EX_LAYOUTRTL), which moves its caption buttons to the left, and resize it with
+        //           a right-to-left and then a left-to-right TitleBar.
+        // Expected: the passthrough (clickable) and icon regions are where the elements are, counted from the right edge
+        //           like all client coordinates of a mirrored window, and none of them is on a caption button.
+        // A failure means: in a mirrored window a caption button like Close doesn't respond, because the clickable region
+        //                  of a TitleBar button is on top of it, or the buttons in the TitleBar aren't clickable.
+        [TestMethod]
+        public void VerifyRegionsInMirroredWindow()
+        {
+            using (var host = new TitleBarWindowHost(() => new TitleBar()
+            {
+                IsBackButtonVisible = true,
+                IconSource = new SymbolIconSource() { Symbol = Symbol.Home },
+                RightHeader = new Button() { Content = "Right" },
+            }))
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(host.Window);
+                    SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYOUTRTL);
+                });
+                IdleSynchronizer.Wait();
+
+                int width = 800;
+                foreach (var direction in new[] { FlowDirection.RightToLeft, FlowDirection.LeftToRight })
+                {
+                    Log.Comment(direction.ToString());
+                    RunOnUIThread.Execute(() => ((FrameworkElement)host.Window.Content).FlowDirection = direction);
+                    host.WaitForLayout();
+                    RunOnUIThread.Execute(() => host.Window.AppWindow.Resize(new SizeInt32(width, 400)));
+                    host.WaitForLayout();
+                    width += 100;
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        var xamlRoot = host.TitleBar.XamlRoot;
+                        int windowWidth = (int)Math.Round(xamlRoot.Size.Width * xamlRoot.RasterizationScale);
+                        Func<string, RectInt32> getExpectedRegion = name =>
+                        {
+                            var rect = GetExpectedRegion(GetTemplatePart(host.TitleBar, name));
+                            return new RectInt32(windowWidth - rect.X - rect.Width, rect.Y, rect.Width, rect.Height);
+                        };
+                        Action<NonClientRegionKind, RectInt32[]> verifyRegions = (kind, expectedRects) =>
+                        {
+                            var actualRects = host.GetRegionRects(kind);
+                            Log.Comment($"{kind} rects: {FormatRects(actualRects)}, expected: {FormatRects(expectedRects)}");
+                            Verify.AreEqual(expectedRects.Length, actualRects.Length, "Region rect count");
+                            Verify.IsTrue(expectedRects.All(expected => actualRects.Any(actual => RegionMatches(actual, expected))), $"The {kind} regions are where the elements are");
+
+                            foreach (var captionKind in new[] { NonClientRegionKind.Close, NonClientRegionKind.Maximize, NonClientRegionKind.Minimize })
+                            {
+                                var captionRects = host.GetRegionRects(captionKind);
+                                Verify.AreEqual(1, captionRects.Length, $"The window has a {captionKind} button");
+                                Verify.IsFalse(actualRects.Any(rect => rect.X < captionRects[0].X + captionRects[0].Width && captionRects[0].X < rect.X + rect.Width),
+                                    $"No {kind} region is on the {captionKind} button {FormatRects(captionRects)}");
+                            }
+                        };
+
+                        verifyRegions(NonClientRegionKind.Passthrough, new[] { getExpectedRegion("PART_BackButton"), getExpectedRegion("PART_RightHeaderPresenter") });
+                        verifyRegions(NonClientRegionKind.Icon, new[] { getExpectedRegion("PART_Icon") });
+                    });
+                }
+            }
+        }
+
         // Scenario: read every public static DependencyProperty identifier on TitleBar and TitleBarTemplateSettings.
         // Expected: all identifiers are non-null and distinct, and repeated calls return the same identifier.
         // A failure means: an identifier is missing or points at the wrong property, so GetValue/SetValue, bindings,
@@ -1349,9 +1424,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 (int)(bounds.Height * scale));
         }
 
+        private static string FormatRects(RectInt32[] rects)
+        {
+            return string.Join(", ", rects.Select(r => $"({r.X},{r.Y},{r.Width},{r.Height})"));
+        }
+
         private static void VerifyRegionRects(RectInt32[] actualRects, params FrameworkElement[] expectedElements)
         {
-            Log.Comment("Actual region rects: " + string.Join(", ", actualRects.Select(r => $"({r.X},{r.Y},{r.Width},{r.Height})")));
+            Log.Comment("Actual region rects: " + FormatRects(actualRects));
             Verify.AreEqual(expectedElements.Length, actualRects.Length, "Region rect count");
             VerifyRegionRectsFor(actualRects, expectedElements);
         }
