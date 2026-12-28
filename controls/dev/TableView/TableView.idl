@@ -236,6 +236,19 @@ unsealed runtimeclass TableViewRow : Microsoft.UI.Xaml.Controls.Control
     Boolean IsSelected { get; };
 
     static Microsoft.UI.Xaml.DependencyProperty IsSelectedProperty { get; };
+
+    [MUX_DEFAULT_VALUE("0")]
+    Int32 Level { get; };
+
+    [MUX_DEFAULT_VALUE("false")]
+    Boolean IsExpandable { get; };
+
+    [MUX_DEFAULT_VALUE("false")]
+    Boolean IsExpanded { get; };
+
+    static Microsoft.UI.Xaml.DependencyProperty LevelProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty IsExpandableProperty { get; };
+    static Microsoft.UI.Xaml.DependencyProperty IsExpandedProperty { get; };
 }
 
 [MUX_INTERNAL]
@@ -365,6 +378,10 @@ unsealed runtimeclass TableView : Microsoft.UI.Xaml.Controls.Control
     // Appended after the existing members, so their slots do not move.
     [overload("StartBringItemIntoView")]
     void StartBringItemIntoViewByItem(Object item, Microsoft.UI.Xaml.BringIntoViewOptions options);
+    void ExpandRow(Object item);
+    void CollapseRow(Object item);
+    void ExpandAllRows();
+    void CollapseAllRows();
 
     static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty { get; };
     static Microsoft.UI.Xaml.DependencyProperty ColumnsProperty { get; };
@@ -419,7 +436,8 @@ unsealed runtimeclass TableViewColumnHeaderAutomationPeer
 [webhosthidden]
 unsealed runtimeclass TableViewRowAutomationPeer
     : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer,
-      Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider
+      Microsoft.UI.Xaml.Automation.Provider.ISelectionItemProvider,
+      Microsoft.UI.Xaml.Automation.Provider.IExpandCollapseProvider
 {
     TableViewRowAutomationPeer(MU_XC_NAMESPACE.TableViewRow owner);
 }

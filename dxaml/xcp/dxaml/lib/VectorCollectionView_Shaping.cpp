@@ -41,6 +41,13 @@ HRESULT VectorCollectionView::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void*
         return S_OK;
     }
 
+    if (InlineIsEqualGUID(iid, __uuidof(xaml_data::ICollectionViewHierarchy)) && m_isShapingEnabled && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = static_cast<xaml_data::ICollectionViewHierarchy*>(this);
+        AddRefOuter();
+        return S_OK;
+    }
+
     return VectorCollectionViewGenerated::QueryInterfaceImpl(iid, ppObject);
 }
 
@@ -203,10 +210,11 @@ IFACEMETHODIMP VectorCollectionView::get_CanFilter(_Out_ BOOLEAN* pValue)
     return S_OK;
 }
 
+// A view that builds a hierarchy cannot group.
 IFACEMETHODIMP VectorCollectionView::get_CanGroup(_Out_ BOOLEAN* pValue)
 {
     ARG_VALIDRETURNPOINTER(pValue);
-    *pValue = TRUE;
+    *pValue = !HasHierarchyDescription();
     return S_OK;
 }
 
@@ -302,7 +310,7 @@ _Check_return_ HRESULT VectorCollectionView::HasShapingRules(_Out_ bool* pHasRul
         IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
     }
 
-    *pHasRules = sortCount > 0 || groupCount > 0 || m_tpFilter || m_tpCustomSort;
+    *pHasRules = sortCount > 0 || groupCount > 0 || m_tpFilter || m_tpCustomSort || HasHierarchyDescription();
     return S_OK;
 }
 
@@ -314,6 +322,7 @@ _Check_return_ HRESULT VectorCollectionView::OnShapingRulesChanged()
     }
 
     IFC_RETURN(ApplyShapingRules());
+    IFC_RETURN(RaiseCapabilityChanges());
     return S_OK;
 }
 
@@ -339,6 +348,10 @@ _Check_return_ HRESULT VectorCollectionView::ApplyShapingRules()
         IFC_RETURN(m_tpGroupDescriptions->get_Size(&groupCount));
     }
     const bool isGrouping = (groupCount > 0);
+    if (HasHierarchyDescription())
+    {
+        IFC_RETURN(CheckHierarchyWithoutGrouping(groupCount));
+    }
 
     // Reshaped in place, so a consumer holding the view keeps a live view.
     if (m_tpInternalList && isGrouping == m_isGrouping)
@@ -518,6 +531,15 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
         UINT storedSlot = PresentedListStorage::c_noSlot;
     };
 
+    if (HasHierarchyDescription() && !m_isGrouping)
+    {
+        IFC_RETURN(RefreshHierarchy());
+        return S_OK;
+    }
+    // A view that leaves its tree keeps it until the new output is computed, so a failed recompute keeps the tree, as it
+    // keeps any previous output (LeaveHierarchy below).
+    const bool isLeavingHierarchy = m_isHierarchical;
+
     auto spSort = std::make_shared<ShapingSortState>();
     ctl::ComPtr<CollectionViewGroupRoot> spRoot;
     ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
@@ -550,7 +572,7 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     // Only for a source that reports its changes.
     std::vector<UINT> storedSlots;
     auto pPresented = static_cast<InternalList*>(m_tpInternalList.Get());
-    const bool isFlat = pPresented && !m_isGrouping && !m_spGroupRoot;
+    const bool isFlat = pPresented && !m_isGrouping && !m_spGroupRoot && !isLeavingHierarchy;
     if (isFlat && !isSourceReread && m_tpSourceListObservable && m_areSourceIndicesValid && m_sourceListSize == size)
     {
         UINT presentedSize = 0;
@@ -691,7 +713,14 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
 
     IFC_RETURN(RebuildLiveShapingItems(liveChangeSerial));
 
-    bool isUnchanged = isSkippedWhenUnchanged && !spRoot && !m_spGroupRoot && m_areSourceIndicesValid && outputSourceIndices == m_sourceIndices;
+    // CollectionNodes turns null just before the view's Reset, with the new output computed. A grouped output is announced
+    // below, once its groups are in place, as CollectionGroups is (RetargetSource).
+    if (isLeavingHierarchy && !spRoot)
+    {
+        IFC_RETURN(LeaveHierarchy());
+    }
+
+    bool isUnchanged = !isLeavingHierarchy && isSkippedWhenUnchanged && !spRoot && !m_spGroupRoot && m_areSourceIndicesValid && outputSourceIndices == m_sourceIndices;
     for (UINT i = 0; isUnchanged && i < outputItems.size(); ++i)
     {
         ctl::ComPtr<IInspectable> spPresented;
@@ -731,6 +760,10 @@ _Check_return_ HRESULT VectorCollectionView::RefreshOverride(bool isSkippedWhenU
     {
         m_parkedSlots.clear();
         IFC_RETURN(static_cast<InternalList*>(m_tpInternalList.Get())->ReplaceAll(outputItems));
+    }
+    if (isLeavingHierarchy && spRoot)
+    {
+        IFC_RETURN(LeaveHierarchy());
     }
     return S_OK;
 }

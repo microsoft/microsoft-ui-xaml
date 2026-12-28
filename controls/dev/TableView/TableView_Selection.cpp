@@ -189,6 +189,25 @@ bool TableView::ShouldDeferSelectionRequest()
 void TableView::ClearPendingSelection()
 {
     m_pendingSelectedItem.set(nullptr);
+    m_pendingSelectedIdentity.clear();
+}
+
+winrt::hstring TableView::HierarchyIdentityForIndex(int32_t index) const
+{
+    if (index < 0 || !m_tableViewSourceRowMetadata || !m_tableViewSourceRowMetadata->IsHierarchicalSource())
+    {
+        return {};
+    }
+
+    try
+    {
+        return m_tableViewSourceRowMetadata->GetIdentity(index);
+    }
+    catch (...)
+    {
+        // Mid-reshape the row may not be addressable; the object anchor still applies.
+        return {};
+    }
 }
 
 bool TableView::DrainPendingSelection()
@@ -200,8 +219,25 @@ bool TableView::DrainPendingSelection()
 
     if (auto const pendingItem = m_pendingSelectedItem.get())
     {
+        auto const pendingIdentity = m_pendingSelectedIdentity;
         ClearPendingSelection();
-        ApplySelection(IndexOfItem(pendingItem));
+
+        // The selected object first: keys are re-read on a Refresh, so the key the row had may now name another item.
+        // A tree falls back to the node key, for an object the app replaced with one of the same key.
+        int32_t index = IndexOfItem(pendingItem);
+        if (index < 0 && !pendingIdentity.empty() && m_tableViewSourceRowMetadata &&
+            m_tableViewSourceRowMetadata->IsHierarchicalSource())
+        {
+            int32_t candidate = -1;
+            TableViewRowInfo info{};
+            if (m_tableViewSourceRowMetadata->TryGetIndexForIdentity(pendingIdentity, candidate) &&
+                TryGetRowInfo(candidate, info) && info.Kind == TableViewRowKind::Data)
+            {
+                index = candidate;
+            }
+        }
+
+        ApplySelection(index);
         return true;
     }
 
@@ -284,6 +320,7 @@ void TableView::ApplySelection(int32_t index, bool measureTip)
             // Nothing selected and no model yet - nothing to clear, but publish so the projections
             // start out agreeing with the model.
             m_stickySelectedItem.set(nullptr);
+            m_stickySelectedIdentity.clear();
             PushSelectionProperties();
             return;
         }
@@ -302,8 +339,11 @@ void TableView::ApplySelection(int32_t index, bool measureTip)
         // Capture the intentional selection by object identity. This is the single selection writer, so
         // every gesture / programmatic set / restore passes through here; the anchor otherwise moves only
         // in OnSelectionModelSelectionChanged (incremental clear outside a restore). A Reset-driven clear
-        // runs under the restore flag, keeping it for the identity restore.
-        m_stickySelectedItem.set(index >= 0 ? SelectedItemForIndex(index) : nullptr);
+        // runs under the restore flag, keeping it for the identity restore. Item and key are read from the
+        // model's final selection: a SelectionChanged handler may have selected another row meanwhile.
+        const int32_t selectedIndex = index >= 0 ? SelectedIndexInternal() : -1;
+        m_stickySelectedItem.set(selectedIndex >= 0 ? SelectedItemForIndex(selectedIndex) : nullptr);
+        m_stickySelectedIdentity = (selectedIndex >= 0 && m_stickySelectedItem.get()) ? HierarchyIdentityForIndex(selectedIndex) : winrt::hstring{};
 
         // The model raises SelectionChanged only when the selection actually moved; publish here too so
         // a rejected write still leaves the DPs agreeing with the model.
@@ -373,11 +413,12 @@ try
         return;
     }
 
-    // Outside a restore, a model clear means the row left the view (a removal, or a group collapse).
-    // Drop the anchor so a later Reset doesn't resurrect it.
+    // Outside a restore, a model clear means the row left the view (a removal, or a group or subtree
+    // collapse). Drop the anchor so a later Reset doesn't resurrect it.
     if (newIndex < 0)
     {
         m_stickySelectedItem.set(nullptr);
+        m_stickySelectedIdentity.clear();
     }
 
     PushSelectionProperties();
@@ -648,6 +689,7 @@ void TableView::OnSelectionSourceReset(
         }
 
         m_pendingSelectedItem.set(sticky);
+        m_pendingSelectedIdentity = m_stickySelectedIdentity;
         m_isRestoringSelection = true;
         m_moveSelectionRestorePending = true;
 
@@ -687,6 +729,7 @@ void TableView::OnSelectionSourceReset(
     // transient clear the model is about to publish, so the restore reads as one atomic event (or
     // as silence when the same row is re-selected) rather than a clear-then-reselect pair.
     m_pendingSelectedItem.set(sticky);
+    m_pendingSelectedIdentity = m_stickySelectedIdentity;
     m_isRestoringSelection = true;
     m_resetSelectionRestorePending = true;
 }
@@ -1212,7 +1255,7 @@ void TableView::BringItemIntoViewCore(winrt::IInspectable const& item, winrt::Br
             TableViewGroupExpansionInfo info{};
             if (!expansionIdentity.empty() && provider->TryGetGroupExpansionInfo(expansionIdentity, info) && !info.IsExpanded)
             {
-                ApplyGroupExpansionByIdentity(expansionIdentity, true, generation, m_groupBulkExpansionGeneration);
+                ApplyGroupExpansionByIdentity(expansionIdentity, true, generation, BulkExpansionAxis::Groups, m_groupBulkExpansionGeneration);
             }
         }
         if (generation != m_rowMetadataGeneration || request != m_bringIntoViewRequest)

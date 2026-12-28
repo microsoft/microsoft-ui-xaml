@@ -1,0 +1,48 @@
+//  Copyright (c) Microsoft Corporation. All rights reserved.
+
+import "oaidl.idl";
+import "inspectable.idl";
+import "eventtoken.idl";
+
+// Private capability of a hierarchical CollectionView's node lists (CollectionNodes and each node's Children), for
+// framework controls that show many nodes: a range of a list's nodes is read without making node objects, and a node's
+// HasChildren change is reported by position. Not for public consumption and not shipped in the SDK. Change the IIDs on
+// any change to these declarations; a consumer reads the public ICollectionViewNode of a list that does not answer them.
+
+// A node of a list, as its ICollectionViewNode reports it.
+typedef struct CollectionViewNodeInfo
+{
+    IInspectable* Item;
+    IInspectable* Key;
+    BOOLEAN HasChildren;
+    BOOLEAN IsFilterContext;
+} CollectionViewNodeInfo;
+
+[
+    object,
+    uuid( 14b78516-54e3-4489-aa3c-cb9fa99f3dd6 ),
+    local,
+    pointer_default(unique)
+]
+interface ICollectionViewNodeBatchHandler : IUnknown
+{
+    // The node at index of the list the handler was added to (with cookie) changed HasChildren.
+    HRESULT OnHasChildrenChanged([in] UINT64 cookie, [in] UINT32 index);
+};
+
+[
+    object,
+    uuid( a82d6955-f89b-4009-aa36-bfdd5f25c9c5 ),
+    local,
+    pointer_default(unique)
+]
+interface ICollectionViewNodeBatch : IUnknown
+{
+    // The nodes [begin, begin + count): each Item and Key with a reference the caller releases; all null on failure.
+    HRESULT GetNodeInfos([in] UINT32 begin, [in] UINT32 count, [out, size_is(count), annotation("_Out_writes_(count)")] CollectionViewNodeInfo* infos);
+
+    // The handler hears of this list's nodes' HasChildren changes, with cookie. A handler that returns
+    // RPC_E_DISCONNECTED is removed.
+    HRESULT AddHasChildrenHandler([in] ICollectionViewNodeBatchHandler* handler, [in] UINT64 cookie, [out] EventRegistrationToken* token);
+    HRESULT RemoveHasChildrenHandler([in] EventRegistrationToken token);
+};
