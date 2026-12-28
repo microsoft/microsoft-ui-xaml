@@ -83,6 +83,10 @@ _Check_return_ HRESULT PageNode::RemoveElement(
 
     IFC_RETURN(RemoveElement(pContainer, elementIndex));
 
+    // Another page may have taken the element to format a line that then didn't fit there. The element still belongs to
+    // this page, so this page must host it again even if its own break and size didn't change.
+    InvalidateMeasure();
+
     return S_OK;
 }
 
@@ -349,7 +353,78 @@ void PageNode::OnChildDesiredSizeChanged(_In_ CUIElement* pChild)
     InvalidateMeasure();
 }
 
+void PageNode::InvalidateMeasure()
+{
+    m_shouldKeepElements = false;
+    BlockNode::InvalidateMeasure();
+}
+
+void PageNode::InvalidateMeasureKeepingElements()
+{
+    if (!IsMeasureInProgress() && !IsMeasureDirty())
+    {
+        InvalidateMeasure();
+        m_shouldKeepElements = true;
+    }
+}
+
+bool PageNode::HasReachedPreviousEnd(uint32_t paragraphLength, _In_ const XSIZEF& availableSize, float lineOffset)
+{
+    if (!m_isKeepingElements || m_length + paragraphLength != m_previousLength)
+    {
+        return false;
+    }
+
+    // More room can only make the line's elements taller, so its previous height is enough to tell that it doesn't fit.
+    if (!m_clippedLine
+        || availableSize.width != m_clippedLine->availableWidth
+        || lineOffset + m_clippedLine->height <= availableSize.height)
+    {
+        m_mayPageBreakMove = true;
+    }
+    return true;
+}
+
 _Check_return_ HRESULT PageNode::MeasureCore(
+    _In_ XSIZEF availableSize,
+    _In_ XUINT32 blockMaxLines,
+    _In_ bool allowEmptyContent,
+    _In_ bool measureBottomless,
+    _In_ bool suppressTopMargin,
+    _In_opt_ BlockNodeBreak *pPreviousBreak
+    )
+{
+    const bool keepElements = m_shouldKeepElements && !IsContentDirty() && GetStartPosition() == m_previousStartPosition;
+    m_shouldKeepElements = false;
+    m_previousStartPosition = GetStartPosition();
+
+    if (keepElements)
+    {
+        m_previousLength = m_length;
+        m_mayPageBreakMove = false;
+        m_isKeepingElements = true;
+        const HRESULT hr = MeasureContent(availableSize, blockMaxLines, allowEmptyContent, measureBottomless, suppressTopMargin, pPreviousBreak);
+        m_isKeepingElements = false;
+        IFC_RETURN(hr);
+
+        if (!m_mayPageBreakMove && m_length == m_previousLength)
+        {
+            return S_OK;
+        }
+
+        // InvalidateMeasure does nothing while this page is being measured, so invalidate the paragraphs directly.
+        for (BlockNode* pChild = GetFirstChild(); pChild != nullptr; pChild = pChild->GetNext())
+        {
+            pChild->InvalidateMeasure();
+        }
+    }
+
+    m_clippedLine.reset();
+    IFC_RETURN(MeasureContent(availableSize, blockMaxLines, allowEmptyContent, measureBottomless, suppressTopMargin, pPreviousBreak));
+    return S_OK;
+}
+
+_Check_return_ HRESULT PageNode::MeasureContent(
     _In_ XSIZEF availableSize,
     _In_ XUINT32 blockMaxLines,
     _In_ bool allowEmptyContent,
@@ -388,7 +463,7 @@ _Check_return_ HRESULT PageNode::MeasureCore(
         m_firstChildIndex = 0;
         ClearEmbeddedElements();
     }
-    else if (IsMeasureDirty())
+    else if (IsMeasureDirty() && !m_isKeepingElements)
     {
         ClearEmbeddedElements();
     }
