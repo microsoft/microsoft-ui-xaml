@@ -12,7 +12,8 @@ from . import STAGING_BRANCH
 from .models import CheckVerdict, PipelineState
 
 CHECK_NAME = "staging-intake-policy"
-TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER", "COLLABORATOR"}
+# Organization members and owners only.
+TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER"}
 FIX_LABEL = "staging-fix"
 REVERT_LABEL = "revert"
 BYPASS_FREEZE_LABELS = {FIX_LABEL, REVERT_LABEL}
@@ -97,6 +98,35 @@ def _scan_patches(files):
     return disabling, bvt, sorted(set(x86))
 
 
+def _file_list_failure(pr: dict, files):
+    """Fail closed unless the changed-file list was read completely: every path-based rule depends on it."""
+    if pr.get("filesError"):
+        return f"Could not read the PR's changed files ({pr['filesError']}); the intake check fails closed."
+    expected = pr.get("changedFiles")
+    if not isinstance(expected, int) or isinstance(expected, bool) or expected != len(files):
+        return (f"The PR's changed-file list is incomplete (read {len(files)} of {expected!r} files, for example "
+                "because the API truncates large PRs); the intake check fails closed. Split the PR.")
+    return ""
+
+
+def _infrastructure_only_failure(paths, policy: dict):
+    """A PR that touches any infrastructure path may contain only approved infrastructure files."""
+    rule = policy.get("infrastructureOnly") or {}
+    infra_globs, approved_globs = rule.get("infraGlobs"), rule.get("approvedGlobs")
+    if not infra_globs or not approved_globs:
+        return "Policy has no infrastructureOnly.infraGlobs/approvedGlobs; the intake check fails closed."
+    infra = [p for p in paths if matches_any(p, infra_globs)]
+    if not infra:
+        return ""
+    other = [p for p in paths if not matches_any(p, approved_globs)]
+    if not other:
+        return ""
+    return ("Infrastructure PRs may contain only approved infrastructure files (" + ", ".join(approved_globs)
+            + "). This PR touches infrastructure (" + ", ".join(infra) + ") and also non-approved files ("
+            + ", ".join(other) + "); split product and infrastructure changes, and do not change existing "
+            "pipelines.")
+
+
 def _banned_hits(text: str, banned_words):
     hits = []
     for word in banned_words or []:
@@ -124,14 +154,21 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
     if repo and (pr.get("headRepo") or "").lower() != repo.lower():
         failures.append("PRs into staging must come from a branch in this repository, not a fork.")
     if not (pr.get("authorAllowlisted") or str(pr.get("authorAssociation", "")).upper() in TRUSTED_ASSOCIATIONS):
-        failures.append(f"Author {pr.get('author')!r} is not a repository member, collaborator or allowlisted "
-                        "author; outside contributions go to main.")
+        failures.append(f"Author {pr.get('author')!r} is not a member of the repository's organization or an "
+                        "allowlisted automation account; outside contributions go to main.")
 
     if state.killSwitch:
         reason = f": {state.killSwitchReason}" if state.killSwitchReason else ""
         failures.append(f"Kill switch is on{reason}. Staging intake is stopped.")
     if state.frozen and not labels & BYPASS_FREEZE_LABELS:
         failures.append(f"Staging intake is frozen; only '{FIX_LABEL}' or '{REVERT_LABEL}' PRs are accepted.")
+
+    file_list = _file_list_failure(pr, files)
+    if file_list:
+        failures.append(file_list)
+    infra_only = _infrastructure_only_failure(paths, policy)
+    if infra_only:
+        failures.append(infra_only)
 
     limits = policy.get("sizeLimits") or {}
     changed = sum(int(f.get("additions") or 0) + int(f.get("deletions") or 0) for f in files)

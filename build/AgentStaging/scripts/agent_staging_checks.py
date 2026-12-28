@@ -99,6 +99,17 @@ def validate_review_policy(policy):
     for key in ("protectedPipelineGlobs", "allowedNewPipelineGlobs"):
         _require_str_list(policy, key, errors, "")
 
+    infra_only = policy.get("infrastructureOnly") or {}
+    infra_globs = _require_str_list(infra_only, "infraGlobs", errors, "infrastructureOnly.")
+    approved_globs = _require_str_list(infra_only, "approvedGlobs", errors, "infrastructureOnly.")
+    # Approved files are themselves infrastructure; every protected pipeline path must count as infrastructure.
+    for glob in approved_globs:
+        if glob not in infra_globs and not matches_any(glob.replace("**", "x").replace("*", "x"), infra_globs):
+            errors.append(f"infrastructureOnly.approvedGlobs: {glob!r} is not covered by infraGlobs")
+    for glob in policy.get("protectedPipelineGlobs") or []:
+        if isinstance(glob, str) and infra_globs and glob not in infra_globs:
+            errors.append(f"infrastructureOnly.infraGlobs must include protectedPipelineGlobs entry {glob!r}")
+
     security = policy.get("securitySensitive") or {}
     for key in ("label", "signoffLabel"):
         if not isinstance(security.get(key), str) or not security.get(key):

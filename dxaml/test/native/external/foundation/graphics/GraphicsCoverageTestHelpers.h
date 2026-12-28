@@ -165,7 +165,8 @@ namespace RenderCaptureDetails
 
 // Renders element with a RenderTargetBitmap and reads its pixels. Returns false if the capture did not finish within
 // the timeout; then the pending operations keep the bitmap alive and release it on the UI thread when they complete.
-inline bool TryCaptureElement(xaml::UIElement^ element, RenderCaptureResult* result, std::chrono::milliseconds timeout = std::chrono::milliseconds(15000))
+// requestedWidth 0 renders at the element's size.
+inline bool TryCaptureElement(xaml::UIElement^ element, RenderCaptureResult* result, std::chrono::milliseconds timeout = std::chrono::milliseconds(15000), int requestedWidth = 0)
 {
     auto state = std::make_shared<RenderCaptureDetails::State>();
     Common::RunOnUIThread([&]()
@@ -174,7 +175,8 @@ inline bool TryCaptureElement(xaml::UIElement^ element, RenderCaptureResult* res
         try
         {
             state->bitmap = ref new xaml_imaging::RenderTargetBitmap();
-            state->bitmap->RenderAsync(element)->Completed = ref new wf::AsyncActionCompletedHandler(
+            wf::IAsyncAction^ renderAction = (requestedWidth == 0) ? state->bitmap->RenderAsync(element) : state->bitmap->RenderAsync(element, requestedWidth, 0);
+            renderAction->Completed = ref new wf::AsyncActionCompletedHandler(
                 [state](wf::IAsyncAction^ action, wf::AsyncStatus status)
             {
                 if (status != wf::AsyncStatus::Completed)

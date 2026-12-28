@@ -63,6 +63,28 @@
     "build/AgentStaging/**",
     ".github/workflows/staging-*.yml"
   ],
+  "infrastructureOnly": {
+    "note": "staging-intake-policy: a PR touching any infraGlobs path may contain only approvedGlobs files.",
+    "infraGlobs": [
+      "build/**",
+      "Helix/**",
+      "eng/**",
+      ".github/workflows/**",
+      ".github/scripts/**",
+      ".github/policies/**",
+      ".github/agent-staging/**",
+      "docs/agent-staging/**",
+      "*.yml",
+      "*.cmd",
+      "*.ps1"
+    ],
+    "approvedGlobs": [
+      "build/AgentStaging/**",
+      ".github/workflows/staging-*.yml",
+      ".github/agent-staging/**",
+      "docs/agent-staging/**"
+    ]
+  },
   "securitySensitive": {
     "label": "security-sensitive",
     "signoffLabel": "security-signoff",

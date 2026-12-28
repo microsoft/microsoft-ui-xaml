@@ -9,7 +9,7 @@ automatic actions (notify, revert after approval, stall) run at any time.
 
 1. **Failure 1.** Intake is frozen (only `staging-fix` and `revert` PRs merge). The culprit search runs and the
    suspect PR owners plus the pipeline owner are notified. An ADO Task is opened for the incident.
-2. Check the incident on the Control Center: culprits, suspects, failing tests and the run link.
+2. Check the incident on the staging dashboard ([dashboard.md](dashboard.md)): culprits, suspects, failing tests and the run link.
 3. If the culprit owner lands a fix (`staging-fix` label, `Fixes-staging-break: <incident>` in the body) before
    the next run, the next green run resolves the incident and unfreezes intake.
 4. **Failure 2.** The revert is proposed. Approve it with `/approve-revert <incident> <reason>`. The Gatekeeper
@@ -115,6 +115,25 @@ Flaky tests are removed from the BVT, never fixed or skipped in test code as par
 3. The validation plan turns the quarantine into the BVT query (`(@BVT='True') AND NOT (@Name=...)`), so the test
    stops running in the BVT from the next run. Its `BVT=True` property stays in the source.
 4. To bring a test back, `bvt-quarantine --release --test <name>` once it is stable again (admission rules).
+
+## Restore the state store
+
+With an `adogit://` store, every state is a commit on the state branch of the private state repository (nothing is
+pruned). To inspect it or undo a bad write, turn the kill switch on, then clone the state repository (URL from
+`AgentStagingStore`; needs Contribute on it):
+
+```powershell
+git clone --branch state https://dev.azure.com/<organization>/<project>/_git/<state-repository> state
+cd state
+git log --oneline                          # one commit per write: "replace state/pipeline", "create audit/...", ...
+git show HEAD:state/pipeline.json          # current record; <commit>:<path> for an older one
+# Restore the whole store to <good> as a new commit on top of the tip (no force push, history is kept):
+$restore = git commit-tree "<good>^{tree}" -p HEAD -m "restore state to <good>"
+git push origin "${restore}:refs/heads/state"
+```
+
+To restore one record, `git checkout <good> -- <table>/<key>.json`, commit and push. A push that races a pipeline
+write is rejected; pull and retry. Then turn the kill switch off.
 
 ## Merge queue
 

@@ -2,7 +2,10 @@
 
 Two backends share one interface:
 - FileStore: a directory of JSON files (tests, sandbox, local dry runs).
-- AzureTableStore: Azure Table Storage over REST with an Entra bearer token (production).
+- AzureTableStore: Azure Table Storage over REST with an Entra bearer token (production until the adogit
+  migration; removed in phase 2).
+- AdoGitStore (adogit_store.py): JSON files on a branch of a private Azure Repos Git repository, over the
+  Azure DevOps Git REST API.
 
 Tables used: state (singletons), incidents, lkg, audit, promotions, locks.
 """
@@ -46,6 +49,10 @@ class Store:
     def list(self, table: str, prefix: str = ""):
         """Return [(key, Stored)] sorted by key."""
         raise NotImplementedError
+
+    def tables(self):
+        """Names of the tables that hold records (at least the known ones for backends that can't enumerate)."""
+        return list(TABLES)
 
     def append(self, table: str, value: dict, at: str) -> str:
         """Append-only insert with a sortable unique key. Returns the key."""
@@ -144,6 +151,9 @@ class FileStore(Store):
 
     def replace(self, table, key, value, etag):
         return self._write(table, key, value, etag)
+
+    def tables(self):
+        return sorted(p.name for p in self.root.iterdir() if p.is_dir()) if self.root.exists() else []
 
     def list(self, table, prefix=""):
         folder = self.root / table
@@ -270,24 +280,30 @@ class AzureTableStore(Store):
         _, _, headers = self._request("PUT", self._entity_url(table, key), entity, {"If-Match": etag})
         return headers.get("ETag", "")
 
+    def _query(self, base_url):
+        url = base_url
+        while url:
+            _, body, headers = self._request("GET", url)
+            yield from (body or {}).get("value", [])
+            next_pk = headers.get("x-ms-continuation-NextPartitionKey")
+            next_rk = headers.get("x-ms-continuation-NextRowKey") or ""
+            url = (f"{base_url}&NextPartitionKey={urllib.parse.quote(next_pk)}"
+                   f"&NextRowKey={urllib.parse.quote(next_rk)}") if next_pk else None
+
     def list(self, table, prefix=""):
         quoted_table = encode_table_key(table).replace("'", "''")
         flt = f"PartitionKey eq '{quoted_table}'"
         if prefix:
             quoted = encode_table_key(prefix).replace("'", "''")
             flt += f" and RowKey ge '{quoted}' and RowKey lt '{quoted}\uffff'"
-        base_url = f"{self.base}/{self.table}()?$filter={urllib.parse.quote(flt)}"
-        url, out = base_url, []
-        while url:
-            _, body, headers = self._request("GET", url)
-            for entity in (body or {}).get("value", []):
-                out.append((decode_table_key(entity["RowKey"]),
-                            Stored(self._value(entity), entity.get("odata.etag", ""))))
-            next_pk = headers.get("x-ms-continuation-NextPartitionKey")
-            next_rk = headers.get("x-ms-continuation-NextRowKey") or ""
-            url = (f"{base_url}&NextPartitionKey={urllib.parse.quote(next_pk)}"
-                   f"&NextRowKey={urllib.parse.quote(next_rk)}") if next_pk else None
+        out = [(decode_table_key(entity["RowKey"]), Stored(self._value(entity), entity.get("odata.etag", "")))
+               for entity in self._query(f"{self.base}/{self.table}()?$filter={urllib.parse.quote(flt)}")]
         return sorted(out, key=lambda item: item[0])
+
+    def tables(self):
+        """Scans every entity's PartitionKey: for the one-off store-copy, not the pipelines."""
+        return sorted({decode_table_key(entity["PartitionKey"])
+                       for entity in self._query(f"{self.base}/{self.table}()?$select=PartitionKey")})
 
 
 TABLES = ("state", "incidents", "lkg", "runs", "promotions", "requests", "audit", "adotasks", "probes", "escapes",
@@ -303,11 +319,51 @@ def snapshot(store: Store, root, tables=TABLES) -> "FileStore":
     return scratch
 
 
+def copy_store(source: Store, dest: Store, tables=None, dry_run=False, batch=200) -> dict:
+    """Copy every record from source to dest; records already equal are left alone, so reruns are no-ops.
+
+    A record that differs is replaced with compare-and-set on dest's etag. Returns counts per outcome.
+    """
+    counts = {"created": 0, "replaced": 0, "unchanged": 0}
+    writes = []
+    for table in tables or sorted(set(TABLES) | set(source.tables())):
+        existing = dict(dest.list(table))
+        for key, stored in source.list(table):
+            current = existing.get(key)
+            if current is not None and current.value == stored.value:
+                counts["unchanged"] += 1
+                continue
+            counts["replaced" if current else "created"] += 1
+            writes.append((table, key, stored.value, current.etag if current else None))
+    if dry_run:
+        return counts
+    put_many = getattr(dest, "put_many", None)
+    for start in range(0, len(writes), batch):
+        chunk = writes[start:start + batch]
+        if put_many:
+            put_many(chunk, f"store-copy: {len(chunk)} records")
+            continue
+        for table, key, value, etag in chunk:
+            if etag is None:
+                dest.create(table, key, value)
+            else:
+                dest.replace(table, key, value, etag)
+    return counts
+
+
 def open_store(spec: str, token_provider=None) -> Store:
-    """`file:<dir>` or `azuretable:<account>/<table>`."""
+    """`file:<dir>`, `adogit://<host>/<organization>/<project>/<repository>/refs/heads/<branch>` or
+    `azuretable:<account>/<table>`."""
     kind, _, rest = spec.partition(":")
     if kind == "file":
         return FileStore(rest)
+    if kind == "adogit":
+        from .adogit_store import AdoGitStore, parse_adogit_spec
+
+        host, org, project, repo, ref = parse_adogit_spec(rest)
+        if token_provider is None:
+            raise ValueError("adogit store needs an Azure DevOps token provider")
+        return AdoGitStore(org, project, repo, ref, token_provider, host=host)
     if kind == "azuretable":
         account, _, table = rest.partition("/")
         if token_provider is None:

@@ -1,7 +1,11 @@
 # Intake policy for PRs into the agentic staging branch (WI-20). Required check on the staging ruleset.
+# Includes the infrastructure-only rule (infrastructureOnly in .github/agent-staging/agent-review-policy.json) and
+# fails closed when the PR's changed-file list cannot be read completely.
 # Kill switch and freeze come from repository variables that the staging controller maintains:
 #   STAGING_INTAKE_ENABLED (default "true"), STAGING_FROZEN (default "false"),
-#   STAGING_AUTHOR_ALLOWLIST (comma-separated GitHub logins allowed to open agent PRs).
+#   STAGING_AUTHOR_ALLOWLIST (comma-separated GitHub logins admitted besides organization members/owners; list only
+#   automation accounts owned by the organization, never outside collaborators or personal accounts).
+# Only authors whose author_association is MEMBER or OWNER (organization members) or allowlisted pass intake.
 # STAGING_BANNED_WORDS (secret, newline-separated) mirrors the WinUI-PRBannedWords list (WI-20b).
 
 name: Staging Intake Policy
@@ -46,9 +50,6 @@ jobs:
         if: steps.installed.outputs.present == 'true'
         with:
           python-version: "3.12"
-      - name: Install dependencies
-        if: steps.installed.outputs.present == 'true'
-        run: python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
       - name: Evaluate intake policy
         if: steps.installed.outputs.present == 'true'
         env:

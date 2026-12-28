@@ -733,11 +733,25 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertNotIn("lastCheckedAt", self.store.get("promotions", "promote/a").value)
 
     def request(self, command, *args):
+        # process-requests polls comments first; there are none here.
+        self.github.list_issue_comments_since = lambda since: []
         self.store.append("requests", {"at": "2026-12-11T00:00:00Z", "command": command, "args": list(args),
                                        "reason": "r", "actor": "op", "status": "pending"}, "2026-12-11T00:00:00Z")
 
     def requests(self):
         return {s.value["command"]: s.value["status"] for _, s in self.store.list("requests")}
+
+    def test_process_requests_polls_comments_with_an_app_token(self):
+        # No webhook receiver is hosted, so App-token runs read slash commands by polling too.
+        self.github.app_token = True
+        self.github.list_issue_comments_since = lambda since: [{
+            "id": 21, "body": "/staging pause maintenance", "created_at": "2026-12-11T11:56:00Z",
+            "updated_at": "2026-12-11T11:56:00Z", "user": {"login": "alice", "type": "User"},
+            "issue_url": "https://api.github.com/repos/o/r/issues/9", "html_url": "https://github.com/o/r/issues/9#c21"}]
+        self.github.list_team_members = lambda org, slug: [{"login": "alice"}]
+        with mock.patch.object(cli, "now_utc", return_value=datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)):
+            self.assertEqual(self.cli("process-requests")[0], 0)
+        self.assertEqual(self.store.get("comments", "21").value["result"], "ok")
 
     def test_promote_and_sync_requests_send_no_undeclared_force_parameter(self):
         self.request("promotion.promote")

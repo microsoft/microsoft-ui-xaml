@@ -205,13 +205,31 @@ def _clients(args):
     return github, ado, teams
 
 
+def _env_secret(name):
+    """An env value, ignoring an unexpanded Azure Pipelines macro such as "$(NAME)" for an unset variable."""
+    value = os.environ.get(name, "")
+    return "" if value.startswith("$(") else value
+
+
+def _open_store(spec):
+    if spec.startswith("azuretable:"):
+        token = _env_secret("AGENT_STAGING_STORE_TOKEN")
+        return open_store(spec, token_provider=lambda: token)
+    if spec.startswith("adogit:"):
+        # Pipelines: the job's System.AccessToken. Locally: ADO_TOKEN (store-copy, where AGENT_STAGING_STORE_TOKEN
+        # holds the Azure Storage token of the source) or AGENT_STAGING_STORE_TOKEN.
+        token = (_env_secret("SYSTEM_ACCESSTOKEN") or _env_secret("ADO_TOKEN")
+                 or _env_secret("AGENT_STAGING_STORE_TOKEN"))
+        if not token:
+            raise ValueError("adogit store needs an Azure DevOps token: SYSTEM_ACCESSTOKEN, ADO_TOKEN or "
+                             "AGENT_STAGING_STORE_TOKEN")
+        return open_store(spec, token_provider=lambda: token)
+    return open_store(spec)
+
+
 def _store(args):
     spec = args.store or os.environ.get("AGENT_STAGING_STORE") or f"file:{config.REPO_ROOT / 'build/AgentStaging/.state'}"
-    if spec.startswith("azuretable:"):
-        token = os.environ.get("AGENT_STAGING_STORE_TOKEN")
-        store = open_store(spec, token_provider=lambda: token)
-    else:
-        store = open_store(spec)
+    store = _open_store(spec)
     if args.dry_run:
         import tempfile
         from .store import snapshot
@@ -230,7 +248,14 @@ def cmd_intake(args):
     event = _read_json(args.event)
     pr_event = event["pull_request"]
     github = clients.GitHub(os.environ.get("GITHUB_TOKEN", ""), args.repo)
-    files = github.list_pr_files(pr_event["number"])
+    # Fail closed: a read error or a malformed page becomes an intake failure, never a partial file list.
+    files, files_error = [], ""
+    try:
+        files = github.list_pr_files(pr_event["number"])
+        if not isinstance(files, list) or not all(isinstance(f, dict) and f.get("filename") for f in files):
+            files, files_error = [], "unexpected response from the PR files API"
+    except (clients.ClientError, OSError, ValueError) as exc:
+        files_error = str(exc)
     allowlist = {a.strip().lower() for a in os.environ.get("STAGING_AUTHOR_ALLOWLIST", "").split(",") if a.strip()}
     author = pr_event["user"]["login"]
     pr = {
@@ -239,7 +264,10 @@ def cmd_intake(args):
         "baseRef": pr_event["base"]["ref"], "headRef": pr_event["head"]["ref"],
         "headRepo": (pr_event["head"].get("repo") or {}).get("full_name", ""),
         "files": [{"path": f["filename"], "status": f.get("status", ""), "additions": f.get("additions", 0),
-                   "deletions": f.get("deletions", 0), "patch": f.get("patch", "")} for f in files],
+                   "deletions": f.get("deletions", 0), "patch": f.get("patch", ""),
+                   "previousPath": f.get("previous_filename", "")} for f in files],
+        "changedFiles": pr_event.get("changed_files"),
+        "filesError": files_error,
         "authorAllowlisted": author.lower() in allowlist,
         "headSha": pr_event["head"]["sha"],
         "authorAssociation": pr_event.get("author_association", ""),
@@ -1349,8 +1377,8 @@ COMMENT_CURSOR = "commentCursor"
 
 
 def poll_comment_commands(store, github, repo, now):
-    """Slash commands from PR/issue comments without an App webhook: read new comments since the last poll and
-    record them through the same handler the webhook uses. Returns the number of comments handled."""
+    """Slash commands from PR/issue comments: read new comments since the last poll and record each one through
+    the comment command handler. Returns the number of comments handled."""
     from datetime import timedelta
     from . import dashboard_api
 
@@ -1432,15 +1460,15 @@ def _amend_promotion(store, github, request, now, dry_run):
 
 
 def cmd_process_requests(args):
-    """Executes pending operator requests recorded by /commands and the dashboard."""
+    """Executes pending operator requests recorded by slash commands."""
     from . import lkg
     from .models import LkgRecord
 
     store = _store(args)
     now = now_utc()
     executor = _executor(args, store, now=now)
-    if executor.github is not None and not getattr(executor.github, "app_token", False):
-        # With the Gatekeeper App, comments arrive by webhook; polling is the no-App path.
+    if executor.github is not None:
+        # Comments are always polled: no webhook receiver is hosted, with or without the Gatekeeper App.
         poll_comment_commands(store, executor.github, args.repo, now)
     handled = 0
     for key, stored in store.list("requests"):
@@ -1614,10 +1642,22 @@ def cmd_audit_export(args):
     return 0
 
 
+def cmd_store_copy(args):
+    from .store import copy_store
+
+    tables = [t.strip() for t in args.tables.split(",") if t.strip()] or None
+    counts = copy_store(_open_store(args.source), _open_store(args.to), tables=tables, dry_run=args.dry_run)
+    prefix = "dry run: would copy" if args.dry_run else "copied"
+    print(f"{prefix} {counts['created']} new and {counts['replaced']} changed records; {counts['unchanged']} already equal")
+    return 0
+
+
 def build_parser():
     parser = argparse.ArgumentParser(prog="agentstaging", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--store", default=None, help="file:<dir> or azuretable:<account>/<table>")
+    parser.add_argument("--store", default=None,
+                        help="file:<dir>, adogit://dev.azure.com/<organization>/<project>/<repository>/refs/heads/"
+                             "<branch> or azuretable:<account>/<table>")
     parser.add_argument("--repo", default=os.environ.get("GITHUB_REPOSITORY", "microsoft/microsoft-ui-xaml"))
     parser.add_argument("--dry-run", action="store_true")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1685,6 +1725,10 @@ def build_parser():
     p.set_defaults(func=cmd_bvt_quarantine)
     p = sub.add_parser("audit-export"); p.add_argument("--since", required=True); p.add_argument("--until", required=True)
     p.add_argument("--out", required=True); p.set_defaults(func=cmd_audit_export)
+    p = sub.add_parser("store-copy", help="copy every state record between stores (idempotent; for migrations)")
+    p.add_argument("--from", dest="source", required=True); p.add_argument("--to", required=True)
+    p.add_argument("--tables", default="", help="comma-separated tables (default: every table in the source)")
+    p.set_defaults(func=cmd_store_copy)
     for subparser in sub.choices.values():
         subparser.add_argument("--store", dest="store", default=argparse.SUPPRESS)
         subparser.add_argument("--repo", dest="repo", default=argparse.SUPPRESS)

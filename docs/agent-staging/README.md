@@ -11,8 +11,10 @@ plus two human area experts.
 1. **Intake (per PR, to `staging/agentic_signoff`)**: existing lightweight `main` checks plus two independent runs
    of the Cortex `winui-pr-review` workflow (primary and verifier). Both must approve; either can block.
    This applies to every PR into staging, agent- or human-authored: there is no human review at staging (humans
-   review at promotion). PRs must come from branches in this repository by members, collaborators or allowlisted
-   authors. Security-sensitive PRs also need the `security-signoff` label. Merges are squash-only.
+   review at promotion). PRs must come from branches in this repository by members or owners of the repository's
+   GitHub organization or by the organization's automation accounts listed in
+   the `STAGING_AUTHOR_ALLOWLIST` repository variable. Security-sensitive PRs also need the
+   `security-signoff` label. Merges are squash-only.
    **Current setting:** the agent reviewers are a placeholder that approves immediately, and every PR also needs
    the human sign-off check `staging-human-signoff`: each login in the repository variable
    `STAGING_REQUIRED_SIGNOFFS` (a repository secret) must approve the PR's latest commit (a required login that
@@ -62,8 +64,8 @@ python build/AgentStaging/scripts/agent_staging_checks.py validate
 python build/AgentStaging/scripts/agent_staging_checks.py guard --base origin/main
 ```
 
-See also [security-policy.md](security-policy.md) and [pipeline-owner-runbook.md](pipeline-owner-runbook.md).
+See also [security-policy.md](security-policy.md), [security.md](security.md) (artifacts, symbols and network) and [pipeline-owner-runbook.md](pipeline-owner-runbook.md).
 
-More: [architecture.md](architecture.md), [runbooks.md](runbooks.md), [pipelines.md](pipelines.md), [admin-setup.md](admin-setup.md), Control Center: `build/AgentStaging/dashboard/README.md`.
+More: [architecture.md](architecture.md), [runbooks.md](runbooks.md), [pipelines.md](pipelines.md), [admin-setup.md](admin-setup.md), [dashboard.md](dashboard.md).
 
 Public docs rule: Markdown in this area must not contain secrets, credentials, personal data or internal identifiers (service connection or subscription GUIDs, ADO group/pipeline/work item ids, internal URLs). `agent_staging_checks.py validate` enforces it in `Staging infra checks`.

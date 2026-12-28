@@ -1,4 +1,4 @@
-"""Live read model for the Staging Control Center (WI-55) from GitHub, Azure DevOps and git.
+"""Live read model for the staging dashboard (WI-55) from GitHub, Azure DevOps and git.
 
 `dashboard_ado.py` renders it into the Azure DevOps "Agentic Staging" dashboard. The parsing and classification
 functions are pure and unit tested; `LiveCollector` only reads (GitHub, Azure DevOps, the local git clone).

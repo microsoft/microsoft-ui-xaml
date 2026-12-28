@@ -144,8 +144,6 @@ jobs:
           normalizedConfiguration: 'fre'
 
   variables:
-    - name: artifactsDir
-      value: $(Build.ArtifactStagingDirectory)
     - name: testBinaryPath
       value: '$(Build.SourcesDirectory)\TestPayload\$(buildPlatform)$(normalizedConfiguration)'
     - name: helixType
@@ -165,7 +163,7 @@ jobs:
       - name: scenarioPayloadAdditionalArguments
         value: '-SkipWinUIGallery'
     - name: taefExePath
-      value: '$(artifactsDir)\drop\amd64fre\Taef\te.exe' # We need to override this to ensure that we don't try to run arm64 te.exe on this amd64 pipeline machine.
+      value: '$(Build.ArtifactStagingDirectory)\drop\amd64fre\Taef\te.exe' # We need to override this to ensure that we don't try to run arm64 te.exe on this amd64 pipeline machine.
     - name: ob_outputDirectory
       value: '$(Build.SourcesDirectory)\out'
     - name: ob_artifactBaseName
@@ -194,7 +192,7 @@ jobs:
     # "Microsoft.UI.Xaml.Controls.dll" baked in as MUX's coverage session id.
     - ${{ if eq(parameters.collectCodeCoverage, true) }}:
       - name: coverageCreateArg
-        value: '-CodeCoverage -CoverageSymbolsRoot $(artifactsDir)\CoverageSymbols -CoverageModules ${{ join('','', parameters.coverageModules) }}'
+        value: '-CodeCoverage -CoverageSymbolsRoot $(Build.ArtifactStagingDirectory)\CoverageSymbols -CoverageModules ${{ join('','', parameters.coverageModules) }}'
     - ${{ else }}:
       - name: coverageCreateArg
         value: ''
@@ -270,14 +268,14 @@ jobs:
     parameters:
       enableUseOutputFromPreviousBuild: true
       itemPattern: '**/?($(buildFlavor)|$(buildFlavorAlt)|GenXBF|Taef)/**'
-      targetPath:  '$(artifactsDir)'
+      targetPath:  '$(Build.ArtifactStagingDirectory)'
 
   - task: PowerShell@2
     displayName: CopyFilesToParent
     inputs:
       targetType: 'inline'
       script: |
-        Copy-Item -Path "$(artifactsDir)\drop_*\*" -Destination "$(artifactsDir)" -Recurse -Force
+        Copy-Item -Path "$(Build.ArtifactStagingDirectory)\drop_*\*" -Destination "$(Build.ArtifactStagingDirectory)" -Recurse -Force
 
   - ${{ if eq(parameters.collectCodeCoverage, true) }}:
     # The main artifact download above strips PDBs (its itemPattern only pulls the
@@ -291,14 +289,14 @@ jobs:
         enableUseOutputFromPreviousBuild: true
         artifactName: 'drop_$(buildFlavor)'
         itemPattern: '**/Symbols/Product/**/*.pdb'
-        targetPath: '$(artifactsDir)\CoverageSymbols'
+        targetPath: '$(Build.ArtifactStagingDirectory)\CoverageSymbols'
 
   - task: powershell@2
     displayName: 'CreateTestPayload.ps1'
     inputs:
       targetType: filePath
       filePath: test\CreateTestPayload.ps1
-      arguments: -BinSourceRoot $(artifactsDir)\drop -Platform $(buildPlatform) -Configuration $(normalizedConfiguration) -Mode ${{ parameters.testSuite }} -SkipSymbols $(scenarioPayloadAdditionalArguments) $(webView2RuntimeInstallerArgument) $(coverageCreateArg)
+      arguments: -BinSourceRoot $(Build.ArtifactStagingDirectory)\drop -Platform $(buildPlatform) -Configuration $(normalizedConfiguration) -Mode ${{ parameters.testSuite }} -SkipSymbols $(scenarioPayloadAdditionalArguments) $(webView2RuntimeInstallerArgument) $(coverageCreateArg)
 
   - ${{ if eq(parameters.pipelineKind, 'Staging') }}:
     - task: PowerShell@2
@@ -420,7 +418,7 @@ jobs:
         Contents: '*.proj'
 
   - script: |
-      dir /s $(artifactsDir)
+      dir /s $(Build.ArtifactStagingDirectory)
     displayName: 'DIAG'
     condition: failed()
 

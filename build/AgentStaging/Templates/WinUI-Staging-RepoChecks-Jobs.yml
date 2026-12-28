@@ -99,7 +99,6 @@ jobs:
       inputs:
         versionSpec: '3.12'
     - pwsh: |
-        python -m pip install --disable-pip-version-check -r build/AgentStaging/requirements.txt
         python -m unittest discover -s .github/scripts/issue-triage/tests -v
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         python -m unittest discover -s build/AgentStaging/agentstaging/tests -t build/AgentStaging -v

@@ -45,6 +45,17 @@ class ReviewPolicyTests(unittest.TestCase):
         p["securitySensitive"]["textPatterns"] = ["("]
         self.assertTrue(any("textPatterns" in e for e in checks.validate_review_policy(p)))
 
+    def test_infrastructure_only_rule_is_required_and_covers_protected_pipelines(self):
+        p = copy.deepcopy(POLICY)
+        del p["infrastructureOnly"]
+        self.assertTrue(any("infrastructureOnly.infraGlobs" in e for e in checks.validate_review_policy(p)))
+        p = copy.deepcopy(POLICY)
+        p["infrastructureOnly"]["infraGlobs"].remove("Helix/**")
+        self.assertTrue(any("'Helix/**'" in e for e in checks.validate_review_policy(p)))
+        p = copy.deepcopy(POLICY)
+        p["infrastructureOnly"]["approvedGlobs"].append("dxaml/**")
+        self.assertTrue(any("'dxaml/**' is not covered" in e for e in checks.validate_review_policy(p)))
+
 
 class PipelineOwnersTests(unittest.TestCase):
     def test_checked_in_owners_is_valid(self):
@@ -300,6 +311,37 @@ class PublicDocsTests(unittest.TestCase):
 
     def test_checked_in_docs_are_clean(self):
         self.assertEqual(checks.check_public_docs(REPO), [])
+
+
+class CredentialUsageTests(unittest.TestCase):
+    STAGING = REPO / "build/AgentStaging"
+
+    def pipeline_files(self):
+        for path in self.STAGING.rglob("*"):
+            if path.suffix in (".yml", ".ps1", ".py", ".cmd") and "tests" not in path.relative_to(self.STAGING).parts:
+                yield path
+
+    def test_no_bot_pat_is_read(self):
+        users = [p.relative_to(REPO).as_posix() for p in self.pipeline_files()
+                 if "STAGING_GITHUB_PAT" in p.read_text(encoding="utf-8", errors="ignore")]
+        self.assertEqual(users, [])
+
+    def test_cortex_connection_is_only_a_read_only_checkout_in_agent_review(self):
+        users = [p.relative_to(REPO).as_posix() for p in self.pipeline_files()
+                 if "AgentStaging-Cortex" in p.read_text(encoding="utf-8", errors="ignore")]
+        self.assertEqual(users, ["build/AgentStaging/WinUI-Staging-AgentReview.yml"])
+        # Text checks: the staging controller is standard-library only (no PyYAML in CI), and its minimal YAML reader
+        # doesn't parse block scripts.
+        import re
+
+        text = (self.STAGING / "WinUI-Staging-AgentReview.yml").read_text(encoding="utf-8")
+        repos = re.findall(r"- repository: (\S+)\s+type: github\s+name: (\S+)\s+endpoint: AgentStaging-Cortex\b", text)
+        self.assertEqual(repos, [("cortex", "gim-home/winui-cortex")])
+        self.assertEqual(text.count("endpoint: AgentStaging-Cortex"), 1)
+        checkouts = re.findall(r"- checkout: cortex\b((?:\n {8,}\S.*)*)", text)
+        self.assertEqual(len(checkouts), 1)
+        self.assertRegex(checkouts[0], r"persistCredentials: false\b")
+        self.assertNotIn("git push", text)
 
 
 if __name__ == "__main__":
