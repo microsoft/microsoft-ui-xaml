@@ -930,7 +930,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     Source = source,
                     Path = new PropertyPath("Symbol"),
-                    Converter = new CancelToHomeConverter(source),
+                    Converter = new CallbackConverter(value =>
+                    {
+                        if (Equals(value, Symbol.Cancel))
+                        {
+                            source.Symbol = Symbol.Home;
+                        }
+                    }),
                 });
                 Content = element;
                 Content.UpdateLayout();
@@ -943,18 +949,35 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        private sealed class CancelToHomeConverter : IValueConverter
+        // Scenario: A OneWay binding to ImageIconSource.ImageSource, a custom property, while the ImageSource changes once.
+        // Expected: the binding's converter runs once.
+        // Failure means: IconSource and DependencyObject both tell bindings about the same change.
+        [TestMethod]
+        public void ImageIconSourceTellsBindingOnceAboutAChange()
         {
-            private readonly SymbolIconSource _source;
+            RunOnUIThread.Execute(() =>
+            {
+                int conversions = 0;
+                var source = new ImageIconSource();
+                var target = new Border();
+                target.SetBinding(FrameworkElement.TagProperty, new Binding { Source = source, Path = new PropertyPath("ImageSource"), Converter = new CallbackConverter(_ => conversions++) });
+                Content = target;
 
-            public CancelToHomeConverter(SymbolIconSource source) => _source = source;
+                conversions = 0;
+                source.ImageSource = new BitmapImage();
+                Verify.AreEqual(1, conversions);
+            });
+        }
+
+        private sealed class CallbackConverter : IValueConverter
+        {
+            private readonly Action<object> _onConvert;
+
+            public CallbackConverter(Action<object> onConvert) => _onConvert = onConvert;
 
             public object Convert(object value, Type targetType, object parameter, string language)
             {
-                if (Equals(value, Symbol.Cancel))
-                {
-                    _source.Symbol = Symbol.Home;
-                }
+                _onConvert(value);
                 return value;
             }
 
