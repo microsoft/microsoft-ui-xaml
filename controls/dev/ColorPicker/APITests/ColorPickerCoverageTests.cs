@@ -1127,9 +1127,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
+                // Subscriptions.Clear runs these in order on the UI thread, so each event is disposed after its handler is detached.
                 RoutedEventHandler onLoaded = (sender, args) => loadedEvent.Set();
                 element.Loaded += onLoaded;
                 subscriptions.Add(() => element.Loaded -= onLoaded);
+                subscriptions.Add(loadedEvent.Dispose);
 
                 Content = element;
                 Content.UpdateLayout();
@@ -1143,6 +1145,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 }
 
                 subscriptions.Watch(spectrumRectangle, Shape.FillProperty, (o, dp) => spectrumLoadedEvent.Set());
+                subscriptions.Add(spectrumLoadedEvent.Dispose);
             });
 
             Verify.IsTrue(loadedEvent.WaitOne(AsyncTimeoutMs), "The element should be loaded.");
