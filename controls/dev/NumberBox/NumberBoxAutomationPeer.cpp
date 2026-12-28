@@ -35,20 +35,26 @@ hstring NumberBoxAutomationPeer::GetNameCore()
 {
     winrt::hstring name = __super::GetNameCore();
 
-    if (name.empty())
+    // A header can have the NumberBox as its own LabeledBy, which leads back here.
+    if (name.empty() && !m_isGettingHeaderName)
     {
         if (auto numberBox = Owner().try_as<winrt::NumberBox>())
         {
             const auto header = numberBox.Header();
             if (const auto headerElement = header.try_as<winrt::UIElement>())
             {
-                name = winrt::AutomationProperties::GetName(headerElement);
-            }
+                auto scopeGuard = gsl::finally([this]() { m_isGettingHeaderName = false; });
+                m_isGettingHeaderName = true;
 
-            if (name.empty())
+                // Ask the peer, as the framework does for the LabeledBy of the text box.
+                if (const auto headerPeer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(headerElement))
+                {
+                    name = headerPeer.GetName();
+                }
+            }
+            else
             {
-                const auto textBlock = header.try_as<winrt::TextBlock>();
-                name = textBlock ? textBlock.Text() : SharedHelpers::TryGetStringRepresentationFromObject(header);
+                name = SharedHelpers::TryGetStringRepresentationFromObject(header);
             }
         }
     }

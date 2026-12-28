@@ -62,6 +62,7 @@ void NumberBox::UnhookEvents()
     m_popupDownButtonClickRevoker.revoke();
     m_isEnabledChangedRevoker.revoke();
     m_textBoxLoadedRevoker.revoke();
+    m_textBoxStyleChangedRevoker.revoke();
 }
 
 void NumberBox::SetDefaultInputScope()
@@ -170,6 +171,7 @@ void NumberBox::OnApplyTemplate()
 
     UpdateHeaderPresenterState();
 
+    const auto oldTextBox = m_textBox.get();
     m_textBox.set([this, controlProtected]() {
         const auto textBox = GetTemplateChildT<winrt::TextBox>(c_numberBoxTextBoxName, controlProtected);
         if (textBox)
@@ -181,13 +183,17 @@ void NumberBox::OnApplyTemplate()
         return textBox;
     }());
 
-    // What was forwarded belongs to the old TextBox.
-    m_forwardedName.clear();
-    m_forwardedLabel = nullptr;
+    // What was forwarded belongs to the TextBox that got it. A nested call may have prepared this one already.
+    if (m_textBox.get() != oldTextBox)
+    {
+        m_forwardedName.clear();
+        m_forwardedLabel = nullptr;
+    }
 
     if (const auto textBox = m_textBox.get())
     {
         m_textBoxLoadedRevoker = textBox.Loaded(winrt::auto_revoke, { this, &NumberBox::OnTextBoxLoaded });        
+        m_textBoxStyleChangedRevoker = RegisterPropertyChanged(textBox, winrt::FrameworkElement::StyleProperty(), { this, &NumberBox::OnTextBoxStylePropertyChanged });
     }
 
     m_popup.set(GetTemplateChildT<winrt::Popup>(c_numberBoxPopupName, controlProtected));
@@ -374,6 +380,25 @@ void NumberBox::OnAutomationPropertiesLabeledByPropertyChanged(const winrt::Depe
     ReevaluateForwardedUIAProperties();
 }
 
+void NumberBox::OnTextBoxStylePropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&)
+{
+    if (const auto textBox = m_textBox.get(); textBox && !textBox.Style())
+    {
+        // An implicit style, which takes over now, is only in place after this notification.
+        if (const auto dispatcherQueue = DispatcherQueue())
+        {
+            dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler([strongThis = get_strong()]()
+            {
+                strongThis->ReevaluateForwardedUIAProperties();
+            }));
+        }
+    }
+    else
+    {
+        ReevaluateForwardedUIAProperties();
+    }
+}
+
 void NumberBox::ReevaluateForwardedUIAProperties()
 {
     if (const auto textBox = m_textBox.get())
@@ -395,10 +420,12 @@ void NumberBox::ReevaluateForwardedUIAProperties()
         }
         else
         {
-            if (const auto headerAsString = Header().try_as<winrt::IReference<winrt::hstring>>())
+            const auto headerAsString = Header().try_as<winrt::IReference<winrt::hstring>>();
+            const auto forwarded = headerAsString ? (headerAsString.Value() + minimum + maximum) : winrt::hstring{};
+            if (!forwarded.empty())
             {
                 // Header is a string, we can use that as our UIA name.
-                m_forwardedName = headerAsString.Value() + minimum + maximum;
+                m_forwardedName = forwarded;
                 winrt::AutomationProperties::SetName(textBox, m_forwardedName);
             }
             else if (!m_forwardedName.empty() && winrt::get_abi(winrt::AutomationProperties::GetName(textBox)) == winrt::get_abi(m_forwardedName))
@@ -409,23 +436,37 @@ void NumberBox::ReevaluateForwardedUIAProperties()
             }
         }
 
+        // A callback on the TextBox can apply a new template, which forwards to its own TextBox.
+        if (textBox != m_textBox.get())
+        {
+            return;
+        }
+
         // UIA LabeledBy
+        // Take back what was forwarded to see what the TextBox has without it. Clearing also reads the setters
+        // of a new Style, which aren't applied yet when the Style change is announced.
+        const auto textBoxLabel = textBox.ReadLocalValue(winrt::AutomationProperties::LabeledByProperty());
+        const bool isForwardedLabel = textBoxLabel && textBoxLabel == m_forwardedLabel.get();
+        if (isForwardedLabel)
+        {
+            m_forwardedLabel = nullptr;
+        }
+        if (isForwardedLabel || textBoxLabel == winrt::DependencyProperty::UnsetValue())
+        {
+            textBox.ClearValue(winrt::AutomationProperties::LabeledByProperty());
+        }
+
         const auto labeledBy = winrt::AutomationProperties::GetLabeledBy(*this);
         // A header that is an element is a label too.
         const auto label = labeledBy ? labeledBy : Header().try_as<winrt::UIElement>();
-        const auto textBoxLabel = textBox.ReadLocalValue(winrt::AutomationProperties::LabeledByProperty());
-        const bool isForwardedLabel = textBoxLabel && textBoxLabel == m_forwardedLabel.get();
         // Only a label from the app replaces one that the TextBox has on its own, for example from a binding or a style in a custom template.
-        const bool hasOwnLabel = textBoxLabel != winrt::DependencyProperty::UnsetValue() || winrt::AutomationProperties::GetLabeledBy(textBox);
-        if (label && (labeledBy || isForwardedLabel || !hasOwnLabel))
+        const bool hasOwnLabel = textBox.ReadLocalValue(winrt::AutomationProperties::LabeledByProperty()) != winrt::DependencyProperty::UnsetValue()
+            || winrt::AutomationProperties::GetLabeledBy(textBox);
+        // Clearing the label can have applied a new template too.
+        if (label && (labeledBy || !hasOwnLabel) && textBox == m_textBox.get())
         {
             m_forwardedLabel = winrt::make_weak(label);
             winrt::AutomationProperties::SetLabeledBy(textBox, label);
-        }
-        else if (isForwardedLabel)
-        {
-            m_forwardedLabel = nullptr;
-            textBox.ClearValue(winrt::AutomationProperties::LabeledByProperty());
         }
     }
 }

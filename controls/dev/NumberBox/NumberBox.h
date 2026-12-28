@@ -72,6 +72,7 @@ private:
     void OnIsEnabledChanged(const winrt::IInspectable&, const winrt::DependencyPropertyChangedEventArgs&);
     void OnAutomationPropertiesNamePropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
     void OnAutomationPropertiesLabeledByPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
+    void OnTextBoxStylePropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
 
     void UnhookEvents();
 
@@ -120,4 +121,5 @@ private:
     winrt::RepeatButton::Click_revoker m_popupUpButtonClickRevoker{};
     winrt::RepeatButton::Click_revoker m_popupDownButtonClickRevoker{};
     winrt::Control::IsEnabledChanged_revoker m_isEnabledChangedRevoker{};
+    PropertyChanged_revoker m_textBoxStyleChangedRevoker{};
 };
