@@ -752,6 +752,19 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertIn("Reconnect staging after a squash-merged promotion", alert)
         comments = [c[1] for c in self.github.calls if c[0] == "create_comment"]
         self.assertEqual(comments[0][0], 55)
+        self.assertEqual(promo["mergeAlertsPending"], [])
+
+    def test_undelivered_squash_alert_stays_pending_and_is_retried(self):
+        post_card = self.teams.post_card
+        self.teams.post_card = mock.Mock(side_effect=RuntimeError("Teams unavailable"))
+        promo = self.merged_promotion(["main"])
+        self.assertEqual(promo["state"], "merged")
+        self.assertTrue(promo["mergeAlertsPending"], "the alert must not be dropped when Teams fails")
+        self.teams.post_card = post_card
+        self.assertEqual(self.cli("promotion-monitor")[0], 0)
+        self.assertEqual(self.store.get("promotions", "promote/a").value["mergeAlertsPending"], [])
+        alert = json.dumps([c[1] for c in self.teams.calls if c[0] == "post_card"])
+        self.assertIn("Reconnect staging after a squash-merged promotion", alert)
 
     def request(self, command, *args):
         # process-requests polls comments first; there are none here.

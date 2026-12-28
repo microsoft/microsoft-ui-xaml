@@ -821,6 +821,23 @@ def cmd_promotion_cut(args):
     return 0
 
 
+def _deliver_merge_alerts(store, executor, key):
+    """Deliver a merged promotion's pending alerts one by one, dropping each only once it was sent. A failure (e.g.
+    Teams unavailable) leaves it and the rest pending for the next poll instead of losing them."""
+    while True:
+        pending = (store.get("promotions", key).value or {}).get("mergeAlertsPending") or []
+        if not pending:
+            return
+        try:
+            executor.run(pending[:1])
+        except Exception as error:  # retried on the next poll
+            print(f"##vso[task.logissue type=warning]promotion {key}: alert not delivered yet ({str(error)[:200]}); "
+                  "retrying on the next poll")
+            return
+        store.update("promotions", key,
+                     lambda v: dict(v, mergeAlertsPending=(v.get("mergeAlertsPending") or [])[1:]))
+
+
 def cmd_promotion_monitor(args):
     from . import monitor
 
@@ -836,16 +853,20 @@ def cmd_promotion_monitor(args):
     main_status = _main_status(ado)
     for key, stored in store.list("promotions"):
         record = stored.value
+        if record.get("mergeAlertsPending"):
+            # A merged promotion's alerts stay pending until delivered; retry the rest on every poll.
+            _deliver_merge_alerts(store, executor, key)
         if record.get("state") not in ("open", "stopped") or not record.get("pr"):
             continue
         pr = github.get_pr(record["pr"])
         if pr.get("merged"):
             fields, alerts = monitor.on_promotion_merged(record["pr"], pr.get("merge_commit_sha") or "",
                                                          _commit_parents(github, pr.get("merge_commit_sha")))
-            store.update("promotions", key, lambda v: dict(v, state="merged", mergedAt=utc_iso(now), **fields))
+            store.update("promotions", key, lambda v: dict(v, state="merged", mergedAt=utc_iso(now),
+                                                           mergeAlertsPending=alerts, **fields))
             store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, promotionAttempts=0),
                          default=PipelineState().to_dict())
-            executor.run(alerts)
+            _deliver_merge_alerts(store, executor, key)
             continue
         if pr.get("state") == "closed":
             store.update("promotions", key, lambda v: dict(v, state="closed"))

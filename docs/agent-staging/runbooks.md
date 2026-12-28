@@ -131,8 +131,9 @@ git push origin HEAD:refs/heads/staging/agentic_signoff
 Make the merge from staging's side, as above, so its **first parent is staging**. The validation planner walks staging's
 first-parent history from the LKG; a merge made from main's side (first parent `main`) makes it treat every `main`
 commit since the LKG as a new staging commit, select their change tests and fail the run. If that happened, push a
-fast-forward that restores the order without changing the tree:
-`git commit-tree <merge>^{tree} -p <staging LKG sha> -p <merge> -m "Merge main into staging/agentic_signoff (re-parent)"`.
+fast-forward that restores the order without changing the tree, with the staging tip from before the reconnect (not the
+LKG, which can be older) as the first parent:
+`git commit-tree <merge>^{tree} -p <pre-reconnect staging tip> -p <merge> -m "Merge main into staging/agentic_signoff (re-parent)"`.
 
 If the staging ruleset blocks the push, use [Ruleset break-glass](#ruleset-break-glass). Afterwards:
 
