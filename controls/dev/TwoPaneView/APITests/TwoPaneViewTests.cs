@@ -210,6 +210,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     twoPaneView.Pane1 = null;
                     twoPaneView.Pane2 = null;
                     twoPaneView.Template = LoadTemplate(hasRows);
+                    twoPaneView.ApplyTemplate();
                     twoPaneView.Pane1 = pane1;
                     twoPaneView.Pane2 = pane2;
                 }
