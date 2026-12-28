@@ -253,6 +253,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Verify that an app callback failure in Application.Start propagates as an error return instead of fail-fasting inside WinUI.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(DeviceLostDuringDesktopAppStartup)
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        TEST_METHOD_PROPERTY(L"Description", L"Regression test: losing the graphics device before the app has created its Application must not crash.")
+    END_TEST_METHOD()
+
     TEST_METHOD(EffectiveViewportChangedInWindowedPopup)
 
     BEGIN_TEST_METHOD(ValidateUiaFindAllWithWindowedPopup)
