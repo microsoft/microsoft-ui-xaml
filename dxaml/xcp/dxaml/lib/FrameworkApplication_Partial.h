@@ -60,7 +60,8 @@ namespace DirectUI
         static Theming::Theme GetApplicationPreferredTheme();
 
         // Updates the theme of the calling thread's core, if it has one, from Application.PreferredTheme.
-        static _Check_return_ HRESULT ApplyPreferredThemeToCurrentCore();
+        // During a theme walk, the update is queued to run after it.
+        static void ApplyPreferredThemeToCurrentCore();
 
         static _Check_return_ HRESULT GetApplicationHighContrastAdjustment(_Out_ ApplicationHighContrastAdjustment* pApplicationHighContrastAdjustment);
 
@@ -186,6 +187,8 @@ namespace DirectUI
 
         CFTMEventSource<xaml::IUnhandledExceptionEventHandler, xaml::IApplication, xaml::IUnhandledExceptionEventArgs> m_UnhandledExceptionEventSource;
         CFTMEventSource<wf::ITypedEventHandler<IInspectable*, xaml::ResourceManagerRequestedEventArgs*>, xaml::IApplication, xaml::IResourceManagerRequestedEventArgs> m_resourceManagerRequestedEventSource;
+
+        static void QueueApplyPreferredTheme(_In_opt_ msy::IDispatcherQueue* queue);
 
         DebugSettings *m_pDebugSettings { nullptr };
 

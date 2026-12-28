@@ -740,7 +740,7 @@ _Check_return_ HRESULT DXamlCore::EnsureCoreApplicationInitialized()
 
             // A PreferredTheme set on another thread only reaches this thread once its dispatcher queue is registered
             // above. Pick up a value that was set since the core was created.
-            IFC(FrameworkApplication::ApplyPreferredThemeToCurrentCore());
+            FrameworkApplication::ApplyPreferredThemeToCurrentCore();
         }
     }
 

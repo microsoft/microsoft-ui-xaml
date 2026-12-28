@@ -1098,7 +1098,7 @@ _Check_return_ HRESULT FrameworkApplication::put_PreferredThemeImpl(_In_ xaml::E
 
     // The value is process-wide, but each UI thread's core has its own FrameworkTheming. Update this thread's core
     // even if another thread already set the same value.
-    IFC_RETURN(ApplyPreferredThemeToCurrentCore());
+    ApplyPreferredThemeToCurrentCore();
 
     // Queue the same update to the other UI threads' cores. The callback reads the latest value when it runs, so
     // sets racing on different threads still end up with every core showing the final value.
@@ -1113,12 +1113,7 @@ _Check_return_ HRESULT FrameworkApplication::put_PreferredThemeImpl(_In_ xaml::E
                 continue;
             }
 
-            boolean enqueued = false;
-            IGNOREHR(queue->TryEnqueue(WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>([]() -> HRESULT
-            {
-                IFC_RETURN(ApplyPreferredThemeToCurrentCore());
-                return S_OK;
-            }).Get(), &enqueued));
+            QueueApplyPreferredTheme(queue.Get());
         }
     }
 
@@ -1230,14 +1225,37 @@ Theming::Theme FrameworkApplication::GetApplicationPreferredTheme()
     return Theming::Theme::None;
 }
 
-_Check_return_ HRESULT FrameworkApplication::ApplyPreferredThemeToCurrentCore()
+void FrameworkApplication::ApplyPreferredThemeToCurrentCore()
 {
     if (auto dxamlCore = DXamlCore::GetCurrent())
     {
-        IFC_RETURN(dxamlCore->GetHandle()->GetFrameworkTheming()->SetPreferredTheme(GetApplicationPreferredTheme()));
-    }
+        // Theme walks call app code, such as property changed callbacks, which can set PreferredTheme. Elements that are
+        // being walked skip a nested walk, so apply the value afterwards. IsSwitchingTheme covers walks for app theme and
+        // RequestedTheme changes, IsThemeRequestedForSubTree the ones for elements that enter the tree.
+        auto core = dxamlCore->GetHandle();
+        if (core->IsSwitchingTheme() || core->IsThemeRequestedForSubTree())
+        {
+            QueueApplyPreferredTheme(dxamlCore->GetDispatcherQueueNoRef());
+            return;
+        }
 
-    return S_OK;
+        // Ignore errors, such as a ThemeResource key that is missing in one of the theme dictionaries, like
+        // CJupiterWindow::OnThemeChanged does. They must not keep other threads from updating or end the process.
+        IGNOREHR(core->GetFrameworkTheming()->SetPreferredTheme(GetApplicationPreferredTheme()));
+    }
+}
+
+void FrameworkApplication::QueueApplyPreferredTheme(_In_opt_ msy::IDispatcherQueue* queue)
+{
+    if (queue)
+    {
+        boolean enqueued = false;
+        IGNOREHR(queue->TryEnqueue(WRLHelper::MakeAgileCallback<msy::IDispatcherQueueHandler>([]() -> HRESULT
+        {
+            ApplyPreferredThemeToCurrentCore();
+            return S_OK;
+        }).Get(), &enqueued));
+    }
 }
 
 // Returns the xaml::Application::ApplicationHighContrastAdjustment property value for the current FrameworkApplication instance.
