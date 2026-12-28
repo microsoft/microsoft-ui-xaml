@@ -69,11 +69,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
             process.Refresh();
             var clock = Stopwatch.StartNew();
-            SendMessageTimeout(process.MainWindowHandle, WM_NULL, IntPtr.Zero, IntPtr.Zero, SMTO_NORMAL, timeoutInMs, out _);
-            Log.Comment("The UI thread of the app answered after {0} ms.", clock.ElapsedMilliseconds);
+            IntPtr window = process.MainWindowHandle;
+            if (window == IntPtr.Zero)
+            {
+                Log.Warning("The app has no main window, so its UI thread can't be asked.");
+            }
+            else if (SendMessageTimeout(window, WM_NULL, IntPtr.Zero, IntPtr.Zero, SMTO_NORMAL, timeoutInMs, out _) == IntPtr.Zero)
+            {
+                Log.Warning("The UI thread of the app didn't answer within {0} ms. Error: {1}.", clock.ElapsedMilliseconds, Marshal.GetLastWin32Error());
+            }
+            else
+            {
+                Log.Comment("The UI thread of the app answered after {0} ms.", clock.ElapsedMilliseconds);
+            }
         }
 
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
 
         private static readonly TimeSpan TextTimeout = TimeSpan.FromSeconds(20);
