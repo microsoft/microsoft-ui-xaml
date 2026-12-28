@@ -35,7 +35,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyWordNavigationAcrossElementEdges)
-            TEST_METHOD_PROPERTY(L"Description", L"In a TextBlock whose text is in several Run and Bold elements, a sign that touches a word across the edge of an element belongs to that word, as in plain text. Walking by TextUnit.Word passes the same words forward and backward, and in caret browsing Ctrl+Right and Ctrl+Left stop where these words start and get to the end and the start of the text.")
+            TEST_METHOD_PROPERTY(L"Description", L"In a TextBlock whose text is in several Run and Bold elements, a sign behind a word belongs to that word also across the edge of an element, as in plain text, and a sign in front of a word stays a word of its own there. Walking by TextUnit.Word passes the same words forward and backward, and in caret browsing Ctrl+Right and Ctrl+Left stop where these words start and get to the end and the start of the text.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCtrlArrowsStopAtSignsThatStandAlone)
@@ -44,6 +44,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyCtrlLeftGetsPastInlineObjectAndParagraphStart)
             TEST_METHOD_PROPERTY(L"Description", L"In caret browsing, Ctrl+Left gets to the start of the text of a RichTextBlock: past an InlineUIContainer, also when a sign that stands alone or a one-letter word follows the object, and past the start of a paragraph.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCtrlRightGetsToEndOfText)
+            TEST_METHOD_PROPERTY(L"Description", L"In caret browsing, each Ctrl+Right gets further until the end of the text, and there the caret stays: in a TextBlock and a RichTextBlock, past an InlineUIContainer and into the next paragraph, also when the last word is in a Bold.")
         END_TEST_METHOD()
     };
 

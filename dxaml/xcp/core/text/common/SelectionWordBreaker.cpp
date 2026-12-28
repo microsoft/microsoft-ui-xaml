@@ -194,7 +194,6 @@ bool CSelectionWordBreaker::IsSelectionBreak(
 
 bool CSelectionWordBreaker::IsNavigationBreak(
     CTextBackingStoreNavigator navigator,
-    CTextBackingStoreNavigator prevNavigator,
     bool fPrevSpace,
     const std::vector<uint32_t>& breakIndexes,
     bool isNonSpaced)
@@ -334,10 +333,9 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
         // We're always checking two consecutive non-whitespace characters.
         while (     fMoved
                &&  !IsXamlNewline(navigator.GetCharacter())
-               &&  !IsNavigationBreak(navigator, prevNavigator, fPrevSpace, breakOffsets, isNonSpaced)  )
+               &&  !IsNavigationBreak(navigator, fPrevSpace, breakOffsets, isNonSpaced)  )
         {
             // Try next position
-            prevNavigator.MoveTo(navigator.GetPosition());
             fPrevSpace = FALSE;
             fMoved = navigator.MoveNext(); // Could hit EOL and return FALSE
 
@@ -387,7 +385,7 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
             // We're always checking two consecutive non-whitespace characters.
             while (     fMoved
                    &&  !IsXamlNewline(prevNavigator.GetCharacter())
-                   &&  !IsNavigationBreak(navigator, prevNavigator, fPrevSpace, breakOffsets, isNonSpaced)  )
+                   &&  !IsNavigationBreak(navigator, fPrevSpace, breakOffsets, isNonSpaced)  )
             {
                 // Try previous position
                 navigator.MoveTo(prevNavigator.GetPosition());
