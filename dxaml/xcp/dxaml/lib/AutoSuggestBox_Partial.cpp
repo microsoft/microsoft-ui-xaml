@@ -274,14 +274,6 @@ AutoSuggestBox::OnApplyTemplate()
             m_tpTextBoxPart.Cast<TextBox>(),
             std::bind(&AutoSuggestBox::OnTextBoxCandidateWindowBoundsChanged, this, _1, _2)));
 
-        // Add the automation name from the group to the edit box.
-        wrl_wrappers::HString automationName;
-        IFC_RETURN(AutomationProperties::GetNameStatic(this, automationName.ReleaseAndGetAddressOf()));
-        if (automationName.Get() != nullptr)
-        {
-            IFC_RETURN(AutomationProperties::SetNameStatic(m_tpTextBoxPart.Cast<TextBox>(), automationName));
-        }
-
         // Pass our validation context and command onto the editable textbox
         ctl::ComPtr<xaml_controls::IInputValidationContext> context;
         IFC_RETURN(get_ValidationContext(&context));
@@ -428,6 +420,21 @@ _Check_return_ HRESULT AutoSuggestBox::OnPropertyChanged2(_In_ const PropertyCha
         {
             // TextMemberPath updated, release existing PropertyPathListener
             m_spPropertyPathListener = nullptr;
+            break;
+        }
+
+        case KnownPropertyIndex::AutomationProperties_Name:
+        {
+            // The TextBox has this name too (see TextBox::GetPlainText). XAML only looks for changed names after a layout,
+            // and a new name causes none. So look at the TextBox here, which tells its clients if the name changed.
+            if (m_tpTextBoxPart && AutomationPeer::ArePropertyChangedListeners())
+            {
+                CAutomationPeer* textBoxPeerNoRef = m_tpTextBoxPart.Cast<TextBox>()->GetHandle()->GetAutomationPeer();
+                if (textBoxPeerNoRef)
+                {
+                    textBoxPeerNoRef->RaiseAutomaticPropertyChanges(true /* firePropertyChangedEvents */);
+                }
+            }
             break;
         }
     }
