@@ -7,6 +7,7 @@
 #include "DynamicArray.h"
 #include "BlockNodeBreak.h"
 #include <optional>
+#include <vector>
 
 class ParagraphNode;
 
@@ -79,13 +80,17 @@ public:
     void InvalidateMeasure();
     bool IsKeepingElements() const { return m_isKeepingElements; }
 
-    // Remembers the first line that didn't fit on the page.
-    void SetClippedLine(float availableWidth, float height) { m_clippedLine = { availableWidth, height }; }
+    // Remembers the first line that didn't fit on the page. Call this while the page still hosts the line's elements.
+    _Check_return_ HRESULT SetClippedLine(uint32_t paragraphLength, float availableWidth, float height);
 
-    // Returns true if a Measure that keeps its elements has reached the end of the page's previous content. The line that
-    // follows must not be formatted: the next page may host its elements, and their sizes come from that page's width.
-    // Also records whether that line may fit on the page now.
-    bool HasReachedPreviousEnd(uint32_t paragraphLength, _In_ const XSIZEF& availableSize, float lineOffset);
+    // Tells whether a Measure that keeps its elements has reached the end of the page's previous content and must not format
+    // the line that follows, because that would take the line's elements from the page that hosts them. In that case it also
+    // records whether the line may fit on the page now.
+    _Check_return_ HRESULT HasReachedPreviousEnd(
+        uint32_t paragraphLength,
+        _In_ const XSIZEF& availableSize,
+        float lineOffset,
+        _Out_ bool* pHasReachedEnd);
 
     uint32_t FindInlineUIContainerOffset(_In_ CInlineUIContainer* iuc);
 
@@ -127,10 +132,18 @@ private:
     // now since can just check if first child == NULL, but may be necessary with incremental layout.
     uint32_t m_firstChildIndex;
 
+    // An element on the first line that didn't fit on the page, with the layout that it had on this page.
+    struct ClippedElement
+    {
+        xref::weakref_ptr<CInlineUIContainer> container;
+        XSIZEF size = {};
+        float baseline = 0.0f;
+    };
     struct ClippedLine
     {
-        float availableWidth;
-        float height;
+        float availableWidth = 0.0f;
+        float height = 0.0f;
+        std::vector<ClippedElement> elements;
     };
     std::optional<ClippedLine> m_clippedLine;
 

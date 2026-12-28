@@ -591,8 +591,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             paragraph->Inlines->Append(siblingContainer);
             host->Blocks->Append(paragraph);
 
+            // The second line has only text, and it never fits on the host.
+            AppendParagraphWithRun(host, L"Next page");
+            host->Height = 45;
+            auto overflow = ref new xaml_controls::RichTextBlockOverflow();
+            host->OverflowContentTarget = overflow;
+
             auto root = CreateTopLeftPanel();
             root->Children->Append(host);
+            root->Children->Append(overflow);
             TestServices::WindowHelper->WindowContent = root;
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -641,6 +648,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 // The second line doesn't fit on the page for either padding.
                 pages = CreateInlinePages(75, 20, isOverflowPage);
+                // An inline that wraps differently on the two pages would make the page do a full layout.
+                pages.wrapped->Width = 60;
                 auto root = CreateTopLeftPanel();
                 root->Children->Append(pages.panel);
                 TestServices::WindowHelper->WindowContent = root;
@@ -744,6 +753,87 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 });
             }
         }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyInlineBaselineChangeTakesInlineThatShrankOnNextPage()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (const bool isOverflowPage : { false, true })
+        {
+            for (const bool isChangedTogether : { false, true })
+            {
+                InlinePages pages;
+                RunOnUIThread([&]()
+                {
+                    pages = CreateInlinePages(75, 20, isOverflowPage);
+                    auto root = CreateTopLeftPanel();
+                    root->Children->Append(pages.panel);
+                    TestServices::WindowHelper->WindowContent = root;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                });
+
+                // The second line fits after both changes, because both lines are shorter.
+                auto shrinkSecondLine = [&]() { pages.wrapped->Height = 10; };
+                if (!isChangedTogether)
+                {
+                    RunOnUIThread(shrinkSecondLine);
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+                RunOnUIThread([&]()
+                {
+                    if (isChangedTogether)
+                    {
+                        shrinkSecondLine();
+                    }
+                    pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    VERIFY_IS_TRUE(AreSameObject(pages.page, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                    VerifySharedBaseline(pages);
+                });
+            }
+        }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyInlineBaselineChangeAfterNextPageLeavesTree()
+    {
+        TestCleanupWrapper cleanup;
+
+        InlinePages pages;
+        RunOnUIThread([&]()
+        {
+            pages = CreateInlinePages(75, 20, false /* isOverflowPage */);
+            auto nextPageParent = ref new xaml_controls::StackPanel();
+            pages.panel->Children->RemoveAtEnd();
+            nextPageParent->Children->Append(pages.nextPage);
+            pages.panel->Children->Append(nextPageParent);
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(pages.panel);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+
+            // Remove the next page's parent. The next page is still the overflow target, but its inline has no layout any more.
+            pages.panel->Children->RemoveAtEnd();
+            pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VerifySharedBaseline(pages);
+        });
     }
 
     void RichTextBlockIntegrationTests::VerifyDisconnectChildrenRecursiveClearsRichTextBlockContent()

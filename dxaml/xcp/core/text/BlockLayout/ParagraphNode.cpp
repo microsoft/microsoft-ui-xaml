@@ -505,18 +505,18 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
             (lineOffset <= availableSize.height) &&
             (paragraphMaxLines == 0 || m_lines.GetCount() < paragraphMaxLines))
     {
-        if (pPageNode->HasReachedPreviousEnd(m_length, availableSize, lineOffset))
-        {
-            pBreak = new ParagraphNodeBreak(firstCharIndex, pPreviousLineBreak, m_pTextRunCache);
-            // Not referenced yet, so Cleanup must not release it.
-            pPreviousLineBreak = NULL;
-            break;
-        }
-
+        bool hasReachedPreviousEnd = false;
         LineMetrics lineMetrics;
         lineMetrics.LineBreak = pPreviousLineBreak;
         addLineToMetrics = TRUE;
         AddRefInterface(pPreviousLineBreak);
+
+        IFC(pPageNode->HasReachedPreviousEnd(m_length, availableSize, lineOffset, &hasReachedPreviousEnd));
+        if (hasReachedPreviousEnd)
+        {
+            pBreak = new ParagraphNodeBreak(firstCharIndex, pPreviousLineBreak, m_pTextRunCache);
+            break;
+        }
 
         IFC(RichTextServicesHelper::MapTxErr(pTextFormatter->FormatLine(
             &m_textSource,
@@ -585,7 +585,7 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
                     textTrimming != DirectUI::TextTrimming::None)
                 {
                     addLineToMetrics = FALSE;
-                    pPageNode->SetClippedLine(availableSize.width, lineMetrics.VerticalAdvance);
+                    IFC(pPageNode->SetClippedLine(m_length, availableSize.width, lineMetrics.VerticalAdvance));
                 }
             }
         }

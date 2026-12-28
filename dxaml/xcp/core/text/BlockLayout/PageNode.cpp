@@ -368,21 +368,94 @@ void PageNode::InvalidateMeasureKeepingElements()
     }
 }
 
-bool PageNode::HasReachedPreviousEnd(uint32_t paragraphLength, _In_ const XSIZEF& availableSize, float lineOffset)
+_Check_return_ HRESULT PageNode::SetClippedLine(uint32_t paragraphLength, float availableWidth, float height)
 {
-    if (!m_isKeepingElements || m_length + paragraphLength != m_previousLength)
+    CBlockCollection* pBlocks = do_pointer_cast<CBlockCollection>(m_pElement);
+    const uint32_t lineStart = GetStartPosition() + m_length + paragraphLength;
+
+    m_clippedLine = ClippedLine{ availableWidth, height };
+
+    // Elements are added in content order, so the line's elements are the last ones.
+    for (uint32_t i = m_embeddedElements.size(); i > 0; --i)
     {
-        return false;
+        CInlineUIContainer* pContainer = m_embeddedElements[i - 1].pContainer;
+        bool found = false;
+        uint32_t offset = 0;
+        IFC_RETURN(pBlocks->GetElementEdgeOffset(pContainer, ElementStart, &offset, &found));
+        if (offset < lineStart)
+        {
+            break;
+        }
+
+        ClippedElement element = { xref::get_weakref(pContainer) };
+        pContainer->GetChildLayoutCache(&element.size.width, &element.size.height, &element.baseline);
+        m_clippedLine->elements.push_back(std::move(element));
     }
 
-    // More room can only make the line's elements taller, so its previous height is enough to tell that it doesn't fit.
-    if (!m_clippedLine
-        || availableSize.width != m_clippedLine->availableWidth
-        || lineOffset + m_clippedLine->height <= availableSize.height)
+    return S_OK;
+}
+
+_Check_return_ HRESULT PageNode::HasReachedPreviousEnd(
+    uint32_t paragraphLength,
+    _In_ const XSIZEF& availableSize,
+    float lineOffset,
+    _Out_ bool* pHasReachedEnd)
+{
+    *pHasReachedEnd = false;
+    if (!m_isKeepingElements || m_length + paragraphLength != m_previousLength)
     {
-        m_mayPageBreakMove = true;
+        return S_OK;
     }
-    return true;
+
+    // The line still doesn't fit if its previous height doesn't fit and none of its elements can be shorter here now. An
+    // element's size on the page that hosts it shows that if its width is the same, it is at least as tall in this page's
+    // room, and its baseline is where it was or at its bottom. Otherwise the line has to be formatted to find out.
+    bool mayFit = !m_clippedLine
+        || availableSize.width != m_clippedLine->availableWidth
+        || lineOffset + m_clippedLine->height <= availableSize.height;
+    if (m_clippedLine)
+    {
+        bool isAnyElementHosted = false;
+        for (const auto& element : m_clippedLine->elements)
+        {
+            auto pContainer = element.container.lock();
+            if (!pContainer || !pContainer->GetCachedHost())
+            {
+                mayFit = true;
+                continue;
+            }
+            isAnyElementHosted = true;
+
+            CUIElement* pChild = pContainer->m_pChild;
+            if (!pChild->HasLayoutStorage() || pChild->GetRequiresMeasure())
+            {
+                mayFit = true;
+                continue;
+            }
+
+            float baseline;
+            IFC_RETURN(BlockLayoutHelpers::GetElementBaseline(pChild, &baseline));
+            const XSIZEF size = pChild->DesiredSize;
+            const bool isBaselineAtBottom = baseline == size.height && element.baseline == element.size.height;
+            if (size.width != element.size.width
+                || MIN(size.height, availableSize.height) < element.size.height
+                || (baseline != element.baseline && !isBaselineAtBottom))
+            {
+                mayFit = true;
+            }
+        }
+
+        if (!isAnyElementHosted)
+        {
+            // Formatting the line doesn't take elements from another page, so there is no need to stop before it.
+            m_isKeepingElements = false;
+            return S_OK;
+        }
+    }
+
+    m_mayPageBreakMove = mayFit;
+    *pHasReachedEnd = true;
+    return S_OK;
 }
 
 _Check_return_ HRESULT PageNode::MeasureCore(
