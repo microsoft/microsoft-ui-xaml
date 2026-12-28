@@ -931,6 +931,7 @@ namespace Microsoft.UI.Xaml
             Double MaxWidth;
             Double MaxHeight;
             String PlacementId;
+            Microsoft.UI.Xaml.TaskbarItemInfo TaskbarItemInfo;
         }
     };
 

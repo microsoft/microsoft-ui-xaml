@@ -14876,7 +14876,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
-        19, // Property slot count
+        20, // Property slot count
     },
     // Microsoft.UI.Xaml.WindowCreatedEventArgs
     {
@@ -27110,6 +27110,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Window, // Declaring type
         KnownTypeIndex::Window, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::RequiresMultipleAssociationCheck) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Window.TaskbarItemInfo
+    {
+        KnownPropertyIndex::Window_TaskbarItemInfo, // Index name
+        KnownTypeIndex::TaskbarItemInfo, // Property type
+        KnownTypeIndex::Window, // Declaring type
+        KnownTypeIndex::Window, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
     },
     // Microsoft.UI.Xaml.Window.Title
     {
@@ -39518,7 +39526,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Window_MinWidth, // Window_MinHeight
     KnownPropertyIndex::Window_PlacementId, // Window_MinWidth
     KnownPropertyIndex::Window_SystemBackdrop, // Window_PlacementId
-    KnownPropertyIndex::Window_Title, // Window_SystemBackdrop
+    KnownPropertyIndex::Window_TaskbarItemInfo, // Window_SystemBackdrop
+    KnownPropertyIndex::Window_Title, // Window_TaskbarItemInfo
     KnownPropertyIndex::Window_TransparentBackground, // Window_Title
     KnownPropertyIndex::Window_Width, // Window_TransparentBackground
     KnownPropertyIndex::DependencyObject_Column, // Window_Width
@@ -41511,9 +41520,10 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     13, // Window_MinWidth
     14, // Window_PlacementId
     15, // Window_SystemBackdrop
-    16, // Window_Title
-    17, // Window_TransparentBackground
-    18, // Window_Width
+    16, // Window_TaskbarItemInfo
+    17, // Window_Title
+    18, // Window_TransparentBackground
+    19, // Window_Width
     8, // XamlUICommand_AccessKey
     9, // XamlUICommand_Command
     10, // XamlUICommand_Description
@@ -43503,6 +43513,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"MinWidth"),
     XSTRING_PTR_STORAGE(L"PlacementId"),
     XSTRING_PTR_STORAGE(L"SystemBackdrop"),
+    XSTRING_PTR_STORAGE(L"TaskbarItemInfo"),
     XSTRING_PTR_STORAGE(L"Title"),
     XSTRING_PTR_STORAGE(L"TransparentBackground"),
     XSTRING_PTR_STORAGE(L"Width"),

@@ -3518,6 +3518,7 @@ namespace Parser
         TaskbarItemInfo_ProgressValue = 2504,
         TaskbarItemInfo_ThumbButtonInfos = 2505,
         TaskbarItemInfo_ThumbnailClipMargin = 2506,
+        Window_TaskbarItemInfo = 2507,
     };
 
     enum class StableEventIndex: UINT16
@@ -3868,6 +3869,6 @@ namespace Parser
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::TaskbarItemProgressState) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::TaskbarItemInfo_ThumbnailClipMargin) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Window_TaskbarItemInfo) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::ThumbButtonInfo_Click) + 1;
 }

@@ -3584,6 +3584,17 @@ namespace Microsoft.UI.Xaml
             set;
         }
 
+        // Experimental taskbar progress, overlay, thumbnail clip, tooltip, and thumbnail toolbar buttons.
+        // A private DP supports markup; CWindow::SetValue forwards it to the custom setter.
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        [DependencyPropertyModifier(Modifier.Private)]
+        public Microsoft.UI.Xaml.TaskbarItemInfo TaskbarItemInfo
+        {
+            get;
+            set;
+        }
+
         [CodeGen(CodeGenLevel.IdlAndPartialStub)]
 
         public void SetTitleBar([Optional] Microsoft.UI.Xaml.UIElement titleBar)

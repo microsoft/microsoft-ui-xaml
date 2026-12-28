@@ -514,6 +514,69 @@ _Check_return_ HRESULT DesktopWindowImpl::put_PlacementIdImpl(_In_opt_ HSTRING v
     return S_OK;
 }
 
+_Check_return_ HRESULT DesktopWindowImpl::get_TaskbarItemInfoImpl(
+    _Outptr_result_maybenull_ xaml::ITaskbarItemInfo** ppValue)
+{
+    *ppValue = nullptr;
+    IFC_RETURN(CheckIsWindowClosed());
+
+    if (TaskbarItemInfo* pInfo = m_dxamlWindowInstance->GetTaskbarItemInfoTrackerNoRef())
+    {
+        IFC_RETURN(ctl::do_query_interface(*ppValue, pInfo));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::put_TaskbarItemInfoImpl(
+    _In_opt_ xaml::ITaskbarItemInfo* pValue)
+{
+    IFC_RETURN(CheckIsWindowClosed());
+
+    ctl::ComPtr<TaskbarItemInfo> spNewInfo;
+    if (pValue)
+    {
+        IFC_RETURN(ctl::do_query_interface(spNewInfo, pValue));
+    }
+
+    ctl::ComPtr<TaskbarItemInfo> spOldInfo(m_dxamlWindowInstance->GetTaskbarItemInfoTrackerNoRef());
+    if (spOldInfo.Get() == spNewInfo.Get())
+    {
+        return S_OK;
+    }
+
+    if (spOldInfo)
+    {
+        spOldInfo->RemoveOwner(this);
+    }
+
+    m_dxamlWindowInstance->SetTaskbarItemInfoTracker(spNewInfo.Get());
+
+    if (spNewInfo)
+    {
+        ctl::ComPtr<IInspectable> spWindowInspectable;
+        IFC_RETURN(ctl::do_query_interface(spWindowInspectable, m_dxamlWindowInstance));
+        spNewInfo->AddOwner(spWindowInspectable.Get(), this);
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT DesktopWindowImpl::OnTaskbarItemInfoPropertyChanged(_In_ KnownPropertyIndex /*propertyIndex*/)
+{
+    return S_OK;
+}
+
+void DesktopWindowImpl::CleanupTaskbarItemInfo()
+{
+    ctl::ComPtr<TaskbarItemInfo> spInfo(m_dxamlWindowInstance->GetTaskbarItemInfoTrackerNoRef());
+    if (spInfo)
+    {
+        spInfo->RemoveOwner(this);
+        m_dxamlWindowInstance->SetTaskbarItemInfoTracker(nullptr);
+    }
+}
+
 bool DesktopWindowImpl::HasOverlappedPresenter()
 {
     // Check the live presenter: apps can switch presenters between activation and close.
@@ -2279,6 +2342,8 @@ void DesktopWindowImpl::Shutdown()
     {
         *m_isWindowAlive = false;
     }
+
+    CleanupTaskbarItemInfo();
 
     // Unregister from TakeFocusRequested event on DWXS
     IFCFAILFAST(m_desktopWindowXamlSource->remove_TakeFocusRequested(m_takeFocusRequestedEventToken));
