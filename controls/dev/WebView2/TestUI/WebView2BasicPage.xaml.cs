@@ -1014,6 +1014,10 @@ namespace MUXControlsTestApp
             _previousPageRootBackground = PageRootGrid.Background;
             PageRootGrid.Background = null;
 
+            // Without transparency, the WebView2 shows a solid color of its own theme. In the page's theme, that color can be
+            // too close to the backdrop to tell them apart, so use the opposite theme.
+            webView.RequestedTheme = PageRootGrid.ActualTheme == ElementTheme.Light ? ElementTheme.Dark : ElementTheme.Light;
+
             webView.DefaultBackgroundColor = Colors.Transparent;
             await webView.EnsureCoreWebView2Async();
 
@@ -1039,6 +1043,7 @@ namespace MUXControlsTestApp
             if (FindName("MyWebView2") is WebView2 myWebView2)
             {
                 myWebView2.DefaultBackgroundColor = GetDefaultWebViewBackgroundColor();
+                myWebView2.RequestedTheme = ElementTheme.Default;
             }
 
             App.CurrentWindow.SystemBackdrop = _previousWindowBackdrop;
