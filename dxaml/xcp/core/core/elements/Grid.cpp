@@ -1237,6 +1237,106 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
         desiredSize.width = GetDesiredInnerSize(m_pColumns) + combinedColumnSpacing;
         desiredSize.height = GetDesiredInnerSize(m_pRows) + combinedRowSpacing;
+
+        // A Slider gives the filled part of its track a share of the track's current length. If the track
+        // asked for that length again, the Slider couldn't get smaller than it is now.
+        CDependencyObject* templatedParent = GetTemplatedParent();
+        if (templatedParent && templatedParent->OfTypeByIndex<KnownTypeIndex::Slider>())
+        {
+            const auto removeFillLength = [&](const bool isColumn, float& desiredLength)
+            {
+                for (UINT32 i = 0; i < childrenCount; ++i)
+                {
+                    CUIElement* fill = children[i];
+                    if (!fill->OfTypeByIndex<KnownTypeIndex::Rectangle>() ||
+                        !(isColumn
+                            ? fill->m_strName.Equals(XSTRING_PTR_EPHEMERAL(L"HorizontalDecreaseRect"))
+                            : fill->m_strName.Equals(XSTRING_PTR_EPHEMERAL(L"VerticalDecreaseRect"))))
+                    {
+                        continue;
+                    }
+
+                    const auto fillElement = static_cast<CFrameworkElement*>(fill);
+                    const float length = isColumn ? fillElement->m_eWidth : fillElement->m_eHeight;
+                    const float minLength = isColumn
+                        ? fillElement->m_pLayoutProperties->m_eMinWidth
+                        : fillElement->m_pLayoutProperties->m_eMinHeight;
+                    const float maxLength = isColumn
+                        ? fillElement->m_pLayoutProperties->m_eMaxWidth
+                        : fillElement->m_pLayoutProperties->m_eMaxHeight;
+                    CDefinitionBase* fillDefinition = isColumn ? GetColumnNoRef(fill) : GetRowNoRef(fill);
+
+                    if (!_isnan(length) && fillDefinition->GetEffectiveUnitType() == DirectUI::GridUnitType::Auto)
+                    {
+                        // How much the set length adds to the part's desired length. MinWidth and MaxWidth
+                        // (MinHeight and MaxHeight) limit it, as in CFrameworkElement::GetMinMax.
+                        const auto roundLength = [fillElement](const float value)
+                        {
+                            return fillElement->GetUseLayoutRounding() ? fillElement->LayoutRound(value) : value;
+                        };
+                        const float addedLength =
+                            roundLength(std::max(std::min(length, maxLength), minLength)) - roundLength(minLength);
+
+                        // What the column or row needs without it.
+                        float neededLength = GetUseLayoutRounding()
+                            ? LayoutRound(fillDefinition->GetUserMinSize())
+                            : fillDefinition->GetUserMinSize();
+                        for (UINT32 j = 0; j < childrenCount; ++j)
+                        {
+                            CUIElement* child = children[j];
+                            if ((isColumn ? GetColumnSpan(child) : GetRowSpan(child)) == 1 &&
+                                (isColumn ? GetColumnNoRef(child) : GetRowNoRef(child)) == fillDefinition)
+                            {
+                                const XSIZEF childSize = child->GetLayoutStorage()->m_desiredSize;
+                                const float childLength = isColumn ? childSize.width : childSize.height;
+                                neededLength = std::max(neededLength, child == fill ? childLength - addedLength : childLength);
+                            }
+                        }
+
+                        const float excessLength = fillDefinition->GetEffectiveMinSize() - neededLength;
+                        if (excessLength > 0.0f)
+                        {
+                            const float shortenedLength = desiredLength - excessLength;
+                            float neededGridLength = shortenedLength;
+                            for (UINT32 j = 0; j < childrenCount; ++j)
+                            {
+                                CUIElement* child = children[j];
+                                const UINT32 span = isColumn ? GetColumnSpan(child) : GetRowSpan(child);
+                                if (span > 1)
+                                {
+                                    // A spanning child needs its own length next to the columns or rows that it doesn't cover.
+                                    const XSIZEF childSize = child->GetLayoutStorage()->m_desiredSize;
+                                    float spanningLength = (isColumn ? childSize.width : childSize.height) +
+                                        shortenedLength - (isColumn ? columnSpacing : rowSpacing) * (span - 1);
+                                    const UINT32 start = isColumn ? GetColumnIndex(child) : GetRowIndex(child);
+                                    for (UINT32 k = start; k < start + span; ++k)
+                                    {
+                                        const auto definition = static_cast<CDefinitionBase*>(
+                                            isColumn ? m_pColumns->GetItemImpl(k) : m_pRows->GetItemImpl(k));
+                                        spanningLength -= definition->GetEffectiveMinSize() -
+                                            (definition == fillDefinition ? excessLength : 0.0f);
+                                    }
+                                    neededGridLength = std::max(neededGridLength, spanningLength);
+                                }
+                            }
+                            desiredLength = std::min(desiredLength, neededGridLength);
+                        }
+                    }
+                    break;
+                }
+            };
+
+            // The Slider sets the length only for these numbers of columns and rows.
+            const auto columnCount = m_pColumns->GetCount();
+            if (columnCount == 3 || columnCount == 4)
+            {
+                removeFillLength(true /* isColumn */, desiredSize.width);
+            }
+            if (m_pRows->GetCount() == 3)
+            {
+                removeFillLength(false /* isColumn */, desiredSize.height);
+            }
+        }
     }
 
     desiredSize.width += combinedThickness.width;

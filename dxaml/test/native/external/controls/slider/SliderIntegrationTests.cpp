@@ -1634,4 +1634,181 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifySliderShrinksNearMaximum()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(1000, 700), 1.0f);
+
+        xaml_controls::Slider^ horizontalSlider;
+        xaml_controls::Slider^ verticalSlider;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='950' Height='650'>
+                        <Slider x:Name='horizontalSlider' Header='Standard' MinWidth='240' HorizontalAlignment='Left' VerticalAlignment='Top'/>
+                        <Slider x:Name='verticalSlider' Orientation='Vertical' MinHeight='200' HorizontalAlignment='Right' VerticalAlignment='Top'/>
+                    </Grid>)"));
+            horizontalSlider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"horizontalSlider"));
+            verticalSlider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"verticalSlider"));
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto verifyLength = [](xaml_controls::Slider^ slider, double expectedLength)
+        {
+            RunOnUIThread([&]()
+            {
+                const bool isVertical = slider->Orientation == xaml_controls::Orientation::Vertical;
+                auto fill = TreeHelper::GetVisualChildByName(slider, isVertical ? ref new Platform::String(L"VerticalDecreaseRect") : ref new Platform::String(L"HorizontalDecreaseRect"));
+                auto thumb = TreeHelper::GetVisualChildByName(slider, isVertical ? ref new Platform::String(L"VerticalThumb") : ref new Platform::String(L"HorizontalThumb"));
+                const double length = isVertical ? slider->ActualHeight : slider->ActualWidth;
+                const double fillLength = isVertical ? fill->ActualHeight : fill->ActualWidth;
+                const double thumbLength = isVertical ? thumb->ActualHeight : thumb->ActualWidth;
+
+                LOG_OUTPUT(L"Value %.0f: the Slider is %.1f long (expected %.1f), its filled part %.1f.", slider->Value, length, expectedLength, fillLength);
+                VERIFY_ARE_EQUAL(expectedLength, length);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(fillLength - (expectedLength - thumbLength) * slider->Value / 100), 1.0);
+            });
+        };
+
+        // 100 first: there a Slider that can't get smaller stays large and fails the checks below.
+        // At 99 it takes a small step per layout pass instead, until the layout cycle ends the process.
+        // A reversed Slider has its filled part in the last column (first row).
+        for (bool isReversed : { true, false })
+        {
+            RunOnUIThread([&]()
+            {
+                horizontalSlider->IsDirectionReversed = isReversed;
+                verticalSlider->IsDirectionReversed = isReversed;
+            });
+
+            for (double value : { 100.0, 99.0 })
+            {
+                LOG_OUTPUT(L"Value %.0f, IsDirectionReversed %d.", value, isReversed);
+                RunOnUIThread([&]()
+                {
+                    horizontalSlider->Value = value;
+                    verticalSlider->Value = value;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+
+                LOG_OUTPUT(L"A Header that is wider than the Slider, then the short one again.");
+                RunOnUIThread([&]()
+                {
+                    auto wideHeader = ref new xaml_shapes::Rectangle();
+                    wideHeader->Width = 900;
+                    wideHeader->Height = 20;
+                    horizontalSlider->Header = wideHeader;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyLength(horizontalSlider, 900);
+                RunOnUIThread([&]() { horizontalSlider->Header = L"Standard"; });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyLength(horizontalSlider, 240);
+
+                LOG_OUTPUT(L"A Width that is taken back.");
+                RunOnUIThread([&]() { horizontalSlider->Width = 900; });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyLength(horizontalSlider, 900);
+                RunOnUIThread([&]() { horizontalSlider->ClearValue(xaml::FrameworkElement::WidthProperty); });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyLength(horizontalSlider, 240);
+
+                LOG_OUTPUT(L"A Height of a vertical Slider that is taken back.");
+                RunOnUIThread([&]() { verticalSlider->Height = 600; });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyLength(verticalSlider, 600);
+                RunOnUIThread([&]() { verticalSlider->ClearValue(xaml::FrameworkElement::HeightProperty); });
+                TestServices::WindowHelper->WaitForIdle();
+                verifyLength(verticalSlider, 200);
+            }
+        }
+
+        LOG_OUTPUT(L"The arrow keys step the Sliders, which keep their size.");
+        ControlHelper::EnsureFocused(horizontalSlider);
+        TestServices::KeyboardHelper->Left();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(98.0, horizontalSlider->Value); });
+        verifyLength(horizontalSlider, 240);
+
+        ControlHelper::EnsureFocused(verticalSlider);
+        TestServices::KeyboardHelper->Down();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(98.0, verticalSlider->Value); });
+        verifyLength(verticalSlider, 200);
+    }
+
+    void SliderIntegrationTests::VerifyRetemplatedSliderShrinksToItsContent()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(1000, 700), 1.0f);
+
+        // A horizontal track with a 10 wide thumb. At Maximum the Slider is as wide as what the track needs
+        // while the filled part is empty.
+        struct TrackCase
+        {
+            const wchar_t* description;
+            const wchar_t* firstColumnAttributes;
+            const wchar_t* fillAttributes;
+            const wchar_t* otherChildren;
+            double expectedWidth;
+        };
+        const TrackCase trackCases[] =
+        {
+            { L"MinWidth of the filled part", L"", L"MinWidth='50'", L"<Rectangle Grid.ColumnSpan='3' Width='40' />", 60 },
+            { L"MinWidth of its column", L"MinWidth='70'", L"", L"", 80 },
+            { L"Another child in its column", L"", L"", L"<Rectangle Width='120' />", 130 },
+            { L"A child that spans all columns", L"", L"", L"<Rectangle Grid.ColumnSpan='3' Width='300' />", 300 },
+            { L"A child that spans two columns, next to one in the third", L"", L"",
+                L"<Rectangle Grid.ColumnSpan='2' Width='200' /><Rectangle Grid.Column='2' Width='30' />", 230 },
+            { L"MaxWidth of the filled part, smaller than its Margin", L"", L"MaxWidth='20' Margin='30,0,0,0'", L"", 40 },
+        };
+
+        for (const auto& trackCase : trackCases)
+        {
+            LOG_OUTPUT(L"%s.", trackCase.description);
+            xaml_controls::Slider^ slider;
+
+            RunOnUIThread([&]()
+            {
+                const std::wstring markup = std::wstring(
+                    LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='950' Height='650'>
+                            <Slider x:Name='slider' Value='100' HorizontalAlignment='Left' VerticalAlignment='Top'>
+                                <Slider.Template>
+                                    <ControlTemplate TargetType='Slider'>
+                                        <Grid x:Name='SliderContainer'>
+                                            <Grid x:Name='HorizontalTemplate'>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width='Auto' )") + trackCase.firstColumnAttributes + LR"( />
+                                                    <ColumnDefinition Width='Auto' />
+                                                    <ColumnDefinition Width='*' />
+                                                </Grid.ColumnDefinitions>
+                                                <Rectangle x:Name='HorizontalDecreaseRect' )" + trackCase.fillAttributes + LR"( />
+                                                <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />)" + trackCase.otherChildren + LR"(
+                                            </Grid>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Slider.Template>
+                            </Slider>
+                        </Grid>)";
+                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+                slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(trackCase.expectedWidth, slider->ActualWidth); });
+
+            RunOnUIThread([&]() { slider->Width = 900; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(900.0, slider->ActualWidth); });
+
+            RunOnUIThread([&]() { slider->ClearValue(xaml::FrameworkElement::WidthProperty); });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(trackCase.expectedWidth, slider->ActualWidth); });
+        }
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
