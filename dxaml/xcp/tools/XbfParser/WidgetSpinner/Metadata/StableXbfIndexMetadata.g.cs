@@ -3851,6 +3851,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        Window_Closing = 342,
     }
 
     [Flags]

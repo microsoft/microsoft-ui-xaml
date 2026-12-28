@@ -315,6 +315,7 @@ namespace Microsoft.UI.Xaml.Tests.Framework.ApiSurface
             "Microsoft.UI.Xaml.TriggerCollection",
             "Microsoft.UI.Xaml.UnhandledExceptionEventArgs",
             "Microsoft.UI.Xaml.WindowActivatedEventArgs",
+            "Microsoft.UI.Xaml.WindowClosingEventArgs",
             "Microsoft.UI.Xaml.WindowEventArgs",
             "Microsoft.UI.Xaml.WindowSizeChangedEventArgs",
             "Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs",
