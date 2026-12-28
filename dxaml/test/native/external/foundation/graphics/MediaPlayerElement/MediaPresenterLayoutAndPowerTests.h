@@ -57,6 +57,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(OverlappingHandoffBetweenSameSizeUniformToFillPresentersPreservesCrop)
+                TEST_METHOD_PROPERTY(L"Description", L"When a loaded MediaPlayer is attached to a second same-size UniformToFill presenter before detaching the first, detaching the first presenter does not clear the second presenter's identical crop; detaching the owning presenter while another UniformToFill presenter remains attached lets the remaining presenter reapply its crop; detaching the final presenter restores full frame.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(UniformToFillSourceChangeCropsPrerollBreakSession)
                 TEST_METHOD_PROPERTY(L"Description", L"When a MediaPlayer attached to a UniformToFill presenter switches to a new Source that starts a preroll MediaBreak requiring the same crop, the presenter revalidates the active playback session and crops the break session; switching to Uniform restores both the break and main sessions.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

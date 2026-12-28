@@ -13,6 +13,94 @@
 #include "MetadataAPI.h"
 #include "AgileCallback.h"
 #include "MediaPlayerExtensions.h"
+#include <wil/resource.h>
+
+namespace
+{
+    // Tracks which CMediaPlayerPresenter currently owns the UniformToFill NormalizedSourceRect
+    // crop on each IMediaPlaybackSession (keyed by canonical COM identity IUnknown*).
+    // Entries are always removed by the owning presenter in RestoreOwnedNormalizedSourceRect
+    // (including on detach and in ~CMediaPlayerPresenter) before releasing its strong session
+    // ComPtr, and the map is deleted when empty so no heap allocation outlives active crops.
+    wil::srwlock s_sessionCropOwnersLock;
+    std::unordered_map<IUnknown*, const CMediaPlayerPresenter*>* s_pSessionCropOwners = nullptr;
+
+    IUnknown* GetSessionIdentity(_In_ wmp::IMediaPlaybackSession* pPlaybackSession)
+    {
+        ctl::ComPtr<IUnknown> spIdentity;
+        if (pPlaybackSession && SUCCEEDED(pPlaybackSession->QueryInterface(IID_PPV_ARGS(&spIdentity))))
+        {
+            return spIdentity.Get();
+        }
+        return nullptr;
+    }
+
+    IUnknown* ClaimSessionCropOwnership(
+        _In_ wmp::IMediaPlaybackSession* pPlaybackSession,
+        _In_ const CMediaPlayerPresenter* pPresenter)
+    {
+        IUnknown* pIdentity = GetSessionIdentity(pPlaybackSession);
+        if (pIdentity)
+        {
+            auto lock = s_sessionCropOwnersLock.lock_exclusive();
+            if (!s_pSessionCropOwners)
+            {
+                s_pSessionCropOwners = new std::unordered_map<IUnknown*, const CMediaPlayerPresenter*>();
+            }
+            (*s_pSessionCropOwners)[pIdentity] = pPresenter;
+        }
+        return pIdentity;
+    }
+
+    bool IsSessionCropOwner(
+        _In_opt_ IUnknown* pSessionIdentity,
+        _In_ const CMediaPlayerPresenter* pPresenter)
+    {
+        if (!pSessionIdentity)
+        {
+            return false;
+        }
+
+        auto lock = s_sessionCropOwnersLock.lock_shared();
+        if (!s_pSessionCropOwners)
+        {
+            return false;
+        }
+
+        auto it = s_pSessionCropOwners->find(pSessionIdentity);
+        return it != s_pSessionCropOwners->end() && it->second == pPresenter;
+    }
+
+    bool ReleaseSessionCropOwnershipIfOwned(
+        _In_opt_ IUnknown* pSessionIdentity,
+        _In_ const CMediaPlayerPresenter* pPresenter)
+    {
+        if (!pSessionIdentity)
+        {
+            return false;
+        }
+
+        auto lock = s_sessionCropOwnersLock.lock_exclusive();
+        if (!s_pSessionCropOwners)
+        {
+            return false;
+        }
+
+        auto it = s_pSessionCropOwners->find(pSessionIdentity);
+        if (it != s_pSessionCropOwners->end() && it->second == pPresenter)
+        {
+            s_pSessionCropOwners->erase(it);
+            if (s_pSessionCropOwners->empty())
+            {
+                delete s_pSessionCropOwners;
+                s_pSessionCropOwners = nullptr;
+            }
+            return true;
+        }
+
+        return false;
+    }
+}
 
 _Check_return_ HRESULT CMediaPlayerPresenter::OnPropertyChanged(_In_ const PropertyChangedParams& args)
 {
@@ -278,7 +366,7 @@ CMediaPlayerPresenter::GetOrCreateNormalizedRectEntry(_In_ wmp::IMediaPlaybackSe
     }
 
     // MediaPlayer exposes at most two playback sessions (main and BreakManager); reset slot 0 defensively.
-    m_appliedNormalizedRects[0] = {};
+    RestoreOwnedNormalizedSourceRect(m_appliedNormalizedRects[0]);
     return m_appliedNormalizedRects[0];
 }
 
@@ -305,7 +393,7 @@ CMediaPlayerPresenter::ApplyNormalizedSourceRect(
     AppliedNormalizedRect& entry = GetOrCreateNormalizedRectEntry(pPlaybackSession);
 
     bool shouldApply = !entry.hasAppliedCrop || !RectsEqual(sourceRect, entry.requestedRect);
-    if (!shouldApply && (entry.needsRevalidation || sessionChanged))
+    if (!shouldApply && (entry.needsRevalidation || sessionChanged || !IsSessionCropOwner(entry.sessionIdentity, this)))
     {
         wf::Rect currentRect = {};
         IFC_RETURN(pPlaybackSession->get_NormalizedSourceRect(&currentRect));
@@ -322,6 +410,7 @@ CMediaPlayerPresenter::ApplyNormalizedSourceRect(
         IGNOREHR(pPlaybackSession->get_NormalizedSourceRect(&appliedRect));
 
         entry.spSession = pPlaybackSession;
+        entry.sessionIdentity = ClaimSessionCropOwnership(pPlaybackSession, this);
         entry.requestedRect = sourceRect;
         entry.appliedRect = appliedRect;
         entry.hasAppliedCrop = true;
@@ -336,11 +425,14 @@ void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRect(_Inout_ AppliedNorm
 {
     if (entry.hasAppliedCrop && entry.spSession)
     {
-        wf::Rect currentRect = {};
-        if (SUCCEEDED(entry.spSession->get_NormalizedSourceRect(&currentRect)) &&
-            RectsEqual(currentRect, entry.appliedRect))
+        if (ReleaseSessionCropOwnershipIfOwned(entry.sessionIdentity, this))
         {
-            IGNOREHR(entry.spSession->put_NormalizedSourceRect(c_defaultNormalizedSourceRect));
+            wf::Rect currentRect = {};
+            if (SUCCEEDED(entry.spSession->get_NormalizedSourceRect(&currentRect)) &&
+                RectsEqual(currentRect, entry.appliedRect))
+            {
+                IGNOREHR(entry.spSession->put_NormalizedSourceRect(c_defaultNormalizedSourceRect));
+            }
         }
     }
     entry = {};

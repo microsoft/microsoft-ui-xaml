@@ -138,6 +138,7 @@ private:
     struct AppliedNormalizedRect
     {
         ctl::ComPtr<wmp::IMediaPlaybackSession> spSession;
+        IUnknown* sessionIdentity = nullptr;
         wf::Rect requestedRect = c_defaultNormalizedSourceRect;
         wf::Rect appliedRect = c_defaultNormalizedSourceRect;
         bool hasAppliedCrop = false;
