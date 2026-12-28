@@ -892,6 +892,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: Shows an IconSourceElement whose source has a red Foreground, clears that Foreground and then sets it to blue.
+        // Expected: the icon stays red after the clear and turns blue after the set.
+        // Failure means: clearing the source's Foreground gives the icon the app theme's default text color, which is invisible in
+        // an element of the other theme, or the icon no longer follows the source after a clear.
+        [TestMethod]
+        public void IconSourceElementKeepsForegroundWhenSourceClearsIt()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var source = new FontIconSource { Glyph = "\uE8FB", Foreground = new SolidColorBrush(Microsoft.UI.Colors.Red) };
+                Content = new IconSourceElement { IconSource = source };
+                Content.UpdateLayout();
+                var fontIcon = Content.FindVisualChildByType<FontIcon>();
+
+                source.ClearValue(IconSource.ForegroundProperty);
+                Verify.AreEqual(Microsoft.UI.Colors.Red, ((SolidColorBrush)fontIcon.Foreground).Color);
+
+                source.Foreground = new SolidColorBrush(Microsoft.UI.Colors.Blue);
+                Verify.AreEqual(Microsoft.UI.Colors.Blue, ((SolidColorBrush)fontIcon.Foreground).Color);
+            });
+        }
+
         // Scenario: An app's OneWay binding to SymbolIconSource.Symbol has a converter that answers Cancel by setting Home on the source.
         // Expected: the converter runs, and the icons of CreateIconElement and IconSourceElement both show Home.
         // Failure means: bindings to an IconSource are not updated, or IconSource tells them before it updates its created icons,
