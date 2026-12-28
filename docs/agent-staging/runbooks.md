@@ -62,6 +62,12 @@ identity may do (pull-request-only bypass); everyone else's PRs into `main` stay
   closes the promotion PR without blaming a PR.
 - Any other push to the `promote/*` branch stops monitoring (high-severity `unexpected-head` notification) until a
   pipeline owner accepts it with `/promotion amend <reason>` or closes the PR with `/reject <reason>`.
+- **Merge method:** the PR description and the status comment both lead with the warning: merge only with
+  "Create a merge commit" (the monitor merges it automatically once approved and green); never squash or rebase. When
+  the monitor finds the PR merged it reads the merge commit: fewer than 2 parents is recorded on the promotion
+  (`mergedAs: squash`) and sends a high-severity notification to the pipeline owners, who then follow
+  [Reconnect staging after a squash-merged promotion](#reconnect-staging-after-a-squash-merged-promotion). A merge
+  commit it can't read is recorded as `mergedAs: unknown` with the same notification asking them to check.
 
 ## Amend a promotion PR
 
@@ -83,6 +89,50 @@ identity may do (pull-request-only bypass); everyone else's PRs into `main` stay
 After the merge, the daily sync merges `main` into staging with the amendment. Expect a sync conflict PR (`sync/main-*`)
 if staging changed the same lines since the cut. An amendment that breaks staging arrives in a sync merge, which is
 never confirmed as a culprit: fix forward with a `staging-fix` PR or `/staging rollback <reason>`.
+
+## Reconnect staging after a squash-merged promotion
+
+**Why:** a promotion PR squash- or rebase-merged into `main` (instead of "Create a merge commit") adds staging's content
+to `main` as a new commit that is not connected to staging's history. Every later `WinUI-Staging-SyncMain` run then
+conflicts (add/add on every staging-infrastructure file) and opens a `sync/main-*` conflict PR, and nothing new reaches
+staging from `main`. The Promotion Monitor detects it (`mergedAs: squash` on the promotion, high-severity notification).
+
+A pipeline owner reconnects staging with one merge of `main` that takes main's staging infrastructure:
+
+```powershell
+git fetch origin main staging/agentic_signoff
+git checkout -B reconnect/staging origin/staging/agentic_signoff
+git merge --no-ff --no-commit origin/main      # conflicts are expected
+# Take main's version of the staging infrastructure (resolves the add/add conflicts) and drop files main deleted there.
+$infra = "build/AgentStaging", "docs/agent-staging", ".github/agent-staging", ".github/workflows/staging-*.yml"
+git rm -r -q --ignore-unmatch -- $infra
+git checkout origin/main -- $infra
+# Resolve any remaining (product) conflicts by hand, then confirm none are left:
+git diff --name-only --diff-filter=U
+```
+
+Verify before committing:
+
+1. `git diff --stat origin/main -- $infra` prints nothing: the staging infrastructure equals main's.
+2. `git diff --name-only origin/main` lists only staging's own product changes not yet in `main`: every file in it is
+   also in `git diff --name-only <promoted-lkg-sha> origin/staging/agentic_signoff` (changes merged into staging after
+   the LKG that was promoted).
+
+Then commit and push as a fast-forward of staging (never a force push):
+
+```powershell
+git commit -m "Merge main into staging/agentic_signoff (reconnect after squash-merged promotion #<pr>)"
+git merge-base --is-ancestor origin/staging/agentic_signoff HEAD   # must succeed: fast-forward of staging
+git merge-base --is-ancestor origin/main HEAD                      # must succeed: main is connected again
+git push origin HEAD:refs/heads/staging/agentic_signoff
+```
+
+If the staging ruleset blocks the push, use [Ruleset break-glass](#ruleset-break-glass). Afterwards:
+
+- Close the stale `sync/main-*` conflict PRs and delete their branches; the next sync is clean.
+- If a promotion PR is open that was cut from an LKG older than the reconnect, close it on GitHub (not `/reject`, which
+  re-cuts from the newest LKG, which is still pre-reconnect) and run `/staging run-now <reason>`. The next green run
+  creates an LKG that contains the reconnect, and the next cut promotes from it.
 
 ## Kill switch
 

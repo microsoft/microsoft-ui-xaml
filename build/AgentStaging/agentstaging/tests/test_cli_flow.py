@@ -732,6 +732,27 @@ class ValidationFlowTests(unittest.TestCase):
         self.assertEqual(self.github.calls, [])
         self.assertNotIn("lastCheckedAt", self.store.get("promotions", "promote/a").value)
 
+    def merged_promotion(self, parents):
+        self.store.create("promotions", "promote/a", {"pr": 55, "state": "open", "lkgSha": self.lkg})
+        self.github.get_pr = lambda number: {"number": 55, "state": "closed", "merged": True,
+                                             "merge_commit_sha": "m55"}
+        self.github.get_commit = lambda sha: {"sha": sha, "parents": [{"sha": p} for p in parents]}
+        self.assertEqual(self.cli("promotion-monitor")[0], 0)
+        return self.store.get("promotions", "promote/a").value
+
+    def test_merged_promotion_with_a_merge_commit_is_recorded_without_alert(self):
+        promo = self.merged_promotion(["main", "lkg"])
+        self.assertEqual((promo["state"], promo["mergedAs"], promo["mergeCommitSha"]), ("merged", "merge", "m55"))
+        self.assertEqual(self.teams.calls, [])
+
+    def test_squash_merged_promotion_is_recorded_and_alerts_pipeline_owners(self):
+        promo = self.merged_promotion(["main"])
+        self.assertEqual((promo["state"], promo["mergedAs"]), ("merged", "squash"))
+        alert = json.dumps([c[1] for c in self.teams.calls if c[0] == "post_card"])
+        self.assertIn("Reconnect staging after a squash-merged promotion", alert)
+        comments = [c[1] for c in self.github.calls if c[0] == "create_comment"]
+        self.assertEqual(comments[0][0], 55)
+
     def request(self, command, *args):
         # process-requests polls comments first; there are none here.
         self.github.list_issue_comments_since = lambda since: []

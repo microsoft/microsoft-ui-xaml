@@ -9,9 +9,12 @@ import re
 import sys
 
 from . import STAGING_BRANCH
+from .merge_queue import SYNC_BRANCH_PREFIX
 from .models import CheckVerdict, PipelineState
 
 CHECK_NAME = "staging-intake-policy"
+# GitHub's compare API lists at most this many files; a list this long may be truncated.
+COMPARE_MAX_FILES = 300
 # Organization members and owners only.
 TRUSTED_ASSOCIATIONS = {"MEMBER", "OWNER"}
 FIX_LABEL = "staging-fix"
@@ -109,6 +112,27 @@ def _file_list_failure(pr: dict, files):
     return ""
 
 
+def _sync_size_files(pr: dict, paths):
+    """(files, failure) to size a main sync PR by: the PR's files whose content also differs from main.
+
+    A sync PR's diff against staging is mostly main's content, already validated by main's PR pipeline. What is
+    staging's own is what the head has that main does not (conflict resolutions and combined edits), so the size limits
+    apply to the PR's files that also appear in `mainDiffFiles` (GitHub compare of main...head), with their line counts
+    against main. Fails closed unless that comparison was read completely.
+    """
+    if pr.get("mainDiffError"):
+        return [], (f"Could not compare the sync PR's head with main ({pr['mainDiffError']}); the intake check fails "
+                    "closed.")
+    main_files = pr.get("mainDiffFiles")
+    if not isinstance(main_files, list):
+        return [], "The sync PR's diff against main was not read; the intake check fails closed."
+    if len(main_files) >= COMPARE_MAX_FILES:
+        return [], (f"The sync PR's diff against main lists {len(main_files)} files, so it may be truncated; the "
+                    "intake check fails closed. Resolve the sync so the head stays close to main.")
+    in_pr = set(paths)
+    return [f for f in main_files if set(_paths([f])) & in_pr], ""
+
+
 def _infrastructure_only_failure(paths, policy: dict):
     """A PR that touches any infrastructure path may contain only approved infrastructure files."""
     rule = policy.get("infrastructureOnly") or {}
@@ -171,11 +195,20 @@ def evaluate_intake(pr: dict, policy: dict, state: PipelineState, banned_words: 
         failures.append(infra_only)
 
     limits = policy.get("sizeLimits") or {}
-    changed = sum(int(f.get("additions") or 0) + int(f.get("deletions") or 0) for f in files)
+    size_files, scope = files, ""
+    if str(pr.get("headRef") or "").startswith(SYNC_BRANCH_PREFIX):
+        size_files, sync_failure = _sync_size_files(pr, paths)
+        if sync_failure:
+            failures.append(sync_failure)
+        else:
+            scope = " that differ from main"
+            notes.append(f"Main sync PR: the size limits apply to its {len(size_files)} file(s) that differ from main "
+                         "(staging's own conflict resolutions), not to main's already-validated content.")
+    changed = sum(int(f.get("additions") or 0) + int(f.get("deletions") or 0) for f in size_files)
     if limits.get("maxChangedLines") and changed > limits["maxChangedLines"]:
-        failures.append(f"Changes {changed} lines; the limit is {limits['maxChangedLines']}.")
-    if limits.get("maxFiles") and len(files) > limits["maxFiles"]:
-        failures.append(f"Changes {len(files)} files; the limit is {limits['maxFiles']}.")
+        failures.append(f"Changes {changed} lines{scope}; the limit is {limits['maxChangedLines']}.")
+    if limits.get("maxFiles") and len(size_files) > limits["maxFiles"]:
+        failures.append(f"Changes {len(size_files)} files{scope}; the limit is {limits['maxFiles']}.")
 
     bvt_paths = [p for p in paths if matches_any(p, BVT_GLOBS)]
     disabling, bvt_props, x86 = _scan_patches(files)

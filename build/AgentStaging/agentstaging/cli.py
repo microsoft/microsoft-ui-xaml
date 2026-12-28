@@ -17,6 +17,7 @@ import sys
 
 from . import STAGING_BRANCH, MAIN_BRANCH, LKG_POINTER_TAG
 from . import config
+from .merge_queue import SYNC_BRANCH_PREFIX
 from .models import (LegResult, PipelineState, StagingCommit, TestFailure, ValidationRun,
                      RESULT_FAIL, RESULT_PASS, parse_iso, utc_iso)
 from .store import FileStore, open_store
@@ -273,12 +274,30 @@ def cmd_intake(args):
         "authorAssociation": pr_event.get("author_association", ""),
         "repo": args.repo,
     }
+    if pr["headRef"].startswith(SYNC_BRANCH_PREFIX):
+        pr.update(_main_diff(github, pr["headSha"]))
     state = PipelineState(killSwitch=not _env_flag("STAGING_INTAKE_ENABLED", True),
                           frozen=_env_flag("STAGING_FROZEN", False))
     banned = [w.strip() for w in os.environ.get("STAGING_BANNED_WORDS", "").splitlines() if w.strip()]
     verdict = intake.evaluate_intake(pr, config.load_policy(), state, banned)
     _summary(f"### {verdict.name}: {verdict.conclusion}\n\n**{verdict.title}**\n\n{verdict.summary}")
     return 0 if verdict.conclusion == "success" else 1
+
+
+def _main_diff(github, head_sha):
+    """{mainDiffFiles} (files where a sync PR's head differs from main) or {mainDiffError}; never a partial list."""
+    from . import clients
+
+    try:
+        comparison = github.compare(MAIN_BRANCH, head_sha)
+    except (clients.ClientError, OSError, ValueError) as exc:
+        return {"mainDiffError": str(exc)}
+    files = comparison.get("files") if isinstance(comparison, dict) else None
+    if not isinstance(files, list) or not all(isinstance(f, dict) and f.get("filename") for f in files):
+        return {"mainDiffError": "unexpected response from the compare API"}
+    return {"mainDiffFiles": [{"path": f["filename"], "additions": f.get("additions", 0),
+                               "deletions": f.get("deletions", 0), "previousPath": f.get("previous_filename", "")}
+                              for f in files]}
 
 
 LOCK_KEY = "validation"
@@ -652,7 +671,7 @@ def cmd_sync_main(args):
         print("main has no new commits for staging; skipping")
         return 0
     stamp = now_utc().strftime("%Y%m%d-%H%M")
-    _git("checkout", "--quiet", "-B", f"sync/main-{stamp}", f"origin/{STAGING_BRANCH}")
+    _git("checkout", "--quiet", "-B", f"{SYNC_BRANCH_PREFIX}{stamp}", f"origin/{STAGING_BRANCH}")
     merge = subprocess.run(["git", "merge", "--no-ff", "--no-edit", "-m",
                             f"Merge main into {STAGING_BRANCH} ({behind} commits)", f"origin/{MAIN_BRANCH}"],
                            cwd=_git_dir(), env=_git_env(), capture_output=True, text=True, encoding="utf-8",
@@ -678,7 +697,7 @@ def cmd_sync_main(args):
         return 2
     print(output.strip())
     github, _, teams = _clients(args)
-    branch = f"sync/main-{stamp}"
+    branch = f"{SYNC_BRANCH_PREFIX}{stamp}"
     actions = [{"type": "open-sync-pr", "branch": branch, "behind": behind}]
     owners = config.load_owners()
     body = (f"Daily main -> {STAGING_BRANCH} sync has conflicts ({behind} commits). A pipeline owner must resolve "
@@ -821,9 +840,12 @@ def cmd_promotion_monitor(args):
             continue
         pr = github.get_pr(record["pr"])
         if pr.get("merged"):
-            store.update("promotions", key, lambda v: dict(v, state="merged", mergedAt=utc_iso(now)))
+            fields, alerts = monitor.on_promotion_merged(record["pr"], pr.get("merge_commit_sha") or "",
+                                                         _commit_parents(github, pr.get("merge_commit_sha")))
+            store.update("promotions", key, lambda v: dict(v, state="merged", mergedAt=utc_iso(now), **fields))
             store.update(STATE_TABLE, STATE_KEY, lambda v: dict(v, promotionAttempts=0),
                          default=PipelineState().to_dict())
+            executor.run(alerts)
             continue
         if pr.get("state") == "closed":
             store.update("promotions", key, lambda v: dict(v, state="closed"))
@@ -855,6 +877,19 @@ def cmd_promotion_monitor(args):
         executor.run(monitor.monitor_step(pr_view, runs, record, now))
         store.update("promotions", key, lambda v: dict(v, lastCheckedAt=utc_iso(now)))
     return 0
+
+
+def _commit_parents(github, sha):
+    """Parents of a commit from the GitHub API, or None when it can't be read (the caller alerts instead)."""
+    from . import clients
+
+    if not sha:
+        return None
+    try:
+        parents = (github.get_commit(sha) or {}).get("parents")
+    except (clients.ClientError, OSError, ValueError, AttributeError):
+        return None
+    return parents if isinstance(parents, list) else None
 
 
 def _enrich_runs(ado, runs):
