@@ -52,6 +52,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyNewTemplateWithoutRowsShowsPane()
         {
             VerifyPanesInNewTemplate(200, 200, "[Pane2 0,0 200x200]", hasRows: false);
+
+            // A Width property-changed callback during UpdateRowsColumns can swap to a rowless template mid-pass.
+            TwoPaneView twoPaneView = null;
+            bool swapped = false;
+            RunOnUIThread.Execute(() =>
+            {
+                twoPaneView = new TwoPaneView()
+                {
+                    Width = 200,
+                    Height = 200,
+                    MinWideModeWidth = 300,
+                    MinTallModeHeight = 300,
+                    PanePriority = TwoPaneViewPriority.Pane2,
+                    WideModeConfiguration = TwoPaneViewWideModeConfiguration.LeftRight,
+                    Pane1Length = new GridLength(80),
+                    Pane1 = new Border(),
+                    Pane2 = new Border(),
+                    Template = LoadTemplate(hasRows: true)
+                };
+                Content = twoPaneView;
+                Content.UpdateLayout();
+
+                var grid = VisualTreeHelper.GetChild(twoPaneView, 0) as Grid;
+                Verify.IsNotNull(grid);
+                grid.ColumnDefinitions[0].RegisterPropertyChangedCallback(ColumnDefinition.WidthProperty, (sender, dp) =>
+                {
+                    if (!swapped)
+                    {
+                        swapped = true;
+                        // Raise MinWideModeWidth so the nested UpdateMode chooses SinglePane, while the outer
+                        // UpdateMode had computed LeftRight. If UpdateMode doesn't bail out, it clobbers Mode to Wide.
+                        twoPaneView.MinWideModeWidth = 500;
+                        twoPaneView.Template = LoadTemplate(hasRows: false);
+                        twoPaneView.ApplyTemplate();
+                    }
+                });
+                twoPaneView.Width = 400;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(swapped, "The Width callback should have applied the rowless template during UpdateRowsColumns.");
+                Verify.AreEqual(TwoPaneViewMode.SinglePane, twoPaneView.Mode, "Outer UpdateMode must not clobber the mode computed by the replacement template.");
+                Verify.AreEqual("[Pane2 0,0 400x200]", GetShownPanes(twoPaneView), "The replacement template should keep SinglePane layout.");
+            });
         }
 
         [TestMethod]
