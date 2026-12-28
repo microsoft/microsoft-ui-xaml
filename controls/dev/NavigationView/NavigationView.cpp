@@ -1490,7 +1490,11 @@ winrt::Size NavigationView::MeasureOverride(winrt::Size const& availableSize)
     if (IsTopNavigationView() && IsTopPrimaryListVisible())
     {
         // Remove the limit that ShrinkTopNavigationSize set in an earlier pass, because the items are measured at their full width below.
-        m_topNavRepeater.get().ClearValue(winrt::FrameworkElement::MaxWidthProperty());
+        if (m_topNavRepeater.get().MaxWidth() == m_topNavItemsMaxWidth)
+        {
+            m_topNavRepeater.get().ClearValue(winrt::FrameworkElement::MaxWidthProperty());
+            m_topNavItemsMaxWidth = -1.0;
+        }
 
         if (availableSize.Width == std::numeric_limits<float>::infinity())
         {
@@ -4018,6 +4022,12 @@ void NavigationView::OnTopNavDataSourceChanged(winrt::NotifyCollectionChangedEve
     if (m_topNavigationMode != TopNavigationViewLayoutState::Uninitialized)
     {
         m_topDataProvider.MoveAllItemsToPrimaryList();
+        auto const topNavRepeater = m_topNavRepeater.get();
+        // The limit was computed for the old items. Without a new layout it would cut the new ones.
+        if (topNavRepeater && topNavRepeater.MaxWidth() == m_topNavItemsMaxWidth)
+        {
+            InvalidateTopNavPrimaryLayout();
+        }
     }
 
     m_lastSelectedItemPendingAnimationInTopNav.set(nullptr);
@@ -4685,11 +4695,12 @@ void NavigationView::ShrinkTopNavigationSize(float desiredWidth, winrt::Size con
                 widthToBeCut -= std::max<double>(child.DesiredSize().Width, columns.GetAt(column).MinWidth());
             }
         }
-        if (widthToBeCut > 0)
+        auto const topNavRepeater = m_topNavRepeater.get();
+        if (widthToBeCut > 0 && topNavRepeater.ReadLocalValue(winrt::FrameworkElement::MaxWidthProperty()) == winrt::DependencyProperty::UnsetValue())
         {
-            auto const topNavRepeater = m_topNavRepeater.get();
             // Not 0, because the ScrollViewer around the items cannot handle a viewport without a width.
             topNavRepeater.MaxWidth(std::max(1.0, topNavRepeater.DesiredSize().Width - widthToBeCut));
+            m_topNavItemsMaxWidth = topNavRepeater.MaxWidth();
         }
     }
 }

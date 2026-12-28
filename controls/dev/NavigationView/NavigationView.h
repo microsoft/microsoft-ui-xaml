@@ -538,6 +538,8 @@ private:
 
     // A threshold to stop recovery from overflow to normal happens immediately on resize.
     float m_topNavigationRecoveryGracePeriodWidth{ 5.f };
+    // The MaxWidth that ShrinkTopNavigationSize set on the items. Not a bool, because the app can replace it with its own value.
+    double m_topNavItemsMaxWidth{ -1.0 };
 
     // There are three ways to change IsPaneOpen:
     // 1, customer call IsPaneOpen=true/false directly or nav.IsPaneOpen is binding with a variable and the value is changed.
