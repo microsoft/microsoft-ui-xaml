@@ -4,6 +4,7 @@
 #pragma once
 
 #include "GroupDescription.g.h"
+#include "ShapingDescriptionOwners.h"
 
 namespace DirectUI
 {
@@ -56,7 +57,7 @@ namespace DirectUI
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
         TrackerPtr<wfc::IVector<IInspectable*>> m_tpGroupNames;
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpCustomSort;
-        std::vector<ctl::WeakRefPtr> m_owners;
+        ShapingDescriptionOwners m_owners;
         bool m_isApplyingCustomSort = false;
     };
 }

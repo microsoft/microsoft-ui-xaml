@@ -70,6 +70,9 @@ public:
         winrt::TableViewColumn const& column);
 
     static winrt::AutomationPeer CreateRowItemPeerInternal(winrt::TableView const& table, winrt::TableViewRow const& row);
+    void CaptureRowItemExpansionStates();
+    void ProcessRowItemExpansionStates(bool raiseEvents);
+    void RaiseRowItemExpansionEvents();
 
 private:
     // One peer per column, kept alive for as long as the column stays in Columns(). Each call
@@ -95,6 +98,8 @@ private:
     // Container-free peers for rows and cells realized only to answer FindItemByProperty or GetItem.
     // The realized row is released as the call returns, so a provider tied to it would go stale.
     winrt::AutomationPeer GetOrCreateEnumeratedItemPeer(TableView& table, int32_t index);
+    void TrackRowItemPeer(winrt::AutomationPeer const& peer);
+    std::vector<winrt::AutomationPeer> LiveRowItemPeers() const;
     winrt::AutomationPeer GetOrCreateCellItemPeer(TableView& table, int32_t index, winrt::TableViewColumn const& column);
     winrt::IScrollProvider GetBodyScrollProvider();
     winrt::IScrollProvider BodyScrollProvider();
@@ -107,5 +112,7 @@ private:
     std::vector<tracker_ref<winrt::AutomationPeer>> m_selectedItemPeerCache;
     // Recently handed-out enumerated row and cell peers, so a repeated lookup returns the same provider.
     std::vector<tracker_ref<winrt::AutomationPeer>> m_enumeratedItemPeerCache;
+    // Clients can retain virtual peers after they leave the bounded lookup caches.
+    std::vector<winrt::weak_ref<winrt::AutomationPeer>> m_rowItemPeers;
     std::vector<tracker_ref<winrt::AutomationPeer>> m_cellItemPeerCache;
 };

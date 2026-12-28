@@ -480,7 +480,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 items = MakeShapedPeople();
-                source = TableViewShapingTestHelpers.MakeShapingView(items, "Role");
+                source = TableViewTreeTestHelpers.MakeShapingView(items, "Role");
                 tableView = CreateGroupedTable(source.View);
                 LoadContent(tableView);
             });
@@ -527,6 +527,93 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class TableViewSelectionSourceMutationTests : TableViewApiTestBase
     {
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectedIndex observer can select another item during insertion or direct selection without publishing a superseded item, even temporarily.")]
+        [TestProperty("data:Route", "{Insert, Select}")]
+        public void VerifyReentrantSelectedIndexObserverWinsDuringInsert()
+        {
+            var route = ((string)TestContext.DataRow["Route"]).Trim();
+            var replacementIndex = route == "Insert" ? 6 : 5;
+            TableView tableView = null;
+            ObservableCollection<Person> items = null;
+            var observedIndices = new List<int>();
+            var itemPublications = new List<(int Index, object Item, bool ModelSelected)>();
+            Person replacement = null;
+            long token = 0;
+            long itemToken = 0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<Person>(MakeManyItems(8));
+                tableView = CreateSelectionTable(items);
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView.Select(2);
+                    Verify.AreSame(items[2], tableView.SelectedItem, "Precondition: the original item is selected.");
+                    replacement = items[5];
+                    itemToken = tableView.RegisterPropertyChangedCallback(TableView.SelectedItemProperty, (sender, property) =>
+                    {
+                        // Record at publication time: another publisher can repair a stale write before the public operation returns.
+                        itemPublications.Add((tableView.SelectedIndex, tableView.SelectedItem, tableView.IsSelected(replacementIndex)));
+                    });
+                    token = tableView.RegisterPropertyChangedCallback(TableView.SelectedIndexProperty, (sender, property) =>
+                    {
+                        observedIndices.Add(tableView.SelectedIndex);
+                        if (observedIndices.Count == 1)
+                        {
+                            Verify.AreEqual(3, tableView.SelectedIndex, "The older operation publishes its index before notifying.");
+                            tableView.Select(items.IndexOf(replacement));
+                        }
+                    });
+                    if (route == "Insert")
+                    {
+                        items.Insert(0, new Person { Name = "Inserted", Role = "Inserted" });
+                    }
+                    else
+                    {
+                        tableView.Select(3);
+                    }
+                    Verify.AreEqual(replacementIndex, tableView.SelectedIndex, "The observer's newer selection wins synchronously.");
+                    Verify.AreSame(replacement, tableView.SelectedItem, "The older update must not overwrite SelectedItem.");
+                    foreach (var publication in itemPublications)
+                    {
+                        Verify.AreEqual(replacementIndex, publication.Index, "Every item publication belongs to the observer's newer selection.");
+                        Verify.AreSame(replacement, publication.Item, "No SelectedItem observer may see the superseded item, even if later repaired.");
+                        Verify.IsTrue(publication.ModelSelected, "The model agrees at the instant SelectedItem is published.");
+                    }
+                    Verify.AreEqual(1, itemPublications.Count, "The newer item publishes once, without a stale-write/repair pair.");
+                });
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() =>
+                {
+                    for (var index = 0; index < items.Count; index++)
+                    {
+                        Verify.AreEqual(index == replacementIndex, tableView.IsSelected(index), "The public selection model agrees with both projections.");
+                    }
+                    Verify.AreEqual($"3,{replacementIndex}", string.Join(",", observedIndices), "Each actual index change notifies once.");
+                    tableView.UpdateLayout();
+                    Verify.AreEqual($"3,{replacementIndex}", string.Join(",", observedIndices), "Layout must not replay either selection update.");
+                    Verify.AreSame(replacement, tableView.SelectedItem);
+                    Verify.AreEqual(replacementIndex, tableView.SelectedIndex);
+                    Verify.AreEqual(1, itemPublications.Count, "Idle and layout do not add repaired item publications.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView.UnregisterPropertyChangedCallback(TableView.SelectedIndexProperty, token);
+                    tableView.UnregisterPropertyChangedCallback(TableView.SelectedItemProperty, itemToken);
+                });
+            }
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies the selection is anchored to the item, so inserting and removing above it shifts SelectedIndex without changing SelectedItem.")]
         public void VerifySelectionTracksItemAcrossInsertAndRemoveAbove()

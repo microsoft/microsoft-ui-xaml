@@ -1015,6 +1015,11 @@ HRESULT OnCoreCreateIRawElementProviderSimple(_Outptr_ CDependencyObject **ppObj
     RRETURN(CIRawElementProviderSimple::Create(ppObject, pCreate));
 }
 
+HRESULT OnCoreCreateChildrenHierarchyDescription(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CChildrenHierarchyDescription::Create(ppObject, pCreate));
+}
+
 
 
 HRESULT OnCoreCreateCollectionViewGroup(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
@@ -1031,6 +1036,8 @@ HRESULT OnCoreCreateGroupedDataCollectionView(_Outptr_ CDependencyObject **ppObj
 {
     RRETURN(CGroupedDataCollectionView::Create(ppObject, pCreate));
 }
+
+
 
 HRESULT OnCoreCreateIterableCollectionView(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {

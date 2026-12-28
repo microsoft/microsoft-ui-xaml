@@ -7,12 +7,20 @@
 #pragma once
 
 #include "VectorCollectionView.g.h"
+#include "microsoft.ui.xaml.collectionviewnodebatch-private.h"
 
 namespace DirectUI
 {
     class CollectionViewSource;
     class GroupDescription;
+    class HierarchyDescription;
     class VectorCollectionView;
+    namespace ShapingEngine
+    {
+        class HierarchyStore;
+        class HierarchySource;
+        struct HierarchyOutput;
+    }
     struct ShapingSortState;
 
     // PropertyGroupDescription.NamesMatch and GroupNameFromItem, as the view evaluates them.
@@ -29,8 +37,11 @@ namespace DirectUI
     // here because a dedicated class would be a new DependencyObject type.
     PARTIAL_CLASS(VectorCollectionView),
         public xaml_data::ICollectionViewShaping,
-        public xaml_data::ICollectionViewLiveShaping
+        public xaml_data::ICollectionViewLiveShaping,
+        public xaml_data::ICollectionViewHierarchy,
+        public ICollectionViewHierarchySource
     {
+        friend class ShapingEngine::HierarchySource;
     protected:
 
         VectorCollectionView();
@@ -69,6 +80,23 @@ namespace DirectUI
         IFACEMETHOD(get_LiveSortingProperties)(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue) override;
         IFACEMETHOD(get_LiveFilteringProperties)(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue) override;
         IFACEMETHOD(get_LiveGroupingProperties)(_Outptr_ wfc::IObservableVector<HSTRING>** ppValue) override;
+
+        // ICollectionViewHierarchy (VectorCollectionView_Hierarchy.cpp)
+        IFACEMETHOD(get_HierarchyDescription)(_Outptr_result_maybenull_ xaml_data::IHierarchyDescription** ppValue) override;
+        IFACEMETHOD(put_HierarchyDescription)(_In_opt_ xaml_data::IHierarchyDescription* pValue) override;
+        IFACEMETHOD(get_CanBuildHierarchy)(_Out_ BOOLEAN* pValue) override;
+        IFACEMETHOD(get_CollectionNodes)(_Outptr_result_maybenull_ wfc::IObservableVector<IInspectable*>** ppValue) override;
+        IFACEMETHOD(NodeFromItem)(_In_opt_ IInspectable* pItem, _Outptr_result_maybenull_ xaml_data::ICollectionViewNode** ppNode) override;
+        IFACEMETHOD(ContainsItem)(_In_opt_ IInspectable* pItem, _Out_ BOOLEAN* pContains) override;
+
+        // Sets the description without recomputing (ApplyPropertiesToView applies the rules after).
+        _Check_return_ HRESULT SetHierarchyDescription(_In_opt_ xaml_data::IHierarchyDescription* pValue);
+        _Check_return_ HRESULT OnHierarchyDescriptionChanged(_In_ HierarchyDescription* pDescription);
+        // A hierarchy description is set and the experimental feature is on; with the feature off it is ignored.
+        bool HasHierarchyDescription() const;
+        static bool IsHierarchyEnabled();
+        // Grouping and a hierarchy exclude each other; checked before either rule is added.
+        static _Check_return_ HRESULT CheckHierarchyWithoutGrouping(UINT groupCount);
 
         // A property list is copied only when its feature is requested.
         _Check_return_ HRESULT ApplyLiveShaping(
@@ -191,6 +219,7 @@ namespace DirectUI
         // Runs a recompute deferred while app code ran or the view raised its changes.
         _Check_return_ HRESULT RunPendingRecompute();
         _Check_return_ HRESULT ProcessCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs);
+        _Check_return_ HRESULT ProcessShapingCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs, _Inout_opt_ HRESULT* pNotificationFailure = nullptr);
         _Check_return_ HRESULT ProcessCollectionChangedWithAdjustedIndex(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
         _Check_return_ HRESULT ProcessGroupedCollectionChanged(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
         _Check_return_ HRESULT CheckGroupOrderAfterChange(_Inout_ bool* pIsApplied);
@@ -220,6 +249,22 @@ namespace DirectUI
         _Check_return_ HRESULT OnLiveShapingRestoreCallback();
         _Check_return_ HRESULT RestoreLiveShaping();
         bool IsLiveShaping() const;
+
+        // Hierarchy (VectorCollectionView_Hierarchy.cpp).
+        _Check_return_ HRESULT RefreshHierarchy();
+        _Check_return_ HRESULT OnHierarchySourceChanged(_In_opt_ wfc::IVectorChangedEventArgs* args = nullptr);
+        _Check_return_ HRESULT ProcessHierarchySourceChange(wfc::CollectionChange change, UINT index, _Inout_opt_ HRESULT* pNotificationFailure = nullptr);
+        wfc::IVector<IInspectable*>* ShapingSource() const;
+        _Check_return_ HRESULT LeaveHierarchy();
+        _Check_return_ HRESULT EnsureNodeList();
+        _Check_return_ HRESULT AllocateHierarchyNode(_In_ ShapingEngine::HierarchyStore& store, _In_opt_ xaml_data::ICollectionViewFilter* pFilter, _In_opt_ IInspectable* pItem, UINT sourceIndex, _Out_ UINT* pId);
+        _Check_return_ HRESULT ProcessHierarchyCollectionChanged(wfc::CollectionChange change, UINT index, _Out_ bool* pIsApplied);
+        _Check_return_ HRESULT RestoreHierarchyItem(UINT sourceIndex, bool isFiltering, bool isResorting, _In_opt_ IInspectable* pItem, const std::function<bool(UINT)>& isSkipped, _Out_ bool* pIsApplied);
+        ShapingEngine::HierarchyOutput GetHierarchyOutput() const;
+        void WalkHierarchy(EReferenceTrackerWalkType walkType);
+        _Check_return_ HRESULT RaiseCapabilityChanges();
+        _Check_return_ HRESULT CanBuildHierarchyNow(_Out_ bool* pValue);
+        void ReleaseHierarchy();
         bool HasSortDirtyLiveItems() const;
         bool IsSortDirtyAfterSourceChange(wfc::CollectionChange change, UINT index, UINT sourceIndex) const;
         _Check_return_ HRESULT OnIsLiveChanged(UINT turnedOn, UINT turnedOff);
@@ -346,5 +391,18 @@ namespace DirectUI
         // Counts the live property changes, so a recompute keeps the changes made after it read the items.
         UINT64 m_liveChangeSerial = 0;
         bool m_isApplyingLiveShaping = false;
+
+        // ICollectionViewHierarchy. While hierarchical the flat output is the tree in pre-order and m_sourceIndices is
+        // unused; CollectionNodes is one list object for the view's lifetime, bound to each tree the view builds.
+        TrackerPtr<xaml_data::IHierarchyDescription> m_tpHierarchyDescription;
+        std::shared_ptr<ShapingEngine::HierarchyStore> m_spHierarchy;
+        std::shared_ptr<ShapingEngine::HierarchySource> m_spHierarchySource;
+        TrackerPtr<wfc::IVector<IInspectable*>> m_tpNodeList;
+        bool m_isHierarchical = false;
+        // CanGroup / CanBuildHierarchy as last announced (PropertyChanged when a rule change flips them; CanBuildHierarchy
+        // only once it was read).
+        bool m_lastCanGroup = true;
+        bool m_lastCanBuildHierarchy = true;
+        bool m_isCanBuildHierarchyRead = false;
     };
 }

@@ -13,6 +13,17 @@ using namespace DirectUI;
 // WPF: ListCollectionView.ProcessCollectionChanged.
 _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs)
 {
+    if (HasHierarchyDescription())
+    {
+        IFC_RETURN(OnHierarchySourceChanged(pArgs));
+        return S_OK;
+    }
+    IFC_RETURN(ProcessShapingCollectionChanged(pArgs));
+    return S_OK;
+}
+
+_Check_return_ HRESULT VectorCollectionView::ProcessShapingCollectionChanged(_In_ wfc::IVectorChangedEventArgs* pArgs, _Inout_opt_ HRESULT* pNotificationFailure)
+{
     wfc::CollectionChange change = wfc::CollectionChange_Reset;
     UINT index = 0;
     bool isApplied = false;
@@ -84,7 +95,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChanged(_In_ wfc::
     {
         KeepFirstFailure(&hr, RunPendingRecompute());
     }
-    KeepFirstFailure(&hr, raiseFailure.Result());
+    KeepFirstFailure(pNotificationFailure ? pNotificationFailure : &hr, raiseFailure.Result());
     return hr;
 }
 
@@ -106,7 +117,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
     // The source is app code too (a getter may call Refresh).
     {
         BusyScope busy(m_shapeBusyDepth);
-        IFC_RETURN(m_tpSourceList->get_Size(&sourceSize));
+        IFC_RETURN(ShapingSource()->get_Size(&sourceSize));
     }
     if (change != wfc::CollectionChange_ItemInserted && change != wfc::CollectionChange_ItemRemoved && change != wfc::CollectionChange_ItemChanged)
     {
@@ -126,6 +137,12 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
     if (m_isGrouping)
     {
         IFC_RETURN(ProcessGroupedCollectionChanged(change, index, pIsApplied));
+        return S_OK;
+    }
+
+    if (m_isHierarchical)
+    {
+        IFC_RETURN(ProcessHierarchyCollectionChanged(change, index, pIsApplied));
         return S_OK;
     }
 
@@ -161,7 +178,7 @@ _Check_return_ HRESULT VectorCollectionView::ProcessCollectionChangedWithAdjuste
             {
                 bool isAccepted = true;
 
-                IFC_RETURN(m_tpSourceList->GetAt(index, spItem.ReleaseAndGetAddressOf()));
+                IFC_RETURN(ShapingSource()->GetAt(index, spItem.ReleaseAndGetAddressOf()));
                 ctl::ComPtr<xaml_data::ICollectionViewFilter> spFilter;
                 spFilter = m_tpFilter.Get();
                 IFC_RETURN(PassesFilter(spFilter.Get(), spItem.Get(), &isAccepted));

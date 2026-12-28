@@ -104,6 +104,7 @@ namespace DirectUI
         _Check_return_ HRESULT EnsureLiveShapingProperties();
         _Check_return_ HRESULT ApplyLiveShapingToView();
         _Check_return_ HRESULT OnCultureChanged(_In_ const PropertyChangedParams& args);
+        _Check_return_ HRESULT OnHierarchyDescriptionChanged(_In_ const PropertyChangedParams& args);
         _Check_return_ HRESULT GetLiveShapingRequests(_Out_ bool* pIsLiveSorting, _Out_ bool* pIsLiveFiltering, _Out_ bool* pIsLiveGrouping);
 
     protected:
@@ -120,6 +121,7 @@ namespace DirectUI
         static constexpr UINT c_filterRules = 0x4; // the Filter event
         static constexpr UINT c_cultureRules = 0x8;
         static constexpr UINT c_liveRules = 0x10;
+        static constexpr UINT c_hierarchyRules = 0x20;
 
         // Copied into each shaping view, and into View when they change.
         TrackerPtr<wfc::IVector<xaml_data::SortDescription*>> m_tpSortDescriptions;
@@ -127,6 +129,8 @@ namespace DirectUI
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpCustomSort;
         // So clearing CustomSort here clears only the one this copied into View.
         TrackerPtr<xaml_data::ICollectionViewComparer> m_tpForwardedCustomSort;
+        // The HierarchyDescription last written into the view from here.
+        TrackerPtr<xaml_data::IHierarchyDescription> m_tpForwardedHierarchy;
         // So an empty Culture is copied only into a view that still has the one from here.
         wrl_wrappers::HString m_forwardedCulture;
         bool m_isApplyingCustomSort = false;
@@ -136,6 +140,7 @@ namespace DirectUI
         // The Filter event's handlers changed since they were last copied, so View filters again.
         bool m_isFilterStale = false;
         bool m_isApplyingToView = false;
+        bool m_isRestoringHierarchy = false;
 
         ctl::ComPtr<FilterEventSource> m_spFilterEventSource;
         // View's Filter while the Filter event has handlers. It refers to this weakly and reads the handlers on each

@@ -1007,6 +1007,9 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
+        HierarchyDescription = 989,
+        PropertyHierarchyDescription_Deleted0 = 990,
+        ChildrenHierarchyDescription = 991,
     }
 
     // Define the stable XBF property indices
@@ -3504,6 +3507,10 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
+        CollectionViewSource_HierarchyDescription = 2492,
+        PropertyHierarchyDescription_ItemKeyPath_Deleted0 = 2493,
+        PropertyHierarchyDescription_ParentKeyPath_Deleted0 = 2494,
+        ChildrenHierarchyDescription_ChildrenPath = 2495,
     }
 
     // Define the stable XBF event indices
@@ -3851,6 +3858,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         WindowsXamlManager_XamlShutdownCompletedOnThread = 339,
         CollectionViewSource_Filter = 340,
         GroupDescription_PropertyChanged = 341,
+        HierarchyDescription_PropertyChanged = 342,
     }
 
     [Flags]
@@ -3995,6 +4003,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.GridLength, new XamlTypeInfo("Microsoft.UI.Xaml.GridLength", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.GroupDescription, new XamlTypeInfo("Microsoft.UI.Xaml.Data.GroupDescription", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.GroupStyle, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.GroupStyle", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.HierarchyDescription, new XamlTypeInfo("Microsoft.UI.Xaml.Data.HierarchyDescription", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.HWCompNode, new XamlTypeInfo("Microsoft.UI.Xaml.Internal.HWCompNode", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.IconSource, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.IconSource", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.ImageSource, new XamlTypeInfo("Microsoft.UI.Xaml.Media.ImageSource", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
@@ -4142,6 +4151,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.Block, new XamlTypeInfo("Microsoft.UI.Xaml.Documents.Block", StableXbfTypeIndex.TextElement, XamlTypeFlags.None) },
             { StableXbfTypeIndex.BounceEase, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Animation.BounceEase", StableXbfTypeIndex.EasingFunctionBase, XamlTypeFlags.None) },
             { StableXbfTypeIndex.CalendarViewHeaderAutomationPeer, new XamlTypeInfo("Microsoft.UI.Xaml.Automation.Peers.CalendarViewHeaderAutomationPeer", StableXbfTypeIndex.AutomationPeer, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.ChildrenHierarchyDescription, new XamlTypeInfo("Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription", StableXbfTypeIndex.HierarchyDescription, XamlTypeFlags.None) },
             { StableXbfTypeIndex.CircleEase, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Animation.CircleEase", StableXbfTypeIndex.EasingFunctionBase, XamlTypeFlags.None) },
             { StableXbfTypeIndex.ColorAnimation, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Animation.ColorAnimation", StableXbfTypeIndex.Timeline, XamlTypeFlags.None) },
             { StableXbfTypeIndex.ColorAnimationUsingKeyFrames, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Animation.ColorAnimationUsingKeyFrames", StableXbfTypeIndex.Timeline, XamlTypeFlags.None) },
@@ -4914,6 +4924,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.CalendarViewTemplateSettings_WeekDay7, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.CalendarViewTemplateSettings.WeekDay7", StableXbfTypeIndex.String, StableXbfTypeIndex.CalendarViewTemplateSettings, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CollectionViewSource_Culture, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.CollectionViewSource.Culture", StableXbfTypeIndex.String, StableXbfTypeIndex.CollectionViewSource, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CollectionViewSource_GroupDescriptions, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.CollectionViewSource.GroupDescriptions", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.CollectionViewSource, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.CollectionViewSource_HierarchyDescription, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.CollectionViewSource.HierarchyDescription", StableXbfTypeIndex.HierarchyDescription, StableXbfTypeIndex.CollectionViewSource, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.CollectionViewSource_IsLiveFilteringRequested, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveFilteringRequested", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CollectionViewSource, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CollectionViewSource_IsLiveGroupingRequested, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveGroupingRequested", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CollectionViewSource, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.CollectionViewSource_IsLiveSortingRequested, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveSortingRequested", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.CollectionViewSource, XamlPropertyFlags.None) },
@@ -5281,6 +5292,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Block_TextAlignment, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Block.TextAlignment", StableXbfTypeIndex.TextAlignment, StableXbfTypeIndex.Block, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.BounceEase_Bounces, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.BounceEase.Bounces", StableXbfTypeIndex.Int32, StableXbfTypeIndex.BounceEase, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.BounceEase_Bounciness, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.BounceEase.Bounciness", StableXbfTypeIndex.Double, StableXbfTypeIndex.BounceEase, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.ChildrenHierarchyDescription_ChildrenPath, new XamlPropertyInfo("Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription.ChildrenPath", StableXbfTypeIndex.String, StableXbfTypeIndex.ChildrenHierarchyDescription, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ColorAnimation_By, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.ColorAnimation.By", StableXbfTypeIndex.Color, StableXbfTypeIndex.ColorAnimation, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.ColorAnimation_EasingFunction, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.ColorAnimation.EasingFunction", StableXbfTypeIndex.EasingFunctionBase, StableXbfTypeIndex.ColorAnimation, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.ColorAnimation_EnableDependentAnimation, new XamlPropertyInfo("Microsoft.UI.Xaml.Media.Animation.ColorAnimation.EnableDependentAnimation", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.ColorAnimation, XamlPropertyFlags.None) },

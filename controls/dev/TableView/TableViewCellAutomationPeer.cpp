@@ -815,7 +815,7 @@ int32_t TableViewCellAutomationPeer::GetItemOccurrenceAtIndex(
     winrt::IInspectable const& item,
     int32_t targetIndex)
 {
-    if (!tableView || !item || targetIndex < 0)
+    if (!tableView || targetIndex < 0)
     {
         return -1;
     }
@@ -832,7 +832,7 @@ int32_t TableViewCellAutomationPeer::GetItemOccurrenceAtIndex(
     for (int32_t index = 0; index <= targetIndex; ++index)
     {
         if (auto const candidate = tableImpl->UnwrapDataItem(view.GetAt(index));
-            candidate && TableView::SameInspectableIdentity(candidate, item))
+            TableView::SameInspectableIdentity(candidate, item))
         {
             if (index == targetIndex)
             {
@@ -855,7 +855,19 @@ bool TableViewCellAutomationPeer::IsTrackedRow(winrt::TableViewRow const& row, w
     auto const rowItem = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext());
     if (!rowItem)
     {
-        return false;
+        auto const tableImpl = winrt::get_self<TableView>(tableView);
+        auto const repeater = tableImpl->GetRowsRepeaterInternal();
+        const auto index = repeater ? repeater.GetElementIndex(row) : -1;
+        auto const view = repeater ? repeater.ItemsSourceView() : nullptr;
+        if (!view || index < 0 || index >= view.Count())
+        {
+            return false;
+        }
+        auto const entry = view.GetAt(index);
+        if (tableImpl->GetRowKindForItem(entry) != TableViewRowKind::Data || tableImpl->UnwrapDataItem(entry))
+        {
+            return false;
+        }
     }
 
     if (!m_item.IsTracking())
@@ -890,26 +902,24 @@ void TableViewCellAutomationPeer::TrackRowItem(winrt::TableViewRow const& row, w
 {
     if (row && tableView)
     {
-        if (auto const item = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext()))
+        auto const item = winrt::get_self<TableView>(tableView)->UnwrapDataItem(row.DataContext());
+        auto const previousOccurrence = m_trackedItemOccurrence;
+        auto const sameItem = m_item.SameIdentityAs(item);
+        auto trackedItemOccurrence = -1;
+        if (auto const repeater = winrt::get_self<TableView>(tableView)->GetRowsRepeaterInternal())
         {
-            auto const previousOccurrence = m_trackedItemOccurrence;
-            auto const sameItem = m_item.SameIdentityAs(item);
-            auto trackedItemOccurrence = -1;
-            if (auto const repeater = winrt::get_self<TableView>(tableView)->GetRowsRepeaterInternal())
+            if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
             {
-                if (const auto rowIndex = repeater.GetElementIndex(row); rowIndex >= 0)
-                {
-                    m_lastKnownRowIndex = rowIndex;
-                    trackedItemOccurrence = GetItemOccurrenceAtIndex(tableView, item, rowIndex);
-                }
+                m_lastKnownRowIndex = rowIndex;
+                trackedItemOccurrence = GetItemOccurrenceAtIndex(tableView, item, rowIndex);
             }
-            if (!sameItem || previousOccurrence != trackedItemOccurrence)
-            {
-                ResetAutomationContentViewCache();
-            }
-            m_item.Track(item);
-            m_trackedItemOccurrence = trackedItemOccurrence;
         }
+        if (!sameItem || previousOccurrence != trackedItemOccurrence)
+        {
+            ResetAutomationContentViewCache();
+        }
+        m_item.Track(item);
+        m_trackedItemOccurrence = trackedItemOccurrence;
     }
 }
 

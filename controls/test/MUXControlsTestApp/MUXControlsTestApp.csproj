@@ -25,7 +25,7 @@
     <PublishAot>false</PublishAot>
     <EnableMsixTooling>true</EnableMsixTooling>
     <CsWinRTIncludes>AppTestAutomationHelpers</CsWinRTIncludes>
-    <CsWinRTIncludes Condition="$(FeatureTableViewEnabled) == 'true'">$(CsWinRTIncludes);Microsoft.UI.Xaml.Controls.Tabular;Microsoft.UI.Xaml.Data.GroupedEntry;Microsoft.UI.Xaml.Data.IGroupedEntry</CsWinRTIncludes>
+    <CsWinRTIncludes Condition="$(FeatureTableViewEnabled) == 'true'">$(CsWinRTIncludes);Microsoft.UI.Xaml.Controls.Tabular;Microsoft.UI.Xaml.Data.GroupedEntry;Microsoft.UI.Xaml.Data.IGroupedEntry;Microsoft.UI.Private.Controls.TableViewTestHooks;Microsoft.UI.Private.Controls.ITableViewTestHooks</CsWinRTIncludes>
     <CsWinRTWindowsMetadata>$(WindowsTargetPlatformVersion)</CsWinRTWindowsMetadata>
     <BinplaceOutputAssemblies>true</BinplaceOutputAssemblies>
     <WindowsAppSDKSelfContained Condition="'$(Platform)' == 'ARM64EC'">true</WindowsAppSDKSelfContained>

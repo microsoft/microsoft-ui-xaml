@@ -458,6 +458,7 @@ void VectorCollectionView::OnReferenceTrackerWalk(INT walkType)
             static_cast<LiveShapingPropertyCollection*>(pProperties)->ReferenceTrackerWalk(walkTypeAsEnum);
         }
     }
+    WalkHierarchy(walkTypeAsEnum);
 
     if (m_spLiveShaping)
     {
@@ -663,7 +664,7 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
         }
     }
 
-    IFC_RETURN(m_tpSourceList->get_Size(&size));
+    IFC_RETURN(ShapingSource()->get_Size(&size));
 
     auto haveSamePaths = [&](const LiveShapingState& state, _Out_ bool* pIsSame) -> HRESULT
     {
@@ -721,7 +722,7 @@ _Check_return_ HRESULT VectorCollectionView::RebuildLiveShapingItems(UINT64 eval
             ctl::ComPtr<IInspectable> spSourceItem;
             ctl::ComPtr<IUnknown> spIdentity;
             const auto& spItem = spState->items[i];
-            IFC_RETURN(m_tpSourceList->GetAt(i, spSourceItem.ReleaseAndGetAddressOf()));
+            IFC_RETURN(ShapingSource()->GetAt(i, spSourceItem.ReleaseAndGetAddressOf()));
             if (spSourceItem)
             {
                 IFC_RETURN(spSourceItem.As(&spIdentity));
@@ -801,7 +802,7 @@ _Check_return_ HRESULT VectorCollectionView::CreateLiveShapingItem(_In_ const Li
     ctl::ComPtr<IInspectable> spSourceItem;
     auto spItem = std::make_unique<LiveShapingItem>();
 
-    IFC_RETURN(m_tpSourceList->GetAt(sourceIndex, spSourceItem.ReleaseAndGetAddressOf()));
+    IFC_RETURN(ShapingSource()->GetAt(sourceIndex, spSourceItem.ReleaseAndGetAddressOf()));
     if (spSourceItem)
     {
         ctl::ComPtr<IUnknown> spIdentity;
@@ -867,6 +868,7 @@ void VectorCollectionView::ReleaseShapingState()
     std::shared_ptr<ShapingSortState> spSortState;
     ctl::ComPtr<xaml_data::ICollectionViewGroup> spGroupRoot;
     ctl::ComPtr<wfc::IObservableVector<HSTRING>> spLiveProperties[3];
+    ReleaseHierarchy();
     if (!m_spSortState && !m_spGroupRoot &&
         !m_spLiveSortingProperties && !m_spLiveFilteringProperties && !m_spLiveGroupingProperties)
     {
@@ -1101,7 +1103,18 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
     const UINT itemCount = static_cast<UINT>(spState->items.size());
     const UINT presentedCount = static_cast<UINT>(m_sourceIndices.size());
     bool isResorted = false;
-    if (m_isGrouping)
+    if (m_isHierarchical)
+    {
+        // A move shifts the flat pre-order list; a recompute rebuilds the tree.
+        UINT treeCount = 0;
+        IFC_RETURN(m_tpInternalList->get_Size(&treeCount));
+        if (!AreChangesPreferred(2ull * dirtyCount, treeCount, itemCount * c_nsPerRecomputedItem))
+        {
+            IFC_RETURN(RefreshOrDefer());
+            return S_OK;
+        }
+    }
+    else if (m_isGrouping)
     {
         // A move shifts the leaves of its top-level group.
         UINT topLevelGroupCount = 0;
@@ -1193,7 +1206,7 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
                     Entry entry;
                     bool isAccepted = false;
                     entry.sourceIndex = sourceIndex;
-                    IFC_RETURN(m_tpSourceList->GetAt(sourceIndex, entry.item.ReleaseAndGetAddressOf()));
+                    IFC_RETURN(ShapingSource()->GetAt(sourceIndex, entry.item.ReleaseAndGetAddressOf()));
                     IFC_RETURN(PassesFilter(spFilter.Get(), entry.item.Get(), &isAccepted));
                     if (isAccepted)
                     {
@@ -1647,11 +1660,23 @@ _Check_return_ HRESULT VectorCollectionView::RestoreLiveShaping()
             ctl::ComPtr<IInspectable> spItem;
             {
                 BusyScope busy(m_shapeBusyDepth);
-                hr = m_tpSourceList->GetAt(i, spItem.ReleaseAndGetAddressOf());
+                hr = ShapingSource()->GetAt(i, spItem.ReleaseAndGetAddressOf());
             }
             if (SUCCEEDED(hr))
             {
-                hr = m_isGrouping ? restoreGrouped(i, flags, spItem.Get()) : restoreFlat(i, flags, spItem.Get());
+                if (m_isHierarchical)
+                {
+                    bool isItemApplied = false;
+                    hr = RestoreHierarchyItem(i,
+                        (flags & LiveShapingFlag_Filtering) && m_isLiveFiltering && hasFilter,
+                        (flags & LiveShapingFlag_Sorting) && isSorting,
+                        spItem.Get(), isSkipped, &isItemApplied);
+                    isApplied = isApplied && isItemApplied;
+                }
+                else
+                {
+                    hr = m_isGrouping ? restoreGrouped(i, flags, spItem.Get()) : restoreFlat(i, flags, spItem.Get());
+                }
             }
         }
         isSortDirty[i] = false;

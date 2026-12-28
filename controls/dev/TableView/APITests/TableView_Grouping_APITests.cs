@@ -22,6 +22,7 @@ using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTestHelpers;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewTreeTestHelpers;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewShapingTestHelpers;
 using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.TableViewGroupingTestHelpers;
 
@@ -1523,6 +1524,217 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             SettleLayout(tableView);
 
             RunOnUIThread.Execute(() => Verify.AreEqual(0, events.Count, "A bulk call that changes nothing must raise nothing."));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies CollapseAllGroups requested during GroupExpanding supersedes an older single or bulk expansion, even when the newer collapse initially changes nothing.")]
+        [TestProperty("data:Route", "{ExpandGroup, ExpandAllGroups}")]
+        public void VerifyLaterBulkCollapseSupersedesGroupExpansion()
+        {
+            var route = ((string)TestContext.DataRow["Route"]).Trim();
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.CollapseAllGroups());
+            SettleLayout(tableView);
+
+            var requested = false;
+            var expansions = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "#Engineer", "#Architect" },
+                    GetProjectedLabels(tableView, includeCount: false), "Every group starts collapsed.");
+                tableView.GroupExpanding += (sender, args) =>
+                {
+                    expansions++;
+                    if (!requested)
+                    {
+                        requested = true;
+                        Verify.IsFalse(GetGroupInfoByKey(tableView, args.GroupKey as string).IsExpanded,
+                            "The old expansion has not committed when the newer bulk request is made.");
+                        tableView.CollapseAllGroups();
+                    }
+                };
+                if (route == "ExpandGroup")
+                {
+                    tableView.ExpandGroup("Designer");
+                }
+                else
+                {
+                    tableView.ExpandAllGroups();
+                }
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(requested, "GroupExpanding issued the later bulk collapse.");
+                Verify.AreEqual(1, expansions, "The superseded expansion does not continue to other groups.");
+                foreach (var key in new[] { "Designer", "Engineer", "Architect" })
+                {
+                    Verify.IsFalse(GetGroupInfoByKey(tableView, key).IsExpanded, $"{key} follows the newer bulk collapse.");
+                }
+                VerifySequence(new[] { "#Designer", "#Engineer", "#Architect" },
+                    GetProjectedLabels(tableView, includeCount: false), "The newer bulk collapse wins.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies ExpandAllGroups requested during a single group's GroupExpanding expands every group rather than being lost behind the older single request.")]
+        public void VerifyLaterBulkExpansionSupersedesSingleGroupExpansion()
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.CollapseAllGroups());
+            SettleLayout(tableView);
+
+            var requested = false;
+            RunOnUIThread.Execute(() =>
+            {
+                VerifySequence(new[] { "#Designer", "#Engineer", "#Architect" },
+                    GetProjectedLabels(tableView, includeCount: false), "Every group starts collapsed.");
+                tableView.GroupExpanding += (sender, args) =>
+                {
+                    if (!requested)
+                    {
+                        requested = true;
+                        Verify.AreEqual("Designer", args.GroupKey as string, "The single request starts with Designer.");
+                        Verify.IsFalse(GetGroupInfoByKey(tableView, "Designer").IsExpanded,
+                            "The newer bulk request is made before the old expansion commits.");
+                        tableView.ExpandAllGroups();
+                    }
+                };
+                tableView.ExpandGroup("Designer");
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(requested, "GroupExpanding issued the later bulk expansion.");
+                foreach (var key in new[] { "Designer", "Engineer", "Architect" })
+                {
+                    Verify.IsTrue(GetGroupInfoByKey(tableView, key).IsExpanded, $"{key} follows the newer bulk expansion.");
+                }
+                VerifySequence(new[] { "#Designer", "Asha", "Ines", "#Engineer", "Diego", "Rafa", "Owen", "#Architect", "Mei" },
+                    GetProjectedLabels(tableView, includeCount: false), "The newer bulk request expands every group.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group-key collapse held during bulk expansion cannot target a same-key group in a replacement source.")]
+        public void VerifyHeldGroupCollapseDoesNotCollapseReplacementSource()
+        {
+            TableView tableView = null;
+            var expansions = new List<string>();
+            var collapses = new List<string>();
+            var replaced = false;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() => tableView.CollapseAllGroups());
+            SettleLayout(tableView);
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView.GroupCollapsed += (sender, args) => collapses.Add(args.GroupKey as string);
+                tableView.GroupExpanding += (sender, args) =>
+                {
+                    expansions.Add(args.GroupKey as string);
+                    if (expansions.Count == 1)
+                    {
+                        Verify.AreEqual("Designer", args.GroupKey as string, "The first bulk callback holds the collapse.");
+                        tableView.CollapseGroup("Engineer");
+                    }
+                    else if (expansions.Count == 2)
+                    {
+                        Verify.AreEqual("Engineer", args.GroupKey as string, "A later callback replaces the source before held requests drain.");
+                        tableView.ItemsSource = MakeShapingView(new[]
+                        {
+                            new ShapedPerson("Replacement", "Engineer", "New"),
+                        }, "Role").View;
+                        replaced = true;
+                    }
+                };
+                tableView.ExpandAllGroups();
+            });
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(replaced, "The second expansion callback actually replaced ItemsSource.");
+                Verify.AreEqual("Designer,Engineer", string.Join(",", expansions), "The old bulk operation stops at replacement.");
+                Verify.AreEqual(0, collapses.Count, "The old held collapse must not raise an event on the replacement group.");
+                Verify.IsTrue(GetGroupInfoByKey(tableView, "Engineer").IsExpanded, "The replacement's same-key group keeps its default expanded state.");
+                VerifySequence(new[] { "#Engineer", "Replacement" }, GetProjectedLabels(tableView, includeCount: false),
+                    "The old request must not hide replacement data.");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies a group-key collapse posted from cell measure is dropped when ItemsSource is replaced before delivery.")]
+        public void VerifyLayoutDeferredGroupCollapseDoesNotCollapseReplacementSource()
+        {
+            TableView tableView = null;
+            LayoutActionColumn column = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateGroupedTable();
+                column = new LayoutActionColumn { Header = "L", Width = new GridLength(40) };
+                tableView.Columns.Add(column);
+                LoadContent(tableView);
+            });
+            SettleLayout(tableView);
+            var requested = false;
+            var collapses = 0;
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsGreaterThan(tableView.ActualWidth, 0.0, "The table has a nonzero layout slot.");
+                Verify.IsGreaterThan(tableView.ActualHeight, 0.0, "The table has a nonzero layout slot.");
+                var row = GetProjectedElements(tableView).OfType<TableViewRow>().First();
+                var content = GetCellContent(GetRowCell(row, tableView.Columns.Count - 1)) as LayoutActionGrid;
+                Verify.IsNotNull(content, "The generated action cell is realized before invalidating its cached measure.");
+                tableView.GroupCollapsed += (sender, args) => collapses++;
+                column.OnNextMeasure = () =>
+                {
+                    requested = true;
+                    tableView.CollapseGroup("Engineer");
+                };
+                try
+                {
+                    content.InvalidateMeasure();
+                    tableView.InvalidateMeasure();
+                    tableView.UpdateLayout();
+                    Verify.IsTrue(requested, "The collapse was requested from inside cell measure.");
+                    Verify.IsTrue(GetGroupInfoByKey(tableView, "Engineer").IsExpanded, "The layout request is still deferred.");
+                    tableView.ItemsSource = MakeShapingView(new[]
+                    {
+                        new ShapedPerson("Replacement", "Engineer", "New"),
+                    }, "Role").View;
+                }
+                finally
+                {
+                    column.OnNextMeasure = null;
+                }
+            });
+            SettleLayout(tableView);
+            SettleLayout(tableView);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(0, collapses, "No deferred collapse event leaks to the replacement.");
+                Verify.IsTrue(GetGroupInfoByKey(tableView, "Engineer").IsExpanded);
+                VerifySequence(new[] { "#Engineer", "Replacement" }, GetProjectedLabels(tableView, includeCount: false),
+                    "The replacement's same-key group remains visible.");
+            });
         }
 
         [TestMethod]

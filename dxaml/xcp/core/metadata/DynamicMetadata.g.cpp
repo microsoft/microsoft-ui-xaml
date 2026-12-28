@@ -888,6 +888,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "GroupDescription_Partial.h"
 #include "GroupStyle_Partial.h"
 #include "HasValidationErrorsChangedEventArgs.g.h"
+#include "HierarchyDescription_Partial.h"
 #include "HubSectionHeaderClickEventArgs.g.h"
 #include "HWCompNode.g.h"
 #include "IconSource_Partial.h"
@@ -1029,6 +1030,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "BringIntoViewRequestedEventArgs.g.h"
 #include "CalendarViewHeaderAutomationPeer_Partial.h"
 #include "CharacterReceivedRoutedEventArgs.g.h"
+#include "ChildrenHierarchyDescription_Partial.h"
 #include "CircleEase.g.h"
 #include "CleanUpVirtualizedItemEventArgs.g.h"
 #include "ColorAnimation.g.h"
@@ -2293,6 +2295,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         nullptr, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.Data.HierarchyDescription
+    {
+        nullptr, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Microsoft.UI.Xaml.Controls.HubSectionHeaderClickEventArgs
     {
         nullptr, // Core constructor
@@ -3252,6 +3259,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     {
         nullptr, // Core constructor
         nullptr, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription
+    {
+        &OnCoreCreateChildrenHierarchyDescription, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::ChildrenHierarchyDescription>, // Framework constructor
     },
     // Microsoft.UI.Xaml.Media.Animation.CircleEase
     {
@@ -7566,6 +7578,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Data.CollectionViewSource.HierarchyDescription
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Data.CollectionViewSource.IsLiveFilteringRequested
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
@@ -10131,6 +10150,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Media.Animation.BounceEase.Bounciness
     {
         (METHODPFN)OFFSET(CBounceInterpolator, m_fBounciness), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Data.ChildrenHierarchyDescription.ChildrenPath
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
