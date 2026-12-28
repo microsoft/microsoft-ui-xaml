@@ -114,6 +114,16 @@ namespace
         return handler;
     }
 
+    // A name prefix that no element of another application or test process has.
+    std::wstring CreateUniqueNamePrefix()
+    {
+        GUID id = {};
+        VERIFY_SUCCEEDED(::CoCreateGuid(&id));
+        wchar_t text[40] = {};
+        VERIFY_IS_TRUE(::StringFromGUID2(id, text, ARRAYSIZE(text)) > 0);
+        return std::wstring(L"Quiet") + text;
+    }
+
     void LogStructureChanges(UiaCoverage::RecordingUiaEventHandler* handler)
     {
         for (const auto& record : handler->Snapshot())
@@ -276,8 +286,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // UI Automation delivers events asynchronously and more than once, and an event of one step can arrive during a later
         // step. Every step therefore only counts events from its own elements, which it finds by their name. An event that
         // an element raises in one step is not expected from the same element again. The steps that verify that nothing is
-        // raised share the elements whose names start with this prefix.
-        const wchar_t* const quietPrefix = L"Quiet";
+        // raised share the elements whose names start with this prefix. Two steps listen to the whole desktop, so the prefix is
+        // different in every run: an element of another application must not match it.
+        const std::wstring quietPrefix = CreateUniqueNamePrefix();
+        const std::wstring quietNewChildName = quietPrefix + L"NewChild";
 
         RunOnUIThread([&]()
         {
@@ -311,7 +323,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             leavingPanel = appendSubtree(L"LeavingParent", L"LeavingChild");
             bulkPanel = appendSubtree(L"BulkParent", nullptr);
             invalidatedPanel = appendSubtree(L"InvalidatedParent", nullptr);
-            quietStackPanel = appendSubtree(L"QuietSubtree", L"QuietChild");
+            quietStackPanel = appendSubtree(ref new Platform::String((quietPrefix + L"Subtree").c_str()), ref new Platform::String((quietPrefix + L"Child").c_str()));
 
             xaml_automation::AutomationProperties::SetName(uiAutomationElement, ref new Platform::String(uiaInfo.m_Name));
             automationPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(uiAutomationElement);
@@ -481,7 +493,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]()
             {
                 quietNewChild = ref new xaml_controls::TextBlock();
-                quietNewChild->Text = "QuietNewChild";
+                quietNewChild->Text = ref new Platform::String(quietNewChildName.c_str());
                 quietStackPanel->Children->Append(quietNewChild);
                 quietStackPanel->Children->RemoveAtEnd();
             });
@@ -495,7 +507,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Raising ChildAdded for the removed child, to show that the previous step would have noticed it.");
         {
-            spAutomationStructureChangeHandler = StartListening(spDesktopClientManager, StructureChangeType::StructureChangeType_ChildAdded, quietPrefix);
+            spAutomationStructureChangeHandler = StartListening(spDesktopClientManager, StructureChangeType::StructureChangeType_ChildAdded, quietNewChildName);
 
             RunOnUIThread([&]()
             {
@@ -516,7 +528,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]()
             {
                 xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "QuietNewChild";
+                child->Text = ref new Platform::String(quietNewChildName.c_str());
                 quietStackPanel->Children->Append(child);
                 quietStackPanel->Children->RemoveAtEnd();
             });
