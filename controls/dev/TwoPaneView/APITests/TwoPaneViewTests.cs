@@ -38,6 +38,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             VerifyPanesInNewTemplate(200, 200, "[Pane2 0,0 200x200]");
             VerifyPanesInNewTemplate(200, 400, "[Pane1 0,0 200x80][Pane2 0,80 200x320]");
             VerifyPanesInNewTemplate(400, 200, "[Pane1 320,0 80x200][Pane2 0,0 320x200]");
+            VerifyPanesInNewTemplate(200, 200, "[Pane2 0,0 200x200]", startFromDefaultTemplate: true);
         }
 
         [TestMethod]
@@ -158,7 +159,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
-        private void VerifyPanesInNewTemplate(double width, double height, string expectedPanes, bool hasRows = true, bool setWhileUnloaded = false)
+        private void VerifyPanesInNewTemplate(double width, double height, string expectedPanes, bool hasRows = true, bool setWhileUnloaded = false, bool startFromDefaultTemplate = false)
         {
             TwoPaneView twoPaneView = null;
             int modeChangedCount = 0;
@@ -175,9 +176,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     WideModeConfiguration = TwoPaneViewWideModeConfiguration.RightLeft,
                     Pane1Length = new GridLength(80),
                     Pane1 = new Border() { MinWidth = 50 },
-                    Pane2 = new Border(),
-                    Template = LoadTemplate(hasRows: true)
+                    Pane2 = new Border()
                 };
+                if (!startFromDefaultTemplate)
+                {
+                    twoPaneView.Template = LoadTemplate(hasRows: true);
+                }
                 Content = twoPaneView;
             });
 
@@ -198,7 +202,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                twoPaneView.Template = LoadTemplate(hasRows);
+                if (startFromDefaultTemplate)
+                {
+                    // The shipped default template hosts panes in Border.Child; detach them before swapping templates.
+                    var pane1 = twoPaneView.Pane1;
+                    var pane2 = twoPaneView.Pane2;
+                    twoPaneView.Pane1 = null;
+                    twoPaneView.Pane2 = null;
+                    twoPaneView.Template = LoadTemplate(hasRows);
+                    twoPaneView.Pane1 = pane1;
+                    twoPaneView.Pane2 = pane2;
+                }
+                else
+                {
+                    twoPaneView.Template = LoadTemplate(hasRows);
+                }
 
                 if (setWhileUnloaded)
                 {
