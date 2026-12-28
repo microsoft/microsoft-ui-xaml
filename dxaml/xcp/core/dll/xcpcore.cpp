@@ -3402,22 +3402,21 @@ CCoreServices::FlushDeferredAnimationOperationQueue(bool doDeferredOperation)
         {
             // This will result in a call out to user code, which might fail (either
             // within the framework, or in the user code). If that's the case, and
-            // assuming it didn't result in a failfast, we'll abort flushing the queue
-            // for now, but leave it untouched and pick it up again at some point in
-            // the future.
-            hr = deferredAnimationOperation->Execute();
-            if (FAILED(hr))
+            // assuming it didn't result in a failfast, we still perform the other
+            // operations and return the first error. Leaving them in the queue would
+            // make it grow in every frame in which more than one operation fails.
+            const HRESULT hrOperation = deferredAnimationOperation->Execute();
+            if (FAILED(hrOperation) && SUCCEEDED(hr))
             {
-                // Ask for a frame to do that. If this error ends a frame, the new one also
-                // does the layout and rendering that are still missing.
+                hr = hrOperation;
+                // If this error ends a frame, the new one does the layout and rendering
+                // that are still missing.
                 RequestAdditionalFrame(RequestFrameReason::AnimationTick);
-                break;
             }
         }
     }
 
-    // If the last operation failed, the queue is empty too, and no later flush would report it.
-    if (hadQueuedOperation && m_deferredAnimationOperationQueue.empty())
+    if (hadQueuedOperation)
     {
         IFCFAILFAST(SetHasDeferredAnimationOperationsEventSignaledStatus(FALSE /* bSignaled */));
         IFCFAILFAST(SetDeferredAnimationOperationsCompleteEvent());

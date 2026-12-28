@@ -250,6 +250,9 @@ public:
 
     bool m_enableDependentAnimation; // Cannot be a bit, since it is set by property system
 
+    // Counts TakeControlOfTarget, to tell whether a callback of the app has begun this animation again.
+    unsigned int m_controlCount = 0;
+
     bool m_fUsesKeyFrames : 1;
     bool m_fFiredDependentAnimationWarning : 1;
     bool m_hasControlOfTarget : 1;    // Whether ticking this animation will affect the value of the object+target

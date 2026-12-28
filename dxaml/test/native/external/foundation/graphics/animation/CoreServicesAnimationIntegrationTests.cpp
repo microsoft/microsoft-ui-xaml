@@ -991,4 +991,162 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(5.0, otherPadding, L"The second seek sets the value of its time.");
     }
 
+    void CoreServicesAnimationIntegrationTests::ThrowingCallbacksDoNotHoldBackOtherAnimatedValues()
+    {
+        // No TestCleanupWrapper: it would wait for minutes if the window doesn't get idle.
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        auto error = std::make_shared<Event>();
+        auto calls = std::make_shared<int>(0);
+        auto callsAtFirstError = std::make_shared<int>(-1);
+        xaml_controls::ProgressRing^ first = nullptr;
+        xaml_controls::ProgressRing^ second = nullptr;
+        Storyboard^ storyboard = nullptr;
+        wf::EventRegistrationToken unhandledToken = {};
+        wf::EventRegistrationToken firstErrorToken = {};
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            xaml::Application::Current->UnhandledException -= unhandledToken;
+            xaml::Application::Current->UnhandledException -= firstErrorToken;
+            if (storyboard)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            first = nullptr;
+            second = nullptr;
+        });
+
+        RunOnUIThread([&]()
+        {
+            unhandledToken = HandleUnhandledErrors(error);
+            firstErrorToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
+                [calls, callsAtFirstError](Platform::Object^, xaml::UnhandledExceptionEventArgs^)
+                {
+                    if (*callsAtFirstError < 0)
+                    {
+                        *callsAtFirstError = *calls;
+                    }
+                });
+            first = ref new xaml_controls::ProgressRing();
+            first->IsIndeterminate = false;
+            second = ref new xaml_controls::ProgressRing();
+            second->IsIndeterminate = false;
+            auto root = ref new xaml_controls::StackPanel();
+            root->Children->Append(first);
+            root->Children->Append(second);
+            wh->WindowContent = root;
+        });
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto callback = ref new xaml::DependencyPropertyChangedCallback(
+                [calls](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    // Only for the two animated values, not when Stop restores the base values.
+                    if (++*calls <= 2)
+                    {
+                        throw ref new Platform::FailureException();
+                    }
+                });
+            first->RegisterPropertyChangedCallback(xaml_controls::ProgressRing::ValueProperty, callback);
+            second->RegisterPropertyChangedCallback(xaml_controls::ProgressRing::ValueProperty, callback);
+
+            storyboard = ref new Storyboard();
+            for (auto ring : { first, second })
+            {
+                auto value = MakeDoubleAnimation(42);
+                value->EnableDependentAnimation = true;
+                AppendAnimation(storyboard, value, ring, L"(Value)");
+            }
+            storyboard->Begin();
+        });
+        error->WaitForDefault();
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, *callsAtFirstError, L"Both values are set in the frame that fails.");
+            VERIFY_ARE_EQUAL(42.0, first->Value);
+            VERIFY_ARE_EQUAL(42.0, second->Value);
+        });
+    }
+
+    void CoreServicesAnimationIntegrationTests::StoryboardBegunAgainByThrowingCallbackGoesOn()
+    {
+        // No TestCleanupWrapper: it would wait for minutes if the window doesn't get idle.
+        DisableErrorReportingScopeGuard disableErrorReporting;
+        const auto& wh = TestServices::WindowHelper;
+
+        auto error = std::make_shared<Event>();
+        xaml_controls::Border^ border = nullptr;
+        Storyboard^ storyboard = nullptr;
+        wf::EventRegistrationToken unhandledToken = {};
+        auto release = ReleaseOnUIThreadNoThrow([&]()
+        {
+            xaml::Application::Current->UnhandledException -= unhandledToken;
+            if (storyboard)
+            {
+                storyboard->Stop();
+            }
+            storyboard = nullptr;
+            border = nullptr;
+        });
+
+        RunOnUIThread([&]() { unhandledToken = HandleUnhandledErrors(error); });
+
+        // The first call is for the animated value, the second one for the base value that comes back when the animation
+        // that failed is stopped.
+        for (int beginningCall = 1; beginningCall <= 2; beginningCall++)
+        {
+            LOG_OUTPUT(L"> Call %d of the callback begins the storyboard again.", beginningCall);
+            error->Reset();
+            RunOnUIThread([&]()
+            {
+                if (storyboard)
+                {
+                    storyboard->Stop();
+                }
+                border = ref new xaml_controls::Border();
+                border->Height = 20;
+                auto root = ref new xaml_controls::StackPanel();
+                root->Children->Append(border);
+                wh->WindowContent = root;
+            });
+            wh->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                storyboard = ref new Storyboard();
+                auto height = MakeDoubleAnimation(40);
+                height->EnableDependentAnimation = true;
+                AppendAnimation(storyboard, height, border, L"Height");
+
+                auto calls = std::make_shared<int>(0);
+                Storyboard^ begunAgain = storyboard;
+                border->RegisterPropertyChangedCallback(xaml::FrameworkElement::HeightProperty, ref new xaml::DependencyPropertyChangedCallback(
+                    [calls, begunAgain, beginningCall](xaml::DependencyObject^, xaml::DependencyProperty^)
+                    {
+                        const int call = ++*calls;
+                        if (call == beginningCall)
+                        {
+                            begunAgain->Begin();
+                        }
+                        if (call == 1)
+                        {
+                            throw ref new Platform::FailureException();
+                        }
+                    }));
+                storyboard->Begin();
+            });
+            error->WaitForDefault();
+            wh->WaitForIdle();
+
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(40.0, border->Height, L"The value of the new run is there."); });
+            VERIFY_ARE_EQUAL(1, error->TimesFired());
+        }
+    }
+
 } } } } } }

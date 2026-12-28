@@ -55,6 +55,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(SeekWorksAgainAfterRefusedValue)
             TEST_METHOD_PROPERTY(L"Description", L"Storyboard.SeekAlignedToLastTick fails for a time at which the property refuses the value of the animation. After the app has caught that error, a seek to another time of the same storyboard sets the value of that time.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ThrowingCallbacksDoNotHoldBackOtherAnimatedValues)
+            TEST_METHOD_PROPERTY(L"Description", L"When property changed callbacks of the app throw for two animated values of one frame, both values are set in that frame. None stays behind in the queue, where values would pile up with every further frame.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(StoryboardBegunAgainByThrowingCallbackGoesOn)
+            TEST_METHOD_PROPERTY(L"Description", L"A property changed callback of the app begins the storyboard again and the frame fails, either because the same call throws, or because an earlier call has thrown and this one comes from stopping the failed animation. The new run is not stopped and sets its value.")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
     };
 
 } } } } } }

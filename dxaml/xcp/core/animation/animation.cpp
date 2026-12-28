@@ -809,6 +809,7 @@ void CAnimation::TakeControlOfTarget(
     }
 
     m_hasControlOfTarget = true;
+    m_controlCount++;
 }
 
 void CAnimation::ReleaseControlOfTarget()
@@ -851,11 +852,18 @@ _Check_return_ HRESULT CAnimation::FinalizeIteration()
 
             // AnimationValueClear resets to base value if a HoldEnd value is not
             // provided.
+            const auto controlCount = m_controlCount;
             IFC_RETURN(DoAnimationValueOperation(
                 dummy, // pValue (No HoldEnd value)
                 AnimationValueClear,
                 FALSE /*isValueChangeIndependent*/
                 ));
+
+            // A callback of the app has begun this animation again, keep the new run.
+            if (controlCount != m_controlCount)
+            {
+                return S_OK;
+            }
         }
     }
 
@@ -1065,6 +1073,7 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
     HRESULT hr = S_OK;
     bool peggedPeer = false;
     bool peerIsPendingDelete = false;
+    const auto controlCount = m_controlCount;
 
     auto pDO = GetTargetObjectWeakRef().lock();
 
@@ -1208,8 +1217,16 @@ Cleanup:
         // The app gets this error and can go on. The value would be refused again in every frame, and a frame that fails
         // does no layout and no rendering. So this animation stops here, and the next frame goes on with everything else.
         // This is only for the tick of a frame. A seek returns the error to its caller, who can seek to another time.
-        IGNOREHR(FinalizeIteration());
-        ReleaseControlOfTarget();
+        // A callback of the app may have begun this animation again, before it threw or while the value is cleared here.
+        // That new run is not the failed one.
+        if (controlCount == m_controlCount)
+        {
+            IGNOREHR(FinalizeIteration());
+        }
+        if (controlCount == m_controlCount)
+        {
+            ReleaseControlOfTarget();
+        }
         GetContext()->RequestAdditionalFrame(RequestFrameReason::AnimationTick);
     }
 
