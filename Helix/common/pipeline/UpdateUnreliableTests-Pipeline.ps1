@@ -285,18 +285,8 @@ if($testRunsToProcess.Count -eq 0)
 #Only process the most recent test run to handle cases where the Job got re-run:
 $testRun = $testRunsToProcess[0]
 
-if(!$ReadOnlyTestMode)
-{
-    Write-Host "Marking test run `"$($testRun.name)`" as in progress so we can change its results to account for unreliable tests."
-    Invoke-RestMethod -Uri "$($testRun.url)?api-version=5.0" -Method Patch -Body (ConvertTo-Json @{ "state" = "InProgress" }) -Headers $azureDevOpsRestApiHeaders -ContentType "application/json" | Out-Null
-}
-
-# PublishTestResults@2 drops xUnit <reason> for skipped (NotExecuted) tests, leaving errorMessage empty.
-# Build a fallback lookup from the published xUnit XML files so retried tests still attach their _subresults.json.
-$subResultsMapFromXml = Get-SubResultsFileMapFromXUnitDir -TestResultsDirPath $TestResultsDirPath
-
-# Azure DevOps Rest API returns at most 1000 results at a time. We retrieve all pages first so duplicate
-# (outcome, testName) counts are accurate across page boundaries before resolving xUnit XML subresults.
+# Azure DevOps Rest API returns at most 1000 results at a time. We retrieve and validate completeness of all
+# pages before counting duplicates or writing any updates so a short page cannot make a duplicate look unique.
 $totalTests = $testrun.totalTests
 $sizeOfPage = 1000
 $pagesOfTests = [int][Math]::Ceiling($totalTests / $sizeOfPage)
@@ -311,15 +301,37 @@ For ($page=0; $page -lt $pagesOfTests; $page++)
     $testRunResultsUri = "$($testRun.url)/results?`$top=$sizeOfPage&`$skip=$numItemsToSkip&api-version=5.1"
     $testResults = Invoke-RestMethod -Uri $testRunResultsUri -Method Get -Headers $azureDevOpsRestApiHeaders
 
-    $totalTestsSeen += $testResults.count
+    $pageItems = @(if ($null -ne $testResults.value) { $testResults.value })
+    if (($null -ne $testResults.count) -and ($testResults.count -ne $pageItems.Count))
+    {
+        Write-Error "Page $page reported count $($testResults.count) but returned $($pageItems.Count) test results."
+        exit 1
+    }
+
+    $totalTestsSeen += $pageItems.Count
     $pagedResults += [pscustomobject]@{
         Uri = $testRunResultsUri
-        Results = @(if ($null -ne $testResults.value) { $testResults.value })
+        Results = $pageItems
     }
 }
 
+if ($totalTestsSeen -ne $totalTests)
+{
+    Write-Error "Expected to receive $totalTests tests, but retrieved $totalTestsSeen."
+    exit 1
+}
+
+# PublishTestResults@2 drops xUnit <reason> for skipped (NotExecuted) tests, leaving errorMessage empty.
+# Build a fallback lookup from the published xUnit XML files so retried tests still attach their _subresults.json.
+$subResultsMapFromXml = Get-SubResultsFileMapFromXUnitDir -TestResultsDirPath $TestResultsDirPath
 $adoOutcomeNameCounts = Get-AdoOutcomeNameCounts -PagedResults $pagedResults
 $warnedAmbiguousKeys = @{}
+
+if(!$ReadOnlyTestMode)
+{
+    Write-Host "Marking test run `"$($testRun.name)`" as in progress so we can change its results to account for unreliable tests."
+    Invoke-RestMethod -Uri "$($testRun.url)?api-version=5.0" -Method Patch -Body (ConvertTo-Json @{ "state" = "InProgress" }) -Headers $azureDevOpsRestApiHeaders -ContentType "application/json" | Out-Null
+}
 
 foreach ($pageData in $pagedResults)
 {
@@ -430,11 +442,6 @@ foreach ($pageData in $pagedResults)
 }
 
 Write-Host "Processed $totalTestsSeen / $totalTests tests"
-if($totalTestsSeen -ne $totalTests)
-{
-    Write-Error "Expected to recieve $totalTests tests."
-    exit 1
-}
 
     
 Write-Host "Finished updates. Re-marking test run `"$($testRun.name)`" as completed."

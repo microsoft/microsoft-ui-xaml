@@ -139,6 +139,7 @@ Describe 'UpdateUnreliableTests-Pipeline xUnit subresults lookup' {
 
         $script:state = @{
             Results = @()
+            TotalTestsOverride = $null
             Updates = @()
         }
 
@@ -148,13 +149,14 @@ Describe 'UpdateUnreliableTests-Pipeline xUnit subresults lookup' {
             param($Uri, $Method, $Body)
 
             if ($Method -eq 'Get' -and $Uri -match '/test/runs\?') {
+                $reportedTotal = if ($null -ne $state.TotalTestsOverride) { $state.TotalTestsOverride } else { $state.Results.Count }
                 return @{
                     value = @([pscustomobject]@{
                         id = 42
                         name = 'DevTestSuiteWin11-25H2x86chk1'
                         completedDate = '2026-12-22T10:00:00Z'
                         url = 'https://example.invalid/WinUI/_apis/test/Runs/42'
-                        totalTests = $state.Results.Count
+                        totalTests = $reportedTotal
                     })
                 }
             }
@@ -560,5 +562,28 @@ Describe 'UpdateUnreliableTests-Pipeline xUnit subresults lookup' {
         }
         # 1 warning for broken XML + 1 warning for ambiguous ADO duplicate.
         Assert-MockCalled Write-Warning -Times 2
+    }
+
+    It 'aborts before patching any result when ADO returns a short page' {
+        $testName = 'Microsoft.UI.Xaml.Tests.Controls.MultiplierTests.ShortPageDuplicate'
+        $subFile = '88881111_subresults.json'
+
+        Write-SubResultsJson -FileName $subFile -Errors @('[Error]: flake') -Results @(
+            @{ outcome = 'Failed'; duration = 100; errorIndex = 1 },
+            @{ outcome = 'Passed'; duration = 100 }
+        )
+
+        # Single XML entry matches the one returned row, but the run reports 2 total tests so a short page
+        # could hide a second copy with the same name and make the duplicate look unique if not checked first.
+        '<assemblies><assembly><collection><test name="' + $testName + '" result="Skip"><reason>' + $subFile + '</reason></test></collection></assembly></assemblies>' |
+            Set-Content -LiteralPath (Join-Path $script:testResultsDir 'testResults-ShortPage.xml') -Encoding UTF8
+
+        $script:state.TotalTestsOverride = 2
+        $script:state.Results = @(
+            [pscustomobject]@{ id = 90; outcome = 'NotExecuted'; testCaseTitle = $testName; automatedTestName = $testName }
+        )
+
+        { Invoke-UpdateScript } | Should Throw 'Expected to receive 2 tests, but retrieved 1.'
+        $script:state.Updates.Count | Should Be 0
     }
 }
