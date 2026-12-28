@@ -1132,6 +1132,7 @@ _Check_return_ HRESULT FlyoutBase::ShowAtCore(
     DBG_FLYOUT_TRACE(L">>> FlyoutBase::ShowAtCore()");
 
     openDelayed = false;
+    ++m_showRequestCount;
 
     auto oldPlacementTarget = m_tpPlacementTarget.Get();
 

@@ -31,6 +31,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             std::mutex lock;
             std::vector<int> newValues;
             int awaitedValue = -1;
+            int awaitedCopies = 1;
             std::shared_ptr<Event> awaitedArrived = std::make_shared<Event>();
 
             // Forgets earlier notifications and waits for the given value from now on.
@@ -39,7 +40,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 std::lock_guard<std::mutex> guard(lock);
                 newValues.clear();
                 awaitedValue = static_cast<int>(value);
+                awaitedCopies = 1;
                 awaitedArrived->Reset();
+            }
+
+            // Waits until the given value has arrived this many times, counting the ones recorded already.
+            void AwaitCopies(xaml_automation::ExpandCollapseState value, int copies)
+            {
+                std::lock_guard<std::mutex> guard(lock);
+                awaitedValue = static_cast<int>(value);
+                awaitedCopies = copies;
+                awaitedArrived->Reset();
+                SetIfArrived();
+            }
+
+            // The caller holds the lock.
+            void SetIfArrived()
+            {
+                if (std::count(newValues.begin(), newValues.end(), awaitedValue) >= awaitedCopies)
+                {
+                    awaitedArrived->Set();
+                }
             }
 
             std::vector<int> Snapshot()
@@ -83,7 +104,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 m_notifications->newValues.push_back(value);
                 if (value == m_notifications->awaitedValue)
                 {
-                    m_notifications->awaitedArrived->Set();
+                    m_notifications->SetIfArrived();
                 }
                 return S_OK;
             }
@@ -625,7 +646,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             // Runs the action and returns what the client was told until the window was idle again. The test marks the start
             // and the end with states that no AppBarButton has. A client in this process can get every notification more than
-            // once, so the copies of the first mark show how many of them stand for one.
+            // once, so the copies of the first mark show how many of them stand for one, and all copies of the last mark have
+            // to arrive before anything is counted.
             Told CountDuring(const std::function<void()>& action)
             {
                 const auto start = xaml_automation::ExpandCollapseState::LeafNode;
@@ -635,20 +657,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 action();
                 TestServices::WindowHelper->WaitForIdle();
                 RaiseMark(end);
-                VERIFY_IS_TRUE(m_notifications->awaitedArrived->WaitForNoThrow(std::chrono::milliseconds(5000)), L"The client should get the mark that the test raised.");
+                WaitForMark();
 
-                const auto values = m_notifications->Snapshot();
-                const auto countCopies = [&values](xaml_automation::ExpandCollapseState state)
+                const auto countCopies = [](const std::vector<int>& values, xaml_automation::ExpandCollapseState state)
                 {
                     return static_cast<int>(std::count(values.begin(), values.end(), static_cast<int>(state)));
                 };
-                const int copiesOfOne = countCopies(start);
+                const int copiesOfOne = countCopies(m_notifications->Snapshot(), start);
                 VERIFY_IS_GREATER_THAN(copiesOfOne, 0);
-                const auto count = [&](xaml_automation::ExpandCollapseState state) { return (countCopies(state) + copiesOfOne - 1) / copiesOfOne; };
+                m_notifications->AwaitCopies(end, copiesOfOne);
+                WaitForMark();
+
+                const auto values = m_notifications->Snapshot();
+                const auto count = [&](xaml_automation::ExpandCollapseState state)
+                {
+                    const int copies = countCopies(values, state);
+                    VERIFY_ARE_EQUAL(0, copies % copiesOfOne, L"Every notification should arrive as often as the first mark.");
+                    return copies / copiesOfOne;
+                };
                 return { count(xaml_automation::ExpandCollapseState::Expanded), count(xaml_automation::ExpandCollapseState::Collapsed) };
             }
 
         private:
+            void WaitForMark()
+            {
+                VERIFY_IS_TRUE(m_notifications->awaitedArrived->WaitForNoThrow(std::chrono::milliseconds(5000)), L"The client should get the mark that the test raised.");
+            }
+
             void RaiseMark(xaml_automation::ExpandCollapseState state)
             {
                 RunOnUIThread([&]()
@@ -669,31 +704,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // A CommandBar with one button, which has a Flyout, and the pattern that a client uses to expand it.
         struct PrimaryButtonScene
         {
+            xaml_controls::CommandBar^ commandBar = nullptr;
             xaml_controls::AppBarButton^ button = nullptr;
             xaml_controls::Flyout^ flyout = nullptr;
             xaml_automation::Provider::IExpandCollapseProvider^ expandCollapse = nullptr;
         };
+
+        // UI thread only.
+        xaml_controls::Flyout^ CreateCheckBoxFlyout()
+        {
+            auto flyout = ref new xaml_controls::Flyout();
+            flyout->AreOpenCloseAnimationsEnabled = false;
+            flyout->Content = ref new xaml_controls::CheckBox();
+            return flyout;
+        }
 
         void LoadPrimaryButton(PrimaryButtonScene& scene)
         {
             TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(900, 600));
             RunOnUIThread([&]()
             {
-                scene.flyout = ref new xaml_controls::Flyout();
-                scene.flyout->AreOpenCloseAnimationsEnabled = false;
+                scene.flyout = CreateCheckBoxFlyout();
                 scene.flyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
-                scene.flyout->Content = ref new xaml_controls::CheckBox();
                 scene.button = ref new xaml_controls::AppBarButton();
                 scene.button->Label = L"Options";
                 scene.button->Flyout = scene.flyout;
 
-                auto commandBar = ref new xaml_controls::CommandBar();
-                commandBar->HorizontalAlignment = xaml::HorizontalAlignment::Left;
-                commandBar->VerticalAlignment = xaml::VerticalAlignment::Top;
-                commandBar->Width = 300;
-                commandBar->PrimaryCommands->Append(scene.button);
+                scene.commandBar = ref new xaml_controls::CommandBar();
+                scene.commandBar->IsDynamicOverflowEnabled = false;
+                scene.commandBar->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+                scene.commandBar->VerticalAlignment = xaml::VerticalAlignment::Top;
+                scene.commandBar->Width = 300;
+                scene.commandBar->PrimaryCommands->Append(scene.button);
                 auto root = ref new xaml_controls::Grid();
-                root->Children->Append(commandBar);
+                root->Children->Append(scene.commandBar);
                 TestServices::WindowHelper->WindowContent = root;
 
                 auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scene.button);
@@ -867,8 +911,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         bool cancelOpening = true;
         bool wasCanceled = false;
         auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto commandBarOpened = std::make_shared<Event>();
         auto openingRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opening);
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        auto commandBarOpenedRegistration = CreateSafeEventRegistration(xaml_controls::AppBar, Opened);
         RunOnUIThread([&]()
         {
             openingRegistration.Attach(scene.flyout, [&]()
@@ -880,6 +928,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 }
             });
             openedRegistration.Attach(scene.flyout, [opened]() { opened->Set(); });
+            closedRegistration.Attach(scene.flyout, [closed]() { closed->Set(); });
+            commandBarOpenedRegistration.Attach(scene.commandBar, [commandBarOpened]() { commandBarOpened->Set(); });
         });
 
         // Each count has a client of its own, because a late copy of a notification from the first one must not end the second one.
@@ -895,17 +945,337 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, toldWhenCanceled.expanded, L"The app canceled the opening, so UI Automation clients should not be told that the button is Expanded.");
         VERIFY_ARE_EQUAL(0, toldWhenCanceled.collapsed, L"The button was Collapsed all the time, so UI Automation clients should not be told that it is Collapsed now.");
 
-        LOG_OUTPUT(L"The next Expand opens the flyout.");
-        const auto toldWhenOpened = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        LOG_OUTPUT(L"The app opens the flyout itself later. Expand didn't ask for this opening.");
+        const auto toldWhenAppOpened = ExpandCollapseCounter(scene.button).CountDuring([&]()
         {
             RunOnUIThread([&]()
             {
                 cancelOpening = false;
-                scene.expandCollapse->Expand();
+                scene.flyout->ShowAt(scene.button);
             });
             opened->WaitForDefault();
         });
+        VERIFY_ARE_EQUAL(0, toldWhenAppOpened.expanded, L"UI Automation clients should not be told that the button is Expanded when the app opens the flyout after a canceled Expand.");
+        RunOnUIThread([&]() { scene.flyout->Hide(); });
+        closed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The next Expand opens the flyout.");
+        const auto toldWhenOpened = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]() { scene.expandCollapse->Expand(); });
+            opened->WaitForDefault();
+        });
         VERIFY_ARE_EQUAL(1, toldWhenOpened.expanded, L"After Expand, UI Automation clients should be told once that the button is Expanded.");
+        RunOnUIThread([&]() { scene.flyout->Hide(); });
+        closed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The app cancels an opening again, and the button moves to the overflow.");
+        OverflowScene overflow;
+        overflow.commandBar = scene.commandBar;
+        auto closeCommandBarOnExit = wil::scope_exit([&overflow]() { CloseOverflowSceneNoThrow(overflow); });
+        RunOnUIThread([&]()
+        {
+            cancelOpening = true;
+            scene.expandCollapse->Expand();
+            cancelOpening = false;
+            scene.commandBar->PrimaryCommands->Clear();
+            scene.commandBar->SecondaryCommands->Append(scene.button);
+            scene.commandBar->IsOpen = true;
+        });
+        commandBarOpened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        const auto toldInOverflow = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]() { scene.expandCollapse->Expand(); });
+            opened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(1, toldInOverflow.expanded, L"After Expand in the overflow, UI Automation clients should be told once that the button is Expanded.");
+
+        RunOnUIThread([&]() { scene.expandCollapse = nullptr; });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyPrimaryAppBarButtonPeerExpandTellsWhenDelayedFlyoutOpens()
+    {
+        TestCleanupWrapper cleanup;
+
+        PrimaryButtonScene scene;
+        LoadPrimaryButton(scene);
+        xaml_controls::Flyout^ other = nullptr;
+        auto opened = std::make_shared<Event>();
+        auto otherOpened = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto otherOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        RunOnUIThread([&]()
+        {
+            other = ref new xaml_controls::Flyout();
+            other->AreOpenCloseAnimationsEnabled = false;
+            other->Content = ref new xaml_controls::CheckBox();
+            openedRegistration.Attach(scene.flyout, [opened]() { opened->Set(); });
+            otherOpenedRegistration.Attach(other, [otherOpened]() { otherOpened->Set(); });
+        });
+        auto hideOnExit = wil::scope_exit([&]()
+        {
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(scene.flyout);
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(other);
+        });
+
+        const auto told = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]() { other->ShowAt(scene.button); });
+            otherOpened->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Expand while another flyout is open. The button's flyout opens when that one has closed.");
+            RunOnUIThread([&]()
+            {
+                scene.expandCollapse->Expand();
+                VERIFY_IS_FALSE(scene.flyout->IsOpen, L"Precondition: the other flyout has to close first.");
+            });
+            opened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(1, told.expanded, L"When the flyout has opened after Expand, UI Automation clients should be told once that the button is Expanded.");
+
+        RunOnUIThread([&]() { scene.expandCollapse = nullptr; });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyPrimaryAppBarButtonPeerExpandTellsNothingAboutLaterOpening()
+    {
+        TestCleanupWrapper cleanup;
+
+        PrimaryButtonScene scene;
+        LoadPrimaryButton(scene);
+        xaml_controls::Flyout^ other = nullptr;
+        xaml_controls::Flyout^ replacement = nullptr;
+        bool cancelOpening = false;
+        auto canceled = std::make_shared<Event>();
+        auto opened = std::make_shared<Event>();
+        auto closed = std::make_shared<Event>();
+        auto otherOpened = std::make_shared<Event>();
+        auto replacementOpened = std::make_shared<Event>();
+        auto openingRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opening);
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        auto otherOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto replacementOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        RunOnUIThread([&]()
+        {
+            other = CreateCheckBoxFlyout();
+            replacement = CreateCheckBoxFlyout();
+            openingRegistration.Attach(scene.flyout, [&]()
+            {
+                if (cancelOpening)
+                {
+                    scene.flyout->Hide();
+                    canceled->Set();
+                }
+            });
+            openedRegistration.Attach(scene.flyout, [opened]() { opened->Set(); });
+            closedRegistration.Attach(scene.flyout, [closed]() { closed->Set(); });
+            otherOpenedRegistration.Attach(other, [otherOpened]() { otherOpened->Set(); });
+            replacementOpenedRegistration.Attach(replacement, [replacementOpened]() { replacementOpened->Set(); });
+        });
+        auto hideOnExit = wil::scope_exit([&]()
+        {
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(scene.flyout);
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(replacement);
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(other);
+        });
+
+        RunOnUIThread([&]() { other->ShowAt(scene.button); });
+        otherOpened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The app gives the button another flyout while Expand waits, and opens that one later.");
+        const auto toldAboutReplacement = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                scene.expandCollapse->Expand();
+                VERIFY_IS_FALSE(scene.flyout->IsOpen, L"Precondition: the other flyout has to close first.");
+                scene.button->Flyout = replacement;
+            });
+            opened->WaitForDefault();
+            RunOnUIThread([&]() { scene.flyout->Hide(); });
+            closed->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { replacement->ShowAt(scene.button); });
+            replacementOpened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(0, toldAboutReplacement.expanded, L"Expand didn't ask for the second flyout, so UI Automation clients should not be told that the button is Expanded.");
+
+        RunOnUIThread([&]()
+        {
+            scene.button->Flyout = scene.flyout;
+            other->ShowAt(scene.button);
+        });
+        otherOpened->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The app cancels the delayed opening, and opens the flyout itself later.");
+        const auto toldAfterCancel = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                cancelOpening = true;
+                scene.expandCollapse->Expand();
+            });
+            canceled->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                cancelOpening = false;
+                scene.flyout->ShowAt(scene.button);
+            });
+            opened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(0, toldAfterCancel.expanded, L"The app canceled the delayed opening, so UI Automation clients should not be told about a later one.");
+
+        RunOnUIThread([&]() { scene.expandCollapse = nullptr; });
+    }
+
+    void AppBarButtonCoverageIntegrationTests::VerifyPrimaryAppBarButtonPeerExpandTellsWhenOpenedHandlerExpandsReplacement()
+    {
+        TestCleanupWrapper cleanup;
+
+        PrimaryButtonScene scene;
+        LoadPrimaryButton(scene);
+        xaml_controls::Flyout^ replacement = nullptr;
+        auto replacementOpened = std::make_shared<Event>();
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto replacementOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        RunOnUIThread([&]()
+        {
+            replacement = CreateCheckBoxFlyout();
+            replacementOpenedRegistration.Attach(replacement, [replacementOpened]() { replacementOpened->Set(); });
+
+            // The app's handler has to run before the button's, so the button gets the flyout after it.
+            scene.button->Flyout = nullptr;
+            openedRegistration.Attach(scene.flyout, [&]()
+            {
+                scene.button->Flyout = replacement;
+                scene.expandCollapse->Expand();
+            });
+            scene.button->Flyout = scene.flyout;
+        });
+        auto hideOnExit = wil::scope_exit([&]()
+        {
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(scene.flyout);
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(replacement);
+        });
+
+        const auto told = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]() { scene.flyout->ShowAt(scene.button); });
+            replacementOpened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(1, told.expanded, L"When the second flyout has opened after Expand, UI Automation clients should be told once that the button is Expanded.");
+
+        // 2. If the replacement's Opening handler cancels it, the detached Opened handler must not report Expanded.
+        PopupsAndMenusTestHelpers::HideFlyoutNoThrow(replacement);
+        TestServices::WindowHelper->WaitForIdle();
+        xaml_controls::Flyout^ canceledReplacement = nullptr;
+        auto canceledReplacementOpening = std::make_shared<Event>();
+        auto canceledOpeningRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opening);
+        auto canceledOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        RunOnUIThread([&]()
+        {
+            canceledReplacement = CreateCheckBoxFlyout();
+            canceledOpeningRegistration.Attach(canceledReplacement, [canceledReplacement, canceledReplacementOpening]()
+            {
+                canceledReplacement->Hide();
+                canceledReplacementOpening->Set();
+            });
+
+            scene.button->Flyout = nullptr;
+            canceledOpenedRegistration.Attach(replacement, [&]()
+            {
+                scene.button->Flyout = canceledReplacement;
+                scene.expandCollapse->Expand();
+            });
+            scene.button->Flyout = replacement;
+        });
+        const auto toldWhenReplacementCanceled = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]() { replacement->ShowAt(scene.button); });
+            canceledReplacementOpening->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+        });
+        VERIFY_ARE_EQUAL(0, toldWhenReplacementCanceled.expanded, L"If the replacement flyout cancels its opening, UI Automation clients must not be told Expanded.");
+        PopupsAndMenusTestHelpers::HideFlyoutNoThrow(replacement);
+        TestServices::WindowHelper->WaitForIdle();
+
+        // 3. If an Opening handler cancels the current flyout, replaces Flyout and calls Expand(), Expanded is raised once.
+        xaml_controls::Flyout^ reentrantFirst = nullptr;
+        xaml_controls::Flyout^ reentrantSecond = nullptr;
+        auto reentrantSecondOpened = std::make_shared<Event>();
+        auto reentrantOpeningRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opening);
+        auto reentrantOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        RunOnUIThread([&]()
+        {
+            reentrantFirst = CreateCheckBoxFlyout();
+            reentrantSecond = CreateCheckBoxFlyout();
+            reentrantOpenedRegistration.Attach(reentrantSecond, [reentrantSecondOpened]() { reentrantSecondOpened->Set(); });
+            reentrantOpeningRegistration.Attach(reentrantFirst, [reentrantFirst, reentrantSecond, &scene]()
+            {
+                reentrantFirst->Hide();
+                scene.button->Flyout = reentrantSecond;
+                scene.expandCollapse->Expand();
+            });
+            scene.button->Flyout = reentrantFirst;
+        });
+        auto hideReentrantOnExit = wil::scope_exit([&]()
+        {
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(reentrantFirst);
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(reentrantSecond);
+        });
+        const auto toldReentrant = ExpandCollapseCounter(scene.button).CountDuring([&]()
+        {
+            RunOnUIThread([&]() { scene.expandCollapse->Expand(); });
+            reentrantSecondOpened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(1, toldReentrant.expanded, L"Re-entrant Opening replacement that calls Expand() must raise Expanded once, not twice.");
+
+        // 4. Expand() before the button has a XamlRoot must not leave m_expandShowRequest armed for a later ShowAt().
+        xaml_controls::AppBarButton^ detachedButton = nullptr;
+        xaml_controls::Flyout^ detachedFlyout = nullptr;
+        auto detachedOpened = std::make_shared<Event>();
+        auto detachedOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        RunOnUIThread([&]()
+        {
+            detachedButton = ref new xaml_controls::AppBarButton();
+            detachedFlyout = CreateCheckBoxFlyout();
+            detachedOpenedRegistration.Attach(detachedFlyout, [detachedOpened]() { detachedOpened->Set(); });
+            detachedButton->Flyout = detachedFlyout;
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(detachedButton);
+            auto expandCollapse = dynamic_cast<xaml_automation::Provider::IExpandCollapseProvider^>(
+                peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+            bool expandThrew = false;
+            try
+            {
+                expandCollapse->Expand();
+            }
+            catch (Platform::Exception^)
+            {
+                expandThrew = true;
+            }
+            VERIFY_IS_TRUE(expandThrew, L"Expand() without a XamlRoot fails in ShowAt and must clear m_expandShowRequest.");
+
+            auto hostPanel = safe_cast<xaml_controls::Panel^>(TestServices::WindowHelper->WindowContent);
+            hostPanel->Children->Append(detachedButton);
+        });
+        auto hideDetachedOnExit = wil::scope_exit([&]()
+        {
+            PopupsAndMenusTestHelpers::HideFlyoutNoThrow(detachedFlyout);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        const auto toldAfterNoXamlRoot = ExpandCollapseCounter(detachedButton).CountDuring([&]()
+        {
+            RunOnUIThread([&]() { detachedFlyout->ShowAt(detachedButton); });
+            detachedOpened->WaitForDefault();
+        });
+        VERIFY_ARE_EQUAL(0, toldAfterNoXamlRoot.expanded, L"Expand() before XamlRoot must not cause a later unrelated ShowAt() to raise Expanded.");
 
         RunOnUIThread([&]() { scene.expandCollapse = nullptr; });
     }

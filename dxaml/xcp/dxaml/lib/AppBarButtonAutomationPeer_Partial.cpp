@@ -6,6 +6,7 @@
 #include "AppBarButton.g.h"
 #include "AppBarButtonHelpers.h"
 #include "CommandBar.g.h"
+#include "FlyoutBase.g.h"
 #include "localizedResource.h"
 
 using namespace DirectUI;
@@ -185,14 +186,45 @@ _Check_return_ HRESULT AppBarButtonAutomationPeer::ExpandImpl()
                 IFC_RETURN(owner->get_Flyout(&flyout));
                 if (flyout)
                 {
-                    IFC_RETURN(flyout->ShowAt(owner.Get()));
-                }
+                    // Remember the request ShowAt is about to make, before app code runs and can replace the flyout.
+                    const uint32_t expectedRequest = flyout.Cast<FlyoutBase>()->GetShowRequestCount() + 1;
+                    owner->m_expandShowRequest = expectedRequest;
+                    const HRESULT showHr = flyout->ShowAt(owner.Get());
 
-                // The app can cancel the opening, so tell UI Automation clients only if the flyout is open now.
-                IFC_RETURN(owner->get_IsSubMenuOpen(&isOpen));
-                if (isOpen)
-                {
-                    IFC_RETURN(owner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
+                    ctl::ComPtr<xaml_primitives::IFlyoutBase> currentFlyout;
+                    const HRESULT getFlyoutHr = owner->get_Flyout(&currentFlyout);
+                    const bool sameFlyout = SUCCEEDED(getFlyoutHr) && ctl::are_equal(currentFlyout.Get(), flyout.Get());
+
+                    if (FAILED(showHr))
+                    {
+                        if (sameFlyout && owner->m_expandShowRequest == expectedRequest)
+                        {
+                            owner->m_expandShowRequest = 0;
+                        }
+                        IFC_RETURN(showHr);
+                    }
+                    IFC_RETURN(getFlyoutHr);
+
+                    // Re-check that the same flyout and show request are still active (ShowAt can return
+                    // before ShowAtCore, or an Opening handler can cancel and replace the flyout).
+                    if (sameFlyout && owner->m_expandShowRequest == expectedRequest)
+                    {
+                        if (flyout.Cast<FlyoutBase>()->GetShowRequestCount() != expectedRequest)
+                        {
+                            owner->m_expandShowRequest = 0;
+                        }
+                        else
+                        {
+                            // The app can cancel the opening, so tell UI Automation clients only if the flyout is open now.
+                            // It also isn't open yet if another flyout has to close first. The flyout's Opened event tells them then.
+                            IFC_RETURN(owner->get_IsSubMenuOpen(&isOpen));
+                            if (isOpen)
+                            {
+                                owner->m_expandShowRequest = 0;
+                                IFC_RETURN(owner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
+                            }
+                        }
+                    }
                 }
             }
         }

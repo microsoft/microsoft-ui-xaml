@@ -48,7 +48,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandTellsNothingAboutCanceledOpening)
-            TEST_METHOD_PROPERTY(L"Description", L"When the app hides the Flyout of a primary AppBarButton in its Opening event after Expand, UI Automation clients are not told that the button is Expanded. They are told it when the next Expand opens the Flyout.")
+            TEST_METHOD_PROPERTY(L"Description", L"When the app hides the Flyout of a primary AppBarButton in its Opening event after Expand, UI Automation clients are not told that the button is Expanded, also not when the app opens the Flyout later. They are told it once when a later Expand opens the Flyout, also after the button has moved to the overflow.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandTellsWhenDelayedFlyoutOpens)
+            TEST_METHOD_PROPERTY(L"Description", L"When another flyout has to close before the Flyout of a primary AppBarButton can open after Expand, UI Automation clients are told once that the button is Expanded, when the Flyout has opened.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandTellsNothingAboutLaterOpening)
+            TEST_METHOD_PROPERTY(L"Description", L"When the opening that Expand asked for has to wait for another flyout, and the app then replaces the button's Flyout or cancels the opening, UI Automation clients are not told that the button is Expanded when the app opens a Flyout later.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPrimaryAppBarButtonPeerExpandTellsWhenOpenedHandlerExpandsReplacement)
+            TEST_METHOD_PROPERTY(L"Description", L"When an Opened handler of the app replaces the Flyout of a primary AppBarButton and calls Expand, UI Automation clients are told once that the button is Expanded, when the new Flyout has opened.")
         END_TEST_METHOD()
     };
 

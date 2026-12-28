@@ -131,6 +131,10 @@ namespace DirectUI
         // Helper to which to delegate cascading menu functionality.
         TrackerPtr<CascadingMenuHelper> m_menuHelper;
 
+        // Set when a UI Automation client's Expand couldn't open the flyout at once: the flyout's show request count
+        // for that Expand. Zero when no opening is awaited.
+        uint32_t m_expandShowRequest{ 0 };
+
         // Helpers to track the current opened state of the flyout.
         bool m_isFlyoutClosing{ false };
         ctl::EventPtr<FlyoutBaseOpenedEventCallback> m_flyoutOpenedHandler;

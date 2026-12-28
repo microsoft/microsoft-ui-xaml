@@ -119,6 +119,9 @@ namespace DirectUI
             return m_tpPresenter.Get();
         }
 
+        // Counts the calls that asked this flyout to show, including calls that didn't open it.
+        uint32_t GetShowRequestCount() const { return m_showRequestCount; }
+
         _Check_return_ HRESULT get_XamlRootImpl(_Outptr_result_maybenull_ xaml::IXamlRoot** ppValue);
         _Check_return_ HRESULT put_XamlRootImpl(_In_opt_ xaml::IXamlRoot* pValue);
 
@@ -387,5 +390,7 @@ namespace DirectUI
         ctl::WeakRefPtr m_wrRootVisual;
 
         bool m_openingCanceled{ false };
+
+        uint32_t m_showRequestCount{ 0 };
     };
 }
