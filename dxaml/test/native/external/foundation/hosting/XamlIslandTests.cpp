@@ -2780,6 +2780,10 @@ void XamlIslandTests::DeviceLostTest()
     VERIFY_IS_NOT_NULL(d3d11DevicePtr_thread2_before);
     VERIFY_ARE_EQUAL(d3d11DevicePtr_thread1_before, d3d11DevicePtr_thread2_before);
 
+    // Keep the original device alive until the end of the test. Recovery releases it before it creates the new one, so
+    // without this reference the new device can be allocated at the same address and look like the old one.
+    wrl::ComPtr<IUnknown> originalDevice = reinterpret_cast<IUnknown*>(static_cast<INT_PTR>(d3d11DevicePtr_thread1_before));
+
     // Block UI Thread 2
     Event uiThreadBlock;
     Event uiThreadDone;
