@@ -235,7 +235,7 @@ winrt::Size TableViewCellsPanel::ArrangeOverride(winrt::Size const& finalSize)
         x += w;
 
         // A new cell gets its height only here, and so does a cell whose row grew or shrank.
-        if (auto const clip = index < m_frozenOverlapClips.size() ? m_frozenOverlapClips[index] : nullptr)
+        if (auto const clip = index < m_frozenOverlapClips.size() ? m_frozenOverlapClips[index].get() : nullptr)
         {
             auto rect = clip.Rect();
             const float height = child.RenderSize().Height;
@@ -271,10 +271,10 @@ void TableViewCellsPanel::ApplyFrozenColumnLayout(const winrt::Panel& host, doub
     // needed here; the same code pins the correct edge in both flow directions.
 
     auto const cellsPanel = host.try_as<winrt::TableViewCellsPanel>();
-    auto* const frozenOverlapClips = cellsPanel ? &winrt::get_self<TableViewCellsPanel>(cellsPanel)->m_frozenOverlapClips : nullptr;
-    if (frozenOverlapClips)
+    auto* const cellsPanelImpl = cellsPanel ? winrt::get_self<TableViewCellsPanel>(cellsPanel) : nullptr;
+    if (cellsPanelImpl)
     {
-        frozenOverlapClips->clear();
+        cellsPanelImpl->m_frozenOverlapClips.clear();
     }
 
     // Accumulate each cell's panel-space left edge from column ActualWidth.
@@ -340,10 +340,14 @@ void TableViewCellsPanel::ApplyFrozenColumnLayout(const winrt::Panel& host, doub
                     0.0f,
                     static_cast<float>(clipWidth),
                     clipHeight });
-                if (frozenOverlapClips)
+                if (cellsPanelImpl)
                 {
-                    frozenOverlapClips->resize(i + 1, nullptr);
-                    frozenOverlapClips->back() = geometry;
+                    auto& frozenOverlapClips = cellsPanelImpl->m_frozenOverlapClips;
+                    while (frozenOverlapClips.size() < i)
+                    {
+                        frozenOverlapClips.emplace_back(cellsPanelImpl);
+                    }
+                    frozenOverlapClips.emplace_back(cellsPanelImpl, geometry);
                 }
             }
             else

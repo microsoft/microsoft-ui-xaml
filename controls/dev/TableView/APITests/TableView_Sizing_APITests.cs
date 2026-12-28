@@ -3076,6 +3076,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 .Prepend(GetHeaderHost(tableView));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies a managed callback on a frozen-overlap clip that captures the cells panel does not keep the panel alive after removal.")]
+        public void VerifyCellsPanelIsCollectedWhenFrozenClipCallbackCapturesPanel()
+        {
+            var tracked = new Dictionary<string, WeakReference>();
+
+            RunAndUnloadCellsPanelWithCapturingClipCallback(tracked);
+
+            RunOnUIThread.Execute(() => Content = null);
+            TableViewLifetimeTestHelpers.AssertCollected(tracked);
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void AttachCapturingClipCallback(Geometry clip, Panel cellsHost)
+        {
+            clip.RegisterPropertyChangedCallback(
+                RectangleGeometry.RectProperty,
+                (sender, dp) => { _ = cellsHost.Children.Count; });
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private void RunAndUnloadCellsPanelWithCapturingClipCallback(Dictionary<string, WeakReference> tracked)
+        {
+            TableView tableView = null;
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateScrollableTable(columnCount: 6);
+                tableView.Columns[0].FrozenEdge = TableViewFrozenEdge.Leading;
+                LoadContent(tableView);
+            });
+
+            SettleLayout(tableView);
+            ScrollBodyTo(tableView, ScrollAxis.Horizontal, c_scrollOffset);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var row = GetProjectedRow(tableView, 0);
+                var cellsHost = GetCellsHost(row);
+                var clippedCell = GetRowCell(row, 1);
+                Verify.IsNotNull(clippedCell?.Clip, "Precondition: cell 1 must have a frozen-overlap clip.");
+                AttachCapturingClipCallback(clippedCell.Clip, cellsHost);
+                tracked["CellsHost"] = new WeakReference(cellsHost);
+                tableView = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
         // At c_scrollOffset the frozen column covers the second column completely and 40 px of the third one.
         private static void VerifyClippedUnderFrozenColumn(Panel cellsHost, string what)
         {
