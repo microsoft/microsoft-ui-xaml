@@ -154,6 +154,20 @@ winrt::IInspectable SelectionModel::SelectedItem()
     return item;
 }
 
+// Returns null if the index is gone. When a list changes, other listeners can ask for the selected item before the selection model hears of the
+// change. The count of the source cannot tell that, because it is cached until then.
+static winrt::IInspectable TryGetItemAt(const winrt::ItemsSourceView& source, int index)
+{
+    try
+    {
+        return source.GetAt(index);
+    }
+    catch (winrt::hresult_out_of_bounds const&)
+    {
+        return nullptr;
+    }
+}
+
 winrt::IVectorView<winrt::IInspectable> SelectionModel::SelectedItems()
 {
     if (!m_selectedItemsCached)
@@ -195,7 +209,7 @@ winrt::IVectorView<winrt::IInspectable> SelectionModel::SelectedItems()
 
                         MUX_ASSERT(targetIndex >= 0);
 
-                        item = node->ItemsSourceView().GetAt(targetIndex);
+                        item = TryGetItemAt(node->ItemsSourceView(), targetIndex);
                         break;
                     }
 
@@ -245,7 +259,11 @@ bool SelectionModel::IsSelectedItem(const winrt::IInspectable& item)
                 return false;
             }
 
-            auto const selectedItem = source.GetAt(selectedIndex);
+            auto const selectedItem = TryGetItemAt(source, selectedIndex);
+            if (!selectedItem)
+            {
+                return false;
+            }
             if (selectedItem == item)
             {
                 return true;

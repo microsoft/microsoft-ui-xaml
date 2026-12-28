@@ -67,6 +67,8 @@ public:
 
     void OnPreviewKeyDown(winrt::KeyRoutedEventArgs const& args);
     void OnKeyDown(winrt::KeyRoutedEventArgs const& args);
+    void OnGotFocus(winrt::RoutedEventArgs const& args);
+    void OnLostFocus(winrt::RoutedEventArgs const& args);
 
     bool IsFullScreenOrTabletMode();
 
@@ -225,8 +227,9 @@ private:
     void HandleTopNavigationMeasureOverride(winrt::Size const& availableSize);
     void HandleTopNavigationMeasureOverrideNormal(const winrt::Windows::Foundation::Size & availableSize);
     void HandleTopNavigationMeasureOverrideOverflow(const winrt::Windows::Foundation::Size & availableSize);
+    bool HasRoomForAllTopNavItems(float desiredWidth, float availableWidth);
     void SetOverflowButtonVisibility(winrt::Visibility const& visibility);
-    void SelectOverflowItem(winrt::IInspectable const& item, winrt::IndexPath const& ip);
+    void SelectOverflowItem(winrt::IInspectable const& item, winrt::IndexPath const& ip, float availableWidth);
     void SelectandMoveOverflowItem(winrt::IInspectable const& selectedItem, winrt::IndexPath const& selectedIndex, bool closeFlyout);
 
     void ResetAndRearrangeTopNavItems(winrt::Size const& availableSize);
@@ -241,6 +244,11 @@ private:
     void UpdateTopNavigationWidthCache();
 
     int GetSelectedItemIndex();
+    winrt::IInspectable GetSelectedTopLevelItem();
+    bool IsSelectedItemInOverflowMenu();
+    bool IsSelectedItemInClosedOverflowMenu();
+    void MoveSelectedOverflowItem(float availableWidth);
+    void UpdateIsTextBoxInBarFocused(winrt::IInspectable const& focusedElement);
     double GetPaneToggleButtonWidth();
     double GetPaneToggleButtonHeight();
 
@@ -547,6 +555,12 @@ private:
     bool m_isOpenPaneForInteraction{ false };
 
     bool m_moveTopNavOverflowItemOnFlyoutClose{ false };
+
+    // Set while the layout moves an item that was selected in code out of the overflow menu.
+    bool m_isMovingSelectedOverflowItem{ false };
+
+    // Set while a TextBox in the top bar has the focus, until its LostFocus event.
+    bool m_isTextBoxInBarFocused{ false };
 
     bool m_shouldIgnoreUIASelectionRaiseAsExpandCollapseWillRaise{ false };
 

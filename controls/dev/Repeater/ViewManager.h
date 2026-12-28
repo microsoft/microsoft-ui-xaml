@@ -28,6 +28,7 @@ public:
     void OnItemsSourceChanged(const winrt::IInspectable& source, const winrt::NotifyCollectionChangedEventArgs& args);
     void OnLayoutChanging();
     void OnOwnerArranged();
+    void UpdateFocusedElement();
 
 private:
 #pragma region GetElement providers
@@ -49,7 +50,6 @@ private:
 
     winrt::UIElement GetFocusedElement() const;
     void PinFocusedElementForLayoutChange();
-    void UpdateFocusedElement();
     void ReleasePendingUnpinFocusedElements(const winrt::UIElement& keepElement);
     void ReleasePendingUnpinFocusedElementAfterResetPool(const winrt::UIElement& element);
     bool TryConsumePendingUnpinFocusedElement(const winrt::UIElement& element);
