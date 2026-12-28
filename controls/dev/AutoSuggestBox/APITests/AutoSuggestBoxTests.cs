@@ -9,6 +9,7 @@ using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using System.Linq;
 using System.Collections.Generic;
+using System.Threading;
 using MUXControlsTestApp;
 using Windows.Foundation;
 
@@ -63,6 +64,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             AutoSuggestBox autoSuggestBox = null;
             TextBox textBox = null;
+            Popup popup = null;
             Border popupBorder = null;
             var inputRadius = new CornerRadius(8);
             var popupRadius = new CornerRadius(6);
@@ -104,7 +106,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 textBox = TestUtilities.FindDescendents<TextBox>(autoSuggestBox).Single(e => e.Name == "TextBox");
-                var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(autoSuggestBox.XamlRoot)
+                popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(autoSuggestBox.XamlRoot)
                     .Single(p => p.Name == "SuggestionsPopup");
                 popupBorder = (Border)popup.Child;
                 popupSize = new Size(popupBorder.ActualWidth, popupBorder.ActualHeight);
@@ -123,17 +125,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 MovePopupTo(openedAbove ? -120 : 40);
             });
             RunOnUIThread.WaitForTick();
-            RunOnUIThread.Execute(() =>
+            using var popupClosed = new AutoResetEvent(false);
+            try
             {
-                VerifyPopupPlacement(openedAbove);
-                autoSuggestBox.IsSuggestionListOpen = false;
-            });
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyPopupPlacement(openedAbove);
+                    popup.Closed += OnPopupClosed;
+                    autoSuggestBox.IsSuggestionListOpen = false;
+                });
+
+                // Corner restoration runs in the Closed handler, which can follow dispatcher idle.
+                TestUtilities.WaitForEvent(popupClosed);
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => popup.Closed -= OnPopupClosed);
+            }
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() =>
             {
                 Verify.AreEqual(inputRadius, textBox.CornerRadius);
                 Verify.AreEqual(popupRadius, popupBorder.CornerRadius);
             });
+
+            void OnPopupClosed(object sender, object args) => popupClosed.Set();
 
             void MovePopupTo(double y)
             {
