@@ -1630,6 +1630,103 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(0, keysThatChangedComboBox);
     }
 
+    void ComboBoxIntegrationTests::KeysOnPopupItemReferencedByHeaderWithHeaderTemplateStillWork()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::ComboBoxItem^ middleItem = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>"
+                L"    <DataTemplate x:Key='captionTemplate'><TextBlock Text='Caption' /></DataTemplate>"
+                L"  </StackPanel.Resources>"
+                L"  <ComboBox x:Name='comboBox' Width='222' Margin='25' SelectedIndex='1' HeaderTemplate='{StaticResource captionTemplate}'>"
+                L"    <ComboBoxItem Content='Small' />"
+                L"    <ComboBoxItem x:Name='middleItem' Content='Medium' />"
+                L"    <ComboBoxItem Content='Large' />"
+                L"  </ComboBox>"
+                L"</StackPanel>"));
+
+            comboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"comboBox"));
+            middleItem = safe_cast<xaml_controls::ComboBoxItem^>(rootPanel->FindName(L"middleItem"));
+            comboBox->Header = middleItem;
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_IS_NOT_NULL(comboBox);
+        VERIFY_IS_NOT_NULL(middleItem);
+
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Keyboard);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Down();
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        ComboBoxHelper::VerifySelectedIndex(comboBox, 2);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+        });
+    }
+
+    void ComboBoxIntegrationTests::AltGamepadDPadDownInEditableDescriptionDoesNotChangeText()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::Button^ descriptionButton = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <ComboBox x:Name='comboBox' Width='222' Margin='25' IsEditable='True' SelectedIndex='1'>"
+                L"    <ComboBox.Description><Button x:Name='descriptionButton' Content='More' /></ComboBox.Description>"
+                L"    <ComboBoxItem Content='Small' />"
+                L"    <ComboBoxItem Content='Medium' />"
+                L"    <ComboBoxItem Content='Large' />"
+                L"  </ComboBox>"
+                L"</StackPanel>"));
+
+            comboBox = safe_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"comboBox"));
+            descriptionButton = safe_cast<xaml_controls::Button^>(rootPanel->FindName(L"descriptionButton"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        VERIFY_IS_NOT_NULL(comboBox);
+        VERIFY_IS_NOT_NULL(descriptionButton);
+
+        RunOnUIThread([&]()
+        {
+            comboBox->IsDropDownOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        if (!FocusForKeys(descriptionButton))
+        {
+            return;
+        }
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_alt#$d$_GamepadDpadDown#$u$_GamepadDpadDown#$u$_alt");
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Medium"), comboBox->Text);
+        });
+
+        VerifyKeyClosesOpenDropDown(comboBox, descriptionButton, L"$d$_alt#$d$_down#$u$_down#$u$_alt");
+    }
+
     void ComboBoxIntegrationTests::CanCycleThroughItemsWithMouseWheel()
     {
         TestCleanupWrapper cleanup;

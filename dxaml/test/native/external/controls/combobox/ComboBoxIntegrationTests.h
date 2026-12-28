@@ -161,6 +161,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that keys pressed on a button in the Header or Description don't change the selection or open a ComboBox whose template gives the two presenters other names.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(KeysOnPopupItemReferencedByHeaderWithHeaderTemplateStillWork)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Down and Enter still work on a popup ComboBoxItem even when Header refers to that item and HeaderTemplate renders a separate caption.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(AltGamepadDPadDownInEditableDescriptionDoesNotChangeText)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Alt + Gamepad D-pad Down from an element in Description does not change editable ComboBox text.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateKeyboardInteraction)
             TEST_METHOD_PROPERTY(L"Description", L"Uses the keyboard to open a ComboBox, change the selection and close the ComboBox.")
         END_TEST_METHOD()

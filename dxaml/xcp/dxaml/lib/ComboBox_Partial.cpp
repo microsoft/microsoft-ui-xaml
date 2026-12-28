@@ -2700,7 +2700,7 @@ _Check_return_ HRESULT ComboBox::OnKeyDownPrivate(
             key == wsy::VirtualKey_Escape ||
             key == wsy::VirtualKey_Tab ||
             key == wsy::VirtualKey_F4 ||
-            ((key == wsy::VirtualKey_Up || key == wsy::VirtualKey_Down) && 0 != (modifierKeys & wsy::VirtualKeyModifiers_Menu));
+            ((originalKey == wsy::VirtualKey_Up || originalKey == wsy::VirtualKey_Down) && 0 != (modifierKeys & wsy::VirtualKeyModifiers_Menu));
 
         if (!bIsDropDownOpen || !isClosingKey)
         {
@@ -4622,14 +4622,16 @@ _Check_return_ HRESULT ComboBox::IsEventSourceInHeaderOrDescription(
         return object ? object.Cast<DependencyObject>()->GetHandle() : nullptr;
     };
 
-    // A custom template can give the presenters other names, so look for the Header and Description values too.
-    // That finds values that are elements. What a data template makes from a value is found only by the presenter's name.
+    CDependencyObject* const pHeaderPresenterNoRef = getHandle(m_tpHeaderContentPresenterPart.AsOrNull<IDependencyObject>());
+    CDependencyObject* const pDescriptionPresenterNoRef = getHandle(spDescriptionPresenter);
+
+    // A custom template can give the presenters other names, so fall back to the Header and Description values only
+    // when the named presenter is missing. When a presenter is present, a HeaderTemplate can display a separate caption
+    // while Header itself holds an element (such as a ComboBoxItem in Items).
     CDependencyObject* const headerAndDescription[] =
     {
-        getHandle(m_tpHeaderContentPresenterPart.AsOrNull<IDependencyObject>()),
-        getHandle(spHeader.AsOrNull<IDependencyObject>()),
-        getHandle(spDescriptionPresenter),
-        getHandle(spDescription.AsOrNull<IDependencyObject>()),
+        pHeaderPresenterNoRef ? pHeaderPresenterNoRef : getHandle(spHeader.AsOrNull<IDependencyObject>()),
+        pDescriptionPresenterNoRef ? pDescriptionPresenterNoRef : getHandle(spDescription.AsOrNull<IDependencyObject>()),
     };
 
     // Go from the source up to the ComboBox the way key events are routed: through the core tree, so that text
