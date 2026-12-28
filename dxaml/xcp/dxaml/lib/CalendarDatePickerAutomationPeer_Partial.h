@@ -28,6 +28,9 @@ namespace DirectUI
         _Check_return_ HRESULT get_ValueImpl(_Out_ HSTRING* value);
 
         // Methods.
-        _Check_return_ HRESULT SetValueImpl(HSTRING value);        
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        IFACEMETHOD(SetValue)(_In_opt_ HSTRING value) override;
+#endif
+        _Check_return_ HRESULT SetValueImpl(_In_opt_ HSTRING value);        
     };
 }

@@ -403,11 +403,13 @@ CalendarDatePicker::CalendarDatePicker()
     , m_shouldPerformActions(false)
     , m_isSelectedDatesChangingInternally(false)
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    , m_calendarButtonPressedPointerId(0)
     , m_dateOrTextGeneration(0)
     , m_isEditableModeConfigured(false)
     , m_isSyncingText(false)
     , m_isCommittingText(false)
     , m_hasPendingTextChange(false)
+    , m_isPressedOnCalendarButton(false)
 #endif
 {
 }
@@ -527,8 +529,11 @@ CalendarDatePicker::OnApplyTemplate()
 
 #if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
     IFC_RETURN(DisableEditableMode());
+    IFC_RETURN(DetachHandler(m_epCalendarViewPreviewKeyDownHandler, m_tpCalendarView));
     m_tpEditableText.Clear();
     m_tpCalendarButtonOverlay.Clear();
+    m_isPressedOnCalendarButton = false;
+    m_calendarButtonPressedPointerId = 0;
 #endif
 
     IFC_RETURN(DetachHandler(m_epFlyoutOpenedHandler, m_tpFlyout));
@@ -616,6 +621,16 @@ CalendarDatePicker::OnApplyTemplate()
             return OnSelectedDatesChanged(pSender, pArgs);
 
         }));
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        // Handle F4 / Alt+Down on the flyout CalendarView so the shortcut closes the flyout
+        // even when focus is inside the popup and the picker is nested in a panel.
+        IFC_RETURN(m_epCalendarViewPreviewKeyDownHandler.AttachEventHandler(m_tpCalendarView.Cast<CalendarView>(),
+            [this](IInspectable* pSender, xaml_input::IKeyRoutedEventArgs* pArgs)
+        {
+            return OnCalendarViewPreviewKeyDown(pSender, pArgs);
+        }));
+#endif
 
         // check if we requested any operations that require CalendarView template part
         if (m_isYearDecadeViewDimensionRequested)
@@ -1330,7 +1345,31 @@ IFACEMETHODIMP CalendarDatePicker::OnPointerExited(_In_ xaml_input::IPointerRout
 
 IFACEMETHODIMP CalendarDatePicker::OnGotFocus(_In_ xaml::IRoutedEventArgs* pArgs)
 {
-    return UpdateVisualState();
+    IFC_RETURN(CalendarDatePickerGenerated::OnGotFocus(pArgs));
+    IFC_RETURN(UpdateVisualState());
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    // When tabbing or focusing the outer CalendarDatePicker in editable mode, forward focus
+    // into EditableText so keyboard typing and commit shortcuts work immediately.
+    if (IsEditable() && m_tpEditableText && !EditableTextHasFocus())
+    {
+        CContentRoot* contentRoot = VisualTree::GetContentRootForElement(GetHandle());
+        auto lastInputDeviceType = contentRoot ? contentRoot->GetInputManager().GetLastInputDeviceType() : DirectUI::InputDeviceType::None;
+        if (lastInputDeviceType != DirectUI::InputDeviceType::GamepadOrRemote)
+        {
+            xaml::FocusState focusState = xaml::FocusState_Programmatic;
+            IFC_RETURN(get_FocusState(&focusState));
+            if (focusState == xaml::FocusState_Unfocused)
+            {
+                focusState = xaml::FocusState_Programmatic;
+            }
+            BOOLEAN isFocused = FALSE;
+            IFC_RETURN(m_tpEditableText.Cast<TextBox>()->Focus(focusState, &isFocused));
+        }
+    }
+#endif
+
+    return S_OK;
 }
 
 IFACEMETHODIMP CalendarDatePicker::OnLostFocus(_In_ xaml::IRoutedEventArgs* pArgs)
@@ -1519,6 +1558,52 @@ bool CalendarDatePicker::IsEditable()
     return !!isEditable;
 }
 
+bool CalendarDatePicker::EditableTextHasFocus()
+{
+    if (m_tpEditableText)
+    {
+        const auto focusManager = VisualTree::GetFocusManagerForElement(GetHandle());
+        if (focusManager)
+        {
+            return (m_tpEditableText.Cast<TextBox>()->GetHandle() == focusManager->GetFocusedElementNoRef());
+        }
+    }
+    return false;
+}
+
+_Check_return_ HRESULT CalendarDatePicker::ProcessTabStopOverride(
+    _In_opt_ DependencyObject* pFocusedElement,
+    _In_opt_ DependencyObject* pCandidateTabStopElement,
+    const bool isBackward,
+    const bool didCycleFocusAtRootVisualScope,
+    _Outptr_result_maybenull_ DependencyObject** ppNewTabStop,
+    _Out_ BOOLEAN* pIsTabStopOverridden)
+{
+    *ppNewTabStop = nullptr;
+    *pIsTabStopOverridden = FALSE;
+
+    // Skip the outer CalendarDatePicker on Shift+Tab out of EditableText so reverse-tab
+    // moves to the previous control instead of bouncing back into EditableText.
+    if (IsEditable() && m_tpEditableText && isBackward)
+    {
+        CContentRoot* contentRoot = VisualTree::GetContentRootForElement(GetHandle());
+        if (contentRoot && contentRoot->GetInputManager().GetLastInputDeviceType() == DirectUI::InputDeviceType::Keyboard)
+        {
+            xref_ptr<CDependencyObject> newTabStop;
+            newTabStop = contentRoot->GetFocusManagerNoRef()->GetPreviousTabStop(GetHandle());
+            if (newTabStop)
+            {
+                ctl::ComPtr<DependencyObject> spNewTabStop;
+                IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(newTabStop, &spNewTabStop));
+                IFC_RETURN(spNewTabStop.MoveTo(ppNewTabStop));
+                *pIsTabStopOverridden = TRUE;
+            }
+        }
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT CalendarDatePicker::CommitTextFromAutomation(_In_opt_ HSTRING value)
 {
     ++m_dateOrTextGeneration;
@@ -1634,12 +1719,52 @@ _Check_return_ HRESULT CalendarDatePicker::SetupEditableMode()
                 return OnEditableTextTextChanged(pSender, pArgs);
             }));
 
+        // Listen to PreviewKeyDown so Alt+Down and F4 are intercepted before TextBox handles them.
+        IFC_RETURN(m_epEditableTextPreviewKeyDownHandler.AttachEventHandler(
+            editableTextBox,
+            [this](IInspectable* pSender, xaml_input::IKeyRoutedEventArgs* pArgs)
+            {
+                return OnEditableTextPreviewKeyDown(pSender, pArgs);
+            }));
+
+        IFC_RETURN(m_epEditableTextKeyDownHandler.AttachEventHandler(
+            editableTextBox,
+            [this](IInspectable* pSender, xaml_input::IKeyRoutedEventArgs* pArgs)
+            {
+                return OnEditableTextKeyDown(pSender, pArgs);
+            }));
+
         IFC_RETURN(m_epEditableTextLostFocusHandler.AttachEventHandler(
             editableTextBox,
             [this](IInspectable* pSender, xaml::IRoutedEventArgs* pArgs)
             {
                 return OnEditableTextLostFocus(pSender, pArgs);
             }));
+
+        if (m_tpCalendarButtonOverlay)
+        {
+            auto overlayBorder = m_tpCalendarButtonOverlay.Cast<Border>();
+            IFC_RETURN(m_epCalendarButtonOverlayPointerPressedHandler.AttachEventHandler(
+                overlayBorder,
+                [this](IInspectable* pSender, xaml_input::IPointerRoutedEventArgs* pArgs)
+                {
+                    return OnCalendarButtonOverlayPointerPressed(pSender, pArgs);
+                }));
+
+            IFC_RETURN(m_epCalendarButtonOverlayPointerReleasedHandler.AttachEventHandler(
+                overlayBorder,
+                [this](IInspectable* pSender, xaml_input::IPointerRoutedEventArgs* pArgs)
+                {
+                    return OnCalendarButtonOverlayPointerReleased(pSender, pArgs);
+                }));
+
+            IFC_RETURN(m_epCalendarButtonOverlayPointerCaptureLostHandler.AttachEventHandler(
+                overlayBorder,
+                [this](IInspectable* pSender, xaml_input::IPointerRoutedEventArgs* pArgs)
+                {
+                    return OnCalendarButtonOverlayPointerCanceledOrCaptureLost(pSender, pArgs);
+                }));
+        }
 
         m_isEditableModeConfigured = true;
     }
@@ -1652,7 +1777,12 @@ _Check_return_ HRESULT CalendarDatePicker::DisableEditableMode()
     if (m_isEditableModeConfigured)
     {
         IFC_RETURN(DetachHandler(m_epEditableTextTextChangedHandler, m_tpEditableText));
+        IFC_RETURN(DetachHandler(m_epEditableTextPreviewKeyDownHandler, m_tpEditableText));
+        IFC_RETURN(DetachHandler(m_epEditableTextKeyDownHandler, m_tpEditableText));
         IFC_RETURN(DetachHandler(m_epEditableTextLostFocusHandler, m_tpEditableText));
+        IFC_RETURN(DetachHandler(m_epCalendarButtonOverlayPointerPressedHandler, m_tpCalendarButtonOverlay));
+        IFC_RETURN(DetachHandler(m_epCalendarButtonOverlayPointerReleasedHandler, m_tpCalendarButtonOverlay));
+        IFC_RETURN(DetachHandler(m_epCalendarButtonOverlayPointerCaptureLostHandler, m_tpCalendarButtonOverlay));
         m_isEditableModeConfigured = false;
     }
 
@@ -1671,6 +1801,8 @@ _Check_return_ HRESULT CalendarDatePicker::DisableEditableMode()
         IFC_RETURN(m_tpDateText.Cast<TextBlock>()->put_Visibility(xaml::Visibility_Visible));
     }
 
+    m_isPressedOnCalendarButton = false;
+    m_calendarButtonPressedPointerId = 0;
     return S_OK;
 }
 
@@ -2162,6 +2294,75 @@ _Check_return_ HRESULT CalendarDatePicker::OnEditableTextTextChanged(
     return S_OK;
 }
 
+_Check_return_ HRESULT CalendarDatePicker::OnEditableTextPreviewKeyDown(
+    _In_ IInspectable* pSender,
+    _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
+{
+    boolean isHandled = false;
+    IFC_RETURN(pArgs->get_Handled(&isHandled));
+    if (isHandled)
+    {
+        return S_OK;
+    }
+
+    wsy::VirtualKey key = wsy::VirtualKey_None;
+    wsy::VirtualKeyModifiers modifiers = wsy::VirtualKeyModifiers_None;
+    IFC_RETURN(GetKeyboardModifiers(&modifiers));
+    IFC_RETURN(pArgs->get_Key(&key));
+
+    if ((modifiers == wsy::VirtualKeyModifiers_Menu && key == wsy::VirtualKey_Down) ||
+        (modifiers == wsy::VirtualKeyModifiers_None && key == wsy::VirtualKey_F4))
+    {
+        BOOLEAN isCalendarOpen = FALSE;
+        IFC_RETURN(get_IsCalendarOpen(&isCalendarOpen));
+        if (!isCalendarOpen && m_tpEditableText)
+        {
+            wrl_wrappers::HString editableText;
+            IFC_RETURN(m_tpEditableText->get_Text(editableText.GetAddressOf()));
+            IFC_RETURN(CommitText(editableText.Get()));
+        }
+        IFC_RETURN(put_IsCalendarOpen(!isCalendarOpen));
+        IFC_RETURN(pArgs->put_Handled(TRUE));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarDatePicker::OnEditableTextKeyDown(
+    _In_ IInspectable* pSender,
+    _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
+{
+    boolean isHandled = false;
+    IFC_RETURN(pArgs->get_Handled(&isHandled));
+    if (isHandled)
+    {
+        return S_OK;
+    }
+
+    wsy::VirtualKey key = wsy::VirtualKey_None;
+    wsy::VirtualKeyModifiers modifiers = wsy::VirtualKeyModifiers_None;
+    IFC_RETURN(GetKeyboardModifiers(&modifiers));
+    IFC_RETURN(pArgs->get_Key(&key));
+
+    if (modifiers == wsy::VirtualKeyModifiers_None && key == wsy::VirtualKey_Enter)
+    {
+        wrl_wrappers::HString editableText;
+        if (m_tpEditableText)
+        {
+            IFC_RETURN(m_tpEditableText->get_Text(editableText.GetAddressOf()));
+        }
+        IFC_RETURN(pArgs->put_Handled(TRUE));
+        IFC_RETURN(CommitText(editableText.Get()));
+    }
+    else if (modifiers == wsy::VirtualKeyModifiers_None && key == wsy::VirtualKey_Escape)
+    {
+        IFC_RETURN(pArgs->put_Handled(TRUE));
+        IFC_RETURN(RevertEditableText());
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT CalendarDatePicker::OnEditableTextLostFocus(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
@@ -2174,6 +2375,208 @@ _Check_return_ HRESULT CalendarDatePicker::OnEditableTextLostFocus(
     wrl_wrappers::HString editableText;
     IFC_RETURN(m_tpEditableText->get_Text(editableText.GetAddressOf()));
     IFC_RETURN(CommitText(editableText.Get()));
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarDatePicker::OnCalendarViewPreviewKeyDown(
+    _In_ IInspectable* pSender,
+    _In_ xaml_input::IKeyRoutedEventArgs* pArgs)
+{
+    if (!IsEditable())
+    {
+        return S_OK;
+    }
+
+    boolean isHandled = false;
+    IFC_RETURN(pArgs->get_Handled(&isHandled));
+    if (isHandled)
+    {
+        return S_OK;
+    }
+
+    wsy::VirtualKey key = wsy::VirtualKey_None;
+    wsy::VirtualKeyModifiers modifiers = wsy::VirtualKeyModifiers_None;
+    IFC_RETURN(GetKeyboardModifiers(&modifiers));
+    IFC_RETURN(pArgs->get_Key(&key));
+
+    if ((modifiers == wsy::VirtualKeyModifiers_Menu && key == wsy::VirtualKey_Down) ||
+        (modifiers == wsy::VirtualKeyModifiers_None && key == wsy::VirtualKey_F4))
+    {
+        BOOLEAN isCalendarOpen = FALSE;
+        IFC_RETURN(get_IsCalendarOpen(&isCalendarOpen));
+        if (isCalendarOpen)
+        {
+            IFC_RETURN(put_IsCalendarOpen(FALSE));
+            IFC_RETURN(pArgs->put_Handled(TRUE));
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarDatePicker::OnCalendarButtonOverlayPointerPressed(
+    _In_ IInspectable* pSender,
+    _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
+{
+    boolean isEnabled = false;
+    IFC_RETURN(get_IsEnabled(&isEnabled));
+    if (!isEnabled || !m_tpCalendarButtonOverlay)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
+    ctl::ComPtr<ixp::IPointerPointProperties> spPointerProperties;
+    IFC_RETURN(pArgs->GetCurrentPoint(m_tpCalendarButtonOverlay.Cast<Border>(), &spPointerPoint));
+    IFCPTR_RETURN(spPointerPoint);
+    IFC_RETURN(spPointerPoint->get_Properties(&spPointerProperties));
+    IFCPTR_RETURN(spPointerProperties);
+
+    mui::PointerDeviceType deviceType = mui::PointerDeviceType_Mouse;
+    IFC_RETURN(spPointerPoint->get_PointerDeviceType(&deviceType));
+
+    boolean isPrimaryPress = true;
+    if (deviceType == mui::PointerDeviceType_Mouse)
+    {
+        IFC_RETURN(spPointerProperties->get_IsLeftButtonPressed(&isPrimaryPress));
+    }
+
+    if (isPrimaryPress)
+    {
+        UINT32 pointerId = 0;
+        IFC_RETURN(spPointerPoint->get_PointerId(&pointerId));
+
+        ctl::ComPtr<xaml_input::IPointer> spPointer;
+        IFC_RETURN(pArgs->get_Pointer(&spPointer));
+        if (spPointer)
+        {
+            BOOLEAN captured = FALSE;
+            IFC_RETURN(m_tpCalendarButtonOverlay.Cast<Border>()->CapturePointer(spPointer.Get(), &captured));
+        }
+
+        m_isPressedOnCalendarButton = true;
+        m_calendarButtonPressedPointerId = pointerId;
+        IFC_RETURN(pArgs->put_Handled(TRUE));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarDatePicker::OnCalendarButtonOverlayPointerReleased(
+    _In_ IInspectable* pSender,
+    _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
+{
+    boolean isEnabled = false;
+    IFC_RETURN(get_IsEnabled(&isEnabled));
+    if (!isEnabled || !m_tpCalendarButtonOverlay)
+    {
+        m_isPressedOnCalendarButton = false;
+        m_calendarButtonPressedPointerId = 0;
+        return S_OK;
+    }
+
+    if (!m_isPressedOnCalendarButton)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
+    ctl::ComPtr<ixp::IPointerPointProperties> spPointerProperties;
+    IFC_RETURN(pArgs->GetCurrentPoint(m_tpCalendarButtonOverlay.Cast<Border>(), &spPointerPoint));
+    IFCPTR_RETURN(spPointerPoint);
+    IFC_RETURN(spPointerPoint->get_Properties(&spPointerProperties));
+    IFCPTR_RETURN(spPointerProperties);
+
+    UINT32 pointerId = 0;
+    IFC_RETURN(spPointerPoint->get_PointerId(&pointerId));
+    if (pointerId != m_calendarButtonPressedPointerId)
+    {
+        return S_OK;
+    }
+
+    mui::PointerDeviceType deviceType = mui::PointerDeviceType_Mouse;
+    IFC_RETURN(spPointerPoint->get_PointerDeviceType(&deviceType));
+    if (deviceType == mui::PointerDeviceType_Mouse)
+    {
+        ixp::PointerUpdateKind updateKind = ixp::PointerUpdateKind_Other;
+        IFC_RETURN(spPointerProperties->get_PointerUpdateKind(&updateKind));
+        if (updateKind != ixp::PointerUpdateKind_LeftButtonReleased)
+        {
+            return S_OK;
+        }
+    }
+
+    m_isPressedOnCalendarButton = false;
+    m_calendarButtonPressedPointerId = 0;
+
+    ctl::ComPtr<xaml_input::IPointer> spPointer;
+    IFC_RETURN(pArgs->get_Pointer(&spPointer));
+    if (spPointer)
+    {
+        IFC_RETURN(m_tpCalendarButtonOverlay.Cast<Border>()->ReleasePointerCapture(spPointer.Get()));
+    }
+
+    // Only activate if released inside the overlay bounds.
+    wf::Point position{};
+    DOUBLE actualWidth = 0.0;
+    DOUBLE actualHeight = 0.0;
+    IFC_RETURN(spPointerPoint->get_Position(&position));
+    IFC_RETURN(m_tpCalendarButtonOverlay.Cast<Border>()->get_ActualWidth(&actualWidth));
+    IFC_RETURN(m_tpCalendarButtonOverlay.Cast<Border>()->get_ActualHeight(&actualHeight));
+
+    const bool isInside =
+        position.X >= 0.0 && position.X <= actualWidth &&
+        position.Y >= 0.0 && position.Y <= actualHeight;
+
+    IFC_RETURN(pArgs->put_Handled(TRUE));
+
+    if (isInside)
+    {
+        BOOLEAN isCalendarOpen = FALSE;
+        IFC_RETURN(get_IsCalendarOpen(&isCalendarOpen));
+        if (!isCalendarOpen && m_tpEditableText)
+        {
+            wrl_wrappers::HString editableText;
+            IFC_RETURN(m_tpEditableText->get_Text(editableText.GetAddressOf()));
+            IFC_RETURN(CommitText(editableText.Get()));
+        }
+
+        IFC_RETURN(put_IsCalendarOpen(!isCalendarOpen));
+
+        ElementSoundPlayerService* soundPlayerService = DXamlCore::GetCurrent()->GetElementSoundPlayerServiceNoRef();
+        IFC_RETURN(soundPlayerService->RequestInteractionSoundForElement(xaml::ElementSoundKind_Invoke, this));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CalendarDatePicker::OnCalendarButtonOverlayPointerCanceledOrCaptureLost(
+    _In_ IInspectable* pSender,
+    _In_ xaml_input::IPointerRoutedEventArgs* pArgs)
+{
+    if (!m_isPressedOnCalendarButton)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<ixp::IPointerPoint> spPointerPoint;
+    IFC_RETURN(pArgs->GetCurrentPoint(nullptr, &spPointerPoint));
+    if (spPointerPoint)
+    {
+        UINT32 pointerId = 0;
+        IFC_RETURN(spPointerPoint->get_PointerId(&pointerId));
+        if (pointerId == m_calendarButtonPressedPointerId)
+        {
+            m_isPressedOnCalendarButton = false;
+            m_calendarButtonPressedPointerId = 0;
+        }
+    }
+    else
+    {
+        m_isPressedOnCalendarButton = false;
+        m_calendarButtonPressedPointerId = 0;
+    }
+
     return S_OK;
 }
 #endif
