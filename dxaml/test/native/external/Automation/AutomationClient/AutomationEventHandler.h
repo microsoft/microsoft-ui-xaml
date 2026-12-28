@@ -98,12 +98,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         IFACEMETHODIMP_(ULONG) Release()
         {
-            if (--m_refCount <= 0)
+            const ULONG count = --m_refCount;
+            if (count == 0)
             {
                 delete this;
-                return 0;
             }
-            return m_refCount;
+            return count;
         }
 
         IFACEMETHODIMP QueryInterface(REFIID riid, void** ppInterface)
@@ -130,12 +130,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
     protected:
-        ULONG m_refCount;
+        // UI Automation calls the handler on its own threads, also for a short time after it has been removed.
+        std::atomic<ULONG> m_refCount;
         std::shared_ptr<AutomationClientManager> m_spAClientManager;
         std::shared_ptr<Microsoft::UI::Xaml::Tests::Common::Event> m_spEvent;
         wrl::ComPtr<IUIAutomationElement> m_spUIAutomationElement;
         TreeScope m_treeScope;
-        HRESULT m_hrForHandler;
+        std::atomic<HRESULT> m_hrForHandler;
     };
 
 
@@ -145,21 +146,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     class AutomationStructureChangeHandler : public AutomationEventHandlerBase<IUIAutomationStructureChangedEventHandler>
     {
     public:
-        AutomationStructureChangeHandler(std::shared_ptr<AutomationClientManager> spAClientManager, std::shared_ptr<Microsoft::UI::Xaml::Tests::Common::Event> spEvent, TreeScope tScope)
+        // Listens for events of one type. If senderNamePrefix is set, only events whose sender has a name that starts with it
+        // are counted. The sender of ChildAdded is the new child, and the sender of all other events is the parent.
+        //
+        // UI Automation can still call the handler after it has been removed. What it listens for therefore can't be changed:
+        // use a new handler with a new event for each check.
+        AutomationStructureChangeHandler(
+            std::shared_ptr<AutomationClientManager> spAClientManager,
+            std::shared_ptr<Microsoft::UI::Xaml::Tests::Common::Event> spEvent,
+            TreeScope tScope,
+            StructureChangeType eventType,
+            const std::wstring& senderNamePrefix = std::wstring())
             : AutomationEventHandlerBase(spAClientManager, spEvent, tScope)
             , m_fStructureChangedEventHandlerEnabled(false)
+            , m_EventType(eventType)
+            , m_senderNamePrefix(senderNamePrefix)
         {
-        }
-
-        // If senderNamePrefix is set, only events whose sender has a name that starts with it are counted. The sender of
-        // ChildAdded is the new child, and the sender of all other events is the parent.
-        void Init(StructureChangeType eventType, const std::wstring& senderNamePrefix = std::wstring())
-        {
-            m_spEvent->Reset();
-            m_hrForHandler = S_OK;
-            m_EventType = eventType;
-            m_senderNamePrefix = senderNamePrefix;
-            m_hasUnknownSender = false;
         }
 
         // An event whose sender can't be identified could be the unwanted one, so by default it fails the check as well.
@@ -244,8 +246,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
 
         bool m_fStructureChangedEventHandlerEnabled;
-        StructureChangeType m_EventType;
-        std::wstring m_senderNamePrefix;
+        const StructureChangeType m_EventType;
+        const std::wstring m_senderNamePrefix;
         std::atomic<bool> m_hasUnknownSender{ false };
     };
 
