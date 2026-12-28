@@ -28,6 +28,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     { 0, 0 },
     // Windows.Foundation.Collections.IObservableVector
     { 0, 0 },
+    // Windows.Foundation.Collections.IObservableVector
+    { 0, 0 },
     // Windows.Foundation.Collections.IVector
     { 0, 0 },
     // Windows.Foundation.Collections.IVector
@@ -515,6 +517,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Media.SystemBackdrop
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.TargetPropertyPath
+    { 140737488355331, 140737488355331 },
+    // Microsoft.UI.Xaml.TaskbarItemInfo
     { 140737488355331, 140737488355331 },
     // Microsoft.UI.Xaml.Internal.TemplateContent
     { 140737488355331, 140737488355331 },
@@ -1973,6 +1977,8 @@ extern __declspec(selectany) constexpr TypeCheckData c_aTypeCheckData[KnownTypeC
     // Microsoft.UI.Xaml.Controls.Symbol
     { 0, 0 },
     // Microsoft.UI.Xaml.Automation.SynchronizedInputType
+    { 0, 0 },
+    // Microsoft.UI.Xaml.TaskbarItemProgressState
     { 0, 0 },
     // Microsoft.UI.Xaml.TextAlignment
     { 0, 0 },
