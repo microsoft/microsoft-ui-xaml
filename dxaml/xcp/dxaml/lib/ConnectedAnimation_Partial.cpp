@@ -84,8 +84,9 @@ _Check_return_ HRESULT DirectUI::ConnectedAnimation::put_IsScaleAnimationEnabled
     return S_OK;
 }
 
-_Check_return_ HRESULT DirectUI::ConnectedAnimation::get_ConfigurationImpl(_Out_ xaml_animation::IConnectedAnimationConfiguration** config)
+_Check_return_ HRESULT DirectUI::ConnectedAnimation::get_ConfigurationImpl(_Outptr_result_maybenull_ xaml_animation::IConnectedAnimationConfiguration** config)
 {
+    *config = nullptr;
     CConnectedAnimation* coreAnimation = static_cast<CConnectedAnimation*>(this->GetHandle());
     wrl::ComPtr<IConnectedAnimationCoreConfiguration> coreConfig;
     coreAnimation->GetConfiguration(&coreConfig);
@@ -96,7 +97,7 @@ _Check_return_ HRESULT DirectUI::ConnectedAnimation::get_ConfigurationImpl(_Out_
     return S_OK;
 }
 
-_Check_return_ HRESULT DirectUI::ConnectedAnimation::put_ConfigurationImpl(_In_ xaml_animation::IConnectedAnimationConfiguration* config)
+_Check_return_ HRESULT DirectUI::ConnectedAnimation::put_ConfigurationImpl(_In_opt_ xaml_animation::IConnectedAnimationConfiguration* config)
 {
     CConnectedAnimation* coreAnimation = static_cast<CConnectedAnimation*>(this->GetHandle());
     wrl::ComPtr<IConnectedAnimationCoreConfiguration> coreConfig;
