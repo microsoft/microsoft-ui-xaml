@@ -426,8 +426,6 @@ namespace OM.Idl
         // Version which first introduces a callable composable factory; zero retains the existing behavior.
         public int ComposableActivationVersion { get; set; }
 
-        public bool PreserveDefaultActivation { get; set; }
-
         public bool IsComposable
         {
             get
