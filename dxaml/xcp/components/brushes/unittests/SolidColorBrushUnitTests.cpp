@@ -13,6 +13,8 @@
 #include "MockEasingFunctions.h"
 #include "PropertyTransitions.h"
 
+extern int g_activeBrushTransitionCount; // CoreServices_Stub.cpp
+
 namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Brushes {
 
 void SolidColorBrushUnitTests::ValidateSetUpSolidColorBrushTransition()
@@ -121,6 +123,11 @@ void SolidColorBrushUnitTests::SkipBrushTransitionsBeforeFirstDraw()
     LOG_OUTPUT(L"> Repeated background changes before the first draw must not queue a transition.");
     brushManager.SetUpBrushTransitionIfAllowed(&firstBrush, &secondBrush, element, ElementBrushProperty::Fill, brushTransition);
     VERIFY_IS_TRUE(brushManager.m_wucColorBrushTransitions->empty());
+
+    LOG_OUTPUT(L"> A background change after the first draw must queue a transition.");
+    element.SetHasRenderedContent(true);
+    brushManager.SetUpBrushTransitionIfAllowed(&firstBrush, &secondBrush, element, ElementBrushProperty::Fill, brushTransition);
+    VERIFY_IS_TRUE(brushManager.HasActiveBrushTransition(&element, ElementBrushProperty::Fill));
 }
 
 void SolidColorBrushUnitTests::CleanUpUndrawnBrushTransition()
@@ -222,9 +229,11 @@ void SolidColorBrushUnitTests::CleanUpInterruptedBrushTransitions()
         return batch;
     };
 
+    g_activeBrushTransitionCount = 0;
     auto canceled = start(elements[0]);
     auto queuedCompletion = canceled->handler;
     auto unrelated = start(elements[1]);
+    VERIFY_ARE_EQUAL(2, g_activeBrushTransitionCount);
     // An intervening null brush breaks the handoff chain and leaves a second entry for the same property.
     manager.SetUpBrushTransitionIfAllowedHelper(&runningBrush, nullptr, elements[0], ElementBrushProperty::Fill, {});
     manager.SetUpBrushTransitionIfAllowedHelper(nullptr, &pendingBrush, elements[0], ElementBrushProperty::Fill, {});
@@ -234,18 +243,32 @@ void SolidColorBrushUnitTests::CleanUpInterruptedBrushTransitions()
     VERIFY_IS_FALSE(manager.HasActiveBrushTransition(&elements[0], ElementBrushProperty::Fill));
     VERIFY_IS_TRUE(manager.HasActiveBrushTransition(&elements[0], ElementBrushProperty::Stroke));
     VERIFY_ARE_EQUAL(1u, canceled->removals);
+    VERIFY_ARE_EQUAL(1, g_activeBrushTransitionCount);
     VERIFY_SUCCEEDED(queuedCompletion->Invoke(canceled.Get(), nullptr));
+    VERIFY_ARE_EQUAL(1, g_activeBrushTransitionCount);
 
     manager.SetUpBrushTransitionIfAllowedHelper(nullptr, &pendingBrush, elements[0], ElementBrushProperty::Fill, {});
     manager.CleanUpBrushTransitions(elements[0]);
     VERIFY_IS_FALSE(manager.HasActiveBrushTransitions(&elements[0]));
     VERIFY_IS_TRUE(manager.HasActiveBrushTransitions(&elements[1]));
     VERIFY_ARE_EQUAL(0u, unrelated->removals);
+    VERIFY_ARE_EQUAL(1, g_activeBrushTransitionCount);
     auto completion = unrelated->handler;
     VERIFY_IS_NOT_NULL(completion.Get());
     VERIFY_SUCCEEDED(completion->Invoke(unrelated.Get(), nullptr));
     VERIFY_ARE_EQUAL(1u, unrelated->removals);
     VERIFY_IS_TRUE(manager.m_wucColorBrushTransitions->empty());
+    VERIFY_ARE_EQUAL(0, g_activeBrushTransitionCount);
+
+    // Releasing the DComp resources also ends a running transition. Its queued completion must not count it twice.
+    auto released = start(elements[0]);
+    queuedCompletion = released->handler;
+    VERIFY_ARE_EQUAL(1, g_activeBrushTransitionCount);
+    manager.ReleaseDCompResources();
+    VERIFY_ARE_EQUAL(1u, released->removals);
+    VERIFY_ARE_EQUAL(0, g_activeBrushTransitionCount);
+    VERIFY_SUCCEEDED(queuedCompletion->Invoke(released.Get(), nullptr));
+    VERIFY_ARE_EQUAL(0, g_activeBrushTransitionCount);
 }
 
 } } } } } }

@@ -542,10 +542,9 @@ void WUCBrushManager::SetUpBrushTransitionIfAllowed(
     ElementBrushProperty elementBrushProperty,
     const CBrushTransition& brushTransition)
 {
-    if (!element.MayHaveRenderedContent())
+    if (!element.HasRenderedContent())
     {
-        // Both primary and secondary LTE walks initialize property render data on every visited
-        // element. A descendant drawn only by a secondary LTE need not be in the primary PC scene.
+        // The element isn't on screen yet, so there's no old color to transition from.
         CleanUpBrushTransition(element, elementBrushProperty);
         return;
     }

@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "LTETests.h"
+#include <collection.h>
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include "FileLoader.h"
@@ -376,7 +377,7 @@ void LTETests::BrushTransitionOnSecondaryLTEDescendant()
     });
     wh->SynchronouslyTickUIThread(2);
     VERIFY_ARE_EQUAL(WAIT_TIMEOUT, WaitForSingleObject(started.get(), 0));
-    auto ownVisuals = ref new Platform::Collections::Vector<Object^>();
+    auto ownVisuals = ref new Platform::Collections::Vector<Platform::Object^>();
     wh->GetElementRenderedVisuals(child, ownVisuals);
     VERIFY_ARE_EQUAL(0u, ownVisuals->Size);
 

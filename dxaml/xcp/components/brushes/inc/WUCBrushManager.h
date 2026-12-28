@@ -75,8 +75,6 @@ struct SolidColorBrushTransitionState
         return *this;
     }
 
-    // TODO: If the transition animation runs long and the element using this brush exits the tree, clean up the transition
-    // before the animation completes. Otherwise we can wait for the animation.
     const CSolidColorBrush* m_xamlBrush;
     const CUIElement* m_element;
     ElementBrushProperty m_brushProperty;
