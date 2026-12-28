@@ -119,6 +119,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_controls::RichTextBlock^ trigger;
             xaml_controls::RichTextBlock^ neighbor;
             xaml_controls::RichTextBlock^ wrapped;
+            xaml_docs::Paragraph^ paragraph;
         };
 
         // Creates a page with two inlines on its first line, followed by a narrower page. The page is a RichTextBlock or one of
@@ -183,6 +184,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 container->Child = child;
                 paragraph->Inlines->Append(container);
             }
+            pages.paragraph = paragraph;
             return pages;
         }
 
@@ -759,46 +761,96 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     {
         TestCleanupWrapper cleanup;
 
-        for (const bool isOverflowPage : { false, true })
+        // Each change makes the second line shorter on the page. On the next page, the inline only gets a smaller height, only
+        // gets another baseline, or doesn't change at all because it wraps to more lines there.
+        enum class Change { Height, Baseline, LineCount };
+        auto setText = [](xaml_controls::RichTextBlock^ block, Platform::String^ text)
         {
-            for (const bool isChangedTogether : { false, true })
+            block->Blocks->Clear();
+            AppendParagraphWithRun(block, text);
+        };
+
+        for (const auto change : { Change::Height, Change::Baseline, Change::LineCount })
+        {
+            for (const bool isOverflowPage : { false, true })
             {
-                InlinePages pages;
-                RunOnUIThread([&]()
+                for (const bool isChangedTogether : { false, true })
                 {
-                    pages = CreateInlinePages(75, 20, isOverflowPage);
-                    auto root = CreateTopLeftPanel();
-                    root->Children->Append(pages.panel);
-                    TestServices::WindowHelper->WindowContent = root;
-                });
-                TestServices::WindowHelper->WaitForIdle();
-
-                RunOnUIThread([&]()
-                {
-                    VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
-                });
-
-                // The second line fits after both changes, because both lines are shorter.
-                auto shrinkSecondLine = [&]() { pages.wrapped->Height = 10; };
-                if (!isChangedTogether)
-                {
-                    RunOnUIThread(shrinkSecondLine);
-                    TestServices::WindowHelper->WaitForIdle();
-                }
-                RunOnUIThread([&]()
-                {
-                    if (isChangedTogether)
+                    InlinePages pages;
+                    RunOnUIThread([&]()
                     {
-                        shrinkSecondLine();
+                        pages = CreateInlinePages(change == Change::Baseline ? 95 : 75, 20, isOverflowPage);
+                        if (change == Change::Height)
+                        {
+                            pages.wrapped->Width = 60;
+                        }
+                        else if (change == Change::LineCount)
+                        {
+                            // Two lines on the page and three on the next page.
+                            setText(pages.wrapped, L"Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag");
+                        }
+                        else
+                        {
+                            // Make the second line the same as the first one.
+                            setText(pages.wrapped, L"Ag");
+                            pages.wrapped->Width = 48;
+                            pages.wrapped->Padding = xaml::ThicknessHelper::FromLengths(0, 20, 0, 0);
+                            auto neighbor = CreateRichTextBlock(48, 14, L"Segoe UI");
+                            neighbor->UseLayoutRounding = false;
+                            neighbor->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 28);
+                            AppendParagraphWithRun(neighbor, L"Ag");
+                            auto container = ref new xaml_docs::InlineUIContainer();
+                            container->Child = neighbor;
+                            pages.paragraph->Inlines->Append(container);
+                        }
+                        auto root = CreateTopLeftPanel();
+                        root->Children->Append(pages.panel);
+                        TestServices::WindowHelper->WindowContent = root;
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+
+                    RunOnUIThread([&]()
+                    {
+                        VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                    });
+
+                    // The second line fits after both changes, because both lines are shorter.
+                    auto shrinkSecondLine = [&]()
+                    {
+                        if (change == Change::Height)
+                        {
+                            pages.wrapped->Height = 10;
+                        }
+                        else if (change == Change::LineCount)
+                        {
+                            // One line on the page and still three on the next page.
+                            setText(pages.wrapped, L"Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag");
+                        }
+                        else
+                        {
+                            pages.wrapped->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
+                        }
+                    };
+                    if (!isChangedTogether)
+                    {
+                        RunOnUIThread(shrinkSecondLine);
+                        TestServices::WindowHelper->WaitForIdle();
                     }
-                    pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
-                });
-                TestServices::WindowHelper->WaitForIdle();
-                RunOnUIThread([&]()
-                {
-                    VERIFY_IS_TRUE(AreSameObject(pages.page, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
-                    VerifySharedBaseline(pages);
-                });
+                    RunOnUIThread([&]()
+                    {
+                        if (isChangedTogether)
+                        {
+                            shrinkSecondLine();
+                        }
+                        pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    RunOnUIThread([&]()
+                    {
+                        VERIFY_IS_TRUE(AreSameObject(pages.page, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                        VerifySharedBaseline(pages);
+                    });
+                }
             }
         }
     }
