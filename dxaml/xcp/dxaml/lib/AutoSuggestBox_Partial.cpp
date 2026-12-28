@@ -262,6 +262,12 @@ AutoSuggestBox::OnApplyTemplate()
         IFC_RETURN(get_Text(originalText.GetAddressOf()));
         IFC_RETURN(UpdateTextBoxText(originalText, xaml_controls::AutoSuggestionBoxTextChangeReason_ProgrammaticChange));
 
+        // The app can apply another template while the text box gets its text. That has set up the new parts already.
+        if (m_tpTextBoxPart.Get() != spTextBoxPart.Get())
+        {
+            return S_OK;
+        }
+
         IFC_RETURN(m_epTextBoxLoadedEventHandler.AttachEventHandler(
             m_tpTextBoxPart.Cast<TextBox>(),
             std::bind(&AutoSuggestBox::OnTextBoxLoaded, this, _1, _2)));
@@ -298,9 +304,14 @@ AutoSuggestBox::OnApplyTemplate()
 
     if (m_tpSuggestionsPart)
     {
+        ctl::ComPtr<xaml_primitives::ISelector> spAppliedSuggestionsPart = m_tpSuggestionsPart.Get();
         ctl::ComPtr<xaml_controls::IListViewBase> spListViewPart;
 
         IFC_RETURN(UpdateSuggestionListItemsSource());
+        if (m_tpSuggestionsPart.Get() != spAppliedSuggestionsPart.Get())
+        {
+            return S_OK;
+        }
 
         IFC_RETURN(m_tpSuggestionsPart.As(&spListViewPart));
 
@@ -784,7 +795,6 @@ _Check_return_ HRESULT AutoSuggestBox::ProgrammaticSubmitQuery()
     });
 
     IFC_RETURN(ClearSuggestionListSelection());
-    cleanupGuard.release();
 
     IFC_RETURN(SubmitQuery(nullptr));
 
@@ -958,6 +968,11 @@ IFACEMETHODIMP AutoSuggestBox::OnGotFocus(_In_ xaml::IRoutedEventArgs*)
 
                 IFC(m_tpInputPane->get_OccludedRect(&sipOverlayArea));
                 IFC(AlignmentHelper(sipOverlayArea));
+            }
+
+            if (!m_tpTextBoxPart)
+            {
+                goto Cleanup;
             }
 
             // Expands the suggestion list if there is already text in the textbox
@@ -1485,7 +1500,8 @@ _Check_return_ HRESULT
 _Check_return_ HRESULT AutoSuggestBox::ScrollLastItemIntoView()
 {
     ctl::ComPtr<IListViewBase> listViewBase;
-    if (SUCCEEDED(m_tpSuggestionsPart.As(&listViewBase)))
+    // As() succeeds with null if the app's code has just replaced the template with one without the list.
+    if (SUCCEEDED(m_tpSuggestionsPart.As(&listViewBase)) && listViewBase)
     {
         unsigned int size = 0;
         ctl::ComPtr<wfc::IObservableVector<IInspectable*>> items;
@@ -2651,11 +2667,14 @@ _Check_return_ HRESULT
 
                 IFC_RETURN(AlignmentHelper(sipOverlayArea));
 
-                // Expands the suggestion list if there is already text in the textbox
-                IFC_RETURN(m_tpTextBoxPart->get_Text(strText.GetAddressOf()));
-                if (!strText.IsEmpty())
+                if (m_tpTextBoxPart)
                 {
-                    IFC_RETURN(UpdateSuggestionListVisibility());
+                    // Expands the suggestion list if there is already text in the textbox
+                    IFC_RETURN(m_tpTextBoxPart->get_Text(strText.GetAddressOf()));
+                    if (!strText.IsEmpty())
+                    {
+                        IFC_RETURN(UpdateSuggestionListVisibility());
+                    }
                 }
             }
         }

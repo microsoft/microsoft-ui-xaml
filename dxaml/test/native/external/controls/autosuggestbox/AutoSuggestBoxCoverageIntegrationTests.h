@@ -109,6 +109,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(SuggestionIsChosenAfterInvokeWithoutTextBoxAndPopupParts)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a UI Automation invoke of an AutoSuggestBox whose template only has a SuggestionsList part ignores a selection made in QuerySubmitted, and that choosing a suggestion afterwards raises SuggestionChosen.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TemplateReplacedWhileTextBoxGetsItsTextIsKept)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an app can apply a template without a TextBox part while AutoSuggestBox copies its Text into the TextBox part of the previous template.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(TextChangedArgsCheckCurrentTracksLatestChange)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that AutoSuggestBoxTextChangedEventArgs.CheckCurrent is true only for the latest change's args, including inside the handler, and false for args no AutoSuggestBox raised.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

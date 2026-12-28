@@ -42,6 +42,29 @@ namespace AutoSuggestBoxCoverageIntegrationTestsTypes {
         }
     };
 
+    // Bound to an element of a template with the element itself as source, it hands that element to the test
+    // while the template is being applied.
+    ref class AsbCovElementHook sealed : public xaml_data::IValueConverter
+    {
+    internal:
+        std::function<void(Platform::Object^)> onElement;
+
+    public:
+        virtual Platform::Object^ Convert(Platform::Object^ value, wxaml_interop::TypeName, Platform::Object^, Platform::String^)
+        {
+            if (onElement)
+            {
+                onElement(value);
+            }
+            return nullptr;
+        }
+
+        virtual Platform::Object^ ConvertBack(Platform::Object^, wxaml_interop::TypeName, Platform::Object^, Platform::String^)
+        {
+            throw ref new Platform::NotImplementedException();
+        }
+    };
+
     // Records every control it is asked about and never approves validation, so it cannot add validation errors.
     ref class AsbCovRecordingValidationCommand sealed : public xaml_controls::InputValidationCommand
     {
@@ -1725,6 +1748,191 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifyText(L"Red", h.log->lastChosenItem);
             VerifyText(L"Red", GetTextBoxPart(autoSuggestBox)->Text);
             VerifyFocused(autoSuggestBox, L"TextBox");
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::SuggestionIsChosenAfterInvokeWithoutTextBoxAndPopupParts()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = LoadAutoSuggestBoxWithTemplate(LR"(<ListView x:Name="SuggestionsList" />)", CreateStandardSuggestions());
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(autoSuggestBox);
+            VERIFY_IS_NOT_NULL(peer);
+            auto invokeProvider = dynamic_cast<xaml_automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invokeProvider);
+
+            auto suggestionsList = dynamic_cast<xaml_controls::ListView^>(TreeHelper::GetVisualChildByName(autoSuggestBox, L"SuggestionsList"));
+            VERIFY_IS_NOT_NULL(suggestionsList);
+            autoSuggestBox->QuerySubmitted += ref new wf::TypedEventHandler<Asb^, xaml_controls::AutoSuggestBoxQuerySubmittedEventArgs^>(
+                [suggestionsList](Asb^, xaml_controls::AutoSuggestBoxQuerySubmittedEventArgs^)
+                {
+                    suggestionsList->SelectedIndex = 0;
+                });
+
+            invokeProvider->Invoke();
+            VERIFY_ARE_EQUAL(1, h.log->querySubmittedCount);
+            VERIFY_ARE_EQUAL(0, suggestionsList->SelectedIndex);
+            VERIFY_ARE_EQUAL(0, h.log->suggestionChosenCount, L"A selection made in QuerySubmitted is still ignored.");
+
+            suggestionsList->SelectedIndex = 1;
+
+            VERIFY_ARE_EQUAL(1, h.log->suggestionChosenCount, L"A selection after Invoke still raises SuggestionChosen.");
+            VerifyText(L"Green", h.log->lastChosenItem);
+        });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::TemplateReplacedWhileTextBoxGetsItsTextIsKept()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+        auto hook = ref new AutoSuggestBoxCoverageIntegrationTestsTypes::AsbCovElementHook();
+        auto replaced = std::make_shared<bool>(false);
+        auto removeHook = RunOnUIThreadOnExit([hook]()
+        {
+            hook->onElement = nullptr;
+            xaml::Application::Current->Resources->Remove(L"AsbCovElementHook");
+        });
+
+        RunOnUIThread([&]()
+        {
+            xaml::Application::Current->Resources->Insert(L"AsbCovElementHook", hook);
+            autoSuggestBox = LoadAutoSuggestBoxWithTemplate(LR"(
+                <TextBox x:Name="TextBox" Tag="{Binding RelativeSource={RelativeSource Self}, Converter={StaticResource AsbCovElementHook}}" />)", nullptr);
+            h.Attach(autoSuggestBox);
+
+            auto replacement = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='AutoSuggestBox'>
+                        <Grid x:Name='LayoutRoot'><Border x:Name='Replacement' /></Grid>
+                    </ControlTemplate>)"));
+
+            // The app's handler sets another template when AutoSuggestBox copies its Text into the new TextBox.
+            Asb^ asb = autoSuggestBox;
+            hook->onElement = [asb, replacement, replaced](Platform::Object^ element)
+            {
+                auto textBox = safe_cast<xaml_controls::TextBox^>(element);
+                textBox->BeforeTextChanging += ref new wf::TypedEventHandler<xaml_controls::TextBox^, xaml_controls::TextBoxBeforeTextChangingEventArgs^>(
+                    [asb, replacement, replaced](xaml_controls::TextBox^, xaml_controls::TextBoxBeforeTextChangingEventArgs^)
+                    {
+                        if (!*replaced)
+                        {
+                            *replaced = true;
+                            asb->Template = replacement;
+                            asb->ApplyTemplate();
+                        }
+                    });
+            };
+            autoSuggestBox->ApplyTemplate();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(*replaced);
+            VERIFY_IS_NOT_NULL(TreeHelper::GetVisualChildByName(autoSuggestBox, L"Replacement"));
+            VERIFY_IS_NULL(GetTextBoxPart(autoSuggestBox));
+
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(autoSuggestBox);
+            VERIFY_IS_NOT_NULL(peer);
+            auto invokeProvider = dynamic_cast<xaml_automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invokeProvider);
+            invokeProvider->Invoke();
+
+            VERIFY_ARE_EQUAL(1, h.log->querySubmittedCount);
+            VerifyText(L"Rome", h.log->lastQueryText);
+        });
+
+        // 2. Replacing the template when OnApplyTemplate sets SuggestionsList.ItemsSource must not crash.
+        auto replacedOnItemsSource = std::make_shared<bool>(false);
+        Asb^ listAsb = nullptr;
+        RunOnUIThread([&]()
+        {
+            listAsb = LoadAutoSuggestBoxWithTemplate(LR"(
+                <ListView x:Name="SuggestionsList" Tag="{Binding RelativeSource={RelativeSource Self}, Converter={StaticResource AsbCovElementHook}}" />)",
+                CreateStandardSuggestions());
+
+            auto replacement = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='AutoSuggestBox'>
+                        <Grid x:Name='LayoutRoot'><Border x:Name='ReplacementOnItemsSource' /></Grid>
+                    </ControlTemplate>)"));
+
+            Asb^ asb = listAsb;
+            hook->onElement = [asb, replacement, replacedOnItemsSource](Platform::Object^ element)
+            {
+                auto list = safe_cast<xaml_controls::ListView^>(element);
+                list->RegisterPropertyChangedCallback(xaml_controls::ItemsControl::ItemsSourceProperty,
+                    ref new xaml::DependencyPropertyChangedCallback([asb, replacement, replacedOnItemsSource](xaml::DependencyObject^, xaml::DependencyProperty^)
+                    {
+                        if (!*replacedOnItemsSource)
+                        {
+                            *replacedOnItemsSource = true;
+                            asb->Template = replacement;
+                            asb->ApplyTemplate();
+                        }
+                    }));
+            };
+            listAsb->ApplyTemplate();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(*replacedOnItemsSource);
+            VERIFY_IS_NOT_NULL(TreeHelper::GetVisualChildByName(listAsb, L"ReplacementOnItemsSource"));
+        });
+
+        // 3. Replacing the template during UpdateSuggestionListPosition's UpdateLayout (Above position)
+        // exercises both the UpdateSuggestionListPosition and ScrollLastItemIntoView re-template guards.
+        auto replacedDuringAboveLayout = std::make_shared<bool>(false);
+        Asb^ aboveAsb = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::Grid();
+            root->Width = 400;
+            root->Height = 500;
+            aboveAsb = ref new Asb();
+            aboveAsb->VerticalAlignment = xaml::VerticalAlignment::Bottom;
+            aboveAsb->ItemsSource = CreateStandardSuggestions();
+            root->Children->Append(aboveAsb);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            auto replacement = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+                LR"(<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='AutoSuggestBox'>
+                        <Grid x:Name='LayoutRoot'><Border x:Name='ReplacementAbove' /></Grid>
+                    </ControlTemplate>)"));
+            auto popup = dynamic_cast<xaml_primitives::Popup^>(TreeHelper::GetVisualChildByName(aboveAsb, L"SuggestionsPopup"));
+            VERIFY_IS_NOT_NULL(popup);
+            Asb^ asb = aboveAsb;
+            popup->Opened += ref new wf::EventHandler<Platform::Object^>(
+                [asb, replacement, replacedDuringAboveLayout](Platform::Object^, Platform::Object^)
+                {
+                    if (!*replacedDuringAboveLayout)
+                    {
+                        *replacedDuringAboveLayout = true;
+                        asb->Template = replacement;
+                    }
+                });
+            aboveAsb->IsSuggestionListOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(*replacedDuringAboveLayout);
+            VERIFY_IS_NOT_NULL(TreeHelper::GetVisualChildByName(aboveAsb, L"ReplacementAbove"));
         });
     }
 
