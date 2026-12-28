@@ -1729,7 +1729,14 @@ OrientedVirtualizingPanel::OnItemsAdd(
             position.Index = realizedIndex;
         }
 
-        IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+        if (newlyRealized)
+        {
+            IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+        }
+        else
+        {
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, position.Index, spUIChild.Get()));
+        }
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 
         IFC(OrientedVirtualizingPanelFactory::SetIsContainerGeneratedForInsertStatic(spUIChild.Get(), TRUE));
@@ -1785,13 +1792,14 @@ OrientedVirtualizingPanel::OnItemsReplace(
     xaml_primitives::GeneratorPosition position = {-1, 0};
     INT itemCount = 0;
     INT itemUICount = 0;
-    BOOLEAN newlyRealized = FALSE;
-    BOOLEAN visualOrderChanged = FALSE;
     ctl::ComPtr<xaml::IDependencyObject> spSelectionBoxContainer;
+    ctl::ComPtr<xaml::IDependencyObject> spNewChildAsDO;
+    ctl::ComPtr<xaml::IDependencyObject> spContainerAtPosition;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
     bool isItemOfItsOwn = false;
     UINT previousIndex = 0;
     BOOLEAN isAlreadyInPanel = FALSE;
+    INT itemIndex = -1;
     INT realizedIndex = 0;
 
     IFC(args->get_Position(&position));
@@ -1801,17 +1809,29 @@ OrientedVirtualizingPanel::OnItemsReplace(
     ASSERT(itemCount <= 1, L"Unexpected items count");
     ASSERT(itemUICount <= 1, L"Unexpected containers count");
 
+    IFC(get_ItemContainerGenerator(&spGenerator));
+    IFC(spGenerator->IndexFromGeneratorPosition(position, &itemIndex));
+    if (itemIndex >= 0)
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spNewChildAsDO));
+    }
+
     IFC(RemoveChildRange(position, itemCount, itemUICount));
 
-    IFC(get_ItemContainerGenerator(&spGenerator));
+    // Removing a child can run app code that mutates the collection or selection; verify the container at position.
+    IFC(spGenerator->IndexFromGeneratorPosition(position, &itemIndex));
+    if (itemIndex >= 0)
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spContainerAtPosition));
+    }
 
-    IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
+    if (!spNewChildAsDO || spContainerAtPosition.Get() != spNewChildAsDO.Get())
+    {
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+        goto Cleanup;
+    }
 
-    IFC(spGenerator->GenerateNext(&newlyRealized, &spChildAsDO));
-    IFC(spGenerator->Stop());
-
-    IFCEXPECT(!newlyRealized);
-
+    spChildAsDO = spNewChildAsDO;
     IFC(spChildAsDO.As(&spUIChild));
 
     // An app can replace the selected ComboBoxItem with itself while the selection box is the only one using it.
@@ -1834,16 +1854,7 @@ OrientedVirtualizingPanel::OnItemsReplace(
     else
     {
         IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
-
-        if (isItemOfItsOwn || !InRecyclingMode())
-        {
-            // AddContainerFromGenerator adds a container that isn't new only when recycling.
-            IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
-        }
-        else
-        {
-            IFC(AddContainerFromGenerator(NULL, realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
-        }
+        IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
     }
 
     IFC(MeasureChildForItemsChanged(spUIChild.Get()));
@@ -1926,10 +1937,11 @@ OrientedVirtualizingPanel::RemoveChildRange(
                 UINT nRealizedItemsCount = 0;
                 IFC(spRealizedChildren->get_Size(&nRealizedItemsCount));
 
+                INT visualPos = -1;
                 // If there are no extra containers in visual tree, remove childRange from Pos
-                if(nCount == nRealizedItemsCount)
+                if (nCount == nRealizedItemsCount)
                 {
-                    RemoveInternalChildRange(pos, uiCount);
+                    visualPos = pos;
                 }
                 else
                 {
@@ -1941,20 +1953,26 @@ OrientedVirtualizingPanel::RemoveChildRange(
                     for (UINT j = 0; j < nCount; ++j)
                     {
                         IFC(spChildren->GetAt(j, &spVisualChild));
-                        if(spVisualChild == spRealizedChild)
+                        if (spVisualChild == spRealizedChild)
                         {
-                            RemoveInternalChildRange(j, uiCount);
+                            visualPos = static_cast<INT>(j);
                             break;
                         }
                     }
                 }
 
+                // Removing the child can run app code, so update spRealizedChildren before detaching visual children.
                 if (m_bIsVirtualizing && InRecyclingMode())
                 {
                     for (int i = pos + uiCount; i > pos; )
                     {
                         IFC(spRealizedChildren->RemoveAt(--i));
                     }
+                }
+
+                if (visualPos >= 0)
+                {
+                    IFC(RemoveInternalChildRange(visualPos, uiCount));
                 }
 
                 if (position.Offset <= 0)

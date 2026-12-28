@@ -1724,7 +1724,14 @@ CarouselPanel::OnItemsAdd(
         }
 
         IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
-        IFC(AddContainerFromGenerator(realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
+        if (newlyRealized)
+        {
+            IFC(AddContainerFromGenerator(realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
+        }
+        else
+        {
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
+        }
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 
         IFC(MeasureChild(spUIChild.Get(), m_ScrollData.m_MaxDesiredSize, &childSize));

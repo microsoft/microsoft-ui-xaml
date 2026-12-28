@@ -2809,8 +2809,12 @@ ItemContainerGenerator::OnItemReplaced(_In_ UINT nIndex)
             if (isNewContainerInUse)
             {
                 // It was prepared before, so clear it first. Each prepare call then has its clear call.
+                auto* const pPreviousContainerToPrepareAgain = m_pContainerToPrepareAgain;
                 m_pContainerToPrepareAgain = spNewContainer.Get();
-                auto resetGuard = wil::scope_exit([this]() { m_pContainerToPrepareAgain = nullptr; });
+                auto resetGuard = wil::scope_exit([this, pPreviousContainerToPrepareAgain]()
+                {
+                    m_pContainerToPrepareAgain = pPreviousContainerToPrepareAgain;
+                });
                 IFC_RETURN(spHost->ClearContainerForItem(spNewContainer.Get(), spNewItem.Get()));
             }
 
