@@ -52,6 +52,20 @@ public:
         return character;
     }
 
+    // Whether the position is the start or end of an element, which reads as a space although the text has nothing there.
+    bool IsElementEdge()
+    {
+        const CPlainTextPosition& plainPosition = m_navigatorPosition.GetPlainPosition();
+        uint32_t offset = 0;
+        uint32_t count = 0;
+        const wchar_t *characters = nullptr;
+
+        return GetCharacter() == UNICODE_SPACE
+            && SUCCEEDED(plainPosition.GetOffset(&offset))
+            && SUCCEEDED(plainPosition.GetTextContainer()->GetRun(offset, nullptr, nullptr, nullptr, nullptr, &characters, &count))
+            && characters == nullptr;
+    }
+
     // Attempts to navigate to the next insertion position such that
     // a text character follows that new position.
     bool MoveNext()
@@ -188,8 +202,13 @@ bool CSelectionWordBreaker::IsNavigationBreak(
     if (!isNonSpaced)
     {
         // For English and any other language that uses spaces to separate words
+
+        // A sign only starts the word of a letter that it touches, so look at the position right before.
+        CTextBackingStoreNavigator adjacentNavigator(navigator);
+        adjacentNavigator.MovePrevious();
+
         if (   IsPunctuationAtEndOfWord(navigator.GetCharacter(), fPrevSpace)
-            || IsWordStartingWithPunctuation(navigator.GetCharacter(), fPrevSpace, prevNavigator.GetCharacter())
+            || IsWordStartingWithPunctuation(navigator.GetCharacter(), fPrevSpace, adjacentNavigator.GetCharacter())
             || !CanBreak(navigator, breakIndexes) )
         {
             return false;
@@ -291,7 +310,12 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
 
         if (fMoved)
         {
-            // We can start on the whitespace or newline right before the first position to consider
+            // We can start on the whitespace or newline right before the first position to consider.
+            // Element edges are no spaces, so look at what is in front of them.
+            while (prevNavigator.IsElementEdge() && prevNavigator.MovePrevious())
+            {
+            }
+
             const wchar_t startCharacter = prevNavigator.GetCharacter();
             fPrevSpace = IsXamlWhitespace(startCharacter) || IsXamlNewline(startCharacter);
         }
@@ -302,7 +326,7 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
                && !IsXamlNewline(navigator.GetCharacter())
                &&  IsXamlWhitespace(navigator.GetCharacter()))
         {
-            fPrevSpace = TRUE;
+            fPrevSpace = fPrevSpace || !navigator.IsElementEdge();
             fMoved = navigator.MoveNext();
         }
 
@@ -323,7 +347,7 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
                    && !IsXamlNewline(navigator.GetCharacter())
                    &&  IsXamlWhitespace(navigator.GetCharacter()))
             {
-                fPrevSpace = TRUE;
+                fPrevSpace = fPrevSpace || !navigator.IsElementEdge();
                 fMoved = navigator.MoveNext(); // Could hit EOL and return FALSE
             }
         }
@@ -355,7 +379,7 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
                    && !IsXamlNewline(prevNavigator.GetCharacter())
                    &&  IsXamlWhitespace(prevNavigator.GetCharacter()))
             {
-                fPrevSpace = TRUE;
+                fPrevSpace = fPrevSpace || !prevNavigator.IsElementEdge();
                 fMoved = prevNavigator.MovePrevious();    // We could hit BOL and return FALSE
             }
 
@@ -387,7 +411,7 @@ _Check_return_ HRESULT CSelectionWordBreaker::GetAdjacentWordNavigationBoundary(
                        && !IsXamlNewline(prevNavigator.GetCharacter())
                        &&  IsXamlWhitespace(prevNavigator.GetCharacter()))
                 {
-                    fPrevSpace = TRUE;
+                    fPrevSpace = fPrevSpace || !prevNavigator.IsElementEdge();
                     fMoved = prevNavigator.MovePrevious();    // We could hit BOL and return FALSE
                 }
             }

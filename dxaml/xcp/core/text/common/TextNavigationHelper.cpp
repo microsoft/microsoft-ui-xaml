@@ -78,13 +78,24 @@ _Check_return_ HRESULT TextNavigationHelper::MoveByWord(
     bool foundPosition;
     IFCFAILFAST(plainTextPosition->GetPositionAtOffset(0, LineForwardCharacterForward, &foundPosition, plainTextPosition));
 
-    // From in front of an inline object, or at the start of a paragraph, SkipHiddenCharacters can take a backward move
-    // back to where it began. Move on from where the word move ended, so that Ctrl+Left always gets further.
+    // SkipHiddenCharacters can take a move back to where it began: backward from in front of an inline object or at the
+    // start of a paragraph, forward where the next word starts a new element. Move on from where the word move ended,
+    // so that Ctrl+Left and Ctrl+Right always get further.
     uint32_t wordOffset;
     IFCFAILFAST(wordPosition.GetOffset(&wordOffset));
     uint32_t caretOffset;
     IFCFAILFAST(plainTextPosition->GetOffset(&caretOffset));
-    if (count < 0 && wordOffset < origOffset && caretOffset >= origOffset)
+    bool isPutBack = count < 0 && wordOffset < origOffset && caretOffset >= origOffset;
+    if (count > 0 && wordOffset > origOffset && caretOffset <= origOffset)
+    {
+        // At the end of the text there is nothing to move on to.
+        CPlainTextPosition nextPosition = wordPosition;
+        uint32_t charactersLeft = 0;
+        IFCFAILFAST(CTextRangeAdapter::MoveByCharacter(1, &charactersLeft, &nextPosition));
+        isPutBack = charactersLeft > 0;
+    }
+
+    if (isPutBack)
     {
         *plainTextPosition = wordPosition;
         IFCFAILFAST(MoveByWord(count, plainTextPosition));

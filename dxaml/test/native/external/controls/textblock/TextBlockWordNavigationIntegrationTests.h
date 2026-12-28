@@ -27,11 +27,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyUiaWordNavigationPassesSignsThatStandAlone)
-            TEST_METHOD_PROPERTY(L"Description", L"In a TextBlock, a sign or a group of signs with spaces around it is a word of its own ('Rows & cells', 'a / / b'), also at the start or the end of the text, after a line break and at the start of a Run. Walking by TextUnit.Word passes the same words forward and backward and ends, and expanding a range to a word at any character gives the word around that character, each time.")
+            TEST_METHOD_PROPERTY(L"Description", L"In a TextBlock, a sign or a group of signs with spaces around it is a word of its own ('Rows & cells', 'a / / b'), also at the start or the end of the text, after leading spaces, after a line break and at the start of a Run. Walking by TextUnit.Word passes the same words forward and backward and ends, and expanding a range to a word at any character gives the word around that character, each time.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyUiaWordNavigationPassesSignsInRichTextBlockAndOverflow)
-            TEST_METHOD_PROPERTY(L"Description", L"In a RichTextBlock with several paragraphs, in the RichTextBlockOverflow that shows the rest of them, and next to an InlineUIContainer, walking by TextUnit.Word passes a sign that stands alone forward and backward, and ends.")
+            TEST_METHOD_PROPERTY(L"Description", L"In a RichTextBlock with several paragraphs, in the RichTextBlockOverflow that shows the rest of them, and next to an InlineUIContainer, walking by TextUnit.Word passes a sign that stands alone, a paragraph start and the object forward and backward, and ends.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyWordNavigationAcrossElementEdges)
+            TEST_METHOD_PROPERTY(L"Description", L"In a TextBlock whose text is in several Run and Bold elements, a sign that touches a word across the edge of an element belongs to that word, as in plain text. Walking by TextUnit.Word passes the same words forward and backward, and in caret browsing Ctrl+Right and Ctrl+Left stop where these words start and get to the end and the start of the text.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCtrlArrowsStopAtSignsThatStandAlone)
