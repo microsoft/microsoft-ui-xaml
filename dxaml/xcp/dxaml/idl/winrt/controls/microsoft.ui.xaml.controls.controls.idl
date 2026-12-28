@@ -23,6 +23,7 @@ import "microsoft.ui.composition.SystemBackdrops.idl";
 import "microsoft.ui.content.idl";
 import "microsoft.UI.Dispatching.idl";
 import "microsoft.ui.input.idl";
+import "microsoft.ui.text.idl";
 import "microsoft.ui.windowing.idl";
 import "microsoft.ui.xaml.coretypes2.idl";
 import "windows.foundation.idl";
@@ -1655,6 +1656,14 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty HorizontalTextAlignmentProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SelectionFlyoutProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty TextIndentProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [interface_name("Microsoft.UI.Xaml.Controls.IRichTextBlockFeature_ExperimentalApi")]
+        {
+            void LoadFromDocument(Microsoft.UI.Text.RichEditTextDocument document);
+            void CopyToDocument(Microsoft.UI.Text.RichEditTextDocument document);
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
