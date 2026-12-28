@@ -632,6 +632,31 @@ void RenderTargetBitmapSizingIntegrationTests::RenderAsyncIgnoresOwnTranslationO
     captured->VerifyColor(97, 57, c_red);
 }
 
+void RenderTargetBitmapSizingIntegrationTests::RenderAsyncOfOpenAppBarWithTranslationIsNotShifted()
+{
+    TestCleanupWrapper cleanup;
+    xaml_controls::AppBar^ appBar = nullptr;
+    VerifyCapture([&appBar]()
+    {
+        // With its own template, the size and color of the AppBar do not depend on the default style.
+        appBar = ref new xaml_controls::AppBar();
+        appBar->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
+            LR"(<ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="AppBar">
+                    <Border Background="Red"/>
+                </ControlTemplate>)"));
+        appBar->Width = 100;
+        appBar->Height = 60;
+        appBar->IsSticky = true;
+        appBar->Translation = float3(10, 20, 0);
+        appBar->Loaded += ref new xaml::RoutedEventHandler([](Platform::Object^ sender, xaml::RoutedEventArgs^)
+        {
+            safe_cast<xaml_controls::AppBar^>(sender)->IsOpen = true;
+        });
+        return appBar;
+    }, 100, 60, { { 2, 2, c_red }, { 97, 57, c_red } });
+    VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { VERIFY_IS_TRUE(appBar->IsOpen); }));
+}
+
 void RenderTargetBitmapSizingIntegrationTests::PixelBufferRejectsLengthChangeAndUnrenderedBitmapHasNoSize()
 {
     TestCleanupWrapper cleanup;

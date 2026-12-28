@@ -86,6 +86,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"The same for the content of a ScrollViewer that is zoomed to 0.5.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(RenderAsyncOfOpenAppBarWithTranslationIsNotShifted)
+        TEST_METHOD_PROPERTY(L"Description", L"An open AppBar is captured through its layout transition element, whose offset includes the Translation of the AppBar. The picture is not shifted by it.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(PixelBufferRejectsLengthChangeAndUnrenderedBitmapHasNoSize)
         TEST_METHOD_PROPERTY(L"Description", L"An Image showing a RenderTargetBitmap that was never rendered has no size; after a render it takes the rendered size, which the bitmap reports as its pixel size. The GetPixelsAsync operation returns the Completed handler it was given, and its pixel buffer accepts its own Length, rejects any other Length with E_FAIL and lists IBuffer and IBufferByteAccess in GetIids.")
     END_TEST_METHOD()
