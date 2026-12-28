@@ -33,6 +33,12 @@ HRESULT DirectUI::CalendarDatePickerGenerated::QueryInterfaceImpl(_In_ REFIID ii
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePicker*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -157,6 +163,15 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_IsCalendarOpen(BOOLEAN
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsCalendarOpen, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarDatePickerGenerated::get_IsEditable(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsEditable, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarDatePickerGenerated::put_IsEditable(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsEditable, value));
+}
 IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::get_IsGroupLabelVisible(_Out_ BOOLEAN* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_IsGroupLabelVisible, pValue));
@@ -219,6 +234,15 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::put_PlaceholderText(_In_op
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_PlaceholderText, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarDatePickerGenerated::get_Text(_Out_ HSTRING* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Text, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarDatePickerGenerated::put_Text(_In_opt_ HSTRING value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::CalendarDatePicker_Text, value));
 }
 
 // Events.
@@ -387,6 +411,63 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerGenerated::remove_DateChanged(EventRe
 Cleanup:
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT DirectUI::CalendarDatePickerGenerated::GetDateValidationErrorEventSourceNoRef(_Outptr_ DateValidationErrorEventSourceType** ppEventSource)
+{
+    HRESULT hr = S_OK;
+
+    IFC(GetEventSourceNoRefWithArgumentValidation(KnownEventIndex::CalendarDatePicker_DateValidationError, reinterpret_cast<IUntypedEventSource**>(ppEventSource)));
+
+    if (*ppEventSource == nullptr)
+    {
+        IFC(ctl::ComObject<DateValidationErrorEventSourceType>::CreateInstance(ppEventSource, TRUE /* fDisableLeakChecks */));
+        (*ppEventSource)->Initialize(KnownEventIndex::CalendarDatePicker_DateValidationError, this, /* bUseEventManager */ false);
+        IFC(StoreEventSource(KnownEventIndex::CalendarDatePicker_DateValidationError, *ppEventSource));
+
+        // The caller doesn't expect a ref, this function ends in "NoRef".  The ref is now owned by the map (inside StoreEventSource)
+        ReleaseInterfaceNoNULL(ctl::iunknown_cast(*ppEventSource));
+    }
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarDatePickerGenerated::add_DateValidationError(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateValidationErrorEventArgs*>* pValue, _Out_ EventRegistrationToken* ptToken)
+{
+    HRESULT hr = S_OK;
+    DateValidationErrorEventSourceType* pEventSource = nullptr;
+
+    IFC(EventAddPreValidation(pValue, ptToken));
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetDateValidationErrorEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->AddHandler(pValue));
+
+    ptToken->value = (INT64)pValue;
+
+Cleanup:
+    return hr;
+}
+
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::CalendarDatePickerGenerated::remove_DateValidationError(EventRegistrationToken tToken)
+{
+    HRESULT hr = S_OK;
+    DateValidationErrorEventSourceType* pEventSource = nullptr;
+    ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateValidationErrorEventArgs*>* pValue = (ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::CalendarDatePicker*, ABI::Microsoft::UI::Xaml::Controls::CalendarDatePickerDateValidationErrorEventArgs*>*)tToken.value;
+
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(GetDateValidationErrorEventSourceNoRef(&pEventSource));
+    IFC(pEventSource->RemoveHandler(pValue));
+
+    if (!pEventSource->HasHandlers())
+    {
+        IFC(RemoveEventSource(KnownEventIndex::CalendarDatePicker_DateValidationError));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
+#endif
 _Check_return_ HRESULT DirectUI::CalendarDatePickerGenerated::GetOpenedEventSourceNoRef(_Outptr_ OpenedEventSourceType** ppEventSource)
 {
     HRESULT hr = S_OK;
@@ -651,6 +732,12 @@ HRESULT DirectUI::CalendarDatePickerFactory::QueryInterfaceImpl(_In_ REFIID iid,
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ICalendarDatePickerStaticsFeature_HeaderPlacement)))
     {
@@ -708,6 +795,14 @@ IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_DateFormatProperty(_Out_
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_PlaceholderTextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_PlaceholderText, ppValue));
+}
+IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_IsEditableProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_IsEditable, ppValue));
+}
+IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_TextProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::CalendarDatePicker_Text, ppValue));
 }
 IFACEMETHODIMP DirectUI::CalendarDatePickerFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {

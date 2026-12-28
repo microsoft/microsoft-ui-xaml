@@ -650,6 +650,16 @@ namespace Microsoft.UI.Xaml.Controls
         Windows.Foundation.IReference<Windows.Foundation.DateTime> OldDate{ get; };
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass CalendarDatePickerDateValidationErrorEventArgs
+    {
+        String Text{ get; };
+        HRESULT Exception{ get; };
+        Boolean ThrowException;
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     runtimeclass CalendarViewDayItemChangingEventArgs
@@ -1065,6 +1075,18 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty CalendarIdentifierProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IsOutOfScopeEnabledProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IsGroupLabelVisibleProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.ICalendarDatePickerStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.ICalendarDatePickerFeature_ExperimentalApi")]
+        {
+            Boolean IsEditable;
+            String Text;
+            event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.Controls.CalendarDatePicker,Microsoft.UI.Xaml.Controls.CalendarDatePickerDateValidationErrorEventArgs> DateValidationError;
+            static Microsoft.UI.Xaml.DependencyProperty IsEditableProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty TextProperty{ get; };
+        }
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         [feature(Feature_HeaderPlacement)]
