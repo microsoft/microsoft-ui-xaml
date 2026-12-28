@@ -271,9 +271,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.Fail("The presenter of the open ellipsis flyout was not found.");
                         return;
                     }
+                    var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
+                    var ellipsisPeer = ellipsis != null ? FrameworkElementAutomationPeer.CreatePeerForElement(ellipsis) : null;
+                    var expectedName = ellipsisPeer?.GetName();
+                    Verify.IsFalse(string.IsNullOrEmpty(expectedName), "The ellipsis item should have a localized UIA Name.");
                     var peer = FrameworkElementAutomationPeer.CreatePeerForElement(presenter);
-                    Verify.AreEqual("More", peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
-                    Verify.AreEqual("EllipsisFlyout", peer.GetAutomationId(), "The flyout should still be found by its AutomationId.");
+                    Verify.AreEqual(expectedName, peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
+                    Verify.AreNotEqual("EllipsisFlyout", peer.GetName(), "The flyout should not expose the unlocalized technical name.");
+                    Verify.AreEqual("PART_EllipsisFlyout", peer.GetAutomationId(), "The flyout should keep its existing PART_EllipsisFlyout AutomationId.");
                 });
             }
             finally
