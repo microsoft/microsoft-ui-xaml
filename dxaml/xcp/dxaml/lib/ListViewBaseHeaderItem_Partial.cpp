@@ -432,14 +432,23 @@ _Check_return_ HRESULT ListViewBaseHeaderItem::GetGroupBounds(
 
         IFC(m_wrParentListViewBase.As(&spParentListViewBase));
 
-        // If the header is recycled, the parent ListViewBase is set
-        // to null. We could potentially end up in this method when
-        // the header is recycled since focus events are async (bug 676039)
-        if (spParentListViewBase.Get())
+        ctl::ComPtr<xaml_controls::IItemsControl> spParentItemsControl = spParentListViewBase.AsOrNull<xaml_controls::IItemsControl>();
+        if (!spParentItemsControl)
         {
-            IFC(spParentListViewBase.Cast<ListViewBase>()->get_ItemsHost(&spItemsHostPanel));
-            IFC(spItemsHostPanel.As(&spItemsHostPanelModernCollection));
-            IFC(spItemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->IndexFromHeader(this, FALSE /*excludeHiddenEmptyGroups*/, &indexHeader));
+            IFC(ItemsControl::ItemsControlFromItemContainer(this, &spParentItemsControl));
+        }
+
+        // If the header is recycled, the parent ItemsControl is null.
+        if (spParentItemsControl)
+        {
+            IFC(spParentItemsControl.Cast<ItemsControl>()->get_ItemsHost(&spItemsHostPanel));
+            spItemsHostPanelModernCollection = spItemsHostPanel.AsOrNull<IModernCollectionBasePanel>();
+            if (spItemsHostPanelModernCollection)
+            {
+                IFC(spItemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->IndexFromHeader(this, FALSE /*excludeHiddenEmptyGroups*/, &indexHeader));
+            }
+            if (spItemsHostPanelModernCollection && indexHeader >= 0)
+            {
             IFC(spItemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->GetGroupInformationFromGroupIndex(indexHeader, &indexStartItem, &countItemInGroup));
             IFC(spItemsHostPanelModernCollection.Cast<ModernCollectionBasePanel>()->get_LastCacheIndexBase(&indexCacheEnd));
 
@@ -454,6 +463,7 @@ _Check_return_ HRESULT ListViewBaseHeaderItem::GetGroupBounds(
                     IFC(static_cast<CUIElement*>(spItemContainerAsDO.Cast<DependencyObject>()->GetHandle())->GetGlobalBounds(&elementBounds));
                     UnionRectF(&m_rectGroupBoundsCache, &elementBounds);
                 }
+            }
             }
         }
     }
@@ -488,6 +498,16 @@ _Check_return_ HRESULT ListViewBaseHeaderItem::GetLogicalParentForAPProtected(_O
     {
         IFC(spListView.As(&spListViewAsDO));
        *ppLogicalParentForAP = static_cast<DependencyObject*>(spListViewAsDO.Detach());
+    }
+    else
+    {
+        ctl::ComPtr<xaml_controls::IItemsControl> spItemsControl;
+        IFC(ItemsControl::ItemsControlFromItemContainer(this, &spItemsControl));
+        if (spItemsControl)
+        {
+            IFC(spItemsControl.As(&spListViewAsDO));
+            *ppLogicalParentForAP = static_cast<DependencyObject*>(spListViewAsDO.Detach());
+        }
     }
 
 Cleanup:

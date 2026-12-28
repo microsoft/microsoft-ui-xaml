@@ -160,6 +160,10 @@ namespace DirectUI
         static _Check_return_ HRESULT NotifyAllItemsAdded(
             _In_ CItemsControl* pNativeItemsControl);
 
+        static _Check_return_ HRESULT GetEffectiveItemsPanelTemplate(
+            _In_ CItemsControl* pNativeItemsControl,
+            _Outptr_result_maybenull_ CItemsPanelTemplate** ppTemplate);
+
     public:
         #pragma region IGeneratorHost interface
 
@@ -305,6 +309,19 @@ namespace DirectUI
 
         virtual _Check_return_ HRESULT OnItemsChanged(
             _In_ wfc::IVectorChangedEventArgs* e);
+
+        virtual _Check_return_ HRESULT OnGroupingStateChanged(_Out_ bool* pPanelChanged)
+        {
+            *pPanelChanged = false;
+            return S_OK;
+        }
+
+        virtual _Check_return_ HRESULT GetEffectiveItemsPanelTemplateImpl(
+            _Outptr_result_maybenull_ CItemsPanelTemplate** ppTemplate)
+        {
+            *ppTemplate = nullptr;
+            return S_OK;
+        }
 
         virtual _Check_return_ HRESULT GetHeaderForGroupOverrideImpl(
             _Outptr_ xaml::IDependencyObject** returnValue);

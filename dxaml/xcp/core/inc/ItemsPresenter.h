@@ -18,6 +18,7 @@ public:
     _Check_return_ HRESULT AddChild(_In_ CUIElement *pChild) override;
 
     _Check_return_ HRESULT SetValue(_In_ const SetValueParams& args) override;
+    _Check_return_ HRESULT ResetItemsHost();
     XTHICKNESS GetPadding() const final {return m_padding;}
 
     XUINT32 ParticipatesInManagedTreeInternal() override
