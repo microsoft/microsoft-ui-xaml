@@ -1928,6 +1928,14 @@ extern __declspec(selectany) const XTABLE satWindowInteractionState[] =
     { XSTRING_PTR_STORAGE(L"NotResponding"), 4 },
 };
 
+extern __declspec(selectany) const XTABLE satWindowStyle[] =
+{
+    { XSTRING_PTR_STORAGE(L"None"), 0 },
+    { XSTRING_PTR_STORAGE(L"SingleBorderWindow"), 1 },
+    { XSTRING_PTR_STORAGE(L"ThreeDBorderWindow"), 2 },
+    { XSTRING_PTR_STORAGE(L"ToolWindow"), 3 },
+};
+
 extern __declspec(selectany) const XTABLE satWindowVisualState[] =
 {
     { XSTRING_PTR_STORAGE(L"Normal"), 0 },
