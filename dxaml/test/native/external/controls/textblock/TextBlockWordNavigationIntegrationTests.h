@@ -37,6 +37,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyCtrlArrowsStopAtSignsThatStandAlone)
             TEST_METHOD_PROPERTY(L"Description", L"In caret browsing, Ctrl+Right and Ctrl+Left stop at the same places in a TextBlock, a RichTextBlock and its overflow: where the words of the text pattern start, also at a sign that stands alone, and at the end of the text. Ctrl+Shift+Left selects up to these places.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCtrlLeftGetsPastInlineObjectAndParagraphStart)
+            TEST_METHOD_PROPERTY(L"Description", L"In caret browsing, Ctrl+Left gets to the start of the text of a RichTextBlock: past an InlineUIContainer, also when a sign that stands alone or a one-letter word follows the object, and past the start of a paragraph.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

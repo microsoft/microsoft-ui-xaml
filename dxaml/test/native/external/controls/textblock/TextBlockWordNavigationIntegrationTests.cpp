@@ -299,6 +299,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return richTextBlock;
         }
 
+        // A RichTextBlock with "Save", an inline object and 'textAfterObject'. UI thread.
+        xaml_controls::RichTextBlock^ CreateRichTextBlockWithObject(const wchar_t* textAfterObject)
+        {
+            auto border = ref new xaml_controls::Border();
+            border->Width = 12;
+            border->Height = 12;
+            auto container = ref new xaml_docs::InlineUIContainer();
+            container->Child = border;
+            auto paragraph = ref new xaml_docs::Paragraph();
+            paragraph->Inlines->Append(CreateRun(L"Save"));
+            paragraph->Inlines->Append(container);
+            paragraph->Inlines->Append(CreateRun(textAfterObject));
+            auto richTextBlock = ref new xaml_controls::RichTextBlock();
+            richTextBlock->Language = L"en-US";
+            richTextBlock->Blocks->Append(paragraph);
+            return richTextBlock;
+        }
+
         // Presses 'key' with Ctrl, and with Shift if asked to, in the element that has the focus. XAML gets the key as a window
         // message and reads Ctrl and Shift from the key state of its thread, so this needs no real input.
         void PressWithCtrl(xaml::UIElement^ element, unsigned int key, bool withShift = false)
@@ -567,18 +585,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             overflow = ref new xaml_controls::RichTextBlockOverflow();
             richTextBlock = CreateRichTextBlock(overflow);
 
-            auto border = ref new xaml_controls::Border();
-            border->Width = 12;
-            border->Height = 12;
-            auto container = ref new xaml_docs::InlineUIContainer();
-            container->Child = border;
-            auto paragraph = ref new xaml_docs::Paragraph();
-            paragraph->Inlines->Append(CreateRun(L"Save"));
-            paragraph->Inlines->Append(container);
-            paragraph->Inlines->Append(CreateRun(L" & close"));
-            withObject = ref new xaml_controls::RichTextBlock();
-            withObject->Language = L"en-US";
-            withObject->Blocks->Append(paragraph);
+            withObject = CreateRichTextBlockWithObject(L" & close");
 
             auto root = ref new xaml_controls::StackPanel();
             root->Children->Append(richTextBlock);
@@ -691,6 +698,110 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
         CheckCtrlArrows(richTextBlock, { L"None ", L"/ ", L"Single" }, wrong);
 
+        VERIFY_IS_TRUE(wrong.empty(), wrong.c_str());
+    }
+
+    // In front of an inline object, and at the start of a paragraph, the caret was put back where Ctrl+Left began, so it
+    // never got to the text before it.
+    void TextBlockWordNavigationIntegrationTests::VerifyCtrlLeftGetsPastInlineObjectAndParagraphStart()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+        // The first places where Ctrl+Left stops in the last Run, from its end. After these it has to get to the start of
+        // the text. How it stops on the way there isn't checked.
+        struct CtrlLeftCase
+        {
+            const wchar_t* name;
+            std::vector<int> places;
+        };
+        const std::vector<CtrlLeftCase> cases = {
+            { L"'Save', an object, ' & close'", { 8, 3, 1 } },
+            { L"'Save', an object, 'a cat'", { 5, 2, 0 } },
+            { L"'Save', an object, ' close'", { 6, 1 } },
+            { L"the paragraphs 'Rows' and 'cells'", { 5, 0 } },
+        };
+
+        std::vector<xaml_controls::RichTextBlock^> richTextBlocks;
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]() { richTextBlocks.clear(); });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto paragraphs = ref new xaml_controls::RichTextBlock();
+            paragraphs->Language = L"en-US";
+            for (const wchar_t* text : { L"Rows", L"cells" })
+            {
+                auto paragraph = ref new xaml_docs::Paragraph();
+                paragraph->Inlines->Append(CreateRun(text));
+                paragraphs->Blocks->Append(paragraph);
+            }
+            for (const wchar_t* text : { L" & close", L"a cat", L" close" })
+            {
+                richTextBlocks.push_back(CreateRichTextBlockWithObject(text));
+            }
+            richTextBlocks.push_back(paragraphs);
+
+            auto root = ref new xaml_controls::StackPanel();
+            for (auto richTextBlock : richTextBlocks)
+            {
+                root->Children->Append(richTextBlock);
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::WindowHelper->SetCaretBrowsingModeGlobal(true, false);
+        auto turnOffCaretBrowsing = wil::scope_exit([]()
+        {
+            try
+            {
+                TestServices::WindowHelper->SetCaretBrowsingModeGlobal(false, false);
+            }
+            catch (...)
+            {
+            }
+        });
+
+        std::wstring wrong;
+        for (size_t i = 0; i < cases.size(); i++)
+        {
+            FocusTestHelper::EnsureFocus(richTextBlocks[i], xaml::FocusState::Keyboard);
+            std::vector<int> expected;
+            int textStart = 0;
+            RunOnUIThread([&]()
+            {
+                auto blocks = richTextBlocks[i]->Blocks;
+                auto lastInlines = safe_cast<xaml_docs::Paragraph^>(blocks->GetAt(blocks->Size - 1))->Inlines;
+                auto lastRun = lastInlines->GetAt(lastInlines->Size - 1);
+                for (int place : cases[i].places)
+                {
+                    expected.push_back(lastRun->ContentStart->Offset + place);
+                }
+                textStart = safe_cast<xaml_docs::Paragraph^>(blocks->GetAt(0))->Inlines->GetAt(0)->ContentStart->Offset;
+                richTextBlocks[i]->Select(lastRun->ContentEnd, lastRun->ContentEnd);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Room for a few stops between the expected ones and the start of the text.
+            const std::vector<int> left = CtrlArrowPlaces(richTextBlocks[i], VK_LEFT, 0, expected.size() + 4);
+            const std::wstring found = std::wstring(cases[i].name) + L": expected Ctrl+Left at" + Describe(expected)
+                + L" and in the end at " + std::to_wstring(textStart) + L", found" + Describe(left);
+            LOG_OUTPUT(L"%s", found.c_str());
+            if (left.size() <= expected.size() || std::vector<int>(left.begin(), left.begin() + expected.size()) != expected
+                || left.back() != textStart)
+            {
+                wrong += found + L". ";
+            }
+        }
         VERIFY_IS_TRUE(wrong.empty(), wrong.c_str());
     }
 
