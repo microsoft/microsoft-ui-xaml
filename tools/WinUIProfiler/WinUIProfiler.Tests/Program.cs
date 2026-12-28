@@ -1095,6 +1095,8 @@ if (OperatingSystem.IsWindows())
         "An exited process's parent must be found while a handle to it is open.");
 
     Console.WriteLine("Passed: a process's parent is the process that created it, and a process that reused its ID doesn't name it.");
+
+    await PackagedLaunchTests.RunAsync();
 }
 
 const string startupResult = """

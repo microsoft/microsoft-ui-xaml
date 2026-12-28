@@ -915,12 +915,21 @@ The app reads ETW with one real-time session per connection
   first events are included. The process has no ID yet, so ETW filters on its
   executable name: the file name of the selected executable, or for a packaged
   app the `Executable` of the matching `<Application>` in the installed
-  package's `AppxManifest.xml`. As soon as the launch returns the process ID,
+  package's `AppxManifest.xml`. As soon as the target's process ID is known,
   the same session switches to a process ID filter. Events stay in the
   session's buffers until then, and events from other processes with the same
   executable name are skipped. The target is launched normally, not suspended,
   so its launch timing is unchanged. With private WinUI DLLs, the launcher
   creates it suspended to add its helper first, which adds to the launch time.
+- **Packaged app's second process:** Windows returns the process it activated,
+  but an app can start its executable again and show its UI in that second
+  process, as Notepad does. The first process then exits, or waits for the
+  second one to exit. The profiler looks for up to 5 seconds, and connects to
+  the second process when WinUI is ready there first, or when the first one
+  exits. It records that process from its creation, and its launcher is the
+  process that created the first one. An app that is already open can show its
+  UI in its running process instead, so close it first, or attach to that
+  process.
 - **Private-runtime startup handoff:** the same session keeps all validated
   startup process IDs enabled, up to eight, not only the activation or UI PID.
   Each process has its own queue, counters and SQLite writer. Retained process
@@ -996,7 +1005,7 @@ recorded-ETL replay remains supported as before.
 
 | Table | Contents |
 | --- | --- |
-| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or for a trace, the parent the kernel's event for the process's creation names |
+| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or the first process's parent when a packaged app shows its UI in a second one; for a trace, the parent the kernel's event for the process's creation names |
 | `EventTypes` | One row per provider, event name, opcode, original ETW ID/version, field layout and kind: the field names and their .NET types, such as `Int64,Int32,String,Boolean`, and `TraceLogging`, 1 for a TraceLogging event and 0 for a manifest event. `ProviderName` and `ProviderId` are the ETW provider's name and GUID; `Provider` is `Marker` for a provider of the marker configuration. `EventId` and `Version` retain the original ETW identity, independently of the database-local `TypeId`; they are null when unknown. `Launcher` is 1 for an event of the launcher (see [Launcher milestones](#launcher-milestones)), and 0 for the app's |
 | `Events` | One row per event: `Seq` (arrival order), `Qpc`, thread, `TypeId` (its row in `EventTypes`), and the field values as a JSON array in field order |
 | `Objects` | One row per UI element or composition visual the events mention: `Kind` (`Element` or `Visual`), address, type, and an element's `x:Name` or a visual's owner element label (see below) |
@@ -2141,10 +2150,11 @@ process's creation, so the timeline starts where the launch did; the summary
 says which, and names the launcher.
 
 - The session knows the launcher for a launch from the app, the process's
-  parent, and for a trace with the kernel's process events, from the event for
-  the process's creation, which names its parent. An attach, or a trace
-  without those events, has no launcher milestones, and doesn't list them as
-  not reached.
+  parent, or the first process's parent when a packaged app shows its UI in a
+  second one. It also knows it for a trace with the kernel's process events,
+  from the event for the process's creation, which names its parent. An attach,
+  or a trace without those events, has no launcher milestones, and doesn't list
+  them as not reached.
 - A launcher can launch other apps, so only its events within 10 seconds of
   the process's creation count, and the one nearest the creation marks the
   milestone. A start event after the creation started something else, such as

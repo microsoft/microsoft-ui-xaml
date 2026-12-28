@@ -71,21 +71,7 @@ applicationId.Any(char.IsWhiteSpace))
             var process = Process.GetProcessById(checked((int)pid));
             try
             {
-                uint length = 0;
-                var result = GetApplicationUserModelId(process.SafeHandle, ref length, null);
-                if (result != 122 || length is < 2 or > 129)
-                {
-                    throw new Win32Exception(checked((int)result), "Cannot verify the activated application identity.");
-                }
-
-                var value = new StringBuilder(checked((int)length));
-                result = GetApplicationUserModelId(process.SafeHandle, ref length, value);
-                if (result != 0)
-                {
-                    throw new Win32Exception(checked((int)result), "Cannot read the activated application identity.");
-                }
-
-                if (!string.Equals(value.ToString(), applicationId, StringComparison.OrdinalIgnoreCase))
+                if (!IsApplication(process, applicationId))
                 {
                     throw new InvalidOperationException("Activation returned a different application; it is not a verified target.");
                 }
@@ -104,6 +90,26 @@ applicationId.Any(char.IsWhiteSpace))
             Marshal.FinalReleaseComObject(activation);
 
         }
+    }
+
+    // Whether the process runs the packaged application with this AUMID. Throws Win32Exception when it runs none.
+    internal static bool IsApplication(Process process, string applicationId)
+    {
+        uint length = 0;
+        var result = GetApplicationUserModelId(process.SafeHandle, ref length, null);
+        if (result != 122 || length is < 2 or > 129)
+        {
+            throw new Win32Exception(checked((int)result), "Cannot verify the activated application identity.");
+        }
+
+        var value = new StringBuilder(checked((int)length));
+        result = GetApplicationUserModelId(process.SafeHandle, ref length, value);
+        if (result != 0)
+        {
+            throw new Win32Exception(checked((int)result), "Cannot read the activated application identity.");
+        }
+
+        return string.Equals(value.ToString(), applicationId, StringComparison.OrdinalIgnoreCase);
     }
 
     // The executable file names that activating this AUMID can start, read from the manifests of the family's
