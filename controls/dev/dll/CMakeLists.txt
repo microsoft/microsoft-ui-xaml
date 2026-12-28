@@ -665,6 +665,9 @@ winui_add_generated_state(
     MANIFEST "${_lightup_manifest}"
     STATE "${_lightup_state}"
 )
+set(_lightup_reference_winmds)
+file(GLOB _lightup_reference_winmds CONFIGURE_DEPENDS "${WINUI_WINDOWS_SDK_REFERENCES}/*.winmd")
+
 add_custom_command(
     OUTPUT ${_lightup_outputs} "${_lightup_manifest}"
     COMMAND "${CMAKE_COMMAND}" -E rm -rf "${_lightup_working}"
@@ -686,6 +689,7 @@ add_custom_command(
         "${_lightup_response}"
         "${_lightup_expected}"
         "${WINUI_PUBLISH_GENERATED_SCRIPT}"
+        ${_lightup_reference_winmds}
     VERBATIM
 )
 add_custom_target(MuxcMetadata-lightup DEPENDS
