@@ -162,10 +162,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         private void VerifyPanesInNewTemplate(double width, double height, string expectedPanes, bool hasRows = true, bool setWhileUnloaded = false, bool startFromDefaultTemplate = false)
         {
             TwoPaneView twoPaneView = null;
+            UIElement pane1 = null;
+            UIElement pane2 = null;
             int modeChangedCount = 0;
 
             RunOnUIThread.Execute(() =>
             {
+                pane1 = new Border() { MinWidth = 50 };
+                pane2 = new Border();
                 twoPaneView = new TwoPaneView()
                 {
                     Width = width,
@@ -175,8 +179,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     PanePriority = TwoPaneViewPriority.Pane2,
                     WideModeConfiguration = TwoPaneViewWideModeConfiguration.RightLeft,
                     Pane1Length = new GridLength(80),
-                    Pane1 = new Border() { MinWidth = 50 },
-                    Pane2 = new Border()
+                    Pane1 = pane1,
+                    Pane2 = pane2
                 };
                 if (!startFromDefaultTemplate)
                 {
@@ -192,6 +196,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(expectedPanes, GetShownPanes(twoPaneView), "The first template shows the panes.");
                 twoPaneView.ModeChanged += (sender, args) => modeChangedCount++;
 
+                if (startFromDefaultTemplate)
+                {
+                    // The shipped default template hosts panes in Border.Child; clear them before swapping templates.
+                    twoPaneView.Pane1 = null;
+                    twoPaneView.Pane2 = null;
+                }
+
                 if (setWhileUnloaded)
                 {
                     Content = null;
@@ -202,21 +213,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
+                twoPaneView.Template = LoadTemplate(hasRows);
                 if (startFromDefaultTemplate)
                 {
-                    // The shipped default template hosts panes in Border.Child; detach them before swapping templates.
-                    var pane1 = twoPaneView.Pane1;
-                    var pane2 = twoPaneView.Pane2;
-                    twoPaneView.Pane1 = null;
-                    twoPaneView.Pane2 = null;
-                    twoPaneView.Template = LoadTemplate(hasRows);
-                    twoPaneView.ApplyTemplate();
                     twoPaneView.Pane1 = pane1;
                     twoPaneView.Pane2 = pane2;
-                }
-                else
-                {
-                    twoPaneView.Template = LoadTemplate(hasRows);
                 }
 
                 if (setWhileUnloaded)
