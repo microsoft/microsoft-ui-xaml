@@ -1242,11 +1242,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     Verify.IsNotNull(swipe);
                     int widthBefore = swipe.BoundingRectangle.Width;
                     int heightBefore = swipe.BoundingRectangle.Height;
-                    PerformSwipe(swipe, direction);
+                    PerformSwipeToExecute(swipe, direction, openCheckBox);
                     int widthDuring = swipe.BoundingRectangle.Width;
                     int heightDuring = swipe.BoundingRectangle.Height;
-                    WaitForChecked(openCheckBox);
-                    WaitForChecked(idleCheckBox);
                     WaitForUnchecked(openCheckBox);
                     WaitForChecked(idleCheckBox);
 
