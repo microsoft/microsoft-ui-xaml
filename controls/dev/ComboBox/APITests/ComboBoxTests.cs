@@ -1068,6 +1068,49 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Content.UpdateLayout();
                 Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "An unloaded presenter has nothing to add.");
                 Verify.IsNull(comboBox.FindVisualChildByName("DescriptionPresenter"), "Asking for the children should not load the presenter again.");
+
+                // A description inside a closed custom Popup must not be exposed, and must reappear when open.
+                comboBox.Template = (ControlTemplate)XamlReader.Load(@"
+                    <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='ComboBox'>
+                        <Grid>
+                            <Popup x:Name='DescPopup'>
+                                <ContentPresenter x:Name='DescriptionPresenter' Content='{TemplateBinding Description}'/>
+                            </Popup>
+                        </Grid>
+                    </ControlTemplate>");
+                comboBox.ApplyTemplate();
+                Content.UpdateLayout();
+                var popup = comboBox.FindVisualChildByName("DescPopup") as Popup;
+                Verify.IsNotNull(popup);
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside a closed Popup should not be in the tree.");
+                popup.IsOpen = true;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "inside an open Popup");
+
+                // An open Popup that is itself collapsed or under a collapsed container must hide its description peer.
+                popup.Visibility = Visibility.Collapsed;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside a collapsed open Popup should not be in the tree.");
+                popup.Visibility = Visibility.Visible;
+
+                var popupHost = (Grid)VisualTreeHelper.GetParent(popup);
+                popupHost.Visibility = Visibility.Collapsed;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside an open Popup under a collapsed container should not be in the tree.");
+                popupHost.Visibility = Visibility.Visible;
+                Content.UpdateLayout();
+                VerifyDescriptionPeer(comboBox, AutomationControlType.Text, text, "inside an open Popup after restoring container visibility");
+
+                popup.IsOpen = false;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A description inside a Popup that closed should not be in the tree.");
+
+                // A visually detached DescriptionPresenter must not be exposed.
+                var detachedPresenter = popup.Child;
+                popup.Child = null;
+                Content.UpdateLayout();
+                Verify.AreEqual(0, CountChildPeers(comboBox, AutomationControlType.Text, text), "A detached DescriptionPresenter should not be in the tree.");
+                GC.KeepAlive(detachedPresenter);
             });
         }
 

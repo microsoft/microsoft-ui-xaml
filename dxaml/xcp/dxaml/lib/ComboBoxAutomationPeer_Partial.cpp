@@ -174,8 +174,52 @@ IFACEMETHODIMP ComboBoxAutomationPeer::GetChildrenCore(_Outptr_ wfc::IVector<xam
         IFC_RETURN(spComboBox.Cast<ComboBox>()->GetTemplatePart<xaml::IUIElement>(STR_LEN_PAIR(L"DescriptionPresenter"), spDescriptionPresenter.ReleaseAndGetAddressOf()));
         IFC_RETURN(ChildIsAcceptable(spDescriptionPresenter.Get(), &isAcceptable));
 
-        // The presenter is reached directly, so also check what the walk would have checked on the way to it.
-        if (isAcceptable && static_cast<CUIElement*>(spDescriptionPresenter.Cast<UIElement>()->GetHandle())->AreAllAncestorsVisible())
+        // The presenter is reached directly, so also check what the walk would have checked on the way to it,
+        // following owning Popups (open or closed) and stopping at the ComboBox itself so detached presenters are excluded.
+        CDependencyObject* const comboBoxHandle = spComboBox.Cast<ComboBox>()->GetHandle();
+        auto isDescriptionVisible = [comboBoxHandle](CUIElement* element)
+        {
+            CDependencyObject* current = element;
+            while (current)
+            {
+                if (current == comboBoxHandle)
+                {
+                    return true;
+                }
+                if (auto uiElement = do_pointer_cast<CUIElement>(current))
+                {
+                    if (!uiElement->IsVisible())
+                    {
+                        return false;
+                    }
+                    if (auto popup = do_pointer_cast<CPopup>(uiElement))
+                    {
+                        if (!popup->IsOpen())
+                        {
+                            return false;
+                        }
+                    }
+                }
+                CDependencyObject* parent = current->GetParentFollowPopups();
+                if (!parent)
+                {
+                    if (auto uiElement = do_pointer_cast<CUIElement>(current))
+                    {
+                        if (auto logicalParent = uiElement->GetLogicalParentNoRef())
+                        {
+                            if (do_pointer_cast<CPopup>(logicalParent))
+                            {
+                                parent = logicalParent;
+                            }
+                        }
+                    }
+                }
+                current = parent;
+            }
+            return false;
+        };
+
+        if (isAcceptable && isDescriptionVisible(static_cast<CUIElement*>(spDescriptionPresenter.Cast<UIElement>()->GetHandle())))
         {
             ctl::ComPtr<xaml_automation_peers::IAutomationPeer> spPresenterPeer;
             IFC_RETURN(spDescriptionPresenter.Cast<UIElement>()->GetOrCreateAutomationPeer(&spPresenterPeer));
