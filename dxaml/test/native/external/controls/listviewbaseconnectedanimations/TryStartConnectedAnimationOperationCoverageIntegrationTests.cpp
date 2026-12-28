@@ -12,6 +12,7 @@
 #include <collection.h>
 #include <list>
 #include <memory>
+#include <thread>
 #include <vector>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
@@ -357,10 +358,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 scene.listview->ScrollIntoView(scene.items->GetAt(c_unrealizedItem));
             }
         });
+        VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]()
+        {
+            return scene.listview->ContainerFromItem(scene.items->GetAt(c_unrealizedItem)) != nullptr;
+        }));
         wh->WaitForIdle();
         VERIFY_ARE_EQUAL(1, state2->count.load());
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Canceled), state2->status.load());
-        VERIFY_IS_FALSE(scene.animationsCompleted.back()->load(), L"A canceled operation must not start its animation when the item is realized.");
+        bool stillPrepared = false;
+        RunOnUIThread([&]()
+        {
+            stillPrepared = scene.animations.back()->TryStart(scene.destination);
+            scene.animations.back()->Cancel();
+        });
+        VERIFY_IS_TRUE(stillPrepared, L"A canceled operation must leave the prepared animation unstarted when the item is realized.");
         FinishAnimations(scene, 0);
     }
 
@@ -528,18 +539,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_NOT_NULL(started.operation);
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Started), started.initialStatus);
 
-        LOG_OUTPUT(L"Canceling and closing the operation on the test thread.");
-        started.operation->Cancel();
-        started.operation->Close();
+        LOG_OUTPUT(L"Canceling and closing the operation on another thread, then realizing the item immediately on the UI thread before any timer tick.");
+        RunOnUIThread([&]()
+        {
+            auto op = started.operation;
+            std::thread([op]()
+            {
+                op->Cancel();
+                op->Close();
+            }).join();
+
+            scene.listview->ScrollIntoView(scene.items->GetAt(c_unrealizedItem));
+            scene.listview->UpdateLayout();
+        });
         VERIFY_IS_TRUE(state->called.WaitForNoThrow());
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Canceled), state->status.load());
-
-        LOG_OUTPUT(L"The list still realizes the item.");
-        RunOnUIThread([&]() { scene.listview->ScrollIntoView(scene.items->GetAt(c_unrealizedItem)); });
         VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]()
         {
             return scene.listview->ContainerFromItem(scene.items->GetAt(c_unrealizedItem)) != nullptr;
         }));
+        bool stillPrepared = false;
+        RunOnUIThread([&]()
+        {
+            stillPrepared = scene.animations.back()->TryStart(scene.destination);
+            scene.animations.back()->Cancel();
+        });
+        VERIFY_IS_TRUE(stillPrepared, L"An off-thread canceled operation must not start its animation when ContainerContentChanging runs before any timer tick.");
         VERIFY_ARE_EQUAL(1, state->count.load());
         FinishAnimations(scene, 0);
     }

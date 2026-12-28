@@ -123,7 +123,7 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::WaitForElement()
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnContainerContentChanging(_In_ xaml_controls::IListViewBase* listview, _In_ xaml_controls::IContainerContentChangingEventArgs* args)
 {
     // The operation can be over by now: canceled on another thread, or by a handler of the app that was called before this one.
-    if (!AsyncBase::ContinueAsyncOperation()) return S_OK;
+    if (!AsyncBase::ContinueAsyncOperation()) return Clear();
 
     // Only process if this change is for the item we are looking for.
     ctl::ComPtr<IInspectable> item;
