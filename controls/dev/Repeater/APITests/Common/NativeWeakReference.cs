@@ -44,12 +44,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common
                 Guid iid = IID_IInspectable;
                 IntPtr resolved = IntPtr.Zero;
                 int hr = ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)(*(IntPtr**)_weakReference)[ResolveSlot])(_weakReference, &iid, &resolved);
-                if (hr < 0 || resolved == IntPtr.Zero)
+                Verify.AreEqual(0, hr, "IWeakReference.Resolve HRESULT");
+                if (resolved != IntPtr.Zero)
                 {
-                    return false;
+                    Marshal.Release(resolved);
+                    return true;
                 }
-                Marshal.Release(resolved);
-                return true;
+
+                // Only a successful call without an object means that the object is gone. A failed call proves nothing.
+                return hr != 0;
             }
         }
 
