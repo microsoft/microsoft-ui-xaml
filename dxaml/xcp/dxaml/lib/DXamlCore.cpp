@@ -382,6 +382,115 @@ DXamlCore::GetAssociatedWindowNoRef(
     return S_OK;
 }
 
+Window* DXamlCore::GetWindowForVisualTreeNoRef(_In_opt_ VisualTree* visualTree)
+{
+    if (!visualTree)
+    {
+        return nullptr;
+    }
+
+    auto app = FrameworkApplication::GetCurrentNoRef();
+    const AppPolicyWindowingModel policy = app ? app->GetAppPolicyWindowingModel() : AppPolicyWindowingModel_None;
+    if (policy == AppPolicyWindowingModel_Universal)
+    {
+        if (m_uwpWindowNoRef)
+        {
+            if (auto contentRootCoordinator = GetHandle()->GetContentRootCoordinator())
+            {
+                if (auto coreWindowContentRoot = contentRootCoordinator->Unsafe_IslandsIncompatible_CoreWindowContentRoot())
+                {
+                    if (coreWindowContentRoot->GetVisualTreeNoRef() == visualTree)
+                    {
+                        return m_uwpWindowNoRef;
+                    }
+                }
+            }
+        }
+        return nullptr;
+    }
+
+    for (const auto& entry : m_handleToDesktopWindowMap)
+    {
+        Window* windowNoRef = entry.second;
+        if (windowNoRef && windowNoRef->GetWindowImpl())
+        {
+            if (windowNoRef->GetWindowImpl()->GetVisualTreeNoRef() == visualTree)
+            {
+                return windowNoRef;
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+Window* DXamlCore::GetWindowForContentHandleNoRef(_In_opt_ CDependencyObject* contentHandle)
+{
+    if (!contentHandle)
+    {
+        return nullptr;
+    }
+
+    for (const auto& entry : m_handleToDesktopWindowMap)
+    {
+        Window* windowNoRef = entry.second;
+        if (windowNoRef && windowNoRef->GetWindowImpl())
+        {
+            if (windowNoRef->GetWindowImpl()->GetContentHandleNoRef() == contentHandle)
+            {
+                return windowNoRef;
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+bool DXamlCore::IsWindowOpen(_In_ xaml::IWindow* window)
+{
+    if (!window)
+    {
+        return false;
+    }
+
+    ctl::ComPtr<IUnknown> targetIdentity;
+    if (FAILED(ctl::do_query_interface(targetIdentity, window)))
+    {
+        return false;
+    }
+
+    auto app = FrameworkApplication::GetCurrentNoRef();
+    const AppPolicyWindowingModel policy = app ? app->GetAppPolicyWindowingModel() : AppPolicyWindowingModel_None;
+    if (policy == AppPolicyWindowingModel_Universal)
+    {
+        if (m_uwpWindowNoRef)
+        {
+            ctl::ComPtr<IUnknown> uwpIdentity;
+            if (SUCCEEDED(ctl::do_query_interface(uwpIdentity, m_uwpWindowNoRef)))
+            {
+                return uwpIdentity.Get() == targetIdentity.Get();
+            }
+        }
+        return false;
+    }
+
+    for (const auto& entry : m_handleToDesktopWindowMap)
+    {
+        Window* windowNoRef = entry.second;
+        if (windowNoRef)
+        {
+            ctl::ComPtr<IUnknown> entryIdentity;
+            if (SUCCEEDED(ctl::do_query_interface(entryIdentity, windowNoRef)) &&
+                entryIdentity.Get() == targetIdentity.Get())
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 _Check_return_ HRESULT
 DXamlCore::GetAllWindows(
     _Out_ std::vector<Window*>&  windowsNoRef)

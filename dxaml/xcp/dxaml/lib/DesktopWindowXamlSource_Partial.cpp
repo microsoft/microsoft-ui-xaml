@@ -308,6 +308,12 @@ IFACEMETHODIMP DesktopWindowXamlSource::put_SystemBackdrop(_In_opt_ ABI::Windows
 
 _Check_return_ HRESULT DesktopWindowXamlSource::get_SystemBackdropImpl(_Outptr_result_maybenull_ xaml::Media::ISystemBackdrop** iSystemBackdrop)
 {
+    *iSystemBackdrop = nullptr;
+    if (!m_xamlIsland)
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(m_xamlIsland->get_SystemBackdropImpl(iSystemBackdrop))
     
     return S_OK;
@@ -315,6 +321,11 @@ _Check_return_ HRESULT DesktopWindowXamlSource::get_SystemBackdropImpl(_Outptr_r
 
 _Check_return_ HRESULT DesktopWindowXamlSource::put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* iSystemBackdrop)
 {
+    if (!m_xamlIsland)
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(m_xamlIsland->put_SystemBackdropImpl(iSystemBackdrop));
 
     return S_OK;
@@ -378,6 +389,11 @@ _Check_return_ HRESULT DesktopWindowXamlSource::put_ContentImpl(_In_opt_ xaml::I
 
 _Check_return_ xaml_hosting::IXamlIslandRoot* DesktopWindowXamlSource::GetXamlIslandRootNoRef()
 {
+    if (!m_xamlIsland)
+    {
+        return nullptr;
+    }
+
     return m_xamlIsland->GetXamlIslandRootNoRef();
 }
 
