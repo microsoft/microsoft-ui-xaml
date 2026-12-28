@@ -199,6 +199,8 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
         goto Cleanup;
     }
 
+    m_isLiveShapingPending = false;
+
     // Only try to create a collection view if we have a source
     // otherwise we will just set the value to NULL
     if (pNewSource != NULL)
@@ -248,6 +250,30 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
             else
             {
                 IFC(CheckShapingSupported(pNewSource));
+                if (ctl::is<ICollectionViewLiveShaping>(pView))
+                {
+                    IFC(AttachLiveShapingView(pView));
+                    if (isSuperseded())
+                    {
+                        goto Cleanup;
+                    }
+                }
+                else
+                {
+                    IFC(UpdateLiveShapingMirrorProperties(nullptr));
+                    if (isSuperseded())
+                    {
+                        goto Cleanup;
+                    }
+                }
+            }
+        }
+        else
+        {
+            IFC(UpdateLiveShapingMirrorProperties(nullptr));
+            if (isSuperseded())
+            {
+                goto Cleanup;
             }
         }
 #endif
@@ -260,6 +286,16 @@ DirectUI::CollectionViewSource::EnsureView(_In_ IInspectable *pNewSource)
             goto Cleanup;
         }
     }
+#ifdef MUX_PRERELEASE
+    else
+    {
+        IFC(UpdateLiveShapingMirrorProperties(nullptr));
+        if (isSuperseded())
+        {
+            goto Cleanup;
+        }
+    }
+#endif
 
     // Set the read only property
     // Now built-in collection views are DOs which are walkable so
@@ -281,10 +317,24 @@ Cleanup:
     if (!isSuperseded())
     {
         // A view that is not published must not be shaped through this.
-        if (FAILED(hr) && !isPublished && pView && m_tpShapingView.Get() == pView)
+        if (FAILED(hr) && !isPublished && pView && (m_tpShapingView.Get() == pView || m_tpLiveShapingView.Get() == pView))
         {
             IGNOREHR(DetachShapingView());
         }
+#ifdef MUX_PRERELEASE
+        if (FAILED(hr) && !isPublished)
+        {
+            ctl::ComPtr<ICollectionView> spCurrentView;
+            if (SUCCEEDED(get_View(spCurrentView.ReleaseAndGetAddressOf())))
+            {
+                if (spCurrentView && !m_tpShapingView && !ctl::is<ICollectionViewShaping>(spCurrentView.Get()) && ctl::is<ICollectionViewLiveShaping>(spCurrentView.Get()))
+                {
+                    SetPtrValue(m_tpLiveShapingView, spCurrentView.Get());
+                }
+                IGNOREHR(UpdateLiveShapingMirrorProperties(spCurrentView.Get()));
+            }
+        }
+#endif
         m_isFactoryViewPending = !isPublished && isFactorySource;
     }
     ReleaseInterface(pView);
