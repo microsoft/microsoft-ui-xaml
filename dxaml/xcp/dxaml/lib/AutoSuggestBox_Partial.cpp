@@ -204,13 +204,21 @@ AutoSuggestBox::OnApplyTemplate()
     {
         IFC_RETURN(m_epTextBoxTextChangedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
         IFC_RETURN(m_epTextBoxLoadedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
+        IFC_RETURN(m_epTextBoxUnloadedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
         IFC_RETURN(m_epTextBoxCandidateWindowBoundsChangedEventHandler.DetachEventHandler(m_tpTextBoxPart.Get()));
+        m_textChangeReason = xaml_controls::AutoSuggestionBoxTextChangeReason_UserInput;
     }
 
     if (m_tpTextBoxQueryButtonPart)
     {
         IFC_RETURN(ClearTextBoxQueryButtonIcon());
         IFC_RETURN(m_epQueryButtonClickEventHandler.DetachEventHandler(m_tpTextBoxQueryButtonPart.Get()));
+        m_tpTextBoxQueryButtonPart.Clear();
+    }
+
+    if (m_tpTextChangedEventTimer)
+    {
+        IFC_RETURN(m_epTextChangedEventTimerTickEventHandler.DetachEventHandler(m_tpTextChangedEventTimer.Get()));
     }
 
     m_tpSuggestionsPart.Clear();

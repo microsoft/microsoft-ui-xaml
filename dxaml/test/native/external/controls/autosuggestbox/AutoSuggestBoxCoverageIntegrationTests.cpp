@@ -1893,37 +1893,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         // 3. Replacing the template during UpdateSuggestionListPosition's UpdateLayout (Above position)
-        // exercises both the UpdateSuggestionListPosition and ScrollLastItemIntoView re-template guards.
+        // exercises both the UpdateSuggestionListPosition guard and re-templating an already-templated AutoSuggestBox.
         auto replacedDuringAboveLayout = std::make_shared<bool>(false);
         Asb^ aboveAsb = nullptr;
         RunOnUIThread([&]()
         {
-            auto root = ref new xaml_controls::Grid();
-            root->Width = 400;
-            root->Height = 500;
-            aboveAsb = ref new Asb();
-            aboveAsb->VerticalAlignment = xaml::VerticalAlignment::Bottom;
-            aboveAsb->ItemsSource = CreateStandardSuggestions();
-            root->Children->Append(aboveAsb);
-            TestServices::WindowHelper->WindowContent = root;
+            aboveAsb = LoadAutoSuggestBoxAbove(CreateStandardSuggestions());
         });
         TestServices::WindowHelper->WaitForIdle();
+        auto closeAboveSuggestionList = CloseSuggestionListOnExit(aboveAsb);
         RunOnUIThread([&]()
         {
             auto replacement = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(
                 LR"(<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='AutoSuggestBox'>
                         <Grid x:Name='LayoutRoot'><Border x:Name='ReplacementAbove' /></Grid>
                     </ControlTemplate>)"));
-            auto popup = dynamic_cast<xaml_primitives::Popup^>(TreeHelper::GetVisualChildByName(aboveAsb, L"SuggestionsPopup"));
+            auto popup = GetSuggestionsPopup(aboveAsb);
             VERIFY_IS_NOT_NULL(popup);
+            auto container = safe_cast<xaml::FrameworkElement^>(popup->Child);
+            VERIFY_IS_NOT_NULL(container);
             Asb^ asb = aboveAsb;
-            popup->Opened += ref new wf::EventHandler<Platform::Object^>(
-                [asb, replacement, replacedDuringAboveLayout](Platform::Object^, Platform::Object^)
+            container->SizeChanged += ref new xaml::SizeChangedEventHandler(
+                [asb, replacement, replacedDuringAboveLayout](Platform::Object^, xaml::SizeChangedEventArgs^)
                 {
                     if (!*replacedDuringAboveLayout)
                     {
                         *replacedDuringAboveLayout = true;
                         asb->Template = replacement;
+                        asb->ApplyTemplate();
                     }
                 });
             aboveAsb->IsSuggestionListOpen = true;
