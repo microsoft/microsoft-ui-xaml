@@ -49,7 +49,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyTryStartConnectedAnimationAsyncGivesUpWhenItemNeverComes)
-            TEST_METHOD_PROPERTY(L"Description", L"When the list loses its items and leaves the tree while an operation waits, the operation completes with false once the connected animation has timed out, invoking the Completed handler once.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTryStartConnectedAnimationAsyncEndsWaitWhenXamlShutsDown)
+            TEST_METHOD_PROPERTY(L"Description", L"When XAML shuts down while an operation waits, the operation completes with false during the shutdown, invoking the Completed handler once.")
         END_TEST_METHOD()
     };
 

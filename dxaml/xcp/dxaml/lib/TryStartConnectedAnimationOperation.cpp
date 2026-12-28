@@ -31,11 +31,22 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::InitAndStart(_In_ Li
     return S_OK;
 }
 
-// Cancel from another thread can meet the end of the wait on this one, so there may be nothing left to clear.
+// The app can cancel on this thread while the wait is ending, so there may be nothing left to clear.
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::Clear()
 {
+    if (m_endWait)
+    {
+        DXamlCore::GetCurrent()->RemoveShutdownCallback(m_endWait.Get());
+        m_endWait = nullptr;
+    }
+
     if (m_timer)
     {
+        if (m_tickToken.value != 0)
+        {
+            IFC_RETURN(m_timer->remove_Tick(m_tickToken));
+            m_tickToken = {};
+        }
         IFC_RETURN(m_timer->Stop());
         m_timer = nullptr;
     }
@@ -88,9 +99,8 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::WaitForElement()
         });
 
     ctl::ComPtr<DispatcherTimer> timer;
-    EventRegistrationToken tickToken;
     IFC_RETURN(ctl::make<DispatcherTimer>(&timer));
-    IFC_RETURN(timer->add_Tick(tickCallback.Get(), &tickToken));
+    IFC_RETURN(timer->add_Tick(tickCallback.Get(), &m_tickToken));
     IFC_RETURN(timer->put_Interval({ 5000000 })); // 500ms
     IFC_RETURN(timer->Start());
     m_timer = timer;
@@ -103,6 +113,10 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::WaitForElement()
         });
     IFC_RETURN(m_listview->add_ContainerContentChanging(callback.Get(), &m_eventToken));
 
+    // Ticks stop when XAML shuts down, and the listview and the timer keep their handlers, and so the operation, until then.
+    m_endWait = MakeCallback(strongThis, &TryStartConnectedAnimationOperation::EndWait);
+    DXamlCore::GetCurrent()->AddShutdownCallback(m_endWait.Get());
+
     return S_OK;
 }
 
@@ -114,7 +128,9 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnContainerContentCh
     // Only process if this change is for the item we are looking for.
     ctl::ComPtr<IInspectable> item;
     IFC_RETURN(args->get_Item(&item));
-    if (item != m_item) return S_OK;
+    bool areEqual = false;
+    IFC_RETURN(PropertyValue::AreEqual(item.Get(), m_item.Get(), &areEqual));
+    if (!areEqual) return S_OK;
 
     ctl::ComPtr<xaml::IUIElement> animationElement;
     HRESULT hr = GetAnimationElement(&animationElement);
@@ -140,10 +156,10 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnContainerContentCh
 }
 
 // The container may never come, and nobody tells us that the animation is over: canceled, started on another element, or not
-// started within 2 seconds. So check for it. It doesn't time out while the window isn't being drawn, so don't wait then.
+// started within 2 seconds. So check for it.
 _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnTimerTick()
 {
-    if (AsyncBase::ContinueAsyncOperation() && DXamlCore::GetCurrent()->IsRenderingFrames())
+    if (AsyncBase::ContinueAsyncOperation())
     {
         switch (static_cast<CConnectedAnimation*>(m_animation.Cast<ConnectedAnimation>()->GetHandle())->GetState())
         {
@@ -155,6 +171,17 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnTimerTick()
         }
     }
 
+    return EndWait();
+}
+
+_Check_return_ HRESULT TryStartConnectedAnimationOperation::EndWait()
+{
+    // Clear releases the handlers and the callback, which can hold the last references.
+    Microsoft::WRL::ComPtr<TryStartConnectedAnimationOperation> strongThis(this);
+
+    // Cancel on another thread has finished the operation already, and left only the listview and the timer to let go of.
+    if (!AsyncBase::ContinueAsyncOperation()) return Clear();
+
     AsyncBase::TryTransitionToCompleted();
     IFC_RETURN(Clear());
     AsyncBase::FireCompletion();
@@ -163,16 +190,11 @@ _Check_return_ HRESULT TryStartConnectedAnimationOperation::OnTimerTick()
 
 void TryStartConnectedAnimationOperation::OnCancel()
 {
-    // Cancel can come from any thread, but the listview and the timer belong to the UI thread.
+    // Cancel can come from any thread, but the listview and the timer belong to the UI thread. Posting to it isn't safe while
+    // XAML shuts down there, so leave them to the next tick.
     if (m_dispatcher->OnDispatcherThread())
     {
         VERIFYHR(Clear());
-    }
-    else
-    {
-        IGNOREHR(m_dispatcher->RunAsync(MakeCallback(
-            Microsoft::WRL::ComPtr<TryStartConnectedAnimationOperation>(this),
-            &TryStartConnectedAnimationOperation::Clear)));
     }
 
     AsyncBase::FireCompletion();

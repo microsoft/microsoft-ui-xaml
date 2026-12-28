@@ -849,6 +849,14 @@ _Check_return_ HRESULT DXamlCore::CommonShutdown()
     IFCEXPECT_ASSERT_RETURN(m_state == DXamlCore::Deinitializing ||
         (m_state == DXamlCore::Initialized && runtimeEnabledFeatureDetector->IsFeatureEnabled(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableCoreShutdown)));
 
+    // A callback can run app code that adds or removes others, so take them one at a time.
+    while (!m_shutdownCallbacks.empty())
+    {
+        ctl::ComPtr<ICallback> callback = m_shutdownCallbacks.back();
+        m_shutdownCallbacks.pop_back();
+        IGNOREHR(callback->Invoke());
+    }
+
     // Reset the CustomWriterRuntimeContext cache for this thread. We do this because
     // the context cache keeps objects alive so we want to make sure those are released
     // before the core is destroyed. Diagnostics doesn't necessarily have to be enabled
@@ -1153,6 +1161,7 @@ _Check_return_ HRESULT DXamlCore::DeinitializeInstanceToIdle()
     m_textControlFlyoutHelperMap.shrink_to_fit();
 
     m_registeredControlsForSettingsChanged.shrink_to_fit();
+    m_shutdownCallbacks.shrink_to_fit();
 
     return S_OK;
 }
@@ -2053,6 +2062,22 @@ void DXamlCore::UnregisterLayoutUpdatedEventSource(_In_ FrameworkElement *pFrame
     if (iterator != m_LayoutUpdatedEventSources.cend())
     {
         m_LayoutUpdatedEventSources.erase(iterator);
+    }
+}
+
+void DXamlCore::AddShutdownCallback(_In_ ICallback* callback)
+{
+    m_shutdownCallbacks.emplace_back(callback);
+}
+
+void DXamlCore::RemoveShutdownCallback(_In_ ICallback* callback)
+{
+    auto iterator = std::find_if(m_shutdownCallbacks.begin(), m_shutdownCallbacks.end(),
+        [callback](const ctl::ComPtr<ICallback>& entry) { return entry.Get() == callback; });
+
+    if (iterator != m_shutdownCallbacks.end())
+    {
+        m_shutdownCallbacks.erase(iterator);
     }
 }
 

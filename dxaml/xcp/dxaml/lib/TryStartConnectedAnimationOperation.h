@@ -21,7 +21,9 @@ namespace DirectUI
 
             ctl::ComPtr<IDispatcher> m_dispatcher;
             ctl::ComPtr<xaml::IDispatcherTimer> m_timer;
+            EventRegistrationToken m_tickToken{};
             EventRegistrationToken m_eventToken{};
+            ctl::ComPtr<ICallback> m_endWait;
             ctl::ComPtr<xaml_animation::IConnectedAnimation> m_animation;
             ctl::ComPtr<IInspectable> m_item;
             ctl::ComPtr<ListViewBase> m_listview;
@@ -64,6 +66,7 @@ namespace DirectUI
             _Check_return_ HRESULT GetAnimationElement(_Outptr_ xaml::IUIElement ** animationElement);
             _Check_return_ HRESULT OnContainerContentChanging(_In_ xaml_controls::IListViewBase* sender, _In_ xaml_controls::IContainerContentChangingEventArgs* args);
             _Check_return_ HRESULT OnTimerTick();
+            _Check_return_ HRESULT EndWait();
     };
 
 }

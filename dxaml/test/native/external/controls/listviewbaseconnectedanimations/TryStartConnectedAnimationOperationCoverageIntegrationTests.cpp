@@ -343,6 +343,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Canceled), afterReset.status);
         VERIFY_ARE_EQUAL(1, state->count.load());
         VERIFY_IS_TRUE(containerExists);
+
+        // Also cancel an unrealized wait with a valid element name, then realize the item and verify the animation is not started.
+        auto state2 = std::make_shared<CompletionState>();
+        StartedOperation started2;
+        RunOnUIThread([&]()
+        {
+            started2 = StartOperation(scene, L"CanceledValidName", c_unrealizedItem, L"SourceText");
+            if (started2.operation != nullptr)
+            {
+                SetCompletedHandler(started2.operation, state2);
+                started2.operation->Cancel();
+                scene.listview->ScrollIntoView(scene.items->GetAt(c_unrealizedItem));
+            }
+        });
+        wh->WaitForIdle();
+        VERIFY_ARE_EQUAL(1, state2->count.load());
+        VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Canceled), state2->status.load());
+        VERIFY_IS_FALSE(scene.animationsCompleted.back()->load(), L"A canceled operation must not start its animation when the item is realized.");
         FinishAnimations(scene, 0);
     }
 
@@ -399,20 +417,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         StartedOperation started;
         RunOnUIThread([&]()
         {
-            containerBefore = scene.listview->ContainerFromItem(scene.items->GetAt(c_unrealizedItem)) != nullptr;
-            started = StartOperation(scene, L"Realized", c_unrealizedItem, L"SourceText");
-            if (started.operation != nullptr)
+            // Use a separately boxed string item so pointer equality differs from value equality.
+            scene.items->SetAt(c_unrealizedItem, ref new Platform::String(L"BoxedItem90"));
+            containerBefore = scene.listview->ContainerFromItem(ref new Platform::String(L"BoxedItem90")) != nullptr;
+            auto animation = scene.service->PrepareToAnimate(L"Realized", scene.source);
+            started.prepared = animation != nullptr;
+            if (started.prepared)
             {
+                auto completed = std::make_shared<std::atomic<bool>>(false);
+                animation->Completed += ref new wf::TypedEventHandler<xaml_animation::ConnectedAnimation^, Platform::Object^>(
+                    [completed](xaml_animation::ConnectedAnimation^, Platform::Object^) { *completed = true; });
+                scene.animations.push_back(animation);
+                scene.animationsCompleted.push_back(completed);
+                auto& name = scene.elementNames.emplace_back(L"SourceText");
+                started.operation = scene.listview->TryStartConnectedAnimationAsync(animation, ref new Platform::String(L"BoxedItem90"), name);
+                name = L"AnotherName";
+                scene.operations.push_back(started.operation);
+                started.initialStatus = static_cast<int>(started.operation->Status);
                 SetCompletedHandler(started.operation, state);
-
-                // The list realizes the item when it is scrolled into view.
-                scene.listview->ScrollIntoView(scene.items->GetAt(c_unrealizedItem));
             }
         });
         VERIFY_IS_FALSE(containerBefore);
         VERIFY_IS_TRUE(started.prepared);
         VERIFY_IS_NOT_NULL(started.operation);
         VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Started), started.initialStatus);
+
+        // Wait past one 500ms timer tick to prove the operation keeps waiting while the animation is still prepared.
+        ::Sleep(650);
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, state->count.load(), L"Operation should still be waiting across a timer tick.");
+
+        RunOnUIThread([&]()
+        {
+            scene.listview->ScrollIntoView(scene.items->GetAt(c_unrealizedItem));
+        });
 
         VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]() { return state->count.load() >= 1; }));
         OperationSnapshot snapshot;
@@ -562,6 +600,56 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_FALSE(snapshot.result);
         VERIFY_ARE_EQUAL(1, state->count.load());
         FinishAnimations(scene, 0);
+    }
+
+    void TryStartConnectedAnimationOperationCoverageIntegrationTests::VerifyTryStartConnectedAnimationAsyncEndsWaitWhenXamlShutsDown()
+    {
+        TestCleanupWrapper cleanup;
+        Scene scene;
+        auto release = wil::scope_exit([&]() { Release(scene); });
+        Load(scene);
+
+        auto state = std::make_shared<CompletionState>();
+        StartedOperation started;
+        RunOnUIThread([&]()
+        {
+            started = StartOperation(scene, L"ShutDown", c_unrealizedItem, L"SourceText");
+            if (started.operation != nullptr)
+            {
+                SetCompletedHandler(started.operation, state);
+            }
+        });
+        VERIFY_IS_TRUE(started.prepared);
+        VERIFY_IS_NOT_NULL(started.operation);
+        VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Started), started.initialStatus);
+
+        LOG_OUTPUT(L"XAML shuts down while the operation waits.");
+        RunOnUIThread([&]()
+        {
+            // The test must not hold on to XAML objects over the shutdown. Neither the animation nor the operation
+            // is canceled, so the timer cannot end the wait and only XAML core shutdown ends it.
+            scene.operations.clear();
+            scene.animations.clear();
+            scene.animationsCompleted.clear();
+            scene.items = nullptr;
+            scene.listview = nullptr;
+            scene.source = nullptr;
+            scene.destination = nullptr;
+            scene.service = nullptr;
+            TestServices::WindowHelper->WindowContent = nullptr;
+        });
+        VERIFY_ARE_EQUAL(0, state->count.load());
+        TestServices::WindowHelper->ShutdownXaml();
+        // There are no ticks until XAML is initialized again.
+        const bool toldByShutdown = state->called.WaitForNoThrow();
+        TestServices::WindowHelper->InitializeXaml();
+
+        VERIFY_IS_TRUE(toldByShutdown, L"Whoever waits for the operation is told that it is over.");
+        OperationSnapshot snapshot;
+        RunOnUIThread([&]() { snapshot = Observe(started.operation); });
+        VERIFY_ARE_EQUAL(static_cast<int>(wf::AsyncStatus::Completed), snapshot.status);
+        VERIFY_IS_FALSE(snapshot.result);
+        VERIFY_ARE_EQUAL(1, state->count.load());
     }
 
 } } } } } }
