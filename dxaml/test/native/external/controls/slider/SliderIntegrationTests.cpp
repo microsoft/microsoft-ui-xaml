@@ -1750,20 +1750,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         struct TrackCase
         {
             const wchar_t* description;
+            const wchar_t* gridAttributes;
             const wchar_t* firstColumnAttributes;
+            const wchar_t* extraColumns;
             const wchar_t* fillAttributes;
             const wchar_t* otherChildren;
             double expectedWidth;
         };
         const TrackCase trackCases[] =
         {
-            { L"MinWidth of the filled part", L"", L"MinWidth='50'", L"<Rectangle Grid.ColumnSpan='3' Width='40' />", 60 },
-            { L"MinWidth of its column", L"MinWidth='70'", L"", L"", 80 },
-            { L"Another child in its column", L"", L"", L"<Rectangle Width='120' />", 130 },
-            { L"A child that spans all columns", L"", L"", L"<Rectangle Grid.ColumnSpan='3' Width='300' />", 300 },
-            { L"A child that spans two columns, next to one in the third", L"", L"",
+            { L"MinWidth of the filled part", L"", L"", L"", L"MinWidth='50'", L"<Rectangle Grid.ColumnSpan='3' Width='40' />", 60 },
+            { L"MinWidth of its column", L"", L"MinWidth='70'", L"", L"", L"", 80 },
+            { L"Another child in its column", L"", L"", L"", L"", L"<Rectangle Width='120' />", 130 },
+            { L"A child that spans all columns", L"", L"", L"", L"", L"<Rectangle Grid.ColumnSpan='3' Width='300' />", 300 },
+            { L"A child that spans two columns, next to one in the third", L"", L"", L"", L"",
                 L"<Rectangle Grid.ColumnSpan='2' Width='200' /><Rectangle Grid.Column='2' Width='30' />", 230 },
-            { L"MaxWidth of the filled part, smaller than its Margin", L"", L"MaxWidth='20' Margin='30,0,0,0'", L"", 40 },
+            { L"A child that spans two columns with ColumnSpacing", L"ColumnSpacing='10'", L"", L"", L"",
+                L"<Rectangle Grid.ColumnSpan='2' Width='200' /><Rectangle Grid.Column='2' Width='30' />", 240 },
+            { L"Four-column track with a fixed fourth column", L"", L"", L"<ColumnDefinition Width='25' />", L"", L"<Rectangle Grid.Column='3' Width='25' />", 35 },
+            { L"MaxWidth of the filled part, smaller than its Margin", L"", L"", L"", L"MaxWidth='20' Margin='30,0,0,0'", L"", 40 },
         };
 
         for (const auto& trackCase : trackCases)
@@ -1779,11 +1784,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                                 <Slider.Template>
                                     <ControlTemplate TargetType='Slider'>
                                         <Grid x:Name='SliderContainer'>
-                                            <Grid x:Name='HorizontalTemplate'>
+                                            <Grid x:Name='HorizontalTemplate' )") + trackCase.gridAttributes + LR"(>
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width='Auto' )") + trackCase.firstColumnAttributes + LR"( />
+                                                    <ColumnDefinition Width='Auto' )" + trackCase.firstColumnAttributes + LR"( />
                                                     <ColumnDefinition Width='Auto' />
-                                                    <ColumnDefinition Width='*' />
+                                                    <ColumnDefinition Width='*' />)" + trackCase.extraColumns + LR"(
                                                 </Grid.ColumnDefinitions>
                                                 <Rectangle x:Name='HorizontalDecreaseRect' )" + trackCase.fillAttributes + LR"( />
                                                 <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />)" + trackCase.otherChildren + LR"(
@@ -1808,6 +1813,92 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             RunOnUIThread([&]() { slider->ClearValue(xaml::FrameworkElement::WidthProperty); });
             TestServices::WindowHelper->WaitForIdle();
             RunOnUIThread([&]() { VERIFY_ARE_EQUAL(trackCase.expectedWidth, slider->ActualWidth); });
+        }
+
+        // Vertical custom-template track with RowSpacing, MinHeight and a spanning child.
+        LOG_OUTPUT(L"Vertical custom-template track with RowSpacing and spanning child.");
+        {
+            xaml_controls::Slider^ slider;
+            RunOnUIThread([&]()
+            {
+                const wchar_t* markup =
+                    LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='950' Height='650'>
+                            <Slider x:Name='slider' Orientation='Vertical' Value='100' HorizontalAlignment='Left' VerticalAlignment='Top'>
+                                <Slider.Template>
+                                    <ControlTemplate TargetType='Slider'>
+                                        <Grid x:Name='SliderContainer'>
+                                            <Grid x:Name='VerticalTemplate' RowSpacing='10'>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height='*' />
+                                                    <RowDefinition Height='Auto' />
+                                                    <RowDefinition Height='Auto' />
+                                                </Grid.RowDefinitions>
+                                                <Rectangle x:Name='VerticalDecreaseRect' Grid.Row='2' MinHeight='40' />
+                                                <Thumb x:Name='VerticalThumb' Grid.Row='1' Width='20' Height='10' />
+                                                <Rectangle Grid.Row='1' Grid.RowSpan='2' Height='120' />
+                                                <Rectangle Grid.Row='0' Height='30' />
+                                            </Grid>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Slider.Template>
+                            </Slider>
+                        </Grid>)";
+                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
+                slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(160.0, slider->ActualHeight); });
+
+            RunOnUIThread([&]() { slider->Height = 500; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(500.0, slider->ActualHeight); });
+
+            RunOnUIThread([&]() { slider->ClearValue(xaml::FrameworkElement::HeightProperty); });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(160.0, slider->ActualHeight); });
+        }
+
+        // Non-stretched track Grid keeps its parts inside the Slider bounds.
+        LOG_OUTPUT(L"Non-stretched vertical track Grid keeps fill and thumb inside Slider bounds.");
+        {
+            xaml_controls::Slider^ slider;
+            RunOnUIThread([&]()
+            {
+                const wchar_t* markup =
+                    LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='950' Height='650'>
+                            <Slider x:Name='slider' Orientation='Vertical' Value='50' Height='200' HorizontalAlignment='Left' VerticalAlignment='Top'>
+                                <Slider.Template>
+                                    <ControlTemplate TargetType='Slider'>
+                                        <Grid x:Name='SliderContainer'>
+                                            <Grid x:Name='VerticalTemplate' VerticalAlignment='Bottom'>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height='*' />
+                                                    <RowDefinition Height='Auto' />
+                                                    <RowDefinition Height='Auto' />
+                                                </Grid.RowDefinitions>
+                                                <Rectangle x:Name='VerticalDecreaseRect' Grid.Row='2' />
+                                                <Thumb x:Name='VerticalThumb' Grid.Row='1' Width='20' Height='10' />
+                                            </Grid>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Slider.Template>
+                            </Slider>
+                        </Grid>)";
+                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
+                slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto track = safe_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(
+                    xaml_media::VisualTreeHelper::GetChild(slider, 0), 0));
+                auto fill = safe_cast<xaml::FrameworkElement^>(track->FindName(L"VerticalDecreaseRect"));
+                auto fillOrigin = fill->TransformToVisual(slider)->TransformPoint(wf::Point(0, 0));
+                VERIFY_IS_LESS_THAN_OR_EQUAL(fillOrigin.Y + fill->ActualHeight, slider->ActualHeight + 0.5);
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(fillOrigin.Y, -0.5);
+            });
         }
     }
 

@@ -1327,12 +1327,16 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             };
 
             // The Slider sets the length only for these numbers of columns and rows.
+            // Adjust a dimension only when the track Grid stretches along it; otherwise ArrangeCore
+            // arranges the Grid at DesiredSize while Auto definitions still hold the fill length.
             const auto columnCount = m_pColumns->GetCount();
-            if (columnCount == 3 || columnCount == 4)
+            if ((columnCount == 3 || columnCount == 4) &&
+                m_pLayoutProperties->m_horizontalAlignment == DirectUI::HorizontalAlignment::Stretch)
             {
                 removeFillLength(true /* isColumn */, desiredSize.width);
             }
-            if (m_pRows->GetCount() == 3)
+            if (m_pRows->GetCount() == 3 &&
+                m_pLayoutProperties->m_verticalAlignment == DirectUI::VerticalAlignment::Stretch)
             {
                 removeFillLength(false /* isColumn */, desiredSize.height);
             }
