@@ -37,8 +37,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that a XamlShutdownCompletedOnThread handler removed before the DispatcherQueue shuts down is not called while a still-registered handler is called once with the manager as sender after the thread's manager is gone, and that the manager reports its runtime class name and public interfaces, each of which it answers.")
         END_TEST_METHOD()
 
-        BEGIN_TEST_METHOD(XamlRootKeptAcrossXamlRestartIsDisconnected)
-            TEST_METHOD_PROPERTY(L"Description", L"Verifies that a XamlRoot kept while Xaml shuts down on its thread reports default values there, and that after Xaml starts again on that thread the APIs that take a XamlRoot treat it as empty and it can't be set on an element.")
+        BEGIN_TEST_METHOD(XamlRootKeptPastXamlShutdownReportsDefaults)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that a XamlRoot kept while Xaml shuts down with the thread's DispatcherQueue reports default values when it is read on that thread afterwards.")
         END_TEST_METHOD()
     };
 

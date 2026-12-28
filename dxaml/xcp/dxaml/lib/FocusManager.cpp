@@ -1088,14 +1088,7 @@ FocusManagerFactory::GetFocusedElementWithRootImpl(_In_ xaml::IXamlRoot* pXamlRo
     ctl::ComPtr<XamlRoot> spXamlRoot;
     IFCFAILFAST(pXamlRoot->QueryInterface(IID_PPV_ARGS(&spXamlRoot)));
 
-    VisualTree* visualTree = spXamlRoot->GetVisualTreeNoRef();
-    if (!visualTree)
-    {
-        // XAML has shut down on this XamlRoot's thread, so nothing in it has focus.
-        return S_OK;
-    }
-
-    CFocusManager* focusManager = visualTree->GetContentRootNoRef()->GetFocusManagerNoRef();
+    CFocusManager* focusManager = spXamlRoot->GetVisualTreeNoRef()->GetContentRootNoRef()->GetFocusManagerNoRef();
     CDependencyObject* pDO = focusManager->GetFocusedElementNoRef();
 
     if (pDO != nullptr)

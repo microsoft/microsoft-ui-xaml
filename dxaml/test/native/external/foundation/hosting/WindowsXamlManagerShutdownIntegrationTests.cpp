@@ -428,40 +428,31 @@ void WindowsXamlManagerShutdownIntegrationTests::RemovedShutdownCompletedHandler
     VERIFY_IS_TRUE(seen->noCurrentManagerAfterShutdown);
 }
 
-// An app can keep a XamlRoot after Xaml shut down on its thread, and start Xaml there again. The XamlRoot has no
-// content any more: its properties report defaults, the APIs that take a XamlRoot treat it as empty, and it can't be
-// set on an element.
-void WindowsXamlManagerShutdownIntegrationTests::XamlRootKeptAcrossXamlRestartIsDisconnected()
+// An app can keep a XamlRoot after Xaml shut down on its thread, for example in code that runs after the thread's
+// DispatcherQueue shut down. The XamlRoot has no content any more, and its properties report defaults there.
+void WindowsXamlManagerShutdownIntegrationTests::XamlRootKeptPastXamlShutdownReportsDefaults()
 {
     // TestServices is unavailable in Win32Explicit; the scenario's UI thread shuts its own Xaml down.
     TestCleanupWrapper cleanup([]() {});
 
     struct Observations
     {
-        bool isVersion1 = false;
         bool hasXamlRoot = false;
-        bool xamlShutDown = false;
+        int shutdownCompletedCalls = 0;
         HRESULT readAfterShutdown = E_PENDING;
         bool contentIsNull = false;
         bool sizeIsEmpty = false;
         bool rasterizationScaleIsOne = false;
         bool hostIsHidden = false;
-        bool restartedIsVersion1 = false;
-        HRESULT useAfterRestart = E_PENDING;
-        bool noFocusedElement = false;
-        bool noOpenPopups = false;
-        bool notInAccessKeyMode = false;
-        HRESULT setOnElement = E_PENDING;
-        bool elementHasNoXamlRoot = false;
-        bool restartedXamlShutDown = false;
     };
     auto seen = std::make_shared<Observations>();
 
     const UIThreadRun run = RunOnNewUIThread([seen]()
     {
         auto dqc = msy::DispatcherQueueController::CreateOnCurrentThread();
-        auto application = CreateLegacyModelApplication(&seen->isVersion1);
         WindowsXamlManager^ manager = WindowsXamlManager::InitializeForCurrentThread();
+        manager->XamlShutdownCompletedOnThread += ref new ShutdownCompletedHandler(
+            [seen](WindowsXamlManager^, xaml_hosting::XamlShutdownCompletedOnThreadEventArgs^) { ++seen->shutdownCompletedCalls; });
 
         HWND hwnd = CreateXamlRootHostWindow();
         ABI::Microsoft::UI::WindowId windowId = {};
@@ -474,17 +465,15 @@ void WindowsXamlManagerShutdownIntegrationTests::XamlRootKeptAcrossXamlRestartIs
         xaml::XamlRoot^ xamlRoot = content->XamlRoot;
         seen->hasXamlRoot = xamlRoot != nullptr;
 
-        // Keep only the XamlRoot while Xaml shuts down on this thread.
+        // Keep only the XamlRoot while Xaml shuts down with the thread's DispatcherQueue.
         content = nullptr;
         delete source;
         source = nullptr;
         ::DestroyWindow(hwnd);
-        CloseManager(manager);
+        dqc->ShutdownQueue();
         manager = nullptr;
-        application = nullptr;
-        seen->xamlShutDown = PumpUntil([]() { return xaml::Application::Current == nullptr; }, 10000);
 
-        if (seen->xamlShutDown && xamlRoot != nullptr)
+        if (seen->shutdownCompletedCalls == 1 && xamlRoot != nullptr)
         {
             seen->readAfterShutdown = CaptureHResult([&]()
             {
@@ -494,50 +483,21 @@ void WindowsXamlManagerShutdownIntegrationTests::XamlRootKeptAcrossXamlRestartIs
                 seen->rasterizationScaleIsOne = xamlRoot->RasterizationScale == 1.0;
                 seen->hostIsHidden = !xamlRoot->IsHostVisible;
             });
-
-            auto restartedApplication = CreateLegacyModelApplication(&seen->restartedIsVersion1);
-            WindowsXamlManager^ restartedManager = WindowsXamlManager::InitializeForCurrentThread();
-            seen->useAfterRestart = CaptureHResult([&]()
-            {
-                seen->noFocusedElement = xaml_input::FocusManager::GetFocusedElement(xamlRoot) == nullptr;
-                seen->noOpenPopups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(xamlRoot)->Size == 0;
-                xaml_input::AccessKeyManager::EnterDisplayMode(xamlRoot);
-                seen->notInAccessKeyMode = !xaml_input::AccessKeyManager::IsDisplayModeEnabled;
-            });
-            auto element = ref new xaml_controls::Grid();
-            seen->setOnElement = CaptureHResult([&]() { element->XamlRoot = xamlRoot; });
-            seen->elementHasNoXamlRoot = element->XamlRoot == nullptr;
-            element = nullptr;
-
-            CloseManager(restartedManager);
-            restartedManager = nullptr;
-            restartedApplication = nullptr;
-            seen->restartedXamlShutDown = PumpUntil([]() { return xaml::Application::Current == nullptr; }, 10000);
         }
 
         xamlRoot = nullptr;
-        dqc->ShutdownQueue();
         ::UnregisterClassW(c_xamlRootHostWindowClassName, ::GetModuleHandleW(nullptr));
     });
 
     VERIFY_IS_TRUE(run.finished, L"The UI thread finished.");
     VERIFY_SUCCEEDED(run.roInitialize, L"The scenario thread initialized the Windows Runtime (setup).");
-    VERIFY_IS_TRUE(seen->isVersion1, L"The Application uses the legacy shutdown model.");
     VERIFY_IS_TRUE(seen->hasXamlRoot, L"The island's content has a XamlRoot.");
-    VERIFY_IS_TRUE(seen->xamlShutDown, L"Closing the manager shut Xaml down.");
+    VERIFY_ARE_EQUAL(1, seen->shutdownCompletedCalls, L"Xaml shut down with the DispatcherQueue.");
     VERIFY_ARE_EQUAL(S_OK, seen->readAfterShutdown, L"The XamlRoot can be read on its thread after Xaml shut down.");
     VERIFY_IS_TRUE(seen->contentIsNull);
     VERIFY_IS_TRUE(seen->sizeIsEmpty);
     VERIFY_IS_TRUE(seen->rasterizationScaleIsOne);
     VERIFY_IS_TRUE(seen->hostIsHidden);
-    VERIFY_IS_TRUE(seen->restartedIsVersion1);
-    VERIFY_ARE_EQUAL(S_OK, seen->useAfterRestart, L"The APIs that take a XamlRoot accept it after Xaml started again.");
-    VERIFY_IS_TRUE(seen->noFocusedElement);
-    VERIFY_IS_TRUE(seen->noOpenPopups);
-    VERIFY_IS_TRUE(seen->notInAccessKeyMode);
-    VERIFY_ARE_EQUAL(RPC_E_DISCONNECTED, seen->setOnElement, L"The XamlRoot can't be set on an element.");
-    VERIFY_IS_TRUE(seen->elementHasNoXamlRoot);
-    VERIFY_IS_TRUE(seen->restartedXamlShutDown, L"Closing the second manager shut Xaml down again.");
 }
 
 } } } } } }

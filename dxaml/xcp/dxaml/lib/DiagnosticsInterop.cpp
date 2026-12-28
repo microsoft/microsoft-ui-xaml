@@ -1848,10 +1848,7 @@ DiagnosticsInterop::GetVisualDiagnosticRoot(
         ctl::ComPtr<xaml::IXamlRoot> spPeerRoot;
         IFC_RETURN(spRoot.As(&spPeerRoot));
         ctl::ComPtr<DirectUI::XamlRoot> xamlRoot(static_cast<DirectUI::XamlRoot*>(spPeerRoot.Get()));
-        if (VisualTree* visualTree = xamlRoot->GetVisualTreeNoRef())
-        {
-            pGrid = visualTree->GetVisualDiagnosticsRoot();
-        }
+        pGrid = xamlRoot->GetVisualTreeNoRef()->GetVisualDiagnosticsRoot();
     }
 
     if (!pGrid)

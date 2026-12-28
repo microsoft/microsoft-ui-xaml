@@ -125,14 +125,7 @@ _Check_return_ HRESULT AccessKeyManagerFactory::EnterDisplayModeForXamlRootImpl(
     ctl::ComPtr<DirectUI::XamlRoot> xamlRoot;    
     IFC_RETURN(xamlRootInterface->QueryInterface(IID_PPV_ARGS(&xamlRoot)));
 
-    VisualTree* visualTree = xamlRoot->GetVisualTreeNoRef();
-    if (!visualTree)
-    {
-        // XAML has shut down on this XamlRoot's thread, so it has no content to show access keys for.
-        return S_OK;
-    }
-
-    CContentRoot* contentRoot = visualTree->GetContentRootNoRef();
+    CContentRoot* contentRoot = xamlRoot->GetVisualTreeNoRef()->GetContentRootNoRef();
     IFC_RETURN(contentRoot->GetAKExport().EnterAccessKeyMode());
     return S_OK;
 }
