@@ -222,6 +222,20 @@ namespace DirectUI
         _Check_return_ HRESULT TryGetOverlappedPresenter(_Outptr_result_maybenull_ ixp::IOverlappedPresenter3** ppPresenter);
         _Check_return_ HRESULT ApplySizeConstraintsToPresenterIfOverlapped(SizeConstraint constraint = SizeConstraint::All);
         _Check_return_ HRESULT ClearOwnedConstraintsOnPresenterIfOverlapped();
+
+        // TaskbarItemInfo (ITaskbarList3) integration. Allocated lazily on first non-null TaskbarItemInfo.
+        struct TaskbarItemState;
+        struct TaskbarItemStateDeleter { void operator()(TaskbarItemState* p) const noexcept; };
+        void EnsureTaskbarMessageFilter();
+        void ApplyTaskbarItemInfo();
+        void RegisterTaskbarThumbButtons();
+        void UpdateTaskbarProgressState();
+        void UpdateTaskbarProgressValue();
+        void UpdateTaskbarOverlay();
+        void UpdateTaskbarDescription();
+        void UpdateTaskbarThumbnailClipping();
+        void UpdateTaskbarThumbButtons();
+        bool HandleTaskbarMessage(UINT uMsg, WPARAM wParam, LPARAM lParam, _Out_ LRESULT* pResult);
         void CleanupTaskbarItemInfo();
 
         // ------------------------------------
@@ -356,5 +370,6 @@ namespace DirectUI
         ctl::ComPtr<xaml::IAtlasRequestCallback> m_atlasRequestCallback;
         ctl::ComPtr<DirectUI::WindowChrome> m_windowChrome;
         ctl::ComPtr<DirectUI::DesktopWindowXamlSource> m_desktopWindowXamlSource;
+        std::unique_ptr<TaskbarItemState, TaskbarItemStateDeleter> m_taskbarItemState;
     };
 }
