@@ -756,10 +756,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             storyboard->Stop();
             storyboard = ref new Storyboard();
-            auto repeatingRingAnim = ref new DoubleAnimation();
+            auto repeatingRingAnim = MakeDoubleAnimation(90.0);
             repeatingRingAnim->From = 10.0;
-            repeatingRingAnim->To = 90.0;
-            repeatingRingAnim->Duration = xaml::Duration(wf::TimeSpan{ 50000000 }); // 5s
+            repeatingRingAnim->Duration = DurationFromSeconds(5.0);
             repeatingRingAnim->RepeatBehavior = xaml_animation::RepeatBehaviorHelper::Forever;
             repeatingRingAnim->EnableDependentAnimation = true;
             Storyboard::SetTarget(repeatingRingAnim, ring);
