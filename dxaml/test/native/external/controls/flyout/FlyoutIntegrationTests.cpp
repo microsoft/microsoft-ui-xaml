@@ -2740,15 +2740,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::Flyout^ innerFlyout1 = nullptr;
         xaml_controls::Flyout^ innerFlyout2 = nullptr;
 
-        auto loadedEvent = std::make_shared<Event>();
-        auto loadedEventRegistration = CreateSafeEventRegistration(xaml_controls::Grid, Loaded);
-        auto mainFlyoutOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
-        auto mainFlyoutClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
-        auto innerFlyout1OpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
-        auto innerFlyout1ClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
-        auto innerFlyout2OpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
-        auto innerFlyout2ClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
-
+        // The handlers below use these by reference, so declare them before the registrations: if a wait times out, the
+        // registrations are then destroyed, and the handlers detached, first.
         auto mainFlyoutOpenedEvent = std::make_shared<Event>();
         auto innerFlyout1OpenedEvent = std::make_shared<Event>();
         auto innerFlyout1ClosedEvent = std::make_shared<Event>();
@@ -2757,6 +2750,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         bool mainFlyoutIsOpen = false;
         bool innerFlyout1IsOpen = false;
         bool innerFlyout2IsOpen = false;
+
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedEventRegistration = CreateSafeEventRegistration(xaml_controls::Grid, Loaded);
+        auto mainFlyoutOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto mainFlyoutClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        auto innerFlyout1OpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto innerFlyout1ClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        auto innerFlyout2OpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
+        auto innerFlyout2ClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
 
         RunOnUIThread([&]()
         {
