@@ -17,9 +17,11 @@ namespace DirectUI
             m_language.Release();
         }
 
-        template<typename TFlyout, typename TResult, typename TOwner, typename TTarget>
+        template<typename TFlyout, typename TOwnerInterface, typename TResult, typename TOwner, typename TTarget>
         _Check_return_ HRESULT Show(
             TOwner* owner,
+            const ctl::WeakRefPtr& weakOwner,
+            PickerFlyoutCache TOwner::*cacheMember,
             TTarget* target,
             HRESULT (*prepare)(IInspectable*, IInspectable*, IInspectable**),
             wf::IAsyncOperationCompletedHandler<TResult>* handler,
@@ -84,6 +86,7 @@ namespace DirectUI
                     m_theme = theme;
                     m_direction = direction;
                     m_language.Attach(language.Detach());
+                    RememberOwner<TOwnerInterface>(owner, weakOwner, cacheMember);
                 }
                 discardOnFailure.release();
             }
@@ -104,6 +107,23 @@ namespace DirectUI
         }
 
     private:
+        template<typename TOwnerInterface, typename TOwner>
+        static void RememberOwner(TOwner* owner, const ctl::WeakRefPtr& weakOwner, PickerFlyoutCache TOwner::*cacheMember)
+        {
+            // Only the most recent owner of each picker kind keeps a flyout on this UI thread.
+            static thread_local ctl::WeakRefPtr lastOwner;
+            auto previous = lastOwner.AsOrNull<TOwnerInterface>();
+            auto previousOwner = static_cast<TOwner*>(previous.Get());
+            if (previousOwner != owner)
+            {
+                lastOwner = weakOwner;
+                if (previousOwner)
+                {
+                    (previousOwner->*cacheMember).Clear();
+                }
+            }
+        }
+
         TrackerPtr<IInspectable> m_flyout;
         wrl_wrappers::HString m_language;
         Theming::Theme m_theme{};

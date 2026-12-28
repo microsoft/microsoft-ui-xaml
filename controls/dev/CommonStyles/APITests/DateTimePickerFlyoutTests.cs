@@ -19,6 +19,8 @@ using WEX.TestExecution;
 using WEX.TestExecution.Markup;
 using Windows.Foundation;
 using Windows.Globalization;
+using WinRT;
+using WinRT.Interop;
 
 namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
@@ -230,7 +232,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             LoopingSelector minutes = null;
             RunOnUIThread.Execute(() =>
             {
-                Verify.AreSame(firstPresenter, reopened);
+                Verify.AreNotSame(firstPresenter, reopened);
+                Verify.AreNotSame(secondPresenter, reopened);
                 first.TimeChanged += (_, __) => Invoke(first.FindVisualChildByName("FlyoutButton"));
                 minutes = Selector(reopened, "MinuteLoopingSelector");
             });
@@ -243,6 +246,53 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(new TimeSpan(11, 20, 0), second.Time);
             });
             Close(chained);
+        }
+
+        [TestMethod]
+        public void OpeningAnotherDatePickerReleasesTheFirstPresenterButKeepsTheTimePickerWarm()
+        {
+            DatePicker first = null, second = null;
+            TimePicker time = null;
+            RunOnUIThread.Execute(() =>
+            {
+                var panel = new StackPanel();
+                panel.Children.Add(first = new DatePicker());
+                panel.Children.Add(second = new DatePicker());
+                panel.Children.Add(time = new TimePicker());
+                Content = panel;
+            });
+            IdleSynchronizer.Wait();
+            IWeakReference firstPresenter = null;
+            var presenter = Open<DatePickerFlyoutPresenter>(first);
+            RunOnUIThread.Execute(() => firstPresenter = presenter.As<IWeakReferenceSource>().GetWeakReference());
+            Close(presenter);
+            presenter = null;
+            var firstTime = Open<TimePickerFlyoutPresenter>(time);
+            Close(firstTime);
+
+            bool FirstPresenterIsAlive()
+            {
+                bool alive = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    using var target = firstPresenter.Resolve(typeof(IInspectable).GUID);
+                    alive = target != null;
+                });
+                return alive;
+            }
+
+            Verify.IsTrue(FirstPresenterIsAlive(), "Opening a TimePicker must not evict the DatePicker.");
+            Close(Open<DatePickerFlyoutPresenter>(second));
+            for (int i = 0; i < 5 && FirstPresenterIsAlive(); ++i)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                IdleSynchronizer.Wait();
+            }
+            Verify.IsFalse(FirstPresenterIsAlive(), "The first presenter must be released while its picker is still loaded.");
+            var reopenedTime = Open<TimePickerFlyoutPresenter>(time);
+            RunOnUIThread.Execute(() => Verify.AreSame(firstTime, reopenedTime));
+            Close(reopenedTime);
         }
 
         [TestMethod]
@@ -511,6 +561,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void MovingTargetDuringQueuedReopenDoesNotStrandSelection()
         {
+            static bool HasPickerPopup(XamlRoot root) => VisualTreeHelper.GetOpenPopupsForXamlRoot(root)
+                .Any(popup => popup.Child.FindVisualChildByType<TimePickerFlyoutPresenter>() != null);
+
             var initial = new TimeSpan(9, 15, 0);
             TimePicker picker = null;
             Border source = null, destination = null;
@@ -536,16 +589,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     destination.UpdateLayout();
                 });
                 IdleSynchronizer.Wait();
-                TimePickerFlyoutPresenter moved = null;
                 RunOnUIThread.Execute(() =>
                 {
+                    Verify.AreNotSame(source.XamlRoot, destination.XamlRoot);
+                    Verify.AreSame(destination.XamlRoot, picker.XamlRoot);
                     Verify.AreEqual(initial, picker.Time);
                     Verify.AreEqual(0, changes);
-                    moved = VisualTreeHelper.GetOpenPopupsForXamlRoot(picker.XamlRoot)
-                        .Select(p => p.Child.FindVisualChildByType<TimePickerFlyoutPresenter>()).SingleOrDefault(p => p != null);
+                    Verify.IsFalse(HasPickerPopup(source.XamlRoot), "The queued reopen must not open in the original XamlRoot.");
+                    Verify.IsFalse(HasPickerPopup(destination.XamlRoot), "The queued reopen must not open in the destination XamlRoot.");
                 });
-                if (moved != null) Close(moved);
-                Close(Open<TimePickerFlyoutPresenter>(picker));
+                var reopened = Open<TimePickerFlyoutPresenter>(picker);
+                RunOnUIThread.Execute(() => Verify.AreSame(destination.XamlRoot, reopened.XamlRoot));
+                Close(reopened);
             }
             finally
             {

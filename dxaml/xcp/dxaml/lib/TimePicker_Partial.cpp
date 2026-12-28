@@ -555,7 +555,8 @@ _Check_return_ HRESULT TimePicker::ShowPickerFlyout()
         });
 
         auto prepare = reinterpret_cast<decltype(&XamlControlsPrepareTimePickerFlyout)>(::GetProcAddress(GetPhoneModule(), "XamlControlsPrepareTimePickerFlyout"));
-        IFC_RETURN(m_flyoutCache.Show<xaml_controls::ITimePickerFlyout>(this, m_tpFlyoutButton.Cast<ButtonBase>(), prepare, callbackPtr.Get(), m_tpAsyncSelectionInfo));
+        IFC_RETURN((m_flyoutCache.Show<xaml_controls::ITimePickerFlyout, xaml_controls::ITimePicker>(
+            this, wpThis, &TimePicker::m_flyoutCache, m_tpFlyoutButton.Cast<ButtonBase>(), prepare, callbackPtr.Get(), m_tpAsyncSelectionInfo)));
     }
     return S_OK;
 }

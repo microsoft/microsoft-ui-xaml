@@ -824,7 +824,8 @@ _Check_return_ HRESULT DatePicker::ShowPickerFlyout()
         });
 
         auto prepare = reinterpret_cast<decltype(&XamlControlsPrepareDatePickerFlyout)>(::GetProcAddress(GetPhoneModule(), "XamlControlsPrepareDatePickerFlyout"));
-        IFC_RETURN(m_flyoutCache.Show<xaml_controls::IDatePickerFlyout>(this, m_tpFlyoutButton.Cast<ButtonBase>(), prepare, callbackPtr.Get(), m_tpAsyncSelectionInfo));
+        IFC_RETURN((m_flyoutCache.Show<xaml_controls::IDatePickerFlyout, xaml_controls::IDatePicker>(
+            this, wpThis, &DatePicker::m_flyoutCache, m_tpFlyoutButton.Cast<ButtonBase>(), prepare, callbackPtr.Get(), m_tpAsyncSelectionInfo)));
     }
     return S_OK;
 }
