@@ -1085,6 +1085,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(2, *callsAtFirstError, L"Both values are set in the frame that fails.");
             VERIFY_ARE_EQUAL(42.0, first->Value);
             VERIFY_ARE_EQUAL(42.0, second->Value);
+            storyboard->Stop();
+            VERIFY_ARE_EQUAL(0.0, first->Value, L"Stopping the storyboard restores the first base value.");
+            VERIFY_ARE_EQUAL(0.0, second->Value, L"Stopping the storyboard restores the second base value.");
         });
     }
 

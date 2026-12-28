@@ -818,7 +818,7 @@ void CAnimation::ReleaseControlOfTarget()
     m_hasControlOfTarget = false;
 }
 
-void CAnimation::StopAfterFailedTick(unsigned int controlCount, bool clearAnimatedValue)
+void CAnimation::StopAfterFailedTick(unsigned int controlCount, bool onlyIfActive)
 {
     xref_ptr<CAnimation> self(this);
     if (controlCount != m_controlCount)
@@ -826,34 +826,18 @@ void CAnimation::StopAfterFailedTick(unsigned int controlCount, bool clearAnimat
         return;
     }
 
-    if (clearAnimatedValue)
+    // A deferred animation that already reached Filling/Stopped will not tick again; keep it
+    // attached so Storyboard.Stop() can still clear its animated value back to the base value.
+    if (onlyIfActive && m_clockState != DirectUI::ClockState::Active)
     {
-        IGNOREHR(FinalizeIteration());
-        if (controlCount == m_controlCount)
-        {
-            ReleaseControlOfTarget();
-        }
         return;
     }
 
-    if (GetTargetObjectWeakRef() && m_pTargetDependencyProperty != nullptr)
+    IGNOREHR(FinalizeIteration());
+    if (controlCount == m_controlCount)
     {
-        if (CTimeManager* pTimeManager = GetTimeManager())
-        {
-            auto pOtherAnimation = pTimeManager->GetAnimationOnProperty(
-                GetTargetObjectWeakRef(),
-                m_pTargetDependencyProperty->GetIndex());
-            if (pOtherAnimation == this)
-            {
-                pTimeManager->ClearAnimationOnProperty(
-                    GetTargetObjectWeakRef(),
-                    m_pTargetDependencyProperty->GetIndex());
-            }
-        }
+        ReleaseControlOfTarget();
     }
-
-    ReleaseControlOfTarget();
-    IGNOREHR(CTimeline::FinalizeIteration());
 }
 
 _Check_return_ HRESULT CAnimation::FinalizeIteration()
@@ -1232,8 +1216,9 @@ _Check_return_ HRESULT CAnimation::DoAnimationValueOperation(
             if (peggedPeer)
             {
                 // Queue the deferred operation
+                CTimeManager* pTimeManager = GetTimeManager();
                 const bool stopOnTickFailure =
-                    (operation == AnimationValueSet) && GetTimeManager()->ShouldCollectIATargets();
+                    (operation == AnimationValueSet) && pTimeManager && pTimeManager->ShouldCollectIATargets();
                 GetContext()->EnqueueDeferredAnimationOperation(
                     std::make_shared<CDeferredAnimationOperation>(
                         std::make_pair(pDO, m_pTargetDependencyProperty->GetIndex()),
@@ -1258,17 +1243,21 @@ Cleanup:
         pDO->UnpegManagedPeer();
     }
 
-    if (FAILED(hr) && GetTimeManager()->ShouldCollectIATargets())
+    if (FAILED(hr))
     {
-        // The app gets this error and can go on. For a failing value set, the value would be refused again in every frame,
-        // and a frame that fails does no layout and no rendering. Stop the failing animation so the next frame goes on with
-        // everything else. For both set and clear failures during a tick, request another frame so queued work and rendering
-        // resume. This is only for the tick of a frame; a seek returns the error to its caller.
-        if (operation == AnimationValueSet)
+        CTimeManager* pTimeManager = GetTimeManager();
+        if (pTimeManager && pTimeManager->ShouldCollectIATargets())
         {
-            StopAfterFailedTick(controlCount);
+            // The app gets this error and can go on. For a failing value set, the value would be refused again in every frame,
+            // and a frame that fails does no layout and no rendering. Stop the failing animation so the next frame goes on with
+            // everything else. For both set and clear failures during a tick, request another frame so queued work and rendering
+            // resume. This is only for the tick of a frame; a seek returns the error to its caller.
+            if (operation == AnimationValueSet)
+            {
+                StopAfterFailedTick(controlCount);
+            }
+            GetContext()->RequestAdditionalFrame(RequestFrameReason::AnimationTick);
         }
-        GetContext()->RequestAdditionalFrame(RequestFrameReason::AnimationTick);
     }
 
     RRETURN(hr);
