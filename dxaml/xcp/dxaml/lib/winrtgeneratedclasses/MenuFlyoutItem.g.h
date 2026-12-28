@@ -12,8 +12,27 @@
 #pragma once
 
 #include "MenuFlyoutItemBase.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __MenuFlyoutItem_GUID "d39d96d6-cc5d-4df8-85f5-b4f353f1f6e8"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_StaysOpenOnClick)(_Out_ BOOLEAN* pValue) override { return This()->get_StaysOpenOnClick(pValue); }
+        IFACEMETHOD(put_StaysOpenOnClick)(BOOLEAN value) override { return This()->put_StaysOpenOnClick(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -24,6 +43,9 @@ namespace DirectUI
     class __declspec(novtable) MenuFlyoutItemGenerated:
         public DirectUI::MenuFlyoutItemBase
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItem
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFeature_ExperimentalApi, MenuFlyoutItemGenerated >
+#endif
     {
         friend class DirectUI::MenuFlyoutItem;
 
@@ -31,6 +53,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(MenuFlyoutItemGenerated, DirectUI::MenuFlyoutItemBase)
             INTERFACE_ENTRY(MenuFlyoutItemGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItem)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(MenuFlyoutItemGenerated, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(MenuFlyoutItemGenerated, DirectUI::MenuFlyoutItemBase)
 
     public:
@@ -61,6 +86,8 @@ namespace DirectUI
         IFACEMETHOD(put_KeyboardAcceleratorTextOverride)(_In_opt_ HSTRING value) override;
         _Check_return_ HRESULT get_PreventDismissOnPointer(_Out_ BOOLEAN* pValue);
         _Check_return_ HRESULT put_PreventDismissOnPointer(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_StaysOpenOnClick(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_StaysOpenOnClick(BOOLEAN value);
         IFACEMETHOD(get_TemplateSettings)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IMenuFlyoutItemTemplateSettings** ppValue) override;
         _Check_return_ HRESULT put_TemplateSettings(_In_opt_ ABI::Microsoft::UI::Xaml::Controls::Primitives::IMenuFlyoutItemTemplateSettings* pValue);
         IFACEMETHOD(get_Text)(_Out_ HSTRING* pValue) override;
@@ -99,10 +126,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(MenuFlyoutItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(MenuFlyoutItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemFactory)
             INTERFACE_ENTRY(MenuFlyoutItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(MenuFlyoutItemFactory, ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutItemStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(MenuFlyoutItemFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -119,6 +152,7 @@ namespace DirectUI
         IFACEMETHOD(get_KeyboardAcceleratorTextOverrideProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         
         
+        IFACEMETHOD(get_StaysOpenOnClickProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Attached properties.
 

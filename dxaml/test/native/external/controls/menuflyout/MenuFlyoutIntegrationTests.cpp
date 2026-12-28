@@ -16,6 +16,10 @@
 #include <FlyoutHelper.h>
 #include <CommandHelper.h>
 #include <ControlHelper.h>
+#include <AutomationClient\AutomationClientInitializer.h>
+#include <AutomationClient\AutomationClientManager.h>
+#include <AutomationClient\AutomationEventHandler.h>
+#include <UIAutomationHelper.h>
 
 #include <RuntimeEnabledFeaturesEnum.h>
 #include <WUCRenderingScopeGuard.h>
@@ -8599,6 +8603,957 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_NOT_NULL(tag);
             VERIFY_ARE_EQUAL(ref new Platform::String(L"ToggleLocalStyleTag"), tag->ToString());
             
+            menuFlyout->Hide();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateMenuFlyoutItemStaysOpenOnClick()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutItem^ stayOpenItem = nullptr;
+        xaml_controls::MenuFlyoutItem^ closeItem = nullptr;
+
+        int stayOpenClickCount = 0;
+        int stayOpenCommandCount = 0;
+        int closeClickCount = 0;
+        int flyoutClosedCount = 0;
+
+        auto stayOpenClickEvent = std::make_shared<Event>();
+        auto closeClickEvent = std::make_shared<Event>();
+        auto flyoutClosedEvent = std::make_shared<Event>();
+        auto stayOpenClickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+        auto closeClickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+        auto flyoutClosedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NOT_NULL(xaml_controls::MenuFlyoutItem::StaysOpenOnClickProperty);
+
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open Menu";
+            target->Width = 120;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            stayOpenItem = ref new xaml_controls::MenuFlyoutItem();
+            stayOpenItem->Text = L"Stay Open Item";
+            VERIFY_IS_FALSE(stayOpenItem->StaysOpenOnClick);
+            stayOpenItem->StaysOpenOnClick = true;
+            VERIFY_IS_TRUE(stayOpenItem->StaysOpenOnClick);
+
+            ExecuteDelegate^ commandExecute = ref new ExecuteDelegate([&](Platform::Object^ param)
+            {
+                VERIFY_ARE_EQUAL(m_menuCommandParam1, param->ToString());
+                ++stayOpenCommandCount;
+            });
+            stayOpenItem->Command = ref new MenuCommand(commandExecute, true /*canExecute*/, m_menuCommandParam1);
+            stayOpenItem->CommandParameter = m_menuCommandParam1;
+
+            closeItem = ref new xaml_controls::MenuFlyoutItem();
+            closeItem->Text = L"Close Item";
+            VERIFY_IS_FALSE(closeItem->StaysOpenOnClick);
+
+            menuFlyout->Items->Append(stayOpenItem);
+            menuFlyout->Items->Append(closeItem);
+
+            stayOpenClickReg.Attach(stayOpenItem, ref new xaml::RoutedEventHandler([&stayOpenClickCount, stayOpenClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++stayOpenClickCount;
+                stayOpenClickEvent->Set();
+            }));
+
+            closeClickReg.Attach(closeItem, ref new xaml::RoutedEventHandler([&closeClickCount, closeClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++closeClickCount;
+                closeClickEvent->Set();
+            }));
+
+            flyoutClosedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([&flyoutClosedCount, flyoutClosedEvent](Platform::Object^, Platform::Object^)
+            {
+                ++flyoutClosedCount;
+                flyoutClosedEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Step 1: Pointer tap on MenuFlyoutItem with StaysOpenOnClick=true keeps flyout open.");
+        stayOpenClickEvent->Reset();
+        TestServices::InputHelper->Tap(stayOpenItem);
+        stayOpenClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, stayOpenClickCount);
+            VERIFY_ARE_EQUAL(1, stayOpenCommandCount);
+            VERIFY_ARE_EQUAL(0, flyoutClosedCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 2: Keyboard Enter on MenuFlyoutItem with StaysOpenOnClick=true keeps flyout open.");
+        stayOpenClickEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            stayOpenItem->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->Enter();
+        stayOpenClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, stayOpenClickCount);
+            VERIFY_ARE_EQUAL(2, stayOpenCommandCount);
+            VERIFY_ARE_EQUAL(0, flyoutClosedCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 3: Keyboard Space on MenuFlyoutItem with StaysOpenOnClick=true keeps flyout open.");
+        stayOpenClickEvent->Reset();
+        TestServices::KeyboardHelper->PressKeySequence(" ");
+        stayOpenClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(3, stayOpenClickCount);
+            VERIFY_ARE_EQUAL(3, stayOpenCommandCount);
+            VERIFY_ARE_EQUAL(0, flyoutClosedCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 4: UIA Invoke on MenuFlyoutItem with StaysOpenOnClick=true keeps flyout open.");
+        stayOpenClickEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(stayOpenItem);
+            VERIFY_IS_NOT_NULL(peer);
+            auto invokeProvider = safe_cast<xaml_automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invokeProvider);
+            invokeProvider->Invoke();
+        });
+        stayOpenClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(4, stayOpenClickCount);
+            VERIFY_ARE_EQUAL(4, stayOpenCommandCount);
+            VERIFY_ARE_EQUAL(0, flyoutClosedCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 5: Pointer tap on MenuFlyoutItem with default StaysOpenOnClick=false closes flyout.");
+        TestServices::InputHelper->Tap(closeItem);
+        closeClickEvent->WaitForDefault();
+        flyoutClosedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, closeClickCount);
+            VERIFY_ARE_EQUAL(1, flyoutClosedCount);
+            VERIFY_IS_FALSE(menuFlyout->IsOpen);
+            stayOpenItem->Command = nullptr;
+            stayOpenItem->CommandParameter = nullptr;
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateToggleMenuFlyoutItemStaysOpenOnClick()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::ToggleMenuFlyoutItem^ toggleStayOpen = nullptr;
+        xaml_controls::ToggleMenuFlyoutItem^ toggleClose = nullptr;
+
+        int toggleStayOpenClicks = 0;
+        auto toggleStayOpenClickEvent = std::make_shared<Event>();
+        auto flyoutClosedEvent = std::make_shared<Event>();
+        auto clickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+        auto closedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open Toggle Menu";
+            target->Width = 140;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            toggleStayOpen = ref new xaml_controls::ToggleMenuFlyoutItem();
+            toggleStayOpen->Text = L"Bold";
+            VERIFY_IS_FALSE(toggleStayOpen->StaysOpenOnClick);
+            toggleStayOpen->StaysOpenOnClick = true;
+
+            toggleClose = ref new xaml_controls::ToggleMenuFlyoutItem();
+            toggleClose->Text = L"Italic";
+            VERIFY_IS_FALSE(toggleClose->StaysOpenOnClick);
+
+            menuFlyout->Items->Append(toggleStayOpen);
+            menuFlyout->Items->Append(toggleClose);
+
+            clickReg.Attach(toggleStayOpen, ref new xaml::RoutedEventHandler([&toggleStayOpenClicks, toggleStayOpenClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++toggleStayOpenClicks;
+                toggleStayOpenClickEvent->Set();
+            }));
+
+            closedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([flyoutClosedEvent](Platform::Object^, Platform::Object^)
+            {
+                flyoutClosedEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Step 1: Repeated pointer taps toggle IsChecked without closing MenuFlyout.");
+        toggleStayOpenClickEvent->Reset();
+        TestServices::InputHelper->Tap(toggleStayOpen);
+        toggleStayOpenClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, toggleStayOpenClicks);
+            VERIFY_IS_TRUE(toggleStayOpen->IsChecked);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        toggleStayOpenClickEvent->Reset();
+        TestServices::InputHelper->Tap(toggleStayOpen);
+        toggleStayOpenClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, toggleStayOpenClicks);
+            VERIFY_IS_FALSE(toggleStayOpen->IsChecked);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 2: UIA Toggle toggles IsChecked without closing MenuFlyout.");
+        toggleStayOpenClickEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(toggleStayOpen);
+            VERIFY_IS_NOT_NULL(peer);
+            auto toggleProvider = safe_cast<xaml_automation::Provider::IToggleProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Toggle));
+            VERIFY_IS_NOT_NULL(toggleProvider);
+            toggleProvider->Toggle();
+            VERIFY_ARE_EQUAL(xaml_automation::ToggleState::On, toggleProvider->ToggleState);
+        });
+        toggleStayOpenClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(3, toggleStayOpenClicks);
+            VERIFY_IS_TRUE(toggleStayOpen->IsChecked);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 3: Escape still closes the MenuFlyout.");
+        flyoutClosedEvent->Reset();
+        TestServices::KeyboardHelper->Escape();
+        flyoutClosedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 4: Default StaysOpenOnClick=false ToggleMenuFlyoutItem toggles and closes MenuFlyout.");
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        flyoutClosedEvent->Reset();
+        TestServices::InputHelper->Tap(toggleClose);
+        flyoutClosedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(toggleClose->IsChecked);
+            VERIFY_IS_FALSE(menuFlyout->IsOpen);
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateSubMenuItemStaysOpenOnClick()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ subItem = nullptr;
+        xaml_controls::ToggleMenuFlyoutItem^ subToggleStayOpen = nullptr;
+        xaml_controls::MenuFlyoutItem^ subItemStayOpen = nullptr;
+        xaml_controls::MenuFlyoutItem^ subItemClose = nullptr;
+
+        int subItemClickCount = 0;
+        auto subToggleClickEvent = std::make_shared<Event>();
+        auto subItemClickEvent = std::make_shared<Event>();
+        auto flyoutClosedEvent = std::make_shared<Event>();
+        auto subToggleClickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+        auto subItemClickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+        auto closedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open SubMenu";
+            target->Width = 140;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            subItem = ref new xaml_controls::MenuFlyoutSubItem();
+            subItem->Text = L"Formatting";
+
+            subToggleStayOpen = ref new xaml_controls::ToggleMenuFlyoutItem();
+            subToggleStayOpen->Text = L"Sub Bold";
+            subToggleStayOpen->StaysOpenOnClick = true;
+
+            subItemStayOpen = ref new xaml_controls::MenuFlyoutItem();
+            subItemStayOpen->Text = L"Sub Action Stay Open";
+            subItemStayOpen->StaysOpenOnClick = true;
+
+            subItemClose = ref new xaml_controls::MenuFlyoutItem();
+            subItemClose->Text = L"Sub Close";
+
+            subItem->Items->Append(subToggleStayOpen);
+            subItem->Items->Append(subItemStayOpen);
+            subItem->Items->Append(subItemClose);
+
+            menuFlyout->Items->Append(subItem);
+
+            subToggleClickReg.Attach(subToggleStayOpen, ref new xaml::RoutedEventHandler([subToggleClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                subToggleClickEvent->Set();
+            }));
+
+            subItemClickReg.Attach(subItemStayOpen, ref new xaml::RoutedEventHandler([&subItemClickCount, subItemClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++subItemClickCount;
+                subItemClickEvent->Set();
+            }));
+
+            closedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([flyoutClosedEvent](Platform::Object^, Platform::Object^)
+            {
+                flyoutClosedEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TapSubMenuItem(subItem);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+        });
+
+        LOG_OUTPUT(L"Step 1: Tapping ToggleMenuFlyoutItem with StaysOpenOnClick=true inside submenu keeps both menus open.");
+        subToggleClickEvent->Reset();
+        TestServices::InputHelper->Tap(subToggleStayOpen);
+        subToggleClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(subToggleStayOpen->IsChecked);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+        });
+
+        LOG_OUTPUT(L"Step 2: Tapping MenuFlyoutItem with StaysOpenOnClick=true inside submenu keeps both menus open.");
+        subItemClickEvent->Reset();
+        TestServices::InputHelper->Tap(subItemStayOpen);
+        subItemClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, subItemClickCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+        });
+
+        LOG_OUTPUT(L"Step 3: Tapping submenu item with StaysOpenOnClick=false closes both submenu and parent MenuFlyout.");
+        flyoutClosedEvent->Reset();
+        TestServices::InputHelper->Tap(subItemClose);
+        flyoutClosedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(menuFlyout->IsOpen);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(0u, popups->Size);
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateParentItemStaysOpenOnClickClosesSiblingSubMenu()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutItem^ parentStayOpen = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ siblingSubItem = nullptr;
+
+        int parentClickCount = 0;
+        auto parentClickEvent = std::make_shared<Event>();
+        auto parentClickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open Menu";
+            target->Width = 140;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            parentStayOpen = ref new xaml_controls::MenuFlyoutItem();
+            parentStayOpen->Text = L"Parent Stay Open";
+            parentStayOpen->StaysOpenOnClick = true;
+
+            siblingSubItem = ref new xaml_controls::MenuFlyoutSubItem();
+            siblingSubItem->Text = L"Sibling SubMenu";
+            auto childItem = ref new xaml_controls::MenuFlyoutItem();
+            childItem->Text = L"Child Item";
+            siblingSubItem->Items->Append(childItem);
+
+            menuFlyout->Items->Append(parentStayOpen);
+            menuFlyout->Items->Append(siblingSubItem);
+
+            parentClickReg.Attach(parentStayOpen, ref new xaml::RoutedEventHandler([&parentClickCount, parentClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++parentClickCount;
+                parentClickEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TapSubMenuItem(siblingSubItem);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+        });
+
+        LOG_OUTPUT(L"Invoking parent MenuFlyoutItem with StaysOpenOnClick=true closes open sibling submenu while keeping parent MenuFlyout open.");
+        parentClickEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(parentStayOpen);
+            VERIFY_IS_NOT_NULL(peer);
+            auto invokeProvider = safe_cast<xaml_automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invokeProvider);
+            invokeProvider->Invoke();
+        });
+        parentClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, parentClickCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(1u, popups->Size);
+            menuFlyout->Hide();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateSplitMenuFlyoutItemStaysOpenOnClick()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::SplitMenuFlyoutItem^ splitStayOpen = nullptr;
+        xaml_controls::MenuFlyoutItem^ closeItem = nullptr;
+
+        int splitClickCount = 0;
+        auto splitClickEvent = std::make_shared<Event>();
+        auto flyoutClosedEvent = std::make_shared<Event>();
+        auto splitClickReg = CreateSafeEventRegistration(xaml_controls::SplitMenuFlyoutItem, Click);
+        auto closedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open Split Menu";
+            target->Width = 140;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            splitStayOpen = ref new xaml_controls::SplitMenuFlyoutItem();
+            splitStayOpen->Text = L"Split Stay Open";
+            VERIFY_IS_FALSE(splitStayOpen->StaysOpenOnClick);
+            splitStayOpen->StaysOpenOnClick = true;
+
+            auto subChild = ref new xaml_controls::MenuFlyoutItem();
+            subChild->Text = L"Sub Option";
+            splitStayOpen->Items->Append(subChild);
+
+            closeItem = ref new xaml_controls::MenuFlyoutItem();
+            closeItem->Text = L"Close Item";
+
+            menuFlyout->Items->Append(splitStayOpen);
+            menuFlyout->Items->Append(closeItem);
+
+            splitClickReg.Attach(splitStayOpen, ref new xaml::RoutedEventHandler([&splitClickCount, splitClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++splitClickCount;
+                splitClickEvent->Set();
+            }));
+
+            closedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([flyoutClosedEvent](Platform::Object^, Platform::Object^)
+            {
+                flyoutClosedEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Step 1: Tapping SplitMenuFlyoutItem primary button with StaysOpenOnClick=true keeps flyout open.");
+        splitClickEvent->Reset();
+        TestServices::InputHelper->Tap(splitStayOpen);
+        splitClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, splitClickCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+        });
+
+        LOG_OUTPUT(L"Step 2: Tapping close item with StaysOpenOnClick=false closes flyout.");
+        flyoutClosedEvent->Reset();
+        TestServices::InputHelper->Tap(closeItem);
+        flyoutClosedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(menuFlyout->IsOpen);
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateSplitMenuFlyoutItemStaysOpenOnClickExplicitHideResetsButtonStates()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::SplitMenuFlyoutItem^ splitStayOpen = nullptr;
+
+        int splitClickCount = 0;
+        auto splitClickEvent = std::make_shared<Event>();
+        auto flyoutClosedEvent = std::make_shared<Event>();
+        auto splitClickReg = CreateSafeEventRegistration(xaml_controls::SplitMenuFlyoutItem, Click);
+        auto closedReg = CreateSafeEventRegistration(xaml_controls::MenuFlyout, Closed);
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open Split Menu";
+            target->Width = 140;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            splitStayOpen = ref new xaml_controls::SplitMenuFlyoutItem();
+            splitStayOpen->Text = L"Split Explicit Hide";
+            splitStayOpen->StaysOpenOnClick = true;
+
+            auto subChild = ref new xaml_controls::MenuFlyoutItem();
+            subChild->Text = L"Sub Option";
+            splitStayOpen->Items->Append(subChild);
+
+            menuFlyout->Items->Append(splitStayOpen);
+
+            splitClickReg.Attach(splitStayOpen, ref new xaml::RoutedEventHandler([&splitClickCount, splitClickEvent, &menuFlyout](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++splitClickCount;
+                menuFlyout->Hide();
+                splitClickEvent->Set();
+            }));
+
+            closedReg.Attach(menuFlyout, ref new wf::EventHandler<Platform::Object^>([flyoutClosedEvent](Platform::Object^, Platform::Object^)
+            {
+                flyoutClosedEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::Button^ primaryButton = nullptr;
+        RunOnUIThread([&]()
+        {
+            primaryButton = safe_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(splitStayOpen, L"PrimaryButton"));
+            VERIFY_IS_NOT_NULL(primaryButton);
+        });
+
+        LOG_OUTPUT(L"Moving pointer over and clicking SplitMenuFlyoutItem primary button whose Click handler calls Hide().");
+        splitClickEvent->Reset();
+        flyoutClosedEvent->Reset();
+        TestServices::InputHelper->MoveMouse(primaryButton);
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->LeftMouseClick(primaryButton);
+        splitClickEvent->WaitForDefault();
+        flyoutClosedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, splitClickCount);
+            VERIFY_IS_FALSE(menuFlyout->IsOpen);
+            VERIFY_IS_FALSE(primaryButton->IsPointerOver);
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateParentItemStaysOpenOnClickPreservesFocusWhenClosingSiblingSubMenu()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutItem^ parentStayOpen = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ siblingSubItem = nullptr;
+
+        int parentClickCount = 0;
+        auto parentClickEvent = std::make_shared<Event>();
+        auto parentClickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open Menu";
+            target->Width = 140;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            parentStayOpen = ref new xaml_controls::MenuFlyoutItem();
+            parentStayOpen->Text = L"Parent Stay Open";
+            parentStayOpen->StaysOpenOnClick = true;
+
+            siblingSubItem = ref new xaml_controls::MenuFlyoutSubItem();
+            siblingSubItem->Text = L"Sibling SubMenu";
+            auto childItem = ref new xaml_controls::MenuFlyoutItem();
+            childItem->Text = L"Child Item";
+            siblingSubItem->Items->Append(childItem);
+
+            menuFlyout->Items->Append(parentStayOpen);
+            menuFlyout->Items->Append(siblingSubItem);
+
+            parentClickReg.Attach(parentStayOpen, ref new xaml::RoutedEventHandler([&parentClickCount, parentClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++parentClickCount;
+                parentClickEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TapSubMenuItem(siblingSubItem);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+            VERIFY_IS_TRUE(parentStayOpen->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto focused = dynamic_cast<xaml_controls::MenuFlyoutItem^>(xaml_input::FocusManager::GetFocusedElement(parentStayOpen->XamlRoot));
+            VERIFY_IS_NOT_NULL(focused);
+            VERIFY_IS_TRUE(parentStayOpen->Equals(focused));
+            VERIFY_ARE_NOT_EQUAL(xaml::FocusState::Unfocused, parentStayOpen->FocusState);
+        });
+
+        LOG_OUTPUT(L"First Space closes sibling submenu and preserves focus on parentStayOpen.");
+        parentClickEvent->Reset();
+        TestServices::KeyboardHelper->PressKeySequence(" ");
+        parentClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, parentClickCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(1u, popups->Size);
+            auto focused = dynamic_cast<xaml_controls::MenuFlyoutItem^>(xaml_input::FocusManager::GetFocusedElement(parentStayOpen->XamlRoot));
+            VERIFY_IS_NOT_NULL(focused);
+            VERIFY_IS_TRUE(parentStayOpen->Equals(focused));
+            VERIFY_ARE_NOT_EQUAL(xaml::FocusState::Unfocused, parentStayOpen->FocusState);
+        });
+
+        LOG_OUTPUT(L"Second Space invokes parentStayOpen again instead of reopening siblingSubItem.");
+        parentClickEvent->Reset();
+        TestServices::KeyboardHelper->PressKeySequence(" ");
+        parentClickEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, parentClickCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(1u, popups->Size);
+            menuFlyout->Hide();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateParentItemStaysOpenOnClickRaisesSiblingSubMenuCollapseEvent()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::Button^ target = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutItem^ parentStayOpen = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ siblingSubItem = nullptr;
+
+        int parentClickCount = 0;
+        auto parentClickEvent = std::make_shared<Event>();
+        auto parentClickReg = CreateSafeEventRegistration(xaml_controls::MenuFlyoutItem, Click);
+
+        RunOnUIThread([&]()
+        {
+            target = ref new xaml_controls::Button();
+            target->Content = L"Open Menu";
+            target->Width = 140;
+            target->Height = 40;
+            target->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            target->VerticalAlignment = xaml::VerticalAlignment::Top;
+            target->Margin = ThicknessHelper::FromUniformLength(20);
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Placement = xaml_primitives::FlyoutPlacementMode::Bottom;
+
+            parentStayOpen = ref new xaml_controls::MenuFlyoutItem();
+            parentStayOpen->Text = L"Parent Stay Open";
+            parentStayOpen->StaysOpenOnClick = true;
+
+            siblingSubItem = ref new xaml_controls::MenuFlyoutSubItem();
+            siblingSubItem->Text = L"Sibling SubMenu";
+            auto childItem = ref new xaml_controls::MenuFlyoutItem();
+            childItem->Text = L"Child Item";
+            siblingSubItem->Items->Append(childItem);
+
+            menuFlyout->Items->Append(parentStayOpen);
+            menuFlyout->Items->Append(siblingSubItem);
+
+            parentClickReg.Attach(parentStayOpen, ref new xaml::RoutedEventHandler([&parentClickCount, parentClickEvent](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                ++parentClickCount;
+                parentClickEvent->Set();
+            }));
+
+            rootPanel = ref new xaml_controls::Grid();
+            rootPanel->Children->Append(target);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        FlyoutHelper::OpenFlyout(menuFlyout, target, FlyoutOpenMethod::Programmatic_ShowAt);
+        TestServices::WindowHelper->WaitForIdle();
+
+        if (PopupHelper::AreWindowedPopupsEnabled())
+        {
+            Automation::AutomationClient::AutomationClientInitializer::TEMP_WaitForOpenWindowedPopup(target);
+        }
+
+        Automation::AutomationClient::UIAElementInfo uiaInfo;
+        uiaInfo.m_Name = L"Sibling SubMenu";
+        uiaInfo.m_cType = UIA_MenuItemControlTypeId;
+
+        auto stateChangedEvent = std::make_shared<Event>();
+        wrl::ComPtr<Automation::AutomationClient::AutomationPropertyChangedHandler<1>> propertyChangedHandler;
+        HWND handle = FlyoutHelper::GetUIAHandleToUseForWindowedFlyout(menuFlyout);
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            const std::array<PROPERTYID, 1> propertyIds = { UIA_ExpandCollapseExpandCollapseStatePropertyId };
+            auto automationClientManager = Automation::AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfoPopup(handle, uiaInfo);
+            propertyChangedHandler.Attach(new Automation::AutomationClient::AutomationPropertyChangedHandler<1>(automationClientManager, stateChangedEvent, TreeScope_Element, propertyIds));
+            propertyChangedHandler->AttachEventHandler();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto removeHandlerOnExit = wil::scope_exit([&]()
+        {
+            try
+            {
+                UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+                {
+                    propertyChangedHandler->RemoveEventHandler();
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: removing the property changed handler failed.");
+            }
+        });
+
+        xaml_automation::Provider::IExpandCollapseProvider^ expandCollapseProvider = nullptr;
+
+        LOG_OUTPUT(L"Step 1: Expand siblingSubItem via UIA ExpandCollapseProvider (no hover timer pending).");
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(siblingSubItem);
+            VERIFY_IS_NOT_NULL(peer);
+            expandCollapseProvider = safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+            VERIFY_IS_NOT_NULL(expandCollapseProvider);
+            VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Collapsed, expandCollapseProvider->ExpandCollapseState);
+            expandCollapseProvider->Expand();
+        });
+        stateChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Expanded, expandCollapseProvider->ExpandCollapseState);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+        });
+
+        LOG_OUTPUT(L"Step 2: Invoke parentStayOpen via UIA and verify siblingSubItem closes and raises ExpandCollapseState Collapsed.");
+        parentClickEvent->Reset();
+        stateChangedEvent->Reset();
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(parentStayOpen);
+            VERIFY_IS_NOT_NULL(peer);
+            auto invokeProvider = safe_cast<xaml_automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            VERIFY_IS_NOT_NULL(invokeProvider);
+            invokeProvider->Invoke();
+        });
+        parentClickEvent->WaitForDefault();
+        stateChangedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, parentClickCount);
+            VERIFY_IS_TRUE(menuFlyout->IsOpen);
+            VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Collapsed, expandCollapseProvider->ExpandCollapseState);
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(rootPanel->XamlRoot);
+            VERIFY_ARE_EQUAL(1u, popups->Size);
+            expandCollapseProvider = nullptr;
             menuFlyout->Hide();
         });
         TestServices::WindowHelper->WaitForIdle();
