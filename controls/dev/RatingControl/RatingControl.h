@@ -86,8 +86,10 @@ private:
     double CalculateActualRatingWidth();
     void ApplyScaleExpressionAnimation(const winrt::UIElement& uiElement, int starIndex);
     void PopulateStackPanelWithItems(wstring_view templateName, const winrt::StackPanel& stackPanel, RatingControlStates state);
-    void CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type);
+    bool CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type);
     void CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state);
+    void UpdateStackPanelTranslations();
+    void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);
     inline bool IsItemInfoPresentAndFontInfo()
     {
         return m_infoType == RatingInfoType::Font;
@@ -163,6 +165,8 @@ private:
     winrt::event_token m_pointerReleasedToken{};
     winrt::event_token m_captionSizeChangedToken{};
     winrt::event_token m_fontFamilyChangedToken{};
+    winrt::FrameworkElement::SizeChanged_revoker m_sizeChangedRevoker{};
+    uint64_t m_stampGeneration{ 0 };
 
     DispatcherHelper m_dispatcherHelper{ *this };
 

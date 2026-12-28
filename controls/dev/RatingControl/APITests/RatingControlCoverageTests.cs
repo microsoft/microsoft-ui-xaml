@@ -639,6 +639,125 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        private class ValueChangingVisualStateManager : VisualStateManager
+        {
+            private readonly Action _onSetState;
+            private bool _applied;
+
+            public ValueChangingVisualStateManager(Action onSetState)
+            {
+                _onSetState = onSetState;
+            }
+
+            protected override bool GoToStateCore(Control control, FrameworkElement templateRoot, string stateName, VisualStateGroup group, VisualState state, bool useTransitions)
+            {
+                if (!_applied && stateName == "Set")
+                {
+                    _applied = true;
+                    _onSetState();
+                }
+                return base.GoToStateCore(control, templateRoot, stateName, group, state, useTransitions);
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Clearing ItemInfo from a glyph TextBlock's FontFamily callback stops the FontFamily update without crashing.")]
+        public void CheckRatingFontFamilyCallbackClearingItemInfoDoesNotCrash()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { Value = 3 };
+                Content = rating;
+                Content.UpdateLayout();
+
+                var firstBackgroundGlyph = TextItems(rating, BackgroundPanelName)[0];
+                bool callbackFired = false;
+                firstBackgroundGlyph.RegisterPropertyChangedCallback(TextBlock.FontFamilyProperty, (sender, dp) =>
+                {
+                    callbackFired = true;
+                    rating.ItemInfo = null;
+                });
+
+                rating.FontFamily = new FontFamily("Times New Roman");
+
+                Verify.IsTrue(callbackFired, "FontFamily property-changed callback must have fired");
+                Verify.IsNull(rating.ItemInfo, "ItemInfo was cleared by the callback");
+                VerifyNoItems(rating, "Clearing ItemInfo during FontFamily update removes stamped items without crashing");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Changing Value from a custom VisualStateManager during an ItemInfo kind change is reflected in the final foreground item clips.")]
+        public void CheckRatingItemInfoKindChangePreservesVisualStateManagerValueChange()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl { Value = 2 };
+                Content = rating;
+                Content.UpdateLayout();
+
+                var templateRoot = Require<FrameworkElement>(VisualTreeHelper.GetChild(rating, 0), "RatingControl template root");
+                VisualStateManager.SetCustomVisualStateManager(templateRoot, new ValueChangingVisualStateManager(() => rating.Value = 4));
+
+                rating.ItemInfo = new RatingItemImageInfo
+                {
+                    Image = Bitmap("rating_set.png"),
+                    UnsetImage = Bitmap("rating_unset.png"),
+                };
+                Content.UpdateLayout();
+
+                Verify.AreEqual(4.0, rating.Value, "Custom VisualStateManager updated Value to 4");
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 4, "Final foreground clips reflect Value=4 set during stamping");
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Setting RatingControlFontSizeForRendering to 80 with RatingItemImageInfo and no Caption refreshes stack-panel translations after sizing.")]
+        public void CheckRatingImageInfoWithLargeFontSizeRefreshesTranslationsAfterSizing()
+        {
+            RatingControl rating = null;
+            RunOnUI(() =>
+            {
+                rating = new RatingControl
+                {
+                    Value = 3,
+                    ItemInfo = new RatingItemImageInfo
+                    {
+                        Image = Bitmap("rating_set.png"),
+                        UnsetImage = Bitmap("rating_unset.png"),
+                    },
+                    Template = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                        "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='RatingControl'>" +
+                        "<Grid>" +
+                        "<StackPanel x:Name='RatingBackgroundStackPanel' Orientation='Horizontal'>" +
+                        "<StackPanel.RenderTransform><TransformGroup><ScaleTransform ScaleX='0.5' ScaleY='0.5'/>" +
+                        "<TranslateTransform x:Name='RatingBackgroundStackPanelTranslateTransform'/></TransformGroup></StackPanel.RenderTransform>" +
+                        "</StackPanel>" +
+                        "<StackPanel x:Name='RatingForegroundStackPanel' Orientation='Horizontal'>" +
+                        "<StackPanel.RenderTransform><TransformGroup><ScaleTransform ScaleX='0.5' ScaleY='0.5'/>" +
+                        "<TranslateTransform x:Name='RatingForegroundStackPanelTranslateTransform'/></TransformGroup></StackPanel.RenderTransform>" +
+                        "</StackPanel>" +
+                        "</Grid></ControlTemplate>"),
+                };
+                rating.Resources["RatingControlFontSizeForRendering"] = 80.0;
+                Content = rating;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                VerifyClose(80.0, rating.ActualHeight, "Control ActualHeight matches RatingControlFontSizeForRendering");
+                var bgPanel = Panel(rating, BackgroundPanelName);
+                var fgPanel = Panel(rating, ForegroundPanelName);
+                var bgTransform = ((TransformGroup)bgPanel.RenderTransform).Children.OfType<TranslateTransform>().First();
+                var fgTransform = ((TransformGroup)fgPanel.RenderTransform).Children.OfType<TranslateTransform>().First();
+                VerifyClose(20.0, bgTransform.Y, "Background TranslateTransform.Y is refreshed after sizing");
+                VerifyClose(20.0, fgTransform.Y, "Foreground TranslateTransform.Y is refreshed after sizing");
+            });
+        }
+
         private static T Require<T>(object value, string what) where T : class
         {
             var typed = value as T;
