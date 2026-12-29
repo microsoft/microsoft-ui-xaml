@@ -94,7 +94,7 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
     </PropertyGroup>
     <!--
       The project's own pack items (the item types and Pack conditions of NuGet's _GetPackageFiles), with the package path
-      NuGet gives a PackagePath that ends with a folder separator.
+      NuGet gives them: like NuGet's pack task, a PackagePath whose extension differs from the file's is a folder.
     -->
     <ItemGroup Condition="'$(IncludeContentInPack)'=='true'">
       <_WinUIProjectPackFile Include="@(None)" Condition="'%(None.Pack)'=='true'" />
@@ -114,8 +114,11 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_WinUIProjectPackFile>
         <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackFile.PackagePath)').Replace('\','/').TrimStart('/'))</_WinUIPackageFile>
       </_WinUIProjectPackFile>
-      <_WinUIProjectPackFile Condition="$([System.String]::Copy('%(_WinUIProjectPackFile._WinUIPackageFile)').EndsWith('/'))">
-        <_WinUIPackageFile>%(_WinUIProjectPackFile._WinUIPackageFile)%(_WinUIProjectPackFile.Filename)%(_WinUIProjectPackFile.Extension)</_WinUIPackageFile>
+      <_WinUIProjectPackFile>
+        <_WinUIPackageFileExtension>$([System.IO.Path]::GetExtension('%(_WinUIProjectPackFile._WinUIPackageFile)'))</_WinUIPackageFileExtension>
+      </_WinUIProjectPackFile>
+      <_WinUIProjectPackFile Condition="'%(_WinUIProjectPackFile.Extension)'=='' or '%(_WinUIProjectPackFile._WinUIPackageFileExtension)'!='%(_WinUIProjectPackFile.Extension)'">
+        <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackFile._WinUIPackageFile)').TrimEnd('/'))/%(_WinUIProjectPackFile.Filename)%(_WinUIProjectPackFile.Extension)</_WinUIPackageFile>
       </_WinUIProjectPackFile>
       <_WinUIPriPackedByProject Include="@(_WinUIProjectPackFile)"
                                 Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WinUIPackageFile)', '$(_WinUIPriPackagePathPattern)'))" />
