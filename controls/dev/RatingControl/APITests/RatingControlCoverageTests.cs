@@ -711,6 +711,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 Verify.AreEqual(4.0, rating.Value, "Custom VisualStateManager updated Value to 4");
                 VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 4, "Final foreground clips reflect Value=4 set during stamping");
+
+                // Also isolate UpdateRatingItemsAppearance re-entrancy via Value (without OnItemInfoChanged's trailing refresh).
+                VisualStateManager.SetCustomVisualStateManager(templateRoot, new ValueChangingVisualStateManager(() => rating.Value = 5));
+                rating.Value = 1;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(5.0, rating.Value, "Custom VisualStateManager updated Value to 5 during Value change");
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 5, "Outer superseded UpdateRatingItemsAppearance must not overwrite Value=5 clips with Value=1");
             });
         }
 

@@ -289,6 +289,17 @@ void RatingControl::UpdateRatingItemsAppearance()
         const auto stampGeneration = m_stampGeneration;
         const auto appearanceGeneration = ++m_appearanceGeneration;
 
+        auto applyState = [&](std::wstring_view stateName, RatingControlStates ratingState) -> bool
+        {
+            winrt::VisualStateManager::GoToState(*this, stateName, false);
+            if (m_stampGeneration != stampGeneration || m_appearanceGeneration != appearanceGeneration || !m_foregroundStackPanel)
+            {
+                return false;
+            }
+            CustomizeStackPanel(m_foregroundStackPanel.get(), ratingState);
+            return m_stampGeneration == stampGeneration && m_appearanceGeneration == appearanceGeneration && m_foregroundStackPanel;
+        };
+
         const double placeholderValue = PlaceholderValue();
         const double ratingValue = Value();
         double value = 0.0;
@@ -300,45 +311,34 @@ void RatingControl::UpdateRatingItemsAppearance()
             {
                 if (placeholderValue == -1)
                 {
-                    winrt::VisualStateManager::GoToState(*this, L"PointerOverPlaceholder", false);
-                    CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::PointerOverPlaceholder);
+                    if (!applyState(L"PointerOverPlaceholder", RatingControlStates::PointerOverPlaceholder)) { return; }
                 }
                 else
                 {
-                    winrt::VisualStateManager::GoToState(*this, L"PointerOverUnselected", false);
                     // The API is locked, so we can't change this part to be consistent any more:
-                    CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::PointerOverPlaceholder);
+                    if (!applyState(L"PointerOverUnselected", RatingControlStates::PointerOverPlaceholder)) { return; }
                 }
             }
             else
             {
-                winrt::VisualStateManager::GoToState(*this, L"PointerOverSet", false);
-                CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::PointerOverSet);
+                if (!applyState(L"PointerOverSet", RatingControlStates::PointerOverSet)) { return; }
             }
         }
         else if (ratingValue > c_noValueSetSentinel)
         {
             value = ratingValue;
-            winrt::VisualStateManager::GoToState(*this, L"Set", false);
-            CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::Set);
+            if (!applyState(L"Set", RatingControlStates::Set)) { return; }
         }
         else if (placeholderValue > c_noValueSetSentinel)
         {
             value = placeholderValue;
-            winrt::VisualStateManager::GoToState(*this, L"Placeholder", false);
-            CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::Placeholder);
+            if (!applyState(L"Placeholder", RatingControlStates::Placeholder)) { return; }
         } // there's no "unset" state because the foreground items are simply cropped out
 
         if (!IsEnabled())
         {
             // TODO: MSFT 11521414 - complete disabled state functionality [merge this code block with ifs above]
-            winrt::VisualStateManager::GoToState(*this, L"Disabled", false);
-            CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::Disabled);
-        }
-
-        if (m_stampGeneration != stampGeneration || m_appearanceGeneration != appearanceGeneration || !m_foregroundStackPanel)
-        {
-            return;
+            if (!applyState(L"Disabled", RatingControlStates::Disabled)) { return; }
         }
 
         const auto children = m_foregroundStackPanel.get().Children();
