@@ -32,6 +32,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"The header presenter is visible for a HeaderTemplate without Header, collapsed for an empty-string Header and visible again for a non-empty Header.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyObjectHeaderShowsItsText)
+            TEST_METHOD_PROPERTY(L"Description", L"An object as Header without a HeaderTemplate raises no exception and shows its text: on a TextBox that gets it before or after its template is applied, and on an AutoSuggestBox and an editable ComboBox, which hand their Header on to the TextBox in their template.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyEmptyStringHeaderStaysHiddenAndNumberHeaderShows)
+            TEST_METHOD_PROPERTY(L"Description", L"A TextBox that is loaded with an empty string as Header shows no header, and one that is loaded with a number shows the number.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyDeleteButtonMouseClickClearsTextWithoutForwardingPointer)
             TEST_METHOD_PROPERTY(L"Description", L"Mouse input on the delete button is not treated as TextBox input: a right-click on it opens no context flyout and keeps the text, and a left click clears the text once while the TextBox keeps focus.")
         END_TEST_METHOD()

@@ -95,15 +95,16 @@ namespace ItemsCoverage
     inline void VerifyIidsAreQueryable(IInspectable* inspectable)
     {
         ULONG count = 0;
-        IID* iids = nullptr;
-        VERIFY_SUCCEEDED(inspectable->GetIids(&count, &iids));
+        IID* rawIids = nullptr;
+        const HRESULT hr = inspectable->GetIids(&count, &rawIids);
+        wil::unique_cotaskmem_ptr<IID> iids(rawIids);
+        VERIFY_SUCCEEDED(hr);
         VERIFY_IS_GREATER_THAN(count, static_cast<ULONG>(0));
         for (ULONG i = 0; i < count; ++i)
         {
             Microsoft::WRL::ComPtr<IUnknown> queried;
-            VERIFY_SUCCEEDED(inspectable->QueryInterface(iids[i], reinterpret_cast<void**>(queried.GetAddressOf())));
+            VERIFY_SUCCEEDED(inspectable->QueryInterface(iids.get()[i], reinterpret_cast<void**>(queried.GetAddressOf())));
         }
-        CoTaskMemFree(iids);
     }
 
     inline void VerifyIidsAreQueryable(Platform::Object^ object)
@@ -115,10 +116,9 @@ namespace ItemsCoverage
     // answers QueryInterface for every IID it reports.
     inline void VerifyRuntimeClassAndFactory(Platform::Object^ object, const wchar_t* runtimeClassName)
     {
-        HSTRING name = nullptr;
-        VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(object)->GetRuntimeClassName(&name));
-        VERIFY_ARE_EQUAL(std::wstring(runtimeClassName), std::wstring(WindowsGetStringRawBuffer(name, nullptr)));
-        WindowsDeleteString(name);
+        wil::unique_hstring name;
+        VERIFY_SUCCEEDED(reinterpret_cast<IInspectable*>(object)->GetRuntimeClassName(name.put()));
+        VERIFY_ARE_EQUAL(std::wstring(runtimeClassName), std::wstring(WindowsGetStringRawBuffer(name.get(), nullptr)));
 
         Microsoft::WRL::ComPtr<IActivationFactory> factory;
         VERIFY_SUCCEEDED(RoGetActivationFactory(Microsoft::WRL::Wrappers::HStringReference(runtimeClassName).Get(), IID_PPV_ARGS(&factory)));

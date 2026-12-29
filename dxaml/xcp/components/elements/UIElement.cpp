@@ -2106,8 +2106,7 @@ bool CUIElement::CanUseHandOffVisualTransformGroupForLocalTransform() const
         !OfTypeByIndex<KnownTypeIndex::RootVisual>() &&
 
         IsListeningForHandOffVisualPropertyChanges() && // We must be listening for property changes
-        IsEffectiveValueInSparseStorage(KnownPropertyIndex::UIElement_HandOffVisualTransform) &&  // There must be a 2D transform update from WUC
-        GetTranslation(true).Z == 0;    // There must not be 3D in the Translation facade
+        IsEffectiveValueInSparseStorage(KnownPropertyIndex::UIElement_HandOffVisualTransform);  // There must be a 2D transform update from WUC
 }
 
 void CUIElement::StopAllFacadeAnimations()
@@ -3154,19 +3153,6 @@ CMILMatrix4x4 CUIElement::GetHitTestingTransform3DMatrix(bool includePropertySet
         FacadeTransformInfo facadeInfo = GetFacadeTransformInfo(true /* preferAnimatingValue */);
         if (!facadeInfo.Is2D())
         {
-            if (!has3DStash)
-            {
-                // We still haven't incorporated any 2D hit-testing stash that might be present.  Incorporate that now.
-                auto handoffVisualTransform = GetHandOffVisualTransform();
-                if (handoffVisualTransform)
-                {
-                    CMILMatrix hitTestStash2D;
-                    handoffVisualTransform->GetTransform(&hitTestStash2D);
-                    CMILMatrix4x4 hitTestStash2D4x4;
-                    hitTestStash2D4x4.SetTo2DTransform(&hitTestStash2D);
-                    result = hitTestStash2D4x4;
-                }
-            }
             result.Append(facadeInfo.GetMatrix4x4());
         }
     }

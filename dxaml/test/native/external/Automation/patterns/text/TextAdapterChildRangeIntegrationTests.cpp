@@ -460,6 +460,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(masterPattern->GetSelection(&masterSelection));
             const auto masterRanges = GetRanges(masterSelection.Get());
             LOG_OUTPUT(L"%u selection range(s) in the RichTextBlock.", static_cast<unsigned int>(masterRanges.size()));
+            VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(masterRanges.size()));
             for (const auto& range : masterRanges)
             {
                 const auto text = GetRangeText(range.Get());
@@ -488,6 +489,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(overflowPattern->GetSelection(&firstSelection));
             const auto firstRanges = GetRanges(firstSelection.Get());
             LOG_OUTPUT(L"%u selection range(s) in the first overflow.", static_cast<unsigned int>(firstRanges.size()));
+            VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(firstRanges.size()));
             for (const auto& range : firstRanges)
             {
                 const auto text = GetRangeText(range.Get());
@@ -510,6 +512,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(masterPattern->GetSelection(&innerSelection));
             const auto innerRanges = GetRanges(innerSelection.Get());
             LOG_OUTPUT(L"%u selection range(s) in the RichTextBlock.", static_cast<unsigned int>(innerRanges.size()));
+            VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(innerRanges.size()));
             for (const auto& range : innerRanges)
             {
                 const auto text = GetRangeText(range.Get());

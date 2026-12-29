@@ -46,6 +46,18 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ScrollViewerTests
             base.CommonClassCleanup();
         }
 
+        [TestCleanup]
+        public override void TestCleanup()
+        {
+            // Run an initial reset to detach WindowContent and drain the first GC + release-queue pass,
+            // then let base.TestCleanup() run a second GC + release-queue drain before VerifyTestCleanup().
+            // Multi-pass managed/native teardown chains in this fixture (UIExecutor.Execute's
+            // AgileDispatcherQueueHandler + ScrollViewer ViewChanged/AnchorRequested closures + CsWinRT
+            // ReferenceTracker finalization) can leave ScrollViewer pending final release after one pass.
+            TestServices.WindowHelper.ResetWindowContentAndWaitForIdle();
+            base.TestCleanup();
+        }
+
         [TestMethod]
         [TestProperty("Description", "Verifies that updating CanBeScrollAnchor registers/unregisters the element on the anchor provider.")]
         [TestProperty("Hosting:Mode", "WPF")]

@@ -5,7 +5,7 @@ stages:
   - job: BuildDebuggerExtsNuget
     pool:
       type: windows
-    timeoutInMinutes: 30
+    timeoutInMinutes: 120
     variables:
       ob_outputDirectory: '$(Build.ArtifactStagingDirectory)'
       ob_artifactBaseName: 'BuildPerf'

@@ -36,7 +36,7 @@ public static class XamlProviders
 {
     public static readonly Guid Xaml = new("531a35ab-63ce-4bcf-aa98-f88c7a89e455");
     public static readonly Guid XamlDiagnostics = new("59e7a714-73a4-4147-b47e-0957048c75c4");
-    public static readonly Guid XamlProfiler = new("a1b2c3d4-e5f6-4a5b-9c8d-7e6f5a4b3c2d");
+    public static readonly Guid XamlProfiler = new("b3f4d2db-9f31-4f20-a04a-b9b16d5961a1");
     public static readonly Guid MicrosoftUIXaml = new("2dc72f6e-e4d1-5f58-3245-09a4243799dd");
     public static readonly Guid MicrosoftUIXamlControls = new("21e0ae07-56a7-55b5-12f9-011e6bc08cca");
     public static readonly Guid Direct3D11 = new("db6f6ddb-ac77-4e88-8253-819df9bbf140");

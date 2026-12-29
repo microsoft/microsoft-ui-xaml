@@ -7,6 +7,7 @@
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <GuardedUIThreadHelpers.h>
+#include <RuntimeEnabledFeatureOverride.h>
 #include <atomic>
 #include <cmath>
 #include <functional>
@@ -531,6 +532,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     void VsmGeneratedTransitionCoverageIntegrationTests::VerifyVisualTransitionStoryboardDurationDecidesWhetherTransitionIsInstant()
     {
         TestCleanupWrapper cleanup;
+        // With animations off, a transition that repeats forever is skipped, so force them on.
+        RuntimeEnabledFeatureOverride enableGlobalAnimations(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
         Harness h;
         auto release = wil::scope_exit([&]() { Release(h, L"Start"); });
 
