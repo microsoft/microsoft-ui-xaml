@@ -474,6 +474,7 @@ void ImmediateRenderer::ProbeIndependent(_In_ CUIElement* element, _Out_ Indepen
     {
         layer.spinner = true;
         layer.hasTransform = true;
+        m_independent->pendingRing = {};
         const float width = element->GetActualWidth();
         const float height = element->GetActualHeight();
         const float angle0 = static_cast<float>(std::fmod(SecondsNow() * c_spinnerDegreesPerSecond, 360.0));
@@ -517,6 +518,19 @@ void ImmediateRenderer::FinishIndependentLayer(
     // Spinner: draw the arc (at the snapshot angle) only when the subtree painted nothing (Lottie content).
     const bool drew = std::any_of(list.commands.begin() + layerIndex + 1, list.commands.end(),
         [](const Command& c) { return IsDrawing(c.type); });
+    const PendingRingArc ring = std::exchange(m_independent->pendingRing, PendingRingArc{});
+    if (drew && ring.path != UINT32_MAX && std::any_of(list.commands.begin() + layerIndex + 1, list.commands.end(),
+        [&](const Command& c) { return c.type == CommandType::StrokePath && c.index == ring.path; }))
+    {
+        // The built-in Lottie drawn natively (S12): its arc grows, shrinks and rotates, so the render thread rebuilds
+        // the arc from the clock (no layer transform); the spin track only keeps the render thread ticking.
+        layer.hasTransform = false;
+        layer.model.ops.clear();
+        layer.ringPath = ring.path;
+        layer.ringCenter = ring.center;
+        layer.ringRadius = ring.radius;
+        return;
+    }
     if (drew || width <= 0 || height <= 0)
     {
         probe.active = false;
@@ -785,7 +799,7 @@ void ImmediateRenderer::RenderThreadMain()
 
 void ImmediateRenderer::RenderIndependentFrame(_In_ CXamlIslandRoot* island, _Inout_ IslandState& state, int64_t now)
 {
-    const DisplayList& list = state.previousWalk;
+    DisplayList& list = state.previousWalk;
     IndependentIsland& independent = state.independent;
     const float scale = state.scale > 0 ? state.scale : 1.0f;
     const double elapsed = std::max<int64_t>(0, now - list.snapshotQpc) / 1e6;
@@ -824,6 +838,15 @@ void ImmediateRenderer::RenderIndependentFrame(_In_ CXamlIslandRoot* island, _In
             push.opacity = std::min(1.0f, std::max(0.0f, values[layer.opacityTrack])) * layer.opacity0;
         }
         RectF bounds = push.deviceBounds;
+        if (layer.ringPath < list.paths.size())
+        {
+            // Same clock and curve as the UI thread's ResolveProgressRing; the arc stays inside the ring's ink bounds.
+            const ImmediateRenderingPolicy::ArcSpan arc = ImmediateRenderingPolicy::GetProgressRingArc(true, 0, 0, 100, now / 1e6);
+            PathGeometryData& path = list.paths[layer.ringPath];
+            path.verbs.clear();
+            path.points.clear();
+            ImmediateRenderingPolicy::AppendArc(layer.ringCenter, layer.ringRadius, arc.startDegrees, arc.sweepDegrees, path.verbs, path.points);
+        }
         if (layer.hasTransform)
         {
             const II::Matrix3x2F render1 = II::EvaluateTransform(layer.model, values.data(), values.size());

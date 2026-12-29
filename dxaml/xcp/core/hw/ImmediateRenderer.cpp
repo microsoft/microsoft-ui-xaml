@@ -411,7 +411,8 @@ namespace
         }();
         LARGE_INTEGER now{};
         QueryPerformanceCounter(&now);
-        return now.QuadPart * 1000000 / s_frequency;
+        // Split so ticks * 1e6 can't overflow int64 (at 19.2 MHz it would after ~5.5 days of uptime).
+        return (now.QuadPart / s_frequency) * 1000000 + (now.QuadPart % s_frequency) * 1000000 / s_frequency;
     }
 
     // Frame-phase timestamps (QPC us) for the current UI-thread frame; see ImmediateRenderer::MarkFramePhase.
@@ -4064,7 +4065,12 @@ void ImmediateRenderer::Walk(
                 PathGeometryData arc;
                 arc.verbs = std::move(ring.arc.verbs);
                 arc.points = std::move(ring.arc.points);
+                const size_t pathsBefore = list.paths.size();
                 emitter.Path(std::move(arc), ring.thickness, ring.foreground, ctx.world, ink);
+                if (ring.animating && list.paths.size() > pathsBefore)
+                {
+                    m_independent->pendingRing = { static_cast<uint32_t>(pathsBefore), { ring.centerX, ring.centerY }, ring.radius };
+                }
             }
             if (ring.animating)
             {
@@ -4792,6 +4798,11 @@ namespace
                 continue;
             }
             const Command& p = list.commands[push];
+            if (layer.ringPath != UINT32_MAX)
+            {
+                info.reason = 3; // like other uncacheable content: the render thread redraws the ring arc's geometry
+                continue;
+            }
             if (p.type != CommandType::PushLayer || !p.pinned || p.index <= push || p.index >= list.commands.size())
             {
                 info.reason = 1;

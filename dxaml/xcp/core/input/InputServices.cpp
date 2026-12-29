@@ -8650,7 +8650,8 @@ static int64_t DManipLogMicroseconds()
     }();
     LARGE_INTEGER now{};
     QueryPerformanceCounter(&now);
-    return now.QuadPart * 1000000 / s_frequency;
+    // Split so ticks * 1e6 can't overflow int64 (at 19.2 MHz it would after ~5.5 days of uptime).
+    return (now.QuadPart / s_frequency) * 1000000 + (now.QuadPart % s_frequency) * 1000000 / s_frequency;
 }
 
 // Immediate rendering backends have no DComp manipulation compositor ticking DManip (it only ticks content bound to

@@ -35,6 +35,19 @@ namespace ImmediateRenderingDetail
         std::vector<ImmediateIndependent::AnimationTrack> tracks;
         int opacityTrack = -1;                        // index into tracks
         float opacity0 = 1;
+        // Spinner over the natively drawn ProgressRing Lottie (S12): instead of rotating the snapshot, the render thread
+        // rebuilds this indeterminate arc (DisplayList::paths index, player-local DIPs) from the clock.
+        uint32_t ringPath = UINT32_MAX;
+        RenderingBackend::PointF ringCenter{};
+        float ringRadius = 0;
+    };
+
+    // The animating ring arc EmitContent drew last, consumed by the enclosing spinner's FinishIndependentLayer.
+    struct PendingRingArc
+    {
+        uint32_t path = UINT32_MAX;
+        RenderingBackend::PointF center{};
+        float radius = 0;
     };
 
     // Result of probing an element during the walk: when active, its opacity layer is pinned and recorded.
@@ -88,6 +101,8 @@ namespace ImmediateRenderingDetail
             ImmediateIndependent::AnimationTrack track;
         };
         std::unordered_map<const CDoubleAnimation*, CachedTrack> trackCache;
+
+        PendingRingArc pendingRing; // UI thread, walk only
 
         // Device-lost simulation and recovery (UI thread).
         ImmediateIndependent::DeviceLostSimulation simulation;

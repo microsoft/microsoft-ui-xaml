@@ -236,7 +236,7 @@ static class ModeLab
     // RealInput: drive scenes with OS input (SendInput clicks/keys/wheel at screen coordinates). Off by default because
     // that input goes to whatever window is in front, so it can click into or type into other apps if focus moves.
     public sealed record Request(IReadOnlyList<string> ScenarioIds, IReadOnlyList<string> ModeIds, double InteractionSeconds, int Repeat,
-        string OutDir, bool RealInput = false);
+        string OutDir, bool RealInput = false, bool AllowLowRefresh = false);
 
     public static Scenario GetScenario(string id) => Scenarios.First(s => s.Id == id);
     public static Mode GetMode(string id) => Modes.First(m => m.Id == id);
@@ -280,7 +280,8 @@ static class ModeLab
         string outDir = Path.GetFullPath(Arg("--out") ?? Path.Combine(AppContext.BaseDirectory, "..", "ModeLabResults",
             DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture)));
         bool realInput = args.Contains("--real-input");
-        var results = Task.Run(() => RunAsync(new Request(scenarios, modes, interaction, repeat, outDir, realInput), new SyncProgress(Console.Error), CancellationToken.None))
+        bool allowLowRefresh = args.Contains("--allow-low-refresh");
+        var results = Task.Run(() => RunAsync(new Request(scenarios, modes, interaction, repeat, outDir, realInput, allowLowRefresh),  new SyncProgress(Console.Error), CancellationToken.None))
             .GetAwaiter().GetResult();
         Console.Error.WriteLine($"report: {Path.Combine(outDir, "report.html")}");
         return results.Runs.Any(x => x.Ok) ? 0 : 1;
@@ -327,12 +328,17 @@ static class ModeLab
         double? dwmBaseline = null;
         int total = request.ScenarioIds.Count * request.ModeIds.Count * request.Repeat;
         int index = 0;
+        string? stop = null;
         try
         {
-            for (int rep = 1; rep <= request.Repeat; rep++)
+            for (int rep = 1; rep <= request.Repeat && stop is null; rep++)
             {
                 foreach (string scenarioId in request.ScenarioIds)
                 {
+                    if (stop is not null)
+                    {
+                        break;
+                    }
                     // Modes interleave inside each scenario so drift (thermal, background work) spreads across modes.
                     foreach (string modeId in request.ModeIds)
                     {
@@ -354,6 +360,13 @@ static class ModeLab
                         }
                         results.Runs.Add(run);
                         progress.Report(run.Ok ? "    " + Summary(scenario, run.Metrics) : "    " + run.Error);
+                        if (SanityCheck(run, scenario, request) is { } problem)
+                        {
+                            stop = problem;
+                            results.Notes.Add("Stopped early: " + problem);
+                            progress.Report("STOPPED: " + problem);
+                            break;
+                        }
                     }
                 }
             }
@@ -370,6 +383,26 @@ static class ModeLab
             await File.WriteAllTextAsync(Path.Combine(request.OutDir, "report.html"), Report(results), CancellationToken.None);
         }
         return results;
+    }
+
+    // Stops a long lab on the first run whose data can't be used, instead of finding out hours later.
+    static string? SanityCheck(RunResult run, Scenario scenario, Request request)
+    {
+        if (!run.Ok)
+        {
+            return null;
+        }
+        if (!request.AllowLowRefresh && run.RefreshHz is { } hz && hz > 0 && hz < 100)
+        {
+            return $"the display runs at {hz:0} Hz, not 120 Hz, so fps and frame times are capped and not comparable. " +
+                "Set the display to 120 Hz (and turn off dynamic refresh rate / battery saver), or pass --allow-low-refresh.";
+        }
+        if (!scenario.Idle && run.Metrics.Fps > 0 && run.Metrics.TickMs is null)
+        {
+            return $"{run.Mode} produced frames but no per-frame phase timings (WINUI_IMMEDIATE_STATS had no frames inside " +
+                "the interaction). Check that app\\Microsoft.UI.Xaml.dll is the branch build.";
+        }
+        return null;
     }
 
     static string Summary(Scenario scenario, Metrics m)

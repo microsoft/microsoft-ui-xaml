@@ -2837,7 +2837,7 @@ float4 PSMain(VSOut i) : SV_Target {
                     LARGE_INTEGER frequency{};
                     QueryPerformanceCounter(&now);
                     QueryPerformanceFrequency(&frequency);
-                    return now.QuadPart * 1000000 / frequency.QuadPart;
+                    return (now.QuadPart / frequency.QuadPart) * 1000000 + (now.QuadPart % frequency.QuadPart) * 1000000 / frequency.QuadPart;
                 };
                 const int64_t endDrawStart = qpcUs();
                 HRESULT hr = m_context->EndDraw();
