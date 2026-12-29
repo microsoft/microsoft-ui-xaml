@@ -103,6 +103,8 @@ private:
 
     bool m_valueUpdating{ false };
     bool m_textUpdating{ false };
+    bool m_updatingLimitTexts{ false };
+    bool m_limitTextsDirty{ false };
 
     winrt::SignificantDigitsNumberRounder m_displayRounder{};
 

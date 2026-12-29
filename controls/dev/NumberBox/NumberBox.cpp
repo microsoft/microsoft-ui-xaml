@@ -413,12 +413,52 @@ void NumberBox::ReevaluateForwardedUIAProperties()
 // Runs before Value is formatted, so that a formatter that writes into the name leaves Value there.
 void NumberBox::UpdateLimitTexts()
 {
-    if (m_textBox)
+    if (!m_textBox)
     {
-        m_minimumText = Minimum() == -std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(Minimum());
-        m_maximumText = Maximum() == std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(Maximum());
+        return;
+    }
 
+    // Coalesce re-entrant Minimum/Maximum/NumberFormatter changes from FormatLimit into a bounded
+    // loop on the outer call so we neither overflow the stack nor overwrite newer limit text.
+    if (m_updatingLimitTexts)
+    {
+        m_limitTextsDirty = true;
+        return;
+    }
+
+    auto guard = gsl::finally([this]()
+    {
+        m_updatingLimitTexts = false;
+        m_limitTextsDirty = false;
+    });
+    m_updatingLimitTexts = true;
+
+    constexpr int c_maxPasses = 4;
+    for (int pass = 0; pass < c_maxPasses; ++pass)
+    {
+        m_limitTextsDirty = false;
+
+        const double min = Minimum();
+        winrt::hstring minText = min == -std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(min);
+        if (m_limitTextsDirty && pass + 1 < c_maxPasses)
+        {
+            continue;
+        }
+
+        const double max = Maximum();
+        winrt::hstring maxText = max == std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(max);
+        if (m_limitTextsDirty && pass + 1 < c_maxPasses)
+        {
+            continue;
+        }
+
+        m_minimumText = std::move(minText);
+        m_maximumText = std::move(maxText);
         ReevaluateForwardedUIAProperties();
+        if (!m_limitTextsDirty)
+        {
+            break;
+        }
     }
 }
 

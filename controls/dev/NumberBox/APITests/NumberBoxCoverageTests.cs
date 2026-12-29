@@ -445,6 +445,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 numberBox.NumberFormatter = new NameWritingFormatter(numberBox);
                 Verify.AreEqual("10 kg Minimum10 kg Maximum30 kg", GetPeerName(inputBox), "A new formatter formats Value after the range.");
             });
+
+            // A formatter that mutates Minimum during FormatLimit must not have its newer limit text overwritten
+            // by the outer superseded result.
+            NumberBox mutatingMinBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                mutatingMinBox = new NumberBox { Minimum = 5, Maximum = 20, Value = 15 };
+                mutatingMinBox.NumberFormatter = new LimitMutatingFormatter(mutatingMinBox, bumpMaximum: false);
+                Content = mutatingMinBox;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(mutatingMinBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox);
+                string name = GetPeerName(inputBox);
+                Verify.IsTrue(name.EndsWith(" Minimum12 kg Maximum20 kg", StringComparison.Ordinal),
+                    "Re-entrant Minimum mutation during formatting must keep the newer limit text. Name: " + name);
+            });
+
+            // A formatter that keeps raising Maximum by 100 on every limit format must not stack overflow.
+            NumberBox bumpingMaxBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                bumpingMaxBox = new NumberBox { Minimum = 0, Maximum = 200, Value = 150 };
+                bumpingMaxBox.NumberFormatter = new LimitMutatingFormatter(bumpingMaxBox, bumpMaximum: true);
+                Content = bumpingMaxBox;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var inputBox = TestUtilities.FindDescendents<TextBox>(bumpingMaxBox).FirstOrDefault(e => e.Name == "InputBox");
+                Verify.IsNotNull(inputBox);
+                Verify.IsGreaterThan(bumpingMaxBox.Maximum, 200.0, "The re-entrant formatter should have raised Maximum without overflowing the stack.");
+                Verify.IsFalse(string.IsNullOrEmpty(GetPeerName(inputBox)), "InputBox should still have a populated UIA name.");
+            });
         }
 
         // Scenario: select the Compact spin-button placement, focus the input box, move focus away, and repeat with the
@@ -688,6 +728,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             public string FormatDouble(double value)
             {
+                string text = value.ToString(CultureInfo.InvariantCulture) + " kg";
+                AutomationProperties.SetName(_numberBox, text);
+                return text;
+            }
+
+            public long? ParseInt(string text) => null;
+
+            public ulong? ParseUInt(string text) => null;
+
+            public double? ParseDouble(string text) => null;
+        }
+
+        private sealed partial class LimitMutatingFormatter : INumberFormatter2, INumberParser
+        {
+            private readonly NumberBox _numberBox;
+            private readonly bool _bumpMaximum;
+            private bool _mutatedMinimum;
+
+            public LimitMutatingFormatter(NumberBox numberBox, bool bumpMaximum)
+            {
+                _numberBox = numberBox;
+                _bumpMaximum = bumpMaximum;
+            }
+
+            public string FormatInt(long value) => FormatDouble(value);
+
+            public string FormatUInt(ulong value) => FormatDouble(value);
+
+            public string FormatDouble(double value)
+            {
+                if (!_bumpMaximum && !_mutatedMinimum && value == 5.0)
+                {
+                    _mutatedMinimum = true;
+                    _numberBox.Minimum = 12.0;
+                }
+                else if (_bumpMaximum && value == _numberBox.Maximum)
+                {
+                    _numberBox.Maximum = value + 100.0;
+                }
+
                 string text = value.ToString(CultureInfo.InvariantCulture) + " kg";
                 AutomationProperties.SetName(_numberBox, text);
                 return text;
