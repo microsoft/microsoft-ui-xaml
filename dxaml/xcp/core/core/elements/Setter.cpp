@@ -233,6 +233,8 @@ CSetter::OnPropertyChanged(_In_ const PropertyChangedParams& args)
             IFC_RETURN(OnSetterValueChanged(args));
         }
         break;
+        default:
+            break;
     }
 
     return S_OK;

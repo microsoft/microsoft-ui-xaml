@@ -21,13 +21,13 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Hosting::IWindowsXamlManager, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IWindowsXamlManager, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
     };
     template<typename impl_type>
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Hosting::IWindowsXamlManager2, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IWindowsXamlManager2, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(add_XamlShutdownCompletedOnThread)(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Hosting::WindowsXamlManager*, ABI::Microsoft::UI::Xaml::Hosting::XamlShutdownCompletedOnThreadEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) override { return This()->add_XamlShutdownCompletedOnThread(pValue, pToken); }
         IFACEMETHOD(remove_XamlShutdownCompletedOnThread)(EventRegistrationToken token) override { return This()->remove_XamlShutdownCompletedOnThread(token); }
     };

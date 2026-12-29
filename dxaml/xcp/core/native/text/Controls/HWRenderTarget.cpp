@@ -777,9 +777,10 @@ void HWRenderTarget::DrawGlyphRun(
         {
             argb = (m_alpha << 24) | (value & 0xFFFFFF);
         }
+        const XPOINTF baselineOriginPoint = GetPointF(baselineOrigin);
         IFC(m_pTextDrawingContext->DrawGlyphRun(
             pPALGlyphRun,
-            &GetPointF(baselineOrigin),
+            &baselineOriginPoint,
             argb));
 
         pPALGlyphRun = NULL;

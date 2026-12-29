@@ -48,6 +48,9 @@ HyperlinkButton::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             // to make sure MeasureOverride() is called again and the
             // text content is underlined.
             IFC_RETURN(InvalidateMeasure());
+
+        default:
+            break;
     }
 
     return S_OK;

@@ -41,6 +41,8 @@ namespace
             case Theming::Theme::HighContrastCustom:
                 IFC_RETURN(builder.Append(c_highConstrastCustom));
                 break;
+            default:
+                break;
         }
 
         if (builder.GetCount() > 0)
@@ -55,6 +57,8 @@ namespace
                 break;
             case Theming::Theme::Dark:
                 IFC_RETURN(builder.Append(c_dark));
+                break;
+            default:
                 break;
         }
 

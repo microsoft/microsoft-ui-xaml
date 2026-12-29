@@ -187,6 +187,8 @@ _Check_return_ HRESULT CMediaBase::ComputeScaleFactor(
         case PrimaryStretchDirection::Vertical:
             scaleFactor.width = scaleFactor.height;
             break;
+        case PrimaryStretchDirection::Unknown:
+            break;
         }
 
         if (actualStretchDirection != nullptr)

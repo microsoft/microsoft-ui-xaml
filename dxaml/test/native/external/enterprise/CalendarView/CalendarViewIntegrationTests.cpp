@@ -6847,6 +6847,94 @@ VerifyAllTimeZonesPartImpl(19, 20)
         TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr);
     }
 
+    void CalendarViewIntegrationTests::VerifyDisplayDimensionsSetBeforeTemplate()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::CalendarView^ cv = nullptr;
+        xaml_controls::Primitives::CalendarPanel^ firstYearPanel = nullptr;
+        const auto june15 = MakeEnUsGregorianDate(2020, 6, 15);
+
+        auto verifyView = [&cv, june15](xaml_controls::CalendarViewDisplayMode mode, Platform::String^ panelName,
+            Platform::String^ scrollViewerName, Platform::String^ headerText)
+        {
+            RunOnUIThread([&]() { cv->DisplayMode = mode; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { cv->SetDisplayDate(june15); });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(headerText, cv->TemplateSettings->HeaderText);
+
+                auto panel = dynamic_cast<xaml_controls::Primitives::CalendarPanel^>(CalendarHelper::GetTemplateChild(cv, panelName));
+                auto scrollViewer = dynamic_cast<xaml_controls::ScrollViewer^>(CalendarHelper::GetTemplateChild(cv, scrollViewerName));
+                VERIFY_IS_TRUE(panel && scrollViewer && panel->Children->Size > 0);
+                if (!panel || !scrollViewer || panel->Children->Size == 0)
+                {
+                    return;
+                }
+
+                // Each item, with its margin, is one of 3 columns of the viewport wide and one of 4 rows high.
+                auto item = safe_cast<xaml::FrameworkElement^>(panel->Children->GetAt(0));
+                VERIFY_IS_TRUE(CalendarHelper::AreClose(scrollViewer->ViewportWidth / 3, item->ActualWidth + item->Margin.Left + item->Margin.Right, 1.0),
+                    L"The view has 3 columns");
+                VERIFY_IS_TRUE(CalendarHelper::AreClose(scrollViewer->ViewportHeight / 4, item->ActualHeight + item->Margin.Top + item->Margin.Bottom, 1.0),
+                    L"The view has 4 rows");
+            });
+        };
+
+        auto verifyYearAndDecadeViews = [&verifyView, june15]()
+        {
+            LOG_OUTPUT(L"Year view");
+            verifyView(xaml_controls::CalendarViewDisplayMode::Year, L"YearViewPanel", L"YearViewScrollViewer",
+                FormatEnUsGregorian(L"year", june15));
+            LOG_OUTPUT(L"Decade view");
+            verifyView(xaml_controls::CalendarViewDisplayMode::Decade, L"DecadeViewPanel", L"DecadeViewScrollViewer",
+                L"2020 - 2029");
+        };
+
+        RunOnUIThread([&]()
+        {
+            cv = ref new xaml_controls::CalendarView();
+            cv->Language = L"en-US";
+            cv->CalendarIdentifier = ::Windows::Globalization::CalendarIdentifiers::Gregorian;
+            cv->MinDate = MakeEnUsGregorianDate(2000, 1, 1);
+            cv->MaxDate = MakeEnUsGregorianDate(2039, 12, 31);
+            cv->SetDisplayDate(june15);
+
+            LOG_OUTPUT(L"Set the dimensions twice before there is a template: the last call counts.");
+            cv->SetYearDecadeDisplayDimensions(2 /*columns*/, 3 /*rows*/);
+            cv->SetYearDecadeDisplayDimensions(3 /*columns*/, 4 /*rows*/);
+            TestServices::WindowHelper->WindowContent = cv;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        verifyYearAndDecadeViews();
+
+        LOG_OUTPUT(L"A new template has new panels, which use the same dimensions.");
+        xaml_controls::ControlTemplate^ controlTemplate = nullptr;
+        RunOnUIThread([&]()
+        {
+            cv->DisplayMode = xaml_controls::CalendarViewDisplayMode::Month;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            firstYearPanel = safe_cast<xaml_controls::Primitives::CalendarPanel^>(CalendarHelper::GetTemplateChild(cv, L"YearViewPanel"));
+            controlTemplate = cv->Template;
+            cv->Template = nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { cv->Template = controlTemplate; });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(AreSameObject(firstYearPanel, CalendarHelper::GetTemplateChild(cv, L"YearViewPanel")));
+        });
+
+        verifyYearAndDecadeViews();
+    }
+
     void CalendarViewIntegrationTests::VerifyNextButtonCrossesJapaneseEraWithinOneYearViewRow()
     {
         TestCleanupWrapper cleanup;

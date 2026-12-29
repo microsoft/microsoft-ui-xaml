@@ -323,8 +323,7 @@ WinTextCore::CreateSharedD2DResources()
     // Create shared ID2D1SolidColorBrush.
     //
     IFC_RETURN(pRenderTarget->CreateSolidColorBrush(
-        &D2D1::ColorF(D2D1::ColorF::Black),
-        &D2D1::BrushProperties(),
+        D2D1::ColorF(D2D1::ColorF::Black),
         &m_pSharedD2DSolidColorBrush
         ));
 

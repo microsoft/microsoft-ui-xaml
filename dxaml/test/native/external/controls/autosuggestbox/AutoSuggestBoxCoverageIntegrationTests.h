@@ -75,6 +75,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(TextChangedIsRaisedOncePerChangeWithEveryTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that TextChanged is raised once for each change of the text with the default template and after an app sets a second and a third one.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TextChangeRightBeforeAnotherTemplateIsRaisedOnce)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that TextChanged is still raised, and only once, when the AutoSuggestBox gets another template between the change of the text and the event.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PendingTextChangedDoesNotReachReleasedAutoSuggestBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an AutoSuggestBox that had a second template can be released right after a change of its text, before its TextChanged is raised.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(SuggestionAreaHeightIsClampedToZeroWhenNoRoom)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that when the TextBox extends far beyond both edges of the available area, the suggestion container's MaxHeight is exactly 0 (never negative) with MaxSuggestionListHeight=-1, and positive again once the control fits.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

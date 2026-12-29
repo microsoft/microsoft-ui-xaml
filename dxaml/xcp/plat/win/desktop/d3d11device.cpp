@@ -255,6 +255,7 @@ CD3D11Device::EnqueueSetEvent(
 {
     HRESULT hr = S_OK;
     bool setEventEnqueued = false;
+    IDXGIDevice2* pDXGIDevice = nullptr;
 
     //
     // In the case of suspend/resume, we may get called before device initialization is completed
@@ -263,7 +264,7 @@ CD3D11Device::EnqueueSetEvent(
 
     CD3D11SharedDeviceGuard guard;
     IFC(m_deviceInstance->TakeLockAndCheckDeviceLost(&guard));
-    IDXGIDevice2* pDXGIDevice = m_deviceInstance->GetDXGIDevice(&guard);
+    pDXGIDevice = m_deviceInstance->GetDXGIDevice(&guard);
     if (pDXGIDevice != NULL)
     {
         // Despite being on the Device, EnqueueSetEvent is not thread safe, so we have to lock

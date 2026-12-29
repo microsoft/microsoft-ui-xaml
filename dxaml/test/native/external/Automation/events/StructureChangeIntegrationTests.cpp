@@ -98,6 +98,32 @@ namespace
         client.Handler()->Clear();
     }
 
+    // Creates a handler for one check and starts listening with it. An event that arrives late, after the check, only reaches
+    // the handler of that check.
+    wrl::ComPtr<AutomationClient::AutomationStructureChangeHandler> StartListening(
+        const std::shared_ptr<AutomationClient::AutomationClientManager>& clientManager,
+        StructureChangeType eventType,
+        const std::wstring& senderNamePrefix = std::wstring())
+    {
+        wrl::ComPtr<AutomationClient::AutomationStructureChangeHandler> handler;
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            handler.Attach(new AutomationClient::AutomationStructureChangeHandler(clientManager, std::make_shared<Event>(), TreeScope_Subtree, eventType, senderNamePrefix));
+            handler->AttachEventHandler();
+        });
+        return handler;
+    }
+
+    // A name prefix that no element of another application or test process has.
+    std::wstring CreateUniqueNamePrefix()
+    {
+        GUID id = {};
+        VERIFY_SUCCEEDED(::CoCreateGuid(&id));
+        wchar_t text[40] = {};
+        VERIFY_IS_TRUE(::StringFromGUID2(id, text, ARRAYSIZE(text)) > 0);
+        return std::wstring(L"Quiet") + text;
+    }
+
     void LogStructureChanges(UiaCoverage::RecordingUiaEventHandler* handler)
     {
         for (const auto& record : handler->Snapshot())
@@ -172,13 +198,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 buttonAP = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
             });
             
-            auto structureChangeEvent = std::make_shared<Event>();
             auto spAutomationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
-            spAutomationStructureChangeHandler.Attach(new AutomationClient::AutomationStructureChangeHandler(spAutomationClientManager, structureChangeEvent, TreeScope_Subtree));
 
             WEX::Logging::Log::Comment(L"Add Event Handler on UI thread and Raise Structure Change event for ChildAdded");
-            spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildAdded);
-            spAutomationStructureChangeHandler->AttachEventHandler();
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildAdded);
             RunOnUIThread([&]()
             {
                 buttonAP->RaiseStructureChangedEvent(xaml_automation_peers::AutomationStructureChangeType::ChildAdded, nullptr);
@@ -186,8 +209,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             spAutomationStructureChangeHandler->ConfirmAndUnregister();
 
             WEX::Logging::Log::Comment(L"Add Event Handler on UI thread and Raise Structure Change event for ChildRemoved");
-            spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildRemoved);
-            spAutomationStructureChangeHandler->AttachEventHandler();
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildRemoved);
 
             xaml_automation_peers::AutomationPeer^ childButtonAP;
             RunOnUIThread([&]()
@@ -200,8 +222,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             spAutomationStructureChangeHandler->ConfirmAndUnregister();
 
             WEX::Logging::Log::Comment(L"Add Event Handler on UI thread and Raise Structure Change event for ChildernInvalidated");
-            spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildrenInvalidated);
-            spAutomationStructureChangeHandler->AttachEventHandler();
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildrenInvalidated);
             RunOnUIThread([&]()
             {
                 buttonAP->RaiseStructureChangedEvent(xaml_automation_peers::AutomationStructureChangeType::ChildrenInvalidated, nullptr);
@@ -209,8 +230,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             spAutomationStructureChangeHandler->ConfirmAndUnregister();
 
             WEX::Logging::Log::Comment(L"Add Event Handler on UI thread and Raise Structure Change event for ChildernBulkAdded");
-            spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildrenBulkAdded);
-            spAutomationStructureChangeHandler->AttachEventHandler();
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildrenBulkAdded);
             RunOnUIThread([&]()
             {
                 buttonAP->RaiseStructureChangedEvent(xaml_automation_peers::AutomationStructureChangeType::ChildrenBulkAdded, nullptr);
@@ -218,8 +238,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             spAutomationStructureChangeHandler->ConfirmAndUnregister();
 
             WEX::Logging::Log::Comment(L"Add Event Handler on UI thread and Raise Structure Change event for ChildernBulkRemoved");
-            spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildrenBulkRemoved);
-            spAutomationStructureChangeHandler->AttachEventHandler();
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildrenBulkRemoved);
             RunOnUIThread([&]()
             {
                 buttonAP->RaiseStructureChangedEvent(xaml_automation_peers::AutomationStructureChangeType::ChildrenBulkRemoved, nullptr);
@@ -227,8 +246,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             spAutomationStructureChangeHandler->ConfirmAndUnregister();
 
             WEX::Logging::Log::Comment(L"Add Event Handler on UI thread and Raise Structure Change event for ChildernReordered");
-            spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildrenReordered);
-            spAutomationStructureChangeHandler->AttachEventHandler();
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildrenReordered);
             RunOnUIThread([&]()
             {
                 buttonAP->RaiseStructureChangedEvent(xaml_automation_peers::AutomationStructureChangeType::ChildrenReordered, nullptr);
@@ -249,8 +267,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
         });
 
-        xaml_controls::StackPanel^ stackPanel1;
-        xaml_controls::StackPanel^ stackPanel2;
+        xaml_controls::StackPanel^ enteringPanel;
+        xaml_controls::StackPanel^ togglingPanel;
+        xaml_controls::StackPanel^ reparentSourcePanel;
+        xaml_controls::StackPanel^ reparentTargetPanel;
+        xaml_controls::StackPanel^ leavingPanel;
+        xaml_controls::StackPanel^ bulkPanel;
+        xaml_controls::StackPanel^ invalidatedPanel;
+        xaml_controls::StackPanel^ quietStackPanel;
+        xaml_controls::TextBlock^ quietNewChild;
         wrl::ComPtr<AutomationClient::AutomationStructureChangeHandler> spAutomationStructureChangeHandler;
 
         Automation::AutomationClient::UIAElementInfo uiaInfo;
@@ -258,50 +283,68 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         uiaInfo.m_AutomationID = L"TestStructureChangeEvents";
         uiaInfo.m_cType = UIA_ButtonControlTypeId;
 
+        // UI Automation delivers events asynchronously and more than once, and an event of one step can arrive during a later
+        // step. Every step therefore only counts events from its own elements, which it finds by their name. An event that
+        // an element raises in one step is not expected from the same element again. The steps that verify that nothing is
+        // raised share the elements whose names start with this prefix. Two steps listen to the whole desktop, so the prefix is
+        // different in every run: an element of another application must not match it.
+        const std::wstring quietPrefix = CreateUniqueNamePrefix();
+        const std::wstring quietNewChildName = quietPrefix + L"NewChild";
+
         RunOnUIThread([&]()
         {
             xaml_automation_peers::AutomationPeer^ automationPeer;
             xaml_controls::Button^ uiAutomationElement = ref new xaml_controls::Button();
-            xaml_controls::Button^ subTree1 = ref new xaml_controls::Button();
-            xaml_controls::Button^ subTree2 = ref new xaml_controls::Button();
             xaml_controls::StackPanel^ body = ref new xaml_controls::StackPanel();
-            stackPanel1 = ref new xaml_controls::StackPanel();
-            stackPanel2 = ref new xaml_controls::StackPanel();
+            body->Orientation = xaml_controls::Orientation::Horizontal;
+
+            // The Button is the sender of all events except ChildAdded, whose sender is the new child.
+            auto appendSubtree = [&](Platform::String^ name, Platform::String^ childName)
+            {
+                auto panel = ref new xaml_controls::StackPanel();
+                if (childName)
+                {
+                    auto child = ref new xaml_controls::TextBlock();
+                    child->Text = childName;
+                    panel->Children->Append(child);
+                    // ChildRemoved is only raised for elements that have an automation peer.
+                    xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(child);
+                }
+                auto button = ref new xaml_controls::Button();
+                xaml_automation::AutomationProperties::SetName(button, name);
+                button->Content = panel;
+                body->Children->Append(button);
+                return panel;
+            };
+            enteringPanel = appendSubtree(L"EnteringParent", nullptr);
+            togglingPanel = appendSubtree(L"TogglingParent", L"TogglingChild");
+            reparentSourcePanel = appendSubtree(L"ReparentSource", L"ReparentedChild");
+            reparentTargetPanel = appendSubtree(L"ReparentTarget", nullptr);
+            leavingPanel = appendSubtree(L"LeavingParent", L"LeavingChild");
+            bulkPanel = appendSubtree(L"BulkParent", nullptr);
+            invalidatedPanel = appendSubtree(L"InvalidatedParent", nullptr);
+            quietStackPanel = appendSubtree(ref new Platform::String((quietPrefix + L"Subtree").c_str()), ref new Platform::String((quietPrefix + L"Child").c_str()));
 
             xaml_automation::AutomationProperties::SetName(uiAutomationElement, ref new Platform::String(uiaInfo.m_Name));
             automationPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(uiAutomationElement);
 
-            subTree1->Content = stackPanel1;
-            subTree2->Content = stackPanel2;
-            body->Orientation = xaml_controls::Orientation::Horizontal;
-            body->Children->Append(subTree1);
-            body->Children->Append(subTree2);
             uiAutomationElement->Content = body;
             TestServices::WindowHelper->WindowContent = uiAutomationElement;
             TestServices::Utilities->SetMockUIAClientsListening();
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-        {
-            auto structureChangeEvent = std::make_shared<Event>();
-            auto spAutomationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
-            spAutomationStructureChangeHandler.Attach(new AutomationClient::AutomationStructureChangeHandler(spAutomationClientManager, structureChangeEvent, TreeScope_Subtree));
-        });
+        auto spAutomationClientManager = AutomationClient::AutomationClientManager::CreateAutomationClientManagerFromInfo(uiaInfo);
 
         WEX::Logging::Log::Comment(L"Verifying ChildAdded when entering.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildAdded);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildAdded, L"EnteringChild");
 
             RunOnUIThread([&]()
             {
                 xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "hello";
-                stackPanel1->Children->Append(child);
+                child->Text = "EnteringChild";
+                enteringPanel->Children->Append(child);
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -313,17 +356,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildRemoved when toggling Visibility.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildRemoved);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildRemoved, L"TogglingParent");
 
             RunOnUIThread([&]()
             {
-                xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "hello";
-                stackPanel1->Visibility = xaml::Visibility::Collapsed;
+                togglingPanel->Visibility = xaml::Visibility::Collapsed;
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -335,17 +372,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildAdded when toggling Visibility.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildAdded);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildAdded, L"TogglingChild");
 
             RunOnUIThread([&]()
             {
-                xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "hello";
-                stackPanel1->Visibility = xaml::Visibility::Visible;
+                togglingPanel->Visibility = xaml::Visibility::Visible;
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -357,17 +388,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildAdded when reparenting.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildAdded);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildAdded, L"ReparentedChild");
 
             RunOnUIThread([&]()
             {
-                auto child = stackPanel1->Children->GetAt(0);
-                stackPanel1->Children->RemoveAt(0);
-                stackPanel2->Children->Append(child);
+                auto child = reparentSourcePanel->Children->GetAt(0);
+                reparentSourcePanel->Children->RemoveAt(0);
+                reparentTargetPanel->Children->Append(child);
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -379,17 +406,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildRemoved when reparenting.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildRemoved);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildRemoved, L"ReparentTarget");
 
             RunOnUIThread([&]()
             {
-                auto child = stackPanel2->Children->GetAt(0);
-                stackPanel2->Children->RemoveAt(0);
-                stackPanel1->Children->Append(child);
+                auto child = reparentTargetPanel->Children->GetAt(0);
+                reparentTargetPanel->Children->RemoveAt(0);
+                reparentSourcePanel->Children->Append(child);
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -401,18 +424,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildAdded does not fire when toggling Visibility twice during the same tick.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildAdded);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildAdded, quietPrefix);
 
             RunOnUIThread([&]()
             {
-                xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "hello";
-                stackPanel1->Visibility = xaml::Visibility::Collapsed;
-                stackPanel1->Visibility = xaml::Visibility::Visible;
+                quietStackPanel->Visibility = xaml::Visibility::Collapsed;
+                quietStackPanel->Visibility = xaml::Visibility::Visible;
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -424,18 +441,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildRemoved does not fire when toggling Visibility twice during the same tick.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildRemoved);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildRemoved, quietPrefix);
 
             RunOnUIThread([&]()
             {
-                xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "hello";
-                stackPanel1->Visibility = xaml::Visibility::Collapsed;
-                stackPanel1->Visibility = xaml::Visibility::Visible;
+                quietStackPanel->Visibility = xaml::Visibility::Collapsed;
+                quietStackPanel->Visibility = xaml::Visibility::Visible;
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -447,15 +458,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildRemoved when leaving.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildRemoved);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildRemoved, L"LeavingParent");
 
             RunOnUIThread([&]()
             {
-                stackPanel1->Children->Clear();
+                leavingPanel->Children->Clear();
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -465,43 +472,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
+        // A removed element is no longer below the test's root element, so a client that listens there does not get its
+        // events. This step and the next one therefore listen to the whole desktop. Other applications raise events there
+        // too, and their elements can be gone by the time the client reads the name, so unknown senders do not count. The
+        // variable quietNewChild keeps the child alive, so that its own name can be read.
+        auto spDesktopClientManager = std::make_shared<AutomationClient::AutomationClientManager>();
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            wrl::ComPtr<IUIAutomation> automation;
+            spDesktopClientManager->GetAutomation(&automation);
+            wrl::ComPtr<IUIAutomationElement> desktop;
+            LogThrow_IfFailed(automation->GetRootElement(&desktop));
+            spDesktopClientManager->SetCurrentUIAutomationElement(desktop.Get());
+        });
+
         WEX::Logging::Log::Comment(L"Verifying ChildAdded does not fire when entering and leaving during the same tick.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildAdded);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spDesktopClientManager, StructureChangeType::StructureChangeType_ChildAdded, quietPrefix);
 
             RunOnUIThread([&]()
             {
-                xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "hello";
-                stackPanel1->Children->Append(child);
-                stackPanel1->Children->Clear();
+                quietNewChild = ref new xaml_controls::TextBlock();
+                quietNewChild->Text = ref new Platform::String(quietNewChildName.c_str());
+                quietStackPanel->Children->Append(quietNewChild);
+                quietStackPanel->Children->RemoveAtEnd();
             });
             TestServices::WindowHelper->WaitForIdle();
 
             UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
             {
-                spAutomationStructureChangeHandler->ConfirmNegativeAndUnregister();
+                spAutomationStructureChangeHandler->ConfirmNegativeAndUnregister(false /* failOnUnknownSender */);
+            });
+        }
+
+        WEX::Logging::Log::Comment(L"Raising ChildAdded for the removed child, to show that the previous step would have noticed it.");
+        {
+            spAutomationStructureChangeHandler = StartListening(spDesktopClientManager, StructureChangeType::StructureChangeType_ChildAdded, quietNewChildName);
+
+            RunOnUIThread([&]()
+            {
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(quietNewChild);
+                peer->RaiseStructureChangedEvent(xaml_automation_peers::AutomationStructureChangeType::ChildAdded, nullptr);
+            });
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                spAutomationStructureChangeHandler->ConfirmAndUnregister();
             });
         }
 
         WEX::Logging::Log::Comment(L"Verifying ChildRemoved does not fire when entering and leaving during the same tick.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildRemoved);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildRemoved, quietPrefix);
 
             RunOnUIThread([&]()
             {
                 xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
-                child->Text = "hello";
-                stackPanel1->Children->Append(child);
-                stackPanel1->Children->Clear();
+                child->Text = ref new Platform::String(quietNewChildName.c_str());
+                quietStackPanel->Children->Append(child);
+                quietStackPanel->Children->RemoveAtEnd();
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -511,13 +540,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
-        WEX::Logging::Log::Comment(L"Verifying ChildBulkAdded.");
+        WEX::Logging::Log::Comment(L"Verifying ChildRemoved in the quiet subtree, to show that its events are counted.");
         {
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildRemoved, quietPrefix);
+
+            RunOnUIThread([&]()
+            {
+                quietStackPanel->Visibility = xaml::Visibility::Collapsed;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
             UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
             {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildrenBulkAdded);
-                spAutomationStructureChangeHandler->AttachEventHandler();
+                spAutomationStructureChangeHandler->ConfirmAndUnregister();
             });
+        }
+
+        WEX::Logging::Log::Comment(L"Verifying ChildBulkAdded.");
+        {
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildrenBulkAdded, L"BulkParent");
 
             RunOnUIThread([&]()
             {
@@ -525,7 +566,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
                     child->Text = "hello";
-                    stackPanel1->Children->Append(child);
+                    bulkPanel->Children->Append(child);
                 }
             });
             TestServices::WindowHelper->WaitForIdle();
@@ -538,15 +579,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildBulkRemoved.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildrenBulkRemoved);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildrenBulkRemoved, L"BulkParent");
 
             RunOnUIThread([&]()
             {
-                stackPanel1->Children->Clear();
+                bulkPanel->Children->Clear();
             });
             TestServices::WindowHelper->WaitForIdle();
 
@@ -558,11 +595,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         WEX::Logging::Log::Comment(L"Verifying ChildrenInvalidated.");
         {
-            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
-            {
-                spAutomationStructureChangeHandler->Init(StructureChangeType::StructureChangeType_ChildrenInvalidated);
-                spAutomationStructureChangeHandler->AttachEventHandler();
-            });
+            spAutomationStructureChangeHandler = StartListening(spAutomationClientManager, StructureChangeType::StructureChangeType_ChildrenInvalidated, L"InvalidatedParent");
 
             RunOnUIThread([&]()
             {
@@ -570,20 +603,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
                     child->Text = "hello";
-                    stackPanel1->Children->Append(child);
+                    invalidatedPanel->Children->Append(child);
                 }
             });
             TestServices::WindowHelper->WaitForIdle();
 
             RunOnUIThread([&]()
             {
-                stackPanel1->Children->Clear();
+                invalidatedPanel->Children->Clear();
 
                 for (int i = 0; i < 15; i++)
                 {
                     xaml_controls::TextBlock^ child = ref new xaml_controls::TextBlock();
                     child->Text = "hello";
-                    stackPanel1->Children->Append(child);
+                    invalidatedPanel->Children->Append(child);
                 }
             });
             TestServices::WindowHelper->WaitForIdle();
