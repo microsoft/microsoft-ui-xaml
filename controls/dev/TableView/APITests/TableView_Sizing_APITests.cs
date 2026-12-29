@@ -2866,6 +2866,110 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Verifies leading frozen columns stay in place when a reloaded table is scrolled back to the offset it had before.")]
+        public void VerifyFrozenColumnsStayInPlaceAtPreviousOffsetAfterReload()
+        {
+            VerifyFrozenColumnsStayInPlaceAtPreviousOffset("after the reload", tableView =>
+            {
+                RunOnUIThread.Execute(() => Content = null);
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => LoadContent(tableView));
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies leading frozen columns stay in place when a re-templated table is scrolled back to the offset it had before.")]
+        public void VerifyFrozenColumnsStayInPlaceAtPreviousOffsetAfterRetemplate()
+        {
+            VerifyFrozenColumnsStayInPlaceAtPreviousOffset("after re-applying the template", tableView => RunOnUIThread.Execute(() =>
+            {
+                var template = tableView.Template;
+                tableView.Template = null;
+                tableView.UpdateLayout();
+                tableView.Template = template;
+            }));
+        }
+
+        private void VerifyFrozenColumnsStayInPlaceAtPreviousOffset(string context, Action<TableView> bringBack)
+        {
+            foreach (int frozenCount in new[] { 1, 2 })
+            {
+                TableView tableView = null;
+                RunOnUIThread.Execute(() =>
+                {
+                    tableView = CreateScrollableTable(columnCount: 6);
+                    for (int i = 0; i < frozenCount; i++)
+                    {
+                        tableView.Columns[i].FrozenEdge = TableViewFrozenEdge.Leading;
+                    }
+                    LoadContent(tableView);
+                });
+                SettleLayout(tableView);
+
+                double end = ScrollBodyToEnd(tableView);
+                Verify.IsGreaterThan(end, 0.0, "Precondition: the body must actually have scrolled horizontally.");
+                VerifyFrozenColumnsInPlace(tableView, frozenCount, "scrolled to the end");
+
+                bringBack(tableView);
+                SettleLayout(tableView);
+                RunOnUIThread.Execute(() => Verify.AreEqual(0.0, GetBodyHorizontalOffset(tableView), "Precondition: the body must have started at the left again."));
+                VerifyFrozenColumnsInPlace(tableView, frozenCount, context);
+
+                Verify.AreEqual(end, ScrollBodyToEnd(tableView), "Precondition: the body must be back at the offset it had before.");
+                VerifyFrozenColumnsInPlace(tableView, frozenCount, $"{context}, scrolled to the end again");
+            }
+        }
+
+        private static double ScrollBodyToEnd(TableView tableView)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var scroller = GetBodyScroller(tableView);
+                scroller.ChangeView(scroller.ScrollableWidth, null, null, true);
+            });
+            SettleLayout(tableView);
+
+            double offset = 0.0;
+            RunOnUIThread.Execute(() => offset = GetBodyHorizontalOffset(tableView));
+            return offset;
+        }
+
+        // Frozen columns stand side by side from the left edge of the viewport, wherever the body is scrolled to.
+        private static void VerifyFrozenColumnsInPlace(TableView tableView, int frozenCount, string context)
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                if (!(tableView.FindVisualChildByName("PART_HeaderScroller") is ScrollViewer headerScroller))
+                {
+                    Verify.Fail("PART_HeaderScroller should exist once the template has applied.");
+                    return;
+                }
+
+                var bodyScroller = GetBodyScroller(tableView);
+                var rows = GetRealizedRows(tableView).Where(row => row.DataContext != null).ToList();
+                Verify.IsGreaterThan(rows.Count, 0, $"At least one row should be realized ({context}).");
+
+                // Measured inside the cells panel, as PART_HeaderHost's animated Translation can read back late.
+                double LeftInViewport(FrameworkElement cell, Panel cellsHost, ScrollViewer scroller)
+                    => GetVisualLeft(cell, cellsHost) - scroller.HorizontalOffset;
+
+                string state = $"{frozenCount} frozen, {context}, offset {bodyScroller.HorizontalOffset}";
+                double expected = 0.0;
+                for (int i = 0; i < frozenCount; i++)
+                {
+                    VerifyNear(expected, LeftInViewport(GetHeaderCell(tableView, i), GetHeaderHost(tableView), headerScroller), c_positionTolerance,
+                        $"The header of frozen column {i} must stay in place ({state})");
+                    foreach (var row in rows)
+                    {
+                        VerifyNear(expected, LeftInViewport(GetRowCell(row, i), GetCellsHost(row), bodyScroller), c_positionTolerance,
+                            $"The cells of frozen column {i} must stay in place ({state})");
+                    }
+                    expected += tableView.Columns[i].ActualWidth;
+                }
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Verifies only the contiguous leading prefix freezes; a later Leading column scrolls normally.")]
         public void VerifyNonContiguousLeadingFrozenOnlyFreezesPrefix()
         {

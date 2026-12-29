@@ -392,7 +392,13 @@ ImageSurfaceWrapper::GetHWSurfaceUpdateList(
                 {
                     auto tileWidth = MIN(SWAlphaMaskAtlas::TileSize, imageWidth - tileX);
 
-                    XRECT rect = { tileX, tileY, tileWidth, tileHeight };
+                    XRECT rect =
+                    {
+                        static_cast<XINT32>(tileX),
+                        static_cast<XINT32>(tileY),
+                        static_cast<XINT32>(tileWidth),
+                        static_cast<XINT32>(tileHeight)
+                    };
 
                     xref_ptr<SurfaceDecodeParams> spNewTile = make_xref<SurfaceDecodeParams>(
                         rect,
@@ -403,7 +409,13 @@ ImageSurfaceWrapper::GetHWSurfaceUpdateList(
         }
         else
         {
-            XRECT rect = { 0, 0, GetWidth(), GetHeight() };
+            XRECT rect =
+            {
+                0,
+                0,
+                static_cast<XINT32>(GetWidth()),
+                static_cast<XINT32>(GetHeight())
+            };
 
             xref_ptr<SurfaceDecodeParams> spNewTile = make_xref<SurfaceDecodeParams>(
                 rect,

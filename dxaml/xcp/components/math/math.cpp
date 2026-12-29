@@ -435,6 +435,9 @@ template <typename PointType> bool IsPolygonConcave(XUINT32 cPoints, _In_reads_(
     return IsPolygonConcave_TemplatedHelper(points);
 }
 
+template bool IsPolygonConcave<XPOINTF>(XUINT32, const XPOINTF*);
+template bool IsPolygonConcave<XPOINTF4>(XUINT32, const XPOINTF4*);
+
 //------------------------------------------------------------------------
 //
 //  Synopsis:

@@ -678,7 +678,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             IdleSynchronizer.Wait();
 
-            RunOnUIThread.Execute(() =>
+            // Each step scrolls the body, which can finish after the app has become idle, so wait for its ViewChanged.
+            RunAndWaitForBodyViewChange(tableView, () =>
             {
                 tableView.Select(150);
                 tableView.UpdateLayout();
@@ -692,9 +693,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 ((IVirtualizedItemProvider)itemPeer.GetPattern(PatternInterface.VirtualizedItem)).Realize();
             });
 
-            IdleSynchronizer.Wait();
-
-            RunOnUIThread.Execute(() =>
+            RunAndWaitForBodyViewChange(tableView, () =>
             {
                 var row = GetRowsRepeater(tableView).TryGetElement(150) as TableViewRow;
                 Verify.IsNotNull(row, "Realize must create the selected row.");
@@ -717,17 +716,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 scroller.ChangeView(null, scroller.VerticalOffset + scroller.ViewportHeight + 1, null, true);
             });
 
-            IdleSynchronizer.Wait();
-
-            RunOnUIThread.Execute(() =>
+            RunAndWaitForBodyViewChange(tableView, () =>
             {
                 var row = GetRowsRepeater(tableView).TryGetElement(150) as TableViewRow;
                 Verify.IsNotNull(row, "Precondition: the row must still be realized.");
                 Verify.IsFalse(IsInViewport(row, GetBodyScroller(tableView)), "Precondition: the row must be out of view.");
                 ((IScrollItemProvider)itemPeer.GetPattern(PatternInterface.ScrollItem)).ScrollIntoView();
             });
-
-            IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {

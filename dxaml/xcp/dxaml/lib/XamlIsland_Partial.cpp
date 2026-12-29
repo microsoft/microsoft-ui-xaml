@@ -30,7 +30,17 @@ XamlIsland::XamlIsland()
 
 XamlIsland::~XamlIsland()
 {
+    // A composing outer object is already gone here, so Close() must not AddRef this object.
+    m_isDestroying = true;
     VERIFYHR(Close());
+}
+
+void XamlIsland::EnsureDiagnosticsRootHandle()
+{
+    if (m_diagnosticsRootHandle == 0)
+    {
+        m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
+    }
 }
 
 _Check_return_ HRESULT XamlIsland::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -81,6 +91,7 @@ _Check_return_ HRESULT XamlIsland::Initialize()
 
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
+        EnsureDiagnosticsRootHandle();
         interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Add);
     }
 
@@ -443,10 +454,11 @@ IFACEMETHODIMP XamlIsland::Close()
     }
 
     // Signal to the interop tool of the closure after the XamlIslandRoot has been removed. This way
-    // the RuntimeObjectCache stays connected.
+    // the RuntimeObjectCache stays connected. Remove by the handle captured at Add: this can run from
+    // the destructor, where a composed outer object is already gone and can't be queried.
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
-        interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Remove);
+        interop->SignalRootRemoved(m_diagnosticsRootHandle);
     }
 
     if (m_spXamlIsland.Get() != nullptr)
@@ -457,7 +469,13 @@ IFACEMETHODIMP XamlIsland::Close()
 
     if (m_spXamlCore.Get() != nullptr)
     {
-        ctl::ComPtr<XamlIsland> spThis(this); // Avoid deleting this
+        // Avoid deleting this. Skipped during destruction: AddRef would reach a destroyed composing
+        // outer, and no references remain that closing the manager could drop.
+        ctl::ComPtr<XamlIsland> spThis;
+        if (!m_isDestroying)
+        {
+            spThis = this;
+        }
         ctl::ComPtr<wf::IClosable> spClosable;
 
         IFC_RETURN(m_spXamlCore.As(&spClosable));

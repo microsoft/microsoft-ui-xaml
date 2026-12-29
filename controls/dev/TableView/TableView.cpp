@@ -1347,6 +1347,8 @@ void TableView::OnRowsRepeaterLoaded(const winrt::IInspectable& /*sender*/, cons
 
             // Resolve during the next table measure now that the viewport is known (initial layout).
             InvalidateMeasure();
+            // The body's offset can change while ViewChanged isn't connected, so the next scroll must pin again, also one to the last offset.
+            GetTableViewResourceCache(this).hasLastFrozenColumnsHorizontalOffset = false;
             RefreshFrozenColumns();
             QueueTerminalGridLineRefresh();
             StartHeaderScrollAnimation();
@@ -3237,7 +3239,7 @@ void TableView::ReleaseHeaderCells(const winrt::Panel& host, HeaderRelease scope
         if (auto const focusedColumn = GetFocusedHeaderColumn(host, focusState))
         {
             auto const focusedCell = std::find_if(cells.begin(), cells.end(),
-                [&focusedColumn](auto const& cell) { return cell.Tag().try_as<winrt::TableViewColumn>() == focusedColumn; });
+                [&focusedColumn](auto const& cell) { return cell.Tag().template try_as<winrt::TableViewColumn>() == focusedColumn; });
             if (focusedCell != cells.end())
             {
                 if (scope == HeaderRelease::Column)
