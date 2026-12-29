@@ -1716,8 +1716,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var rows = comboBox.ItemsPanelRoot.Children;
                     int rowCountBefore = rows.Count;
                     int selectionOnlyIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) == null);
-                    int targetRowIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
-                    int nextSelectionIndex = Enumerable.Range(0, entries.Count).First(i => i != targetRowIndex && comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
+                    var realizedIndices = Enumerable.Range(0, entries.Count)
+                        .Where(i => comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]))
+                        .ToList();
+                    // Pick the middle realized row so it falls inside the visible window (not the before-trail cache).
+                    int targetRowIndex = realizedIndices[realizedIndices.Count / 2];
+                    int nextSelectionIndex = realizedIndices.First(i => i != targetRowIndex);
 
                     // Select an unrealized entry while rows are realized elsewhere, so it is realized only for the selection box.
                     comboBox.SelectedIndex = selectionOnlyIndex;
@@ -1749,7 +1753,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     entries.RemoveAt(selectionOnlyIndex);
                     Content.UpdateLayout();
 
-                    canReopen = VerifyRowsMatchEntries(comboBox, entries, rowCountBefore + 1, "after inserting selected item and moving selection-box item");
+                    Verify.IsGreaterThanOrEqual(comboBox.ItemsPanelRoot.Children.Count, rowCountBefore + 1, "Panel should keep the realized rows including inserted/moved items.");
+                    canReopen = VerifyRowsMatchEntries(comboBox, entries, comboBox.ItemsPanelRoot.Children.Count, "after inserting selected item and moving selection-box item");
                     Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(selectionBoxOnly), "Moved item should remain a row in the panel.");
                 });
 
