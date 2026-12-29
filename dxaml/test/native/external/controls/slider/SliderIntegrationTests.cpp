@@ -1341,6 +1341,179 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_ARE_EQUAL(50.0, intermediateValue);
     }
 
+    void SliderIntegrationTests::VerifyArrowKeysOnSliderWithoutUsableStep()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Value="60" SnapsTo="Ticks" TickPlacement="Inline" IsThumbToolTipEnabled="False" />
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { slider->Focus(xaml::FocusState::Keyboard); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto pressAndReadValue = [&](const wchar_t* keyName, std::function<void()> press)
+        {
+            double value = 0;
+            LOG_OUTPUT(L"Press %s", keyName);
+            press();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { value = slider->Value; });
+            return value;
+        };
+        auto verifyArrowKeysKeepValue = [&](double value)
+        {
+            RunOnUIThread([&]() { slider->Value = value; });
+            VERIFY_ARE_EQUAL(value, pressAndReadValue(L"Right", []() { TestServices::KeyboardHelper->Right(); }));
+            VERIFY_ARE_EQUAL(value, pressAndReadValue(L"Left", []() { TestServices::KeyboardHelper->Left(); }));
+            VERIFY_ARE_EQUAL(value, pressAndReadValue(L"Up", []() { TestServices::KeyboardHelper->Up(); }));
+            VERIFY_ARE_EQUAL(value, pressAndReadValue(L"Down", []() { TestServices::KeyboardHelper->Down(); }));
+        };
+
+        LOG_OUTPUT(L"SnapsTo=Ticks without a TickFrequency, in the middle and at Maximum.");
+        verifyArrowKeysKeepValue(60.0);
+        verifyArrowKeysKeepValue(100.0);
+
+        LOG_OUTPUT(L"SmallChange=0, in the middle and at Maximum.");
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::StepValues;
+            slider->SmallChange = 0;
+        });
+        verifyArrowKeysKeepValue(60.0);
+        verifyArrowKeysKeepValue(100.0);
+
+        LOG_OUTPUT(L"SmallChange so small that Value divided by it overflows, in the middle and at Maximum.");
+        RunOnUIThread([&]() { slider->SmallChange = (std::numeric_limits<double>::min)(); });
+        verifyArrowKeysKeepValue(60.0);
+        verifyArrowKeysKeepValue(100.0);
+
+        LOG_OUTPUT(L"A subnormal SmallChange still steps from 0.");
+        const double subnormalStep = std::ldexp(1.0, -1023);
+        RunOnUIThread([&]()
+        {
+            slider->SmallChange = subnormalStep;
+            slider->Value = 0;
+        });
+        VERIFY_ARE_EQUAL(subnormalStep, pressAndReadValue(L"Right", []() { TestServices::KeyboardHelper->Right(); }));
+
+        LOG_OUTPUT(L"TickFrequency of NaN and of infinity, with visible tick marks.");
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::Ticks;
+            slider->TickFrequency = std::numeric_limits<double>::quiet_NaN();
+        });
+        verifyArrowKeysKeepValue(60.0);
+        RunOnUIThread([&]() { slider->TickFrequency = std::numeric_limits<double>::infinity(); });
+        verifyArrowKeysKeepValue(60.0);
+
+        LOG_OUTPUT(L"With a TickFrequency the same Slider steps again.");
+        RunOnUIThread([&]() { slider->TickFrequency = 10; });
+        VERIFY_ARE_EQUAL(70.0, pressAndReadValue(L"Right", []() { TestServices::KeyboardHelper->Right(); }));
+    }
+
+    void SliderIntegrationTests::VerifyPointerInputOnSliderWithZeroStep()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Slider^ slider = nullptr;
+        xaml::FrameworkElement^ track = nullptr;
+        xaml_primitives::Thumb^ thumb = nullptr;
+        double trackWidth = 0;
+        double thumbWidth = 0;
+        auto valueChangedEvent = std::make_shared<Event>();
+        auto dragCompletedEvent = std::make_shared<Event>();
+        auto valueChangedRegistration = CreateSafeEventRegistration(xaml_controls::Slider, ValueChanged);
+        auto dragCompletedRegistration = CreateSafeEventRegistration(xaml_primitives::Thumb, DragCompleted);
+
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <Slider x:Name="slider" Width="300" Maximum="1" Value="0" StepFrequency="0" IsThumbToolTipEnabled="False" />
+                    </StackPanel>)"));
+            slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+            valueChangedRegistration.Attach(slider, ref new xaml_primitives::RangeBaseValueChangedEventHandler(
+                [valueChangedEvent](Platform::Object^, xaml_primitives::RangeBaseValueChangedEventArgs^) { valueChangedEvent->Set(); }));
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            track = TreeHelper::GetVisualChildByName(slider, L"HorizontalTemplate");
+            thumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(slider, L"HorizontalThumb"));
+            trackWidth = track->ActualWidth;
+            thumbWidth = thumb->ActualWidth;
+            dragCompletedRegistration.Attach(thumb, ref new xaml_primitives::DragCompletedEventHandler(
+                [dragCompletedEvent](Platform::Object^, xaml_primitives::DragCompletedEventArgs^) { dragCompletedEvent->Set(); }));
+        });
+        VERIFY_IS_GREATER_THAN(trackWidth, thumbWidth);
+        const double clickableLength = trackWidth - thumbWidth;
+
+        auto readValue = [&]()
+        {
+            double value = 0;
+            RunOnUIThread([&]() { value = slider->Value; });
+            LOG_OUTPUT(L"Value is %f", value);
+            return value;
+        };
+        // The range is 0 to 1, so a snap to the default StepFrequency of 1 would give 0 or 1.
+        auto verifyClickMovesTo = [&](double position)
+        {
+            valueChangedEvent->Reset();
+            const int offsetFromCenter = static_cast<int>(std::lround(thumbWidth / 2 + position * clickableLength - trackWidth / 2));
+            TestServices::InputHelper->ClickMouseButton(MouseButton::Left, track, offsetFromCenter, 0);
+            valueChangedEvent->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_LESS_THAN(std::abs(readValue() - position), 0.03);
+        };
+        auto verifyDragFrom30PercentMovesTo70Percent = [&]()
+        {
+            dragCompletedEvent->Reset();
+            TestServices::InputHelper->DragFromCenter(thumb, static_cast<int>(std::lround(0.4 * clickableLength)), 0, 0.5 /* velocityFactor */);
+            VERIFY_IS_TRUE(dragCompletedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_LESS_THAN(std::abs(readValue() - 0.7), 0.05);
+        };
+
+        LOG_OUTPUT(L"StepFrequency=0: the Slider follows a click on the track and a drag of the thumb.");
+        verifyClickMovesTo(0.3);
+        verifyDragFrom30PercentMovesTo70Percent();
+
+        LOG_OUTPUT(L"SnapsTo=Ticks without a TickFrequency: the Slider follows both as well and does not use StepFrequency.");
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::Ticks;
+            slider->StepFrequency = 1;
+        });
+        verifyClickMovesTo(0.3);
+        verifyDragFrom30PercentMovesTo70Percent();
+
+        LOG_OUTPUT(L"StepFrequency of infinity, and so small that the number of steps overflows.");
+        RunOnUIThread([&]()
+        {
+            slider->SnapsTo = xaml_primitives::SliderSnapsTo::StepValues;
+            slider->StepFrequency = std::numeric_limits<double>::infinity();
+        });
+        verifyClickMovesTo(0.3);
+        RunOnUIThread([&]() { slider->StepFrequency = std::numeric_limits<double>::denorm_min(); });
+        verifyClickMovesTo(0.6);
+
+        RunOnUIThread([&]() { dragCompletedRegistration.Detach(); });
+    }
+
     void SliderIntegrationTests::VerifyThumbToolTipConverterAndFormattingOfSlider()
     {
         TestCleanupWrapper cleanup;
