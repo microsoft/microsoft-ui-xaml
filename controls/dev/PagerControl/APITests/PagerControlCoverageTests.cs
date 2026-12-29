@@ -466,7 +466,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Verify.AreEqual(expectedState == "ComboBoxVisible" ? Visibility.Visible : Visibility.Collapsed, comboBox.Visibility, description + ": ComboBox visibility");
         }
 
-        // The peer currently reports no selected element (repeater indices do not map to page indices, task.ms/61570104),
+        // The peer currently reports no selected element (repeater indices do not map to page indices),
         // so only the Selection pattern contract is checked: the call succeeds and reports at most one selected page.
         private static void VerifySelectionIsAtMostOne(ISelectionProvider provider, string description)
         {

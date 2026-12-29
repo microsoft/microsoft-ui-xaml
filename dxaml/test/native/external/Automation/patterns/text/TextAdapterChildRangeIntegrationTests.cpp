@@ -460,6 +460,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(masterPattern->GetSelection(&masterSelection));
             const auto masterRanges = GetRanges(masterSelection.Get());
             LOG_OUTPUT(L"%u selection range(s) in the RichTextBlock.", static_cast<unsigned int>(masterRanges.size()));
+            VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(masterRanges.size()));
             for (const auto& range : masterRanges)
             {
                 const auto text = GetRangeText(range.Get());
@@ -488,6 +489,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(overflowPattern->GetSelection(&firstSelection));
             const auto firstRanges = GetRanges(firstSelection.Get());
             LOG_OUTPUT(L"%u selection range(s) in the first overflow.", static_cast<unsigned int>(firstRanges.size()));
+            VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(firstRanges.size()));
             for (const auto& range : firstRanges)
             {
                 const auto text = GetRangeText(range.Get());
@@ -510,6 +512,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_SUCCEEDED(masterPattern->GetSelection(&innerSelection));
             const auto innerRanges = GetRanges(innerSelection.Get());
             LOG_OUTPUT(L"%u selection range(s) in the RichTextBlock.", static_cast<unsigned int>(innerRanges.size()));
+            VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(innerRanges.size()));
             for (const auto& range : innerRanges)
             {
                 const auto text = GetRangeText(range.Get());
@@ -728,6 +731,67 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(1, moved);
             VERIFY_IS_FALSE(ContainsText(restText, L"Bravo"));
             VERIFY_IS_TRUE(ContainsText(restText, L"Charlie"));
+        });
+    }
+
+    void TextAdapterChildRangeIntegrationTests::VerifyRangeFromChildForHyperlinkOnRichTextBlockOverflow()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::RichTextBlock^ master = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { master = nullptr; }); } catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            const auto makeLink = [](const wchar_t* automationId, const wchar_t* text)
+            {
+                auto link = ref new docs::Hyperlink();
+                xaml_automation::AutomationProperties::SetAutomationId(link, ref new Platform::String(automationId));
+                link->Inlines->Append(MakeRun(text));
+                return link;
+            };
+            auto scene = CreateOverflowScene({ L"Alpha " });
+            master = dynamic_cast<xaml_controls::RichTextBlock^>(scene->Children->GetAt(0));
+            safe_cast<docs::Paragraph^>(master->Blocks->GetAt(0))->Inlines->Append(makeLink(L"MasterLink", L"first"));
+            auto paragraph = ref new docs::Paragraph();
+            paragraph->Inlines->Append(MakeRun(L"Bravo "));
+            paragraph->Inlines->Append(makeLink(L"OverflowLink", L"Charlie"));
+            paragraph->Inlines->Append(MakeRun(L" end"));
+            master->Blocks->Append(paragraph);
+            TestServices::WindowHelper->WindowContent = scene;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        bool hasOverflow = false;
+        RunOnUIThread([&]()
+        {
+            hasOverflow = master != nullptr && master->HasOverflowContent;
+        });
+        VERIFY_IS_TRUE(hasOverflow);
+
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            auto automation = CreateUiaClient();
+            auto host = GetHostElement(automation.Get());
+            auto overflowPattern = GetTextPattern(automation.Get(), host.Get(), L"OverflowTarget");
+            auto overflowLink = FindByAutomationId(automation.Get(), host.Get(), L"OverflowLink");
+            VERIFY_IS_NOT_NULL(overflowLink.Get());
+            auto document = GetDocumentRange(overflowPattern.Get());
+            const auto documentText = GetRangeText(document.Get());
+            LOG_OUTPUT(L"Overflow text: \"%s\".", documentText.c_str());
+            VERIFY_IS_FALSE(ContainsText(documentText, L"Alpha"));
+            VERIFY_IS_TRUE(ContainsText(documentText, L"Bravo Charlie end"));
+
+            LOG_OUTPUT(L"The range of the Hyperlink in the overflow part is exactly the link text, between the text around it.");
+            wrl::ComPtr<IUIAutomationTextRange> linkRange;
+            VERIFY_SUCCEEDED(overflowPattern->RangeFromChild(overflowLink.Get(), &linkRange));
+            VERIFY_IS_NOT_NULL(linkRange.Get());
+            VerifyTextEquals(L"Charlie", GetRangeText(linkRange.Get()));
+            VerifyTextEquals(L"Bravo ", GetRangeText(RangeBefore(document.Get(), linkRange.Get()).Get()));
+            const auto after = GetRangeText(RangeAfter(document.Get(), linkRange.Get()).Get());
+            VERIFY_IS_TRUE(after.compare(0, 4, L" end") == 0);
         });
     }
 

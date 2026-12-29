@@ -862,5 +862,87 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(Microsoft.UI.Colors.Purple, (fontIcon.Foreground as SolidColorBrush).Color);
             });
         }
+
+        // Scenario: create an ImageIconSource from XAML markup (so the projection has to discover its runtime type) and
+        //           from code, and ask each for its WinRT runtime class name through IInspectable::GetRuntimeClassName.
+        // Expected: the markup object is projected as an ImageIconSource with the parsed Foreground, and both instances
+        //           report exactly "Microsoft.UI.Xaml.Controls.ImageIconSource" (not their BitmapIconSource base class).
+        // A failure means: an ImageIconSource identifies itself as another class, so projections (C#, XAML type lookups)
+        //           treat it as the wrong type.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ImageIconSource reports its own runtime class name through IInspectable.")]
+        public void ImageIconSourceReportsItsRuntimeClassName()
+        {
+            const string imageIconSourceClassName = "Microsoft.UI.Xaml.Controls.ImageIconSource";
+            RunOnUIThread.Execute(() =>
+            {
+                try
+                {
+                    object loaded = XamlReader.Load(
+                        @"<ImageIconSource xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Foreground='Red'/>");
+                    var fromMarkup = loaded as ImageIconSource;
+                    Verify.IsNotNull(fromMarkup, "XAML markup creates an object projected as ImageIconSource (actual " + loaded?.GetType().FullName + ")");
+                    if (fromMarkup != null)
+                    {
+                        var foreground = fromMarkup.Foreground as SolidColorBrush;
+                        Verify.IsNotNull(foreground, "Foreground parsed from markup is a SolidColorBrush");
+                        if (foreground != null)
+                        {
+                            Verify.AreEqual(Microsoft.UI.Colors.Red, foreground.Color, "Foreground parsed from markup");
+                        }
+                        Verify.AreEqual(imageIconSourceClassName, GetRuntimeClassNameOf(fromMarkup), "Runtime class name of the markup ImageIconSource");
+                    }
+
+                    var fromCode = new ImageIconSource();
+                    Verify.AreEqual(imageIconSourceClassName, GetRuntimeClassNameOf(fromCode), "Runtime class name of an ImageIconSource created in code");
+                    Verify.AreNotEqual(GetRuntimeClassNameOf(new BitmapIconSource()), GetRuntimeClassNameOf(fromCode),
+                        "An ImageIconSource does not report the class name of its BitmapIconSource base");
+                }
+                catch (Exception e)
+                {
+                    Verify.Fail("Unexpected exception on the UI thread: " + e);
+                }
+            });
+        }
+
+        // Calls IInspectable::GetRuntimeClassName (vtable slot 4) on the object's native IInspectable.
+        private static unsafe string GetRuntimeClassNameOf(object value)
+        {
+            var iidIInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+            int hr = ((WinRT.IWinRTObject)value).NativeObject.TryAs(iidIInspectable, out IntPtr inspectable);
+            Verify.IsTrue(hr >= 0 && inspectable != IntPtr.Zero, "IInspectable of " + value.GetType().Name);
+            if (hr < 0 || inspectable == IntPtr.Zero)
+            {
+                return null;
+            }
+
+            IntPtr name = IntPtr.Zero;
+            try
+            {
+                IntPtr* vtable = *(IntPtr**)inspectable;
+                hr = ((delegate* unmanaged<IntPtr, IntPtr*, int>)vtable[4])(inspectable, &name);
+                Verify.AreEqual(0, hr, "GetRuntimeClassName HRESULT");
+                if (hr < 0 || name == IntPtr.Zero)
+                {
+                    return null;
+                }
+                IntPtr buffer = WindowsGetStringRawBuffer(name, out uint length);
+                return global::System.Runtime.InteropServices.Marshal.PtrToStringUni(buffer, (int)length);
+            }
+            finally
+            {
+                if (name != IntPtr.Zero)
+                {
+                    WindowsDeleteString(name);
+                }
+                global::System.Runtime.InteropServices.Marshal.Release(inspectable);
+            }
+        }
+
+        [global::System.Runtime.InteropServices.DllImport("combase.dll")]
+        private static extern int WindowsDeleteString(IntPtr hstring);
+
+        [global::System.Runtime.InteropServices.DllImport("combase.dll")]
+        private static extern IntPtr WindowsGetStringRawBuffer(IntPtr hstring, out uint length);
     }
 }

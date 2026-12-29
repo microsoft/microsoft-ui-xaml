@@ -16,6 +16,7 @@
 #include <RuntimeEnabledFeaturesEnum.h>
 #include <WUCRenderingScopeGuard.h>
 #include "KeyboardInjectionOverride.h"
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -2025,8 +2026,10 @@ void MoCoGroupingIntegrationTests::AddToEmptyGroupAtBegining()
             });
             dragCompletedRegistration.Attach(list,
                 ref new wf::TypedEventHandler<xaml_controls::ListViewBase^, xaml_controls::DragItemsCompletedEventArgs^>(
-                [dragCompleted](xaml_controls::ListViewBase^, xaml_controls::DragItemsCompletedEventArgs^)
+                [dragCompleted](xaml_controls::ListViewBase^, xaml_controls::DragItemsCompletedEventArgs^ args)
             {
+                // DragItemsCompletedEventArgs.g.h: internal class IID of the generated DragItemsCompletedEventArgs class.
+                ProbeGeneratedClass(args, L"{31f1244f-4b3d-4ec9-bbca-1a8062ba5fdd}");
                 dragCompleted->Set();
             }));
             cvs->SortDescriptions->Append(ref new xaml_data::SortDescription(L"", xaml_data::CollectionViewSortDirection::Ascending));

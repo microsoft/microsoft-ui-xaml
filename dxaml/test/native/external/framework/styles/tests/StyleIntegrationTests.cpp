@@ -2995,6 +2995,349 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         TestServices::Utilities->VerifyUIElementTree();
     }
 
+    // An app-implemented IPropertyValue of PropertyType::OtherType (its runtime class name is not an IReference).
+    private ref class OtherTypePropertyValue sealed : public ::Windows::Foundation::IPropertyValue
+    {
+    public:
+        virtual property ::Windows::Foundation::PropertyType Type { ::Windows::Foundation::PropertyType get() { return ::Windows::Foundation::PropertyType::OtherType; } }
+        virtual property bool IsNumericScalar { bool get() { return false; } }
+        virtual uint8 GetUInt8() { throw ref new Platform::NotImplementedException(); }
+        virtual int16 GetInt16() { throw ref new Platform::NotImplementedException(); }
+        virtual uint16 GetUInt16() { throw ref new Platform::NotImplementedException(); }
+        virtual int32 GetInt32() { throw ref new Platform::NotImplementedException(); }
+        virtual uint32 GetUInt32() { throw ref new Platform::NotImplementedException(); }
+        virtual int64 GetInt64() { throw ref new Platform::NotImplementedException(); }
+        virtual uint64 GetUInt64() { throw ref new Platform::NotImplementedException(); }
+        virtual float32 GetSingle() { throw ref new Platform::NotImplementedException(); }
+        virtual float64 GetDouble() { throw ref new Platform::NotImplementedException(); }
+        virtual char16 GetChar16() { throw ref new Platform::NotImplementedException(); }
+        virtual bool GetBoolean() { throw ref new Platform::NotImplementedException(); }
+        virtual Platform::String^ GetString() { throw ref new Platform::NotImplementedException(); }
+        virtual Platform::Guid GetGuid() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::DateTime GetDateTime() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::TimeSpan GetTimeSpan() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::Point GetPoint() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::Size GetSize() { throw ref new Platform::NotImplementedException(); }
+        virtual ::Windows::Foundation::Rect GetRect() { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt8Array(Platform::Array<uint8>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInt16Array(Platform::Array<int16>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt16Array(Platform::Array<uint16>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInt32Array(Platform::Array<int32>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt32Array(Platform::Array<uint32>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInt64Array(Platform::Array<int64>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetUInt64Array(Platform::Array<uint64>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetSingleArray(Platform::Array<float32>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetDoubleArray(Platform::Array<float64>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetChar16Array(Platform::Array<char16>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetBooleanArray(Platform::Array<bool>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetStringArray(Platform::Array<Platform::String^>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetInspectableArray(Platform::Array<Platform::Object^>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetGuidArray(Platform::Array<Platform::Guid>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetDateTimeArray(Platform::Array<::Windows::Foundation::DateTime>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetTimeSpanArray(Platform::Array<::Windows::Foundation::TimeSpan>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetPointArray(Platform::Array<::Windows::Foundation::Point>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetSizeArray(Platform::Array<::Windows::Foundation::Size>^*) { throw ref new Platform::NotImplementedException(); }
+        virtual void GetRectArray(Platform::Array<::Windows::Foundation::Rect>^*) { throw ref new Platform::NotImplementedException(); }
+    };
+
+    // Loads a TextBlock with the given x:Uid and returns the load's HRESULT and error message (S_OK if it loaded).
+    static HRESULT LoadXUidTextBlockExpectingFailure(const wchar_t* uid, std::wstring& message)
+    {
+        std::wstring markup =
+            std::wstring(L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+                L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' x:Uid='") + uid + L"' Text='authored'/>";
+        HRESULT hr = S_OK;
+        try
+        {
+            XamlReader::Load(ref new Platform::String(markup.c_str()));
+        }
+        catch (Platform::Exception^ e)
+        {
+            hr = static_cast<HRESULT>(e->HResult);
+            if (e->Message != nullptr)
+            {
+                message = e->Message->Data();
+            }
+        }
+
+        LOG_OUTPUT(L"x:Uid '%s' -> 0x%08x: %s", uid, hr, message.c_str());
+        return hr;
+    }
+
+    void StyleIntegrationTests::ResourceManagerReportsUnresolvedMrtPropertyBagEntryForXUid()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        // A missing MRT subtree or resource map yields an empty property bag, so authored values stay.
+        Platform::String^ preservedXaml =
+            L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"<TextBlock x:Uid='ms-resource://testResourceMap/Resources/NotInPri' Text='missing-subtree' Tag='tag-one'/>"
+            L"<TextBlock x:Uid='ms-resource://missingResourceMap/Resources/NotInPri' Text='missing-map' Tag='tag-two'/>"
+            L"<TextBlock Text='no-uid' Tag='tag-three'/>"
+            L"</StackPanel>";
+
+        // WinUI's own localized strings (Microsoft.UI.Xaml/Resources) are merged into the resources.pri of every
+        // app that carries the WinUI framework resources, including this test package. Its entries are UI strings
+        // such as automation names, none of which is a TextBlock property, so the property bag is read and its
+        // first entry cannot be resolved. The empty host keeps the URI independent of the package name.
+        const wchar_t* existingSubtreeUid = L"ms-resource:///Microsoft.UI.Xaml/Resources";
+
+        StackPanel^ panel = nullptr;
+        RunOnUIThread([&]()
+        {
+            panel = safe_cast<StackPanel^>(XamlReader::Load(preservedXaml));
+            TestServices::WindowHelper->WindowContent = panel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(3U, panel->Children->Size);
+            const wchar_t* expectedTexts[] = { L"missing-subtree", L"missing-map", L"no-uid" };
+            const wchar_t* expectedTags[] = { L"tag-one", L"tag-two", L"tag-three" };
+            for (unsigned int index = 0; index < 3; ++index)
+            {
+                auto textBlock = safe_cast<TextBlock^>(panel->Children->GetAt(index));
+                VERIFY_ARE_STRINGS_EQUAL(expectedTexts[index], textBlock->Text->Data());
+                VERIFY_ARE_STRINGS_EQUAL(expectedTags[index], safe_cast<Platform::String^>(textBlock->Tag)->Data());
+            }
+
+            std::wstring message;
+            const HRESULT hr = LoadXUidTextBlockExpectingFailure(existingSubtreeUid, message);
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), hr);
+            VERIFY_IS_TRUE(message.find(std::wstring(L"'") + existingSubtreeUid + L"'") != std::wstring::npos, message.c_str());
+        });
+    }
+
+    void StyleIntegrationTests::ResourceManagerRejectsNonMrtPropertyBagUriForXUid()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        RunOnUIThread([&]()
+        {
+            // An absolute x:Uid is used as the property-bag URI as is; only ms-resource URIs are accepted.
+            for (auto uid : { L"ms-appx:///Resources/HelloTextBlock", L"http://unit36a.invalid/Resources" })
+            {
+                std::wstring message;
+                VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), LoadXUidTextBlockExpectingFailure(uid, message));
+            }
+        });
+    }
+
+    void StyleIntegrationTests::CustomObjectPropertyMarkupUsesStringSyntax()
+    {
+        TestCleanupWrapper cleanup;
+        Platform::String^ markup =
+            L"<local:CustomControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:local='using:Tests.Native.External.Framework' WorkingTag='0007'/>";
+
+        RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
+
+        // A C++/CX-derived control cannot be the direct window content in this host, so host it in a Grid.
+        auto verifyStringTag = [](CustomControl^ control, const wchar_t* expected)
+        {
+            VERIFY_IS_NOT_NULL(control->WorkingTag, L"An Object-typed custom property literal must not become null.");
+            auto propertyValue = dynamic_cast<::Windows::Foundation::IPropertyValue^>(control->WorkingTag);
+            VERIFY_IS_NOT_NULL(propertyValue);
+            VERIFY_IS_TRUE(propertyValue->Type == ::Windows::Foundation::PropertyType::String);
+            VERIFY_ARE_STRINGS_EQUAL(expected, propertyValue->GetString()->Data());
+        };
+
+        Grid^ host = nullptr;
+        CustomControl^ control = nullptr;
+        RunOnUIThread([&]()
+        {
+            control = safe_cast<CustomControl^>(XamlReader::Load(markup));
+            host = ref new Grid();
+            host->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = host;
+            verifyStringTag(control, L"0007");
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1u, host->Children->Size);
+            VERIFY_IS_TRUE(host->Children->GetAt(0) == control);
+            verifyStringTag(control, L"0007");
+        });
+    }
+
+    void StyleIntegrationTests::CustomCollectionPropertyAddsTypedItemsInOrder()
+    {
+        TestCleanupWrapper cleanup;
+        Platform::String^ markup =
+            L"<local:CustomUserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:local='using:Tests.Native.External.Framework'>"
+            L"  <local:CustomUserControl.CustomUserCollection>"
+            L"    <Border Width='23'/>"
+            L"    <TextBlock Text='second item'/>"
+            L"  </local:CustomUserControl.CustomUserCollection>"
+            L"</local:CustomUserControl>";
+
+        RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
+
+        Grid^ host = nullptr;
+        CustomUserControl^ control = nullptr;
+        ::Windows::Foundation::Collections::IVector<DependencyObject^>^ collection = nullptr;
+        Border^ firstItem = nullptr;
+        TextBlock^ secondItem = nullptr;
+        RunOnUIThread([&]()
+        {
+            control = safe_cast<CustomUserControl^>(XamlReader::Load(markup));
+            host = ref new Grid();
+            host->Children->Append(control);
+            TestServices::WindowHelper->WindowContent = host;
+
+            collection = control->CustomUserCollection;
+            VERIFY_IS_NOT_NULL(collection);
+            VERIFY_ARE_EQUAL(2u, collection->Size);
+
+            firstItem = dynamic_cast<Border^>(collection->GetAt(0));
+            VERIFY_IS_NOT_NULL(firstItem);
+            VERIFY_ARE_EQUAL(23.0, firstItem->Width);
+
+            secondItem = dynamic_cast<TextBlock^>(collection->GetAt(1));
+            VERIFY_IS_NOT_NULL(secondItem);
+            VERIFY_ARE_STRINGS_EQUAL(L"second item", secondItem->Text->Data());
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1u, host->Children->Size);
+            VERIFY_IS_TRUE(host->Children->GetAt(0) == control);
+            VERIFY_IS_TRUE(control->CustomUserCollection == collection);
+            VERIFY_ARE_EQUAL(2u, collection->Size);
+            VERIFY_IS_TRUE(collection->GetAt(0) == firstItem);
+            VERIFY_IS_TRUE(collection->GetAt(1) == secondItem);
+            VERIFY_ARE_EQUAL(23.0, firstItem->Width);
+            VERIFY_ARE_STRINGS_EQUAL(L"second item", secondItem->Text->Data());
+        });
+    }
+
+    void StyleIntegrationTests::CustomCollectionPropertyRejectsStringItem()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        Platform::String^ validStringMarkup =
+            L"<x:String xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>recognized primitive</x:String>";
+        Platform::String^ invalidCollectionMarkup =
+            L"<local:CustomUserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' "
+            L"xmlns:local='using:Tests.Native.External.Framework'>"
+            L"  <local:CustomUserControl.CustomUserCollection>"
+            L"    <x:String>not a DependencyObject</x:String>"
+            L"  </local:CustomUserControl.CustomUserCollection>"
+            L"</local:CustomUserControl>";
+        Platform::String^ validCollectionMarkup =
+            L"<local:CustomUserControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:local='using:Tests.Native.External.Framework'>"
+            L"  <local:CustomUserControl.CustomUserCollection>"
+            L"    <Border Width='17'/>"
+            L"  </local:CustomUserControl.CustomUserCollection>"
+            L"</local:CustomUserControl>";
+
+        RuntimeEnabledFeatureOverride featureEnforceXbfV2Stream(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::EnforceXbfV2Stream, false);
+
+        RunOnUIThread([&]()
+        {
+            auto recognizedString = dynamic_cast<String^>(XamlReader::Load(validStringMarkup));
+            VERIFY_IS_NOT_NULL(recognizedString, L"The negative collection case must use a valid XAML string object.");
+            VERIFY_ARE_STRINGS_EQUAL(L"recognized primitive", recognizedString->Data());
+
+            HRESULT error = S_OK;
+            try
+            {
+                XamlReader::Load(invalidCollectionMarkup);
+            }
+            catch (Exception^ e)
+            {
+                error = static_cast<HRESULT>(e->HResult);
+            }
+            VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), error, L"A string item cannot be added to an IVector<DependencyObject>.");
+
+            // The rejected load must not leave the parser unable to add a valid item to the same property.
+            auto control = safe_cast<CustomUserControl^>(XamlReader::Load(validCollectionMarkup));
+            VERIFY_ARE_EQUAL(1u, control->CustomUserCollection->Size);
+            auto item = dynamic_cast<Border^>(control->CustomUserCollection->GetAt(0));
+            VERIFY_IS_NOT_NULL(item);
+            VERIFY_ARE_EQUAL(17.0, item->Width);
+        });
+    }
+
+    void StyleIntegrationTests::CustomColorAndGridLengthPropertySettersApply()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            // App-registered attached properties of type Color and GridLength, set through code-created Setters.
+            // Registered per run: TestCleanup shuts XAML down, which destroys custom DP metadata.
+            auto colorProperty = DependencyProperty::RegisterAttached(
+                L"Unit36aColor", ::Windows::UI::Color::typeid, CustomControl::typeid, nullptr);
+            auto gridLengthProperty = DependencyProperty::RegisterAttached(
+                L"Unit36aGridLength", GridLength::typeid, CustomControl::typeid, nullptr);
+
+            ::Windows::UI::Color color = { 255, 12, 34, 56 };
+            auto style = ref new Style(Border::typeid);
+            style->Setters->Append(ref new Setter(colorProperty, color));
+            style->Setters->Append(ref new Setter(gridLengthProperty, GridLengthHelper::FromValueAndType(2.5, GridUnitType::Star)));
+
+            auto border = ref new Border();
+            border->Style = style;
+
+            auto appliedColor = safe_cast<::Windows::UI::Color>(border->GetValue(colorProperty));
+            VERIFY_ARE_EQUAL(255, appliedColor.A);
+            VERIFY_ARE_EQUAL(12, appliedColor.R);
+            VERIFY_ARE_EQUAL(34, appliedColor.G);
+            VERIFY_ARE_EQUAL(56, appliedColor.B);
+            auto appliedLength = safe_cast<GridLength>(border->GetValue(gridLengthProperty));
+            VERIFY_ARE_EQUAL(2.5, appliedLength.Value);
+            VERIFY_IS_TRUE(appliedLength.GridUnitType == GridUnitType::Star);
+        });
+    }
+
+    void StyleIntegrationTests::CustomPropertyValueOfOtherTypeKeepsIdentityInObjectProperty()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([&]()
+        {
+            // An Object-typed attached property with a change callback compares the old and new values.
+            // Registered per run: TestCleanup shuts XAML down, which destroys custom DP metadata.
+            auto changeCount = std::make_shared<int>(0);
+            auto objectProperty = DependencyProperty::RegisterAttached(
+                L"Unit36aObjectValue", Platform::Object::typeid, CustomControl::typeid,
+                ref new PropertyMetadata(nullptr, ref new PropertyChangedCallback(
+                    [changeCount](DependencyObject^, DependencyPropertyChangedEventArgs^) { ++(*changeCount); })));
+
+            auto first = ref new OtherTypePropertyValue();
+            auto second = ref new OtherTypePropertyValue();
+            auto border = ref new Border();
+
+            border->SetValue(objectProperty, first);
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(objectProperty), first));
+            VERIFY_ARE_EQUAL(1, *changeCount);
+
+            // A different OtherType value object is a change; the same object again is not.
+            border->SetValue(objectProperty, second);
+            VERIFY_IS_TRUE(Platform::Object::ReferenceEquals(border->GetValue(objectProperty), second));
+            VERIFY_ARE_EQUAL(2, *changeCount);
+
+            border->SetValue(objectProperty, second);
+            VERIFY_ARE_EQUAL(2, *changeCount);
+        });
+    }
+
     void StyleIntegrationTests::DefaultStyleResourceUriWithEmptyDefaultStyleKey()
     {
         TestCleanupWrapper cleanup;

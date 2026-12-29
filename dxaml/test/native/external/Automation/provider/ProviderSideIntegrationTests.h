@@ -74,6 +74,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyAutomationPeerFactoryDefaultInterfaces)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that every interface the AutomationPeer activation factory reports through GetIids can be queried.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyKeyboardFocusOfPeerWithoutElement)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates HasKeyboardFocus of focusable peers that derive directly from AutomationPeer, before and after automation focus moves between them.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInvalidatePeerRaisesPropertyChangesThroughUia)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that InvalidatePeer makes the peer re-read its Name and ItemStatus and raise the changes to UIA clients.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyAutomaticItemStatusChangeIsRaisedToUiaClients)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that changing AutomationProperties.ItemStatus of an element raises the ItemStatus change to a UIA client without any call on the peer.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

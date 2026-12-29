@@ -116,6 +116,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestHitTestSkipsControlWithoutHitContent)
+                TEST_METHOD_PROPERTY(L"Description", L"A diagnostics hit test of a rect inside the hole of a UserControl's Border (border brush only) returns neither the UserControl nor the Border, but returns both once the Border has a Background.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestUiLayerForWindowOffsetsInAppToolbarBelowTitleBar)
+                TEST_METHOD_PROPERTY(L"Description", L"The UI layer of a Window with a custom title bar moves an in-app toolbar (named InAppMenuRoot) added through Append or InsertAt down to the title bar height and keeps its other margins; other children keep their margins.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestRegisterInstance)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully call into XamlDiagnostics and register an custom instance.")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -340,6 +352,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(TestChangedBasedOnPropertyOfUnusedStyle)
+                TEST_METHOD_PROPERTY(L"Description", L"Changing the BasedOn property of a Style that no element uses succeeds, the Style reports the new BasedOn, and elements using other Styles keep their values")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(TestClearPropertyBinding)
                 TEST_METHOD_PROPERTY(L"Description", L"Validates that clearing a Binding works as expected")
                 TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
@@ -425,6 +443,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             BEGIN_TEST_METHOD(ModifyMediaPlayerElementSource)
                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(TestCanCreateVector2AndMatrix3x2SimpleTypes)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify CreateInstance parses Vector2 and Matrix3x2 values from text (reported back through a property value), and fails for Vector2, Matrix3x2 and TimeSpan text with too few or malformed parts")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             END_TEST_METHOD()
             
         private:

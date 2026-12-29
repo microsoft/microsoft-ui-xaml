@@ -35,10 +35,15 @@ public:
 
     BEGIN_TEST_METHOD(DerivedApplicationReceivesEachTypedActivationThroughOverrides)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that a derived Application receives each FrameworkView activation in exactly the override that matches its kind, with the activation args, and that the activation succeeds and releases the args.")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(DerivedApplicationResourceManagerRequestedAndPreCorePointerMode)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that RequiresPointerMode can be set on a new Application before Xaml starts and is rejected with E_NOT_SUPPORTED, unchanged, after Xaml started, and that Xaml startup raises ResourceManagerRequested once from the Application with args that have no custom ResourceManager, only to handlers that are still registered.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedApplicationFirstLaunchReceivesPlainLaunchArguments)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that the OnLaunched call that Xaml startup raises passes UWP launch args of kind Launch that report NotRunning, no splash screen, tile id or arguments, are both IActivatedEventArgs and ILaunchActivatedEventArgs, and are not file activation args.")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(DerivedApplicationOnLaunchedFailureRaisesUnhandledException)

@@ -7,6 +7,7 @@ parameters:
   pipelineKind: '' # can be: Nightly, CI, PR, BuildAndTest, TestLocalBuild, ValidateWindowsAppSDK
   testPayloadArtifactName: 'TestPayload'
   includeWinUIGallery: true
+  runArm64Tests: true
   compositionEngineType: ''
   wpfExcludedTestsManifestPath: ''
   # Statically instrument the product DLL(s) in the payload for code coverage. Default false so
@@ -25,12 +26,12 @@ parameters:
 
 jobs:
 - job: ${{ parameters.runTestJobName }}
-  # Instrumenting the product DLL(s) adds several minutes, so give the coverage flow more
-  # headroom. Every other caller keeps the existing 60-minute timeout.
+  # Include headroom for cold pulls when WindowsContainerImage is pinned to an un-precached digest
+  # (Initialize containers alone can take ~50-60 minutes before job steps start).
   ${{ if eq(parameters.collectCodeCoverage, true) }}:
-    timeoutInMinutes: 90
+    timeoutInMinutes: 150
   ${{ else }}:
-    timeoutInMinutes: 60
+    timeoutInMinutes: 120
   dependsOn: ${{ parameters.dependsOn }}
   condition: not(failed())
   pool:
@@ -86,16 +87,18 @@ jobs:
           buildPlatform: 'x64'
           buildOutput: 'amd64'
           normalizedConfiguration: 'fre'
-        23H2_arm64fre:
-          testOS: Win11-23H2
-          buildPlatform: 'arm64'
-          buildOutput: 'arm64'
-          normalizedConfiguration: 'fre'
-        23H2_arm64ecfre:
-          testOS: Win11-23H2
-          buildPlatform: 'arm64ec'
-          buildOutput: 'arm64ec'
-          normalizedConfiguration: 'fre'
+        # Match WinUI-RunScenarioTests-Stage.yml: only Nightly/Official consume arm64/arm64ec scenario payloads.
+        ${{ if and(in(parameters.pipelineKind, 'Nightly', 'Official'), eq(parameters.runArm64Tests, true)) }}:
+          23H2_arm64fre:
+            testOS: Win11-23H2
+            buildPlatform: 'arm64'
+            buildOutput: 'arm64'
+            normalizedConfiguration: 'fre'
+          23H2_arm64ecfre:
+            testOS: Win11-23H2
+            buildPlatform: 'arm64ec'
+            buildOutput: 'arm64ec'
+            normalizedConfiguration: 'fre'
 
   variables:
     - name: artifactsDir

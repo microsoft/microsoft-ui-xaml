@@ -34,6 +34,18 @@ public:
     BEGIN_TEST_METHOD(VerifyBindingToMapAndCollectionViewCurrentItem)
         TEST_METHOD_PROPERTY(L"Description", L"Bindings to a PropertySet key follow insert/replace/remove, and bindings through a CollectionView follow the current item, including position -1 (before first) and an empty collection, which use FallbackValue.")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyIndexerBindingsWithoutIndexerAndWholeIndexerNotification)
+        TEST_METHOD_PROPERTY(L"Description", L"String and integer index paths on a property provider without an indexer use FallbackValue; on a provider with an indexer, PropertyChanged for another index or for 'Item' does not refresh a string-index binding, while 'Item[]' and the bound index do.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyMapLookupFailureReportsBindingFailed)
+        TEST_METHOD_PROPERTY(L"Description", L"A DataContext map that has the bound key but fails Lookup leaves the target at its last good value and raises no BindingFailed while tracing is off; with tracing forced, BindingFailed names the index and the failing map type at least twice (failing source and data item); the binding shows the value of a working map again afterwards.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyIntIndexerBindingTracksValidationErrors)
+        TEST_METHOD_PROPERTY(L"Description", L"A '[0]' binding to a TextBox's ValidationErrors resolves the first error object and follows insert-before-first, append, remove-first, clear (FallbackValue) and append; after the binding is cleared the target stays null while the collection keeps changing.")
+    END_TEST_METHOD()
 };
 
 } } } } } }

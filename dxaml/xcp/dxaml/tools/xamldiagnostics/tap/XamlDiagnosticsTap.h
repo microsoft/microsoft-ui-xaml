@@ -256,6 +256,11 @@ interface __declspec(uuid("{e6755030-f33e-4864-931e-06368e30a84a}"))
     STDMETHOD(TryGetDispatcherQueueForObject)(
         _In_ InstanceHandle object,
         _Outptr_result_maybenull_ IInspectable** dispatcherQueue) = 0;
+
+    // Returns the UI layer (in-app toolbar host) of the XamlRoot identified by xamlRootHandle.
+    STDMETHOD(GetUiLayerForXamlRoot)(
+        _In_ InstanceHandle xamlRootHandle,
+        _Outptr_ IInspectable** ppLayer) = 0;
 };
 
 HRESULT XamlDiagnosticsTap_CreateInstance(
