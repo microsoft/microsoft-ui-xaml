@@ -1,4 +1,4 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -375,6 +375,81 @@ void CoreShutdownTests::DisconnectedDependencyObjectHasNoDispatcher()
 
     // Release the element deliberately off the UI thread, after the core is gone.
     preservedElement = nullptr;
+}
+
+// An app can keep a window's XamlRoot after XAML shut down on that thread and release it later from another thread,
+// usually the finalizer. The content root behind the XamlRoot can only be torn down on its thread while the core
+// runs, so XAML releases it there during shutdown, and the late release frees only the XamlRoot.
+void CoreShutdownTests::XamlRootReleasedOffThreadAfterCoreShutdown()
+{
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml::XamlRoot^ preservedXamlRoot = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+
+        // A page's bottom app bar makes the XamlRoot create its app bar service and layout bounds helper, and showing
+        // a dialog creates its dialog list. XAML releases all of them with the content root during shutdown.
+        xaml_controls::Page^ content = nullptr;
+        xaml_controls::ContentDialog^ dialog = nullptr;
+        RunOnUIThread([&]
+        {
+            content = ref new xaml_controls::Page();
+            content->BottomAppBar = ref new xaml_controls::CommandBar();
+            TestServices::WindowHelper->WindowContent = content;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Opened);
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, Closed);
+        auto openedEvent = std::make_shared<Event>();
+        auto closedEvent = std::make_shared<Event>();
+        RunOnUIThread([&]
+        {
+            dialog = ref new xaml_controls::ContentDialog();
+            dialog->CloseButtonText = L"Close";
+            dialog->XamlRoot = content->XamlRoot;
+            openedRegistration.Attach(dialog,
+                ref new TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogOpenedEventArgs^>(
+                    [openedEvent](xaml_controls::ContentDialog^, xaml_controls::ContentDialogOpenedEventArgs^)
+            {
+                openedEvent->Set();
+            }));
+            closedRegistration.Attach(dialog,
+                ref new TypedEventHandler<xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosedEventArgs^>(
+                    [closedEvent](xaml_controls::ContentDialog^, xaml_controls::ContentDialogClosedEventArgs^)
+            {
+                closedEvent->Set();
+            }));
+            dialog->ShowAsync();
+        });
+        openedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&] { dialog->Hide(); });
+        closedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            preservedXamlRoot = content->XamlRoot;
+            dialog = nullptr;
+            content = nullptr;
+        });
+    }
+    VERIFY_IS_NOT_NULL(preservedXamlRoot, L"The window's content has a XamlRoot.");
+
+    // Shut down XAML while the test still holds the XamlRoot.
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"Releasing the XamlRoot on the test thread after XAML shut down.");
+    preservedXamlRoot = nullptr;
 }
 
 } } } } } }
