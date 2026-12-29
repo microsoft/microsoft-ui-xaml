@@ -452,4 +452,35 @@ void CoreShutdownTests::XamlRootReleasedOffThreadAfterCoreShutdown()
     preservedXamlRoot = nullptr;
 }
 
+// An app can keep a ListView, ComboBox or other Selector past XAML shutdown and release it later from another thread,
+// usually the finalizer. The Selector is then destroyed off its UI thread, where it can't remove the handler on its own
+// FocusEngaged event; it skips that, because the handler goes away with the Selector.
+void CoreShutdownTests::SelectorReleasedOffThreadAfterCoreShutdown()
+{
+    TestServices::WindowHelper->InitializeXaml();
+
+    xaml_controls::ListView^ preservedListView = nullptr;
+    auto shutdownGuard = wil::scope_exit([]
+    {
+        TestServices::WindowHelper->ShutdownXaml();
+    });
+
+    {
+        // The cleanup wrapper must finish before the manual shutdown below, so it lives in this scope.
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([&]
+        {
+            preservedListView = ref new xaml_controls::ListView();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+    VERIFY_IS_NOT_NULL(preservedListView);
+
+    // Shut down XAML while the test still holds the ListView.
+    shutdownGuard.reset();
+
+    LOG_OUTPUT(L"Releasing the ListView on the test thread after XAML shut down.");
+    preservedListView = nullptr;
+}
+
 } } } } } }
