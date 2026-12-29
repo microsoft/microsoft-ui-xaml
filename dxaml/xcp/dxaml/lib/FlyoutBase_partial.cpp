@@ -956,7 +956,13 @@ _Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* pl
 
     if (m_ownsSubMenuOverlayInputPassThroughElement)
     {
-        IFC_RETURN(put_OverlayInputPassThroughElement(nullptr));
+        ctl::ComPtr<xaml::IDependencyObject> passThroughElement;
+        IFC_RETURN(get_OverlayInputPassThroughElement(&passThroughElement));
+        if (passThroughElement &&
+            VisualTree::GetForElementNoRef(passThroughElement.Cast<DependencyObject>()->GetHandle()) != targetTree)
+        {
+            IFC_RETURN(put_OverlayInputPassThroughElement(nullptr));
+        }
     }
 
     flyout->SetVisualTree(targetTree);
