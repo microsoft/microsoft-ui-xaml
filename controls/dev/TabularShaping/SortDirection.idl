@@ -2,7 +2,7 @@
 namespace MU_XC_NAMESPACE
 {
 
-[MUX_PREVIEW]
+[MUX_PUBLIC_V11]
 [webhosthidden]
 enum SortDirection
 {
