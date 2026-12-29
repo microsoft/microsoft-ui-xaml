@@ -44,6 +44,35 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return ran->WaitForNoThrow(std::chrono::milliseconds(10000));
         }
 
+        // Waits (bounded) for the island to complete at least frameCount composition render ticks so elements
+        // (such as a newly opened popup child with an implicit hide animation) are committed as visible before close.
+        bool WaitForIslandRenderFrames(IslandHelper^ ih, int frameCount)
+        {
+            auto rendered = std::make_shared<Event>();
+            auto remaining = std::make_shared<int>(frameCount);
+            wf::EventRegistrationToken token = {};
+            RunOnIsland(ih, [&]()
+            {
+                auto handler = ref new wf::EventHandler<Platform::Object^>([rendered, remaining](Platform::Object^, Platform::Object^)
+                {
+                    if (--(*remaining) <= 0)
+                    {
+                        rendered->Set();
+                    }
+                });
+                token = xaml_media::CompositionTarget::Rendering::add(handler);
+            });
+            const bool signaled = rendered->WaitForNoThrow(std::chrono::milliseconds(5000));
+            RunOnIsland(ih, [&]()
+            {
+                if (token.Value != 0)
+                {
+                    xaml_media::CompositionTarget::Rendering::remove(token);
+                }
+            });
+            return signaled && WaitForIslandIdle(ih);
+        }
+
         template <typename T>
         bool Supports(Platform::Object^ object)
         {
@@ -487,9 +516,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_hosting::ElementCompositionPreview::SetImplicitHideAnimation(scene->windowedChild, hide);
         });
         VERIFY_IS_TRUE(SetPopupOpen(ih, scene->windowedPopup, true));
-        list = ReadIslandsUntilCount(ih, scene, 2u);
+        const float reopenedMinWidth = c_popupChildWidth + 80.0f;
+        const float reopenedMinHeight = c_popupChildHeight - 30.0f;
+        list = ReadIslandsUntilPopupSized(ih, scene, reopenedMinWidth, reopenedMinHeight);
         VERIFY_ARE_EQUAL(2u, list.count);
         VERIFY_IS_TRUE(list.secondIsWindowedPopupIsland);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(list.secondWidth, reopenedMinWidth);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(list.secondHeight, reopenedMinHeight);
+        // Ensure at least two composition render frames commit windowedChild as visible so DCompTreeHost tracks its
+        // effective visibility and plays the implicit hide animation when the popup closes.
+        VERIFY_IS_TRUE(WaitForIslandRenderFrames(ih, 2), L"Reopened popup should render before testing implicit hide.");
         RunOnIsland(ih, [&]()
         {
             auto islands = ih->GetAllContentIslands();
@@ -703,12 +739,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Bridge requests are only made for the windowed popup's content: they resolve at the popup, before reaching
         // the XamlIsland's root, which has no desktop bridge to report.
+        // Like OpenWindowedPopupsAddContentIslands, the popup island can appear visible at 0x0 before the layout/render
+        // walk commits its first non-zero size, so wait (bounded) for both visibility and island/window sizing.
         Resolution r;
         bool resolvedIsXamlIsland = true;
         bool visible = false;
+        bool sized = false;
         RECT rect = {};
         double scale = 0;
-        for (int attempt = 0; attempt < 20 && !visible; ++attempt)
+
+        auto sizeChanged = std::make_shared<Event>();
+        Microsoft::UI::Content::ContentIsland^ popupIsland = nullptr;
+        wf::EventRegistrationToken stateChangedToken = {};
+        auto isReady = [&](const Resolution& res, bool isVis, const RECT& wndRect, double currentScale)
+        {
+            return res.hasIsland && res.hasBridge && isVis &&
+                res.islandWidth >= c_popupChildWidth && res.islandHeight >= c_popupChildHeight &&
+                std::fabs((wndRect.right - wndRect.left) - res.islandWidth * currentScale) <= 1.0 &&
+                std::fabs((wndRect.bottom - wndRect.top) - res.islandHeight * currentScale) <= 1.0;
+        };
+
+        auto readPopupState = [&]()
         {
             RunOnIsland(ih, [&]()
             {
@@ -723,11 +774,68 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     ::GetWindowRect(r.bridgeWindow, &rect);
                 }
+                else
+                {
+                    rect = {};
+                }
+                if (popupIsland == nullptr && !r.islandIsMain && !resolvedIsXamlIsland)
+                {
+                    popupIsland = dynamic_cast<Microsoft::UI::Content::ContentIsland^>(island);
+                    if (popupIsland != nullptr)
+                    {
+                        stateChangedToken = popupIsland->StateChanged +=
+                            ref new wf::TypedEventHandler<Microsoft::UI::Content::ContentIsland^, Microsoft::UI::Content::ContentIslandStateChangedEventArgs^>(
+                                [sizeChanged](Microsoft::UI::Content::ContentIsland^ ci, Microsoft::UI::Content::ContentIslandStateChangedEventArgs^ args)
+                                {
+                                    if (args->DidActualSizeChange &&
+                                        ci->ActualSize.x >= c_popupChildWidth &&
+                                        ci->ActualSize.y >= c_popupChildHeight)
+                                    {
+                                        sizeChanged->Set();
+                                    }
+                                });
+                        if (popupIsland->ActualSize.x >= c_popupChildWidth &&
+                            popupIsland->ActualSize.y >= c_popupChildHeight)
+                        {
+                            sizeChanged->Set();
+                        }
+                    }
+                }
             });
-            if (!visible)
+            sized = isReady(r, visible, rect, scale);
+        };
+
+        auto detachStateChanged = wil::scope_exit([&]()
+        {
+            if (popupIsland != nullptr)
             {
-                ::Sleep(100);
+                try
+                {
+                    RunOnIsland(ih, [&]()
+                    {
+                        popupIsland->StateChanged -= stateChangedToken;
+                        popupIsland = nullptr;
+                    });
+                }
+                catch (...)
+                {
+                    LOG_OUTPUT(L"Cleanup: detaching popup island StateChanged failed.");
+                }
             }
+        });
+
+        readPopupState();
+        if (!sized && popupIsland != nullptr)
+        {
+            sizeChanged->WaitForNoThrow(std::chrono::milliseconds(5000));
+            WaitForIslandIdle(ih);
+            readPopupState();
+        }
+        for (int attempt = 0; attempt < 20 && !sized; ++attempt)
+        {
+            ::Sleep(100);
+            WaitForIslandIdle(ih);
+            readPopupState();
         }
         LOG_OUTPUT(L"XamlIsland popup: desktop popup bridge %d, popup window bridge %d, window %d x %d, island %.2f x %.2f",
             r.isDesktopPopupBridge, r.isPopupWindowBridge, rect.right - rect.left, rect.bottom - rect.top, r.islandWidth, r.islandHeight);

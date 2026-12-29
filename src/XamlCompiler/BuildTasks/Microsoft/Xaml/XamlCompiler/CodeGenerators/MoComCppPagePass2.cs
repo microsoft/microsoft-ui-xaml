@@ -12,7 +12,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Linq;
+    using System.Reflection;
     using System.Xaml;
+    using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
     using System;
     
     /// <summary>
@@ -1588,6 +1590,132 @@ this.Write("    \r\n    // Fields for binding tracking.\r\n");
 
              Output_Listener_Tracking_Fields(bindUniverse);
              }
+             var guardedTwoWayBindAssignments = bindUniverse.BindAssignments.Where(ba => ba.NeedsTwoWayReentrancyGuard).ToList(); 
+             if (guardedTwoWayBindAssignments.Any()) 
+             {
+this.Write("\r\n    template <typename T>\r\n    struct TwoWayTargetUpdateState\r\n    {\r\n        i" +
+        "nt Depth = 0;\r\n        T TargetValue{};\r\n    };\r\n\r\n    template <typename T>\r\n  " +
+        "  struct TwoWayTargetUpdateScope\r\n    {\r\n        TwoWayTargetUpdateState<T>& Sta" +
+        "te;\r\n        TwoWayTargetUpdateScope(TwoWayTargetUpdateState<T>& state, const T&" +
+        " targetValue)\r\n            : State(state)\r\n        {\r\n            State.TargetVa" +
+        "lue = targetValue;\r\n            ++State.Depth;\r\n        }\r\n        ~TwoWayTarget" +
+        "UpdateScope()\r\n        {\r\n            --State.Depth;\r\n            if (State.Dept" +
+        "h == 0)\r\n            {\r\n                State.TargetValue = T{};\r\n            }\r" +
+        "\n        }\r\n        TwoWayTargetUpdateScope(const TwoWayTargetUpdateScope&) = de" +
+        "lete;\r\n        TwoWayTargetUpdateScope& operator=(const TwoWayTargetUpdateScope&" +
+        ") = delete;\r\n    };\r\n\r\n    template <typename T, typename = void>\r\n    struct Ha" +
+        "sEqualityOperator : std::false_type {};\r\n\r\n    template <typename T>\r\n    struct" +
+        " HasEqualityOperator<T, decltype(void(std::declval<const T&>() == std::declval<c" +
+        "onst T&>()))> : std::true_type {};\r\n\r\n    static bool AreValuesEqual(::Platform:" +
+        ":String^ left, ::Platform::String^ right)\r\n    {\r\n        return left == right;\r" +
+        "\n    }\r\n\r\n    template <typename T>\r\n    static bool AreValuesEqual(T^ left, T^ " +
+        "right)\r\n    {\r\n        if (left == right)\r\n        {\r\n            return true;\r\n" +
+        "        }\r\n        if (left == nullptr || right == nullptr)\r\n        {\r\n        " +
+        "    return false;\r\n        }\r\n        auto leftString = dynamic_cast<::Platform:" +
+        ":String^>(left);\r\n        auto rightString = dynamic_cast<::Platform::String^>(r" +
+        "ight);\r\n        if (leftString != nullptr && rightString != nullptr)\r\n        {\r" +
+        "\n            return leftString == rightString;\r\n        }\r\n        auto leftDoub" +
+        "le = dynamic_cast<::Platform::IBox<double>^>(left);\r\n        auto rightDouble = " +
+        "dynamic_cast<::Platform::IBox<double>^>(right);\r\n        if (leftDouble != nullp" +
+        "tr && rightDouble != nullptr)\r\n        {\r\n            return AreValuesEqual(left" +
+        "Double->Value, rightDouble->Value);\r\n        }\r\n        auto leftFloat = dynamic" +
+        "_cast<::Platform::IBox<float>^>(left);\r\n        auto rightFloat = dynamic_cast<:" +
+        ":Platform::IBox<float>^>(right);\r\n        if (leftFloat != nullptr && rightFloat" +
+        " != nullptr)\r\n        {\r\n            return AreValuesEqual(leftFloat->Value, rig" +
+        "htFloat->Value);\r\n        }\r\n        auto leftProp = dynamic_cast<::Windows::Fou" +
+        "ndation::IPropertyValue^>(left);\r\n        auto rightProp = dynamic_cast<::Window" +
+        "s::Foundation::IPropertyValue^>(right);\r\n        if (leftProp != nullptr && righ" +
+        "tProp != nullptr)\r\n        {\r\n            return left->Equals(right);\r\n        }" +
+        "\r\n        return false;\r\n    }\r\n\r\n    template <typename T>\r\n    static typename" +
+        " std::enable_if<std::is_floating_point<T>::value, bool>::type CompareValueStruct" +
+        "(const T& left, const T& right, long)\r\n    {\r\n        return left == right || (!" +
+        "(left == left) && !(right == right));\r\n    }\r\n\r\n    template <typename T>\r\n    s" +
+        "tatic typename std::enable_if<!std::is_floating_point<T>::value && HasEqualityOp" +
+        "erator<T>::value, bool>::type CompareValueStruct(const T& left, const T& right, " +
+        "long)\r\n    {\r\n        return left == right;\r\n    }\r\n\r\n    template <typename T>\r" +
+        "\n    static typename std::enable_if<!std::is_floating_point<T>::value && !HasEqu" +
+        "alityOperator<T>::value && std::is_trivially_copyable<T>::value, bool>::type Com" +
+        "pareValueStruct(const T& left, const T& right, long)\r\n    {\r\n        return ::me" +
+        "mcmp(&left, &right, sizeof(T)) == 0;\r\n    }\r\n\r\n    template <typename T>\r\n    st" +
+        "atic typename std::enable_if<!std::is_floating_point<T>::value && !HasEqualityOp" +
+        "erator<T>::value && !std::is_trivially_copyable<T>::value, bool>::type CompareVa" +
+        "lueStruct(const T&, const T&, long)\r\n    {\r\n        return false;\r\n    }\r\n");
+
+                 foreach (var entry in GetCppCXValueStructTypes(guardedTwoWayBindAssignments))
+                 {
+                     string structName = XamlSchemaCodeInfo.GetFullGenericNestedName(entry.Key, ProgrammingLanguage.CppCX, true);
+this.Write("\r\n    template <typename U = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(structName));
+
+this.Write(", typename std::enable_if<std::is_same<U, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(structName));
+
+this.Write(">::value, int>::type = 0>\r\n    static bool CompareValueStruct(const U& left, cons" +
+        "t U& right, int)\r\n    {\r\n        return ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(String.Join(" && ", entry.Value.Select(f => { string fn = GetCppCXProjectedFieldName(entry.Key, f.Name); return $"AreValuesEqual(left.{fn}, right.{fn})"; }))));
+
+this.Write(";\r\n    }\r\n");
+
+                 }
+this.Write(@"
+    template <typename T>
+    static bool AreValuesEqual(const T& left, const T& right)
+    {
+        return CompareValueStruct(left, right, 0);
+    }
+
+    template <typename T>
+    static bool AreBoxedValuesEqual(::Platform::Object^ left, ::Platform::Object^ right)
+    {
+        if (left == right)
+        {
+            return true;
+        }
+        auto leftBox = dynamic_cast<::Platform::IBox<T>^>(left);
+        auto rightBox = dynamic_cast<::Platform::IBox<T>^>(right);
+        if (leftBox != nullptr && rightBox != nullptr)
+        {
+            return AreValuesEqual(leftBox->Value, rightBox->Value);
+        }
+        return AreValuesEqual(left, right);
+    }
+
+    // Fields for two-way binding target update state.
+");
+
+                 foreach (BindAssignment ba in guardedTwoWayBindAssignments)
+                 {
+this.Write("    TwoWayTargetUpdateState<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write("> ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(";\r\n");
+
+                 }
+                 var numberedSteps = bindUniverse.BindPathSteps.Values.Where(step => NeedsUpdateNumber(step, bindUniverse)).ToList();
+                 if (numberedSteps.Any())
+                 {
+this.Write("\r\n    // Number of the latest update of each path. Setting a target can start a n" +
+        "ewer update of the same path, and the rest of the older one is skipped then.\r\n");
+
+                 }
+                 foreach (BindPathStep bindStep in numberedSteps)
+                 {
+this.Write("    unsigned int updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
+
+this.Write(" = 0;\r\n");
+
+                 }
+             }
              if (bindUniverse.HasBindings)
              {
                  if (bindUniverse.HasFunctionBindings) {
@@ -1614,14 +1742,17 @@ this.Write(this.ToStringHelper.ToStringWithCulture(GetUpdateParams(bindStep)));
 
 this.Write(")\r\n    {\r\n");
 
+                 // The function of a function step is only queued here. It is called and numbered later.
+                 BindPathStep numberedStep = !(bindStep is FunctionStep) && NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;
+                 Output_StartUpdate(numberedStep, true);
                  Output_UpdateChildListeners_Call(bindStep, "obj");
-                 Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase");
+                 Output_Update_Steps(bindStep.ValueType.IsNullable, bindStep.Children, true, "phase", numberedStep);
                  // Dependents are function bindings: a null value is a valid argument, not an unresolved path.
-                 Output_Update_Steps(false, bindStep.Dependents, false, "phase");
+                 Output_Update_Steps(false, bindStep.Dependents, false, "phase", numberedStep);
                  foreach (int distinctPhase in bindStep.DistinctPhases)
                  {
-                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false);
-                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false);
+                     Output_Binding_Phased_SetValue(distinctPhase, true, bindStep, false, numberedStep);
+                     Output_Binding_Phased_SetValue(distinctPhase, false, bindStep, false, numberedStep);
                  }
                  if (bindStep is RootStep) { 
                      Output_Update_Steps(false, bindUniverse.BindPathSteps.Values.Where(s => s.Parent is StaticRootStep), false, "phase");
@@ -1648,26 +1779,26 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindStep.CodeName));
 
 this.Write("(int phase)\r\n    {\r\n");
 
-                     foreach (BindPathStep childStep in bindStep.Children.Concat(bindStep.Dependents))
+                     BindPathStep numberedStep = NeedsUpdateNumber(bindStep, bindUniverse) ? bindStep : null;
+                     var stepsWithFallback = bindStep.Children.Concat(bindStep.Dependents).Where(s => s.BindStatus.HasFlag(BindStatus.HasFallbackValue)).ToList();
+                     Output_StartUpdate(numberedStep, stepsWithFallback.Any(s => s.IsTrackingSource) || bindStep.BindAssignments.Any(ba => ba.IsTrackingSource && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue)));
+                     foreach (BindPathStep childStep in stepsWithFallback)
                      {
-                         if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue))
-                         {
-this.Write("        this->UpdateFallback_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(phase);\r\n");
-
-                         }
+                         Output_Visit(numberedStep, childStep, "phase", Indent.None, () => Output_FallbackCall(childStep, "phase"));
                      }
                      foreach (int distinctPhase in bindStep.DistinctPhases) 
                      {
-                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep);
-                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep);
+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, true, bindStep, numberedStep);
+                         Output_Binding_Phased_Fallback_SetValue(distinctPhase, false, bindStep, numberedStep);
                      }
 this.Write("    }\r\n");
 
                  }
+             }
+             foreach (BindAssignment ba in guardedTwoWayBindAssignments)
+             {
+                 Output_UpdateTwoWay(ba);
+                 Output_SetTwoWay(ba);
              }
              if (bindUniverse.NeedsBindingsTracking)
              {
@@ -1713,7 +1844,7 @@ this.Write(">(sender);\r\n            if (propName == nullptr || propName->IsEmp
         "    {\r\n");
 
                          PushIndent(Indent.TwoTabs);
-                         Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_TrackingSteps(step, bindUniverse);
                          PopIndent();
 this.Write("            }\r\n");
 
@@ -1789,7 +1920,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 this.Write(">(sender);\r\n");
 
                          PushIndent();
-                         Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_TrackingSteps(step, bindUniverse);
                          PopIndent();
 this.Write("        }\r\n");
 
@@ -1830,7 +1961,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 this.Write(">(sender);\r\n");
 
                          PushIndent();
-                         Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_TrackingSteps(step, bindUniverse);
                          PopIndent();
 this.Write("        }\r\n");
 
@@ -1871,7 +2002,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 this.Write(">(sender);\r\n");
 
                          PushIndent();
-                         Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, "DATA_CHANGED");
+                         Output_Update_TrackingSteps(step, bindUniverse);
                          PopIndent();
 this.Write("        }\r\n");
 
@@ -2228,13 +2359,22 @@ this.Write(this.ToStringHelper.ToStringWithCulture(Projection(KnownNamespaces.Xa
 this.Write("::DependencyProperty^ prop)\r\n                    {\r\n");
 
      }
+     if (ba.NeedsTwoWayReentrancyGuard) { 
+this.Write("                        auto strongBindings = this->owningXamlBindings.Resolve<::" +
+        "XamlBindingInfo::XamlBindings>();\r\n                        this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
+
+this.Write("();\r\n");
+
+     } else { 
 this.Write("                        if (this->IsInitialized())\r\n                        {\r\n  " +
         "                          // Update Two Way binding\r\n");
 
-                     MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
-                     if (bindBackStep != null)
-                     {
-                         var param = bindBackStep.Parameters[0]; 
+         MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
+         if (bindBackStep != null)
+         {
+             var param = bindBackStep.Parameters[0]; 
 this.Write("                            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
@@ -2249,13 +2389,20 @@ this.Write(this.ToStringHelper.ToStringWithCulture(ba.ReverseAssignmentExpressio
 
 this.Write(";\r\n");
 
-                         Output_NullCheckedAssignment(bindBackStep, null);
-                     }
-                     else
-                     {
-                         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
-                     }
-this.Write("                        }\r\n                    })");
+             PushIndent(Indent.FourTabs);
+             Output_NullCheckedAssignment(bindBackStep, null);
+             PopIndent();
+         }
+         else
+         {
+             PushIndent(Indent.FourTabs);
+             Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
+             PopIndent();
+         }
+this.Write("                        }\r\n");
+
+     } 
+this.Write("                    })");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.NeedsLostFocusForTwoWay ? ";" : ");"));
 
@@ -2263,9 +2410,222 @@ this.Write("\r\n");
 
      Output_ApiInformationCall_Pop(ba.ApiInformation, Indent.TwoTabs); 
  } 
+ private static string GetCppCXProjectedFieldName(Type structType, string fieldName)
+ {
+     string fullName = structType?.FullName;
+     switch (fullName)
+     {
+         case "Windows.Foundation.Numerics.Vector2":
+         case "Windows.Foundation.Numerics.Vector3":
+         case "Windows.Foundation.Numerics.Vector4":
+         case "Windows.Foundation.Numerics.Quaternion":
+         case "Windows.Foundation.Numerics.Matrix3x2":
+         case "Windows.Foundation.Numerics.Matrix4x4":
+         case "System.Numerics.Vector2":
+         case "System.Numerics.Vector3":
+         case "System.Numerics.Vector4":
+         case "System.Numerics.Quaternion":
+         case "System.Numerics.Matrix3x2":
+         case "System.Numerics.Matrix4x4":
+             return fieldName.ToLowerInvariant();
+         default:
+             return fieldName;
+     }
+ }
+ private List<KeyValuePair<Type, FieldInfo[]>> GetCppCXValueStructTypes(IEnumerable<BindAssignment> assignments)
+ {
+     var seen = new HashSet<string>(StringComparer.Ordinal);
+     var ordered = new List<KeyValuePair<Type, FieldInfo[]>>();
+     Action<Type> visit = null;
+     visit = (Type t) =>
+     {
+         if (t == null)
+         {
+             return;
+         }
+         if (t.IsBoxedType())
+         {
+             visit(t.GetBoxedType());
+             return;
+         }
+         if (!t.IsValueType || t.IsPrimitive || t.IsEnum)
+         {
+             return;
+         }
+         string fullName = t.FullName;
+         if (string.IsNullOrEmpty(fullName) || fullName == "System.Guid")
+         {
+             return;
+         }
+         if (t.IsGenericType)
+         {
+             if (fullName.StartsWith("System.Nullable`1", StringComparison.Ordinal))
+             {
+                 foreach (Type arg in t.GetGenericArguments())
+                 {
+                     visit(arg);
+                 }
+             }
+             return;
+         }
+         if (!seen.Add(fullName))
+         {
+             return;
+         }
+         FieldInfo[] fields = t.GetFieldsLmr(BindingFlags.Public | BindingFlags.Instance)
+             .Where(f => !f.IsStatic && !f.IsLiteral)
+             .ToArray();
+         if (fields.Length == 0)
+         {
+             return;
+         }
+         foreach (FieldInfo field in fields)
+         {
+             visit(field.FieldType);
+         }
+         ordered.Add(new KeyValuePair<Type, FieldInfo[]>(t, fields));
+     };
+     foreach (BindAssignment ba in assignments)
+     {
+         visit(ba.MemberType?.UnderlyingType);
+         visit(ba.ValueType?.UnderlyingType);
+     }
+     return ordered;
+ }
+ private XamlType GetBoxedCompareInnerType(BindAssignment ba)
+ {
+     if (ba.BindStatus.HasFlag(BindStatus.HasConverter))
+     {
+         return null;
+     }
+     if (ba.NeedsBox && !ba.ValueType.IsString() && !ba.ValueType.IsBoxedType())
+     {
+         return ba.ValueType;
+     }
+     if (ba.MemberType.IsObject() && ba.ValueType.IsBoxedType())
+     {
+         return ba.ValueType.SchemaContext.GetXamlType(ba.ValueType.GetBoxedType());
+     }
+     return null;
+ }
+ private void Output_UpdateTwoWay(BindAssignment ba)
+ {
+     XamlType boxedCompareType = GetBoxedCompareInnerType(ba); 
+     string equalityCall = boxedCompareType != null ? $"AreBoxedValuesEqual<{boxedCompareType.CppCXName()}>(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)" : $"AreValuesEqual(currentTargetValue, this->{ba.TwoWayStateFieldName}.TargetValue)"; 
+this.Write("\r\n    void ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.UpdateTwoWayMethodName));
+
+this.Write("()\r\n    {\r\n        if (this->IsInitialized())\r\n        {\r\n            if (this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".Depth > 0)\r\n            {\r\n                auto currentTargetValue = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ConnectionIdElement.GetMemberGetExpression(ba).CppCXName()));
+
+this.Write(";\r\n                if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(equalityCall));
+
+this.Write(")\r\n                {\r\n                    return;\r\n                }\r\n           " +
+        "     this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(".TargetValue = currentTargetValue;\r\n            }\r\n            // Update Two Way " +
+        "binding\r\n");
+
+     MethodStep bindBackStep = ba.BindBackStep as MethodStep; 
+     if (bindBackStep != null)
+     {
+         var param = bindBackStep.Parameters[0]; 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(param.Name));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.ReverseAssignmentExpression));
+
+this.Write(";\r\n");
+
+         Output_NullCheckedAssignment(bindBackStep, null);
+     }
+     else
+     {
+         Output_NullCheckedAssignment(ba.PathStep, ba.ReverseAssignmentExpression);
+     }
+this.Write("        }\r\n    }\r\n");
+
+ } 
+ private void Output_SetTwoWay(BindAssignment ba)
+ {
+this.Write("\r\n    void ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberTargetType));
+
+this.Write(" targetObj, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write(" targetValue)\r\n    {\r\n");
+
+     if (ba.MemberType.IsNullable && ba.BindStatus.HasFlag(BindStatus.HasTargetNullValue)) { 
+this.Write("        if (targetValue == nullptr)\r\n        {\r\n            targetValue = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType.IsString() ? ba.TargetNullValueExpression.CppCXName() : ba.MemberType.GetStringToThing(ba.TargetNullValueExpression, false).CppCXName()));
+
+this.Write(";\r\n        }\r\n");
+
+     } 
+this.Write("        TwoWayTargetUpdateScope<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberType));
+
+this.Write("> updateScope(this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.TwoWayStateFieldName));
+
+this.Write(", targetValue);\r\n");
+
+     if (ba.MemberType.IsNullable) { 
+this.Write("        Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue, nullptr);\r\n");
+
+     } else { 
+this.Write("        Set_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));
+
+this.Write("_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberName));
+
+this.Write("(targetObj, targetValue);\r\n");
+
+     } 
+this.Write("    }\r\n");
+
+ } 
  void  Output_NullCheckedAssignment(BindPathStep step, LanguageSpecificString value) 
  { 
-     PushIndent(Indent.FourTabs);
+     PushIndent(Indent.None);
      foreach (var parent in step.Parents.Where(parent => parent.NeedsCheckForNull)) { 
 this.Write("            if (");
 
@@ -2423,7 +2783,88 @@ this.Write(");\r\n");
              Output_ApiInformationCall_Pop(step.ApiInformation, Indent.OneTab); 
          }
      }
- private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult)
+ private void Output_StartUpdate(BindPathStep numberedStep, bool isNumberUsed)
+ {
+     if (numberedStep != null && isNumberUsed)
+     {
+this.Write("        const unsigned int updateNumber = ++this->updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
+
+this.Write(";\r\n");
+
+     }
+     else if (numberedStep != null)
+     {
+this.Write("        ++this->updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
+
+this.Write(";\r\n");
+
+     }
+ }
+ // Writes an action of an update, which is skipped if a newer update of the same path has started in the meantime.
+ private void Output_UnlessOutdated(BindPathStep numberedStep, Indent indent, Action output, bool goesOnInitially = false)
+ {
+     if (numberedStep == null)
+     {
+         output();
+         return;
+     }
+     PushIndent(indent);
+this.Write("        if (");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(goesOnInitially ? "phase != DATA_CHANGED || " : ""));
+
+this.Write("updateNumber == this->updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(numberedStep.CodeName));
+
+this.Write(")\r\n        {\r\n");
+
+     PopIndent();
+     PushIndent();
+     output();
+     PopIndent();
+     PushIndent(indent);
+this.Write("        }\r\n");
+
+     PopIndent();
+ }
+ private void Output_Visit(BindPathStep numberedStep, BindPathStep next, string phaseParam, Indent indent, Action outputCall)
+ {
+     bool goesOnInitially = phaseParam == "phase" && GoesOnInitially(numberedStep, next);
+     Output_UnlessOutdated(GetStepToCheck(numberedStep, next.IsTrackingSource), indent, outputCall, goesOnInitially);
+ }
+ private void Output_Update_TrackingSteps(BindPathStep step, BindUniverse bindUniverse)
+ {
+     BindPathStep numberedStep = step.TrackingSteps.Any() && NeedsUpdateNumber(step, bindUniverse) ? step : null;
+     if (numberedStep != null)
+     {
+this.Write("        const unsigned int updateNumber = this->updateNumber_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(";\r\n");
+
+     }
+     Output_Update_Steps(step.ValueType.IsNullable, step.TrackingSteps, false, KnownStrings.DataChanged, numberedStep);
+ }
+ private void Output_FallbackCall(BindPathStep step, string phaseParam)
+ {
+this.Write("        this->UpdateFallback_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
+
+this.Write(");\r\n");
+
+ }
+ private void Output_Binding_Phased_SetValue(int phase, bool isTracking, BindPathStep bindStep, bool isFunctionResult, BindPathStep numberedStep)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -2438,14 +2879,14 @@ this.Write(")\r\n        {\r\n");
          PushIndent();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_Binding_SetValue(bindAssignment, isFunctionResult);
+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.None, () => Output_Binding_SetValue(bindAssignment, isFunctionResult));
          }
          PopIndent();
 this.Write("        }\r\n");
 
      }
  }
- private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep)
+ private void Output_Binding_Phased_Fallback_SetValue(int phase, bool isTracking, BindPathStep bindStep, BindPathStep numberedStep)
  {
      var matchingBindAssignments = from ba in bindStep.BindAssignments where ba.ComputedPhase == phase && ba.IsTrackingSource == isTracking && ba.BindStatus.HasFlag(BindStatus.HasFallbackValue) select ba;
      if (matchingBindAssignments.Count() > 0)
@@ -2460,7 +2901,7 @@ this.Write(")\r\n        {\r\n");
          PushIndent();
          foreach (BindAssignment bindAssignment in matchingBindAssignments)
          {
-             Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppCXName(), true);
+             Output_UnlessOutdated(GetStepToCheck(numberedStep, isTracking), Indent.None, () => Output_Binding_SetValue_Non_Function_Call(bindAssignment, bindAssignment.FallbackValueExpression.CppCXName(), true));
          }
          PopIndent();
 this.Write("        }\r\n");
@@ -2597,6 +3038,52 @@ this.Write(");\r\n");
          }
 this.Write("        }\r\n");
 
+     } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { 
+         if (element.NeedsNullCheckBeforeSetValue) {
+this.Write("        {\r\n            auto targetObj = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(";\r\n            if (targetObj != nullptr)\r\n            {\r\n                this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(targetObj, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(");\r\n            }\r\n");
+
+             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
+this.Write("            else\r\n            {\r\n                this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
+
+this.Write(" = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(";\r\n            }\r\n");
+
+             }
+this.Write("        }\r\n");
+
+         } else { 
+this.Write("        this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(value));
+
+this.Write(");\r\n");
+
+         }
      } else { 
          if (element.NeedsNullCheckBeforeSetValue) {
 this.Write("        if (this->");
@@ -2700,7 +3187,7 @@ this.Write("(DATA_CHANGED);\r\n        }\r\n");
 
      }
  }
- private void Output_Update_Steps(bool checkForNull, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam)
+ private void Output_Update_Steps(bool checkForNull, IEnumerable<BindPathStep> steps, bool checkPhaseCondition, string phaseParam, BindPathStep numberedStep = null)
  {
      if (steps.Count() > 0) 
      {
@@ -2711,7 +3198,7 @@ this.Write("        if (obj != nullptr)\r\n        {\r\n");
          }
          List<BindPathStep> stepsWithFallback = new List<BindPathStep>();
          string lastCondition = null;
-         foreach (BindPathStep childStep in steps.Where(step => step.IsIncludedInUpdate).OrderBy(step => step.PhaseList, StringComparer.Ordinal))
+         foreach (BindPathStep childStep in GetVisitedSteps(steps))
          {
              if(checkPhaseCondition) 
              { 
@@ -2732,7 +3219,7 @@ this.Write(")\r\n            {\r\n");
 
                  }
                  PushIndent();
-                 Output_UpdateCall(childStep, phaseParam); 
+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.OneTab, () => Output_UpdateCall(childStep, phaseParam));
                  PopIndent();
              }
              else
@@ -2743,7 +3230,7 @@ this.Write("            }\r\n");
 
                  }
                  lastCondition = null;
-                 Output_UpdateCall(childStep, phaseParam); 
+                 Output_Visit(numberedStep, childStep, phaseParam, Indent.OneTab, () => Output_UpdateCall(childStep, phaseParam));
              } 
              if (childStep.BindStatus.HasFlag(BindStatus.HasFallbackValue)) 
              {
@@ -2771,29 +3258,19 @@ this.Write("            if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(GetPhaseCondition(childStep)));
 
-this.Write(")\r\n            {\r\n                this->UpdateFallback_");
+this.Write(")\r\n            {\r\n");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
-
-this.Write(");\r\n            }\r\n");
+                         PushIndent(Indent.TwoTabs);
+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(childStep, phaseParam));
+                         PopIndent();
+this.Write("            }\r\n");
 
                      } 
                      else 
                      { 
-this.Write("            this->UpdateFallback_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(childStep.CodeName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(phaseParam));
-
-this.Write(");\r\n");
-
+                         PushIndent();
+                         Output_Visit(numberedStep, childStep, phaseParam, Indent.None, () => Output_FallbackCall(childStep, phaseParam));
+                         PopIndent();
                      } 
                  }
 this.Write("        }\r\n");
@@ -2919,6 +3396,8 @@ this.Write(this.ToStringHelper.ToStringWithCulture(functionStep.CodeName));
 
 this.Write("(int phase)\r\n    {\r\n");
 
+         BindPathStep numberedStep = NeedsUpdateNumber(functionStep, bindUniverse) ? functionStep : null;
+         Output_StartUpdate(numberedStep, true);
          foreach (var param in functionStep.Parameters.OrderBy(p => p.HasTryGetValue)) {
              if (param.HasTryGetValue && functionStep.RequiresSafeParameterRetrieval) {
 this.Write("        ");
@@ -2992,8 +3471,8 @@ this.Write(this.ToStringHelper.ToStringWithCulture(instanceStep == null ? functi
 this.Write(";\r\n");
 
          foreach (int distinctPhase in functionStep.DistinctPhases) {
-             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true);
-             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true);
+             Output_Binding_Phased_SetValue(distinctPhase, true, functionStep, true, numberedStep);
+             Output_Binding_Phased_SetValue(distinctPhase, false, functionStep, true, numberedStep);
          }
 this.Write("    }\r\n");
 

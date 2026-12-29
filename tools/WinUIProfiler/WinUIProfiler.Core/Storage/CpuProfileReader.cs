@@ -31,6 +31,13 @@ public sealed record CpuModuleSymbols(string Name, string FilePath, string? Stat
 public sealed record CpuProfile(CpuSamplingInfo Sampling, int? ThreadId, long Samples, IReadOnlyList<CpuThreadSamples> Threads,
     IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive, IReadOnlyList<CpuModuleSymbols> Modules);
 
+// One thread's CPU samples in an interval: each sample's QPC time, in order, and the frames with the most of them, exclusive
+// and inclusive. KeptFromQpc is the recorded retention cutoff (SessionInfo.CompleteFromQpc) once trimming deleted older
+// events and, with them, the samples before it; null when nothing was trimmed. Trimming deletes other samples only from
+// before the first event the file keeps, which no interval starts before.
+internal sealed record CpuIntervalSamples(CpuSamplingInfo Sampling, IReadOnlyList<long> Qpcs,
+    IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive, long? KeptFromQpc);
+
 // Reads a session's CPU database, for the CLI and the app. The same rows are in its views (HotFunctions,
 // CpuSampleDetails, CpuFrames) for any SQLite reader.
 public static class CpuProfileReader
@@ -59,6 +66,140 @@ public static class CpuProfileReader
 
         var threads = ReadThreads(connection, sampling);
         var (frames, nodes, leaves, _) = LoadStacks(connection, threadId, null, cancellationToken);
+        var (total, exclusive, inclusive) = RankFrames(frames, nodes, leaves, sampling.IntervalMs, top);
+
+        var modules = new List<CpuModuleSymbols>();
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = """
+                SELECT m.Name, m.FilePath, m.SymbolStatus, m.SymbolFile, m.PdbName, m.PdbGuid, m.PdbAge, COUNT(a.AddressId) AS Addresses
+                FROM Modules m LEFT JOIN CodeAddresses a ON a.ModuleId = m.ModuleId
+                GROUP BY m.ModuleId
+                ORDER BY Addresses DESC, m.Name
+                """;
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                modules.Add(new(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3), PdbKey(reader, 4), reader.GetInt64(7)));
+            }
+        }
+
+        return new(sampling, threadId, total, threads, exclusive, inclusive, modules);
+    }
+
+    // One thread's CPU samples from startQpc to endQpc, both included, in a session that may still be recording; null when
+    // the session did not sample CPU. The statements run on the file that holds the samples (the CPU database, or an older
+    // session file), with the retained event range written in, so each runs as it is reported.
+    internal static CpuIntervalSamples? ReadInterval(string path, int threadId, long startQpc, long endQpc, int top,
+        CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(top);
+        CpuSamplingInfo sampling;
+        string samplesPath;
+        long? kept;
+        long? cutoff;
+        using (var connection = SessionFile.Open(path, includeCpu: true))
+        using (var transaction = connection.BeginTransaction(deferred: true))
+        {
+            if (ReadSampling(connection, transaction) is not { } info)
+            {
+                return null;
+            }
+
+            sampling = info;
+            var separate = Sql.Scalar(connection, "SELECT COUNT(*) FROM pragma_database_list WHERE name = 'cpu'", transaction) != 0;
+            samplesPath = separate ? CpuSchema.PathFor(path) : path;
+            var completeFrom = Sql.Scalar(connection, "SELECT CompleteFromQpc FROM main.SessionInfo", transaction);
+            cutoff = completeFrom != 0 ? completeFrom : null;
+            // As the CPU database's read views filter them; an older inline file keeps its samples unfiltered.
+            kept = separate ? cutoff : null;
+        }
+
+        using var samples = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = samplesPath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false
+        }.ToString());
+        samples.Open();
+        using var snapshot = samples.BeginTransaction(deferred: true);
+        (string, object?)[] range = [("$thread", threadId), ("$start", startQpc), ("$end", endQpc), ("$kept", kept)];
+        var qpcs = new List<long>();
+        var leafCounts = new Dictionary<long, long>();
+        using (var command = Command("""
+            SELECT Qpc, StackId FROM CpuSamples
+            WHERE ThreadId = $thread AND Qpc BETWEEN $start AND $end AND ($kept IS NULL OR Qpc >= $kept)
+            ORDER BY Qpc
+            """, range))
+        {
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                qpcs.Add(reader.GetInt64(0));
+                var stack = reader.GetInt64(1);
+                leafCounts[stack] = leafCounts.GetValueOrDefault(stack) + 1;
+            }
+
+            SessionQueries.Report(command, qpcs.Count);
+        }
+
+        // Only the stack nodes of these samples, from their leaves up to their roots.
+        var frames = new List<(string Module, string Frame, bool Named)>();
+        var frameIds = new Dictionary<string, int>(StringComparer.Ordinal);
+        var nodes = new Dictionary<long, (long Parent, int Frame)>();
+        if (qpcs.Count > 0)
+        {
+            using var command = Command("""
+                WITH RECURSIVE Needed (StackId) AS (
+                    SELECT DISTINCT StackId FROM CpuSamples
+                    WHERE ThreadId = $thread AND Qpc BETWEEN $start AND $end AND ($kept IS NULL OR Qpc >= $kept)
+                    UNION
+                    SELECT c.ParentId FROM Needed n JOIN CallStacks c ON c.StackId = n.StackId WHERE c.ParentId IS NOT NULL)
+                SELECT f.StackId, f.ParentId, f.Module, f.Frame FROM Needed n JOIN CpuFrames f ON f.StackId = n.StackId
+                """, range);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var frame = reader.GetString(3);
+                if (!frameIds.TryGetValue(frame, out var id))
+                {
+                    frameIds[frame] = id = frames.Count;
+                    frames.Add((reader.GetString(2), frame, true));
+                }
+
+                nodes[reader.GetInt64(0)] = (reader.IsDBNull(1) ? 0 : reader.GetInt64(1), id);
+            }
+
+            SessionQueries.Report(command, nodes.Count);
+        }
+
+        var (_, exclusive, inclusive) = RankFrames(frames, nodes, [.. leafCounts.Select(pair => (pair.Key, pair.Value))],
+            sampling.IntervalMs, top);
+        return new(sampling, qpcs, exclusive, inclusive, cutoff);
+
+        SqliteCommand Command(string text, (string Name, object? Value)[] parameters)
+        {
+            var command = samples.CreateCommand();
+            command.Transaction = snapshot;
+            command.CommandText = text;
+            foreach (var (name, value) in parameters)
+            {
+                command.Parameters.AddWithValue(name, value ?? DBNull.Value);
+            }
+
+            return command;
+        }
+    }
+
+    // The samples of the stacks' leaves, and the frames with the most of them, as the frame that ran (exclusive) and
+    // anywhere on the stack (inclusive), with the time they stand for.
+    private static (long Total, IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive) RankFrames(
+        List<(string Module, string Frame, bool Named)> frames, Dictionary<long, (long Parent, int Frame)> nodes,
+        List<(long StackId, long Samples)> leaves, double? intervalMs, int top)
+    {
         var exclusive = new long[frames.Count];
         var inclusive = new long[frames.Count];
         var onStack = new HashSet<int>();
@@ -87,26 +228,9 @@ public static class CpuProfileReader
             .Where(id => counts[id] > 0)
             .OrderByDescending(id => counts[id]).ThenBy(id => frames[id].Frame, StringComparer.Ordinal)
             .Take(top)
-            .Select(id => new CpuFrameSamples(frames[id].Module, frames[id].Frame, counts[id], counts[id] * sampling.IntervalMs))];
+            .Select(id => new CpuFrameSamples(frames[id].Module, frames[id].Frame, counts[id], counts[id] * intervalMs))];
 
-        var modules = new List<CpuModuleSymbols>();
-        using (var command = connection.CreateCommand())
-        {
-            command.CommandText = """
-                SELECT m.Name, m.FilePath, m.SymbolStatus, m.SymbolFile, m.PdbName, m.PdbGuid, m.PdbAge, COUNT(a.AddressId) AS Addresses
-                FROM Modules m LEFT JOIN CodeAddresses a ON a.ModuleId = m.ModuleId
-                GROUP BY m.ModuleId
-                ORDER BY Addresses DESC, m.Name
-                """;
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-            {
-                modules.Add(new(reader.GetString(0), reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3), PdbKey(reader, 4), reader.GetInt64(7)));
-            }
-        }
-
-        return new(sampling, threadId, total, threads, Top(exclusive), Top(inclusive), modules);
+        return (total, Top(exclusive), Top(inclusive));
     }
 
     // The call stacks of the session's CPU samples, of all its threads or of threadId, for call trees; null when the session
