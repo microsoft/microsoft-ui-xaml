@@ -116,6 +116,7 @@ namespace DirectUI
         virtual _Check_return_ HRESULT OnProcessKeyboardAcceleratorsImpl(_In_ xaml_input::IProcessKeyboardAcceleratorEventArgs* pArgs);
 
         _Check_return_ HRESULT EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget, bool canMove = true);
+        _Check_return_ HRESULT SetSubMenuOverlayInputPassThroughElement(_In_opt_ xaml::IDependencyObject* value);
 
         _Check_return_ xaml_controls::IControl* GetPresenter() const
         {
@@ -190,8 +191,6 @@ namespace DirectUI
         bool m_openingWindowedInProgress{ false };
 
         TrackerPtr<xaml_primitives::IPopup> m_tpPopup;
-
-        _Check_return_ HRESULT SetSubMenuOverlayInputPassThroughElement(_In_opt_ xaml::IDependencyObject* value);
 
     private:
         _Check_return_ HRESULT ApplyTargetPosition();
