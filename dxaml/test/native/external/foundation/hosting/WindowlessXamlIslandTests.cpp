@@ -19,6 +19,7 @@
 #include <AutomationClient/AutomationClientManager.h>
 #include <UIAutomationHelper.h>
 #include <sstream>
+#include "RuntimeFeatureOverride.h"
 
 using namespace Microsoft::UI;
 using namespace Microsoft::UI::Composition;
@@ -607,8 +608,10 @@ void WindowlessXamlIslandTests::ValidateDatePickerTimePickerDontCrash()
 
 }
 
-// Light-dismiss popups and flyouts (e.g. the DatePicker's flyout) in a windowless island should close when the
-// top-level window is deactivated, like they do in a Xaml Window. The island never gets a LostFocus here.
+// Light-dismiss popups and flyouts (e.g. the DatePicker's flyout) in a windowless island should close once when the
+// top-level window is deactivated, like they do in a DesktopWindowXamlSource, without re-activating the window. The
+// island never gets a LostFocus here. Popups opened after re-activation stay open, and with the
+// LightDismissOnIslandDeactivation servicing switch off, deactivation leaves popups open.
 void WindowlessXamlIslandTests::ValidateLightDismissClosesOnWindowDeactivation()
 {
     ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
@@ -680,6 +683,8 @@ void WindowlessXamlIslandTests::ValidateLightDismissClosesOnWindowDeactivation()
     Popup^ popup;
     DatePickerFlyout^ flyout;
     bool flyoutOpen = false;
+    int popupClosedCount = 0;
+    int flyoutClosedCount = 0;
     runOnUIThread([&]() {
         auto button = ref new Button();
         button->Content = L"Target";
@@ -699,11 +704,12 @@ void WindowlessXamlIslandTests::ValidateLightDismissClosesOnWindowDeactivation()
         popup->Child = child;
         popup->IsLightDismissEnabled = true;
         popup->XamlRoot = grid->XamlRoot;
+        popup->Closed += ref new EventHandler<Object^>([&](Object^, Object^) { popupClosedCount++; });
         popup->IsOpen = true;
 
         flyout = ref new DatePickerFlyout();
         flyout->Opened += ref new EventHandler<Object^>([&](Object^, Object^) { flyoutOpen = true; });
-        flyout->Closed += ref new EventHandler<Object^>([&](Object^, Object^) { flyoutOpen = false; });
+        flyout->Closed += ref new EventHandler<Object^>([&](Object^, Object^) { flyoutOpen = false; flyoutClosedCount++; });
         flyout->ShowAt(safe_cast<FrameworkElement^>(grid->Children->GetAt(0)));
     });
     LowBudgetWaitForIdle(uiThreadDq);
@@ -730,6 +736,61 @@ void WindowlessXamlIslandTests::ValidateLightDismissClosesOnWindowDeactivation()
     runOnUIThread([&]() { popupOpen = popup->IsOpen; });
     VERIFY_IS_FALSE(popupOpen);
     VERIFY_IS_FALSE(flyoutOpen);
+
+    // Each popup is dismissed exactly once, and dismissing doesn't pull activation back to the island's window.
+    ::Sleep(500);
+    LowBudgetWaitForIdle(uiThreadDq);
+    VERIFY_ARE_EQUAL(1, popupClosedCount);
+    VERIFY_ARE_EQUAL(1, flyoutClosedCount);
+    VERIFY_IS_FALSE(isIslandActive());
+    VERIFY_IS_TRUE(otherWindowHwnd == ::GetForegroundWindow());
+
+    auto openPopups = [&]() {
+        runOnUIThread([&]() {
+            auto grid = safe_cast<Grid^>(windowlessXamlIslandScene.xamlIsland->Content);
+            popup->IsOpen = true;
+            flyout->ShowAt(safe_cast<FrameworkElement^>(grid->Children->GetAt(0)));
+        });
+        LowBudgetWaitForIdle(uiThreadDq);
+        runOnUIThread([&]() { popupOpen = popup->IsOpen; });
+        VERIFY_IS_TRUE(popupOpen);
+        VERIFY_IS_TRUE(flyoutOpen);
+    };
+
+    LOG_OUTPUT(L"Re-activate the top-level window. Popups opened afterwards stay open.");
+    test_infra::IslandHelper::SetForegroundWindow(reinterpret_cast<UINT64>(windowlessXamlIslandScene.appWindowHwnd));
+    VERIFY_IS_TRUE(waitForIslandActive(true));
+    openPopups();
+    ::Sleep(500);
+    LowBudgetWaitForIdle(uiThreadDq);
+    runOnUIThread([&]() { popupOpen = popup->IsOpen; });
+    VERIFY_IS_TRUE(popupOpen);
+    VERIFY_IS_TRUE(flyoutOpen);
+    VERIFY_ARE_EQUAL(1, popupClosedCount);
+    VERIFY_ARE_EQUAL(1, flyoutClosedCount);
+
+    LOG_OUTPUT(L"With LightDismissOnIslandDeactivation off, deactivating the window leaves the popups open.");
+    std::unique_ptr<RuntimeFeatureOverride> featureOverride;
+    runOnUIThread([&]() {
+        featureOverride = std::make_unique<RuntimeFeatureOverride>(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::LightDismissOnIslandDeactivation, false);
+    });
+    test_infra::IslandHelper::SetForegroundWindow(reinterpret_cast<UINT64>(otherWindowHwnd));
+    VERIFY_IS_TRUE(waitForIslandActive(false));
+    ::Sleep(500);
+    LowBudgetWaitForIdle(uiThreadDq);
+    runOnUIThread([&]() { popupOpen = popup->IsOpen; });
+    VERIFY_IS_TRUE(popupOpen);
+    VERIFY_IS_TRUE(flyoutOpen);
+    VERIFY_ARE_EQUAL(1, popupClosedCount);
+    VERIFY_ARE_EQUAL(1, flyoutClosedCount);
+
+    runOnUIThread([&]() {
+        popup->IsOpen = false;
+        flyout->Hide();
+        featureOverride.reset();
+    });
+    LowBudgetWaitForIdle(uiThreadDq);
 
     uiThreadDq->TryEnqueue(
         Microsoft::UI::Dispatching::DispatcherQueuePriority::Normal,

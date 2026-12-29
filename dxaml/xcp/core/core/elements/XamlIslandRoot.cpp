@@ -276,7 +276,7 @@ _Check_return_ HRESULT CXamlIslandRoot::InitializeContentIsland()
         [weakXamlIslandRoot](ixp::IInputActivationListener*, ixp::IInputActivationListenerActivationChangedEventArgs*)
         -> HRESULT
     {
-        CXamlIslandRoot* that = weakXamlIslandRoot.lock();
+        auto that = weakXamlIslandRoot.lock();
         // Note: m_contentRoot could be null here if this is happening while the DesktopWindowXamlSource is closing.
         if (that && that->m_contentRoot)
         {
@@ -287,16 +287,9 @@ _Check_return_ HRESULT CXamlIslandRoot::InitializeContentIsland()
             that->m_contentRoot->SetIsInputActive(isInputActive);
             that->m_contentRoot->RaiseXamlRootInputActivationChanged();
 
-            // Light-dismiss popups close when the top-level window is deactivated, like they do for a Xaml Window.
-            // The island doesn't always get a LostFocus for this: a windowless island (e.g. one hosted through a
-            // ChildSiteLink) keeps its logical focus, and when a windowed popup has focus the island doesn't have it.
-            // Windowed popups never take activation, so opening or focusing one doesn't get here.
             if (!isInputActive)
             {
-                if (CPopupRoot* popupRoot = that->GetPopupRootNoRef())
-                {
-                    popupRoot->OnIslandLostFocus();
-                }
+                that->OnIslandDeactivated();
             }
         }
         return S_OK;
@@ -793,6 +786,55 @@ _Check_return_ HRESULT CXamlIslandRoot::OnIslandLostFocus()
     }
 
     return S_OK;
+}
+
+void CXamlIslandRoot::OnIslandDeactivated()
+{
+    // The island doesn't always get a LostFocus when its top-level window is deactivated. A windowless island (e.g.
+    // one hosted through a ChildSiteLink, like React Native Windows does) keeps its logical focus, so light-dismiss
+    // popups in it would stay open. When the island does get a LostFocus, the popups are already closed and this does
+    // nothing. Windowed popups never take activation, so opening or focusing one doesn't get here.
+    if (!m_contentRoot ||
+        !RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::LightDismissOnIslandDeactivation))
+    {
+        return;
+    }
+
+    xref_ptr<CContentRoot> contentRoot(m_contentRoot);
+    CPopupRoot* popupRoot = GetPopupRootNoRef();
+    if (!popupRoot || !popupRoot->HasOpenOrUnloadingPopups())
+    {
+        return;
+    }
+
+    // Match OnIslandLostFocus, which keeps popups open when focus is in a windowed popup or in an HWND-based component
+    // (e.g. WebView2). Win32 focus has already left the thread here, so check where XAML focus is instead. This keeps
+    // e.g. a windowed flyout open while a file picker opened from it is showing.
+    CFocusManager* focusManager = contentRoot->GetFocusManagerNoRef();
+    if (focusManager)
+    {
+        if (focusManager->GetFocusedElementComponentHwnd())
+        {
+            return;
+        }
+
+        if (CDependencyObject* focusedElement = focusManager->GetFocusedElementNoRef())
+        {
+            for (CPopup* popup : popupRoot->GetOpenPopupList(true /* includeUnloadingPopups */))
+            {
+                CUIElement* child = popup->GetChildNoRef();
+                if (popup->IsWindowed() && child && (child == focusedElement || child->IsAncestorOf(focusedElement)))
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    // Closing a popup can run app code (e.g. Flyout.Closing) that closes the island, so keep it alive.
+    xref_ptr<CXamlIslandRoot> keepAlive(this);
+    popupRoot->OnIslandLostFocus();
 }
 
 // Island text input

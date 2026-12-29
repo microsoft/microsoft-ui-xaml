@@ -234,6 +234,9 @@ protected:
 
     _Check_return_ HRESULT OnIslandLostFocus();
 
+    // Closes light-dismiss popups when the island's top-level window is deactivated.
+    void OnIslandDeactivated();
+
     _Check_return_ HRESULT OnIslandCharacterReceived(
         _In_ ixp::ICharacterReceivedEventArgs* e);
 
