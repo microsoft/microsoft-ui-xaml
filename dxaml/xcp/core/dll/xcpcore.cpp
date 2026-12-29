@@ -3446,6 +3446,21 @@ void
 CCoreServices::EnqueueDeferredAnimationOperation(
     _In_ std::shared_ptr<CDeferredAnimationOperation> deferredAnimationOperation)
 {
+    // A newer operation on the same (DO, DP) target (for example Stop, Seek, SkipToFill, or a new animation)
+    // supersedes any pending write left over from an earlier failed tick.
+    if (!m_failedTickDeferredAnimationOperationQueue.empty())
+    {
+        const auto targetObject = deferredAnimationOperation->Target().first.get();
+        const auto targetPropertyIndex = deferredAnimationOperation->Target().second;
+        m_failedTickDeferredAnimationOperationQueue.erase(
+            std::remove_if(m_failedTickDeferredAnimationOperationQueue.begin(), m_failedTickDeferredAnimationOperationQueue.end(),
+                [targetObject, targetPropertyIndex](const auto& operation)
+                {
+                    return (operation->Target().first.get() == targetObject && operation->Target().second == targetPropertyIndex);
+                }),
+            m_failedTickDeferredAnimationOperationQueue.end());
+    }
+
     m_deferredAnimationOperationQueue.emplace_back(std::move(deferredAnimationOperation));
 
     IFCFAILFAST(SetHasDeferredAnimationOperationsEventSignaledStatus(TRUE /* bSignaled */));
@@ -3454,10 +3469,16 @@ CCoreServices::EnqueueDeferredAnimationOperation(
 void
 CCoreServices::DeferFailedTickAnimationOperations()
 {
+    const bool hadOperations = !m_deferredAnimationOperationQueue.empty();
     while (!m_deferredAnimationOperationQueue.empty())
     {
         m_failedTickDeferredAnimationOperationQueue.emplace_back(std::move(m_deferredAnimationOperationQueue.front()));
         m_deferredAnimationOperationQueue.pop_front();
+    }
+
+    if (hadOperations)
+    {
+        RequestAdditionalFrame(RequestFrameReason::AnimationTick);
     }
 }
 

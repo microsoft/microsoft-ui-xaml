@@ -983,6 +983,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(63.0, ring->Value, L"Pending ring value must still be applied.");
             VERIFY_ARE_EQUAL(55.0, border->ActualHeight, L"The third storyboard started in UnhandledException must finish.");
         });
+
+        // Stopping a custom-property animation inside UnhandledException must supersede any pending
+        // write left over from the failed frame instead of letting the recovery frame restore it.
+        bool stoppedInHandler = false;
+        error->Reset();
+        RunOnUIThread([&]()
+        {
+            if (refused) { refused->Stop(); }
+            if (other) { other->Stop(); }
+            if (third) { third->Stop(); }
+            if (thirdUnhandledToken.Value != 0)
+            {
+                xaml::Application::Current->UnhandledException -= thirdUnhandledToken;
+                thirdUnhandledToken = {};
+            }
+            if (ringCallbackToken != 0)
+            {
+                ring->UnregisterPropertyChangedCallback(xaml_controls::ProgressRing::ValueProperty, ringCallbackToken);
+                ringCallbackToken = 0;
+            }
+            ring->Value = 12.0;
+
+            thirdUnhandledToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
+                [&, error](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
+                {
+                    args->Handled = true;
+                    if (!stoppedInHandler)
+                    {
+                        stoppedInHandler = true;
+                        other->Stop();
+                    }
+                    error->Set();
+                });
+
+            refused = ref new Storyboard();
+            auto padding = ref new xaml_animation::ObjectAnimationUsingKeyFrames();
+            AppendPaddingKeyFrame(padding, 0, -1);
+            AppendAnimation(refused, padding, border, L"Padding");
+
+            other = ref new Storyboard();
+            auto value = MakeDoubleAnimation(77);
+            value->EnableDependentAnimation = true;
+            AppendAnimation(other, value, ring, L"(Value)");
+
+            refused->Begin();
+            other->Begin();
+        });
+        error->WaitForDefault();
+        wh->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(stoppedInHandler, L"UnhandledException should have stopped the other storyboard.");
+            VERIFY_ARE_EQUAL(12.0, ring->Value, L"A stopped animation must keep its base value instead of being overwritten by the failed frame.");
+        });
     }
 
     void CoreServicesAnimationIntegrationTests::WindowGetsIdleAfterErrorInLastAnimatedValue()

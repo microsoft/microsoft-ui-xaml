@@ -142,10 +142,10 @@ _Check_return_ HRESULT CTimelineGroup::ComputeStateImpl(
     _Out_ bool *pHasIndependentAnimation
     )
 {
-    xref_ptr<CTimelineGroup> self(this);
     DirectUI::ClockState previousState = m_clockState;
 
-    // Compute local state
+    // Compute local state before taking a strong self-reference so CheckHasNoExternalRefs
+    // observes the true external refcount.
     bool hasIndependentAnimation;
     IFC_RETURN(CTimeline::ComputeStateImpl(
         parentParams,
@@ -158,6 +158,7 @@ _Check_return_ HRESULT CTimelineGroup::ComputeStateImpl(
     // Compute child timelines
     if (m_pChild)
     {
+        xref_ptr<CTimelineGroup> self(this);
         // Compute the state of the timing children when:
         //   - the timeline hasn't started yet
         //      (e.g. We need to compute children to clone them for the composition thread in case they are independent animations with BeginTimes set)
