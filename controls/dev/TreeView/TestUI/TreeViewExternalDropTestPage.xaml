@@ -62,6 +62,13 @@
                       Unchecked="OuterDropZoneRejectsCheckBox_Changed" />
             <CheckBox x:Name="DeferDropCheckBox" AutomationProperties.Name="DeferDropCheckBox" IsTabStop="False"
                       Content="Rows' Drop handler holds a deferral for 500 ms" />
+            <CheckBox x:Name="CancelTreeViewDragCheckBox" AutomationProperties.Name="CancelTreeViewDragCheckBox" IsTabStop="False"
+                      Content="TreeView CanDragItems true; its DragItemsStarting handler cancels the drag" Checked="CancelTreeViewDragCheckBox_Changed"
+                      Unchecked="CancelTreeViewDragCheckBox_Changed" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="TreeView DragItemsStarting:" />
+                <TextBlock x:Name="TreeViewDragTextBlock" AutomationProperties.Name="TreeViewDragTextBlock" Text="none" />
+            </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="4">
                 <TextBlock Text="Drop deferral:" />
                 <TextBlock x:Name="DeferralTextBlock" AutomationProperties.Name="DeferralTextBlock" Text="none" />

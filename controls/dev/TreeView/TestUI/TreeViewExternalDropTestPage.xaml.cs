@@ -46,6 +46,23 @@ namespace MUXControlsTestApp
             ExternalDropTreeView.CanReorderItems = useDefaults;
         }
 
+        private void CancelTreeViewDragCheckBox_Changed(object sender, RoutedEventArgs e)
+        {
+            bool cancelDrags = CancelTreeViewDragCheckBox.IsChecked == true;
+            ExternalDropTreeView.CanDragItems = cancelDrags;
+            ExternalDropTreeView.DragItemsStarting -= ExternalDropTreeView_DragItemsStarting;
+            if (cancelDrags)
+            {
+                ExternalDropTreeView.DragItemsStarting += ExternalDropTreeView_DragItemsStarting;
+            }
+        }
+
+        private void ExternalDropTreeView_DragItemsStarting(TreeView sender, TreeViewDragItemsStartingEventArgs args)
+        {
+            args.Cancel = true;
+            TreeViewDragTextBlock.Text = "canceled";
+        }
+
         private void ControlDropTarget_DragOver(object sender, DragEventArgs e)
         {
             e.AcceptedOperation = DataPackageOperation.Copy;

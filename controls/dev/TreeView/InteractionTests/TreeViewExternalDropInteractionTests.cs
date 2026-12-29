@@ -202,6 +202,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
         }
 
+        [TestMethod]
+        [TestProperty("Description", "After a drag of a TreeView row is canceled in the TreeView's DragItemsStarting handler, dragging external content straight into the middle of a row still raises the row's DragOver and Drop handlers: the canceled drag doesn't count as the TreeView's own drag.")]
+        public void ExternalDragOntoARowAfterACanceledTreeViewDragRaisesItsDragOverAndDrop()
+        {
+            using (var setup = new TestSetupHelper("TreeView External Drop Tests"))
+            {
+                FindElement.ByName<CheckBox>("CancelTreeViewDragCheckBox").Check();
+                Wait.ForIdle();
+
+                DragTo("Item 3", "Item 2");
+                Verify.AreEqual("canceled", GetText("TreeViewDragTextBlock"),
+                    "Precondition: the TreeView's DragItemsStarting handler canceled the drag of Item 3");
+
+                DragTo("DragSource", "Item 1");
+
+                Verify.IsTrue(GetText("ItemEventsTextBlock").StartsWith("Item 1:enter=1,over=yes,leave=0,drop=1", System.StringComparison.Ordinal),
+                    "Item 1's DragOver handler runs and accepts Copy, so the drop is delivered to Item 1's Drop handler");
+            }
+        }
+
         // Touch press-and-hold on the source, then a drag to the target and release there (test infra touch drag helper,
         // as in TreeViewTests.DragItemOntoTreeView). Injected mouse drags don't start a drag of a CanDrag element on the test VMs.
         private static void DragTo(string sourceName, string targetName)
