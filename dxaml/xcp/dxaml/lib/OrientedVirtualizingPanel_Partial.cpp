@@ -1623,24 +1623,6 @@ Cleanup:
     RRETURN(hr);
 }
 
-namespace
-{
-    // Tells whether the container is its own item, like a ComboBoxItem in the items collection.
-    _Check_return_ HRESULT IsItemOfItsOwn(
-        _In_ xaml_controls::IItemContainerGenerator* pGenerator,
-        _In_ xaml::IDependencyObject* pContainer,
-        _Out_ bool& isItemOfItsOwn)
-    {
-        ctl::ComPtr<IInspectable> spItem;
-
-        isItemOfItsOwn = false;
-        IFC_RETURN(pGenerator->ItemFromContainer(pContainer, &spItem));
-        isItemOfItsOwn = ctl::query_interface_cast<xaml::IDependencyObject>(spItem.Get()).Get() == pContainer;
-
-        return S_OK;
-    }
-}
-
 _Check_return_
 HRESULT
 OrientedVirtualizingPanel::OnItemsAdd(
@@ -1681,7 +1663,10 @@ OrientedVirtualizingPanel::OnItemsAdd(
         BOOLEAN newlyRealized = FALSE;
         BOOLEAN visualOrderChanged = FALSE;
         ctl::ComPtr<xaml::IDependencyObject> spExistingContainer;
-        IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spExistingContainer));
+        if (itemIndex >= 0)
+        {
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spExistingContainer));
+        }
         const bool wasAlreadyRealized = spExistingContainer != nullptr;
 
         IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
@@ -1701,23 +1686,17 @@ OrientedVirtualizingPanel::OnItemsAdd(
         IFC(spChildAsDO.As(&spUIChild));
 
         {
-            bool isItemOfItsOwn = false;
-            IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
-            if (isItemOfItsOwn)
-            {
-                ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
-                UINT previousIndex = 0;
-                BOOLEAN isAlreadyInPanel = FALSE;
+            ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
+            UINT previousIndex = 0;
+            BOOLEAN isAlreadyInPanel = FALSE;
 
-                IFC(get_RealizedChildren(&spRealizedChildren));
-                IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
-                if (isAlreadyInPanel)
-                {
-                    // The app inserts its own ComboBoxItem at a new index before it removes it from the old one. It
-                    // is a row already and only has to move.
-                    IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
-                    goto Cleanup;
-                }
+            IFC(get_RealizedChildren(&spRealizedChildren));
+            IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
+            if (isAlreadyInPanel)
+            {
+                // The container is already a row in the panel and only has to move into order.
+                IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
+                goto Cleanup;
             }
         }
 
@@ -1804,7 +1783,6 @@ OrientedVirtualizingPanel::OnItemsReplace(
     ctl::ComPtr<xaml::IDependencyObject> spNewChildAsDO;
     ctl::ComPtr<xaml::IDependencyObject> spContainerAtPosition;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
-    bool isItemOfItsOwn = false;
     UINT previousIndex = 0;
     BOOLEAN isAlreadyInPanel = FALSE;
     INT itemIndex = -1;
@@ -1852,11 +1830,10 @@ OrientedVirtualizingPanel::OnItemsReplace(
 
     IFC(get_RealizedChildren(&spRealizedChildren));
     IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
-    IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
 
-    if (isItemOfItsOwn && isAlreadyInPanel)
+    if (isAlreadyInPanel)
     {
-        // The app swaps or moves its own ComboBoxItems, or replaces one with itself.
+        // The container is already in the panel (e.g. swapping or moving own items, or replacing with itself).
         IFC(spGenerator.Cast<ItemContainerGenerator>()->AlignRealizedChildren(this));
     }
     else

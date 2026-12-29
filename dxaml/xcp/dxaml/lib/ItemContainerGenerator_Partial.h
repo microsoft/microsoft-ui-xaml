@@ -180,6 +180,13 @@ namespace DirectUI
         _Check_return_ HRESULT AlignRealizedChildren(
             _In_ TPanel* pPanel);
 
+        // Removes an extra realized slot for pContainer outside the panel's realized row range [minIndex, maxIndex]
+        // when pContainer is also realized as a row inside that range (e.g. a selection-box-only ComboBoxItem moved into a row).
+        _Check_return_ HRESULT RemoveDuplicateRealizedSlotOutsideRange(
+            _In_ xaml::IDependencyObject* pContainer,
+            _In_ INT minIndex,
+            _In_ INT maxIndex);
+
         // IReferenceTrackerInternal
         void OnReferenceTrackerWalk(INT walkType) final;
 

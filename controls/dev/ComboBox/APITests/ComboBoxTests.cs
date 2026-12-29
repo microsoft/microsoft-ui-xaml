@@ -1627,6 +1627,113 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
         }
 
+        [TestMethod]
+        public void VerifyListBoxReplaceRemoveAndSwapWithVirtualizingStackPanel()
+        {
+            ListBox listBox = null;
+            ObservableCollection<object> entries = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                entries = new ObservableCollection<object>
+                {
+                    "Alpha",
+                    new ListBoxItem { Content = "Own 1" },
+                    "Gamma",
+                    new ListBoxItem { Content = "Own 3" },
+                    "Epsilon"
+                };
+                listBox = new ListBox
+                {
+                    Width = 280,
+                    Height = 320,
+                    ItemsSource = entries,
+                };
+                Content = listBox;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(listBox.ItemsPanelRoot is VirtualizingStackPanel);
+
+                // Replace plain data item and remove another entry.
+                entries[0] = "Alpha Replaced";
+                entries.RemoveAt(2);
+                Content.UpdateLayout();
+
+                // Swap two own ListBoxItems (temporarily duplicating Own 3 at index 1).
+                var own1 = entries[1];
+                var own3 = entries[2];
+                entries[1] = own3;
+                entries[2] = own1;
+                Content.UpdateLayout();
+
+                var realized = listBox.ItemsPanelRoot.Children;
+                Verify.AreEqual(4, realized.Count);
+                for (int i = 0; i < entries.Count; i++)
+                {
+                    var container = listBox.ContainerFromIndex(i) as ListBoxItem;
+                    Verify.IsNotNull(container);
+                    Verify.AreEqual(i, listBox.IndexFromContainer(container));
+                    Verify.IsTrue(ReferenceEquals(container, realized[i]), $"Row {i} should match generator order.");
+                }
+
+                // Clear resets generator; IndexFromContainer must return -1 for detached containers.
+                var detached = listBox.ContainerFromIndex(0);
+                entries.Clear();
+                Content.UpdateLayout();
+                Verify.AreEqual(-1, listBox.IndexFromContainer(detached));
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        [TestMethod]
+        public void VerifyComboBoxMovingSelectionBoxItemToRowAndReplacingOldIndex()
+        {
+            ComboBox comboBox = null;
+            ObservableCollection<ComboBoxItem> entries = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                entries = CreateComboBoxItems(100);
+                comboBox = new ComboBox { Width = 280, ItemsSource = entries, SelectedIndex = 60 };
+            });
+            ShowOpenAndCloseComboBox(comboBox);
+
+            RunOnUIThread.Execute(() =>
+            {
+                // Select entry 0 while realized rows are around 60, so entry 0 is realized only for the selection box.
+                comboBox.SelectedIndex = 0;
+                Content.UpdateLayout();
+
+                var rows = comboBox.ItemsPanelRoot.Children;
+                int rowCountBefore = rows.Count;
+                var selectionBoxOnly = entries[0];
+                Verify.IsFalse(rows.Contains(selectionBoxOnly), "Entry 0 should only be realized for the selection box.");
+
+                // Move entry 0 into an existing realized row, change selection to clear the faceplate tracking,
+                // then replace its old non-row slot at index 0.
+                entries[60] = selectionBoxOnly;
+                comboBox.SelectedIndex = 61;
+                Content.UpdateLayout();
+
+                entries[0] = new ComboBoxItem { Content = "New 0" };
+                Content.UpdateLayout();
+
+                Verify.AreEqual(rowCountBefore, comboBox.ItemsPanelRoot.Children.Count,
+                    "Replacing the old non-row index must not promote an out-of-window row into the panel.");
+                Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(selectionBoxOnly),
+                    "Moved item should remain a row in the panel.");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
         private static ItemsPanelTemplate LoadVirtualizingStackPanelTemplate()
         {
             return (ItemsPanelTemplate)XamlReader.Load(

@@ -1697,7 +1697,10 @@ CarouselPanel::OnItemsAdd(
         BOOLEAN newlyRealized = FALSE;
         BOOLEAN visualOrderChanged = FALSE;
         ctl::ComPtr<xaml::IDependencyObject> spExistingContainer;
-        IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spExistingContainer));
+        if (itemIndex >= 0)
+        {
+            IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spExistingContainer));
+        }
         const bool wasAlreadyRealized = spExistingContainer != nullptr;
 
         IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
