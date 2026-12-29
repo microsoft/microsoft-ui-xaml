@@ -1724,8 +1724,9 @@ CarouselPanel::OnItemsAdd(
         }
 
         IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
-        bool isItemOfItsOwn = false;
-        IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
+        ctl::ComPtr<IInspectable> spGeneratedItem;
+        IFC(spGenerator->ItemFromContainer(spChildAsDO.Get(), &spGeneratedItem));
+        const bool isItemOfItsOwn = ctl::query_interface_cast<xaml::IDependencyObject>(spGeneratedItem.Get()).Get() == spChildAsDO.Get();
         if (!newlyRealized && (isItemOfItsOwn || !InRecyclingMode()))
         {
             IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
