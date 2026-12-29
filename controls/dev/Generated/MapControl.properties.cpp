@@ -136,7 +136,7 @@ void MapControlProperties::OnZoomLevelPropertyChanged(
 
 void MapControlProperties::Center(winrt::Geopoint const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MapControl*>(this)->SetValue(s_CenterProperty, ValueHelper<winrt::Geopoint>::BoxValueIfNecessary(value));
     }
@@ -149,7 +149,7 @@ winrt::Geopoint MapControlProperties::Center()
 
 void MapControlProperties::InteractiveControlsVisible(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MapControl*>(this)->SetValue(s_InteractiveControlsVisibleProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -162,7 +162,7 @@ bool MapControlProperties::InteractiveControlsVisible()
 
 void MapControlProperties::Layers(winrt::IVector<winrt::MapLayer> const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MapControl*>(this)->SetValue(s_LayersProperty, ValueHelper<winrt::IVector<winrt::MapLayer>>::BoxValueIfNecessary(value));
     }
@@ -175,7 +175,7 @@ winrt::IVector<winrt::MapLayer> MapControlProperties::Layers()
 
 void MapControlProperties::MapServiceToken(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MapControl*>(this)->SetValue(s_MapServiceTokenProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -188,7 +188,7 @@ winrt::hstring MapControlProperties::MapServiceToken()
 
 void MapControlProperties::ZoomLevel(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<MapControl*>(this)->SetValue(s_ZoomLevelProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

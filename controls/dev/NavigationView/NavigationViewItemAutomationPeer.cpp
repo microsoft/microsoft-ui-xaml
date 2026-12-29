@@ -385,7 +385,7 @@ void NavigationViewItemAutomationPeer::ChangeSelection(bool isSelected)
 
 bool NavigationViewItemAutomationPeer::HasChildren()
 {
-    if (const auto& navigationViewItem = Owner().try_as<NavigationViewItem>())
+    if (const auto navigationViewItem = TryGetImplementation<NavigationViewItem>(Owner()))
     {
         return navigationViewItem->HasChildren();
     }

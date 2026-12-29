@@ -33,6 +33,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         MinimalListViewBase() {}
     };
 
+    // ListView that prepares a container when the test asks for it, so that an error comes back to the test. In a layout it
+    // ends the process.
+    ref class PreparingListView sealed : public xaml_controls::ListView
+    {
+    public:
+        void Prepare(xaml::DependencyObject^ container, Platform::Object^ item)
+        {
+            xaml_controls::ListView::PrepareContainerForItemOverride(container, item);
+        }
+    };
+
     // ListViewBaseAutomationPeer subclass (aggregated activation) with its own class name.
     ref class NamedListViewBasePeer sealed : public xaml_automation_peers::ListViewBaseAutomationPeer
     {
@@ -925,6 +936,65 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // 30 x 40 = 1200 in a 200 viewport: the last item is brought into view by the new ScrollViewer.
             VERIFY_IS_LESS_THAN(std::abs(secondScrollViewer->VerticalOffset - 1000.0), 1.0);
             VERIFY_ARE_EQUAL(0.0, firstScrollViewer->VerticalOffset);
+        });
+    }
+
+    void ListViewBaseCoverageIntegrationTests::DisplayMemberPathWithItemTemplateHasHelpfulError()
+    {
+        TestCleanupWrapper cleanup;
+        RunOnUIThread([&]()
+        {
+            auto list = ref new PreparingListView();
+            const wchar_t* expected = L"DisplayMemberPath cannot be used together with ItemTemplate or ItemTemplateSelector. "
+                L"Clear DisplayMemberPath, or clear both ItemTemplate and ItemTemplateSelector.";
+
+            // The message of the error that comes when the list prepares a container. Empty if there is none.
+            auto prepareError = [&]() -> std::wstring
+            {
+                try
+                {
+                    list->Prepare(ref new xaml_controls::ListViewItem(), ref new Platform::String(L"item"));
+                }
+                catch (Platform::Exception^ exception)
+                {
+                    VERIFY_ARE_EQUAL(E_UNEXPECTED, exception->HResult);
+                    const std::wstring message = exception->Message ? exception->Message->Data() : L"(null)";
+                    LOG_OUTPUT(L"Error message: \"%s\"", message.c_str());
+                    return message;
+                }
+                return std::wstring();
+            };
+
+            // The test holds the template, because a list outside of a window doesn't.
+            auto itemTemplate = safe_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(L"<DataTemplate " XAML_NAMESPACES L"><TextBlock/></DataTemplate>"));
+
+            // Setting the second property is no error yet: an app can set the new one before it clears the old one.
+            list->DisplayMemberPath = L"Name";
+            list->ItemTemplate = itemTemplate;
+            VERIFY_IS_TRUE(prepareError().find(expected) != std::wstring::npos, L"The message names DisplayMemberPath and ItemTemplate");
+            list->DisplayMemberPath = nullptr;
+            VERIFY_IS_TRUE(prepareError().empty(), L"ItemTemplate alone works");
+
+            list->ItemTemplate = nullptr;
+            list->ItemTemplateSelector = ref new xaml_controls::DataTemplateSelector();
+            list->DisplayMemberPath = L"Name";
+            VERIFY_IS_TRUE(prepareError().find(expected) != std::wstring::npos, L"The message names DisplayMemberPath and ItemTemplateSelector");
+            list->ItemTemplateSelector = nullptr;
+            VERIFY_IS_TRUE(prepareError().empty(), L"DisplayMemberPath alone works");
+
+            // With all three set, clearing only one of the template properties is not enough.
+            list->ItemTemplate = itemTemplate;
+            list->ItemTemplateSelector = ref new xaml_controls::DataTemplateSelector();
+            VERIFY_IS_TRUE(prepareError().find(expected) != std::wstring::npos, L"All three are set");
+            list->ItemTemplate = nullptr;
+            VERIFY_IS_TRUE(prepareError().find(expected) != std::wstring::npos, L"ItemTemplateSelector is still set");
+            list->ItemTemplateSelector = nullptr;
+            VERIFY_IS_TRUE(prepareError().empty(), L"Clearing both template properties works");
+
+            list->ItemTemplate = itemTemplate;
+            list->ItemTemplateSelector = ref new xaml_controls::DataTemplateSelector();
+            list->DisplayMemberPath = nullptr;
+            VERIFY_IS_TRUE(prepareError().empty(), L"Clearing only DisplayMemberPath works");
         });
     }
 

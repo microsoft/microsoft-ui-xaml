@@ -244,7 +244,7 @@ void InkToolbarProperties::OnTargetInkPresenterPropertyChanged(
 
 void InkToolbarProperties::ActiveTool(winrt::InkToolbarToolButton const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_ActiveToolProperty, ValueHelper<winrt::InkToolbarToolButton>::BoxValueIfNecessary(value));
     }
@@ -257,7 +257,7 @@ winrt::InkToolbarToolButton InkToolbarProperties::ActiveTool()
 
 void InkToolbarProperties::ButtonFlyoutPlacement(winrt::InkToolbarButtonFlyoutPlacement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_ButtonFlyoutPlacementProperty, ValueHelper<winrt::InkToolbarButtonFlyoutPlacement>::BoxValueIfNecessary(value));
     }
@@ -270,7 +270,7 @@ winrt::InkToolbarButtonFlyoutPlacement InkToolbarProperties::ButtonFlyoutPlaceme
 
 void InkToolbarProperties::Children(winrt::DependencyObjectCollection const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_ChildrenProperty, ValueHelper<winrt::DependencyObjectCollection>::BoxValueIfNecessary(value));
     }
@@ -283,7 +283,7 @@ winrt::DependencyObjectCollection InkToolbarProperties::Children()
 
 void InkToolbarProperties::InitialControls(winrt::InkToolbarInitialControls const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_InitialControlsProperty, ValueHelper<winrt::InkToolbarInitialControls>::BoxValueIfNecessary(value));
     }
@@ -296,7 +296,7 @@ winrt::InkToolbarInitialControls InkToolbarProperties::InitialControls()
 
 void InkToolbarProperties::InkDrawingAttributes(winrt::InkDrawingAttributes const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_InkDrawingAttributesProperty, ValueHelper<winrt::InkDrawingAttributes>::BoxValueIfNecessary(value));
     }
@@ -309,7 +309,7 @@ winrt::InkDrawingAttributes InkToolbarProperties::InkDrawingAttributes()
 
 void InkToolbarProperties::IsRulerButtonChecked(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_IsRulerButtonCheckedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -322,7 +322,7 @@ bool InkToolbarProperties::IsRulerButtonChecked()
 
 void InkToolbarProperties::IsStencilButtonChecked(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_IsStencilButtonCheckedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -335,7 +335,7 @@ bool InkToolbarProperties::IsStencilButtonChecked()
 
 void InkToolbarProperties::Orientation(winrt::Orientation const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_OrientationProperty, ValueHelper<winrt::Orientation>::BoxValueIfNecessary(value));
     }
@@ -348,7 +348,7 @@ winrt::Orientation InkToolbarProperties::Orientation()
 
 void InkToolbarProperties::TargetInkCanvas(winrt::InkCanvas const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_TargetInkCanvasProperty, ValueHelper<winrt::InkCanvas>::BoxValueIfNecessary(value));
     }
@@ -361,7 +361,7 @@ winrt::InkCanvas InkToolbarProperties::TargetInkCanvas()
 
 void InkToolbarProperties::TargetInkPresenter(winrt::InkPresenter const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbar*>(this)->SetValue(s_TargetInkPresenterProperty, ValueHelper<winrt::InkPresenter>::BoxValueIfNecessary(value));
     }

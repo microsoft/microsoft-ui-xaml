@@ -99,7 +99,7 @@ _Check_return_ HRESULT ParagraphNode::AddElement(
 //---------------------------------------------------------------------------
 bool ParagraphNode::CanAddElement() const
 {
-    return IsMeasureInProgress();
+    return IsMeasureInProgress() && !static_cast<PageNode*>(m_pParentNode)->IsKeepingElements();
 }
 
 //---------------------------------------------------------------------------
@@ -449,6 +449,7 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
     XUINT32 firstCharIndex = 0;
     bool addLineToMetrics = true;
     bool firstLine = true;
+    PageNode* pPageNode = static_cast<PageNode*>(m_pParentNode);
     TextTrimming textTrimming = BlockLayoutHelpers::GetTextTrimming(m_pBlockLayoutEngine->GetOwner());
 
     if (pPreviousBreak != NULL)
@@ -470,7 +471,10 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
         }
     }
     DeleteLineCache();
-    RemoveEmbeddedElements();
+    if (!pPageNode->IsKeepingElements())
+    {
+        RemoveEmbeddedElements();
+    }
     InvalidateArrange();
     m_cachedMaxLines = paragraphMaxLines;
 
@@ -501,10 +505,18 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
             (lineOffset <= availableSize.height) &&
             (paragraphMaxLines == 0 || m_lines.GetCount() < paragraphMaxLines))
     {
+        bool hasReachedPreviousEnd = false;
         LineMetrics lineMetrics;
         lineMetrics.LineBreak = pPreviousLineBreak;
         addLineToMetrics = TRUE;
         AddRefInterface(pPreviousLineBreak);
+
+        IFC(pPageNode->HasReachedPreviousEnd(m_length, availableSize, lineOffset, &hasReachedPreviousEnd));
+        if (hasReachedPreviousEnd)
+        {
+            pBreak = new ParagraphNodeBreak(firstCharIndex, pPreviousLineBreak, m_pTextRunCache);
+            break;
+        }
 
         IFC(RichTextServicesHelper::MapTxErr(pTextFormatter->FormatLine(
             &m_textSource,
@@ -573,6 +585,7 @@ _Check_return_ HRESULT ParagraphNode::MeasureCore(
                     textTrimming != DirectUI::TextTrimming::None)
                 {
                     addLineToMetrics = FALSE;
+                    IFC(pPageNode->SetClippedLine(m_length, availableSize.width, lineMetrics.VerticalAdvance));
                 }
             }
         }
