@@ -62,6 +62,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(DifferentAspectRatioUniformToFillPresentersDoNotFightOverCrop)
+                TEST_METHOD_PROPERTY(L"Description", L"Two live UniformToFill presenters of different aspect ratios attached to the same MediaPlayer do not rewrite NormalizedSourceRect on every frame while another presenter owns the session; detaching the owning presenter lets the remaining presenter reclaim and apply its crop.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(UniformPresenterResetsCropFromStillAttachedUniformToFillPresenter)
+                TEST_METHOD_PROPERTY(L"Description", L"A Uniform presenter attached to a MediaPlayer still held by an off-tree (cached page) or live UniformToFill presenter resets that presenter's applied crop to full frame while preserving an app-configured NormalizedSourceRect; returning to the cached UniformToFill presenter reapplies its crop.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(UniformToFillSourceChangeCropsPrerollBreakSession)
                 TEST_METHOD_PROPERTY(L"Description", L"When a MediaPlayer attached to a UniformToFill presenter switches to a new Source that starts a preroll MediaBreak requiring the same crop, the presenter revalidates the active playback session and crops the break session; switching to Uniform restores both the break and main sessions.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

@@ -24,6 +24,7 @@ public:
         m_fRegisteredForUpdate(false),
         m_suspended(false),
         m_hasFirstFrameBasedOnState(false),
+        m_needsForeignCropReconciliation(true),
         m_previousDestSize({})
     {
         m_requiresThreadSafeAddRefRelease = true;
@@ -142,6 +143,7 @@ private:
         wf::Rect requestedRect = c_defaultNormalizedSourceRect;
         wf::Rect appliedRect = c_defaultNormalizedSourceRect;
         bool hasAppliedCrop = false;
+        bool ownsSession = false;
         bool needsRevalidation = false;
     };
 
@@ -159,8 +161,11 @@ private:
     _Check_return_ HRESULT ApplyNormalizedSourceRect(
         _In_ wmp::IMediaPlaybackSession* pPlaybackSession,
         _In_ const wf::Rect& sourceRect);
+    _Check_return_ HRESULT RestoreForeignNormalizedSourceRectIfOwned(_In_ wmp::IMediaPlaybackSession* pPlaybackSession);
+    _Check_return_ HRESULT RestoreForeignNormalizedSourceRectsForPlayer();
     void RestoreOwnedNormalizedSourceRect(_Inout_ AppliedNormalizedRect& entry);
     void RestoreOwnedNormalizedSourceRects();
+    void ReleaseUncroppedSessionOwnerships();
     void MarkAppliedNormalizedRectsForRevalidation();
 
     bool HasFirstFrameBasedOnState();
@@ -237,6 +242,7 @@ private:
     bool m_fRegisteredForUpdate;
     bool m_suspended;
     bool m_hasFirstFrameBasedOnState;
+    bool m_needsForeignCropReconciliation;
     CPowerModeRequestor m_powerModeRequestor;
     xref::weakref_ptr<CMediaPlayerElement> m_wpOwner;
 };

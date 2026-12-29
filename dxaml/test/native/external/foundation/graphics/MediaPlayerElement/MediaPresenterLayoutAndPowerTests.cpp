@@ -1004,6 +1004,258 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: two UniformToFill presenters of different aspect ratios do
+        // not fight over NormalizedSourceRect on every frame
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::DifferentAspectRatioUniformToFillPresentersDoNotFightOverCrop()
+        {
+            TestCleanupWrapper cleanup;
+            PresenterScene scene;
+
+            const wf::Rect fullRect(0.0f, 0.0f, 1.0f, 1.0f);
+            const wf::Rect squareCropRect(0.25f, 0.0f, 0.5f, 1.0f);   // 64x64 presenter on 128x64 video
+            const wf::Rect wideCropRect(0.125f, 0.0f, 0.75f, 1.0f);   // 96x64 presenter on 128x64 video
+            const wf::Rect probeRect(0.1f, 0.1f, 0.8f, 0.8f);
+
+            xaml_controls::MediaPlayerPresenter^ widePresenter = nullptr;
+            auto clearWidePresenter = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (widePresenter != nullptr)
+                        {
+                            widePresenter->MediaPlayer = nullptr;
+                            widePresenter = nullptr;
+                        }
+                    });
+                }
+                catch (...)
+                {
+                    WEX::Logging::Log::Warning(L"Failed to clear widePresenter on teardown");
+                }
+            });
+
+            auto waitForMainRect = [&](const wf::Rect& expected, const wchar_t* what)
+            {
+                WaitForSessionSourceRect([&]() { return scene.player->PlaybackSession; }, expected, what, true /*tickEachPoll*/);
+            };
+
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+            RunOnUIThread([&]()
+            {
+                scene.root = ref new xaml_controls::Grid();
+                scene.player = ref new wmpb::MediaPlayer();
+                scene.player->AutoPlay = false;
+
+                scene.presenter = ref new xaml_controls::MediaPlayerPresenter();
+                scene.presenter->Width = static_cast<double>(c_videoHeight);
+                scene.presenter->Height = static_cast<double>(c_videoHeight);
+                scene.presenter->Stretch = xaml_media::Stretch::UniformToFill;
+                scene.presenter->MediaPlayer = scene.player;
+
+                widePresenter = ref new xaml_controls::MediaPlayerPresenter();
+                widePresenter->Width = 96.0;
+                widePresenter->Height = static_cast<double>(c_videoHeight);
+                widePresenter->Stretch = xaml_media::Stretch::UniformToFill;
+
+                scene.root->Children->Append(scene.presenter);
+                scene.root->Children->Append(widePresenter);
+                TestServices::WindowHelper->WindowContent = scene.root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond); });
+            VERIFY_IS_TRUE(WaitForUICondition([&]()
+            {
+                return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Paused &&
+                    scene.player->PlaybackSession->NaturalVideoWidth == c_videoWidth &&
+                    scene.player->PlaybackSession->NaturalVideoHeight == c_videoHeight;
+            }, c_mediaTimeout), L"Precondition: 128x64 video is paused");
+            waitForMainRect(squareCropRect, L"Square 64x64 UniformToFill presenter applies its crop");
+
+            LOG_OUTPUT(L"Attach second 96x64 UniformToFill presenter to the same player.");
+            RunOnUIThread([&]() { widePresenter->MediaPlayer = scene.player; });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(wideCropRect, L"Wide 96x64 UniformToFill presenter applies its crop");
+
+            LOG_OUTPUT(L"Verify neither presenter rewrites NormalizedSourceRect across UI ticks while widePresenter owns the session.");
+            RunOnUIThread([&]() { scene.player->PlaybackSession->NormalizedSourceRect = probeRect; });
+            TestServices::WindowHelper->SynchronouslyTickUIThread(5);
+
+            wf::Rect rectAfterProbeTicks{};
+            RunOnUIThread([&]() { rectAfterProbeTicks = scene.player->PlaybackSession->NormalizedSourceRect; });
+            VERIFY_IS_TRUE(RectMatches(rectAfterProbeTicks, probeRect), WEX::Common::String().Format(
+                L"Neither UniformToFill presenter should fight/rewrite NormalizedSourceRect on every tick: expected probe (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                probeRect.X, probeRect.Y, probeRect.Width, probeRect.Height,
+                rectAfterProbeTicks.X, rectAfterProbeTicks.Y, rectAfterProbeTicks.Width, rectAfterProbeTicks.Height));
+
+            LOG_OUTPUT(L"Restore widePresenter's crop and detach it: the remaining square presenter reclaims ownership and applies its crop.");
+            RunOnUIThread([&]()
+            {
+                scene.player->PlaybackSession->NormalizedSourceRect = wideCropRect;
+                widePresenter->MediaPlayer = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(squareCropRect, L"Remaining square UniformToFill presenter reclaims session and applies its crop after widePresenter detaches");
+
+            RunOnUIThread([&]() { scene.presenter->MediaPlayer = nullptr; });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(fullRect, L"Detaching final presenter restores full frame");
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: a Uniform presenter resets a stale crop left by a still-attached
+        // UniformToFill presenter (e.g. on a cached page), while leaving app rects alone
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::UniformPresenterResetsCropFromStillAttachedUniformToFillPresenter()
+        {
+            TestCleanupWrapper cleanup;
+            PresenterScene scene;
+
+            const wf::Rect fullRect(0.0f, 0.0f, 1.0f, 1.0f);
+            const wf::Rect croppedRect(0.25f, 0.0f, 0.5f, 1.0f);
+            const wf::Rect callerZoomRect(0.25f, 0.25f, 0.75f, 0.75f);
+
+            xaml_controls::MediaPlayerPresenter^ cachedUniformPresenter = nullptr;
+            xaml_controls::MediaPlayerPresenter^ liveUniformPresenter = nullptr;
+            auto clearExtraPresenters = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (cachedUniformPresenter != nullptr)
+                        {
+                            cachedUniformPresenter->MediaPlayer = nullptr;
+                            cachedUniformPresenter = nullptr;
+                        }
+                        if (liveUniformPresenter != nullptr)
+                        {
+                            liveUniformPresenter->MediaPlayer = nullptr;
+                            liveUniformPresenter = nullptr;
+                        }
+                    });
+                }
+                catch (...)
+                {
+                    WEX::Logging::Log::Warning(L"Failed to clear extra presenters on teardown");
+                }
+            });
+
+            auto waitForMainRect = [&](const wf::Rect& expected, const wchar_t* what)
+            {
+                WaitForSessionSourceRect([&]() { return scene.player->PlaybackSession; }, expected, what, true /*tickEachPoll*/);
+            };
+
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+            RunOnUIThread([&]()
+            {
+                scene.root = ref new xaml_controls::Grid();
+                scene.player = ref new wmpb::MediaPlayer();
+                scene.player->AutoPlay = false;
+
+                scene.presenter = ref new xaml_controls::MediaPlayerPresenter();
+                scene.presenter->Width = static_cast<double>(c_videoHeight);
+                scene.presenter->Height = static_cast<double>(c_videoHeight);
+                scene.presenter->Stretch = xaml_media::Stretch::UniformToFill;
+                scene.presenter->MediaPlayer = scene.player;
+
+                cachedUniformPresenter = ref new xaml_controls::MediaPlayerPresenter();
+                cachedUniformPresenter->Width = static_cast<double>(c_videoHeight);
+                cachedUniformPresenter->Height = static_cast<double>(c_videoHeight);
+                cachedUniformPresenter->Stretch = xaml_media::Stretch::Uniform;
+
+                liveUniformPresenter = ref new xaml_controls::MediaPlayerPresenter();
+                liveUniformPresenter->Width = static_cast<double>(c_videoHeight);
+                liveUniformPresenter->Height = static_cast<double>(c_videoHeight);
+                liveUniformPresenter->Stretch = xaml_media::Stretch::Uniform;
+
+                scene.root->Children->Append(scene.presenter);
+                TestServices::WindowHelper->WindowContent = scene.root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond); });
+            VERIFY_IS_TRUE(WaitForUICondition([&]()
+            {
+                return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Paused &&
+                    scene.player->PlaybackSession->NaturalVideoWidth == c_videoWidth &&
+                    scene.player->PlaybackSession->NaturalVideoHeight == c_videoHeight;
+            }, c_mediaTimeout), L"Precondition: 128x64 video is paused");
+            waitForMainRect(croppedRect, L"Page 1 UniformToFill presenter crops 128x64 video");
+
+            LOG_OUTPUT(L"Navigate away from cached Page 1 (leave tree while still holding player) to Page 2 Uniform presenter.");
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                cachedUniformPresenter->MediaPlayer = scene.player;
+                scene.root->Children->Append(cachedUniformPresenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(fullRect, L"Page 2 Uniform presenter resets crop left by off-tree UniformToFill presenter");
+
+            LOG_OUTPUT(L"Navigate back to cached Page 1 UniformToFill presenter: crop is reapplied.");
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                scene.root->Children->Append(scene.presenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(croppedRect, L"Returning to cached UniformToFill presenter reapplies its crop");
+
+            LOG_OUTPUT(L"Navigate to cached Page 2 after app sets its own zoom rect: Uniform presenter leaves app rect alone.");
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                scene.player->PlaybackSession->NormalizedSourceRect = callerZoomRect;
+                scene.root->Children->Append(cachedUniformPresenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->SynchronouslyTickUIThread(3);
+
+            wf::Rect actualAppRect{};
+            RunOnUIThread([&]() { actualAppRect = scene.player->PlaybackSession->NormalizedSourceRect; });
+            VERIFY_IS_TRUE(RectMatches(actualAppRect, callerZoomRect), WEX::Common::String().Format(
+                L"Uniform presenter must preserve app-configured NormalizedSourceRect even when cached UniformToFill presenter still holds player: expected (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                callerZoomRect.X, callerZoomRect.Y, callerZoomRect.Width, callerZoomRect.Height,
+                actualAppRect.X, actualAppRect.Y, actualAppRect.Width, actualAppRect.Height));
+
+            LOG_OUTPUT(L"Attach a Uniform presenter while UniformToFill presenter remains live in the tree: Uniform resets crop without per-frame fighting.");
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                scene.root->Children->Append(scene.presenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(croppedRect, L"Live UniformToFill presenter reapplies crop");
+
+            RunOnUIThread([&]()
+            {
+                liveUniformPresenter->MediaPlayer = scene.player;
+                scene.root->Children->Append(liveUniformPresenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(fullRect, L"Newly attached Uniform presenter resets live UniformToFill presenter's crop");
+            TestServices::WindowHelper->SynchronouslyTickUIThread(5);
+
+            wf::Rect rectAfterLiveTicks{};
+            RunOnUIThread([&]() { rectAfterLiveTicks = scene.player->PlaybackSession->NormalizedSourceRect; });
+            VERIFY_IS_TRUE(RectMatches(rectAfterLiveTicks, fullRect), WEX::Common::String().Format(
+                L"Live UniformToFill presenter does not fight newly attached Uniform presenter: expected (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                fullRect.X, fullRect.Y, fullRect.Width, fullRect.Height,
+                rectAfterLiveTicks.X, rectAfterLiveTicks.Y, rectAfterLiveTicks.Width, rectAfterLiveTicks.Height));
+
+            LOG_OUTPUT(L"Detach Uniform presenter: remaining live UniformToFill presenter reclaims and reapplies its crop.");
+            RunOnUIThread([&]() { liveUniformPresenter->MediaPlayer = nullptr; });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(croppedRect, L"Detaching Uniform presenter lets remaining live UniformToFill presenter reapply crop");
+        }
+
+        //------------------------------------------------------------------------
         // Test case: UniformToFill source change starting a preroll MediaBreak
         // revalidates the active playback session and crops the break session
         //------------------------------------------------------------------------
