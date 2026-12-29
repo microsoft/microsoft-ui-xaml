@@ -13,6 +13,8 @@
 #include <FlyoutHelper.h>
 #include <SafeEventRegistration.h>
 #include <RuntimeEnabledFeaturesEnum.h>
+#include <RuntimeEnabledFeatureOverride.h>
+#include <CalendarDatePickerFallbackFormat.h>
 #include "CalendarDatePickerHelper.h"
 #include <WUCRenderingScopeGuard.h>
 #include "FeatureFlags.h"
@@ -443,6 +445,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             LOG_OUTPUT(L"actual text: %s.", dateText->Text->Data());
             VERIFY_IS_TRUE(dateText->Text == L"Monday, January 1, 2001");
+        });
+    }
+
+    void CalendarDatePickerIntegrationTests::CanFormatDateWhenUserShortDatePatternIsInvalid()
+    {
+        TestCleanupWrapper cleanup;
+
+        // An invalid user short date format makes DateTimeFormatter.ShortDate fail. Simulate that
+        // without touching the machine's regional settings. Start with the simulation off so the
+        // test can show the displayed text switches from the short date to the fallback.
+        RuntimeEnabledFeatureOverride simulateShortDateFailure(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest, false);
+
+        auto shortDateFormatter = ::Windows::Globalization::DateTimeFormatting::DateTimeFormatter::ShortDate;
+        auto fallbackFormatter = ref new ::Windows::Globalization::DateTimeFormatting::DateTimeFormatter(Platform::StringReference(CalendarDatePickerFallbackDateFormat));
+        const auto firstDate = ConvertToDateTime(1, 2001, 1, 1);
+        const auto secondDate = ConvertToDateTime(1, 2001, 2, 3);
+
+        xaml_controls::Grid^ rootPanel = nullptr;
+        xaml_controls::TextBlock^ dateText = nullptr;
+
+        CalendarDatePickerHelper helper;
+        helper.PrepareLoadedEvent();
+        Microsoft::UI::Xaml::Controls::CalendarDatePicker^ cp = helper.GetCalendarDatePicker();
+
+        CreateTestResources(rootPanel);
+
+        RunOnUIThread([&]()
+        {
+            rootPanel->Children->Append(cp);
+            cp->MinDate = ConvertToDateTime(1, 2000, 1, 1);
+            cp->MaxDate = ConvertToDateTime(1, 2002, 1, 1);
+            cp->Date = firstDate;
+        });
+
+        helper.WaitForLoaded();
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            dateText = safe_cast<xaml_controls::TextBlock^>(helper.GetTemplateChild(L"DateText"));
+            VERIFY_IS_NOT_NULL(dateText);
+
+            Platform::String^ expected = shortDateFormatter->Format(firstDate);
+            LOG_OUTPUT(L"Simulation off. actual text: %s, expected short date: %s.", dateText->Text->Data(), expected->Data());
+            VERIFY_ARE_EQUAL(expected, dateText->Text);
+        });
+
+        // Nested inside the first override, so it's undone first and the flag ends up back at its original state.
+        RuntimeEnabledFeatureOverride simulateShortDateFailureOn(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest, true);
+
+        RunOnUIThread([&]()
+        {
+            // Changing the date formats it again, now through the fallback.
+            cp->Date = secondDate;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            Platform::String^ expected = fallbackFormatter->Format(secondDate);
+            Platform::String^ shortDate = shortDateFormatter->Format(secondDate);
+            LOG_OUTPUT(L"Simulation on. actual text: %s, expected fallback: %s, short date: %s.", dateText->Text->Data(), expected->Data(), shortDate->Data());
+            VERIFY_ARE_EQUAL(expected, dateText->Text);
+
+            // The text alone can't tell the two formats apart if the user's short date format
+            // matches the fallback, so only assert the difference when there is one.
+            if (shortDate != expected)
+            {
+                VERIFY_ARE_NOT_EQUAL(shortDate, dateText->Text);
+            }
+            else
+            {
+                LOG_OUTPUT(L"The short date and the fallback format the same in this locale.");
+            }
         });
     }
 

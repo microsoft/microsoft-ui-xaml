@@ -85,5 +85,6 @@ namespace RuntimeFeatureBehavior
         { L"EnableReentrancyChecksAllowPaused", RuntimeEnabledFeature::EnableReentrancyChecksAllowPaused, false, 0, 0 },
         { L"ForcePerfOptIn", RuntimeEnabledFeature::ForcePerfOptIn, true /*opt-in by default in perf branch for now*/, 0, 1 },
         { L"LightDismissFocusRestoreKeepsIslandWin32Focus", RuntimeEnabledFeature::LightDismissFocusRestoreKeepsIslandWin32Focus, true, 0, 1 },
+        { L"SimulateShortDateFormatterFailureForTest", RuntimeEnabledFeature::SimulateShortDateFormatterFailureForTest, false, 0, 0 },
     };
 }
