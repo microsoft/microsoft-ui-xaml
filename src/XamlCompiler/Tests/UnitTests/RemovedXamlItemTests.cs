@@ -7,8 +7,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.Remoting.Messaging;
-using System.Runtime.Remoting.Proxies;
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 
 namespace UnitTests
 {
@@ -135,7 +136,7 @@ namespace UnitTests
             string[] emptyFiles = CreateOutputs("EmptyPage.xaml.g.h", "EmptyPage.xaml.g.hpp");
 
             object compiler = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
-            List<string> warnings = AttachLogger(compiler);
+            LoggedWarnings warnings = AttachLogger(compiler);
             using (new FileStream(emptyFiles[0], FileMode.Open, FileAccess.Read, FileShare.None))
             {
                 CleanUpSavedState(compiler);
@@ -143,7 +144,7 @@ namespace UnitTests
 
             Assert.IsTrue(File.Exists(emptyFiles[0]), "Positive control: the locked file should still exist.");
             Assert.IsFalse(File.Exists(emptyFiles[1]), "The unlocked file of the removed page should be deleted.");
-            Assert.IsTrue(warnings.Exists(w => w.Contains(emptyFiles[0])), "No build warning names the locked file " + emptyFiles[0] + ". Warnings: " + string.Join(" | ", warnings));
+            Assert.IsTrue(warnings.Messages.Exists(w => w.Contains(emptyFiles[0])), "No build warning names the locked file " + emptyFiles[0] + ". Warnings: " + string.Join(" | ", warnings.Messages));
             CollectionAssert.Contains(PendingOrphanedCode(compiler).ToList(), Path.Combine(OutputDir, "EmptyPage"), "The locked file's code path isn't kept pending for the next build.");
         }
 
@@ -163,12 +164,65 @@ namespace UnitTests
             Assert.IsTrue(File.Exists(lockedFile), "Positive control: the locked file should survive the first build.");
 
             object nextBuild = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
-            List<string> warnings = AttachLogger(nextBuild);
+            LoggedWarnings warnings = AttachLogger(nextBuild);
             CleanUpSavedState(nextBuild);
 
             Assert.IsFalse(File.Exists(lockedFile), "The next build didn't retry deleting the removed page's generated code: EmptyPage.xaml.g.h");
             Assert.AreEqual(0, PendingOrphanedCode(nextBuild).Count, "The code path should no longer be pending once its files are deleted.");
-            Assert.AreEqual(0, warnings.Count, "No warning expected once the file is deleted: " + string.Join(" | ", warnings));
+            Assert.AreEqual(0, warnings.Messages.Count, "No warning expected once the file is deleted: " + string.Join(" | ", warnings.Messages));
+        }
+
+        // File.Exists is also false for a file whose attributes can't be read. Only a file confirmed missing may drop
+        // the pending path; one that can't be checked or deleted stays pending, with a warning that names it.
+        [TestMethod]
+        [SupportedOSPlatform("windows")]
+        public void RemovedPage_UnreadableGeneratedHeader_WarnsAndStaysPending()
+        {
+            WriteSavedState(Record("MainPage.xaml", "MainPage"), Record("EmptyPage.xaml", "EmptyPage"));
+            string header = CreateOutputs("EmptyPage.xaml.g.h")[0];
+
+            object compiler = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
+            LoggedWarnings warnings = AttachLogger(compiler);
+            SecurityIdentifier user = WindowsIdentity.GetCurrent().User;
+            FileInfo headerInfo = new FileInfo(header);
+            DirectoryInfo outputInfo = new DirectoryInfo(OutputDir);
+            FileSystemAccessRule denyHeader = new FileSystemAccessRule(user, FileSystemRights.ReadAttributes | FileSystemRights.Delete, AccessControlType.Deny);
+            FileSystemAccessRule denyOutput = new FileSystemAccessRule(user, FileSystemRights.ListDirectory | FileSystemRights.DeleteSubdirectoriesAndFiles, AccessControlType.Deny);
+            FileSecurity headerAcl = headerInfo.GetAccessControl();
+            DirectorySecurity outputAcl = outputInfo.GetAccessControl();
+            bool existsWhileDenied;
+            headerAcl.AddAccessRule(denyHeader);
+            headerInfo.SetAccessControl(headerAcl);
+            outputAcl.AddAccessRule(denyOutput);
+            outputInfo.SetAccessControl(outputAcl);
+            try
+            {
+                existsWhileDenied = File.Exists(header);
+                CleanUpSavedState(compiler);
+            }
+            finally
+            {
+                outputAcl.RemoveAccessRule(denyOutput);
+                outputInfo.SetAccessControl(outputAcl);
+                headerAcl.RemoveAccessRule(denyHeader);
+                headerInfo.SetAccessControl(headerAcl);
+            }
+
+            Assert.IsFalse(existsWhileDenied, "Positive control: File.Exists should report the unreadable header as missing.");
+            Assert.IsTrue(File.Exists(header), "Positive control: the header can't be deleted, so it should still exist.");
+            CollectionAssert.Contains(PendingOrphanedCode(compiler).ToList(), Path.Combine(OutputDir, "EmptyPage"), "The code path was dropped although its header couldn't be checked or deleted.");
+            Assert.IsTrue(warnings.Messages.Exists(w => w.Contains(header)), "No build warning names the header that couldn't be deleted. Warnings: " + string.Join(" | ", warnings.Messages));
+        }
+
+        // The project folder is a valid path with characters that XML must escape.
+        [TestMethod]
+        public void RemovedPage_ProjectPathWithXmlSpecialCharacters_DeletesGeneratedHeaders()
+        {
+            Cleanup();
+            _projectDir = Path.Combine(Path.GetTempPath(), "RemovedXamlItemTests_R&D'_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(OutputDir);
+
+            AssertRemovedPageCodeDeleted("CppWinRT", new[] { "MainPage.xaml.g.h", "MainPage.xaml.g.hpp" }, new[] { "EmptyPage.xaml.g.h", "EmptyPage.xaml.g.hpp" });
         }
 
         // A design-time build shares the output folder and saved state with the real build, but its @(Page) can
@@ -410,21 +464,39 @@ namespace UnitTests
             return pastShortcut;
         }
 
-        // Gives the compiler an MSBuild logger and returns the warning messages it logs.
-        private static List<string> AttachLogger(object compiler)
+        // Gives the compiler the logger the compiler executable uses (it records the entries that the CompileXaml task
+        // later logs to MSBuild) and returns its warnings.
+        private static LoggedWarnings AttachLogger(object compiler)
         {
-            Type loggerType = Compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.Tasks.MSBuildLogger", true);
-            ConstructorInfo loggerCtor = loggerType.GetConstructors(Instance)[0];
-            Type helperType = loggerCtor.GetParameters()[0].ParameterType;
-            ConstructorInfo helperCtor = Array.Find(helperType.GetConstructors(), c =>
+            object logger = Activator.CreateInstance(Compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.Executable.ConsoleLogger", true), true);
+            Set(compiler, "Log", logger);
+            return new LoggedWarnings((IList)logger.GetType().GetProperty("Entries", Instance).GetValue(logger));
+        }
+
+        private class LoggedWarnings
+        {
+            private readonly IList _entries;
+
+            public LoggedWarnings(IList entries)
             {
-                ParameterInfo[] p = c.GetParameters();
-                return p.Length == 2 && p[0].ParameterType.Name == "IBuildEngine" && p[1].ParameterType == typeof(string);
-            });
-            NullInterfaceProxy engineProxy = new NullInterfaceProxy(helperCtor.GetParameters()[0].ParameterType);
-            object taskLogger = helperCtor.Invoke(new object[] { engineProxy.GetTransparentProxy(), "CompileXaml" });
-            Set(compiler, "Log", loggerCtor.Invoke(new object[] { taskLogger }));
-            return engineProxy.Warnings;
+                _entries = entries;
+            }
+
+            public List<string> Messages
+            {
+                get
+                {
+                    List<string> messages = new List<string>();
+                    foreach (object entry in _entries)
+                    {
+                        if (entry.GetType().GetProperty("Type").GetValue(entry).ToString() == "Warning")
+                        {
+                            messages.Add((string)entry.GetType().GetProperty("Message").GetValue(entry));
+                        }
+                    }
+                    return messages;
+                }
+            }
         }
 
         private static ICollection<string> PendingOrphanedCode(object compiler)
@@ -531,30 +603,6 @@ namespace UnitTests
                 keys.Add((string)key);
             }
             return keys;
-        }
-
-        // Implements an MSBuild interface of the compiler's own Microsoft.Build.Framework version (which differs
-        // from the one this test assembly references) with no-op members, and records logged warnings.
-        private class NullInterfaceProxy : RealProxy
-        {
-            public NullInterfaceProxy(Type interfaceType) : base(interfaceType) { }
-
-            public List<string> Warnings { get; } = new List<string>();
-
-            public override IMessage Invoke(IMessage msg)
-            {
-                IMethodCallMessage call = (IMethodCallMessage)msg;
-                if (call.MethodName == "LogWarningEvent" && call.ArgCount == 1 && call.GetArg(0) != null)
-                {
-                    object args = call.GetArg(0);
-                    Warnings.Add((string)args.GetType().GetProperty("Message").GetValue(args));
-                }
-                Type returnType = ((MethodInfo)call.MethodBase).ReturnType;
-                object value = returnType == typeof(void) ? null
-                    : returnType == typeof(string) ? string.Empty
-                    : returnType.IsValueType ? Activator.CreateInstance(returnType) : null;
-                return new ReturnMessage(value, null, 0, call.LogicalCallContext, call);
-            }
         }
     }
 }
