@@ -10,7 +10,6 @@
 static constexpr auto c_popupBorderName = L"PopupBorder"sv;
 static constexpr auto c_popupBackdropName = L"PopupBackdrop"sv;
 static constexpr auto c_editableTextName = L"EditableText"sv;
-static constexpr auto c_editableTextBorderName = L"BorderElement"sv;
 static constexpr auto c_overlayCornerRadiusKey = L"OverlayCornerRadius"sv;
 GlobalDependencyProperty ComboBoxHelper::s_DropDownEventRevokersProperty{ nullptr };
 
@@ -103,7 +102,7 @@ void ComboBoxHelper::OnDropDownOpened(const winrt::IInspectable& sender, const w
     // Use dispatcher to make sure we get correct VerticalOffset.
     if(auto dispatcherQueue = winrt::DispatcherQueue::GetForCurrentThread())
     {
-        auto result = dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler([comboBox]()
+        (void)dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler([comboBox]()
         {
             UpdateCornerRadius(comboBox, /*IsDropDownOpen=*/true);
         }));
@@ -149,17 +148,18 @@ void ComboBoxHelper::UpdateCornerRadius(const winrt::ComboBox& comboBox, bool is
             textBoxRadius = cornerRadiusConverter->Convert(textBoxRadius, textBoxRadiusFilter);
         }
 
-        if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, comboBox))
+        const auto controlProtected = comboBox.as<winrt::IControlProtected>();
+        if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
         {
             popupBorder.CornerRadius(popupRadius);
         }
 
-        if (auto popupBackdrop = GetTemplateChildT<winrt::SystemBackdropElement>(c_popupBackdropName, comboBox))
+        if (auto popupBackdrop = GetTemplateChildT<winrt::SystemBackdropElement>(c_popupBackdropName, controlProtected))
         {
             popupBackdrop.CornerRadius(popupRadius);
         }
 
-        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, comboBox))
+        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, controlProtected))
         {
             textBox.CornerRadius(textBoxRadius);
         }
@@ -169,9 +169,10 @@ void ComboBoxHelper::UpdateCornerRadius(const winrt::ComboBox& comboBox, bool is
 bool ComboBoxHelper::IsPopupOpenDown(const winrt::ComboBox& comboBox)
 {
     double verticalOffset = 0;
-    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, comboBox))
+    const auto controlProtected = comboBox.as<winrt::IControlProtected>();
+    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
     {
-        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, comboBox))
+        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, controlProtected))
         {
             const auto transform = popupBorder.TransformToVisual(textBox);
             const auto popupTop = transform.TransformPoint(winrt::Point(0, 0));

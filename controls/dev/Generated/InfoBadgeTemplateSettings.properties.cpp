@@ -55,7 +55,7 @@ void InfoBadgeTemplateSettingsProperties::ClearProperties()
 
 void InfoBadgeTemplateSettingsProperties::IconElement(winrt::IconElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBadgeTemplateSettings*>(this)->SetValue(s_IconElementProperty, ValueHelper<winrt::IconElement>::BoxValueIfNecessary(value));
     }
@@ -68,7 +68,7 @@ winrt::IconElement InfoBadgeTemplateSettingsProperties::IconElement()
 
 void InfoBadgeTemplateSettingsProperties::InfoBadgeCornerRadius(winrt::CornerRadius const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBadgeTemplateSettings*>(this)->SetValue(s_InfoBadgeCornerRadiusProperty, ValueHelper<winrt::CornerRadius>::BoxValueIfNecessary(value));
     }

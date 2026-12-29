@@ -62,8 +62,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     VerifyItemTexts(items, "A", "B", "C", "D");
                     recorder.VerifyCountsSeenByHandler(1, 2, 3, 4);
 
-                    // IndexOf/Contains are only exercised on a non-empty collection (see product concern about
-                    // SwipeItems::IndexOf range-checking its out parameter).
                     Verify.AreEqual(0, items.IndexOf(a), "IndexOf first item");
                     Verify.AreEqual(2, items.IndexOf(c), "IndexOf middle item");
                     Verify.AreEqual(3, items.IndexOf(d), "IndexOf last item");
@@ -107,6 +105,57 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     items.Add(a);
                     VerifyItemTexts(items, "A");
                     recorder.VerifyCountsSeenByHandler(1, 2, 3, 4, 4, 3, 2, 1, 0);
+                }
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Contains, IndexOf and Remove on an empty SwipeItems report that the item isn't there instead of failing, so an app can add an item only if it is missing.")]
+        public void SwipeItemsSearchAndRemoveWorkOnEmptyCollection()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var items = new SwipeItems();
+                var a = new SwipeItem { Text = "A" };
+                var b = new SwipeItem { Text = "B" };
+
+                using (var recorder = new VectorChangedRecorder(items))
+                {
+                    VerifyDoesNotThrow(() => Verify.IsFalse(items.Contains(a), "Contains on a new SwipeItems"),
+                        "Contains on an empty SwipeItems must not throw.");
+                    VerifyDoesNotThrow(() => Verify.AreEqual(-1, items.IndexOf(a), "IndexOf on a new SwipeItems"),
+                        "IndexOf on an empty SwipeItems must not throw.");
+                    VerifyDoesNotThrow(() => Verify.IsFalse(items.Remove(a), "Remove on a new SwipeItems"),
+                        "Remove on an empty SwipeItems must not throw.");
+                    VerifyDoesNotThrow(() => Verify.IsFalse(items.Contains(null), "Contains null on a new SwipeItems"),
+                        "Contains null on an empty SwipeItems must not throw.");
+                    recorder.VerifyCountsSeenByHandler();
+
+                    VerifyDoesNotThrow(() =>
+                    {
+                        if (!items.Contains(a))
+                        {
+                            items.Add(a);
+                        }
+                        VerifyItemTexts(items, "A");
+                        recorder.VerifyCountsSeenByHandler(1);
+                    }, "Adding the first item only if it is missing must not throw.");
+
+                    VerifyDoesNotThrow(() =>
+                    {
+                        Verify.IsTrue(items.Contains(a), "Contains present item");
+                        Verify.AreEqual(0, items.IndexOf(a), "IndexOf present item");
+                        Verify.IsFalse(items.Contains(b), "Contains absent item");
+                        Verify.AreEqual(-1, items.IndexOf(b), "IndexOf absent item");
+                        Verify.IsFalse(items.Remove(b), "Remove absent item");
+                        Verify.IsTrue(items.Remove(a), "Remove present item");
+
+                        Verify.IsFalse(items.Contains(a), "Contains after the last item was removed");
+                        Verify.AreEqual(-1, items.IndexOf(a), "IndexOf after the last item was removed");
+                        Verify.IsFalse(items.Remove(a), "Remove after the last item was removed");
+                        VerifyItemTexts(items);
+                        recorder.VerifyCountsSeenByHandler(1, 0);
+                    }, "Searching a SwipeItems that was emptied again must not throw.");
                 }
             });
         }

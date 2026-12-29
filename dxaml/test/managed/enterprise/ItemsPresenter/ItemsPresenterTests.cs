@@ -155,8 +155,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelDown()");
-            TestServices.InputHelper.ScrollMouseWheel(list, -10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, -10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsGreaterThan(scrollViewer.VerticalOffset, lastOffset); // logical offsets
@@ -164,8 +163,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelUp()");
-            TestServices.InputHelper.ScrollMouseWheel(list, 10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, 10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsLessThan(scrollViewer.VerticalOffset, lastOffset);
@@ -180,8 +178,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelRight()");
-            TestServices.InputHelper.ScrollMouseWheel(list, -10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, -10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsGreaterThan(scrollViewer.HorizontalOffset, lastOffset); // logical offsets
@@ -189,12 +186,22 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelLeft()");
-            TestServices.InputHelper.ScrollMouseWheel(list, 10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, 10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsLessThan(scrollViewer.HorizontalOffset, lastOffset);
             });
+        }
+
+        private void ScrollMouseWheelAndWaitForViewChanged(ListView list, ScrollViewer scrollViewer, int numberOfWheelClicks)
+        {
+            // WaitForIdle does not wait for injected input, so wait for the event that the new offset raises.
+            using (var viewChanged = new EventTester<ScrollViewer, ScrollViewerViewChangedEventArgs>(scrollViewer, "ViewChanged"))
+            {
+                TestServices.InputHelper.ScrollMouseWheel(list, numberOfWheelClicks);
+                viewChanged.Wait(TimeSpan.FromSeconds(10));
+            }
+            TestServices.WindowHelper.WaitForIdle();
         }
 
         [TestMethod]

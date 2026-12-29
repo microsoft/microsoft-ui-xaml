@@ -23,6 +23,7 @@
 #include <FocusTestHelper.h>
 #include "KeyboardInjectionOverride.h"
 #include <Utils.h>
+#include <InputRoutingHelper.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace Microsoft::UI::Xaml::Media;
@@ -1072,6 +1073,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             comboBox->SelectedIndex = 19;
         });
+        // The dropdown that just closed covered the ComboBox.
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"CanOpenWithTouch: Open the ComboBox with touch input.");
         TestServices::InputHelper->Tap(comboBox);

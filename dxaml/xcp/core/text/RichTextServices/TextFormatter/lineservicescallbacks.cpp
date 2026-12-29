@@ -893,6 +893,7 @@ LSERR RichTextServices::LineServicesDrawUnderline(
     LsRun *pLsRun;
     const TextCharactersRun *pTextRun;
     XPOINTF position;
+    XRECTF_RB clipRect;
 
     pLsHostContext = reinterpret_cast<LsHostContext *>(pols);
     pLsRun = reinterpret_cast<LsRun *>(plsrun);
@@ -906,6 +907,7 @@ LSERR RichTextServices::LineServicesDrawUnderline(
 
     position.x = TextDpi::FromTextDpi(pptStart->x);
     position.y = TextDpi::FromTextDpi(pptStart->y);
+    clipRect = MakeClipRectForGlyphRun(pRectClip, pptStart, pLsRun->GetBidiLevel());
 
     IFCTEXT(pLsHostContext->pDrawingContext->DrawLine(
         position,
@@ -913,7 +915,7 @@ LSERR RichTextServices::LineServicesDrawUnderline(
         TextDpi::FromTextDpi(dvpUL),
         RtlFromLSTFLOW(lstflow),
         pTextRun->GetProperties()->GetForegroundBrushSource(),
-        &MakeClipRectForGlyphRun(pRectClip, pptStart, pLsRun->GetBidiLevel())
+        &clipRect
         ));
 
 Cleanup:
@@ -1068,6 +1070,7 @@ LSERR RichTextServices::LineServicesDrawTextRun(
         XUINT32 glyphCount = static_cast<XUINT32>(cwchRun);
         XUINT32 glyphIndex;
         XPOINTF position;
+        XRECTF_RB clipRect;
 
         ASSERT(pLsRun->GetTextRun()->GetType() == TextRunType::Text);
         pTextRun = reinterpret_cast<const TextCharactersRun*>(pLsRun->GetTextRun());
@@ -1105,13 +1108,14 @@ LSERR RichTextServices::LineServicesDrawTextRun(
 
         position.x = TextDpi::FromTextDpi(pptText->x);
         position.y = TextDpi::FromTextDpi(pptText->y);
+        clipRect = MakeClipRectForGlyphRun(pRectClip, pptText, pLsRun->GetBidiLevel());
 
         IFC_FROM_HRESULT_RTS(pLsHostContext->pDrawingContext->DrawGlyphRun(
                 position,
                 TextDpi::FromTextDpi(dupRun),
                 pGlyphRun,
                 pTextRun->GetProperties()->GetForegroundBrushSource(),
-                &MakeClipRectForGlyphRun(pRectClip, pptText, pLsRun->GetBidiLevel())
+                &clipRect
                 ));
         pGlyphRun = NULL;
     }
@@ -1155,14 +1159,13 @@ LSERR RichTextServices::LineServicesFInterruptShaping(
     )
 {
     Result::Enum  txhr  = Result::Success;
-    LsHostContext *pLsHostContext = NULL;
     LsRun *pLsRunFirst = NULL;
     LsRun *pLsRunSecond = NULL;
     const TextCharactersRun *pTextRunFirst = NULL;
     const TextCharactersRun *pTextRunSecond = NULL;
     bool merge = false;
 
-    pLsHostContext = reinterpret_cast<LsHostContext *>(pols);
+    UNREFERENCED_PARAMETER(pols);
     pLsRunFirst = reinterpret_cast<LsRun *>(plsrunFirst);
     pLsRunSecond = reinterpret_cast<LsRun *>(plsrunSecond);
 
@@ -1627,12 +1630,14 @@ Cleanup:
     if (pLsRun->GetFontFace() != NULL)
     {
         XPOINT position;
+        XRECTF_RB clipRect;
         const TextCharactersRun *pTextRun = reinterpret_cast<const TextCharactersRun*>(pLsRun->GetTextRun());
 
         ASSERT(pLsRun->GetTextRun()->GetType() == TextRunType::Text);
 
         position.x = pptRun->x;
         position.y = pptRun->y;
+        clipRect = MakeClipRectForGlyphRun(pRectClip, pptRun, pLsRun->GetBidiLevel());
 
         IFC_FROM_HRESULT_RTS(pLsHostContext->pDrawingContext->DrawGlyphs(
             position,
@@ -1653,7 +1658,7 @@ Cleanup:
             pLsRun->GetBidiLevel(),
             &pLsRun->GetScriptAnalysis(),
             pTextRun->GetProperties()->GetForegroundBrushSource(),
-            &MakeClipRectForGlyphRun(pRectClip, pptRun, pLsRun->GetBidiLevel())
+            &clipRect
             ));
     }
 

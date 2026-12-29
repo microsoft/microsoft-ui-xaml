@@ -76,7 +76,7 @@ CVirtualSurfaceImageSource::Initialize(
 _Check_return_ HRESULT
 CVirtualSurfaceImageSource::Invalidate(_In_ XRECT invalidateRect)
 {
-    XRECT surfaceBounds = { 0, 0, GetWidth(), GetHeight() };
+    XRECT surfaceBounds = { 0, 0, static_cast<XINT32>(GetWidth()), static_cast<XINT32>(GetHeight()) };
 
     // Can't call Invalidate while there is a pending BeginDraw
     if (IsDrawing())
@@ -272,7 +272,7 @@ _Check_return_ HRESULT CVirtualSurfaceImageSource::CalculateBounds(
 
     XRECT_RB visibleBounds;
 
-    XRECT_RB surfaceBounds = { 0, 0, GetWidth(), GetHeight() };
+    XRECT_RB surfaceBounds = { 0, 0, static_cast<XINT32>(GetWidth()), static_cast<XINT32>(GetHeight()) };
 
     // for each parent
     auto parentCount = GetParentCount();
@@ -444,7 +444,7 @@ CVirtualSurfaceImageSource::CalculateNeededUpdates()
 
     // Compute the intersection of the desired bounds and the bounds of the VSIS.
     // Only rects inside of this intersection will be returned.
-    XRECT_RB surfaceBoundsRB = { 0, 0, GetWidth(), GetHeight() };
+    XRECT_RB surfaceBoundsRB = { 0, 0, static_cast<XINT32>(GetWidth()), static_cast<XINT32>(GetHeight()) };
 
     // If only high-priority updates are desired, then request only those.
     XRECT_RB maximumRect = m_wantHighPriorityUpdates ? m_highPriorityDesiredBounds : m_desiredBounds;
@@ -1172,7 +1172,7 @@ CVirtualSurfaceImageSource::HandleLostResources()
     if (m_pImageSurfaceWrapper != NULL &&
         m_pImageSurfaceWrapper->CheckForLostHardwareResources())
     {
-        XRECT surfaceBounds = { 0, 0, GetWidth(), GetHeight() };
+        XRECT surfaceBounds = { 0, 0, static_cast<XINT32>(GetWidth()), static_cast<XINT32>(GetHeight()) };
         IFCFAILFAST(Invalidate(surfaceBounds));
 
         // Device lost recovery frees all tiles

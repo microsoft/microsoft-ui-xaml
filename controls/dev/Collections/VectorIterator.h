@@ -21,7 +21,7 @@ struct ComposableBasePointersImplTTypeForIterator<false>
 template <typename T, bool isBindable, bool isDependencyObjectBase>
 struct VectorIteratorTraits: ComposableBasePointersImplTTypeForIterator<isDependencyObjectBase>
 {
-    using T_type = typename T;
+    using T_type = T;
     using VectorType = typename winrt::IVector<T>;
     using IteratorType = typename winrt::IIterator<T>;
 };
@@ -40,7 +40,7 @@ template <typename T, bool isBindable = false, bool isDependencyObjectBase = tru
 class VectorIterator : 
     public ReferenceTracker<
         VectorIterator<T, isBindable, isDependencyObjectBase, Traits>,
-        typename reference_tracker_implements_t<typename Traits::IteratorType>::type>
+        reference_tracker_implements_t<typename Traits::IteratorType>::template type>
 {
 public:
     VectorIterator(typename Traits::VectorType const& vector)

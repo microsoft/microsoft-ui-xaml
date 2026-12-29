@@ -1835,6 +1835,8 @@ ToolTipService::GetInitialShowDelay(
     case AutomaticToolTipInputMode::Keyboard:
         ulSPIGetMouseHoverTimeTicks *= 2;
         break;
+    case AutomaticToolTipInputMode::None:
+        break;
     }
 
     initialShowDelayTimeSpan.Duration = ulSPIGetMouseHoverTimeTicks;
@@ -2036,6 +2038,9 @@ ToolTipPositioning::MoveNearRect(
     case xaml_primitives::PlacementMode_Bottom:
         ptOffset.y = rcWindowToTract.bottom - rcWindow.top;
         ptOffset.x = 0;
+        break;
+    case xaml_primitives::PlacementMode_Mouse:
+        break;
     }
     RECT rcOffset = rcWindow;
     OffsetRect(&rcOffset, ptOffset);
@@ -2140,6 +2145,8 @@ ToolTipPositioning::CanPositionRelativeOnSide(
             nAvailableHeight = constraint.bottom - windowToTrack.bottom;
         }
         break;
+    case xaml_primitives::PlacementMode_Mouse:
+        break;
     }
     return ((nAvailableWidth >= RECTWIDTH(rcWindow)) &&
             (nAvailableHeight >= RECTHEIGHT(rcWindow)));
@@ -2167,6 +2174,8 @@ ToolTipPositioning::PositionRelativeOnSide(
         {
             rcAdjusted = HorizontallyCenterRect(windowToTrack, MoveNearRect(rcWindow, windowToTrack, nSide));
         }
+        break;
+    case xaml_primitives::PlacementMode_Mouse:
         break;
     }
 
@@ -2253,6 +2262,8 @@ ToolTipPositioning::QueryRelativePosition(
         case xaml_primitives::PlacementMode_Right:
             nSideOpposite = xaml_primitives::PlacementMode_Left;
             fTriedLeft = true;
+            break;
+        case xaml_primitives::PlacementMode_Mouse:
             break;
         }
 
@@ -2354,6 +2365,9 @@ ToolTipPositioning::QueryRelativePosition(
                             rcAdjusted = MoveRectToPoint(rcFlyout, pt.x, pt.y);
                             rcAdjusted = HorizontallyCenterRect(constraintDockTo, rcAdjusted);
                         }
+                        break;
+
+                    case xaml_primitives::PlacementMode_Mouse:
                         break;
                     }
 
