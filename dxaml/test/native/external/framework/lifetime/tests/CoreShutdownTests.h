@@ -66,6 +66,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(XamlRootReleasedOffThreadAfterCoreShutdown)
+            TEST_METHOD_PROPERTY(L"Description", L"The test keeps the window's XamlRoot while XAML shuts down, then releases it on the test thread without tearing down the content root off its UI thread.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(SelectorReleasedOffThreadAfterCoreShutdown)
             TEST_METHOD_PROPERTY(L"Description", L"The test keeps a ListView while XAML shuts down, then releases it on the test thread, so the Selector is destroyed off its UI thread.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
