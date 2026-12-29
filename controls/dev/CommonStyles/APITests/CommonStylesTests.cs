@@ -31,6 +31,157 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public class CommonStylesApiTests : ApiTestBase
     {
         [TestMethod]
+        public void VerifyListViewLightweightStylingOnPopupReopen()
+        {
+            ToggleButton toggle = null;
+            Popup popup = null;
+            ListView listView = null;
+            WeakReference<ListViewItem> firstContainer = null;
+            WeakReference<ListViewItemPresenter> firstPresenter = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <StackPanel.Resources>
+                            <SolidColorBrush x:Key='ListViewItemBackground' Color='Blue'/>
+                            <SolidColorBrush x:Key='ListViewItemBackgroundPointerOver' Color='Red'/>
+                            <SolidColorBrush x:Key='ListViewItemBackgroundPressed' Color='Yellow'/>
+                        </StackPanel.Resources>
+                        <ToggleButton x:Name='Toggle' Content='Open'/>
+                        <Popup x:Name='Popup'>
+                            <ListView x:Name='List' Width='200' Height='120' SelectionMode='None'/>
+                        </Popup>
+                    </StackPanel>");
+                toggle = (ToggleButton)root.FindName("Toggle");
+                popup = (Popup)root.FindName("Popup");
+                listView = (ListView)root.FindName("List");
+                listView.ItemsSource = new[] { "First", "Second" };
+                toggle.Checked += (sender, args) => popup.IsOpen = true;
+                toggle.Unchecked += (sender, args) => popup.IsOpen = false;
+                Content = root;
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                for (int opening = 0; opening < 3; opening++)
+                {
+                    RunOnUIThread.Execute(() => toggle.IsChecked = true);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(popup.IsOpen);
+                        var container = listView.ContainerFromIndex(1) as ListViewItem;
+                        Verify.IsNotNull(container);
+                        var presenter = GetVisualChildByName(container, "Root") as ListViewItemPresenter;
+                        Verify.IsNotNull(presenter);
+
+                        if (opening == 0)
+                        {
+                            firstContainer = new WeakReference<ListViewItem>(container);
+                            firstPresenter = new WeakReference<ListViewItemPresenter>(presenter);
+                        }
+                        else
+                        {
+                            Verify.IsTrue(firstContainer.TryGetTarget(out var originalContainer));
+                            Verify.IsTrue(firstPresenter.TryGetTarget(out var originalPresenter));
+                            Verify.AreSame(originalContainer, container, "Reopening must exercise the retained container.");
+                            Verify.AreSame(originalPresenter, presenter, "Reopening must exercise the retained template.");
+                        }
+
+                        Verify.AreEqual(Colors.Blue, ((SolidColorBrush)container.Background).Color);
+                        Verify.AreEqual(Colors.Red, ((SolidColorBrush)presenter.PointerOverBackground).Color);
+                        Verify.AreEqual(Colors.Yellow, ((SolidColorBrush)presenter.PressedBackground).Color);
+                        toggle.IsChecked = false;
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => toggle.IsChecked = false);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
+        public void VerifyEditableComboBoxLightweightStylingOnReopen()
+        {
+            ComboBox comboBox = null;
+            WeakReference<ComboBoxItem> firstContainer = null;
+            WeakReference<Border> firstPopupBorder = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                var root = (StackPanel)XamlReader.Load(
+                    @"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                  xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <StackPanel.Resources>
+                            <SolidColorBrush x:Key='ComboBoxDropDownBackground' Color='Blue'/>
+                            <SolidColorBrush x:Key='ComboBoxItemBackground' Color='Yellow'/>
+                            <SolidColorBrush x:Key='ComboBoxItemBackgroundPointerOver' Color='Red'/>
+                        </StackPanel.Resources>
+                        <ComboBox x:Name='ComboBox' Width='200' IsEditable='True'/>
+                    </StackPanel>");
+                comboBox = (ComboBox)root.FindName("ComboBox");
+                comboBox.ItemsSource = new[] { "First", "Second" };
+                Content = root;
+            });
+            IdleSynchronizer.Wait();
+
+            try
+            {
+                for (int opening = 0; opening < 3; opening++)
+                {
+                    RunOnUIThread.Execute(() => comboBox.IsDropDownOpen = true);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.IsTrue(comboBox.IsDropDownOpen);
+                        var popup = VisualTreeHelper.GetOpenPopupsForXamlRoot(comboBox.XamlRoot).Single();
+                        var popupBorder = GetVisualChildByName(popup.Child, "PopupBorder") as Border;
+                        Verify.IsNotNull(popupBorder);
+                        var container = comboBox.ContainerFromIndex(1) as ComboBoxItem;
+                        Verify.IsNotNull(container);
+                        Verify.IsFalse(container.IsSelected);
+                        var layoutRoot = GetVisualChildByName(container, "LayoutRoot") as Grid;
+                        Verify.IsNotNull(layoutRoot);
+
+                        if (opening == 0)
+                        {
+                            firstContainer = new WeakReference<ComboBoxItem>(container);
+                            firstPopupBorder = new WeakReference<Border>(popupBorder);
+                        }
+                        else
+                        {
+                            Verify.IsTrue(firstContainer.TryGetTarget(out var originalContainer));
+                            Verify.IsTrue(firstPopupBorder.TryGetTarget(out var originalPopupBorder));
+                            Verify.AreSame(originalContainer, container, "Reopening must exercise the retained container.");
+                            Verify.AreSame(originalPopupBorder, popupBorder, "Reopening must exercise the retained popup template.");
+                        }
+
+                        Verify.IsTrue(VisualStateManager.GoToState(container, "Normal", false));
+                        Verify.AreEqual(Colors.Yellow, ((SolidColorBrush)layoutRoot.Background).Color);
+                        Verify.IsTrue(VisualStateManager.GoToState(container, "PointerOver", false));
+                        Verify.AreEqual(Colors.Red, ((SolidColorBrush)layoutRoot.Background).Color);
+                        Verify.IsTrue(VisualStateManager.GoToState(container, "Normal", false));
+                        comboBox.IsDropDownOpen = false;
+                    });
+                    IdleSynchronizer.Wait();
+                }
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => comboBox.IsDropDownOpen = false);
+                IdleSynchronizer.Wait();
+            }
+        }
+
+        [TestMethod]
         public void VerifyAllThemesContainSameResourceKeys()
         {
             bool dictionariesContainSameElements = true;
@@ -416,6 +567,108 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyCommandBarOverflowUsesSystemBackdrop()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var commandBar = OpenCommandBarOverflow(resources: "", commandBarAttributes: "", out UIElement popupChild);
+                var presenter = FindVisualChild<CommandBarOverflowPresenter>(popupChild);
+                var backdropElement = FindVisualChild<SystemBackdropElement>(presenter);
+
+                Verify.IsTrue(presenter.Background is SolidColorBrush brush && brush.Color.A == 0, "The overflow presenter's background should be transparent so the backdrop shows through.");
+                Verify.IsNotNull(backdropElement, "The overflow presenter's template should host a SystemBackdropElement.");
+                Verify.IsTrue(backdropElement.SystemBackdrop is DesktopAcrylicBackdrop, "The overflow backdrop should be desktop acrylic.");
+                commandBar.IsOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyCommandBarOverflowPresenterBackgroundLightweightStyling()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var commandBar = OpenCommandBarOverflow(
+                    resources: "<SolidColorBrush x:Key='CommandBarOverflowPresenterBackground' Color='Red' />",
+                    commandBarAttributes: "",
+                    out UIElement popupChild);
+                var presenter = FindVisualChild<CommandBarOverflowPresenter>(popupChild);
+
+                Verify.AreEqual(Microsoft.UI.Colors.Red, ((SolidColorBrush)presenter.Background).Color);
+                commandBar.IsOpen = false;
+            });
+        }
+
+        [TestMethod]
+        public void VerifyCommandBarOverflowCustomPresenterTemplateHasNoSystemBackdrop()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var commandBar = OpenCommandBarOverflow(
+                    resources: @"<Style x:Key='CustomPresenterStyle' TargetType='CommandBarOverflowPresenter'>
+                                    <Setter Property='Template'>
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType='CommandBarOverflowPresenter'>
+                                                <Grid Background='{TemplateBinding Background}'>
+                                                    <ItemsPresenter />
+                                                </Grid>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>",
+                    commandBarAttributes: "CommandBarOverflowPresenterStyle='{StaticResource CustomPresenterStyle}'",
+                    out UIElement popupChild);
+
+                Verify.IsNull(FindVisualChild<SystemBackdropElement>(popupChild), "A custom overflow presenter template should not get the default backdrop.");
+                commandBar.IsOpen = false;
+            });
+        }
+
+        // Opens a CommandBar's overflow and returns the CommandBar and the overflow popup's child. Must be called on the UI thread.
+        private CommandBar OpenCommandBarOverflow(string resources, string commandBarAttributes, out UIElement popupChild)
+        {
+            var root = (StackPanel)XamlReader.Load(
+                $@"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                        <StackPanel.Resources>{resources}</StackPanel.Resources>
+                        <CommandBar x:Name='TestCommandBar' {commandBarAttributes}>
+                            <AppBarButton Icon='AddFriend'/>
+                            <CommandBar.SecondaryCommands>
+                                <AppBarButton Label='Like'/>
+                                <AppBarButton Label='Dislike'/>
+                            </CommandBar.SecondaryCommands>
+                        </CommandBar>
+                  </StackPanel>");
+
+            var commandBar = (CommandBar)root.FindName("TestCommandBar");
+            Content = root;
+            Content.UpdateLayout();
+            commandBar.IsOpen = true;
+            Content.UpdateLayout();
+            popupChild = VisualTreeHelper.GetOpenPopupsForXamlRoot(Content.XamlRoot).Last().Child;
+            return commandBar;
+        }
+
+        private static T FindVisualChild<T>(DependencyObject root) where T : DependencyObject
+        {
+            if (root is T match)
+            {
+                return match;
+            }
+
+            int childCount = VisualTreeHelper.GetChildrenCount(root);
+            for (int i = 0; i < childCount; i++)
+            {
+                T visualChild = FindVisualChild<T>(VisualTreeHelper.GetChild(root, i));
+                if (visualChild != null)
+                {
+                    return visualChild;
+                }
+            }
+
+            return null;
+        }
+
+        [TestMethod]
         public void VerifyAppBarButtonLightweightStyling()
         {
             StackPanel root = null;
@@ -690,6 +943,305 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
                 IdleSynchronizer.Wait();
             }
+        }
+
+        [TestMethod]
+        public void VerifyDatePickerRepeatedUpdatesAndFormatterCaching()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var datePicker = new DatePicker
+                {
+                    Header = "Appointment"
+                };
+
+                Content = datePicker;
+                Content.UpdateLayout();
+
+                var flyoutButton = (Button)GetVisualChildByName(datePicker, "FlyoutButton");
+                var dayTextBlock = (TextBlock)GetVisualChildByName(datePicker, "DayTextBlock");
+                var monthTextBlock = (TextBlock)GetVisualChildByName(datePicker, "MonthTextBlock");
+                var yearTextBlock = (TextBlock)GetVisualChildByName(datePicker, "YearTextBlock");
+
+                Verify.IsNotNull(flyoutButton);
+                Verify.IsNotNull(dayTextBlock);
+                Verify.IsNotNull(monthTextBlock);
+                Verify.IsNotNull(yearTextBlock);
+
+                string FormatDate(DateTimeOffset value, string format, string calendarId)
+                {
+                    var baseFormatter = new global::Windows.Globalization.DateTimeFormatting.DateTimeFormatter(format);
+                    var formatter = new global::Windows.Globalization.DateTimeFormatting.DateTimeFormatter(
+                        format,
+                        baseFormatter.Languages,
+                        baseFormatter.GeographicRegion,
+                        calendarId,
+                        baseFormatter.Clock);
+                    return formatter.Format(value);
+                }
+
+                void VerifyFormattedDate(DateTimeOffset expectedDate, string dayFormat, string monthFormat, string yearFormat, string calendarId)
+                {
+                    Verify.AreEqual(FormatDate(expectedDate, dayFormat, calendarId), dayTextBlock.Text);
+                    Verify.AreEqual(FormatDate(expectedDate, monthFormat, calendarId), monthTextBlock.Text);
+                    Verify.AreEqual(FormatDate(expectedDate, yearFormat, calendarId), yearTextBlock.Text);
+
+                    var expectedAutoDate = FormatDate(expectedDate, "day month.full year", calendarId);
+                    var automationName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                    Verify.IsTrue(
+                        automationName.Contains(expectedAutoDate),
+                        $"Expected automation name '{automationName}' to contain '{expectedAutoDate}'.");
+                }
+
+                // Repeated SelectedDate updates across days, months, and years exercise cached formatters.
+                var d1 = new DateTimeOffset(new DateTime(2024, 3, 15, 12, 0, 0));
+                var d2 = new DateTimeOffset(new DateTime(2024, 3, 22, 12, 0, 0));
+                var d3 = new DateTimeOffset(new DateTime(2025, 11, 4, 12, 0, 0));
+
+                datePicker.SelectedDate = d1;
+                VerifyFormattedDate(d1, "day", "{month.full}", "year.full", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+
+                datePicker.SelectedDate = d2;
+                VerifyFormattedDate(d2, "day", "{month.full}", "year.full", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+
+                datePicker.SelectedDate = d3;
+                VerifyFormattedDate(d3, "day", "{month.full}", "year.full", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+
+                // Changing format strings must invalidate each cached formatter independently.
+                datePicker.DayFormat = "{day.integer(2)}";
+                datePicker.MonthFormat = "{month.abbreviated}";
+                datePicker.YearFormat = "{year.abbreviated(2)}";
+                VerifyFormattedDate(d3, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+
+                datePicker.SelectedDate = d1;
+                VerifyFormattedDate(d1, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+
+                // Changing CalendarIdentifier must invalidate all cached formatters including the automation-name formatter.
+                datePicker.CalendarIdentifier = global::Windows.Globalization.CalendarIdentifiers.Japanese;
+                VerifyFormattedDate(d1, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Japanese);
+
+                datePicker.SelectedDate = d3;
+                VerifyFormattedDate(d3, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Japanese);
+
+                datePicker.CalendarIdentifier = global::Windows.Globalization.CalendarIdentifiers.Gregorian;
+                VerifyFormattedDate(d3, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+
+                // Clearing SelectedDate restores placeholders; setting Date directly propagates back.
+                var previousAutoDate = FormatDate(d3, "day month.full year", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+                datePicker.SelectedDate = null;
+                Verify.IsFalse(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton).Contains(previousAutoDate));
+
+                datePicker.Date = d2;
+                Verify.AreEqual(d2, datePicker.SelectedDate);
+                VerifyFormattedDate(d2, "{day.integer(2)}", "{month.abbreviated}", "{year.abbreviated(2)}", global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+
+                // Updating Header or AutomationProperties.Name inside SelectedDateChanged must still refresh the button's accessible label.
+                datePicker.SelectedDateChanged += (s, e) =>
+                {
+                    datePicker.Header = "UpdatedAppointment";
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(datePicker, "HandlerDateLabel");
+                };
+                datePicker.SelectedDate = d1;
+                var handlerDateAutoName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                Verify.IsTrue(
+                    handlerDateAutoName.Contains("HandlerDateLabel"),
+                    $"Expected automation name '{handlerDateAutoName}' to contain 'HandlerDateLabel'.");
+
+                // Legacy FlyoutButton-only template still uses the cached shortdate formatter and invalidates on CalendarIdentifier change.
+                var legacyTemplate = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                       TargetType='DatePicker'>
+                        <Button x:Name='FlyoutButton' />
+                    </ControlTemplate>");
+                var legacyPicker = new DatePicker
+                {
+                    Template = legacyTemplate,
+                    SelectedDate = d1
+                };
+                Content = legacyPicker;
+                Content.UpdateLayout();
+
+                var legacyButton = (Button)GetVisualChildByName(legacyPicker, "FlyoutButton");
+                Verify.IsNotNull(legacyButton);
+                Verify.AreEqual(FormatDate(d1, "shortdate", global::Windows.Globalization.CalendarIdentifiers.Gregorian), legacyButton.Content as string);
+
+                legacyPicker.SelectedDate = d3;
+                Verify.AreEqual(FormatDate(d3, "shortdate", global::Windows.Globalization.CalendarIdentifiers.Gregorian), legacyButton.Content as string);
+
+                legacyPicker.CalendarIdentifier = global::Windows.Globalization.CalendarIdentifiers.Japanese;
+                Verify.AreEqual(FormatDate(d3, "shortdate", global::Windows.Globalization.CalendarIdentifiers.Japanese), legacyButton.Content as string);
+
+                // Templating off-tree and moving through Loaded/Unloaded/Loaded cycles keeps updates working cleanly.
+                var offTreePicker = new DatePicker { SelectedDate = d1 };
+                offTreePicker.ApplyTemplate();
+                Content = offTreePicker;
+                Content.UpdateLayout();
+                Content = null;
+                Content = offTreePicker;
+                Content.UpdateLayout();
+                offTreePicker.SelectedDate = d2;
+                var offTreeDay = (TextBlock)GetVisualChildByName(offTreePicker, "DayTextBlock");
+                Verify.IsNotNull(offTreeDay);
+                Verify.AreEqual(FormatDate(d2, "day", global::Windows.Globalization.CalendarIdentifiers.Gregorian), offTreeDay.Text);
+            });
+        }
+
+        [TestMethod]
+        public void VerifyTimePickerRepeatedUpdatesAndFormatterCaching()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var timePicker = new TimePicker
+                {
+                    Header = "Alarm",
+                    ClockIdentifier = global::Windows.Globalization.ClockIdentifiers.TwelveHour
+                };
+
+                Content = timePicker;
+                Content.UpdateLayout();
+
+                var flyoutButton = (Button)GetVisualChildByName(timePicker, "FlyoutButton");
+                var hourTextBlock = (TextBlock)GetVisualChildByName(timePicker, "HourTextBlock");
+                var minuteTextBlock = (TextBlock)GetVisualChildByName(timePicker, "MinuteTextBlock");
+                var periodTextBlock = (TextBlock)GetVisualChildByName(timePicker, "PeriodTextBlock");
+
+                Verify.IsNotNull(flyoutButton);
+                Verify.IsNotNull(hourTextBlock);
+                Verify.IsNotNull(minuteTextBlock);
+                Verify.IsNotNull(periodTextBlock);
+
+                string FormatTime(TimeSpan time, string format, string clockId)
+                {
+                    var cal = new global::Windows.Globalization.Calendar();
+                    cal.ChangeCalendarSystem(global::Windows.Globalization.CalendarIdentifiers.Gregorian);
+                    cal.ChangeClock(clockId);
+                    cal.Year = 2011;
+                    cal.Month = 7;
+                    cal.Day = 21;
+                    if (clockId == global::Windows.Globalization.ClockIdentifiers.TwelveHour)
+                    {
+                        cal.Period = cal.FirstPeriodInThisDay;
+                        cal.Hour = 12;
+                    }
+                    else
+                    {
+                        cal.Hour = 0;
+                    }
+                    cal.Minute = 0;
+                    cal.Second = 0;
+                    cal.Nanosecond = 0;
+                    cal.AddMinutes((int)time.TotalMinutes);
+
+                    var baseFormatter = new global::Windows.Globalization.DateTimeFormatting.DateTimeFormatter(format);
+                    var formatter = new global::Windows.Globalization.DateTimeFormatting.DateTimeFormatter(
+                        format,
+                        baseFormatter.Languages,
+                        baseFormatter.GeographicRegion,
+                        baseFormatter.Calendar,
+                        clockId);
+                    return formatter.Format(cal.GetDateTime());
+                }
+
+                void VerifyFormattedTime(TimeSpan expectedTime, string clockId)
+                {
+                    Verify.AreEqual(FormatTime(expectedTime, "{hour.integer(1)}", clockId), hourTextBlock.Text);
+                    Verify.AreEqual(FormatTime(expectedTime, "{minute.integer(2)}", clockId), minuteTextBlock.Text);
+                    if (clockId == global::Windows.Globalization.ClockIdentifiers.TwelveHour)
+                    {
+                        Verify.AreEqual(FormatTime(expectedTime, "{period.abbreviated(2)}", clockId), periodTextBlock.Text);
+                    }
+
+                    var expectedAutoTime = FormatTime(expectedTime, "shorttime", clockId);
+                    var automationName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                    Verify.IsTrue(
+                        automationName.Contains(expectedAutoTime),
+                        $"Expected automation name '{automationName}' to contain '{expectedAutoTime}'.");
+                }
+
+                var t1 = new TimeSpan(9, 5, 0);
+                var t2 = new TimeSpan(14, 30, 0);
+                var t3 = new TimeSpan(21, 45, 0);
+
+                timePicker.SelectedTime = t1;
+                VerifyFormattedTime(t1, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+
+                timePicker.SelectedTime = t2;
+                VerifyFormattedTime(t2, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+
+                timePicker.SelectedTime = t3;
+                VerifyFormattedTime(t3, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+
+                // Switching ClockIdentifier must invalidate cached hour/minute/period/shorttime formatters.
+                timePicker.ClockIdentifier = global::Windows.Globalization.ClockIdentifiers.TwentyFourHour;
+                VerifyFormattedTime(t3, global::Windows.Globalization.ClockIdentifiers.TwentyFourHour);
+
+                timePicker.SelectedTime = t1;
+                VerifyFormattedTime(t1, global::Windows.Globalization.ClockIdentifiers.TwentyFourHour);
+
+                timePicker.ClockIdentifier = global::Windows.Globalization.ClockIdentifiers.TwelveHour;
+                VerifyFormattedTime(t1, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+
+                // Clearing SelectedTime and setting Time directly both update content and automation name.
+                var previousAutoTime = FormatTime(t1, "shorttime", global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+                timePicker.SelectedTime = null;
+                Verify.IsFalse(Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton).Contains(previousAutoTime));
+
+                timePicker.Time = t2;
+                Verify.AreEqual(t2, timePicker.SelectedTime);
+                VerifyFormattedTime(t2, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+
+                // MinuteIncrement coercion rounds Time and updates SelectedTime and display accurately.
+                timePicker.MinuteIncrement = 15;
+                timePicker.Time = new TimeSpan(14, 37, 0);
+                var expectedCoerced = new TimeSpan(14, 30, 0);
+                Verify.AreEqual(expectedCoerced, timePicker.Time);
+                Verify.AreEqual(expectedCoerced, timePicker.SelectedTime);
+                VerifyFormattedTime(expectedCoerced, global::Windows.Globalization.ClockIdentifiers.TwelveHour);
+
+                // Updating Header or AutomationProperties.Name inside SelectedTimeChanged must still refresh the button's accessible label.
+                timePicker.MinuteIncrement = 1;
+                timePicker.SelectedTimeChanged += (s, e) =>
+                {
+                    timePicker.Header = "UpdatedAlarm";
+                    Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(timePicker, "HandlerTimeLabel");
+                };
+                timePicker.SelectedTime = t3;
+                var handlerTimeAutoName = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(flyoutButton);
+                Verify.IsTrue(
+                    handlerTimeAutoName.Contains("HandlerTimeLabel"),
+                    $"Expected automation name '{handlerTimeAutoName}' to contain 'HandlerTimeLabel'.");
+
+                // Legacy FlyoutButton-only template still uses cached GetTimeFormatter and invalidates on ClockIdentifier change.
+                var legacyTemplate = (ControlTemplate)XamlReader.Load(
+                    @"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                                       xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+                                       TargetType='TimePicker'>
+                        <Button x:Name='FlyoutButton' />
+                    </ControlTemplate>");
+                var legacyPicker = new TimePicker
+                {
+                    Template = legacyTemplate,
+                    ClockIdentifier = global::Windows.Globalization.ClockIdentifiers.TwelveHour,
+                    SelectedTime = t2
+                };
+                Content = legacyPicker;
+                Content.UpdateLayout();
+
+                var legacyButton = (Button)GetVisualChildByName(legacyPicker, "FlyoutButton");
+                Verify.IsNotNull(legacyButton);
+                Verify.AreEqual(FormatTime(t2, "shorttime", global::Windows.Globalization.ClockIdentifiers.TwelveHour), legacyButton.Content as string);
+
+                legacyPicker.ClockIdentifier = global::Windows.Globalization.ClockIdentifiers.TwentyFourHour;
+                Verify.AreEqual(FormatTime(t2, "shorttime", global::Windows.Globalization.ClockIdentifiers.TwentyFourHour), legacyButton.Content as string);
+
+                // Unload and reload cycle must cleanly detach and reattach activation handling.
+                Content = null;
+                Content = legacyPicker;
+                Content.UpdateLayout();
+                legacyPicker.SelectedTime = t1;
+                Verify.AreEqual(FormatTime(t1, "shorttime", global::Windows.Globalization.ClockIdentifiers.TwentyFourHour), legacyButton.Content as string);
+            });
         }
 
         private string XamlStringForControl(string controlName)

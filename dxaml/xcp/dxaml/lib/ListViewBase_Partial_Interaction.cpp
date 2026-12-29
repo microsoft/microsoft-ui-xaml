@@ -1509,6 +1509,13 @@ _Check_return_ HRESULT ListViewBase::ScrollIntoViewWithFocusPadding(
         return S_OK;
     }
 
+    if (CBringIntoViewHandler::GetInnerScroller(static_cast<CUIElement*>(element->GetHandle())) !=
+        static_cast<CUIElement*>(presenter.Cast<ScrollContentPresenter>()->GetHandle()))
+    {
+        // An inner scroller owns bring-into-view for this descendant; leave scrolling to the focus change.
+        return S_OK;
+    }
+
     ctl::ComPtr<IPanel> itemsHost;
     FLOAT headerHeight = 0;
     if (itemIndex >= 0)

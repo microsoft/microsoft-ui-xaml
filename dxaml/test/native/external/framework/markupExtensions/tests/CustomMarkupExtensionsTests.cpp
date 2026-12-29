@@ -15,6 +15,7 @@
 #include <MarkupExtensionTests.CustomButton.h>
 #include <CustomMetadataRegistrar.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <GeneratedClassProbe.h>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -408,6 +409,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 bool callbackInvoked = false;
                 InvokeStaticCallbackExtension::SetStaticCallback([&callbackInvoked](IXamlServiceProvider^ serviceProvider)
                 {
+                    // ParserServiceProvider.g.h: internal class IID of the generated ParserServiceProvider class.
+                    ProbeGeneratedClass(serviceProvider, L"{4958850a-79a7-4dfc-86a5-46709302212b}");
                     auto xamlTypeResolver = safe_cast<IXamlTypeResolver^>(serviceProvider->GetService(TypeName(IXamlTypeResolver::typeid)));
 
                     // Lookup a custom type

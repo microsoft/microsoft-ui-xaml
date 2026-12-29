@@ -75,10 +75,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Log.Comment("Panning ScrollView in diagonal");
                 PrepareForScrollViewManipulationStart();
 
+                // The finger itself moves the content further than the minimum percentages checked below (175 and 140 pixels). A short flick
+                // has to rely on inertia for that, and its measured velocity is low when a busy machine delivers only a few of its moves.
+                // The ScrollPresenter only takes over the touch contact when the UI thread handles PointerPressed, and only moves after that
+                // count. The contact is held and dragged slowly so that most of the moves still follow a PointerPressed that is handled late.
                 InputHelper.Pan(
                     scrollPresenter51,
-                    new Point(scrollPresenter51.BoundingRectangle.Left + 25, scrollPresenter51.BoundingRectangle.Top + 25),
-                    new Point(scrollPresenter51.BoundingRectangle.Left - 25, scrollPresenter51.BoundingRectangle.Top - 25));
+                    new Point(scrollPresenter51.BoundingRectangle.Left + 250, scrollPresenter51.BoundingRectangle.Top + 250),
+                    new Point(scrollPresenter51.BoundingRectangle.Left + 30, scrollPresenter51.BoundingRectangle.Top + 30),
+                    holdDuration: 500,
+                    panAcceleration: 0.0f,
+                    dragDuration: 1000);
 
                 Log.Comment("Waiting for scrollView51 pan completion");
                 WaitForScrollViewManipulationEnd("scrollView51");
@@ -585,8 +592,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     GetScrollPresenterView(out actualHorizontalOffset, out actualVerticalOffset, out actualZoomFactor);
 
                     //Up. Change focus. Scroll.
+                    // Button 1 is at the top of the content. ScrollView moves the focus to it when it is entirely within one viewport height
+                    // above the current view, that is when the offset is smaller than or equal to the viewport height. The previous
+                    // animated scroll lands within a rounding error of that limit: below it, exactly on it, or above it.
                     expectedVerticalOffset = 0;
-                    PressGamepadButtonAndVerifyOffsetAndFocus(GamepadButton.LeftTrigger, actualVerticalOffset < scrollAmountForGamepadTrigger ? "Button 1" : "Button 2", expectedHorizontalOffset, expectedVerticalOffset, expectedViewChangeCount);
+                    PressGamepadButtonAndVerifyOffsetAndFocus(GamepadButton.LeftTrigger, actualVerticalOffset <= scrollAmountForGamepadTrigger ? "Button 1" : "Button 2", expectedHorizontalOffset, expectedVerticalOffset, expectedViewChangeCount);
                 }
             }
         }

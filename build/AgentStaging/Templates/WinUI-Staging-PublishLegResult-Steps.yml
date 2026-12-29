@@ -1,0 +1,35 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+# Agentic staging: writes this job's leg.json fragment (build\AgentStaging\scripts\Write-LegResult.ps1) and uploads it
+# as a build artifact named leg_<kind>_<arch>_<jobId>_<attempt>. Runs even when the job failed or was canceled.
+parameters:
+  kind: ''              # build | bvt | changeTests | payload | check
+  arch: '$(buildPlatform)$(normalizedConfiguration)'
+  field: 'build'        # payload/check: which leg field the result goes to
+  checkName: ''
+  resultsDir: ''
+  subResultsDir: ''
+  condition: always()
+
+steps:
+- task: PowerShell@2
+  displayName: 'Staging: publish leg.json (${{ parameters.kind }})'
+  condition: ${{ parameters.condition }}
+  env:
+    SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+  inputs:
+    targetType: filePath
+    pwsh: false
+    filePath: $(Build.SourcesDirectory)\build\AgentStaging\scripts\Write-LegResult.ps1
+    arguments: >-
+      -Kind ${{ parameters.kind }}
+      -Arch "${{ parameters.arch }}"
+      -JobStatus "$(Agent.JobStatus)"
+      -JobName "$(System.JobDisplayName)"
+      -Field ${{ parameters.field }}
+      -CheckName "${{ parameters.checkName }}"
+      -ResultsDir "${{ parameters.resultsDir }}"
+      -SubResultsDir "${{ parameters.subResultsDir }}"
+      -OutFile "$(Agent.TempDirectory)\staging-leg\leg.json"
+      -Publish
+    errorActionPreference: continue
