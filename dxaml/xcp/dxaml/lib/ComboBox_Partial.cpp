@@ -1422,7 +1422,7 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
                         // For an empty string, the placeholder from OnSelectionChanged stays.
                         if (m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock && itemString.Length() > 0)
                         {
-                            auto spTextBlock = m_tpEditableContentPresenterTextBlock;
+                            ctl::ComPtr<xaml_controls::ITextBlock> spTextBlock(m_tpEditableContentPresenterTextBlock.Get());
                             IFC_RETURN(spTextBlock->put_Text(itemString.Get()));
 
                             // put_Text can run callbacks that mutate selection, editable state, or open the drop-down.
@@ -1434,7 +1434,7 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
 
                             if (!isOpen && m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock)
                             {
-                                auto spPresenter = m_tpContentPresenterPart;
+                                ctl::ComPtr<xaml_controls::IContentPresenter> spPresenter(m_tpContentPresenterPart.Get());
                                 IFC_RETURN(spPresenter->put_Content(m_tpEditableContentPresenterTextBlock.Get()));
                                 IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
                                 if (!unchanged)
