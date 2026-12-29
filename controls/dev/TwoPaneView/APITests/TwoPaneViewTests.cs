@@ -198,7 +198,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 if (startFromDefaultTemplate)
                 {
-                    // The shipped default template hosts panes in Border.Child; clear them before swapping templates.
+                    // The shipped default template hosts panes in Border.Child; detach them before swapping templates.
+                    if (VisualTreeHelper.GetParent(pane1) is Border pane1Host) { pane1Host.Child = null; }
+                    if (VisualTreeHelper.GetParent(pane2) is Border pane2Host) { pane2Host.Child = null; }
                     twoPaneView.Pane1 = null;
                     twoPaneView.Pane2 = null;
                 }
