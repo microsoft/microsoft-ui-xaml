@@ -48,10 +48,10 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [PropertyChange(PropertyChangeCallbackType.OnPropertyChangeCallback)]
     [Guids(ClassGuid = "93790753-7ded-46d9-bf50-eced4011793d")]
     [Platform(typeof(WinUIContract), 1)]
-    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    [Platform("Feature_ExperimentalApi", typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class LoopingSelector : Controls.Control
     {
-        [Version(2)]
+        [VelocityFeature("Feature_ExperimentalApi")]
         public LoopingSelector() { }
 
         public Windows.Foundation.Boolean ShouldLoop
