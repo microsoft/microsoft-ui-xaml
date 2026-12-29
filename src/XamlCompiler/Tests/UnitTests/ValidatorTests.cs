@@ -762,6 +762,20 @@ namespace UnitTests
             Assert.IsNull(result, result);
         }
 
+        // The derived app class doesn't supply a metadata provider, so the app still can't start: still reported.
+        [TestMethod]
+        public void WMC1512_ReportedForBaseClassPageOfDerivedAppWithoutMetadataProvider()
+        {
+            string xaml = @"
+<Application x:Class='LibManagedDll.ApplicationBaseWithoutDerivedProvider'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, new[] { "WMC1512" });
+            Assert.IsNull(result, result);
+        }
+
         [TestMethod]
         public void WMC1512_NotReportedForNonApplicationRoot()
         {

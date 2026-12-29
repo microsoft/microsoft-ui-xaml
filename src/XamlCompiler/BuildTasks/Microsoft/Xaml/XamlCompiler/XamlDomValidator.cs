@@ -497,15 +497,58 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 // startup. When the project does have an ApplicationDefinition, an Application-rooted Page isn't the app's
                 // startup class (for example it's a base class of the real App, which WMC1508 reports), and a library can
                 // provide such a base class too. An Application that already implements IXamlMetadataProvider itself (or
-                // through its base class) supplies the type information by hand and, with its own Main, can start.
+                // through its base class) supplies the type information by hand and, with its own Main, can start. So can a
+                // code-only app class that derives from this x:Class and implements IXamlMetadataProvider.
                 if (!ProjectHasApplicationDefinition && !IsLibrary
                     && _schemaContext.DirectUISystem.Application.IsAssignableFrom(domRoot.Type.UnderlyingType)
                     && !ImplementsXamlMetadataProvider(domRoot.Type.UnderlyingType)
-                    && !ImplementsXamlMetadataProvider(GetLocalClassType(className)))
+                    && !ClassOrDerivedTypeImplementsXamlMetadataProvider(GetLocalClassType(className)))
                 {
                     Warnings.Add(new XamlApplicationNotApplicationDefinitionWarning(domRoot, className));
                 }
             }
+        }
+
+        private static bool ClassOrDerivedTypeImplementsXamlMetadataProvider(Type classType)
+        {
+            if (classType == null)
+            {
+                return false;
+            }
+            if (ImplementsXamlMetadataProvider(classType))
+            {
+                return true;
+            }
+
+            Type[] assemblyTypes;
+            try
+            {
+                assemblyTypes = classType.Assembly.GetTypesLmr();
+            }
+            catch (ReflectionTypeLoadException ex)
+            {
+                assemblyTypes = ex.Types;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+
+            foreach (Type type in assemblyTypes)
+            {
+                try
+                {
+                    if (type != null && type != classType && classType.IsAssignableFrom(type) && ImplementsXamlMetadataProvider(type))
+                    {
+                        return true;
+                    }
+                }
+                catch (Exception)
+                {
+                    // A type that can't be resolved isn't the app class; keep looking.
+                }
+            }
+            return false;
         }
 
         private static bool ImplementsXamlMetadataProvider(Type type)

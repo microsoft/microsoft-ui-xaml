@@ -188,4 +188,11 @@ namespace LibManagedDll
         public IXamlType GetXamlType(string fullName) { return null; }
         public XmlnsDefinition[] GetXmlnsDefinitions() { return new XmlnsDefinition[0]; }
     }
+
+    // An Application XAML class whose only derived class doesn't supply a metadata provider.
+    public class ApplicationBaseWithoutDerivedProvider : Microsoft.UI.Xaml.Application
+    {}
+
+    public class DerivedApplicationWithoutMetadataProvider : ApplicationBaseWithoutDerivedProvider
+    {}
 }
