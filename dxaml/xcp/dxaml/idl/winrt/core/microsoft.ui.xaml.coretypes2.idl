@@ -355,6 +355,18 @@ namespace Microsoft.UI.Xaml.Media.Animation
         Scale,
     };
 }
+namespace Microsoft.UI.Xaml.Controls
+{
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    enum ValidationErrorEventAction
+    {
+        Added,
+        Removed,
+    };
+}
 namespace Microsoft.UI.Xaml.Media.Imaging
 {
 
@@ -639,6 +651,7 @@ namespace Microsoft.UI.Xaml
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationOutlineStyles>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationStyleId>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationTextDecorationLineStyle>;
+        interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Controls.ValidationErrorEventAction>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Data.CollectionViewSortDirection>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Data.CollectionViewStringComparison>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Hosting.XamlSourceFocusNavigationReason>;
@@ -1919,6 +1932,31 @@ namespace Microsoft.UI.Xaml.Shapes
         Double RadiusY;
         static Microsoft.UI.Xaml.DependencyProperty RadiusXProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty RadiusYProperty{ get; };
+    };
+
+}
+namespace Microsoft.UI.Xaml.Controls
+{
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass ValidationError
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        Object ErrorContent{ get; };
+        Object BindingInError{ get; };
+        HRESULT Exception{ get; };
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass ValidationErrorEventArgs
+        : Microsoft.UI.Xaml.RoutedEventArgs
+    {
+        Microsoft.UI.Xaml.Controls.ValidationErrorEventAction Action{ get; };
+        Microsoft.UI.Xaml.Controls.ValidationError Error{ get; };
+        Boolean Handled;
     };
 
 }

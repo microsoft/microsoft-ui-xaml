@@ -1824,6 +1824,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::EventArgs, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
     },
+    // Microsoft.UI.Xaml.Controls.ValidationError
+    {
+        KnownTypeIndex::ValidationError, // Index name
+        KnownTypeIndex::DependencyObject, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible)), // Type flags
+    },
     // Microsoft.UI.Xaml.Vector3Transition
     {
         KnownTypeIndex::Vector3Transition, // Index name
@@ -3077,6 +3083,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::Transform, // Index name
         KnownTypeIndex::GeneralTransform, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter)), // Type flags
+    },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs
+    {
+        KnownTypeIndex::ValidationErrorEventArgs, // Index name
+        KnownTypeIndex::RoutedEventArgs, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
     },
     // Microsoft.UI.Xaml.Data.VectorCollectionView
     {
@@ -6084,6 +6096,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
     },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventAction
+    {
+        KnownTypeIndex::ValidationErrorEventAction, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
+    },
     // Microsoft.UI.Xaml.Vector3TransitionComponents
     {
         KnownTypeIndex::Vector3TransitionComponents, // Index name
@@ -7859,6 +7877,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.UnhandledExceptionEventArgs"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
     },
+    // Microsoft.UI.Xaml.Controls.ValidationError
+    {
+        XSTRING_PTR_STORAGE(L"ValidationError"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ValidationError"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
+    },
     // Microsoft.UI.Xaml.Vector3Transition
     {
         XSTRING_PTR_STORAGE(L"Vector3Transition"), // Name
@@ -9112,6 +9136,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Transform"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.Transform"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Media, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs
+    {
+        XSTRING_PTR_STORAGE(L"ValidationErrorEventArgs"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Data.VectorCollectionView
     {
@@ -12119,6 +12149,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Data.UpdateSourceTrigger"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Data, // Declaring namespace index
     },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventAction
+    {
+        XSTRING_PTR_STORAGE(L"ValidationErrorEventAction"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.ValidationErrorEventAction"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
+    },
     // Microsoft.UI.Xaml.Vector3TransitionComponents
     {
         XSTRING_PTR_STORAGE(L"Vector3TransitionComponents"), // Name
@@ -14740,6 +14776,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.Controls.ValidationError
+    {
+        KnownPropertyIndex::ValidationError_ErrorContent, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        9, // Property slot count
+    },
     // Microsoft.UI.Xaml.Vector3Transition
     {
         KnownPropertyIndex::Vector3Transition_Components, // First property
@@ -16620,6 +16665,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First render property = UnknownObject.UnknownProperty
         0, // First object property = UnknownObject.UnknownProperty
         8, // Property slot count
+    },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        0, // Property slot count
     },
     // Microsoft.UI.Xaml.Data.VectorCollectionView
     {
@@ -20958,6 +21012,14 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.Controls.ValidationErrorEventAction
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property
+        0, // First object property
+        0, // Property slot count
+    },
     // Microsoft.UI.Xaml.Vector3TransitionComponents
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -21349,6 +21411,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::ITriggerBase),
     __uuidof(ABI::Microsoft::UI::Xaml::IUIElement),
     __uuidof(ABI::Microsoft::UI::Xaml::IUnhandledExceptionEventArgs),
+    __uuidof(ABI::Microsoft::UI::Xaml::Controls::IValidationError),
     __uuidof(ABI::Microsoft::UI::Xaml::IVector3Transition),
     __uuidof(ABI::Microsoft::UI::Xaml::IVisualState),
     __uuidof(ABI::Microsoft::UI::Xaml::IVisualStateChangedEventArgs),
@@ -21558,6 +21621,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::Media::IThemeShadow),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::ITileBrush),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::ITransform),
+    __uuidof(ABI::Microsoft::UI::Xaml::Controls::IValidationErrorEventArgs),
     GUID{} /*GUID_NULL*/,
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Microsoft::UI::Xaml::Media::IXamlCompositionBrushBase),
@@ -22059,6 +22123,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::UI::Xaml::Interop::TypeKind>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Data::UpdateSourceTrigger>),
+    __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::ValidationErrorEventAction>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Vector3TransitionComponents>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::VerticalAlignment>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::VirtualizationMode>),
@@ -22075,7 +22140,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[950] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22422,6 +22487,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::TextDecorations },
     { KnownTypeIndex::TextHighlighter },
     { KnownTypeIndex::TextHintingMode },
+    { KnownTypeIndex::ValidationError },
     { KnownTypeIndex::WriteableBitmap },
     { KnownTypeIndex::ApplicationTheme },
     { KnownTypeIndex::AutomationEvents },
@@ -22792,6 +22858,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::SvgImageSourceLoadStatus },
     { KnownTypeIndex::SwapChainBackgroundPanel },
     { KnownTypeIndex::TimePickerAutomationPeer },
+    { KnownTypeIndex::ValidationErrorEventArgs },
     { KnownTypeIndex::VectorViewCollectionView },
     { KnownTypeIndex::XamlCompositionBrushBase },
     { KnownTypeIndex::XamlIslandRootCollection },
@@ -22856,6 +22923,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::SemanticZoomAutomationPeer },
     { KnownTypeIndex::ToggleButtonAutomationPeer },
     { KnownTypeIndex::ToggleSwitchAutomationPeer },
+    { KnownTypeIndex::ValidationErrorEventAction },
     { KnownTypeIndex::ValidationErrorsCollection },
     { KnownTypeIndex::VisualStateGroupCollection },
     { KnownTypeIndex::VisualTransitionCollection },
@@ -26724,6 +26792,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::UIElement, // Declaring type
         KnownTypeIndex::UIElement, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsInheritedProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.ValidationError.ErrorContent
+    {
+        KnownPropertyIndex::ValidationError_ErrorContent, // Index name
+        KnownTypeIndex::Object, // Property type
+        KnownTypeIndex::ValidationError, // Declaring type
+        KnownTypeIndex::ValidationError, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
     },
     // Microsoft.UI.Xaml.VisualState.__DeferredSetters
     {
@@ -39296,6 +39372,7 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::UIElement_XYFocusUp, // UIElement_XYFocusRightNavigationStrategy
     KnownPropertyIndex::UIElement_XYFocusUpNavigationStrategy, // UIElement_XYFocusUp
     KnownPropertyIndex::UIElement_CenterPoint, // UIElement_XYFocusUpNavigationStrategy
+    KnownPropertyIndex::DependencyObject_Column, // ValidationError_ErrorContent
     KnownPropertyIndex::VisualState___DeferredStoryboard, // VisualState___DeferredSetters
     KnownPropertyIndex::VisualState_Setters, // VisualState___DeferredStoryboard
     KnownPropertyIndex::VisualState_StateTriggers, // VisualState_Setters
@@ -41276,6 +41353,7 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     76, // UIElement_XYFocusRightNavigationStrategy
     77, // UIElement_XYFocusUp
     78, // UIElement_XYFocusUpNavigationStrategy
+    8, // ValidationError_ErrorContent
     8, // VisualState___DeferredSetters
     9, // VisualState___DeferredStoryboard
     10, // VisualState_Setters
@@ -43256,6 +43334,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"XYFocusRightNavigationStrategy"),
     XSTRING_PTR_STORAGE(L"XYFocusUp"),
     XSTRING_PTR_STORAGE(L"XYFocusUpNavigationStrategy"),
+    XSTRING_PTR_STORAGE(L"ErrorContent"),
     XSTRING_PTR_STORAGE(L"__DeferredSetters"),
     XSTRING_PTR_STORAGE(L"__DeferredStoryboard"),
     XSTRING_PTR_STORAGE(L"Setters"),
@@ -44813,98 +44892,98 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 299;
             return 261;
         case 15:
-            *pnEndIndex = 346;
+            *pnEndIndex = 347;
             return 299;
         case 16:
-            *pnEndIndex = 385;
-            return 346;
+            *pnEndIndex = 386;
+            return 347;
         case 17:
-            *pnEndIndex = 419;
-            return 385;
+            *pnEndIndex = 420;
+            return 386;
         case 18:
-            *pnEndIndex = 459;
-            return 419;
+            *pnEndIndex = 460;
+            return 420;
         case 19:
-            *pnEndIndex = 512;
-            return 459;
+            *pnEndIndex = 513;
+            return 460;
         case 20:
-            *pnEndIndex = 560;
-            return 512;
+            *pnEndIndex = 561;
+            return 513;
         case 21:
-            *pnEndIndex = 594;
-            return 560;
+            *pnEndIndex = 595;
+            return 561;
         case 22:
-            *pnEndIndex = 645;
-            return 594;
+            *pnEndIndex = 646;
+            return 595;
         case 23:
-            *pnEndIndex = 685;
-            return 645;
+            *pnEndIndex = 686;
+            return 646;
         case 24:
-            *pnEndIndex = 719;
-            return 685;
+            *pnEndIndex = 721;
+            return 686;
         case 25:
-            *pnEndIndex = 754;
-            return 719;
+            *pnEndIndex = 756;
+            return 721;
         case 26:
-            *pnEndIndex = 782;
-            return 754;
+            *pnEndIndex = 785;
+            return 756;
         case 27:
-            *pnEndIndex = 797;
-            return 782;
+            *pnEndIndex = 800;
+            return 785;
         case 28:
-            *pnEndIndex = 818;
-            return 797;
+            *pnEndIndex = 821;
+            return 800;
         case 29:
-            *pnEndIndex = 838;
-            return 818;
+            *pnEndIndex = 841;
+            return 821;
         case 30:
-            *pnEndIndex = 860;
-            return 838;
+            *pnEndIndex = 863;
+            return 841;
         case 31:
-            *pnEndIndex = 872;
-            return 860;
+            *pnEndIndex = 875;
+            return 863;
         case 32:
-            *pnEndIndex = 889;
-            return 872;
+            *pnEndIndex = 892;
+            return 875;
         case 33:
-            *pnEndIndex = 903;
-            return 889;
+            *pnEndIndex = 906;
+            return 892;
         case 34:
-            *pnEndIndex = 916;
-            return 903;
+            *pnEndIndex = 919;
+            return 906;
         case 35:
-            *pnEndIndex = 922;
-            return 916;
+            *pnEndIndex = 925;
+            return 919;
         case 36:
-            *pnEndIndex = 928;
-            return 922;
+            *pnEndIndex = 931;
+            return 925;
         case 37:
-            *pnEndIndex = 933;
-            return 928;
-        case 38:
             *pnEndIndex = 936;
-            return 933;
-        case 39:
-            *pnEndIndex = 941;
+            return 931;
+        case 38:
+            *pnEndIndex = 939;
             return 936;
-        case 40:
-            *pnEndIndex = 942;
-            return 941;
-        case 41:
-            *pnEndIndex = 943;
-            return 942;
-        case 42:
+        case 39:
             *pnEndIndex = 944;
-            return 943;
-        case 43:
+            return 939;
+        case 40:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 41:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 42:
             *pnEndIndex = 947;
             return 946;
+        case 43:
+            *pnEndIndex = 948;
+            return 947;
+        case 49:
+            *pnEndIndex = 949;
+            return 948;
+        case 50:
+            *pnEndIndex = 950;
+            return 949;
         default:
             *pnEndIndex = 0;
             return 0;
@@ -45603,6 +45682,10 @@ _Check_return_ HRESULT GetEnumValueTable(_In_ KnownTypeIndex nTypeIndex, _Out_ U
         case KnownTypeIndex::UpdateSourceTrigger:
             *pnCount = ARRAY_SIZE(satUpdateSourceTrigger);
             *ppTable = satUpdateSourceTrigger;
+            return S_OK;
+        case KnownTypeIndex::ValidationErrorEventAction:
+            *pnCount = ARRAY_SIZE(satValidationErrorEventAction);
+            *ppTable = satValidationErrorEventAction;
             return S_OK;
         case KnownTypeIndex::Vector3TransitionComponents:
             *pnCount = ARRAY_SIZE(satVector3TransitionComponents);

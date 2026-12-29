@@ -2027,6 +2027,13 @@ namespace DirectUI
     };
     DEFINE_ENUM_FLAG_OPERATORS(UnderlineStyle);
 
+    enum class ValidationErrorEventAction : uint8_t
+    {
+        Added = 0,
+        Removed = 1,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(ValidationErrorEventAction);
+
     enum class Vector3TransitionComponents : uint8_t
     {
         X = 0x1,

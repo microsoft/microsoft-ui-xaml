@@ -1007,6 +1007,8 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::ValidationError,
+        KnownTypeIndex::ValidationErrorEventAction,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -1294,6 +1296,7 @@ namespace Parser
         StableXbfTypeIndex::TriggerBase,
         StableXbfTypeIndex::UIElement,
         StableXbfTypeIndex::UnknownType,
+        StableXbfTypeIndex::ValidationError,
         StableXbfTypeIndex::Vector3Transition,
         StableXbfTypeIndex::VisualState,
         StableXbfTypeIndex::UnknownType,
@@ -1503,6 +1506,7 @@ namespace Parser
         StableXbfTypeIndex::ThemeShadow,
         StableXbfTypeIndex::TileBrush,
         StableXbfTypeIndex::Transform,
+        StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::VectorCollectionView,
         StableXbfTypeIndex::VectorViewCollectionView,
         StableXbfTypeIndex::XamlCompositionBrushBase,
@@ -2004,6 +2008,7 @@ namespace Parser
         StableXbfTypeIndex::TypeKind,
         StableXbfTypeIndex::UnderlineStyle,
         StableXbfTypeIndex::UpdateSourceTrigger,
+        StableXbfTypeIndex::ValidationErrorEventAction,
         StableXbfTypeIndex::Vector3TransitionComponents,
         StableXbfTypeIndex::VerticalAlignment,
         StableXbfTypeIndex::VirtualizationMode,
@@ -4517,6 +4522,7 @@ namespace Parser
         KnownPropertyIndex::Binding_NotifyOnValidationError,
         KnownPropertyIndex::Binding_ValidatesOnExceptions,
         KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors,
+        KnownPropertyIndex::ValidationError_ErrorContent,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4984,6 +4990,7 @@ namespace Parser
         StableXbfPropertyIndex::UIElement_XYFocusRightNavigationStrategy,
         StableXbfPropertyIndex::UIElement_XYFocusUp,
         StableXbfPropertyIndex::UIElement_XYFocusUpNavigationStrategy,
+        StableXbfPropertyIndex::ValidationError_ErrorContent,
         StableXbfPropertyIndex::VisualState___DeferredSetters,
         StableXbfPropertyIndex::VisualState___DeferredStoryboard,
         StableXbfPropertyIndex::VisualState_Setters,
