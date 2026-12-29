@@ -643,12 +643,25 @@ AppBarButton::PrepareSubMenuImpl()
         return S_OK;
     }
 
+    // Do not mutate a shared flyout that is already open on another target.
+    BOOLEAN isOpen = FALSE;
+    IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(&isOpen));
+    if (isOpen)
+    {
+        ctl::ComPtr<IFrameworkElement> target;
+        IFC_RETURN(flyout->get_Target(&target));
+        if (target && !ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
+        {
+            return S_OK;
+        }
+    }
+
     // The flyout can still belong to another window, where it was open last.
     if (const auto xamlRoot = XamlRoot::GetImplementationForElementStatic(this))
     {
         ctl::ComPtr<IUIElement> rootVisual;
         IFC_RETURN(xamlRoot->get_ContentImpl(&rootVisual));
-        IFC_RETURN(flyout.Cast<FlyoutBase>()->put_OverlayInputPassThroughElement(rootVisual.Cast<UIElement>()));
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->SetSubMenuOverlayInputPassThroughElement(rootVisual.Cast<UIElement>()));
     }
 
     if (const auto flyoutAsMenu = flyout.AsOrNull<IMenu>())

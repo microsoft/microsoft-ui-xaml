@@ -694,6 +694,59 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         FlyoutHelper::HideFlyout(flyout);
     }
 
+    void XamlIslandRootHostingIntegrationTests::NestedFlyoutReopensTopLevelInSameAndSecondWindow()
+    {
+        TestCleanupWrapper cleanup;
+        TwoWindows windows;
+        xaml_controls::Flyout^ parent = nullptr;
+        xaml_controls::Button^ insideParent = nullptr;
+        auto child = CreateFlyout();
+        auto releaseObjects = ReleaseOnUIThreadNoThrow([&]() { insideParent = nullptr; parent = nullptr; child = nullptr; });
+
+        RunOnUIThread([&]()
+        {
+            insideParent = ref new xaml_controls::Button();
+            insideParent->Content = L"Inside";
+            parent = ref new xaml_controls::Flyout();
+            parent->Content = insideParent;
+        });
+
+        LOG_OUTPUT(L"Reopen an open child flyout at a top-level target in the same window.");
+        ShowFlyout(parent, [&]() { parent->ShowAt(windows.buttonA); });
+        ShowFlyout(child, [&]() { child->ShowAt(insideParent); });
+        ShowFlyout(child, [&]() { child->ShowAt(windows.buttonA); });
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(parent->IsOpen, L"Reopening a child flyout in the same window should keep its parent open.");
+            VERIFY_IS_TRUE(child->IsOpen, L"The child flyout should reopen at the new same-window target.");
+            VERIFY_IS_TRUE(SameObject(child->Target, windows.buttonA));
+        });
+        FlyoutHelper::HideFlyout(child);
+        FlyoutHelper::HideFlyout(parent);
+
+        LOG_OUTPUT(L"Hide a child flyout in window A and immediately reopen it top-level in window B.");
+        ShowFlyout(parent, [&]() { parent->ShowAt(windows.buttonA); });
+        ShowFlyout(child, [&]() { child->ShowAt(insideParent); });
+
+        Event closedEvent;
+        auto closedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
+        closedRegistration.Attach(child, [&]() { closedEvent.Set(); });
+
+        ShowFlyout(child, [&]()
+        {
+            child->Hide();
+            child->ShowAt(windows.buttonB);
+        });
+        closedEvent.WaitForDefault();
+        VerifyIsOpenOnlyInWindowOf(windows.buttonB, child, windows.buttonA);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(parent->IsOpen, L"Opening the moved flyout top-level in window B should close the previous top-level parent.");
+            VERIFY_IS_TRUE(SameObject(child->Target, windows.buttonB));
+        });
+        FlyoutHelper::HideFlyout(child);
+    }
+
     void XamlIslandRootHostingIntegrationTests::SharedFlyoutsOpenInBothWindows()
     {
         TestCleanupWrapper cleanup;
@@ -1290,19 +1343,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         openAndClose(commandB);
         openAndClose(commandA);
 
-        // Open the shared menu on commandB and collapse barA: barA must not hide B's open menu.
+        // Open the shared menu on commandB and try expanding commandA + collapsing barA:
+        // neither may mutate or hide B's open menu.
         ShowFlyout(menu, [&]()
         {
             auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(commandB);
             safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse))->Expand();
         });
-        RunOnUIThread([&]() { barA->IsOpen = false; });
+        RunOnUIThread([&]()
+        {
+            auto peerA = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(commandA);
+            CaptureHResult([&]()
+            {
+                safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peerA->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse))->Expand();
+            });
+            barA->IsOpen = false;
+        });
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]()
         {
             VERIFY_IS_TRUE(menu->IsOpen, L"Closing barA must not hide the shared menu while it is open on commandB.");
             VERIFY_IS_TRUE(SameObject(menu->XamlRoot, commandB->XamlRoot));
         });
+        VerifyPassesInputToWindowOf(commandB, menu);
+        FlyoutHelper::HideFlyout(menu);
+
+        // Moving the shared menu from commandB's overflow to a regular transient target in window A
+        // must update OverlayInputPassThroughElement to window A.
+        ShowFlyout(menu, [&]()
+        {
+            auto options = ref new xaml_primitives::FlyoutShowOptions();
+            options->ShowMode = xaml_primitives::FlyoutShowMode::Transient;
+            menu->ShowAt(windows.buttonA, options);
+        });
+        VerifyPassesInputToWindowOf(windows.buttonA, menu);
         FlyoutHelper::HideFlyout(menu);
 
         RunOnUIThread([&]()

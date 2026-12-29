@@ -858,6 +858,7 @@ FlyoutBase::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::FlyoutBase_OverlayInputPassThroughElement:
         {
             m_ownsOverlayInputPassThroughElement = false;
+            m_ownsSubMenuOverlayInputPassThroughElement = false;
             break;
         }
 
@@ -953,7 +954,19 @@ _Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* pl
         return S_OK;
     }
 
+    if (m_ownsSubMenuOverlayInputPassThroughElement)
+    {
+        IFC_RETURN(put_OverlayInputPassThroughElement(nullptr));
+    }
+
     flyout->SetVisualTree(targetTree);
+    return S_OK;
+}
+
+_Check_return_ HRESULT FlyoutBase::SetSubMenuOverlayInputPassThroughElement(_In_opt_ xaml::IDependencyObject* value)
+{
+    IFC_RETURN(put_OverlayInputPassThroughElement(value));
+    m_ownsSubMenuOverlayInputPassThroughElement = (value != nullptr);
     return S_OK;
 }
 
@@ -1108,7 +1121,12 @@ _Check_return_ HRESULT FlyoutBase::ShowAtWithOptionsImpl(
         if (IsWindowedPopup())
         {
             // The popup belongs to the window where it was open last until Open() moves it, so ask the flyout's window.
-            CUIElement* root = VisualTree::GetForElementNoRef(GetHandle())->GetRootElementNoRef();
+            VisualTree* visualTree = VisualTree::GetForElementNoRef(GetHandle());
+            if (!visualTree)
+            {
+                return S_OK;
+            }
+            CUIElement* root = visualTree->GetRootElementNoRef();
             IFC_RETURN(DXamlCore::GetCurrent()->CalculateAvailableMonitorRect(root, positionValue, &contentRect));
         }
         else
@@ -1234,28 +1252,12 @@ _Check_return_ HRESULT FlyoutBase::ShowAtCore(
     // Determine whether this flyout is opening as a child flyout.
     ctl::ComPtr<FlyoutBase> parentFlyout;
     IFC_RETURN(FindParentFlyoutFromElement(m_tpPlacementTarget.Get(), &parentFlyout));
-    if (m_tpParentFlyout && !ctl::are_equal(m_tpParentFlyout.Get(), parentFlyout.Get()))
-    {
-        // A child flyout hidden and immediately shown top-level (or under a different parent)
-        // must detach from its previous parent's metadata before CheckAndHandleOpenFlyout runs.
-        if (auto* oldMetadata = m_tpParentFlyout.Cast<FlyoutBase>()->m_childFlyoutMetadata.Get())
-        {
-            ctl::ComPtr<IFlyoutBase> oldOpen;
-            IFC_RETURN(oldMetadata->GetOpenFlyout(&oldOpen, nullptr));
-            if (oldOpen && ctl::are_equal(oldOpen.Get(), static_cast<IFlyoutBase*>(this)))
-            {
-                oldMetadata->SetOpenFlyout(nullptr, nullptr);
-            }
-            ctl::ComPtr<IFlyoutBase> oldStaged;
-            IFC_RETURN(oldMetadata->GetStagedFlyout(&oldStaged, nullptr));
-            if (oldStaged && ctl::are_equal(oldStaged.Get(), static_cast<IFlyoutBase*>(this)))
-            {
-                oldMetadata->SetStagedFlyout(nullptr, nullptr);
-            }
-        }
-        m_tpParentFlyout.Clear();
-    }
-    if (parentFlyout)
+    const bool movingAwayFromUnloadingParent =
+        m_tpParentFlyout
+        && !ctl::are_equal(m_tpParentFlyout.Get(), parentFlyout.Get())
+        && VisualTree::GetForElementNoRef(m_tpParentFlyout.Cast<FlyoutBase>()->GetHandle())
+            != VisualTree::GetForElementNoRef(GetHandle());
+    if (parentFlyout && !movingAwayFromUnloadingParent)
     {
         // Allocate the metadata object for the parent's instance to track
         // the child flyouts.
@@ -2464,6 +2466,8 @@ _Check_return_ HRESULT FlyoutBase::OnPresenterUnloaded(
 
     if (stagedFlyout && stagedFlyoutVisualTree)
     {
+        bool reopenInDifferentWindow = false;
+
         // If not reopening, clear the reference to placement target.  If it is reopening, it will be cleared later.
         // This state can be reached if open flyout is re-opened with a different placement target.
         if (!ctl::are_equal(stagedFlyout.Get(), this))
@@ -2478,10 +2482,48 @@ _Check_return_ HRESULT FlyoutBase::OnPresenterUnloaded(
             // If we're reopening a flyout, preserve target position
             ASSERT(targetPoint.X == m_targetPoint.X && targetPoint.Y == m_targetPoint.Y);
             m_isTargetPositionSet = wasTargetPositionSet;
+
+            if (m_tpParentFlyout
+                && VisualTree::GetForElementNoRef(m_tpParentFlyout.Cast<FlyoutBase>()->GetHandle()) != stagedFlyoutVisualTree)
+            {
+                // This child flyout moved to a different window while closing; detach from the old
+                // parent now that its metadata is cleared, then check the target window's metadata.
+                m_tpParentFlyout.Clear();
+                reopenInDifferentWindow = true;
+            }
         }
 
         flyoutMetadata->SetStagedFlyout(nullptr, nullptr);
-        IFC_RETURN(stagedFlyout.Cast<FlyoutBase>()->Open());
+        if (reopenInDifferentWindow)
+        {
+            if (!m_tpPlacementTarget || !m_tpPlacementTarget.Cast<FrameworkElement>()->IsInLiveTree())
+            {
+                IFC_RETURN(SetPlacementTarget(nullptr));
+                return S_OK;
+            }
+
+            ctl::ComPtr<FlyoutBase> newParentFlyout;
+            IFC_RETURN(FindParentFlyoutFromElement(m_tpPlacementTarget.Get(), &newParentFlyout));
+            if (newParentFlyout)
+            {
+                if (!newParentFlyout->m_childFlyoutMetadata)
+                {
+                    IFC_RETURN(ctl::make(&newParentFlyout->m_childFlyoutMetadata));
+                }
+                IFC_RETURN(SetPtrValueWithQI(m_tpParentFlyout, newParentFlyout.Get()));
+            }
+
+            bool shouldOpen = false;
+            IFC_RETURN(CheckAndHandleOpenFlyout(&shouldOpen));
+            if (shouldOpen)
+            {
+                IFC_RETURN(Open());
+            }
+        }
+        else
+        {
+            IFC_RETURN(stagedFlyout.Cast<FlyoutBase>()->Open());
+        }
     }
     else
     {

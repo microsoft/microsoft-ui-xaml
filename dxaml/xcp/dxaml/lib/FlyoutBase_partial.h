@@ -191,6 +191,8 @@ namespace DirectUI
 
         TrackerPtr<xaml_primitives::IPopup> m_tpPopup;
 
+        _Check_return_ HRESULT SetSubMenuOverlayInputPassThroughElement(_In_opt_ xaml::IDependencyObject* value);
+
     private:
         _Check_return_ HRESULT ApplyTargetPosition();
 
@@ -382,6 +384,7 @@ namespace DirectUI
         bool m_shouldHideIfPointerMovesAway{ false };
         bool m_shouldOverlayPassThroughAllInput{ false };
         bool m_ownsOverlayInputPassThroughElement{ false };
+        bool m_ownsSubMenuOverlayInputPassThroughElement{ false };
         bool m_isPositionedForDateTimePicker{ false };
 
         bool m_hasPlacementOverride{ false };

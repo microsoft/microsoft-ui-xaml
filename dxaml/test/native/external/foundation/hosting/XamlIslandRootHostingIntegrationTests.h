@@ -41,6 +41,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A flyout that is shown in a second window right after Hide() closes in the first window and then opens in the second one.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(NestedFlyoutReopensTopLevelInSameAndSecondWindow)
+            TEST_METHOD_PROPERTY(L"Description", L"A child flyout opened inside a parent flyout reopens top-level in the same window without dismissing its parent, and moves cleanly to a second window right after Hide().")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(SharedFlyoutsOpenInBothWindows)
             TEST_METHOD_PROPERTY(L"Description", L"One flyout that is set as Button.Flyout or as ContextFlyout in two windows opens in both, whichever comes first.")
         END_TEST_METHOD()
