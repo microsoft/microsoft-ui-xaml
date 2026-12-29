@@ -45,6 +45,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies root RichTextBlock inherited formatting, theme-default Foreground preservation, off/normal TOM writes, lazy iterables, synchronous TextChanging edits, and O(N) multiline extraction.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyIsDocumentEnabledProperty)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies RichEditBox.IsDocumentEnabled default value, DependencyProperty registration, and value toggling.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySpellingErrorQueryApis)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies GetSpellingErrorSuggestions, GetSpellingErrorRange, and GetNextSpellingErrorPosition validation and positive en-US detection.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyLoadAndSaveXamlRoundTripAndReviewCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies LoadFromXaml and SaveToXaml via RichTextDocumentBridge: root namespaces, malformed root rejection, root typography, Bold/Italic/Underline resets, trailing empty paragraphs, formatted hyperlinks with LineBreak, explicit off/normal overrides, embedded object E_NOTIMPL, and single undo group.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

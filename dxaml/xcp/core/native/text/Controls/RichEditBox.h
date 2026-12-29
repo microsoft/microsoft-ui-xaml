@@ -36,7 +36,11 @@ public:
     // CTextBoxBase overrides.
     _Check_return_ HRESULT GetAlignment(_Out_ DirectUI::TextAlignment *pAlignment) final;
     bool IsReadOnly() const final;
+    bool IsDocumentEnabled() const { return m_bIsDocumentEnabled; }
     bool IsEmpty() final;
+
+public:
+    bool m_bIsDocumentEnabled = false;
 
     // Gets the inner RichEdit document.
     _Check_return_ HRESULT GetDocument(
