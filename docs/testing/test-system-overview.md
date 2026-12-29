@@ -162,6 +162,30 @@ A hang dump includes a process's memory only if Windows Error Reporting is set t
 process; otherwise it's a mini dump. While the System Composition tests run, the test host holds a token, so its crash
 dumps, and therefore its hang dumps, are limited to mini dumps.
 
+### AppX `0x80073D05` deployment storms
+
+Before each `te.exe` run, [TestPass-EnsureMachineStateCore.ps1](../../Helix/common/test/TestPass-EnsureMachineStateCore.ps1)
+waits for terminated test host processes to exit (logging a warning if a zombie process stays present in the process
+table) and runs a bounded `logman` check to stop any orphaned `TaefEnableEtwLoggingTrace_Kernel` ETW session left
+behind by a killed `te.exe` (avoiding a ~6-minute ETW startup stall on subsequent runs without blocking if `logman`
+stalls).
+
+If `te.exe` fails to create a test host with `0x80073CF6` / extended error `0x80073D05`
+(`ERROR_DELETING_EXISTING_APPLICATIONDATA_STORE_FAILED`), **RunHelixWorkItem.ps1** runs a bounded one-time recovery via
+`TestPass-EnsureMachineStateCore.ps1 -RecoverAppx` (default 30-second timeout). Package and `ApplicationData` folder
+removal only runs when the failing manifest resolves inside the payload and its exact `PackageFamilyName` matches the
+harness's own manifest; otherwise recovery checks for zombie hosts and stops orphaned ETW traces without uninstalling
+anything. If recovery detects a zombie `TE.ProcessHost` / `TaefHostApp` process or fails to enumerate/remove the stale
+package family or orphaned `ApplicationData` folder, **RunHelixWorkItem.ps1** skips reruns and writes
+`AppxDeploymentFailure.txt` to the work item's upload folder. If recovery completes cleanly, the single rerun (or a
+single verification attempt that must execute at least one test before the remaining 8 loop iterations when the first
+`0x80073D05` happens on the rerun) verifies deployment; if `0x80073D05` persists or recovery cannot be confirmed, the
+remaining `/isolationlevel:test` loop is skipped and `AppxDeploymentFailure.txt` is written. An isolated `0x80073D05`
+followed by subsequent successful test deployments in the same run does not write the marker. If
+`-MaxConsecutiveAppxDeploymentFailures` consecutive work items write `AppxDeploymentFailure.txt` (2 by default; `0`
+disables), **RunTestPassSliceOnBuildAgent.ps1** stops the slice early so a wedged machine fails fast and publishes
+results instead of burning the pipeline job timeout.
+
 ### Incomplete TAEF runs
 
 te.exe buffers its log, `te.wtl`, so if it exits abnormally the log can end partway through an entry and can't be read.

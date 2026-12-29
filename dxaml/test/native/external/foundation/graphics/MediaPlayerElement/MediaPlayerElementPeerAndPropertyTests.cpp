@@ -6,6 +6,8 @@
 #include "TestCleanupWrapper.h"
 #include "MediaPlayerElementPeerAndPropertyTests.h"
 #include "MediaTransportControlsTestHelpers.h"
+#include <AutomationClient\AutomationClientInitializer.h>
+#include <provider\UiaCoverageTestHelpers.h>
 #include <wil/resource.h>
 #include <map>
 
@@ -13,6 +15,25 @@
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
+
+namespace MediaPlayerElementPeerMocks
+{
+    // Classes of an app that derive from MediaPlayerElement, without and with a peer of their own.
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class DerivedPlayer sealed : public xaml_controls::MediaPlayerElement
+    {
+    };
+
+    [::Windows::Foundation::Metadata::WebHostHiddenAttribute]
+    ref class DerivedPlayerWithOwnPeer sealed : public xaml_controls::MediaPlayerElement
+    {
+    protected:
+        xaml_automation_peers::AutomationPeer^ OnCreateAutomationPeer() override
+        {
+            return ref new xaml_automation_peers::FrameworkElementAutomationPeer(this);
+        }
+    };
+}
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Foundation { namespace Graphics { namespace Media {
@@ -83,6 +104,88 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 peer->ClearValue(xaml_automation::AutomationProperties::ItemStatusProperty);
                 VERIFY_IS_TRUE(isEmpty(xaml_automation::AutomationProperties::GetItemStatus(peer)), WEX::Common::String().Format(L"%s: ItemStatus cleared", what));
             }
+
+            namespace UiaClient = ::Microsoft::UI::Xaml::Tests::Automation::UiaCoverage;
+
+            enum class AutomationView
+            {
+                Raw,
+                Control,
+                Content,
+            };
+
+            // Shows the elements between two buttons, which every view of UI Automation has, and waits until a client can read them.
+            xaml_controls::StackPanel^ ShowBetweenButtons(const wchar_t* elements)
+            {
+                xaml_controls::StackPanel^ page = nullptr;
+                RunOnUIThread([&]()
+                {
+                    std::wstring markup(LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Name="page" AutomationProperties.Name="Page"><Button x:Name="before" Content="Before" />)");
+                    markup += elements;
+                    markup += LR"(<Button x:Name="after" Content="After" /></StackPanel>)";
+                    page = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup.c_str())));
+                    TestServices::WindowHelper->WindowContent = page;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                ::Microsoft::UI::Xaml::Tests::Automation::AutomationClient::AutomationClientInitializer::TEMP_WaitForDefault();
+                return page;
+            }
+
+            wrl::ComPtr<IUIAutomationElement> FindElement(IUIAutomation* automation, const wchar_t* automationId)
+            {
+                auto element = UiaClient::FindByAutomationId(automation, UiaClient::GetHostElement(automation).Get(), automationId);
+                VERIFY_IS_NOT_NULL(element.Get(), WEX::Common::String().Format(L"UI Automation finds '%s'", automationId));
+                return element;
+            }
+
+            // The automation ids of the elements that a view of UI Automation has directly below the page, in reading order.
+            Platform::String^ ReadPage(IUIAutomation* automation, AutomationView view)
+            {
+                wrl::ComPtr<IUIAutomationTreeWalker> walker;
+                switch (view)
+                {
+                case AutomationView::Raw:
+                    VERIFY_SUCCEEDED(automation->get_RawViewWalker(&walker));
+                    break;
+                case AutomationView::Control:
+                    VERIFY_SUCCEEDED(automation->get_ControlViewWalker(&walker));
+                    break;
+                case AutomationView::Content:
+                    VERIFY_SUCCEEDED(automation->get_ContentViewWalker(&walker));
+                    break;
+                }
+
+                std::wstring ids;
+                wrl::ComPtr<IUIAutomationElement> child;
+                VERIFY_SUCCEEDED(walker->GetFirstChildElement(FindElement(automation, L"page").Get(), &child));
+                while (child)
+                {
+                    ids += (ids.empty() ? L"" : L" ") + UiaClient::GetCurrentAutomationId(child.Get());
+                    wrl::ComPtr<IUIAutomationElement> next;
+                    VERIFY_SUCCEEDED(walker->GetNextSiblingElement(child.Get(), &next));
+                    child = next;
+                }
+                return ref new Platform::String(ids.c_str());
+            }
+
+            // What a client gets for an element: what it is, its name in brackets, and its class name.
+            Platform::String^ ReadElement(IUIAutomation* automation, const wchar_t* automationId)
+            {
+                auto element = FindElement(automation, automationId);
+                wil::unique_bstr controlType;
+                wil::unique_bstr name;
+                wil::unique_bstr className;
+                VERIFY_SUCCEEDED(element->get_CurrentLocalizedControlType(&controlType));
+                VERIFY_SUCCEEDED(element->get_CurrentName(&name));
+                VERIFY_SUCCEEDED(element->get_CurrentClassName(&className));
+
+                std::wstring text(controlType ? controlType.get() : L"");
+                text += L" [";
+                text += name ? name.get() : L"";
+                text += L"] ";
+                text += className ? className.get() : L"";
+                return ref new Platform::String(text.c_str());
+            }
         }
 
         //------------------------------------------------------------------------
@@ -136,7 +239,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             RunOnUIThread([&]()
             {
                 auto peer = ref new xaml_automation_peers::MediaPlayerElementAutomationPeer(scene.mpe);
-                VerifyText(L"MediaPlayerElementAutomationPeer", peer->GetClassName(), L"Class name");
+                VerifyText(L"MediaPlayerElement", peer->GetClassName(), L"Class name");
                 VerifyText(L"media player", peer->GetLocalizedControlType(), L"Localized control type");
                 VERIFY_IS_TRUE(IsSameObject(scene.mpe, peer->Owner), L"The peer is owned by the element");
                 VERIFY_IS_TRUE(GetRuntimeClassName(peer) == L"Microsoft.UI.Xaml.Automation.Peers.MediaPlayerElementAutomationPeer", L"Runtime class name");
@@ -156,6 +259,147 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     hr = e->HResult;
                 }
                 VERIFY_ARE_EQUAL(E_INVALIDARG, hr, L"Creating the peer without an owner fails with E_INVALIDARG");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: players with a name, their own or that of a label
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::NamedPlayerIsMediaPlayerForScreenReaders()
+        {
+            TestCleanupWrapper cleanup;
+            EnglishResourcesScope englishResources;
+            ShowBetweenButtons(LR"(
+                <MediaPlayerElement x:Name="named" AutomationProperties.Name="Holiday film" Width="320" Height="90" />
+                <TextBlock x:Name="label" Text="Garden film" />
+                <MediaPlayerElement x:Name="labeled" AutomationProperties.LabeledBy="{Binding ElementName=label}" Width="320" Height="90" />
+                <MediaPlayerElement x:Name="picture" AutomationProperties.Name="Poster" AutomationProperties.AutomationControlType="Image" Width="320" Height="90" />)");
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto automation = UiaClient::CreateUiaClient();
+                VerifyText(L"before named label labeled picture after", ReadPage(automation.Get(), AutomationView::Control), L"Control view");
+                VerifyText(L"before named label labeled picture after", ReadPage(automation.Get(), AutomationView::Content), L"Content view");
+                VerifyText(L"media player [Holiday film] MediaPlayerElement", ReadElement(automation.Get(), L"named"), L"Player with a name");
+                VerifyText(L"media player [Garden film] MediaPlayerElement", ReadElement(automation.Get(), L"labeled"), L"Player with a label");
+                VerifyText(L"image [Poster] MediaPlayerElement", ReadElement(automation.Get(), L"picture"), L"Player with a role that the app chose");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: a player with transport controls and without a name
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::PlayerWithTransportControlsIsMediaPlayerAroundThem()
+        {
+            TestCleanupWrapper cleanup;
+            EnglishResourcesScope englishResources;
+            ShowBetweenButtons(LR"(<MediaPlayerElement x:Name="player" AreTransportControlsEnabled="True" Width="640" Height="160" />)");
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto automation = UiaClient::CreateUiaClient();
+                VerifyText(L"before player after", ReadPage(automation.Get(), AutomationView::Control), L"Control view");
+                VerifyText(L"before player after", ReadPage(automation.Get(), AutomationView::Content), L"Content view");
+                VerifyText(L"media player [] MediaPlayerElement", ReadElement(automation.Get(), L"player"), L"Player with transport controls");
+                auto playButton = UiaClient::FindByAutomationId(automation.Get(), FindElement(automation.Get(), L"player").Get(), L"PlayPauseButton");
+                VERIFY_IS_NOT_NULL(playButton.Get(), L"The play button is inside of the player");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: a player that may be decoration, and one that is a landmark
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::PlayerWithoutNameAndTransportControlsIsInNoView()
+        {
+            TestCleanupWrapper cleanup;
+            ShowBetweenButtons(LR"(
+                <MediaPlayerElement x:Name="player" Width="320" Height="90" />
+                <MediaPlayerElement x:Name="landmark" AutomationProperties.LandmarkType="Main" Width="320" Height="90" />)");
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto automation = UiaClient::CreateUiaClient();
+                VerifyText(L"before landmark after", ReadPage(automation.Get(), AutomationView::Raw), L"Raw view");
+                VerifyText(L"before landmark after", ReadPage(automation.Get(), AutomationView::Control), L"Control view");
+                VerifyText(L"before landmark after", ReadPage(automation.Get(), AutomationView::Content), L"Content view");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: the app decides with AutomationProperties.AccessibilityView
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::AccessibilityViewOfTheAppWins()
+        {
+            TestCleanupWrapper cleanup;
+            ShowBetweenButtons(LR"(
+                <MediaPlayerElement x:Name="raw" AutomationProperties.Name="Holiday film" AutomationProperties.AccessibilityView="Raw" Width="320" Height="90" />
+                <MediaPlayerElement x:Name="control" AutomationProperties.AccessibilityView="Control" Width="320" Height="90" />
+                <MediaPlayerElement x:Name="content" AutomationProperties.AccessibilityView="Content" Width="320" Height="90" />)");
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto automation = UiaClient::CreateUiaClient();
+                VerifyText(L"before raw control content after", ReadPage(automation.Get(), AutomationView::Raw), L"Raw view");
+                VerifyText(L"before control content after", ReadPage(automation.Get(), AutomationView::Control), L"Control view");
+                VerifyText(L"before content after", ReadPage(automation.Get(), AutomationView::Content), L"Content view");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: a name and transport controls that come after a client has read the page
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::PlayerIsMediaPlayerWhenNameOrTransportControlsComeLater()
+        {
+            TestCleanupWrapper cleanup;
+            EnglishResourcesScope englishResources;
+            auto page = ShowBetweenButtons(LR"(
+                <MediaPlayerElement x:Name="named" Width="320" Height="90" />
+                <MediaPlayerElement x:Name="controlled" Width="640" Height="160" />)");
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto automation = UiaClient::CreateUiaClient();
+                VerifyText(L"before after", ReadPage(automation.Get(), AutomationView::Control), L"Precondition: control view without a name and transport controls");
+            });
+
+            RunOnUIThread([&]()
+            {
+                xaml_automation::AutomationProperties::SetName(safe_cast<xaml_controls::MediaPlayerElement^>(page->FindName(L"named")), L"Holiday film");
+                safe_cast<xaml_controls::MediaPlayerElement^>(page->FindName(L"controlled"))->AreTransportControlsEnabled = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                auto automation = UiaClient::CreateUiaClient();
+                VerifyText(L"before named controlled after", ReadPage(automation.Get(), AutomationView::Control), L"Control view");
+                VerifyText(L"media player [Holiday film] MediaPlayerElement", ReadElement(automation.Get(), L"named"), L"Player that got a name");
+                VerifyText(L"media player [] MediaPlayerElement", ReadElement(automation.Get(), L"controlled"), L"Player that got transport controls");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: classes of apps that derive from MediaPlayerElement
+        //------------------------------------------------------------------------
+        void MediaPlayerElementPeerAndPropertyTests::DerivedPlayerIsMediaPlayerUnlessItHasItsOwnPeer()
+        {
+            TestCleanupWrapper cleanup;
+            EnglishResourcesScope englishResources;
+            RunOnUIThread([&]()
+            {
+                using xaml_automation_peers::FrameworkElementAutomationPeer;
+
+                auto playerWithOwnPeer = ref new MediaPlayerElementPeerMocks::DerivedPlayerWithOwnPeer();
+                xaml_automation::AutomationProperties::SetName(playerWithOwnPeer, L"Garden film");
+                auto ownPeer = FrameworkElementAutomationPeer::CreatePeerForElement(playerWithOwnPeer);
+                VERIFY_IS_NOT_NULL(ownPeer);
+                VERIFY_IS_NULL(dynamic_cast<xaml_automation_peers::MediaPlayerElementAutomationPeer^>(ownPeer), L"The peer that the app creates is used");
+
+                auto player = ref new MediaPlayerElementPeerMocks::DerivedPlayer();
+                xaml_automation::AutomationProperties::SetName(player, L"Holiday film");
+                auto peer = FrameworkElementAutomationPeer::CreatePeerForElement(player);
+                VERIFY_IS_NOT_NULL(peer);
+                VerifyText(L"media player", peer->GetLocalizedControlType(), L"Localized control type of a class without its own peer");
             });
         }
 
