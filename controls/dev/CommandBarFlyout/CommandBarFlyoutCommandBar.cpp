@@ -1642,14 +1642,15 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
 
         if (m_registeredWithSystemBackdrop)
         {
-            auto backdropLink = m_backdropLink;
-            auto overflowBackdropLink = m_overflowPopupBackdropLink;
+            const auto backdropTarget = m_backdropLink.SystemBackdropTarget();
+            const auto overflowBackdropTarget = m_overflowPopupBackdropLink.SystemBackdropTarget();
             m_registeredWithSystemBackdrop = false;
             m_systemBackdropXamlRoot = nullptr;
-            systemBackdrop.OnTargetDisconnected(backdropLink.SystemBackdropTarget());
-            if (m_systemBackdrop.get() == systemBackdrop && m_overflowPopupBackdropLink == overflowBackdropLink && !m_registeredWithSystemBackdrop)
+            systemBackdrop.OnTargetDisconnected(backdropTarget);
+            if (m_systemBackdrop.get() == systemBackdrop && m_overflowPopupBackdropLink &&
+                m_overflowPopupBackdropLink.SystemBackdropTarget() == overflowBackdropTarget && !m_registeredWithSystemBackdrop)
             {
-                systemBackdrop.OnTargetDisconnected(overflowBackdropLink.SystemBackdropTarget());
+                systemBackdrop.OnTargetDisconnected(overflowBackdropTarget);
             }
 
             // OnTargetDisconnected runs app code and may clear or replace SystemBackdrop, links, or XamlRoot.
@@ -1660,15 +1661,16 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
             }
         }
 
-        auto backdropLink = m_backdropLink;
-        auto overflowBackdropLink = m_overflowPopupBackdropLink;
+        const auto backdropTarget = m_backdropLink.SystemBackdropTarget();
+        const auto overflowBackdropTarget = m_overflowPopupBackdropLink.SystemBackdropTarget();
         m_systemBackdropXamlRoot = xamlRoot;
         m_registeredWithSystemBackdrop = true;
-        systemBackdrop.OnTargetConnected(backdropLink.SystemBackdropTarget(), xamlRoot);
-        if (m_systemBackdrop.get() == systemBackdrop && m_overflowPopupBackdropLink == overflowBackdropLink &&
+        systemBackdrop.OnTargetConnected(backdropTarget, xamlRoot);
+        if (m_systemBackdrop.get() == systemBackdrop && m_overflowPopupBackdropLink &&
+            m_overflowPopupBackdropLink.SystemBackdropTarget() == overflowBackdropTarget &&
             XamlRoot() == xamlRoot && m_registeredWithSystemBackdrop)
         {
-            systemBackdrop.OnTargetConnected(overflowBackdropLink.SystemBackdropTarget(), xamlRoot);
+            systemBackdrop.OnTargetConnected(overflowBackdropTarget, xamlRoot);
         }
     }
 }
