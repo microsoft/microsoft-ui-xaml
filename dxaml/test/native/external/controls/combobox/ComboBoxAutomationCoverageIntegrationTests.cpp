@@ -832,6 +832,114 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         selectEmptyString();
     }
 
+    ref class MutatingStringableItem sealed : public wf::IStringable
+    {
+    internal:
+        MutatingStringableItem(Platform::String^ text, std::function<void()> onToString)
+            : m_text(text)
+            , m_onToString(std::move(onToString))
+        {
+        }
+
+    public:
+        virtual Platform::String^ ToString()
+        {
+            if (m_onToString)
+            {
+                auto fn = std::move(m_onToString);
+                m_onToString = nullptr;
+                fn();
+            }
+            return m_text;
+        }
+
+    private:
+        Platform::String^ m_text;
+        std::function<void()> m_onToString;
+    };
+
+    void ComboBoxAutomationCoverageIntegrationTests::EditableCustomSelectedItemCallbacksRevalidateState()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        DropDownTracker dd;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = CreateComboBoxWithStringItems();
+            comboBox->IsEditable = true;
+            dd.Attach(comboBox);
+        });
+        WaitForIdle();
+
+        // 1) TryGetStringValue invokes app code (ToString) that clears SelectedItem.
+        RunOnUIThread([&]()
+        {
+            auto mutating = ref new MutatingStringableItem(L"transient", [comboBox]()
+            {
+                comboBox->SelectedItem = nullptr;
+            });
+            comboBox->SelectedItem = mutating;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+            VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+            VerifySelectionBox(comboBox, nullptr);
+        });
+
+        // 2) Faceplate TextBlock.Text callback opens the drop-down before SelectionBoxItem is published.
+        RunOnUIThread([&]()
+        {
+            comboBox->SelectedItem = ref new Platform::String(L"seed");
+        });
+        WaitForIdle();
+
+        xaml_controls::TextBlock^ faceplateTextBlock = nullptr;
+        long long textToken = 0;
+        auto callbackCount = std::make_shared<int>(0);
+        RunOnUIThread([&]()
+        {
+            auto faceplate = FaceplateOf(comboBox);
+            VERIFY_IS_NOT_NULL(faceplate);
+            faceplateTextBlock = dynamic_cast<xaml_controls::TextBlock^>(faceplate->Content);
+            VERIFY_IS_NOT_NULL(faceplateTextBlock);
+            if (faceplateTextBlock != nullptr)
+            {
+                textToken = faceplateTextBlock->RegisterPropertyChangedCallback(
+                    xaml_controls::TextBlock::TextProperty,
+                    ref new xaml::DependencyPropertyChangedCallback([comboBox, callbackCount](xaml::DependencyObject^, xaml::DependencyProperty^)
+                    {
+                        if (++*callbackCount == 1)
+                        {
+                            comboBox->IsDropDownOpen = true;
+                        }
+                    }));
+                comboBox->SelectedItem = ref new Platform::String(L"after-open");
+            }
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            if (faceplateTextBlock != nullptr)
+            {
+                faceplateTextBlock->UnregisterPropertyChangedCallback(xaml_controls::TextBlock::TextProperty, textToken);
+            }
+            VERIFY_IS_TRUE(*callbackCount > 0);
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+            VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+        });
+        dd.SetOpenAndWait(false);
+        RunOnUIThread([&]()
+        {
+            VerifySelectedString(comboBox, -1, L"after-open");
+        });
+    }
+
     void ComboBoxAutomationCoverageIntegrationTests::EditableMarkupSelectedItemOutsideListIsNotShown()
     {
         TestCleanupWrapper cleanup;

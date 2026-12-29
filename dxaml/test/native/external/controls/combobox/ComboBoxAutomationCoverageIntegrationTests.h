@@ -56,6 +56,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(EditableCustomSelectedItemCallbacksRevalidateState)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that when a custom SelectedItem's ToString clears selection or a faceplate TextBlock.Text callback opens the drop-down, ComboBox revalidates selection and open state before publishing SelectionBoxItem.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(EditableElementItemsKeepSelectionOnCommit)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that Enter and losing the focus keep the selected item of an editable ComboBox whose ComboBoxItems contain elements, and don't raise TextSubmitted. This guards behavior that worked before too.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")

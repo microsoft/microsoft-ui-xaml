@@ -1380,9 +1380,41 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
                     IFC_RETURN(EnsurePropertyPathListener());
                     IFC_RETURN(TryGetStringValue(spSelectedItem.Get(), m_spPropertyPathListener.Get(), itemString.GetAddressOf()));
 
-                    // Read this after the string: app code can run while the string is made.
+                    auto checkCustomSelectionUnchanged = [&](_Out_ bool* pUnchanged, _Out_ BOOLEAN* pIsOpen) -> HRESULT
+                    {
+                        *pUnchanged = false;
+                        *pIsOpen = FALSE;
+                        if (!IsEditable() || !m_isEditModeConfigured)
+                        {
+                            return S_OK;
+                        }
+                        int currentIndex = -1;
+                        IFC_RETURN(get_SelectedIndex(&currentIndex));
+                        ctl::ComPtr<IInspectable> spCurrentItem;
+                        IFC_RETURN(get_SelectedItem(&spCurrentItem));
+                        if (currentIndex != -1 || !spCurrentItem)
+                        {
+                            return S_OK;
+                        }
+                        bool areEqual = false;
+                        IFC_RETURN(PropertyValue::AreEqual(spCurrentItem.Get(), spSelectedItem.Get(), &areEqual));
+                        if (!areEqual)
+                        {
+                            return S_OK;
+                        }
+                        IFC_RETURN(get_IsDropDownOpen(pIsOpen));
+                        *pUnchanged = true;
+                        return S_OK;
+                    };
+
+                    // Revalidate selection, editable state, and open state after TryGetStringValue: app code can mutate any of them.
+                    bool unchanged = false;
                     BOOLEAN isOpen = FALSE;
-                    IFC_RETURN(get_IsDropDownOpen(&isOpen));
+                    IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                    if (!unchanged)
+                    {
+                        return S_OK;
+                    }
 
                     if (!isOpen)
                     {
@@ -1390,12 +1422,41 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
                         // For an empty string, the placeholder from OnSelectionChanged stays.
                         if (m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock && itemString.Length() > 0)
                         {
-                            IFC_RETURN(m_tpEditableContentPresenterTextBlock->put_Text(itemString.Get()));
-                            IFC_RETURN(m_tpContentPresenterPart->put_Content(m_tpEditableContentPresenterTextBlock.Get()));
+                            auto spTextBlock = m_tpEditableContentPresenterTextBlock;
+                            IFC_RETURN(spTextBlock->put_Text(itemString.Get()));
+
+                            // put_Text can run callbacks that mutate selection, editable state, or open the drop-down.
+                            IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                            if (!unchanged)
+                            {
+                                return S_OK;
+                            }
+
+                            if (!isOpen && m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock)
+                            {
+                                auto spPresenter = m_tpContentPresenterPart;
+                                IFC_RETURN(spPresenter->put_Content(m_tpEditableContentPresenterTextBlock.Get()));
+                                IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                                if (!unchanged)
+                                {
+                                    return S_OK;
+                                }
+                            }
                         }
 
-                        IFC_RETURN(put_SelectionBoxItem(spSelectedItem.Get()));
-                        IFC_RETURN(put_SelectionBoxItemTemplate(NULL));
+                        if (!isOpen)
+                        {
+                            IFC_RETURN(put_SelectionBoxItem(spSelectedItem.Get()));
+                            IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                            if (!unchanged)
+                            {
+                                return S_OK;
+                            }
+                            if (!isOpen)
+                            {
+                                IFC_RETURN(put_SelectionBoxItemTemplate(NULL));
+                            }
+                        }
                     }
                 }
             }
