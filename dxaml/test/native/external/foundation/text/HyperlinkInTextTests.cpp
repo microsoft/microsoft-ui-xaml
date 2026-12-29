@@ -58,41 +58,68 @@ bool HyperlinkInTextTests::TestCleanup()
     return true;
 }
 
-void HyperlinkInTextTests::VerifyBindingOnHyperlinkAttachedValueUsesHostDataContext()
+void HyperlinkInTextTests::VerifyBindingOnTextElementAttachedValueUsesHostDataContext()
 {
     TestCleanupWrapper cleanup;
-    TextBlock^ host = nullptr;
-    SolidColorBrush^ attachedBrush = nullptr;
+    StackPanel^ host = nullptr;
+    std::vector<SolidColorBrush^> attachedBrushes;
 
     RunOnUIThread([&]()
     {
         auto brushProperty = DependencyProperty::RegisterAttached(
-            L"HyperlinkInTextTests_AttachedBrush", SolidColorBrush::typeid, Hyperlink::typeid, nullptr);
-        attachedBrush = ref new SolidColorBrush();
-        auto binding = ref new xaml_data::Binding();
-        binding->Path = ref new PropertyPath(L"Color");
-        xaml_data::BindingOperations::SetBinding(attachedBrush, SolidColorBrush::ColorProperty, binding);
+            L"HyperlinkInTextTests_AttachedBrush", SolidColorBrush::typeid, TextElement::typeid, nullptr);
+        // As in markup, the value is set before the element is added to its host.
+        auto attachBoundBrush = [&](TextElement^ element)
+        {
+            auto brush = ref new SolidColorBrush();
+            auto binding = ref new xaml_data::Binding();
+            binding->Path = ref new PropertyPath(L"Color");
+            xaml_data::BindingOperations::SetBinding(brush, SolidColorBrush::ColorProperty, binding);
+            element->SetValue(brushProperty, brush);
+            attachedBrushes.push_back(brush);
+        };
 
-        auto hyperlink = ref new Hyperlink();
         auto run = ref new Run();
-        run->Text = L"Link";
-        hyperlink->Inlines->Append(run);
-        hyperlink->SetValue(brushProperty, attachedBrush);
+        run->Text = L"Run";
+        attachBoundBrush(run);
+        auto hyperlink = ref new Hyperlink();
+        attachBoundBrush(hyperlink);
+        auto linkText = ref new Run();
+        linkText->Text = L"Link";
+        hyperlink->Inlines->Append(linkText);
+        auto textBlock = ref new TextBlock();
+        textBlock->Inlines->Append(run);
+        textBlock->Inlines->Append(hyperlink);
 
-        host = ref new TextBlock();
+        auto paragraph = ref new Paragraph();
+        attachBoundBrush(paragraph);
+        auto richTextBlock = ref new RichTextBlock();
+        richTextBlock->Blocks->Append(paragraph);
+
+        host = ref new StackPanel();
         host->DataContext = ref new SolidColorBrush(Microsoft::UI::Colors::OrangeRed);
-        host->Inlines->Append(hyperlink);
+        host->Children->Append(textBlock);
+        host->Children->Append(richTextBlock);
         TestServices::WindowHelper->WindowContent = host;
     });
     TestServices::WindowHelper->WaitForIdle();
 
     RunOnUIThread([&]()
     {
-        VERIFY_ARE_EQUAL(Microsoft::UI::Colors::OrangeRed, attachedBrush->Color);
+        for (auto brush : attachedBrushes)
+        {
+            VERIFY_ARE_EQUAL(Microsoft::UI::Colors::OrangeRed, brush->Color);
+        }
         host->DataContext = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
     });
     TestServices::WindowHelper->WaitForIdle();
-    RunOnUIThread([&]() { VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Blue, attachedBrush->Color); });
+    RunOnUIThread([&]()
+    {
+        for (auto brush : attachedBrushes)
+        {
+            VERIFY_ARE_EQUAL(Microsoft::UI::Colors::Blue, brush->Color);
+        }
+    });
 }
 
 //------------------------------------------------------------------------

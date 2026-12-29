@@ -22,8 +22,8 @@ public:
     TEST_METHOD_SETUP(TestSetup)
     TEST_METHOD_CLEANUP(TestCleanup)
 
-    BEGIN_TEST_METHOD(VerifyBindingOnHyperlinkAttachedValueUsesHostDataContext)
-        TEST_METHOD_PROPERTY(L"Description", L"Verifies that a bound brush stored in a Hyperlink attached property inherits DataContext without a binding on the Hyperlink itself.")
+    BEGIN_TEST_METHOD(VerifyBindingOnTextElementAttachedValueUsesHostDataContext)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies that a bound brush stored in an attached property of a Run, Hyperlink or Paragraph inherits DataContext without a binding on the element itself.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
