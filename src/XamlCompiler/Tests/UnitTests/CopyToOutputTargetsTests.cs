@@ -49,7 +49,7 @@ namespace UnitTests
             string msbuild = string.IsNullOrEmpty(vsInstallDir) ? null : Path.Combine(vsInstallDir, @"MSBuild\Current\Bin\MSBuild.exe");
             if (msbuild == null || !File.Exists(msbuild))
             {
-                Assert.Inconclusive("MSBuild.exe from a Visual Studio install was not found.");
+                Assert.Fail("MSBuild.exe from a Visual Studio install was not found.");
             }
             return msbuild;
         }
