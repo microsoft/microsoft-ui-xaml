@@ -355,6 +355,12 @@ void ProgressRing::UpdateLottieProgress()
 
 void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
 {
+    if (!m_raisingValueEvent && m_pendingValueEventQueued)
+    {
+        oldValue = m_pendingValueEventOldValue;
+        m_pendingValueEventQueued = false;
+    }
+
     // An indeterminate ring has no value to tell, and an inactive one is hidden from screen readers, see UpdateStates.
     const auto hasNewValue = [this, &oldValue]()
     {
@@ -371,8 +377,9 @@ void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
         m_raisingValueEvent = true;
 
         // An app's own peer can change the ring in here. m_rangeBasePropertyUpdating is off by now, so that the ring checks and
-        // draws such a change. The second round is for one that comes while the event is raised. There is no third, because a
-        // peer can have a new value each time it is asked.
+        // draws such a change. Keep synchronous retries bounded at two rounds, and if another value change happened during the
+        // second raise, defer a single pending notification to the dispatcher queue so finite chains are not dropped.
+        bool stoppedEarly = false;
         for (int i = 0; i < 2 && hasNewValue(); i++)
         {
             // The peer can also hide the value. UI Automation can deliver the event anyway, so ask first.
@@ -380,6 +387,7 @@ void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
             const bool offersValue = peer && peer.GetPattern(winrt::PatternInterface::RangeValue);
             if (!offersValue || !hasNewValue())
             {
+                stoppedEarly = true;
                 break;
             }
 
@@ -389,6 +397,29 @@ void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
                 box_value(oldValue),
                 box_value(newValue));
             oldValue = newValue;
+        }
+
+        if (!stoppedEarly && hasNewValue() && !m_pendingValueEventQueued)
+        {
+            if (const auto dispatcherQueue = DispatcherQueue())
+            {
+                m_pendingValueEventQueued = true;
+                m_pendingValueEventOldValue = oldValue;
+                if (!dispatcherQueue.TryEnqueue([weakThis = get_weak()]()
+                    {
+                        if (const auto strongThis = weakThis.get())
+                        {
+                            if (strongThis->m_pendingValueEventQueued)
+                            {
+                                strongThis->m_pendingValueEventQueued = false;
+                                strongThis->RaiseValuePropertyChangedEvent(strongThis->m_pendingValueEventOldValue);
+                            }
+                        }
+                    }))
+                {
+                    m_pendingValueEventQueued = false;
+                }
+            }
         }
     }
 }

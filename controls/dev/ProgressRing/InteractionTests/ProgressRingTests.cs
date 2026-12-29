@@ -323,7 +323,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     correctedValue = progressRing.Value;
                     drawnProgress = drawnProgressText.DocumentText;
 
-                    Log.Comment("The peer changes 50 to 49 while the event for 50 is raised.");
+                    Log.Comment("The peer changes 50 to 49 during the first raise and 49 to 48 during the second raise.");
                     SetRingValue("50");
 
                     Log.Comment("Maximum 30 lowers the value to 30, which ends at 0 again.");
@@ -338,7 +338,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     waiter.TryWait(TimeSpan.FromSeconds(5));
                 }
 
-                Verify.AreEqual("40, 48, 0, 50, 49, 0, 30, 35", string.Join(", ", heardValues), "The values that a listening UIA client hears");
+                Verify.AreEqual("40, 48, 0, 50, 49, 48, 0, 30, 35", string.Join(", ", heardValues), "The values that a listening UIA client hears");
                 Verify.AreEqual(0.0, correctedValue, "The value of the ring after its peer changed it to -5");
                 Verify.AreEqual("0", drawnProgress, "The progress that the ring draws after its peer changed the value to -5");
             }

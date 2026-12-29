@@ -138,6 +138,10 @@ namespace MUXControlsTestApp
             {
                 _owner.Value = 49;
             }
+            else if (_owner.Value == 49)
+            {
+                _owner.Value = 48;
+            }
 
             return base.GetAutomationControlTypeCore();
         }
