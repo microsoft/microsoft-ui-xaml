@@ -19,6 +19,58 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     public partial class NavigationView41BExpansionTests : ApiTestBase
     {
         [TestMethod]
+        public void ExpandedItemDisplaysLateMenuItemsSourceAndMenuItems()
+        {
+            NavigationView nav = null;
+            NavigationViewItem sourceParent = null;
+            NavigationViewItem collectionParent = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    nav = CreateLeftNavigation();
+                    sourceParent = new NavigationViewItem { Content = "SourceParent", IsExpanded = true };
+                    collectionParent = new NavigationViewItem { Content = "CollectionParent", IsExpanded = true };
+                    nav.MenuItems.Add(sourceParent);
+                    nav.MenuItems.Add(collectionParent);
+                    Content = nav;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    sourceParent.MenuItemsSource = new ObservableCollection<NavigationViewItem>
+                    {
+                        new NavigationViewItem { Content = "SourceChild1" },
+                        new NavigationViewItem { Content = "SourceChild2" }
+                    };
+                    collectionParent.MenuItems.Add(new NavigationViewItem { Content = "CollectionChild1" });
+                    nav.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var sourceRepeater = sourceParent.FindVisualChildByName("NavigationViewItemMenuItemsHost") as ItemsRepeater;
+                    Verify.IsNotNull(sourceRepeater, "MenuItemsHost repeater should be loaded after assigning MenuItemsSource.");
+                    Verify.AreEqual(Microsoft.UI.Xaml.Visibility.Visible, sourceRepeater.Visibility, "Repeater should be visible when MenuItemsSource is assigned to an already-expanded item.");
+                    Verify.IsGreaterThan(sourceRepeater.ActualHeight, 0.0, "Expanded item's MenuItemsSource children should have non-zero rendered height.");
+
+                    var collectionRepeater = collectionParent.FindVisualChildByName("NavigationViewItemMenuItemsHost") as ItemsRepeater;
+                    Verify.IsNotNull(collectionRepeater, "MenuItemsHost repeater should be loaded after adding to MenuItems.");
+                    Verify.AreEqual(Microsoft.UI.Xaml.Visibility.Visible, collectionRepeater.Visibility, "Repeater should be visible when MenuItems are added to an already-expanded item.");
+                    Verify.IsGreaterThan(collectionRepeater.ActualHeight, 0.0, "Expanded item's MenuItems children should have non-zero rendered height.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => Content = null);
+            }
+        }
+
+        [TestMethod]
         public void ExplicitExpansionAndCollapseKeepEventItemsSeparate()
         {
             var snapshots = new List<(string Events, bool FirstExpanded, bool SecondExpanded, bool HasSelection)>();

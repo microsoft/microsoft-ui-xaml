@@ -874,6 +874,17 @@ void NavigationViewItem::UpdateVisualStateForChevron()
 
 void NavigationViewItem::OnChildrenChanged(bool isCollectionChange)
 {
+    if (IsExpanded() && !ShouldRepeaterShowInFlyout())
+    {
+        if (auto const repeater = m_repeater.get())
+        {
+            if (repeater.Visibility() != winrt::Visibility::Visible)
+            {
+                ShowHideChildren();
+            }
+        }
+    }
+
     UpdateVisualStateForChevron();
     InvalidateTopNavigationItemWidth(isCollectionChange);
 }
