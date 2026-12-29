@@ -336,8 +336,9 @@ IFACEMETHODIMP HyperlinkAutomationPeer::GetClickablePointCore(_Out_ wf::Point* p
             // We're looking for a point on the first line of the link, so we only care about the first rectangle
             XRECTF pRectBound = pBoundRects[0];
 
+            const XRECTF_RB localBounds = ToXRectFRB(pRectBound);
             XRECTF_RB rtGlobalBounds = {};
-            IFC_RETURN(element->TransformToWorldSpace(&(ToXRectFRB(pRectBound)), &rtGlobalBounds, false /*ignoreClip*/, false /* ignoreClippingOnScrollContentPresenters */, false /* useTargetInformation */));
+            IFC_RETURN(element->TransformToWorldSpace(&localBounds, &rtGlobalBounds, false /*ignoreClip*/, false /* ignoreClippingOnScrollContentPresenters */, false /* useTargetInformation */));
             pRectBound = ToXRectF(rtGlobalBounds);
 
             // Use the center of the first rectangle. It stays on the link's first line (the center of the union can be

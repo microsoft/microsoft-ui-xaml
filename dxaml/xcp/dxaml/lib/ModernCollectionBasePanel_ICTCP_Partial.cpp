@@ -109,6 +109,9 @@ ModernCollectionBasePanel::TransitionContextManager::NotifyOfItemsChanging(
 
     switch (action)
     {
+        case wfc::CollectionChange_ItemChanged:
+            break;
+
         case wfc::CollectionChange_Reset:
         {
             m_resetItemsThisLayoutTick = TRUE;

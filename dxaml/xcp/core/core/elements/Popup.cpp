@@ -345,6 +345,8 @@ CPopup::OnPropertyChanged(_In_ const PropertyChangedParams& args)
             IFC_RETURN(ReevaluateIsOverlayVisible());
         }
         break;
+        default:
+            break;
     }
 
     return S_OK;

@@ -8,7 +8,7 @@
 /// <summary>
 /// Resource Accessor
 /// </summary>
-class ResourceAccessor sealed
+class ResourceAccessor final
 {
 private:
     /// <summary>

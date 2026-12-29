@@ -770,6 +770,9 @@ _Check_return_ HRESULT CCueStyler::SetTextBlockEffect(_In_ TextBlock* pTextBlock
         // Apply the edge effect here. We pass down the ContainerVisual that will contain all the text copies.
         switch (userEdgeEffect)
         {
+            case wm::ClosedCaptioning::ClosedCaptionEdgeEffect::ClosedCaptionEdgeEffect_Default:
+                break;
+
             case wm::ClosedCaptioning::ClosedCaptionEdgeEffect::ClosedCaptionEdgeEffect_None:
             case wm::ClosedCaptioning::ClosedCaptionEdgeEffect::ClosedCaptionEdgeEffect_DropShadow:
                 // Should already be handled above
@@ -1439,6 +1442,9 @@ CCueStyler::CreateRun(_In_ wmc::ITimedTextLine* pLine,
         IFC_RETURN(spStyle2->get_FontStyle(&timedTextFontStyle));
         switch (timedTextFontStyle)
         {
+        case wmc::TimedTextFontStyle_Normal:
+            break;
+
         case wmc::TimedTextFontStyle_Oblique:
             IFC_RETURN(spRun->put_FontStyle(wut::FontStyle::FontStyle_Oblique));
             break;

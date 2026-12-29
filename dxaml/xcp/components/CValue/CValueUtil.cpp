@@ -40,6 +40,40 @@ KnownTypeIndex CValueUtil::GetTypeIndex(
                 VERIFYHR(value.GetEnum(enumValue, enumTypeIndex));
                 return enumTypeIndex;
             }
+
+        case valueAny:
+        case valueNull:
+        case valueBool:
+        case valueSigned:
+        case valueUnsigned:
+        case valueInt64:
+        case valueUInt64:
+        case valueFloat:
+        case valueDouble:
+        case valueSignedArray:
+        case valueFloatArray:
+        case valueDoubleArray:
+        case valuePointArray:
+        case valueString:
+        case valueColor:
+        case valuePoint:
+        case valueSize:
+        case valueRect:
+        case valueThickness:
+        case valueGridLength:
+        case valueCornerRadius:
+        case valueDateTime:
+        case valueTimeSpan:
+        case valueInternalHandler:
+        case valueIUnknown:
+        case valueIInspectable:
+        case valueTypeHandle:
+        case valueThemeResource:
+        case valuePointer:
+        case valueVO:
+        case valueTextRange:
+        case valueTypeSentinel:
+            break;
     }
 
     return KnownTypeIndex::UnknownType;

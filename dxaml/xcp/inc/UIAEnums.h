@@ -15,7 +15,7 @@ namespace UIAXcp
 {
 #include "UIACoreEnums.g.h"
 
-enum TextPatternRangeEndpoint
+enum TextPatternRangeEndpoint : int32_t
 {   
     TextPatternRangeEndpoint_Start  = 0,
     TextPatternRangeEndpoint_End    = 1
@@ -48,7 +48,7 @@ enum HorizontalTextAlignment
     HorizontalTextAlignment_Justified   = 3
 } ;
 
-enum TextUnit
+enum TextUnit : int32_t
 {   
     TextUnit_Character = 0,
     TextUnit_Format = 1,

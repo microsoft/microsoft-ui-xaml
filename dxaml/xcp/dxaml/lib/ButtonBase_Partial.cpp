@@ -86,6 +86,8 @@ _Check_return_ HRESULT ButtonBase::OnPropertyChanged2(_In_ const PropertyChanged
     case KnownPropertyIndex::UIElement_Visibility:
         IFC(OnVisibilityChanged());
         break;
+    default:
+        break;
     }
 
 Cleanup:
@@ -313,7 +315,6 @@ _Check_return_ HRESULT ButtonBase::UpdateCanExecute()
     HRESULT hr = S_OK;
     ctl::ComPtr<ICommand> spCommand;
     ctl::ComPtr<IInspectable> spCommandParameter;
-    bool suppress;
     BOOLEAN canExecute = TRUE;
 
     IFC(get_Command(&spCommand));
@@ -326,7 +327,6 @@ _Check_return_ HRESULT ButtonBase::UpdateCanExecute()
     }
 
     // If command is present and cannot be executed, disable the button.
-    suppress = !canExecute;
     static_cast<CControl*>(GetHandle())->SuppressIsEnabled(!canExecute);
 
 Cleanup:

@@ -38,7 +38,7 @@ namespace XamlGen.Templates.Code.Core.Headers
             this.Write("    { ");
             this.Write(this.ToStringHelper.ToStringWithCulture(AsStringStorage(value.Name)));
             this.Write(", ");
-            this.Write(this.ToStringHelper.ToStringWithCulture((type.XamlEnumFlags.AreValuesFlags ? string.Format("0x{0:X}", value.Value) : value.Value.ToString())));
+            this.Write(this.ToStringHelper.ToStringWithCulture((type.XamlEnumFlags.AreValuesFlags && value.Value >= 0 ? string.Format("0x{0:X}", value.Value) : value.Value == int.MinValue ? "(-2147483647 - 1)" : value.Value.ToString())));
             this.Write(" },\r\n");
      } 
             this.Write("};\r\n\r\n");
