@@ -60,19 +60,45 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
         }
 
         [TestMethod]
-        [Description("Elements have no errors at first, Errors is never null, and bindings validate on INotifyDataErrorInfo by default.")]
+        [Description("The defaults of the validation settings are those of WPF. Markup and code can set them until the binding is used.")]
+        public void BindingSettings()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var binding = new Binding();
+                Verify.IsTrue(binding.ValidatesOnNotifyDataErrors);
+                Verify.IsFalse(binding.ValidatesOnExceptions);
+                Verify.IsFalse(binding.NotifyOnValidationError);
+
+                var box = (TextBox)XamlReader.Load(
+                    $"<TextBox {Xmlns} Text='{{Binding Name, ValidatesOnNotifyDataErrors=False, ValidatesOnExceptions=True, NotifyOnValidationError=True}}' />");
+                binding = box.GetBindingExpression(TextBox.TextProperty).ParentBinding;
+                Verify.IsFalse(binding.ValidatesOnNotifyDataErrors);
+                Verify.IsTrue(binding.ValidatesOnExceptions);
+                Verify.IsTrue(binding.NotifyOnValidationError);
+                VerifyThrows(() => binding.ValidatesOnNotifyDataErrors = true);
+                VerifyThrows(() => binding.ValidatesOnExceptions = false);
+                VerifyThrows(() => binding.NotifyOnValidationError = false);
+
+                VerifyThrows(() => XamlReader.Load($"<TextBox {Xmlns} Text='{{Binding Name, ValidatesOnExceptions=text}}' />"));
+            });
+        }
+
+        [TestMethod]
+        [Description("Elements have no errors at first, and Errors is never null.")]
         public void Defaults()
         {
             UIExecutor.Execute(() =>
             {
                 var box = new TextBox();
                 VerifyErrors(box, "");
-                Verify.IsNotNull(Validation.GetErrorTemplate(box));
+                var defaultTemplate = Validation.GetErrorTemplate(box);
+                Verify.IsNotNull(defaultTemplate);
 
-                var binding = new Binding();
-                Verify.IsTrue(binding.ValidatesOnNotifyDataErrors);
-                Verify.IsFalse(binding.ValidatesOnExceptions);
-                Verify.IsFalse(binding.NotifyOnValidationError);
+                box.SetValue(Validation.ErrorTemplateProperty, null);
+                Verify.IsNull(Validation.GetErrorTemplate(box));
+                box.ClearValue(Validation.ErrorTemplateProperty);
+                Verify.AreSame(defaultTemplate, Validation.GetErrorTemplate(box));
             });
         }
 
@@ -1462,16 +1488,10 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                 Verify.IsNull(Validation.GetErrorTemplate(boxes[2]));
                 Verify.AreSame(template, Validation.GetErrorTemplate(boxes[3]));
 
-                var binding = boxes[0].GetBindingExpression(TextBox.TextProperty).ParentBinding;
-                Verify.IsFalse(binding.ValidatesOnNotifyDataErrors);
-                Verify.IsTrue(binding.ValidatesOnExceptions);
-                Verify.IsTrue(binding.NotifyOnValidationError);
-
                 foreach (var markup in new[]
                 {
                     $"<TextBox {Xmlns} Validation.ErrorTemplate='text' />",
                     $"<TextBox {Xmlns} Validation.HasError='True' />",
-                    $"<TextBox {Xmlns} Text='{{Binding Name, ValidatesOnExceptions=text}}' />",
                 })
                 {
                     VerifyThrows(() => XamlReader.Load(markup));
@@ -1600,6 +1620,261 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
                     Verify.AreEqual(new Size(50, 20), new Size(error.Visual.ActualWidth, error.Visual.ActualHeight));
                 }
             });
+        }
+
+        [TestMethod]
+        [Description("The corners of the default outline are parallel to those of the element, also when they change.")]
+        public void DefaultOutlineFollowsTheCornerRadius()
+        {
+            WithProbeInDefaultTemplate(() =>
+            {
+                foreach (var (element, property) in new (FrameworkElement, DependencyProperty)[]
+                {
+                    (new Border(), Border.CornerRadiusProperty),
+                    (new Grid(), Grid.CornerRadiusProperty),
+                    (new StackPanel(), StackPanel.CornerRadiusProperty),
+                    (new RelativePanel(), RelativePanel.CornerRadiusProperty),
+                    (new ContentPresenter(), ContentPresenter.CornerRadiusProperty),
+                    (new TextBox(), Control.CornerRadiusProperty),
+                    (new PasswordBox(), Control.CornerRadiusProperty),
+                    (new ComboBox(), Control.CornerRadiusProperty),
+                    (new TextBlock(), null),
+                })
+                {
+                    var error = new ErrorWithVisual();
+                    var panel = ShowError(element, error);
+                    VerifyOutlineRadius(error, property == null ? default : (CornerRadius)element.GetValue(property));
+                    if (property == null)
+                    {
+                        continue;
+                    }
+
+                    // Square, the usual radius, a pill, and different corners.
+                    foreach (var radius in new[] { new CornerRadius(0), new CornerRadius(4), new CornerRadius(100), new CornerRadius(0, 3, 8.5, 16), new CornerRadius(0) })
+                    {
+                        element.SetValue(property, radius);
+                        VerifyOutlineRadius(error, radius);
+
+                        // The outline is created again with the same radius.
+                        panel.Children.Clear();
+                        panel.Children.Add(element);
+                        panel.UpdateLayout();
+                        VerifyOutlineRadius(error, radius);
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("The default outline goes around the input area, not around the header and the description, also when they change.")]
+        public void DefaultOutlineLeavesOutTheHeader()
+        {
+            WithProbeInDefaultTemplate(() =>
+            {
+                foreach (var (box, inputPart) in new (Control, string)[]
+                {
+                    (new TextBox(), "BorderElement"),
+                    (new PasswordBox(), "BorderElement"),
+                    (new RichEditBox(), "BorderElement"),
+                    (new AutoSuggestBox(), "BorderElement"),
+                    (new ComboBox(), "Background"),
+                })
+                {
+                    Log.Comment(box.GetType().Name);
+                    var error = new ErrorWithVisual();
+                    var panel = ShowError(box, error);
+                    VerifyCovers(error.Visual, box);
+
+                    foreach (double height in new[] { double.NaN, 150 })
+                    {
+                        box.Height = height;
+                        foreach (var (header, description) in new[] { ("header", null), ("two\nlines", null), ("header", "description"), (null, "description"), (null, null) })
+                        {
+                            ((dynamic)box).Header = header;
+                            ((dynamic)box).Description = description;
+                            panel.UpdateLayout();
+                            VerifyOutline(error, box, FindDescendant(box, inputPart));
+                            Verify.AreEqual(header != null || description != null, error.Visual.ActualHeight < box.ActualHeight);
+                        }
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("A header in a hidden panel does not count, whether it had a layout before or not.")]
+        public void DefaultOutlineWithAHiddenHeader()
+        {
+            WithProbeInDefaultTemplate(() =>
+            {
+                var control = new ContentControl
+                {
+                    Template = (ControlTemplate)XamlReader.Load(
+                        $"<ControlTemplate {Xmlns} TargetType='ContentControl'><StackPanel><Grid x:Name='panel' Visibility='Collapsed'><Border x:Name='HeaderContentPresenter' Height='12' /></Grid><Border Height='30' /></StackPanel></ControlTemplate>"),
+                };
+                var error = new ErrorWithVisual();
+                var panel = ShowError(control, error);
+                VerifyCovers(error.Visual, control);
+
+                FindDescendant(control, "panel").Visibility = Visibility.Visible;
+                panel.UpdateLayout();
+                Verify.AreEqual(42.0, control.ActualHeight);
+                Verify.AreEqual(30.0, error.Visual.ActualHeight);
+
+                FindDescendant(control, "panel").Visibility = Visibility.Collapsed;
+                panel.UpdateLayout();
+                Verify.AreEqual(30.0, control.ActualHeight);
+                VerifyCovers(error.Visual, control);
+            });
+        }
+
+        [TestMethod]
+        [Description("In a template with the header or the description beside the input area, the default outline covers the whole element.")]
+        public void DefaultOutlineWithTheHeaderBesideTheInput()
+        {
+            WithProbeInDefaultTemplate(() =>
+            {
+                foreach (var part in new[] { "HeaderContentPresenter", "DescriptionPresenter" })
+                {
+                    // The same parts, below each other and side by side, and with the part in a nested panel.
+                    foreach (var (start, end, isBeside) in new[]
+                    {
+                        ("", "", false),
+                        ("", "", true),
+                        ("<StackPanel>", "</StackPanel>", false),
+                        ("<StackPanel>", "</StackPanel>", true),
+                    })
+                    {
+                        var label = $"{start}<Border x:Name='{part}' Width='50' Height='12' VerticalAlignment='Top' HorizontalAlignment='Left' />{end}";
+                        var input = "<Border x:Name='input' Width='100' Height='30' />";
+                        var children = part == "HeaderContentPresenter" ? label + input : input + label;
+                        var control = new ContentControl
+                        {
+                            Template = (ControlTemplate)XamlReader.Load(
+                                $"<ControlTemplate {Xmlns} TargetType='ContentControl'><Border Padding='5'><StackPanel Orientation='{(isBeside ? "Horizontal" : "Vertical")}'>{children}</StackPanel></Border></ControlTemplate>"),
+                        };
+                        var error = new ErrorWithVisual();
+                        ShowError(control, error);
+                        Log.Comment($"{part}, beside: {isBeside}, nested: {start.Length > 0}");
+                        if (isBeside)
+                        {
+                            VerifyCovers(error.Visual, control);
+                        }
+                        else
+                        {
+                            // Without the part, but with the padding on the other side.
+                            Verify.AreEqual(35.0, error.Visual.ActualHeight);
+                            double top = error.Visual.TransformToVisual(control).TransformPoint(new Point(0, 0)).Y;
+                            Verify.AreEqual(part == "HeaderContentPresenter" ? 17.0 : 0.0, top);
+                        }
+                    }
+                }
+            });
+        }
+
+        [TestMethod]
+        [Description("Many outlines can appear and change in one layout pass.")]
+        public void ManyOutlines()
+        {
+            UIExecutor.Execute(() =>
+            {
+                var model = new Model();
+                var template = (ControlTemplate)XamlReader.Load(
+                    $"<ControlTemplate {Xmlns} TargetType='ContentControl'><StackPanel><Border x:Name='HeaderContentPresenter' Height='{{Binding Age}}' /><Border Height='30' /></StackPanel></ControlTemplate>");
+                var panel = new StackPanel();
+                for (int i = 0; i < 300; i++)
+                {
+                    panel.Children.Add(Bind(new ContentControl { Template = template }, FrameworkElement.TagProperty, model, "Name"));
+                }
+                TestServices.WindowHelper.WindowContent = panel;
+                panel.UpdateLayout();
+
+                model.SetErrors("Name", "e");
+                panel.UpdateLayout();
+                model.Age = 12;
+                model.Raise("Age");
+                panel.UpdateLayout();
+                Verify.AreEqual(300 * 42.0, panel.ActualHeight);
+            });
+        }
+
+        [TestMethod]
+        [Description("A template that the app sets gets the size of the whole element and no radius.")]
+        public void CustomErrorTemplatesCoverTheWholeElement()
+        {
+            WithProbeInDefaultTemplate(() =>
+            {
+                var error = new ErrorWithVisual();
+                var box = new TextBox { Header = "header", CornerRadius = new CornerRadius(8) };
+                Validation.SetErrorTemplate(box, ErrorWithVisual.TemplateWithRadius);
+                var panel = ShowError(box, error);
+                VerifyCovers(error.Visual, box);
+                VerifyOutlineRadius(error, default);
+
+                box.CornerRadius = new CornerRadius(6);
+                panel.UpdateLayout();
+                VerifyCovers(error.Visual, box);
+                VerifyOutlineRadius(error, default);
+
+                box.ClearValue(Validation.ErrorTemplateProperty);
+                panel.UpdateLayout();
+                VerifyOutline(error, box, FindDescendant(box, "BorderElement"));
+                VerifyOutlineRadius(error, box.CornerRadius);
+            });
+        }
+
+        [TestMethod]
+        [Description("The default outline has the critical color of the theme, and the text color in high contrast.")]
+        public void DefaultOutlineFollowsTheTheme()
+        {
+            ContentControl host = null;
+            Border text = null;
+            UIExecutor.Execute(() =>
+            {
+                host = new ContentControl { Template = Validation.GetErrorTemplate(new Border()), CornerRadius = new CornerRadius(1, 2, 3, 4), Padding = new Thickness(0, 20, 0, 5) };
+                text = (Border)XamlReader.Load($"<Border {Xmlns} Background='{{ThemeResource SystemColorWindowTextColorBrush}}' />");
+                TestServices.WindowHelper.WindowContent = new Grid { Children = { host, text } };
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            Border GetOutline() => (Border)((Border)VisualTreeHelper.GetChild(host, 0)).Child;
+            UIExecutor.Execute(() =>
+            {
+                var critical = global::Windows.UI.Color.FromArgb(0xFF, 0xC4, 0x2B, 0x1C);
+                var criticalDark = global::Windows.UI.Color.FromArgb(0xFF, 0xFF, 0x99, 0xA4);
+                foreach (var (theme, color) in new[] { (ElementTheme.Light, critical), (ElementTheme.Dark, criticalDark), (ElementTheme.Light, critical) })
+                {
+                    host.RequestedTheme = theme;
+                    Verify.AreEqual(color, ((SolidColorBrush)GetOutline().BorderBrush).Color);
+                    Verify.AreEqual(new Thickness(1), GetOutline().BorderThickness);
+                    Verify.AreEqual(new Thickness(-1), GetOutline().Margin);
+                    Verify.AreEqual(host.CornerRadius, GetOutline().CornerRadius);
+                    Verify.AreEqual(host.Padding, ((Border)GetOutline().Parent).Padding);
+                }
+                host.RequestedTheme = ElementTheme.Default;
+            });
+
+            var previousTheme = HighContrastTheme.None;
+            try
+            {
+                UIExecutor.Execute(() =>
+                {
+                    previousTheme = TestServices.ThemingHelper.HighContrastTheme;
+                    TestServices.ThemingHelper.HighContrastTheme = HighContrastTheme.Test;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+                UIExecutor.Execute(() =>
+                {
+                    Verify.AreEqual(((SolidColorBrush)text.Background).Color, ((SolidColorBrush)GetOutline().BorderBrush).Color);
+                    Verify.AreEqual(new Thickness(2), GetOutline().BorderThickness);
+                    Verify.AreEqual(new Thickness(-2), GetOutline().Margin);
+                });
+            }
+            finally
+            {
+                UIExecutor.Execute(() => TestServices.ThemingHelper.HighContrastTheme = previousTheme);
+                TestServices.WindowHelper.WaitForIdle();
+            }
         }
 
         [TestMethod]
@@ -1988,14 +2263,84 @@ namespace Microsoft.UI.Xaml.Tests.Framework.BindingValidation
             Verify.AreEqual(new Point(0, 0), visual.TransformToVisual(element).TransformPoint(new Point(0, 0)));
         }
 
+        // Apps cannot reach the default outline. This puts an element into its template that the test can examine.
+        private static void WithProbeInDefaultTemplate(Action action)
+        {
+            const string Key = "DefaultValidationErrorTemplate";
+            UIExecutor.Execute(() =>
+            {
+                Application.Current.Resources[Key] = ErrorWithVisual.TemplateWithRadius;
+                try
+                {
+                    action();
+                }
+                finally
+                {
+                    Application.Current.Resources.Remove(Key);
+                }
+            });
+        }
+
+        private static StackPanel ShowError(FrameworkElement element, ErrorWithVisual error)
+        {
+            var model = new Model();
+            model.SetErrors("Name", error);
+            element.Width = 200;
+            // With a source, because a ContentPresenter replaces its DataContext.
+            BindingOperations.SetBinding(element, FrameworkElement.TagProperty, new Binding { Source = model, Path = new PropertyPath("Name") });
+            var panel = new StackPanel { Children = { element } };
+            TestServices.WindowHelper.WindowContent = panel;
+            panel.UpdateLayout();
+            return panel;
+        }
+
+        // The ContentControl that hosts the default template must cover the element, because its own position is not drawn.
+        private static void VerifyOutline(ErrorWithVisual error, FrameworkElement element, FrameworkElement inputArea)
+        {
+            VerifyCovers(error.Visual, inputArea);
+            DependencyObject host = error.Visual;
+            while (!(host is ContentControl))
+            {
+                host = VisualTreeHelper.GetParent(host);
+            }
+            VerifyCovers((FrameworkElement)host, element);
+        }
+
+        private static void VerifyOutlineRadius(ErrorWithVisual error, CornerRadius elementRadius)
+        {
+            double Grow(double radius) => radius > 0 ? radius + 1 : 0;
+            var outline = (Border)VisualTreeHelper.GetParent(VisualTreeHelper.GetParent(error.Visual));
+            Verify.AreEqual(
+                new CornerRadius(Grow(elementRadius.TopLeft), Grow(elementRadius.TopRight), Grow(elementRadius.BottomRight), Grow(elementRadius.BottomLeft)),
+                outline.CornerRadius);
+        }
+
+        private static FrameworkElement FindDescendant(DependencyObject parent, string name)
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                var match = child is FrameworkElement element && element.Name == name ? element : FindDescendant(child, name);
+                if (match != null)
+                {
+                    return match;
+                }
+            }
+            return null;
+        }
+
         // An error whose template shows an element that the test can examine.
         private class ErrorWithVisual
         {
             public Border Visual { get; } = new Border();
             public object Owner { get; set; }
 
-            public static ControlTemplate Template => (ControlTemplate)XamlReader.Load(
-                $"<ControlTemplate {Xmlns}><ContentPresenter Content='{{Binding [0].ErrorContent.Visual}}' HorizontalContentAlignment='Stretch' VerticalContentAlignment='Stretch' /></ControlTemplate>");
+            private const string Content = "<ContentPresenter Content='{Binding [0].ErrorContent.Visual}' HorizontalContentAlignment='Stretch' VerticalContentAlignment='Stretch' />";
+
+            public static ControlTemplate Template => (ControlTemplate)XamlReader.Load($"<ControlTemplate {Xmlns}>{Content}</ControlTemplate>");
+
+            public static ControlTemplate TemplateWithRadius => (ControlTemplate)XamlReader.Load(
+                $"<ControlTemplate {Xmlns}><Border Padding='{{TemplateBinding Padding}}'><Border CornerRadius='{{TemplateBinding CornerRadius}}'>{Content}</Border></Border></ControlTemplate>");
         }
 
         private class CallbackConverter : IValueConverter

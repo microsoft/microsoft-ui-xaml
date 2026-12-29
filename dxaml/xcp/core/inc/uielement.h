@@ -1631,6 +1631,7 @@ public:
     // The element in Validation.ErrorVisual, which is drawn over this one. See ValidationErrorVisual.cpp.
     bool HasValidationErrorVisual() const { return m_hasValidationErrorVisual; }
     void SetHasValidationErrorVisual(bool value);
+    _Check_return_ HRESULT UpdateValidationErrorVisualCornerRadius();
     void InvalidateViewport();
     _Check_return_ HRESULT UpdateLayout();
 
@@ -1721,6 +1722,7 @@ private:
 
     _Check_return_ HRESULT MeasureValidationErrorVisual();
     _Check_return_ HRESULT ArrangeValidationErrorVisual();
+    _Check_return_ HRESULT UpdateValidationErrorVisualPadding();
     _Check_return_ HRESULT DetachValidationErrorVisual();
 
     _Check_return_ HRESULT TransformToGlobalCoordinateSpaceThroughViewports(

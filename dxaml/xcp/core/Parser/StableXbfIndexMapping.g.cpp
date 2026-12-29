@@ -1007,9 +1007,9 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
-        KnownTypeIndex::Validation,
         KnownTypeIndex::ValidationError,
         KnownTypeIndex::ValidationErrorEventAction,
+        KnownTypeIndex::Validation,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -4522,14 +4522,14 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
-        KnownPropertyIndex::Validation_Errors,
-        KnownPropertyIndex::Validation_ErrorTemplate,
-        KnownPropertyIndex::Validation_ErrorVisual,
-        KnownPropertyIndex::Validation_HasError,
-        KnownPropertyIndex::ValidationError_ErrorContent,
         KnownPropertyIndex::Binding_NotifyOnValidationError,
         KnownPropertyIndex::Binding_ValidatesOnExceptions,
         KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors,
+        KnownPropertyIndex::ValidationError_ErrorContent,
+        KnownPropertyIndex::Validation_Errors,
+        KnownPropertyIndex::Validation_HasError,
+        KnownPropertyIndex::Validation_ErrorTemplate,
+        KnownPropertyIndex::Validation_ErrorVisual,
     };
 
     // Map known property indexes to stable Xbf property indexes

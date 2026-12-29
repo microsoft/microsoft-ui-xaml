@@ -982,6 +982,12 @@ _Check_return_ HRESULT CFrameworkElement::OnPropertyChanged(_In_ const PropertyC
 {
     IFC_RETURN(CUIElement::OnPropertyChanged(args));
 
+    // Several properties hold the corner radius, depending on the type of the element. So check after each change.
+    if (HasValidationErrorVisual())
+    {
+        IFC_RETURN(UpdateValidationErrorVisualCornerRadius());
+    }
+
     switch (args.m_pDP->GetIndex())
     {
         case KnownPropertyIndex::FrameworkElement_Resources:

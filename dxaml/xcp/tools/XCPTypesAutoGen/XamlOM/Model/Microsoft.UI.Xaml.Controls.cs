@@ -7886,7 +7886,7 @@ namespace Microsoft.UI.Xaml.Controls
         Removed = 1,
     }
 
-    // One validation error of a binding. A DependencyObject so that an ErrorTemplate can bind to its properties.
+    // One validation error of a binding. A DependencyObject so that templates can bind to its properties.
     [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [VelocityFeature("Feature_ExperimentalApi")]
     [DXamlIdlGroup("coretypes2")]

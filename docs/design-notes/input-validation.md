@@ -65,7 +65,8 @@ Most steps of an update can run app code: event handlers, setters, property call
 A successful edit also reads the errors again, as in WPF, for models that do not raise `ErrorsChanged`.
 
 A binding creates its `BindingValidationState` only when a source implements `INotifyDataErrorInfo` or an update fails. For all
-other bindings the cost is a query for that interface when the source or value changes.
+other bindings the cost is a query for that interface when the source or value changes, and a few more fields in each
+binding expression and path step.
 
 ### Threads
 
@@ -73,6 +74,9 @@ other bindings the cost is a query for that interface when the source or value c
 binding's thread. Several events that arrive before that are handled once.
 
 ### The error event
+
+The event tells what happened to one error, not whether the element is valid. When one error replaces another, the order is
+Added, then Removed, as in WPF. So handlers should check `Validation.HasError`, and not take Removed as a sign that all is well.
 
 It is raised synchronously, by the framework: handlers expect `Validation.Errors` to match the event, and core routed events are
 queued. The route is the element and its parents. `Handled` stops it.
@@ -96,7 +100,17 @@ rectangle does:
 The template's `DataContext` is `Validation.Errors`, so `{Binding [0].ErrorContent}` is the first message.
 
 The default template is `DefaultValidationErrorTemplate` in generic.xaml. Its brush, thickness and margin are theme resources
-that start with `ValidationErrorBorder`.
+that start with `ValidationErrorBorder`. The color is the one that WinUI has for critical messages,
+`SystemFillColorCriticalBrush`. The default outline also adapts to the element:
+
+* Its corners follow the element's `CornerRadius`, plus one pixel because the outline is outside of the element. Square corners
+  stay square, and elements without that property get a square outline.
+* It leaves out the header and the description of a control: the template parts `HeaderContentPresenter` at the top and
+  `DescriptionPresenter` at the bottom, which all built-in controls use. If a template has something beside these parts, the
+  outline goes around the whole element.
+
+The template gets both from the `ContentControl` that hosts it, as `CornerRadius` and `Padding`. An `ErrorTemplate` that the app sets
+always gets the size of the whole element, as in WPF, and neither of the two.
 
 ### UI Automation
 
@@ -128,7 +142,8 @@ private because the XAML compiler generates different code for `{x:Bind}` as soo
 | `ErrorContent` can be null | .NET sources: the projection of `INotifyDataErrorInfo` leaves out null errors. |
 | If `GetErrors` throws, the errors stay | The same, except for `NullReferenceException` and `ArgumentNullException`, which count as no errors. The projection throws the latter when `GetErrors` returns null. |
 | An element that is removed from the tree and added again loses the outline | The outline comes back. |
-| The default outline is always red | In high contrast it is two pixels wide and has the system text color, because red may not stand out from the colors that the user chose. |
+| The default outline is always red | It has the critical color of the theme. In high contrast that is the system text color, because red may not stand out from the colors that the user chose, and the outline is two pixels wide. |
+| The default outline is a rectangle around the whole element | It has the corners of the element, and does not go around the header and the description. WPF controls do not have these. |
 | A handler of the error event that sets a binding on a property while its old binding is being removed loses the new one, and one that removes the binding during a source update causes an internal error | Both work. |
 | If a handler of the error event throws, the exception is lost and the errors can be incomplete | The errors are updated completely, and then the code that caused the change gets the exception. |
 | If a model's `ErrorsChanged` event cannot be subscribed to, setting the binding fails | The binding works. Its errors are read with each new value. |

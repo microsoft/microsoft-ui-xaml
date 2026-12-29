@@ -7,8 +7,8 @@
 
 namespace DirectUI
 {
-    // The value of Validation.Errors. Apps see a read-only IVectorView<ValidationError>. An ErrorTemplate binds to the
-    // same object, so it is also an observable IVector<Object>, which is what indexer bindings and ItemsSource listen to.
+    // The value of Validation.Errors. Apps see a read-only IVectorView<ValidationError>. Templates can bind to the same
+    // object, so it is also an observable IVector<Object>, which is what indexer bindings and ItemsSource listen to.
     class __declspec(novtable) ValidationErrorCollection
         : public ReadOnlyObservableTrackerCollection<IInspectable*>
         , public wfc::IVectorView<xaml_controls::ValidationError*>

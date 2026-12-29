@@ -1004,9 +1004,9 @@ namespace Parser
         PropertyGroupDescription = 986,
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
-        Validation = 989,
-        ValidationError = 990,
-        ValidationErrorEventAction = 991,
+        ValidationError = 989,
+        ValidationErrorEventAction = 990,
+        Validation = 991,
     };
 
     enum class StableXbfPropertyIndex: UINT16
@@ -3503,14 +3503,14 @@ namespace Parser
         PropertyGroupDescription_StringComparison = 2489,
         GroupDescription_GroupNames = 2490,
         CollectionViewSource_Culture = 2491,
-        Validation_Errors = 2492,
-        Validation_ErrorTemplate = 2493,
-        Validation_ErrorVisual = 2494,
-        Validation_HasError = 2495,
-        ValidationError_ErrorContent = 2496,
-        Binding_NotifyOnValidationError = 2497,
-        Binding_ValidatesOnExceptions = 2498,
-        Binding_ValidatesOnNotifyDataErrors = 2499,
+        Binding_NotifyOnValidationError = 2492,
+        Binding_ValidatesOnExceptions = 2493,
+        Binding_ValidatesOnNotifyDataErrors = 2494,
+        ValidationError_ErrorContent = 2495,
+        Validation_Errors = 2496,
+        Validation_HasError = 2497,
+        Validation_ErrorTemplate = 2498,
+        Validation_ErrorVisual = 2499,
     };
 
     enum class StableEventIndex: UINT16
@@ -3859,7 +3859,7 @@ namespace Parser
         GroupDescription_PropertyChanged = 341,
     };
 
-    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::ValidationErrorEventAction) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Binding_ValidatesOnNotifyDataErrors) + 1;
+    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::Validation) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Validation_ErrorVisual) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }
