@@ -454,20 +454,26 @@ void RatingControl::PopulateStackPanelWithItems(wstring_view templateName, const
     }
 }
 
-bool RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type)
+bool RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type, std::optional<uint64_t> appearanceGeneration)
 {
     const auto stampGeneration = m_stampGeneration;
+    auto const isStale = [&]()
+    {
+        return m_stampGeneration != stampGeneration ||
+            (appearanceGeneration && m_appearanceGeneration != *appearanceGeneration);
+    };
+
     if (IsItemInfoPresentAndFontInfo())
     {
         if (auto textBlock = ui.as<winrt::TextBlock>())
         {
             textBlock.FontFamily(FontFamily());
-            if (m_stampGeneration != stampGeneration || !IsItemInfoPresentAndFontInfo())
+            if (isStale() || !IsItemInfoPresentAndFontInfo())
             {
                 return false;
             }
             textBlock.Text(GetAppropriateGlyph(type));
-            if (m_stampGeneration != stampGeneration || !IsItemInfoPresentAndFontInfo())
+            if (isStale() || !IsItemInfoPresentAndFontInfo())
             {
                 return false;
             }
@@ -479,7 +485,7 @@ bool RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingContro
         if (auto image = ui.as<winrt::Image>())
         {
             image.Source(GetAppropriateImageSource(type));
-            if (m_stampGeneration != stampGeneration || !IsItemInfoPresentAndImageInfo())
+            if (isStale() || !IsItemInfoPresentAndImageInfo())
             {
                 return false;
             }
@@ -492,7 +498,7 @@ bool RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingContro
         MUX_FAIL_FAST_MSG("Runtime error, ItemInfo property is null");
     }
 
-    return m_stampGeneration == stampGeneration;
+    return !isStale();
 }
 
 void RatingControl::CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state)
@@ -507,7 +513,7 @@ void RatingControl::CustomizeStackPanel(const winrt::StackPanel& stackPanel, Rat
 
     for (uint32_t i = 0; i < children.Size(); i++)
     {
-        if (!CustomizeRatingItem(children.GetAt(i), state) ||
+        if (!CustomizeRatingItem(children.GetAt(i), state, appearanceGeneration) ||
             m_stampGeneration != stampGeneration ||
             m_appearanceGeneration != appearanceGeneration)
         {

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <optional>
 #include <RatingItemInfo.h>
 
 #include "RatingControl.g.h"
@@ -86,7 +87,7 @@ private:
     double CalculateActualRatingWidth();
     void ApplyScaleExpressionAnimation(const winrt::UIElement& uiElement, int starIndex);
     void PopulateStackPanelWithItems(wstring_view templateName, const winrt::StackPanel& stackPanel, RatingControlStates state);
-    bool CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type);
+    bool CustomizeRatingItem(const winrt::UIElement& ui, RatingControlStates type, std::optional<uint64_t> appearanceGeneration = std::nullopt);
     void CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state);
     void UpdateStackPanelTranslations();
     void OnSizeChanged(const winrt::IInspectable& sender, const winrt::SizeChangedEventArgs& args);

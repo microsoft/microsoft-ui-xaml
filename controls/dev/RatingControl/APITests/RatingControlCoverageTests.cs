@@ -723,6 +723,54 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Changing Value from a foreground glyph TextBlock callback during CustomizeStackPanel aborts the superseded loop so remaining stars keep the newer state's glyph.")]
+        public void CheckRatingCustomizeStackPanelAbortsOnReentrantValueChange()
+        {
+            RunOnUI(() =>
+            {
+                var rating = new RatingControl
+                {
+                    PlaceholderValue = 3,
+                    Value = -1,
+                    ItemInfo = new RatingItemFontInfo
+                    {
+                        Glyph = "A",
+                        PlaceholderGlyph = "p",
+                        UnsetGlyph = "u",
+                    },
+                };
+                Content = rating;
+                Content.UpdateLayout();
+
+                var foregroundGlyphs = TextItems(rating, ForegroundPanelName);
+                Verify.AreEqual(5, foregroundGlyphs.Count);
+                bool textCallbackFired = false;
+                foregroundGlyphs[0].RegisterPropertyChangedCallback(TextBlock.TextProperty, (sender, dp) =>
+                {
+                    if (!textCallbackFired)
+                    {
+                        textCallbackFired = true;
+                        rating.Value = -1;
+                    }
+                });
+
+                // Setting Value=2 transitions foreground glyphs from Placeholder ("p") to Set ("A");
+                // the callback on item 0 reverts Value=-1 (Placeholder), so the superseded outer loop
+                // must stop and leave all foreground items showing "p" with 3 filled clips.
+                rating.Value = 2;
+                Content.UpdateLayout();
+
+                Verify.IsTrue(textCallbackFired, "Foreground TextBlock.Text callback must have fired");
+                Verify.AreEqual(-1.0, rating.Value, "Callback reverted Value to -1");
+                foreach (var glyph in TextItems(rating, ForegroundPanelName))
+                {
+                    Verify.AreEqual("p", glyph.Text, "Superseded CustomizeStackPanel loop must not overwrite foreground glyphs with 'A'");
+                }
+                VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 3, "PlaceholderValue=3 clips remain intact");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Setting RatingControlFontSizeForRendering to 80 with RatingItemImageInfo and no Caption refreshes stack-panel translations after sizing.")]
         public void CheckRatingImageInfoWithLargeFontSizeRefreshesTranslationsAfterSizing()
         {
