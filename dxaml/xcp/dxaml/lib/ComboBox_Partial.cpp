@@ -2773,6 +2773,7 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
     }
     else
     {
+        m_restoreCustomValueOnCancel = false;
         IFC_RETURN(m_tpEditableTextPart->put_Text(nullptr));
         IFC_RETURN(m_tpEditableTextPart->SelectAll());
         IFC_RETURN(SetContentPresenter(-1));

@@ -813,6 +813,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         WaitForIdle();
         RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"restore-on-open-cancel"); });
 
+        // Clearing SelectedItem while open and closing normally must not let a later Escape resurrect it.
+        dd.SetOpenAndWait(true);
+        RunOnUIThread([&]() { comboBox->SelectedItem = nullptr; });
+        WaitForIdle();
+        dd.SetOpenAndWait(false);
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        TestServices::KeyboardHelper->Escape();
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+            VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+            VerifyString(L"", comboBox->Text, L"Text");
+        });
+
         // Commit the same text again and clear, then verify moving focus away still suppresses resubmission.
         FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
         RunOnUIThread([&]() { textBox->Text = L"no such item 2"; });
