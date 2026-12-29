@@ -7367,7 +7367,7 @@ void ScrollPresenter::UnhookScrollPresenterEvents()
 
     if (m_pointerPressedEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_pointerPressedEventHandler);
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_pointerPressedEventHandler); });
         m_pointerPressedEventHandler = nullptr;
     }
 }

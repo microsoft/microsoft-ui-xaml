@@ -277,20 +277,20 @@ void ScrollBarController::UnhookScrollBarPropertyChanged()
 #ifdef DBG
         if (m_scrollBarIndicatorModeChangedToken.value != 0)
         {
-            m_scrollBar.UnregisterPropertyChangedCallback(winrt::ScrollBar::IndicatorModeProperty(), m_scrollBarIndicatorModeChangedToken.value);
+            CleanupIgnoringExitedThread([&] { m_scrollBar.UnregisterPropertyChangedCallback(winrt::ScrollBar::IndicatorModeProperty(), m_scrollBarIndicatorModeChangedToken.value); });
             m_scrollBarIndicatorModeChangedToken.value = 0;
         }
 
         if (m_scrollBarVisibilityChangedToken.value != 0)
         {
-            m_scrollBar.UnregisterPropertyChangedCallback(winrt::UIElement::VisibilityProperty(), m_scrollBarVisibilityChangedToken.value);
+            CleanupIgnoringExitedThread([&] { m_scrollBar.UnregisterPropertyChangedCallback(winrt::UIElement::VisibilityProperty(), m_scrollBarVisibilityChangedToken.value); });
             m_scrollBarVisibilityChangedToken.value = 0;
         }
 #endif //DBG
 
         if (m_scrollBarIsEnabledChangedToken.value != 0)
         {
-            m_scrollBar.UnregisterPropertyChangedCallback(winrt::Control::IsEnabledProperty(), m_scrollBarIsEnabledChangedToken.value);
+            CleanupIgnoringExitedThread([&] { m_scrollBar.UnregisterPropertyChangedCallback(winrt::Control::IsEnabledProperty(), m_scrollBarIsEnabledChangedToken.value); });
             m_scrollBarIsEnabledChangedToken.value = 0;
         }
     }

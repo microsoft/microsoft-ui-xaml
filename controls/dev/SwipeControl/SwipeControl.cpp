@@ -604,7 +604,7 @@ void SwipeControl::DetachEventHandlers(bool useSafeGet)
 
     if (m_onPointerPressedEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_onPointerPressedEventHandler.get());
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_onPointerPressedEventHandler.get()); });
         m_onPointerPressedEventHandler.set(nullptr);
     }
 

@@ -33,6 +33,31 @@ struct reference_tracker_custom_implements_t
     using type = reference_tracker_implements<D, WinRTClassType, ImplT, I ...>;
 };
 
+// Id of an exited UI thread while its objects are released on the current thread (see
+// ReferenceTracker::DeleteInstanceOnUIThread). Meanwhile the other objects of that thread accept calls
+// from the current thread, so the destructor can still unhook and release them.
+inline thread_local DWORD s_exitedOwningThreadId{};
+
+// Runs a cleanup call from a destructor. After the object's UI thread has exited, the destructor runs on the
+// releasing thread (see ReferenceTracker::DeleteInstanceOnUIThread), where the core XAML and other objects of the
+// exited thread reject or fail the call. They are being torn down as well, so there is nothing left to undo, and the
+// failure is ignored instead of terminating the process. On the object's own thread a failure propagates as before.
+template <typename Cleanup>
+void CleanupIgnoringExitedThread(Cleanup&& cleanup)
+{
+    try
+    {
+        cleanup();
+    }
+    catch (...)
+    {
+        if (!s_exitedOwningThreadId)
+        {
+            throw;
+        }
+    }
+}
+
 template <typename D, template <typename, typename ...> class ImplT, typename ... I>
 struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, public ITrackerHandleManager
 {
@@ -55,12 +80,15 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
 
     bool IsOnThread()
     {
-        return ::GetCurrentThreadId() == m_owningThreadId;
+        return ::GetCurrentThreadId() == m_owningThreadId || m_owningThreadId == s_exitedOwningThreadId;
     }
 
     void CheckThread()
     {
-        if (!IsOnThread())
+        // Once the object's UI thread has exited, nothing uses the object there any more. Objects of that thread
+        // are then destroyed on the releasing thread (see DeleteInstanceOnUIThread), and their destructors call into
+        // this one, which may live in another DLL that doesn't see s_exitedOwningThreadId.
+        if (!IsOnThread() && !HasThreadExited(m_owningThreadId))
         {
             throw winrt::hresult_wrong_thread();
         }
@@ -132,7 +160,9 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     }
 
     // Post final release to the UI thread when invoked off-thread. If we're already on the UI thread
-    // (or have no DispatcherQueue), add a non-delegating safety ref and destroy synchronously.
+    // (or have no DispatcherQueue), add a non-delegating safety ref and destroy synchronously. If the
+    // UI thread has shut down its DispatcherQueue and exited, nothing can run there any more, so the
+    // release happens on this thread instead.
     static void DeleteInstanceOnUIThread(std::unique_ptr<D>&& self) noexcept
     {
         bool queued = false;
@@ -156,9 +186,32 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
                     static_cast<ReferenceTracker*>(instance)->NonDelegatingRelease();
                 });
                 self.release();
-                dispatcherQueue.TryEnqueue(std::move(handler));
 
-                queued = true;
+                if (dispatcherQueue.TryEnqueue(handler))
+                {
+                    queued = true;
+                }
+                else
+                {
+                    // TryEnqueue fails once the DispatcherQueue has shut down, and then the handler never runs.
+                    const DWORD owningThreadId = static_cast<ReferenceTracker*>(rawInstance)->m_owningThreadId;
+                    if (!HasThreadExited(owningThreadId))
+                    {
+                        // The UI thread may still use the objects this one references (it may be finishing its
+                        // shutdown, or the process may be exiting), so destroying it here could race with that
+                        // thread. Keep it alive.
+                        return;
+                    }
+
+                    // Nothing runs on the exited thread any more, so release the handler's reference here, as the
+                    // handler would have. A native caller that resolved a weak reference meanwhile keeps the object
+                    // alive. Otherwise the final release re-enters final_release() and destroys the object on this
+                    // thread, which stands in for the exited one until the release returns.
+                    const DWORD previousExitedOwningThreadId = std::exchange(s_exitedOwningThreadId, owningThreadId);
+                    static_cast<ReferenceTracker*>(rawInstance)->NonDelegatingRelease();
+                    s_exitedOwningThreadId = previousExitedOwningThreadId;
+                    return;
+                }
             }
             else
             {
@@ -215,6 +268,20 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     winrt::DispatcherQueue m_dispatcherQueue{ nullptr };
 
 private:
+    // True only when the thread is known to have exited: its handle is signaled, or no thread has this id any more.
+    // A thread that can't be queried is treated as running.
+    static bool HasThreadExited(DWORD threadId) noexcept
+    {
+        const HANDLE thread = ::OpenThread(SYNCHRONIZE, FALSE, threadId);
+        if (!thread)
+        {
+            return ::GetLastError() == ERROR_INVALID_PARAMETER;
+        }
+
+        const winrt::handle threadHandle{ thread };
+        return ::WaitForSingleObject(threadHandle.get(), 0) == WAIT_OBJECT_0;
+    }
+
     DWORD m_owningThreadId{};
 };
 

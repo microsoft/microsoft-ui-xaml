@@ -44,7 +44,7 @@ ScrollView::~ScrollView()
     UnhookCompositionTargetRendering();
     UnhookScrollPresenterEvents(true /*isForDestructor*/);
     UnhookScrollViewEvents();
-    ResetHideIndicatorsTimer();
+    CleanupIgnoringExitedThread([this] { ResetHideIndicatorsTimer(); });
 }
 
 #pragma region IScrollView
@@ -1250,37 +1250,37 @@ void ScrollView::UnhookScrollViewEvents()
 
     if (m_onPointerEnteredEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerEnteredEvent(), m_onPointerEnteredEventHandler);
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerEnteredEvent(), m_onPointerEnteredEventHandler); });
         m_onPointerEnteredEventHandler = nullptr;
     }
 
     if (m_onPointerMovedEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerMovedEvent(), m_onPointerMovedEventHandler);
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerMovedEvent(), m_onPointerMovedEventHandler); });
         m_onPointerMovedEventHandler = nullptr;
     }
 
     if (m_onPointerExitedEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerExitedEvent(), m_onPointerExitedEventHandler);
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerExitedEvent(), m_onPointerExitedEventHandler); });
         m_onPointerExitedEventHandler = nullptr;
     }
 
     if (m_onPointerPressedEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_onPointerPressedEventHandler);
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerPressedEvent(), m_onPointerPressedEventHandler); });
         m_onPointerPressedEventHandler = nullptr;
     }
 
     if (m_onPointerReleasedEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerReleasedEvent(), m_onPointerReleasedEventHandler);
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerReleasedEvent(), m_onPointerReleasedEventHandler); });
         m_onPointerReleasedEventHandler = nullptr;
     }
 
     if (m_onPointerCanceledEventHandler)
     {
-        RemoveHandler(winrt::UIElement::PointerCanceledEvent(), m_onPointerCanceledEventHandler);
+        CleanupIgnoringExitedThread([&] { RemoveHandler(winrt::UIElement::PointerCanceledEvent(), m_onPointerCanceledEventHandler); });
         m_onPointerCanceledEventHandler = nullptr;
     }
 }

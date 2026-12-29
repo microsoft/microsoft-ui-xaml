@@ -107,7 +107,7 @@ private:
     winrt::event_token m_layoutChangedToken{};
     void AttachToLayoutChanged();
     void DetatchFromLayoutChanged();
-    com_ptr<ColumnMajorUniformToLargestGridLayout> GetLayout();
+    com_ptr<ColumnMajorUniformToLargestGridLayout> GetLayout(bool useSafeGet = false);
 
     static constexpr wstring_view s_repeaterName{ L"InnerRepeater"sv };
     static constexpr wstring_view s_childHandlersPropertyName{ L"ChildHandlers"sv };

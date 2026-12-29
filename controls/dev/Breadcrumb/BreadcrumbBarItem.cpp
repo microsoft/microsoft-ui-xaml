@@ -52,7 +52,7 @@ void BreadcrumbBarItem::RevokeListeners()
 {
     if (m_flowDirectionChangedToken.value)
     {
-        UnregisterPropertyChangedCallback(winrt::FrameworkElement::FlowDirectionProperty(), m_flowDirectionChangedToken.value);
+        CleanupIgnoringExitedThread([&] { UnregisterPropertyChangedCallback(winrt::FrameworkElement::FlowDirectionProperty(), m_flowDirectionChangedToken.value); });
         m_flowDirectionChangedToken.value = 0;
     }
 

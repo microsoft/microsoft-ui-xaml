@@ -100,6 +100,7 @@ namespace MUXControlsTestApp
         static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
         [ThreadStatic] private static Window currentWindow = null;
+        private static DispatcherQueue s_launchDispatcherQueue = null;
         public static Window CurrentWindow
         {
             get
@@ -254,6 +255,14 @@ namespace MUXControlsTestApp
         /// <param name="e">Details about the launch request and process.</param>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs e)
         {
+            // WindowsXamlManager.InitializeForCurrentThread raises OnLaunched again on each extra UI thread a test
+            // starts. The test window, root frame and test hooks belong to the app's first UI thread.
+            if (s_launchDispatcherQueue != null && !s_launchDispatcherQueue.HasThreadAccess)
+            {
+                return;
+            }
+            s_launchDispatcherQueue = DispatcherQueue.GetForCurrentThread();
+
             MUXControlsTestApp.Utilities.IdleSynchronizer.Init();
 
             _isRootCreated = false;

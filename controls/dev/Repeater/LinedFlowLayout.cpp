@@ -5309,10 +5309,13 @@ void LinedFlowLayout::InvalidateMeasureTimerStop(bool isForDestructor)
 
     if (m_invalidateMeasureTimer)
     {
-        if (m_invalidateMeasureTimer.IsEnabled())
+        CleanupIgnoringExitedThread([&]
         {
-            m_invalidateMeasureTimer.Stop();
-        }
+            if (m_invalidateMeasureTimer.IsEnabled())
+            {
+                m_invalidateMeasureTimer.Stop();
+            }
+        });
 
         if (isForDestructor)
         {

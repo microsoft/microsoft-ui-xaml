@@ -16,7 +16,7 @@ ItemCollectionTransitionProvider::~ItemCollectionTransitionProvider()
     {
         if (auto const& keepAliveTimer = keepAliveTimerBatchPair.first)
         {
-            keepAliveTimer.Stop();
+            CleanupIgnoringExitedThread([&] { keepAliveTimer.Stop(); });
         }
     }
 }

@@ -228,7 +228,7 @@ void SystemBackdropElement::ReleaseCompositionResources()
 {
     if (m_systemBackdrop && m_backdropLink)
     {
-        m_systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+        CleanupIgnoringExitedThread([&] { m_systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget()); });
     }
     m_backdropLink = nullptr;
     m_compositor = nullptr;

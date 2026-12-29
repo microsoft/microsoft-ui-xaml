@@ -580,7 +580,7 @@ RadioButtons::~RadioButtons()
 {
     if (m_layoutChangedToken)
     {
-        if (auto const layout = GetLayout())
+        if (auto const layout = GetLayout(true /* useSafeGet */))
         {
             layout->LayoutChanged(m_layoutChangedToken);
             m_layoutChangedToken = { 0 };
@@ -642,9 +642,9 @@ void RadioButtons::DetatchFromLayoutChanged()
     }
 }
 
-com_ptr<ColumnMajorUniformToLargestGridLayout> RadioButtons::GetLayout()
+com_ptr<ColumnMajorUniformToLargestGridLayout> RadioButtons::GetLayout(bool useSafeGet)
 {
-    if (auto const repeater = m_repeater.get())
+    if (auto const repeater = useSafeGet ? m_repeater.safe_get() : m_repeater.get())
     {
         if (auto const layout = repeater.Layout())
         {

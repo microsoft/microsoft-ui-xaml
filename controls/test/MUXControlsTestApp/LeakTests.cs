@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 using MUXControlsTestApp.Utilities;
@@ -1146,6 +1147,251 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
 
             return null;
+        }
+    }
+
+    // Isolated, not ApiTestBase: after XAML shuts down on a second thread the shared Setup/Cleanup would hang.
+    [TestClass]
+    public class ReleaseAfterThreadExitTests
+    {
+        // Holds the controls past their thread's shutdown, like an app view model would.
+        private static object[] s_keepAlive;
+
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [TestProperty("Description", "Verifies controls are destroyed, not leaked, when the finalizer releases them after their UI thread shut down its DispatcherQueue and exited.")]
+        public void VerifyControlsReleasedAfterTheirThreadExitedAreDestroyed()
+        {
+            var tracked = new TrackedObjects();
+            var queue = RunOnUIThreadThatExits(dispatcherQueue =>
+            {
+                CreateControls(tracked);
+
+                // Let the work XAML posted while starting on this thread run before the queue shuts down.
+                dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => dispatcherQueue.EnqueueEventLoopExit());
+            });
+
+            ReleaseAndVerifyDestroyed(queue, tracked, () => s_keepAlive = null);
+        }
+
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [TestProperty("Description", "Verifies loaded controls whose destructors unhook from core XAML (routed event handlers, property callbacks, timers, backdrops) are destroyed without crashing when the finalizer releases them after their UI thread exited.")]
+        public void VerifyLoadedControlsReleasedAfterTheirThreadExitedAreDestroyed()
+        {
+            var tracked = new TrackedObjects();
+            bool shown = false;
+            var queue = RunOnUIThreadThatExits(dispatcherQueue => ShowControls(dispatcherQueue, tracked, () => shown = true));
+
+            Verify.IsTrue(shown, "Precondition: the controls should load and the flyout should open.");
+            ReleaseAndVerifyDestroyed(queue, tracked, () => s_keepAlive = null);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void CreateControls(TrackedObjects tracked)
+        {
+            // The flyout's destructor calls into its command vectors, which belong to the same thread.
+            var commandBarFlyout = new CommandBarFlyout();
+            commandBarFlyout.PrimaryCommands.Add(new AppBarButton { Label = "Copy" });
+            // An app handler: the InfoBar keeps it in a tracker handle, which its destructor releases.
+            int closedCount = 0;
+            var infoBar = new InfoBar { Title = "Info" };
+            infoBar.Closed += (sender, args) => closedCount++;
+            s_keepAlive = new object[] { commandBarFlyout, infoBar };
+
+            tracked.Add("CommandBarFlyout", commandBarFlyout);
+            tracked.Add("InfoBar", infoBar);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void ShowControls(Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue, TrackedObjects tracked, Action onShown)
+        {
+            var flyoutTarget = new Button { Content = "Flyout target" };
+            var commandBarFlyout = new CommandBarFlyout();
+            commandBarFlyout.PrimaryCommands.Add(new AppBarButton { Label = "Copy" });
+            var selectorBar = new SelectorBar();
+            selectorBar.Items.Add(new SelectorBarItem { Text = "One" });
+            selectorBar.Items.Add(new SelectorBarItem { Text = "Two" });
+
+            // Their destructors, or those of the parts their templates create, unhook from core XAML.
+            var controls = new (string Name, FrameworkElement Control)[]
+            {
+                ("ScrollView", new ScrollView { Content = new Border { Width = 2000, Height = 2000 }, Height = 100 }),
+                ("ItemsView", new ItemsView { ItemsSource = Enumerable.Range(0, 20).Select(i => $"Item {i}").ToList(), Layout = new LinedFlowLayout(), Height = 150 }),
+                ("BreadcrumbBar", new BreadcrumbBar { ItemsSource = new[] { "Home", "Documents", "Folder" } }),
+                ("SwipeControl", new SwipeControl { Content = new TextBlock { Text = "Swipe" } }),
+                ("RadioButtons", new RadioButtons { ItemsSource = new[] { "One", "Two", "Three" } }),
+                ("TitleBar", new TitleBar { Title = "Title" }),
+                ("NavigationView", new NavigationView { MenuItemsSource = new[] { "One", "Two" } }),
+                ("TabView", new TabView { TabItemsSource = new[] { "Tab 1", "Tab 2" } }),
+                ("NumberBox", new NumberBox()),
+                ("RatingControl", new RatingControl()),
+                ("PipsPager", new PipsPager { NumberOfPages = 5 }),
+                ("SplitButton", new SplitButton { Content = "Split" }),
+                ("SelectorBar", selectorBar),
+                ("Expander", new Expander { Header = "Header", Content = "Content", IsExpanded = true }),
+                ("InfoBar", new InfoBar { Title = "Info", IsOpen = true }),
+            };
+
+            var panel = new StackPanel();
+            panel.Children.Add(flyoutTarget);
+            foreach (var (_, control) in controls)
+            {
+                panel.Children.Add(control);
+            }
+
+            var window = new Window { Content = new ScrollViewer { Content = panel } };
+            s_keepAlive = controls.Select(c => (object)c.Control).Append(commandBarFlyout).ToArray();
+            foreach (var (name, control) in controls)
+            {
+                tracked.Add(name, control);
+            }
+            tracked.Add("CommandBarFlyout", commandBarFlyout);
+
+            window.Closed += (sender, args) => dispatcherQueue.EnqueueEventLoopExit();
+            panel.Loaded += (sender, args) =>
+            {
+                // The flyout creates its command bar, and registers it with the system backdrop, when it opens.
+                commandBarFlyout.ShowAt(flyoutTarget);
+                dispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                {
+                    onShown();
+                    window.Close();
+                });
+            };
+            window.Activate();
+        }
+
+        // Native and managed weak references to the objects a test checks.
+        internal sealed class TrackedObjects
+        {
+            public List<string> Names { get; } = new List<string>();
+            public List<IntPtr> NativeWeakReferences { get; } = new List<IntPtr>();
+            public List<WeakReference> ManagedWeakReferences { get; } = new List<WeakReference>();
+
+            public void Add(string name, object value)
+            {
+                Names.Add(name);
+                NativeWeakReferences.Add(GetNativeWeakReference(value));
+                ManagedWeakReferences.Add(new WeakReference(value));
+            }
+        }
+
+        // Runs 'start' on a new UI thread with its own DispatcherQueue and XAML, runs the event loop until 'start' or
+        // the code it sets up exits it, then shuts the queue and XAML down so the thread exits. Returns that thread's
+        // DispatcherQueue.
+        internal static Microsoft.UI.Dispatching.DispatcherQueue RunOnUIThreadThatExits(Action<Microsoft.UI.Dispatching.DispatcherQueue> start)
+        {
+            Microsoft.UI.Dispatching.DispatcherQueue queue = null;
+            Exception failure = null;
+
+            var thread = new global::System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var controller = Microsoft.UI.Dispatching.DispatcherQueueController.CreateOnCurrentThread();
+                    var xaml = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.InitializeForCurrentThread();
+                    queue = controller.DispatcherQueue;
+
+                    start(controller.DispatcherQueue);
+                    controller.DispatcherQueue.RunEventLoop();
+
+                    controller.ShutdownQueue();
+                    xaml.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+            });
+            thread.SetApartmentState(global::System.Threading.ApartmentState.STA);
+            thread.Start();
+
+            Verify.IsTrue(thread.Join(TimeSpan.FromSeconds(60)), "The secondary UI thread should finish shutting down XAML.");
+            Verify.IsNull(failure, $"Secondary UI thread failed: {failure}");
+            return queue;
+        }
+
+        // Drops the test's last references with 'release', lets the finalizer thread release the objects, and checks
+        // that each one is destroyed.
+        internal static void ReleaseAndVerifyDestroyed(Microsoft.UI.Dispatching.DispatcherQueue queue, TrackedObjects tracked, Action release)
+        {
+            try
+            {
+                Verify.IsFalse(queue.TryEnqueue(() => { }), "Precondition: the objects' DispatcherQueue must reject work once it has shut down.");
+
+                // The finalizer thread releases the last references, after the objects' thread has exited. An object
+                // can be released by another one's finalizer (an open flyout by its presenter's, for example), so run
+                // a few rounds until nothing tracked is left.
+                release();
+                for (int round = 1; round <= 5; round++)
+                {
+                    GC.Collect();
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect();
+
+                    var alive = Enumerable.Range(0, tracked.Names.Count).Where(i => IsAlive(tracked.NativeWeakReferences[i])).Select(i => tracked.Names[i]).ToList();
+                    Log.Comment($"After collection round {round}, still alive: [{string.Join(", ", alive)}]");
+                    if (alive.Count == 0)
+                    {
+                        break;
+                    }
+                }
+
+                for (int i = 0; i < tracked.Names.Count; i++)
+                {
+                    Verify.IsFalse(tracked.ManagedWeakReferences[i].IsAlive, $"Precondition: the {tracked.Names[i]} RCW should be collected.");
+                    Verify.IsFalse(IsAlive(tracked.NativeWeakReferences[i]), $"{tracked.Names[i]} should be destroyed once its last reference is released.");
+                }
+            }
+            finally
+            {
+                foreach (IntPtr weakReference in tracked.NativeWeakReferences)
+                {
+                    if (weakReference != IntPtr.Zero)
+                    {
+                        Marshal.Release(weakReference);
+                    }
+                }
+            }
+        }
+
+        // A native weak reference does not keep the object alive, and stops resolving once the object is destroyed.
+        private static unsafe IntPtr GetNativeWeakReference(object control)
+        {
+            Guid iidWeakReferenceSource = new Guid("00000038-0000-0000-C000-000000000046");
+            int hr = Marshal.QueryInterface(((WinRT.IWinRTObject)control).NativeObject.ThisPtr, ref iidWeakReferenceSource, out IntPtr weakReferenceSource);
+            Verify.AreEqual(0, hr, "QI IWeakReferenceSource");
+
+            try
+            {
+                // IWeakReferenceSource::GetWeakReference is vtable slot 3.
+                IntPtr weakReference = IntPtr.Zero;
+                void** weakSourceVtbl = *(void***)weakReferenceSource;
+                hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)weakSourceVtbl[3])(weakReferenceSource, &weakReference);
+                Verify.AreEqual(0, hr, "IWeakReferenceSource::GetWeakReference");
+                return weakReference;
+            }
+            finally
+            {
+                Marshal.Release(weakReferenceSource);
+            }
+        }
+
+        private static unsafe bool IsAlive(IntPtr weakReference)
+        {
+            // IWeakReference::Resolve is vtable slot 3.
+            Guid iidInspectable = new Guid("AF86E2E0-B12D-4C6A-9C5A-D7AA65101E90");
+            IntPtr target = IntPtr.Zero;
+            void** weakRefVtbl = *(void***)weakReference;
+            ((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)weakRefVtbl[3])(weakReference, &iidInspectable, &target);
+            if (target == IntPtr.Zero)
+            {
+                return false;
+            }
+
+            Marshal.Release(target);
+            return true;
         }
     }
 }

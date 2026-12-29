@@ -177,8 +177,11 @@ CommandBarFlyoutCommandBar::~CommandBarFlyoutCommandBar()
     {
         if (auto systemBackdrop = m_systemBackdrop.get())
         {
-            systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
-            systemBackdrop.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            CleanupIgnoringExitedThread([&]
+            {
+                systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
+                systemBackdrop.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            });
         }
     }
 }
