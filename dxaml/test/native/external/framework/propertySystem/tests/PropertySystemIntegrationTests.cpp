@@ -1590,7 +1590,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             ThreadingAssertOverride disableThreadingAssert;
 
             Button^ mainViewButton = nullptr;
-            Button^ secondaryViewButton = nullptr;
             Data::Binding^ binding = nullptr;
 
             Platform::String^ xamlString =
@@ -1631,7 +1630,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             RunOnUIThread([&]()
             {
                 WEX::Logging::Log::Comment(L"Create button2 in secondary view");
-                secondaryViewButton = ref new Button();
+                // Keep the button local, so that it is released on the secondary view's thread while that view still runs.
+                auto secondaryViewButton = ref new Button();
 
                 WEX::Logging::Log::Comment(L"Create two way binding of BackgroundProperty between mainViewButton and secondaryViewButton");
                 VERIFY_THROWS_WRONG_THREAD(secondaryViewButton->SetBinding(Button::BackgroundProperty, binding));

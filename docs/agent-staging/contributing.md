@@ -14,7 +14,9 @@ How to land a change in `staging/agentic_signoff` and what happens after it merg
 ## Open the PR
 
 1. Branch from `staging/agentic_signoff` and open the PR **against `staging/agentic_signoff`**, not `main`.
-2. Keep it within the intake limits: at most **1500 changed lines** and **40 files**.
+2. Keep it within the intake limits: at most **1500 changed lines** and **40 files**. For a main sync conflict PR
+   (`sync/main-*`) the limits apply only to its files whose content differs from `main` (staging's own conflict
+   resolutions), not to main's content it brings in.
 3. Add these lines to the PR description where they apply (they end up in the squash commit and drive validation and
    culprit search):
 

@@ -9,6 +9,7 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
+#include <InputRoutingHelper.h>
 #include <TestCleanupWrapper.h>
 
 #include <TreeHelper.h>
@@ -2065,7 +2066,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::Flyout^ childFlyout2 = nullptr;
 
         auto targetRightTappedRegistration = CreateSafeEventRegistration(xaml_controls::Button, RightTapped);
-        bool wasTargetRightTapped = false;
+        auto targetRightTappedEvent = std::make_shared<Event>();
 
         RunOnUIThread([&]()
         {
@@ -2097,7 +2098,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             target->Content = "button";
             target->Height = 100;
 
-            targetRightTappedRegistration.Attach(target, [&]() { wasTargetRightTapped = true; });
+            targetRightTappedRegistration.Attach(target, [targetRightTappedEvent]() { targetRightTappedEvent->Set(); });
 
             auto root = ref new xaml_controls::Grid();
             root->Children->Append(target);
@@ -2119,8 +2120,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             WEX::Common::Throw::IfFalse(popups->Size == 3u, E_FAIL, L"There should be 3 popups open.");
         });
 
-        // Inject right-click.
+        WaitForIdleAndInputRouting();
+
+        // Inject right-click. The right-click should be chained, so the target's handler should be invoked.
+        // WaitForIdle doesn't wait for injected input to reach Xaml, so wait for the event first.
         TestServices::InputHelper->ClickMouseButton(MouseButton::Right, target);
+        targetRightTappedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -2128,10 +2133,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // There should be no popups open now becaue the flyouts should have closed.
             auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(target->XamlRoot);
             WEX::Common::Throw::IfFalse(popups->Size == 0, E_FAIL, L"The flyouts should have closed.");
-
-            // The right-click should have been chained, so the target's handler should have
-            // been invoked.
-            VERIFY_IS_TRUE(wasTargetRightTapped);
         });
     }
 
@@ -2881,6 +2882,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::Flyout^ innerFlyout1 = nullptr;
         xaml_controls::Flyout^ innerFlyout2 = nullptr;
 
+        // The handlers below use these by reference, so declare them before the registrations: if a wait times out, the
+        // registrations are then destroyed, and the handlers detached, first.
+        auto mainFlyoutOpenedEvent = std::make_shared<Event>();
+        auto innerFlyout1OpenedEvent = std::make_shared<Event>();
+        auto innerFlyout1ClosedEvent = std::make_shared<Event>();
+        auto innerFlyout2OpenedEvent = std::make_shared<Event>();
+
+        bool mainFlyoutIsOpen = false;
+        bool innerFlyout1IsOpen = false;
+        bool innerFlyout2IsOpen = false;
+
         auto loadedEvent = std::make_shared<Event>();
         auto loadedEventRegistration = CreateSafeEventRegistration(xaml_controls::Grid, Loaded);
         auto mainFlyoutOpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
@@ -2889,10 +2901,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto innerFlyout1ClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
         auto innerFlyout2OpenedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Opened);
         auto innerFlyout2ClosedRegistration = CreateSafeEventRegistration(xaml_controls::Flyout, Closed);
-
-        bool mainFlyoutIsOpen = false;
-        bool innerFlyout1IsOpen = false;
-        bool innerFlyout2IsOpen = false;
 
         RunOnUIThread([&]()
         {
@@ -2929,11 +2937,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             innerFlyout1 = safe_cast<xaml_controls::Flyout^>(root->FindName(L"InnerFlyout1"));
             innerFlyout2 = safe_cast<xaml_controls::Flyout^>(root->FindName(L"InnerFlyout2"));
 
-            mainFlyoutOpenedRegistration.Attach(flyout, [&]() { mainFlyoutIsOpen = true; });
+            mainFlyoutOpenedRegistration.Attach(flyout, [&]() { mainFlyoutIsOpen = true; mainFlyoutOpenedEvent->Set(); });
             mainFlyoutClosedRegistration.Attach(flyout, [&]() { mainFlyoutIsOpen = false; });
-            innerFlyout1OpenedRegistration.Attach(innerFlyout1, [&]() { innerFlyout1IsOpen = true; });
-            innerFlyout1ClosedRegistration.Attach(innerFlyout1, [&]() { innerFlyout1IsOpen = false; });
-            innerFlyout2OpenedRegistration.Attach(innerFlyout2, [&]() { innerFlyout2IsOpen = true; });
+            innerFlyout1OpenedRegistration.Attach(innerFlyout1, [&]() { innerFlyout1IsOpen = true; innerFlyout1OpenedEvent->Set(); });
+            innerFlyout1ClosedRegistration.Attach(innerFlyout1, [&]() { innerFlyout1IsOpen = false; innerFlyout1ClosedEvent->Set(); });
+            innerFlyout2OpenedRegistration.Attach(innerFlyout2, [&]() { innerFlyout2IsOpen = true; innerFlyout2OpenedEvent->Set(); });
             innerFlyout2ClosedRegistration.Attach(innerFlyout2, [&]() { innerFlyout2IsOpen = false; });
 
             loadedEventRegistration.Attach(root, [&]() { loadedEvent->Set(); });
@@ -2943,9 +2951,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         loadedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
+        // WaitForIdle doesn't wait for injected input to reach Xaml, so wait for the event each right-click leads to.
         LOG_OUTPUT(L"Inject a right-click on the main rectangle to open the main flyout.");
         TestServices::InputHelper->ClickMouseButton(MouseButton::Right, rectangle);
-        TestServices::WindowHelper->WaitForIdle();
+        mainFlyoutOpenedEvent->WaitForDefault();
+        WaitForIdleAndInputRouting();
 
         RunOnUIThread([&]()
         {
@@ -2957,7 +2967,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Inject a right-click on the first inner rectangle to open the second inner flyout.");
         TestServices::InputHelper->ClickMouseButton(MouseButton::Right, innerRectangle1);
-        TestServices::WindowHelper->WaitForIdle();
+        innerFlyout1OpenedEvent->WaitForDefault();
+        WaitForIdleAndInputRouting();
 
         RunOnUIThread([&]()
         {
@@ -2969,6 +2980,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"Inject a right-click on the second inner rectangle to open the first inner flyout.");
         TestServices::InputHelper->ClickMouseButton(MouseButton::Right, innerRectangle2);
+        innerFlyout1ClosedEvent->WaitForDefault();
+        innerFlyout2OpenedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
