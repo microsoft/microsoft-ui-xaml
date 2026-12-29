@@ -405,14 +405,15 @@ void ProgressRing::RaiseValuePropertyChangedEvent(double oldValue)
             {
                 m_pendingValueEventQueued = true;
                 m_pendingValueEventOldValue = oldValue;
-                if (!dispatcherQueue.TryEnqueue([weakThis = get_weak()]()
+                if (!dispatcherQueue.TryEnqueue([weakThis = winrt::make_weak(static_cast<winrt::ProgressRing>(*this))]()
                     {
                         if (const auto strongThis = weakThis.get())
                         {
-                            if (strongThis->m_pendingValueEventQueued)
+                            auto const impl = winrt::get_self<ProgressRing>(strongThis);
+                            if (impl->m_pendingValueEventQueued)
                             {
-                                strongThis->m_pendingValueEventQueued = false;
-                                strongThis->RaiseValuePropertyChangedEvent(strongThis->m_pendingValueEventOldValue);
+                                impl->m_pendingValueEventQueued = false;
+                                impl->RaiseValuePropertyChangedEvent(impl->m_pendingValueEventOldValue);
                             }
                         }
                     }))
