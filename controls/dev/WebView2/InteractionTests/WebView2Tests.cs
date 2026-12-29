@@ -517,7 +517,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         {
             // if load completed then status2 will have name of the webview
             var status2 = new Edit(FindElement.ById("Status2"));
-            WaitForTextBoxValue(status2, string.Empty, false /* match = false for not match */);
+            try
+            {
+                WaitForTextBoxValue(status2, string.Empty, false /* match = false for not match */);
+            }
+            catch (WaiterTimedOutException)
+            {
+                // The message log shows how far the page came: whether the browser started, and whether the navigation
+                // started and completed.
+                var selection = new ComboBox(FindElement.ById("TestNameComboBox")).Selection;
+                Log.Comment("The page did not load in time. Selected test: '{0}'", selection.Count > 0 ? selection[0].Name : string.Empty);
+                Log.Comment("Status1: '{0}'", new Edit(FindElement.ById("Status1")).Value);
+                Log.Comment("Status2: '{0}'", status2.Value);
+                foreach (string message in new Edit(FindElement.ById("MessageLog")).Value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                {
+                    Log.Comment("MessageLog: {0}", message);
+                }
+                throw;
+            }
         }
 
         private static void WaitForEnsureCompleted()
