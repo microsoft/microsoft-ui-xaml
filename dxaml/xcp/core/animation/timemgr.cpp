@@ -239,6 +239,7 @@ CTimeManager::Tick(
     bool bCheckForAnimationsComplete = !!GetContext()->HasAnimationEvents();
 
     XDOUBLE rTimeCurrent = 0.0f;
+    float initialSpeedRatio;
 
     ComputeStateParams parentParams;
 
@@ -297,7 +298,7 @@ CTimeManager::Tick(
         s_slowDownAnimationsLoaded = true;
     }
 
-    const float initialSpeedRatio = s_slowDownAnimations ? 0.1f : 1.0f;
+    initialSpeedRatio = s_slowDownAnimations ? 0.1f : 1.0f;
 
     parentParams.hasTime = true;
     parentParams.time = rTimeCurrent;

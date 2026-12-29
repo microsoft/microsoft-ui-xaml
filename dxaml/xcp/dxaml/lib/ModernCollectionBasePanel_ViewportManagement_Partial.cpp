@@ -374,6 +374,8 @@ ModernCollectionBasePanel::BeginTrackingFirstVisibleElement(
                 }
                 break;
             }
+            case wfc::CollectionChange_Reset:
+                break;
         }
     }
 
@@ -440,6 +442,9 @@ ModernCollectionBasePanel::BeginTrackingFirstVisibleElement(
                         }
                         break;
                     }
+                    case wfc::CollectionChange_Reset:
+                    case wfc::CollectionChange_ItemChanged:
+                        break;
                 }
 
                 switch (action)
@@ -458,6 +463,9 @@ ModernCollectionBasePanel::BeginTrackingFirstVisibleElement(
                         m_viewportBehavior.elementBounds.*PointFromRectInVirtualizingDirection() = std::max(m_viewportBehavior.elementBounds.*PointFromRectInVirtualizingDirection(), 0.0f);
                         break;
                     }
+                    case wfc::CollectionChange_Reset:
+                    case wfc::CollectionChange_ItemChanged:
+                        break;
                 }
             }
         }
@@ -925,9 +933,6 @@ ModernCollectionBasePanel::AdjustLayoutTransitionsForElement(
     _In_ float viewportShift,
     _In_ xaml_controls::Orientation layoutOrientation)
 {
-    UIElement::VirtualizationInformation* virtualizationInformation;
-    virtualizationInformation = GetVirtualizationInformationFromElement(element);
-
     CUIElement* pTarget = static_cast<CUIElement*>(element.Cast<UIElement>()->GetHandle());
 
     // Ignore newly realized elements.

@@ -21,7 +21,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Hosting::IXamlSourceFocusNavigationRequest, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_CorrelationId)(_Out_ GUID* pValue) override { return This()->get_CorrelationId(pValue); }
         IFACEMETHOD(get_HintRect)(_Out_ ABI::Windows::Foundation::Rect* pValue) override { return This()->get_HintRect(pValue); }
         IFACEMETHOD(get_Reason)(_Out_ ABI::Microsoft::UI::Xaml::Hosting::XamlSourceFocusNavigationReason* pValue) override { return This()->get_Reason(pValue); }

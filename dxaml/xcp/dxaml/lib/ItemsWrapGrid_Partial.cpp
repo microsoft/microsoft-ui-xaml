@@ -160,6 +160,8 @@ ItemsWrapGrid::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC(ModernCollectionBasePanel::put_AreStickyGroupHeadersEnabledBase(!!args.m_pNewValue->AsBool()));
         }
         break;
+    default:
+        break;
     }
 
 Cleanup:

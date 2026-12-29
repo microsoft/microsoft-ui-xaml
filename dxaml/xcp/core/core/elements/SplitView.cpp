@@ -95,6 +95,9 @@ CSplitView::OnPropertyChanged(_In_ const PropertyChangedParams& args)
             IFC_RETURN(FxCallbacks::Control_UpdateVisualState(this, false /*useTransitions*/));
         }
         break;
+
+    default:
+        break;
     }
 
     return S_OK;
@@ -610,6 +613,8 @@ CSplitView::OnKeyDown(_In_ CDependencyObject* sender, _In_ CEventArgs* eventArgs
                 autoFocusCandidate = pFocusManager->FindNextFocus(navigationDirection, xyFocusOptions);
                 break;
             }
+            default:
+                break;
         }
 
         if (currentFocusedElement && autoFocusCandidate)

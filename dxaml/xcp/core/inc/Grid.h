@@ -3,7 +3,7 @@
 
 #pragma once
 
-#define GRID_STARVALUE_MAX  (XFLOAT_MAX/XUINT32_MAX -1)
+#define GRID_STARVALUE_MAX  (XFLOAT_MAX/static_cast<XFLOAT>(XUINT32_MAX) -1)
 
 class CColumnDefinitionCollection;
 class CDefinitionBase;
