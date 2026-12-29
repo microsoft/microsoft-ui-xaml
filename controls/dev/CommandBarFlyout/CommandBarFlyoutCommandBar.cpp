@@ -1642,8 +1642,8 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
 
         if (m_registeredWithSystemBackdrop)
         {
-            const auto backdropLink = m_backdropLink;
-            const auto overflowBackdropLink = m_overflowPopupBackdropLink;
+            auto backdropLink = m_backdropLink;
+            auto overflowBackdropLink = m_overflowPopupBackdropLink;
             m_registeredWithSystemBackdrop = false;
             m_systemBackdropXamlRoot = nullptr;
             systemBackdrop.OnTargetDisconnected(backdropLink.SystemBackdropTarget());
@@ -1660,8 +1660,8 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
             }
         }
 
-        const auto backdropLink = m_backdropLink;
-        const auto overflowBackdropLink = m_overflowPopupBackdropLink;
+        auto backdropLink = m_backdropLink;
+        auto overflowBackdropLink = m_overflowPopupBackdropLink;
         m_systemBackdropXamlRoot = xamlRoot;
         m_registeredWithSystemBackdrop = true;
         systemBackdrop.OnTargetConnected(backdropLink.SystemBackdropTarget(), xamlRoot);
