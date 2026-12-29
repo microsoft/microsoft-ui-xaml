@@ -828,7 +828,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class ListPickerFlyoutPresenterFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyoutPresenterFactory2>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IListPickerFlyoutPresenterFactoryFeature_ExperimentalApi>
     {
 
     friend class ListPickerFlyoutPresenterGenerated;

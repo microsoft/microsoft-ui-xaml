@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -341,7 +342,8 @@ namespace Microsoft.UI.Xaml.Controls
     {
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
-        [constructor_name("Microsoft.UI.Xaml.Controls.IListPickerFlyoutPresenterFactory2")]
+        [feature(Feature_ExperimentalApi)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IListPickerFlyoutPresenterFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] ListPickerFlyoutPresenter();
         }
