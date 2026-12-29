@@ -232,6 +232,7 @@
   <data name="StatePreparing" xml:space="preserve"><value>Preparing connection</value></data>
   <data name="StateLaunching" xml:space="preserve"><value>Launching or selecting target</value></data>
   <data name="StateWaitingforXAML" xml:space="preserve"><value>Waiting for XAML diagnostics</value></data>
+  <data name="StateMeasuringmemory" xml:space="preserve"><value>Measuring memory</value></data>
   <data name="StateInjectingTAP" xml:space="preserve"><value>Injecting TAP</value></data>
   <data name="StateAuthenticatingpipe" xml:space="preserve"><value>Authenticating pipe</value></data>
   <data name="StateVerifyinghello" xml:space="preserve"><value>Verifying TAP hello</value></data>
