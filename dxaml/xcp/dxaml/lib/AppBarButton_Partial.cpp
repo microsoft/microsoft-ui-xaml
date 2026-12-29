@@ -597,7 +597,17 @@ AppBarButton::get_IsSubMenuOpenImpl(_Out_ BOOLEAN* pValue)
 
     if (flyout)
     {
-        IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(pValue));
+        BOOLEAN isOpen = FALSE;
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(&isOpen));
+        if (isOpen)
+        {
+            ctl::ComPtr<IFrameworkElement> target;
+            IFC_RETURN(flyout->get_Target(&target));
+            if (target && ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
+            {
+                *pValue = TRUE;
+            }
+        }
     }
 
     return S_OK;
@@ -752,6 +762,19 @@ AppBarButton::CloseSubMenuImpl()
 
     if (flyout)
     {
+        BOOLEAN isOpen = FALSE;
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(&isOpen));
+        if (isOpen)
+        {
+            ctl::ComPtr<IFrameworkElement> target;
+            IFC_RETURN(flyout->get_Target(&target));
+            if (target && !ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
+            {
+                // Shared flyout is open on another button; do not steal focus or hide it.
+                return S_OK;
+            }
+        }
+
         // If the sub-menu flyout has the current keyboard focus, then we'll
         // move keyboard focus to this button in order to avoid having a period
         // where XAML keyboard focus is nowhere.

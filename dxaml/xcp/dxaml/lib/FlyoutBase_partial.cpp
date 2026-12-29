@@ -995,7 +995,10 @@ _Check_return_ HRESULT FlyoutBase::ShowAtImpl(
 
     IFC_RETURN(placementTarget.As(&placementTargetAsDO));
 
-    IFC_RETURN(EnsureAssociatedXamlRoot(placementTargetAsDO.Get()));
+    xaml_primitives::FlyoutPlacementMode defaultPlacement = xaml_primitives::FlyoutPlacementMode_Top;
+    IFC_RETURN(get_Placement(&defaultPlacement));
+    const bool canMove = SUCCEEDED(ValidateFlyoutPlacementMode(defaultPlacement));
+    IFC_RETURN(EnsureAssociatedXamlRoot(placementTargetAsDO.Get(), canMove));
 
     ctl::ComPtr<FlyoutShowOptions> showOptions;
     IFC_RETURN(ctl::make(&showOptions));
@@ -1056,7 +1059,12 @@ _Check_return_ HRESULT FlyoutBase::ShowAtWithOptionsImpl(
     }
 
     // Options that are rejected below must not move the flyout to another window.
-    bool areOptionsValid = placement == xaml_primitives::FlyoutPlacementMode_Auto || SUCCEEDED(ValidateFlyoutPlacementMode(placement));
+    xaml_primitives::FlyoutPlacementMode effectivePlacement = placement;
+    if (effectivePlacement == xaml_primitives::FlyoutPlacementMode_Auto)
+    {
+        IFC_RETURN(get_Placement(&effectivePlacement));
+    }
+    bool areOptionsValid = SUCCEEDED(ValidateFlyoutPlacementMode(effectivePlacement));
     if (position)
     {
         wf::Point positionValue = {};
@@ -1226,6 +1234,27 @@ _Check_return_ HRESULT FlyoutBase::ShowAtCore(
     // Determine whether this flyout is opening as a child flyout.
     ctl::ComPtr<FlyoutBase> parentFlyout;
     IFC_RETURN(FindParentFlyoutFromElement(m_tpPlacementTarget.Get(), &parentFlyout));
+    if (m_tpParentFlyout && !ctl::are_equal(m_tpParentFlyout.Get(), parentFlyout.Get()))
+    {
+        // A child flyout hidden and immediately shown top-level (or under a different parent)
+        // must detach from its previous parent's metadata before CheckAndHandleOpenFlyout runs.
+        if (auto* oldMetadata = m_tpParentFlyout.Cast<FlyoutBase>()->m_childFlyoutMetadata.Get())
+        {
+            ctl::ComPtr<IFlyoutBase> oldOpen;
+            IFC_RETURN(oldMetadata->GetOpenFlyout(&oldOpen, nullptr));
+            if (oldOpen && ctl::are_equal(oldOpen.Get(), static_cast<IFlyoutBase*>(this)))
+            {
+                oldMetadata->SetOpenFlyout(nullptr, nullptr);
+            }
+            ctl::ComPtr<IFlyoutBase> oldStaged;
+            IFC_RETURN(oldMetadata->GetStagedFlyout(&oldStaged, nullptr));
+            if (oldStaged && ctl::are_equal(oldStaged.Get(), static_cast<IFlyoutBase*>(this)))
+            {
+                oldMetadata->SetStagedFlyout(nullptr, nullptr);
+            }
+        }
+        m_tpParentFlyout.Clear();
+    }
     if (parentFlyout)
     {
         // Allocate the metadata object for the parent's instance to track

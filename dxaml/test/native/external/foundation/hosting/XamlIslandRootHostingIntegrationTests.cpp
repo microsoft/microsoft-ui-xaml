@@ -1290,9 +1290,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         openAndClose(commandB);
         openAndClose(commandA);
 
+        // Open the shared menu on commandB and collapse barA: barA must not hide B's open menu.
+        ShowFlyout(menu, [&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(commandB);
+            safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse))->Expand();
+        });
+        RunOnUIThread([&]() { barA->IsOpen = false; });
+        TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]()
         {
-            barA->IsOpen = false;
+            VERIFY_IS_TRUE(menu->IsOpen, L"Closing barA must not hide the shared menu while it is open on commandB.");
+            VERIFY_IS_TRUE(SameObject(menu->XamlRoot, commandB->XamlRoot));
+        });
+        FlyoutHelper::HideFlyout(menu);
+
+        RunOnUIThread([&]()
+        {
             barB->IsOpen = false;
         });
         TestServices::WindowHelper->WaitForIdle();

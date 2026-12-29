@@ -1642,14 +1642,33 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
 
         if (m_registeredWithSystemBackdrop)
         {
-            systemBackdrop.OnTargetDisconnected(m_backdropLink.SystemBackdropTarget());
-            systemBackdrop.OnTargetDisconnected(m_overflowPopupBackdropLink.SystemBackdropTarget());
+            const auto backdropLink = m_backdropLink;
+            const auto overflowBackdropLink = m_overflowPopupBackdropLink;
             m_registeredWithSystemBackdrop = false;
+            m_systemBackdropXamlRoot = nullptr;
+            systemBackdrop.OnTargetDisconnected(backdropLink.SystemBackdropTarget());
+            if (m_systemBackdrop.get() == systemBackdrop && m_overflowPopupBackdropLink == overflowBackdropLink && !m_registeredWithSystemBackdrop)
+            {
+                systemBackdrop.OnTargetDisconnected(overflowBackdropLink.SystemBackdropTarget());
+            }
+
+            // OnTargetDisconnected runs app code and may clear or replace SystemBackdrop, links, or XamlRoot.
+            if (m_systemBackdrop.get() != systemBackdrop || !m_backdropLink || !m_overflowPopupBackdropLink ||
+                XamlRoot() != xamlRoot || m_registeredWithSystemBackdrop)
+            {
+                return;
+            }
         }
 
-        systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
-        systemBackdrop.OnTargetConnected(m_overflowPopupBackdropLink.SystemBackdropTarget(), xamlRoot);
+        const auto backdropLink = m_backdropLink;
+        const auto overflowBackdropLink = m_overflowPopupBackdropLink;
         m_systemBackdropXamlRoot = xamlRoot;
         m_registeredWithSystemBackdrop = true;
+        systemBackdrop.OnTargetConnected(backdropLink.SystemBackdropTarget(), xamlRoot);
+        if (m_systemBackdrop.get() == systemBackdrop && m_overflowPopupBackdropLink == overflowBackdropLink &&
+            XamlRoot() == xamlRoot && m_registeredWithSystemBackdrop)
+        {
+            systemBackdrop.OnTargetConnected(overflowBackdropLink.SystemBackdropTarget(), xamlRoot);
+        }
     }
 }
