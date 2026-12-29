@@ -223,6 +223,15 @@ internal static class MemoryLedgerCodec
             Check(item.ExpectedBytes >= 0 && item.FoundBytes >= 0, "a mismatch is invalid");
         }
 
+        if (value.Atlases is { } atlases)
+        {
+            Check(atlases.Count <= MemoryObjectMapper.MaximumTextures && atlases.All(atlas => atlas is
+                { Width: >= 0 and <= int.MaxValue, Height: >= 0 and <= int.MaxValue, Surfaces: >= 0, UsedPixels: >= 0 and <= uint.MaxValue,
+                    PaddingPixels: >= 0 and <= uint.MaxValue, PendingPixels: >= 0 and <= uint.MaxValue, FreePixels: >= 0 }), "an atlas is invalid");
+            foreach (var atlas in atlases) Address(atlas.Id);
+            Check(atlases.DistinctBy(atlas => atlas.Id).Count() == atlases.Count, "an atlas is listed twice");
+        }
+
         foreach (var texture in value.Textures!)
         {
             Address(texture.Id);

@@ -18,7 +18,8 @@ public sealed record MemoryObjectMap(
     [property: JsonRequired] IReadOnlyList<MemoryObjectTexture> Textures, // for information; their memory is not in the totals
     [property: JsonRequired] long TextureCount,
     long DroppedLinks, // not used: an object they name was gone or replaced, or two DLLs describe it differently. 0 in the oldest snapshots, which don't have it
-    [property: JsonRequired] IReadOnlyList<string> Notes)
+    [property: JsonRequired] IReadOnlyList<string> Notes,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<MemoryObjectAtlas>? Atlases = null) // null when the compositor didn't report them
 {
     public const int CurrentVersion = 1;
     public const string Complete = "complete";
@@ -139,3 +140,18 @@ public sealed record MemoryObjectTexture(
     [property: JsonRequired] long MipLevels,
     [property: JsonRequired] long ArraySize,
     [property: JsonRequired] long SampleCount);
+
+// How much of a compositor atlas is in use, in pixels. Padding includes what is reserved for a surface but not used by it. Pending
+// was released, but the compositor can still read it.
+public sealed record MemoryObjectAtlas(
+    [property: JsonRequired] string Id,
+    [property: JsonRequired] long Width,
+    [property: JsonRequired] long Height,
+    [property: JsonRequired] long Surfaces,
+    [property: JsonRequired] long UsedPixels,
+    [property: JsonRequired] long PaddingPixels,
+    [property: JsonRequired] long PendingPixels)
+{
+    [JsonIgnore]
+    public long FreePixels => Width * Height - UsedPixels - PaddingPixels - PendingPixels;
+}

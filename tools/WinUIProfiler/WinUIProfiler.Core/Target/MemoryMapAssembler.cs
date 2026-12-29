@@ -21,6 +21,9 @@ internal sealed record MemoryObjectGraph(IReadOnlyList<MemoryRundown> Rundowns, 
     IReadOnlyDictionary<ulong, MemoryMapTexture> Textures,
     int DroppedLinks) // led to something that is gone, has a new object at its address, or that two DLLs describe differently
 {
+    // By ID. Empty when the compositor didn't report how much of its atlases is in use.
+    internal IReadOnlyDictionary<ulong, MemoryMapAtlas> Atlases { get; init; } = new Dictionary<ulong, MemoryMapAtlas>();
+
     internal bool Complete => Rundowns.All(rundown => rundown.Complete) && Notes.Count == 0;
 }
 
@@ -40,6 +43,7 @@ internal static class MemoryMapAssembler
         var blocks = new Dictionary<ulong, IReadOnlyDictionary<ulong, MemoryMapBlock>>();
         var links = new Dictionary<(ulong From, ulong To, uint Kind, bool Owns), long>(); // with the time of the last report
         var textures = new Dictionary<ulong, MemoryMapTexture>();
+        var atlases = new Dictionary<ulong, MemoryMapAtlas>();
         var byRundown = all.ToLookup(RundownOf);
         var replaced = FindReplaced(all, chosen.Values, request);
         foreach (var announce in chosen.Values)
@@ -92,6 +96,9 @@ internal static class MemoryMapAssembler
                     case MemoryMapTexture value:
                         Count(value.TargetId, count => count with { Textures = count.Textures + 1 });
                         if (!textures.TryGetValue(value.TextureId, out var described) || value.Time >= described.Time) textures[value.TextureId] = value;
+                        break;
+                    case MemoryMapAtlas value: // not among the counts at the end
+                        if (!atlases.TryGetValue(value.AtlasId, out var measured) || value.Time >= measured.Time) atlases[value.AtlasId] = value;
                         break;
                     case MemoryMapEnd value:
                         if (!ends.TryAdd(value.TargetId, value)) repeated.Add(value.TargetId);
@@ -152,7 +159,11 @@ internal static class MemoryMapAssembler
         foreach (var (id, time) in replaced) created[id] = Math.Max(time, created.GetValueOrDefault(id, long.MinValue));
         var dropped = DropStale(created, conflicts, objects, links, textures);
         notes.Sort(StringComparer.Ordinal);
-        return new([.. rundowns.OrderBy(rundown => rundown.Producer, StringComparer.Ordinal)], notes, objects, blocks, links.Keys, textures, dropped);
+        return new([.. rundowns.OrderBy(rundown => rundown.Producer, StringComparer.Ordinal)], notes, objects, blocks, links.Keys, textures, dropped)
+        {
+            Atlases = atlases.Values.Where(atlas => objects.TryGetValue(atlas.AtlasId, out var found) && found.Object.Kind == MemoryMap.AtlasKind &&
+                !conflicts.Contains(atlas.AtlasId) && created.GetValueOrDefault(atlas.AtlasId, long.MinValue) <= atlas.Time).ToDictionary(atlas => atlas.AtlasId)
+        };
     }
 
     // When the textures were destroyed whose address was reported again afterwards. What is there now can be of any kind, and only textures have
@@ -238,6 +249,7 @@ internal static class MemoryMapAssembler
         MemoryMapBlock value => value.RundownId,
         MemoryMapLink value => value.RundownId,
         MemoryMapTexture value => value.RundownId,
+        MemoryMapAtlas value => value.RundownId,
         MemoryMapEnd value => value.RundownId,
         _ => 0 // never a rundown's number
     };
@@ -248,6 +260,7 @@ internal static class MemoryMapAssembler
         MemoryMapBlock value => value.TargetId,
         MemoryMapLink value => value.TargetId,
         MemoryMapTexture value => value.TargetId,
+        MemoryMapAtlas value => value.TargetId,
         _ => null
     };
 

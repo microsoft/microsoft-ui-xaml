@@ -81,7 +81,9 @@ internal static class MemoryObjectMapper
             [.. graph.Textures.Values.OrderByDescending(Texels).ThenBy(texture => texture.TextureId).Take(MaximumTextures).Select(texture =>
                 new MemoryObjectTexture(Hex(texture.TextureId), texture.OwnerId == 0 ? null : Hex(texture.OwnerId), texture.Width, texture.Height,
                     texture.Format, texture.MipLevels, texture.ArraySize, texture.SampleCount))], graph.Textures.Count,
-            graph.DroppedLinks, notes);
+            graph.DroppedLinks, notes, graph.Atlases.Count == 0 ? null : [.. graph.Atlases.Values.Where(IsPossible)
+                .OrderByDescending(atlas => (double)atlas.Width * atlas.Height).ThenBy(atlas => atlas.AtlasId).Take(MaximumTextures).Select(atlas =>
+                    new MemoryObjectAtlas(Hex(atlas.AtlasId), atlas.Width, atlas.Height, atlas.Surfaces, atlas.UsedPixels, atlas.PaddingPixels, atlas.PendingPixels))]);
         return (map, new(graph, use, owners, regions));
     }
 
@@ -114,6 +116,9 @@ internal static class MemoryObjectMapper
                 item.Ticks is { } ticks ? Milliseconds(ticks) : null, item.Status))]);
 
     internal static double Milliseconds(long ticks) => Math.Round(1000.0 * Math.Max(0, ticks) / Stopwatch.Frequency, 3);
+    // The process wrote it, so it can be anything.
+    private static bool IsPossible(MemoryMapAtlas atlas) => atlas is { Width: <= int.MaxValue, Height: <= int.MaxValue } &&
+        (ulong)atlas.UsedPixels + atlas.PaddingPixels + atlas.PendingPixels <= (ulong)atlas.Width * atlas.Height;
     private static double Texels(MemoryMapTexture texture) => (double)texture.Width * texture.Height * texture.ArraySize * texture.SampleCount;
     private static long Size(ulong value) => (long)Math.Min(value, long.MaxValue); // the process wrote it, so it can be anything
     private static string? Text(string value) => string.IsNullOrEmpty(value) ? null : Shorten(value);

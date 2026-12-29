@@ -22,6 +22,9 @@ internal sealed record MemoryMapLink(long Time, ulong RundownId, ulong TargetId,
     : MemoryMapEvent(Time);
 internal sealed record MemoryMapTexture(long Time, ulong RundownId, ulong TargetId, ulong TextureId, uint Width, uint Height, uint Format,
     uint MipLevels, uint ArraySize, uint SampleCount, ulong OwnerId) : MemoryMapEvent(Time);
+// How much of an atlas is in use, in pixels. Compositors from before it was added don't send it.
+internal sealed record MemoryMapAtlas(long Time, ulong RundownId, ulong TargetId, ulong AtlasId, uint Width, uint Height, uint Surfaces,
+    uint UsedPixels, uint PaddingPixels, uint PendingPixels) : MemoryMapEvent(Time);
 internal sealed record MemoryMapEnd(long Time, ulong RundownId, ulong TargetId, uint Objects, uint Blocks, uint Links, uint Textures,
     uint Status, int HResult) : MemoryMapEvent(Time);
 
@@ -38,6 +41,7 @@ internal static class MemoryMap
     internal const ulong Keyword = 1;
     internal const uint Version = 1;
     internal const uint ElementKind = 1;     // the users of memory: XAML elements
+    internal const uint AtlasKind = 102;
     internal const uint TextureKind = 103;
     internal const uint SameMemoryLink = 7;  // both objects are the same memory; only the second one counts
     internal const uint ControlsLayer = 3;
@@ -64,6 +68,7 @@ internal static class MemoryMap
         "MemoryMapBlock L:RundownId L:TargetId L:ObjectId L:Address L:Size I:Role",
         "MemoryMapLink L:RundownId L:TargetId L:FromId L:ToId I:Kind I:Owns",
         "MemoryMapTexture L:RundownId L:TargetId L:TextureId I:Width I:Height I:Format I:MipLevels I:ArraySize I:SampleCount L:OwnerId",
+        "MemoryMapAtlas L:RundownId L:TargetId L:AtlasId I:Width I:Height I:Surfaces I:UsedPixels I:PaddingPixels I:PendingPixels",
         "MemoryMapEnd L:RundownId L:TargetId I:Objects I:Blocks I:Links I:Textures I:Status R:HResult",
         "MemoryMapTextureCreateStart L:CallId L:DeviceId I:Width I:Height I:Format I:MipLevels I:ArraySize I:SampleCount L:OwnerId",
         "MemoryMapTextureCreateStop L:CallId L:TextureId R:HResult",
@@ -127,6 +132,9 @@ internal static class MemoryMap
                 case "MemoryMapTexture":
                     return new MemoryMapTexture(time, Long("RundownId"), Long("TargetId"), Long("TextureId"), Int("Width"), Int("Height"), Int("Format"),
                         Int("MipLevels"), Int("ArraySize"), Int("SampleCount"), Long("OwnerId"));
+                case "MemoryMapAtlas":
+                    return new MemoryMapAtlas(time, Long("RundownId"), Long("TargetId"), Long("AtlasId"), Int("Width"), Int("Height"), Int("Surfaces"),
+                        Int("UsedPixels"), Int("PaddingPixels"), Int("PendingPixels"));
                 case "MemoryMapEnd":
                     return new MemoryMapEnd(time, Long("RundownId"), Long("TargetId"), Int("Objects"), Int("Blocks"), Int("Links"), Int("Textures"),
                         Int("Status"), Result("HResult"));

@@ -17,6 +17,7 @@ internal static class MemoryMapTests
     {
         ContractSamples();
         SharedAtlas();
+        AtlasUse();
         DisplayedSurfaces();
         SameMemoryCountsOnce();
         LargeRegionsAreLimited();
@@ -408,6 +409,26 @@ internal static class MemoryMapTests
         Holds(use, 0x100, false, 10, 0x100);
         Require(use.Items.Where(item => item.Shared && item.Users.SequenceEqual([0x100UL])).Sum(item => item.Bytes) == 100 + 300 + 400 + 500 + 65536,
             "The user of a visual must be the user of all behind it.");
+    }
+
+    // How full an atlas is comes in an event of its own, which older compositors don't send.
+    private static void AtlasUse()
+    {
+        MemoryMapAtlas Measured(uint used, ulong atlas = 0x10, long time = 100) => new(time, Rundown.Number(Compositor, 2), 1, atlas, 64, 64, 3, used, 96, 0);
+        IReadOnlyList<MemoryObjectAtlas>? Read(params MemoryMapAtlas[] atlases)
+        {
+            LedgerBlock[] blocks = [Heaped(1, 10)];
+            var rundown = new Rundown(Compositor, 4, 2).Object(0x10, MemoryMap.AtlasKind).Object(0x20, MemoryMap.TextureKind);
+            foreach (var atlas in atlases) rundown.Add(atlas);
+            var ledger = MemoryAttributionTests.Build(Walk(blocks, Tagged(blocks[0])), objects: new(MemoryMapAssembler.Assemble(rundown.End(), [Compositor], 50), new bool[1])).Ledger;
+            return ledger.Objects?.Atlases;
+        }
+        Require(Read() is null, "Without the event, the use of an atlas must be unknown, not zero.");
+        Require(Read(Measured(1000)) is [{ Width: 64, Height: 64, Surfaces: 3, UsedPixels: 1000, PaddingPixels: 96, PendingPixels: 0, FreePixels: 3000 }],
+            "The parts of an atlas must add up to its size.");
+        Require(Read(Measured(1000), Measured(2000, time: 101)) is [{ UsedPixels: 2000 }], "The latest measurement must win.");
+        Require(Read(Measured(5000)) is null or [], "An atlas that uses more than its size must be left out.");
+        Require(Read(Measured(1000, atlas: 0x20)) is null or [], "Only an atlas can have the use of an atlas.");
     }
 
     // Two devices open the same texture. Whether it has one address or two, only the first device's texture holds it.
