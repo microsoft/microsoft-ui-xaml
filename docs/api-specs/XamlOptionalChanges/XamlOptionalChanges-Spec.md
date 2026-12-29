@@ -381,10 +381,10 @@ items reuse them, as they do after a `Reset` of the same collection. This saves
 creating a container and its template for each realized item.
 
 The change applies when the items panel is `ItemsStackPanel` or
-`ItemsWrapGrid`, the new `ItemsSource` is not null, and neither the old nor the
-new items are grouped. Otherwise the containers are discarded as before. The
-container that has focus is not reused, so focus moves as it did before. The
-list still scrolls to the top and clears its selection.
+`ItemsWrapGrid`, the new `ItemsSource` is not null, no popup or flyout is open,
+and neither the old nor the new items are grouped. Otherwise the containers are
+discarded as before. The container that has focus is not reused, so focus moves
+as it did before. The list still scrolls to the top and clears its selection.
 
 Apps can observe these differences for a reused container: it stays in the
 tree, so it doesn't raise `Unloaded` and `Loaded` and doesn't run the

@@ -729,8 +729,8 @@ Cleanup:
 }
 
 // Whether a new ItemsSource can reuse the containers recycled from the old one (XamlChangeId::ReuseContainersOnItemsSourceChange):
-// a ListView or GridView with a modern panel, a non-null new source, and neither the old nor the new items grouped, so the
-// panel holds only item containers made with this control's templates and styles.
+// a ListView or GridView with a modern panel, a non-null new source, no open popup, and neither the old nor the new items
+// grouped, so the panel holds only item containers made with this control's templates and styles.
 _Check_return_ HRESULT ItemsControl::CanReuseContainersForNewItemsSource(
     _In_opt_ IInspectable* pNewValue,
     _Out_ bool* pCanReuse)
@@ -740,6 +740,14 @@ _Check_return_ HRESULT ItemsControl::CanReuseContainersForNewItemsSource(
     if (!OptionalChangeState::IsReuseContainersOnItemsSourceChangeEnabled() ||
         !pNewValue ||
         !ctl::is<xaml_controls::IListViewBase>(this))
+    {
+        return S_OK;
+    }
+
+    // An open popup or flyout may belong to an item, and it closes when the item's container leaves the tree. Keep that
+    // behavior by not reusing containers while one is open.
+    VisualTree* visualTree = VisualTree::GetForElementNoRef(GetHandle());
+    if (visualTree && visualTree->GetPopupRoot() && visualTree->GetPopupRoot()->HasOpenOrUnloadingPopups())
     {
         return S_OK;
     }

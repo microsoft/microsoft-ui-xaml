@@ -1294,6 +1294,8 @@ namespace DirectUI
         bool m_refreshPendingLayout : 1;
         // see RefreshKeepingRecycledContainers
         bool m_keepRecycledContainersOnRefresh : 1;
+        // Counts refreshes, so a refresh can tell whether another one ran inside it.
+        UINT32 m_refreshGeneration = 0;
 
         // Removes every child that is not waiting in the recycle queue (see RefreshKeepingRecycledContainers).
         _Check_return_ HRESULT RemoveChildrenNotInRecycleQueue(_In_ wfc::IVector<xaml::UIElement*>* pChildren);

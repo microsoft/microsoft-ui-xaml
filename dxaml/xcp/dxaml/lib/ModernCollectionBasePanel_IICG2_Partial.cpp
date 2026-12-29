@@ -1073,8 +1073,9 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
     HRESULT hr = S_OK;
 
     // Set by RefreshKeepingRecycledContainers for this refresh only, not for a refresh nested in it.
-    const bool keepRecycledContainers = m_keepRecycledContainersOnRefresh;
+    bool keepRecycledContainers = m_keepRecycledContainersOnRefresh;
     m_keepRecycledContainersOnRefresh = false;
+    const UINT32 refreshGeneration = ++m_refreshGeneration;
 
     m_inCollectionChange = true;
     m_refreshPendingLayout = true;
@@ -1100,6 +1101,10 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
     // (if separated, this code will be under IICG2::Refresh()
     IFC(RecycleAllHeaders());
     IFC(RecycleAllContainers());
+
+    // A refresh nested in a recycling callback (an app changing ItemTemplateSelector, for example) has already
+    // emptied the queue and the children, so keep nothing then, as before.
+    keepRecycledContainers = keepRecycledContainers && refreshGeneration == m_refreshGeneration;
 
     if (keepRecycledContainers)
     {
@@ -1236,6 +1241,12 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RemoveChildrenNotInRecycleQueu
 _Check_return_ HRESULT ModernCollectionBasePanel::GetChildContainingFocus(_Out_ ctl::ComPtr<xaml::IUIElement>* pspChild)
 {
     *pspChild = nullptr;
+
+    // A panel out of the live tree has no focus manager and contains no focus.
+    if (!IsInLiveTree())
+    {
+        return S_OK;
+    }
 
     ctl::ComPtr<DependencyObject> spFocused;
     IFC_RETURN(GetFocusedElement(&spFocused));

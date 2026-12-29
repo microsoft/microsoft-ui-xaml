@@ -2397,6 +2397,180 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
             });
         }
 
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "When a ContainerContentChanging handler for a recycled container changes ItemTemplateSelector while ItemsSource is replaced, the list refreshes and reuses no container, with and without ReuseContainersOnItemsSourceChange.")]
+        public void ContainersAreNotReusedWhenARecycleCallbackRefreshesTheList()
+        {
+            foreach (bool reuse in new[] { false, true })
+            {
+                WithItemsSourceContainerReuse(reuse, () =>
+                {
+                    ListView list = null;
+                    var oldContainers = new HashSet<SelectorItem>();
+                    var newItems = Enumerable.Range(0, 100).Select(i => "B" + i).ToList();
+                    bool armed = false;
+                    bool changedSelector = false;
+
+                    UIExecutor.Execute(() =>
+                    {
+                        var oldSelector = new MyTemplateSelector { SelectTemplateFunc = item => 0 };
+                        oldSelector.Templates.Add((DataTemplate)XamlReader.Load(
+                            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Tag='Old' Text='{Binding}'/></DataTemplate>"));
+                        var newSelector = new MyTemplateSelector { SelectTemplateFunc = item => 0 };
+                        newSelector.Templates.Add((DataTemplate)XamlReader.Load(
+                            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Tag='New' Text='{Binding}'/></DataTemplate>"));
+
+                        list = new ListView { Width = 300, Height = 300, ItemTemplateSelector = oldSelector };
+                        list.ContainerContentChanging += (s, args) =>
+                        {
+                            if (armed && args.InRecycleQueue)
+                            {
+                                armed = false;
+                                changedSelector = true;
+                                list.ItemTemplateSelector = newSelector;
+                            }
+                        };
+                        list.ItemsSource = Enumerable.Range(0, 100).Select(i => "A" + i).ToList();
+                        TestServices.WindowHelper.WindowContent = list;
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        oldContainers.UnionWith(GetRealizedContainers(list));
+                        armed = true;
+                        list.ItemsSource = newItems;
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        Verify.IsTrue(changedSelector, "A recycled container raised ContainerContentChanging during the replacement.");
+                        var containers = GetRealizedContainers(list);
+                        Verify.IsGreaterThan(containers.Count, 0);
+                        Verify.AreEqual(0, containers.Count(c => oldContainers.Contains(c)), "No container is reused after the nested refresh.");
+                        foreach (var container in containers)
+                        {
+                            Verify.AreSame(list.ItemsPanelRoot, VisualTreeHelper.GetParent(container));
+                            Verify.AreEqual(newItems[list.IndexFromContainer(container)], container.Content);
+                            Verify.AreEqual("New", (string)((FrameworkElement)container.ContentTemplateRoot).Tag);
+                        }
+                    });
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "A popup that is open in an item, with focus inside it, closes when ItemsSource is replaced, with and without ReuseContainersOnItemsSourceChange. With the opt-in, no container is reused while a popup is open.")]
+        public void OpenPopupInAnItemClosesWhenItemsSourceIsReplaced()
+        {
+            foreach (bool reuse in new[] { false, true })
+            {
+                WithItemsSourceContainerReuse(reuse, () =>
+                {
+                    ListView list = null;
+                    Popup popup = null;
+                    var oldContainers = new HashSet<SelectorItem>();
+                    var newItems = Enumerable.Range(0, 50).Select(i => "B" + i).ToList();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        list = new ListView { Width = 300, Height = 300 };
+                        list.ItemTemplate = (DataTemplate)XamlReader.Load(
+                            "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid><TextBlock Text='{Binding}'/><Popup><Button Content='{Binding}'/></Popup></Grid></DataTemplate>");
+                        list.ItemsSource = Enumerable.Range(0, 50).Select(i => "A" + i).ToList();
+                        TestServices.WindowHelper.WindowContent = list;
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        popup = ((ListViewItem)list.ContainerFromIndex(2)).FindElementOfTypeInSubtree<Popup>();
+                        popup.IsOpen = true;
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        Verify.IsTrue(((Button)popup.Child).Focus(FocusState.Keyboard));
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        oldContainers.UnionWith(GetRealizedContainers(list));
+                        list.ItemsSource = newItems;
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        var containers = GetRealizedContainers(list);
+                        Verify.IsFalse(popup.IsOpen, "The popup closed with its item.");
+                        Verify.AreEqual(0, containers.Count(c => oldContainers.Contains(c)), "No container is reused while a popup is open.");
+                        foreach (var container in containers)
+                        {
+                            Verify.AreEqual(newItems[list.IndexFromContainer(container)], container.Content);
+                        }
+                    });
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "With ReuseContainersOnItemsSourceChange, the ItemsSource of a ListView that was removed from the tree can be replaced, and the ListView shows the new items when it is shown again.")]
+        public void ItemsSourceOfARemovedListViewCanBeReplacedWithReusedContainers()
+        {
+            WithItemsSourceContainerReuse(true, () =>
+            {
+                ListView list = null;
+                var oldContainers = new HashSet<SelectorItem>();
+                var newItems = Enumerable.Range(0, 100).Select(i => "B" + i).ToList();
+
+                UIExecutor.Execute(() =>
+                {
+                    list = new ListView { Width = 300, Height = 300 };
+                    list.ItemsSource = Enumerable.Range(0, 100).Select(i => "A" + i).ToList();
+                    TestServices.WindowHelper.WindowContent = list;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    oldContainers.UnionWith(GetRealizedContainers(list));
+                    TestServices.WindowHelper.WindowContent = new Grid();
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    Verify.IsNotNull(list.ItemsPanelRoot);
+                    list.ItemsSource = newItems;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    TestServices.WindowHelper.WindowContent = list;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    var containers = GetRealizedContainers(list);
+                    Log.Comment("{0} realized containers, {1} reused", containers.Count, containers.Count(c => oldContainers.Contains(c)));
+                    Verify.IsGreaterThan(containers.Count, 0);
+                    foreach (var container in containers)
+                    {
+                        Verify.AreEqual(newItems[list.IndexFromContainer(container)], container.Content);
+                    }
+                });
+            });
+        }
+
         private static List<ListViewItem> GetShownItemContainers(Xaml.Controls.ListViewBase list)
         {
             var bounds = list.TransformToVisual(null).TransformBounds(new Rect(0, 0, list.ActualWidth, list.ActualHeight));
