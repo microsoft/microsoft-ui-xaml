@@ -1783,22 +1783,40 @@ bool CFocusManager::ShouldSetWindowFocus(const FocusMovement& movement) const
 
     // If focused element is hwnd-based component hosted inside the Xaml island (aka WebView2), don't set focus to the hwnd,
     // to avoid Xaml stealing focus back after the user interacts with the component hwnd, and focus is already there.
-    if (m_pFocusedElement && m_pFocusedElement->GetTypeIndex() == KnownTypeIndex::Panel)
+    if (FocusedElementHostsWin32Focus(::GetFocus()))
     {
-        HWND componentHwnd = DXamlServices::GetComponentHwndForPeer(m_pFocusedElement);
-        if(componentHwnd)
-        {
-            HWND focusedHwnd = ::GetFocus();
-            // Check if the componendHwnd has focus or its child has
-            // https://task.ms/49085931 -  [API Gap] InputFocusController needs some sort of ContainsFocus API to detect when Focus is in nested Content (eg XAML and a WebView2)
-            if (componentHwnd == focusedHwnd || ::IsChild(componentHwnd, focusedHwnd))
-            {
-                return false;
-            }
-        }
+        return false;
     }
 
     return true;
+}
+
+HWND CFocusManager::GetFocusedElementComponentHwnd() const
+{
+    // WebView2 derives from Panel, so scope the peer QI to Panel elements.
+    if (!m_pFocusedElement || m_pFocusedElement->GetTypeIndex() != KnownTypeIndex::Panel)
+    {
+        return nullptr;
+    }
+
+    return DXamlServices::GetComponentHwndForPeer(m_pFocusedElement);
+}
+
+bool CFocusManager::FocusedElementHostsWin32Focus(_In_opt_ HWND focusedHwnd, bool includeDescendants) const
+{
+    if (!focusedHwnd)
+    {
+        return false;
+    }
+
+    const HWND componentHwnd = GetFocusedElementComponentHwnd();
+    if (!componentHwnd)
+    {
+        return false;
+    }
+
+    // https://task.ms/49085931 - [API Gap] InputFocusController needs some sort of ContainsFocus API to detect when Focus is in nested Content (eg XAML and a WebView2)
+    return componentHwnd == focusedHwnd || (includeDescendants && ::IsChild(componentHwnd, focusedHwnd));
 }
 
 //------------------------------------------------------------------------
