@@ -39,6 +39,8 @@ public:
 
     TEST_METHOD(ValidateDatePickerTimePickerDontCrash);
 
+    TEST_METHOD(ValidateLightDismissClosesOnWindowDeactivation);
+
     TEST_METHOD(ValidateWebView2DoesntCrash);
 
     BEGIN_TEST_METHOD(ValidateTabNavigation)

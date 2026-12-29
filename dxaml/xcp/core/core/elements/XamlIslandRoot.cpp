@@ -283,8 +283,21 @@ _Check_return_ HRESULT CXamlIslandRoot::InitializeContentIsland()
             ixp::InputActivationState state = {};
             IFC_RETURN(that->m_inputActivationListener->get_State(&state));
 
-            that->m_contentRoot->SetIsInputActive(state == ixp::InputActivationState::InputActivationState_Activated);
+            const bool isInputActive = (state == ixp::InputActivationState::InputActivationState_Activated);
+            that->m_contentRoot->SetIsInputActive(isInputActive);
             that->m_contentRoot->RaiseXamlRootInputActivationChanged();
+
+            // Light-dismiss popups close when the top-level window is deactivated, like they do for a Xaml Window.
+            // The island doesn't always get a LostFocus for this: a windowless island (e.g. one hosted through a
+            // ChildSiteLink) keeps its logical focus, and when a windowed popup has focus the island doesn't have it.
+            // Windowed popups never take activation, so opening or focusing one doesn't get here.
+            if (!isInputActive)
+            {
+                if (CPopupRoot* popupRoot = that->GetPopupRootNoRef())
+                {
+                    popupRoot->OnIslandLostFocus();
+                }
+            }
         }
         return S_OK;
     };

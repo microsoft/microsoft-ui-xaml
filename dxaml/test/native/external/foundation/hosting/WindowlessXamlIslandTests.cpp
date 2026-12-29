@@ -607,6 +607,144 @@ void WindowlessXamlIslandTests::ValidateDatePickerTimePickerDontCrash()
 
 }
 
+// Light-dismiss popups and flyouts (e.g. the DatePicker's flyout) in a windowless island should close when the
+// top-level window is deactivated, like they do in a Xaml Window. The island never gets a LostFocus here.
+void WindowlessXamlIslandTests::ValidateLightDismissClosesOnWindowDeactivation()
+{
+    ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
+
+    DispatcherQueue^ uiThreadDq;
+    Event uiThreadReady;
+    WindowlessXamlIslandScene windowlessXamlIslandScene;
+
+    auto uiThread = RunOnNewThread([&]() {
+        ScopedRoInitialize uiRoInit(RO_INIT_SINGLETHREADED);
+        auto dqc{DispatcherQueueController::CreateOnCurrentThread()};
+
+        auto app = EnsureXamlIslandTestApplication();
+        auto manager = WindowsXamlManager::InitializeForCurrentThread();
+        VerifyCurrentXamlIslandTestApplication(app);
+
+        windowlessXamlIslandScene.Create(dqc->DispatcherQueue);
+
+        uiThreadDq = dqc->DispatcherQueue;
+        uiThreadReady.Set();
+
+        dqc->DispatcherQueue->RunEventLoop();
+
+        windowlessXamlIslandScene.Cleanup();
+
+        dqc->ShutdownQueue();
+        manager = nullptr;
+
+        LOG_OUTPUT(L"  Exiting UI thread...");
+    });
+
+    uiThreadReady.WaitForDefault();
+
+    // Make sure the scene is visible.
+    ::Sleep(500);
+
+    auto runOnUIThread = [&](std::function<void()> func) {
+        Event done;
+        uiThreadDq->TryEnqueue(
+            Microsoft::UI::Dispatching::DispatcherQueuePriority::Normal,
+            ref new Microsoft::UI::Dispatching::DispatcherQueueHandler([&]() {
+                func();
+                done.Set();
+            }));
+        done.WaitForDefault();
+    };
+
+    auto isIslandActive = [&]() {
+        bool isActive = false;
+        runOnUIThread([&]() {
+            auto listener = InputActivationListener::GetForIsland(windowlessXamlIslandScene.xamlIsland->ContentIsland);
+            isActive = (listener->State == InputActivationState::Activated);
+        });
+        return isActive;
+    };
+
+    auto waitForIslandActive = [&](bool expected) {
+        for (int i = 0; i < 50 && isIslandActive() != expected; i++)
+        {
+            ::Sleep(100);
+        }
+        LowBudgetWaitForIdle(uiThreadDq);
+        return isIslandActive() == expected;
+    };
+
+    test_infra::IslandHelper::SetForegroundWindow(reinterpret_cast<UINT64>(windowlessXamlIslandScene.appWindowHwnd));
+    VERIFY_IS_TRUE(waitForIslandActive(true));
+
+    Popup^ popup;
+    DatePickerFlyout^ flyout;
+    bool flyoutOpen = false;
+    runOnUIThread([&]() {
+        auto button = ref new Button();
+        button->Content = L"Target";
+        auto grid = ref new Grid();
+        grid->Children->Append(button);
+        windowlessXamlIslandScene.xamlIsland->Content = grid;
+    });
+    LowBudgetWaitForIdle(uiThreadDq);
+
+    runOnUIThread([&]() {
+        auto grid = safe_cast<Grid^>(windowlessXamlIslandScene.xamlIsland->Content);
+
+        auto child = ref new Border();
+        child->Width = 50;
+        child->Height = 50;
+        popup = ref new Popup();
+        popup->Child = child;
+        popup->IsLightDismissEnabled = true;
+        popup->XamlRoot = grid->XamlRoot;
+        popup->IsOpen = true;
+
+        flyout = ref new DatePickerFlyout();
+        flyout->Opened += ref new EventHandler<Object^>([&](Object^, Object^) { flyoutOpen = true; });
+        flyout->Closed += ref new EventHandler<Object^>([&](Object^, Object^) { flyoutOpen = false; });
+        flyout->ShowAt(safe_cast<FrameworkElement^>(grid->Children->GetAt(0)));
+    });
+    LowBudgetWaitForIdle(uiThreadDq);
+
+    bool popupOpen = false;
+    runOnUIThread([&]() { popupOpen = popup->IsOpen; });
+    VERIFY_IS_TRUE(popupOpen);
+    VERIFY_IS_TRUE(flyoutOpen);
+
+    LOG_OUTPUT(L"Deactivate the top-level window by activating another window.");
+    AppWindow^ otherWindow;
+    HWND otherWindowHwnd = nullptr;
+    runOnUIThread([&]() {
+        otherWindow = AppWindow::Create();
+        otherWindow->Title = L"OtherWindow";
+        otherWindow->MoveAndResize({ 900, 50, 300, 300 });
+        otherWindow->Show();
+        ABI::Microsoft::UI::GetWindowFromWindowId({otherWindow->Id.Value}, &otherWindowHwnd);
+    });
+    VERIFY_IS_NOT_NULL(otherWindowHwnd);
+    test_infra::IslandHelper::SetForegroundWindow(reinterpret_cast<UINT64>(otherWindowHwnd));
+    VERIFY_IS_TRUE(waitForIslandActive(false));
+
+    runOnUIThread([&]() { popupOpen = popup->IsOpen; });
+    VERIFY_IS_FALSE(popupOpen);
+    VERIFY_IS_FALSE(flyoutOpen);
+
+    uiThreadDq->TryEnqueue(
+        Microsoft::UI::Dispatching::DispatcherQueuePriority::Normal,
+        ref new Microsoft::UI::Dispatching::DispatcherQueueHandler([&](){
+            popup = nullptr;
+            flyout = nullptr;
+            otherWindow->Destroy();
+            otherWindow = nullptr;
+            LOG_OUTPUT(L"  Destroying appWindow...");
+            windowlessXamlIslandScene.appWindow->Destroy();
+        }));
+
+    WaitForSingleObjectWithTimeout(uiThread);
+}
+
 void WindowlessXamlIslandTests::ValidateWebView2DoesntCrash()
 {
     ScopedRoInitialize roInit(RO_INIT_SINGLETHREADED);
