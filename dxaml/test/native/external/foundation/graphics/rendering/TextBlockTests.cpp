@@ -551,6 +551,123 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: verify that a collapsed text element in an InlineUIContainer
+        // adds nothing to its line's height once the line is formatted again, and
+        // that the line grows again when the element is shown.
+        //------------------------------------------------------------------------
+        void TextBlockTests::CollapsedInlineUIContainerTextBlockAddsNoLineHeight()
+        {
+            TestCleanupWrapper cleanup;
+
+            const float tolerance = 0.05f;
+            StackPanel^ rootPanel = nullptr;
+            const wchar_t* names[] = { L"paddedText", L"paddedRun", L"largeText", L"paddedEmpty", L"largeRich" };
+            float shownHeights[ARRAYSIZE(names)] = {};
+
+            RunOnUIThread([&]()
+            {
+                // Plain Text uses the fast path, a Run the slow path. Layout rounding is off to compare unrounded values.
+                rootPanel = safe_cast<xaml_controls::StackPanel^> (xaml_markup::XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <StackPanel.Resources>"
+                    L"    <Style TargetType='RichTextBlock'>"
+                    L"      <Setter Property='FontFamily' Value='Segoe UI'/>"
+                    L"      <Setter Property='FontSize' Value='14'/>"
+                    L"      <Setter Property='UseLayoutRounding' Value='False'/>"
+                    L"    </Style>"
+                    L"  </StackPanel.Resources>"
+                    L"  <RichTextBlock x:Name='plainHost'><Paragraph><Run Text='Ag '/><Run Text=' Ag'/></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='paddedTextHost'><Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='paddedText' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' Padding='0,20,0,0' Text='Ag'/>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='paddedRunHost'><Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='paddedRun' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' Padding='0,20,0,0'><Run Text='Ag'/></TextBlock>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='largeTextHost'><Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='largeText' FontFamily='Segoe UI' FontSize='40' UseLayoutRounding='False' Text='Ag'/>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='paddedEmptyHost'><Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <TextBlock x:Name='paddedEmpty' FontFamily='Segoe UI' FontSize='14' UseLayoutRounding='False' Padding='0,20,0,0'/>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='largeRichHost'><Paragraph><Run Text='Ag '/><InlineUIContainer>"
+                    L"      <RichTextBlock x:Name='largeRich' FontSize='40'><Paragraph><Run Text='Ag'/></Paragraph></RichTextBlock>"
+                    L"    </InlineUIContainer><Run Text=' Ag'/></Paragraph></RichTextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            auto getHost = [&](const wchar_t* name)
+            {
+                return safe_cast<RichTextBlock^>(rootPanel->FindName(ref new Platform::String(name) + L"Host"));
+            };
+            auto setVisibility = [&](xaml::Visibility visibility)
+            {
+                for (const wchar_t* name : names)
+                {
+                    safe_cast<xaml::UIElement^>(rootPanel->FindName(ref new Platform::String(name)))->Visibility = visibility;
+                }
+            };
+            auto changeHostText = [&](Platform::String^ text)
+            {
+                for (const wchar_t* name : names)
+                {
+                    safe_cast<Run^>(safe_cast<Paragraph^>(getHost(name)->Blocks->GetAt(0))->Inlines->GetAt(0))->Text = text;
+                }
+            };
+
+            RunOnUIThread([&]()
+            {
+                for (size_t i = 0; i < ARRAYSIZE(names); i++)
+                {
+                    shownHeights[i] = static_cast<float>(getHost(names[i])->ActualHeight);
+                }
+                setVisibility(xaml::Visibility::Collapsed);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            float collapsedHeights[ARRAYSIZE(names)] = {};
+            RunOnUIThread([&]()
+            {
+                for (size_t i = 0; i < ARRAYSIZE(names); i++)
+                {
+                    collapsedHeights[i] = static_cast<float>(getHost(names[i])->ActualHeight);
+                }
+                changeHostText(L"Ag Ag ");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Every row is measured before the check, so each one is logged.
+            bool allMatch = true;
+            RunOnUIThread([&]()
+            {
+                const float plainHeight = static_cast<float>(getHost(L"plain")->ActualHeight);
+                for (size_t i = 0; i < ARRAYSIZE(names); i++)
+                {
+                    const float height = static_cast<float>(getHost(names[i])->ActualHeight);
+                    const bool match = std::abs(plainHeight - height) <= tolerance;
+                    LOG_OUTPUT(L"%s: line height %f shown, %f collapsed, %f collapsed after a text change; expected %f%s",
+                        names[i], shownHeights[i], collapsedHeights[i], height, plainHeight, match ? L"" : L" MISMATCH");
+                    allMatch = allMatch && match;
+                }
+                setVisibility(xaml::Visibility::Visible);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                for (size_t i = 0; i < ARRAYSIZE(names); i++)
+                {
+                    const float height = static_cast<float>(getHost(names[i])->ActualHeight);
+                    const bool match = std::abs(shownHeights[i] - height) <= tolerance;
+                    LOG_OUTPUT(L"%s: line height %f shown again; expected %f%s", names[i], height, shownHeights[i], match ? L"" : L" MISMATCH");
+                    allMatch = allMatch && match;
+                }
+                VERIFY_IS_TRUE(allMatch, L"A collapsed text element adds no height to its line");
+            });
+        }
+
+        //------------------------------------------------------------------------
         // Test case: verify empty TextBlock layout.
         //------------------------------------------------------------------------
         void TextBlockTests::EmptyTextBlockMeasure()

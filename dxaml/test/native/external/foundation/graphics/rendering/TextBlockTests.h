@@ -105,6 +105,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(CollapsedInlineUIContainerTextBlockAddsNoLineHeight)
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that a collapsed text element in an InlineUIContainer doesn't make its line taller")
+                TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(EmptyTextBlockMeasure)
                 TEST_METHOD_PROPERTY(L"Description", L"Validate empty TextBlock meausre.")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")

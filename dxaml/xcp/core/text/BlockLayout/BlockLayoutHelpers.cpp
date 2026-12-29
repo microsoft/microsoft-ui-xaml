@@ -541,7 +541,12 @@ _Check_return_ HRESULT BlockLayoutHelpers::GetElementBaseline(
 {
     ASSERT(pElement);
 
-    if (pElement->OfTypeByIndex<KnownTypeIndex::RichTextBlock>())
+    if (pElement->IsCollapsed())
+    {
+        // A collapsed element isn't measured, so a text element still reports the baseline of its last layout.
+        *pBaseline = 0;
+    }
+    else if (pElement->OfTypeByIndex<KnownTypeIndex::RichTextBlock>())
     {
         CRichTextBlock *pRichTextBlock = static_cast<CRichTextBlock *>(pElement);
         IFC_RETURN(pRichTextBlock->GetBaselineOffset(pBaseline));
