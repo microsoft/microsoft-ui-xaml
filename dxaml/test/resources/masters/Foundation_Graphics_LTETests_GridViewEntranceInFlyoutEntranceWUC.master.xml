@@ -63,6 +63,20 @@
                           </ExpressionAnimation>
                         </Opacity>
                         <Visual Tag="PrimaryVisual" SizeX="50" SizeY="50">
+                          <Opacity>
+                            <ExpressionAnimation String="PS.Opacity">
+                              <ReferenceParameter Name="PS" />
+                              <PropertySet>
+                                <Property Name="Opacity" Type="Scalar">
+                                  <KeyFrameAnimation ConnectAnimationCallCount="1" Duration="0.667">
+                                    <KeyFrame Value="1">
+                                      <StepEasingFunction StepCount="1" InitialStep="0" FinalStep="1" IsFinalStepSingleFrame="True" />
+                                    </KeyFrame>
+                                  </KeyFrameAnimation>
+                                </Property>
+                              </PropertySet>
+                            </ExpressionAnimation>
+                          </Opacity>
                           <TransformMatrix>
                             <ExpressionAnimation String="Matrix4x4(LOCAL.Render) * Matrix4x4(LOCAL.TransitionTargetRender) * LOCAL.PostRedir">
                               <ReferenceParameter Name="LOCAL">
@@ -281,6 +295,20 @@
                                                     </ExpressionAnimation>
                                                   </Opacity>
                                                   <Visual Tag="PrimaryVisual" SizeX="44" SizeY="44">
+                                                    <Opacity>
+                                                      <ExpressionAnimation String="PS.Opacity">
+                                                        <ReferenceParameter Name="PS" />
+                                                        <PropertySet>
+                                                          <Property Name="Opacity" Type="Scalar">
+                                                            <KeyFrameAnimation ConnectAnimationCallCount="1" Duration="0.667">
+                                                              <KeyFrame Value="1">
+                                                                <StepEasingFunction StepCount="1" InitialStep="0" FinalStep="1" IsFinalStepSingleFrame="True" />
+                                                              </KeyFrame>
+                                                            </KeyFrameAnimation>
+                                                          </Property>
+                                                        </PropertySet>
+                                                      </ExpressionAnimation>
+                                                    </Opacity>
                                                     <TransformMatrix>
                                                       <ExpressionAnimation String="Matrix4x4(LOCAL.Render) * Matrix4x4(LOCAL.TransitionTargetRender) * LOCAL.PostRedir">
                                                         <ReferenceParameter Name="LOCAL">

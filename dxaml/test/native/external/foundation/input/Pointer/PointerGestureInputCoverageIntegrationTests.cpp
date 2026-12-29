@@ -407,10 +407,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
         VERIFY_ARE_NOT_EQUAL(static_cast<uintptr_t>(0), parentIdentity);
 
-        LOG_OUTPUT(L"Hover the child.");
-        TestServices::InputHelper->MoveMouse(child);
-        TestServices::WindowHelper->WaitForIdle();
-
         struct ExitObservation
         {
             int childExited = 0;
@@ -421,10 +417,43 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             int parentExitedWhenCollapsed = -1;
         };
         auto observation = std::make_shared<ExitObservation>();
+        // WaitForIdle does not wait for injected input, so every move below waits for the event it causes.
+        auto childMovedEvent = std::make_shared<Event>();
+        auto parentExitedEvent = std::make_shared<Event>();
+        auto parentEnteredEvent = std::make_shared<Event>();
+        auto backgroundMovedEvent = std::make_shared<Event>();
+        auto childMovedRegistration = CreateSafeEventRegistration(xaml_controls::Border, PointerMoved);
+        auto backgroundMovedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerMoved);
         auto childExitedRegistration = CreateSafeEventRegistration(xaml_controls::Border, PointerExited);
         auto parentExitedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerExited);
         auto parentEnteredRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerEntered);
         auto parentMovedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerMoved);
+
+        xaml_controls::Grid^ background = nullptr;
+        uintptr_t backgroundIdentity = 0;
+        RunOnUIThread([&]()
+        {
+            background = safe_cast<xaml_controls::Grid^>(parent->Parent);
+            backgroundIdentity = GetIdentity(background);
+        });
+        childMovedRegistration.Attach(child, ref new xaml_input::PointerEventHandler(
+            [childMovedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                childMovedEvent->Set();
+            }));
+        backgroundMovedRegistration.Attach(background, ref new xaml_input::PointerEventHandler(
+            [backgroundMovedEvent, backgroundIdentity](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+            {
+                if (GetIdentity(args->OriginalSource) == backgroundIdentity)
+                {
+                    backgroundMovedEvent->Set();
+                }
+            }));
+
+        LOG_OUTPUT(L"Hover the child.");
+        TestServices::InputHelper->MoveMouse(child);
+        childMovedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
 
         // While the pointer moves from the child onto the parent, the child's PointerExited handler hides the parent
         // and shows it again right away, and then the parent's PointerMoved handler hides it for good. Both happen
@@ -452,14 +481,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 }
             }));
         parentExitedRegistration.Attach(parent, ref new xaml_input::PointerEventHandler(
-            [observation](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            [observation, parentExitedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
             {
                 ++observation->parentExited;
+                parentExitedEvent->Set();
             }));
         parentEnteredRegistration.Attach(parent, ref new xaml_input::PointerEventHandler(
-            [observation](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            [observation, parentEnteredEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
             {
                 ++observation->parentEntered;
+                parentEnteredEvent->Set();
             }));
 
         const auto readObservation = [observation]()
@@ -478,6 +509,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         LOG_OUTPUT(L"Move from the child to an empty part of the parent in one step.");
         // The parent's center is (150, 100) in the parent; (240, 160) is right of and below the child.
         TestServices::InputHelper->MoveMouse(parent, 90, 60);
+        parentExitedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         const auto afterMove = readObservation();
@@ -496,7 +528,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         VERIFY_ARE_EQUAL(1, afterMove.parentExited);
 
         LOG_OUTPUT(L"Move over the window background; no further PointerExited is raised.");
+        RunOnUIThread([&]() { backgroundMovedEvent->Reset(); });
         TestServices::InputHelper->MoveMouse(wf::Point(8.0f, 8.0f));
+        backgroundMovedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         const auto afterLeave = readObservation();
         VERIFY_ARE_EQUAL(1, afterLeave.parentExited);
@@ -506,15 +540,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         RunOnUIThread([&]()
         {
             parent->Visibility = xaml::Visibility::Visible;
+            parentEnteredEvent->Reset();
         });
         TestServices::WindowHelper->WaitForIdle();
         TestServices::InputHelper->MoveMouse(parent, 90, 60);
+        parentEnteredEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         const auto afterReenter = readObservation();
         VERIFY_ARE_EQUAL(afterLeave.parentEntered + 1, afterReenter.parentEntered);
         VERIFY_ARE_EQUAL(1, afterReenter.parentExited);
         VERIFY_ARE_EQUAL(1, afterReenter.childExited);
 
+        childMovedRegistration.Detach();
+        backgroundMovedRegistration.Detach();
         childExitedRegistration.Detach();
         parentExitedRegistration.Detach();
         parentEnteredRegistration.Detach();

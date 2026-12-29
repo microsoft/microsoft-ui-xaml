@@ -61,6 +61,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(ChangeOffsetWhenShown)
             TEST_METHOD_PROPERTY(L"Description", L"Verify changing offsets when the popup is shown")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(SetSameChild)
