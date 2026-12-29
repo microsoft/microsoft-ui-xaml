@@ -47,6 +47,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 return -1;
             }
         }
+
+        void EnsureWindowIsFocused()
+        {
+            if (!TestServices::Utilities->IsOneCore && !TestServices::WindowHelper->IsFocusedWindow)
+            {
+                TestServices::WindowHelper->RestoreForegroundWindow();
+                TestServices::WindowHelper->WaitForIdle();
+            }
+        }
     }
 
     bool ButtonBaseCoverageIntegrationTests::ClassSetup()
@@ -332,6 +341,219 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         int clicksAfterSpace = -1;
         RunOnUIThread([&]() { clicksAfterSpace = *clicks; });
         VERIFY_ARE_EQUAL(1, clicksAfterSpace);
+    }
+
+    void ButtonBaseCoverageIntegrationTests::SpaceTypedInInnerTextBoxDoesNotClick()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureWindowIsFocused();
+
+        auto clicks = std::make_shared<int>(0);
+        auto unhandledSpaces = std::make_shared<int>(0);
+        auto textEntered = std::make_shared<Event>();
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        xaml_controls::PasswordBox^ passwordBox = nullptr;
+        xaml_controls::RichEditBox^ richEditBox = nullptr;
+        xaml_controls::TextBox^ repeatButtonTextBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto countClick = ref new xaml::RoutedEventHandler(
+                [clicks](Platform::Object^, xaml::RoutedEventArgs^) { ++(*clicks); });
+            auto signalTextChanged = ref new xaml_controls::TextChangedEventHandler(
+                [textEntered](Platform::Object^, xaml_controls::TextChangedEventArgs^) { textEntered->Set(); });
+            auto signalTextEntered = ref new xaml::RoutedEventHandler(
+                [textEntered](Platform::Object^, xaml::RoutedEventArgs^) { textEntered->Set(); });
+
+            textBox = ref new xaml_controls::TextBox();
+            textBox->TextChanged += signalTextChanged;
+            passwordBox = ref new xaml_controls::PasswordBox();
+            passwordBox->PasswordChanged += signalTextEntered;
+            richEditBox = ref new xaml_controls::RichEditBox();
+            richEditBox->TextChanged += signalTextEntered;
+            repeatButtonTextBox = ref new xaml_controls::TextBox();
+            repeatButtonTextBox->TextChanged += signalTextChanged;
+
+            auto buttonContent = ref new xaml_controls::StackPanel();
+            buttonContent->Width = 200;
+            buttonContent->Children->Append(textBox);
+            buttonContent->Children->Append(passwordBox);
+            buttonContent->Children->Append(richEditBox);
+            button = ref new xaml_controls::Button();
+            button->Content = buttonContent;
+            button->Click += countClick;
+
+            // Clicks when the key goes down, unlike the Button.
+            repeatButtonTextBox->Width = 200;
+            auto repeatButton = ref new xaml_primitives::RepeatButton();
+            repeatButton->Content = repeatButtonTextBox;
+            repeatButton->Click += countClick;
+
+            auto root = ref new xaml_controls::StackPanel();
+            root->HorizontalAlignment = xaml::HorizontalAlignment::Center;
+            root->VerticalAlignment = xaml::VerticalAlignment::Center;
+            root->Children->Append(button);
+            root->Children->Append(repeatButton);
+            root->KeyDown += ref new xaml_input::KeyEventHandler(
+                [unhandledSpaces](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+                {
+                    if (args->Key == wsy::VirtualKey::Space)
+                    {
+                        ++(*unhandledSpaces);
+                    }
+                });
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto typeSpace = [&](xaml_controls::Control^ box, const wchar_t* name)
+        {
+            LOG_OUTPUT(L"Type a space in the %s.", name);
+            ControlHelper::EnsureFocused(box);
+            textEntered->Reset();
+            TestServices::KeyboardHelper->Space();
+            textEntered->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            int clicksAfterSpace = -1;
+            int unhandledSpacesAfterSpace = -1;
+            RunOnUIThread([&]()
+            {
+                clicksAfterSpace = *clicks;
+                unhandledSpacesAfterSpace = *unhandledSpaces;
+            });
+            VERIFY_ARE_EQUAL(0, clicksAfterSpace, L"A space typed in a text box inside a button must not click the button.");
+            VERIFY_ARE_EQUAL(0, unhandledSpacesAfterSpace, L"The button must mark the key as handled.");
+        };
+        typeSpace(textBox, L"TextBox in the Button");
+        typeSpace(passwordBox, L"PasswordBox in the Button");
+        typeSpace(richEditBox, L"RichEditBox in the Button");
+        typeSpace(repeatButtonTextBox, L"TextBox in the RepeatButton");
+
+        RunOnUIThread([&]()
+        {
+            Platform::String^ richText = nullptr;
+            richEditBox->Document->GetText(Microsoft::UI::Text::TextGetOptions::None, &richText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L" "), textBox->Text);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L" "), passwordBox->Password);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L" \r"), richText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L" "), repeatButtonTextBox->Text);
+        });
+
+        LOG_OUTPUT(L"Space on the Button itself still clicks it.");
+        ControlHelper::EnsureFocused(button);
+        TestServices::KeyboardHelper->Space();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(1, *clicks); });
+    }
+
+    void ButtonBaseCoverageIntegrationTests::EnterTypedInInnerTextBoxClicksOnlyWithoutAcceptsReturn()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureWindowIsFocused();
+
+        auto clicks = std::make_shared<int>(0);
+        auto textEntered = std::make_shared<Event>();
+        xaml_controls::TextBox^ singleLineTextBox = nullptr;
+        xaml_controls::TextBox^ acceptsReturnTextBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            singleLineTextBox = ref new xaml_controls::TextBox();
+            acceptsReturnTextBox = ref new xaml_controls::TextBox();
+            acceptsReturnTextBox->AcceptsReturn = true;
+            acceptsReturnTextBox->TextChanged += ref new xaml_controls::TextChangedEventHandler(
+                [textEntered](Platform::Object^, xaml_controls::TextChangedEventArgs^) { textEntered->Set(); });
+
+            auto content = ref new xaml_controls::StackPanel();
+            content->Width = 200;
+            content->Children->Append(singleLineTextBox);
+            content->Children->Append(acceptsReturnTextBox);
+            auto button = ref new xaml_controls::Button();
+            button->Content = content;
+            button->Click += ref new xaml::RoutedEventHandler(
+                [clicks](Platform::Object^, xaml::RoutedEventArgs^) { ++(*clicks); });
+            TestServices::WindowHelper->WindowContent = button;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"Enter in the TextBox with AcceptsReturn adds a line.");
+        ControlHelper::EnsureFocused(acceptsReturnTextBox);
+        textEntered->Reset();
+        TestServices::KeyboardHelper->Enter();
+        textEntered->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"\r"), acceptsReturnTextBox->Text);
+            VERIFY_ARE_EQUAL(0, *clicks);
+        });
+
+        LOG_OUTPUT(L"Enter in the single-line TextBox clicks the Button.");
+        ControlHelper::EnsureFocused(singleLineTextBox);
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L""), singleLineTextBox->Text);
+            VERIFY_ARE_EQUAL(1, *clicks);
+        });
+    }
+
+    void ButtonBaseCoverageIntegrationTests::SpacePressStartedOnButtonEndsInInnerTextBox()
+    {
+        TestCleanupWrapper cleanup;
+        EnsureWindowIsFocused();
+
+        auto clicks = std::make_shared<int>(0);
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            textBox = ref new xaml_controls::TextBox();
+            textBox->Width = 200;
+            button = ref new xaml_controls::Button();
+            button->Content = textBox;
+            button->Click += ref new xaml::RoutedEventHandler(
+                [clicks](Platform::Object^, xaml::RoutedEventArgs^) { ++(*clicks); });
+            TestServices::WindowHelper->WindowContent = button;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ControlHelper::EnsureFocused(button);
+
+        bool spaceDown = true;
+        auto releaseSpaceOnExit = wil::scope_exit([&]()
+        {
+            if (spaceDown)
+            {
+                ReleaseKeysNoThrow({ L"space" });
+            }
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(button->IsPressed); });
+
+        LOG_OUTPUT(L"Move focus into the TextBox and repeat the key, as holding it does.");
+        ControlHelper::EnsureFocused(textBox);
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_space");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(button->IsPressed);
+            VERIFY_ARE_EQUAL(0, *clicks);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"$u$_space");
+        spaceDown = false;
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(button->IsPressed);
+            VERIFY_ARE_EQUAL(1, *clicks);
+        });
     }
 
 } } } } } }
