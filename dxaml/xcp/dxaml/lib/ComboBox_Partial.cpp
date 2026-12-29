@@ -1474,6 +1474,27 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
                     }
                 }
             }
+            else if (!spSelectedItem && selectedIndex == -1 && m_customValueRef && args.m_pOldValue)
+            {
+                BOOLEAN isOpen = FALSE;
+                IFC_RETURN(get_IsDropDownOpen(&isOpen));
+                if (!isOpen)
+                {
+                    ctl::ComPtr<IInspectable> spOldSelectedItem;
+                    IFC_RETURN(CValueBoxer::UnboxObjectValue(args.m_pOldValue, /* pTargetType */ nullptr, &spOldSelectedItem));
+                    if (spOldSelectedItem)
+                    {
+                        bool areEqual = false;
+                        IFC_RETURN(PropertyValue::AreEqual(spOldSelectedItem.Get(), m_customValueRef.Get(), &areEqual));
+                        if (areEqual)
+                        {
+                            // Keep m_customValueRef to suppress duplicate TextSubmitted on the cleared text,
+                            // but do not restore that explicitly cleared custom value if the user presses Escape.
+                            m_restoreCustomValueOnCancel = false;
+                        }
+                    }
+                }
+            }
 
             IFC_RETURN(UpdateEditableTextBox(spSelectedItem.Get(), true /*selectText*/, true /*selectAll*/));
 
@@ -1567,18 +1588,6 @@ _Check_return_ HRESULT ComboBox::OnSelectionChanged(
     BOOLEAN bIsDropDownOpen = FALSE;
 
     IFC_RETURN(get_IsDropDownOpen(&bIsDropDownOpen));
-
-    if (!bIsDropDownOpen && !pNewSelectedItem && pOldSelectedItem && m_customValueRef)
-    {
-        bool areEqual = false;
-        IFC_RETURN(PropertyValue::AreEqual(pOldSelectedItem, m_customValueRef.Get(), &areEqual));
-        if (areEqual)
-        {
-            // Keep m_customValueRef to suppress duplicate TextSubmitted on the cleared text,
-            // but do not restore that explicitly cleared custom value if the user presses Escape.
-            m_restoreCustomValueOnCancel = false;
-        }
-    }
 
     if (bIsDropDownOpen)
     {
