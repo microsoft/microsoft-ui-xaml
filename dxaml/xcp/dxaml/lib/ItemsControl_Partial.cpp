@@ -22,6 +22,7 @@
 #include <DeferredElementStateChange.h>
 #include "VisualTreeHelper.h"
 #include "ValidationErrorsObservableVectorWrapper.h"
+#include <OptionalChangeState.h>
 
 //uncomment to get transition context output
 //#define TRANSITION_CONTEXT_DBG
@@ -210,8 +211,20 @@ _Check_return_
     ctl::ComPtr<wfc::IIterable<IInspectable*>> spSource;
     ctl::ComPtr<IInspectable> newValue(pNewValue);
     DetachCollectionViewGroupingHandler();
+
+    // With ReuseContainersOnItemsSourceChange, the panel keeps the containers it recycles here so the new items reuse
+    // them, as after a Reset of the old source.
+    bool keepRecycledContainers = false;
+    IFC_RETURN(CanReuseContainersForNewItemsSource(pNewValue, &keepRecycledContainers));
+    m_keepRecycledContainersForNewItemsSource = keepRecycledContainers;
+    auto resetKeepRecycledContainers = wil::scope_exit([this]()
+    {
+        m_keepRecycledContainersForNewItemsSource = false;
+    });
+
     // Give all the existing visual children a chance to clean up in ClearContainerForItemOverride().
     IFC_RETURN(ClearContainers(/*bHostIsReplaced*/ FALSE));
+    resetKeepRecycledContainers.reset();
 
     if (auto spBindableIterable = newValue.AsOrNull<IBindableIterable>())
     {
@@ -672,7 +685,16 @@ _Check_return_
         if (spCustomItemsHost)
         {
             // I believe that since our panel takes care of the ICG responsibilities, that both cases go hand in hand...
-            IFC(spCustomItemsHost->Refresh());
+            if (m_keepRecycledContainersForNewItemsSource && !bHostIsReplaced && ctl::is<IModernCollectionBasePanel>(spItemsHost))
+            {
+                // A new ItemsSource (see OnItemsSourceChanged). This runs twice: put_IsItemsHostInvalid above first
+                // clears the host through ClearVisualChildren, so both refreshes keep the containers.
+                IFC(spItemsHost.Cast<ModernCollectionBasePanel>()->RefreshKeepingRecycledContainers());
+            }
+            else
+            {
+                IFC(spCustomItemsHost->Refresh());
+            }
             if (bHostIsReplaced)
             {
                 IFC(spCustomItemsHost->DisconnectItemsHost());
@@ -704,6 +726,51 @@ _Check_return_
 
 Cleanup:
     RRETURN(hr);
+}
+
+// Whether a new ItemsSource can reuse the containers recycled from the old one (XamlChangeId::ReuseContainersOnItemsSourceChange):
+// a ListView or GridView with a modern panel, a non-null new source, and neither the old nor the new items grouped, so the
+// panel holds only item containers made with this control's templates and styles.
+_Check_return_ HRESULT ItemsControl::CanReuseContainersForNewItemsSource(
+    _In_opt_ IInspectable* pNewValue,
+    _Out_ bool* pCanReuse)
+{
+    *pCanReuse = false;
+
+    if (!OptionalChangeState::IsReuseContainersOnItemsSourceChangeEnabled() ||
+        !pNewValue ||
+        !ctl::is<xaml_controls::IListViewBase>(this))
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IPanel> spItemsHost;
+    IFC_RETURN(get_ItemsHost(&spItemsHost));
+    if (!spItemsHost || !ctl::is<IModernCollectionBasePanel>(spItemsHost))
+    {
+        return S_OK;
+    }
+
+    BOOLEAN isGrouping = FALSE;
+    IFC_RETURN(get_IsGrouping(&isGrouping));
+    if (isGrouping)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IInspectable> spNewValue(pNewValue);
+    if (auto spCollectionView = spNewValue.AsOrNull<ICollectionView>())
+    {
+        ctl::ComPtr<wfc::IObservableVector<IInspectable*>> spGroups;
+        IFC_RETURN(spCollectionView->get_CollectionGroups(&spGroups));
+        if (spGroups)
+        {
+            return S_OK;
+        }
+    }
+
+    *pCanReuse = true;
+    return S_OK;
 }
 
 _Check_return_

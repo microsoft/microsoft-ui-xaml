@@ -1072,6 +1072,10 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
 {
     HRESULT hr = S_OK;
 
+    // Set by RefreshKeepingRecycledContainers for this refresh only, not for a refresh nested in it.
+    const bool keepRecycledContainers = m_keepRecycledContainersOnRefresh;
+    m_keepRecycledContainersOnRefresh = false;
+
     m_inCollectionChange = true;
     m_refreshPendingLayout = true;
     if (m_layoutInProgress)
@@ -1097,7 +1101,25 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
     IFC(RecycleAllHeaders());
     IFC(RecycleAllContainers());
 
-    m_recycleQueue.clear();
+    if (keepRecycledContainers)
+    {
+        // Keep the recycled containers for the next items, except the one that holds focus: it leaves the tree as it
+        // always did, so focus moves as before.
+        ctl::ComPtr<IUIElement> spFocusedChild;
+        IFC(GetChildContainingFocus(&spFocusedChild));
+        m_recycleQueue.erase(
+            std::remove_if(m_recycleQueue.begin(), m_recycleQueue.end(),
+                [&spFocusedChild](ctl::WeakRefPtr& weakContainer)
+                {
+                    auto container = weakContainer.AsOrNull<IUIElement>();
+                    return !container || container.Get() == spFocusedChild.Get();
+                }),
+            m_recycleQueue.end());
+    }
+    else
+    {
+        m_recycleQueue.clear();
+    }
     m_recycleHeaderQueue.clear();
 
     // Now we clear out everything regarding our children collection
@@ -1107,7 +1129,14 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
         IFC(m_cacheManager.ResetGroupCache());
         IFC(m_containerManager.Refresh());
         IFC(get_Children(&spChildren));
-        IFC(spChildren->Clear());
+        if (keepRecycledContainers)
+        {
+            IFC(RemoveChildrenNotInRecycleQueue(spChildren.Get()));
+        }
+        else
+        {
+            IFC(spChildren->Clear());
+        }
     }
 
     IFC(ResetCacheBuffers());
@@ -1166,6 +1195,71 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RefreshImpl()
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT ModernCollectionBasePanel::RefreshKeepingRecycledContainers()
+{
+    m_keepRecycledContainersOnRefresh = true;
+    IFC_RETURN(RefreshImpl());
+    return S_OK;
+}
+
+_Check_return_ HRESULT ModernCollectionBasePanel::RemoveChildrenNotInRecycleQueue(_In_ wfc::IVector<xaml::UIElement*>* pChildren)
+{
+    // The children collection holds the recycled containers, so their pointers stay valid while we compare.
+    std::vector<IUIElement*> recycled;
+    recycled.reserve(m_recycleQueue.size());
+    for (auto& weakContainer : m_recycleQueue)
+    {
+        if (auto container = weakContainer.AsOrNull<IUIElement>())
+        {
+            recycled.push_back(container.Get());
+        }
+    }
+    std::sort(recycled.begin(), recycled.end());
+
+    UINT count = 0;
+    IFC_RETURN(pChildren->get_Size(&count));
+    for (UINT i = count; i > 0; --i)
+    {
+        ctl::ComPtr<IUIElement> spChild;
+        IFC_RETURN(pChildren->GetAt(i - 1, &spChild));
+        if (!std::binary_search(recycled.begin(), recycled.end(), spChild.Get()))
+        {
+            IFC_RETURN(pChildren->RemoveAt(i - 1));
+        }
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ModernCollectionBasePanel::GetChildContainingFocus(_Out_ ctl::ComPtr<xaml::IUIElement>* pspChild)
+{
+    *pspChild = nullptr;
+
+    ctl::ComPtr<DependencyObject> spFocused;
+    IFC_RETURN(GetFocusedElement(&spFocused));
+    if (!spFocused)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<xaml::IDependencyObject> spThisAsDO = this;
+    ctl::ComPtr<xaml::IDependencyObject> spCurrent;
+    IFC_RETURN(spFocused.As(&spCurrent));
+    while (spCurrent)
+    {
+        ctl::ComPtr<xaml::IDependencyObject> spParent;
+        IFC_RETURN(VisualTreeHelper::GetParentStatic(spCurrent.Get(), &spParent));
+        if (spParent == spThisAsDO)
+        {
+            IFC_RETURN(spCurrent.As(pspChild));
+            break;
+        }
+        spCurrent = std::move(spParent);
+    }
+
+    return S_OK;
 }
 
 // being called from ItemsControl when ItemCollection calls into it for a NotifyOfSourceChanged

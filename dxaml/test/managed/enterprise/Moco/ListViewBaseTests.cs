@@ -19,7 +19,9 @@ using Microsoft.UI.Xaml.Data;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Settings;
 using Microsoft.UI.Xaml.Tests.Common;
+using Microsoft.UI.Xaml.Tests.Enterprise.Moco.Data;
 
 namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 {
@@ -2166,6 +2168,509 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 
                 Verify.AreEqual(0, index);
             });
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "With ReuseContainersOnItemsSourceChange, a new ItemsSource reuses the realized ListView and GridView containers, which show the new items. Without it, the new items get new containers.")]
+        public void ContainersAreReusedWhenItemsSourceIsReplaced()
+        {
+            foreach (bool reuse in new[] { false, true })
+            {
+                WithItemsSourceContainerReuse(reuse, () =>
+                {
+                    VerifyContainersAfterItemsSourceReplacement(useGridView: false, expectReuse: reuse);
+                    VerifyContainersAfterItemsSourceReplacement(useGridView: true, expectReuse: reuse);
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "A new ItemsSource clears the selection, scrolls to the top and moves focus off the focused container the same way with and without ReuseContainersOnItemsSourceChange, and keyboard navigation and selection then work on the reused containers.")]
+        public void ItemsSourceReplacementKeepsSelectionFocusAndScrollingWithReusedContainers()
+        {
+            List<string> withoutReuse = null;
+            List<string> withReuse = null;
+            WithItemsSourceContainerReuse(false, () => { withoutReuse = ReplaceItemsSourceOfFocusedScrolledList(expectReuse: false); });
+            WithItemsSourceContainerReuse(true, () => { withReuse = ReplaceItemsSourceOfFocusedScrolledList(expectReuse: true); });
+
+            Verify.AreEqual(string.Join("; ", withoutReuse), string.Join("; ", withReuse));
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "With ReuseContainersOnItemsSourceChange and an ItemTemplateSelector, each reused container gets the template of its new item.")]
+        public void ReusedContainersGetTheTemplateOfTheirNewItem()
+        {
+            WithItemsSourceContainerReuse(true, () =>
+            {
+                ListView list = null;
+                var oldContainers = new HashSet<SelectorItem>();
+                // The new items start with the other template, and the first 20 all use the same one.
+                var newItems = Enumerable.Range(0, 100).Select(i => (i < 20 || i % 2 == 0 ? "B" : "A") + i).ToList();
+
+                UIExecutor.Execute(() =>
+                {
+                    var selector = new MyTemplateSelector();
+                    selector.Templates.Add((DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Tag='A' Text='{Binding}'/></DataTemplate>"));
+                    selector.Templates.Add((DataTemplate)XamlReader.Load(
+                        "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Border Tag='B'><TextBlock Text='{Binding}'/></Border></DataTemplate>"));
+                    selector.SelectTemplateFunc = item => ((string)item).StartsWith("A") ? 0 : 1;
+
+                    list = new ListView { Width = 300, Height = 300, ItemTemplateSelector = selector };
+                    list.ItemsSource = Enumerable.Range(0, 100).Select(i => (i % 2 == 0 ? "A" : "B") + i).ToList();
+                    TestServices.WindowHelper.WindowContent = list;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    oldContainers.UnionWith(GetRealizedContainers(list));
+                    list.ItemsSource = newItems;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    var containers = GetRealizedContainers(list);
+                    int reused = containers.Count(c => oldContainers.Contains(c));
+                    Log.Comment("{0} realized containers, {1} reused", containers.Count, reused);
+                    Verify.IsGreaterThan(reused, 0);
+
+                    foreach (var container in containers)
+                    {
+                        string item = newItems[list.IndexFromContainer(container)];
+                        var root = (FrameworkElement)container.ContentTemplateRoot;
+                        Verify.AreEqual(item.Substring(0, 1), (string)root.Tag, "Template of " + item);
+                        Verify.AreEqual(item, root.FindElementOfTypeInSubtree<TextBlock>()?.Text ?? ((TextBlock)root).Text, "Text of " + item);
+                    }
+                });
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "With ReuseContainersOnItemsSourceChange, a grouped old or new ItemsSource does not reuse containers, and the items and group headers are right.")]
+        public void GroupedItemsSourcesDoNotReuseContainers()
+        {
+            WithItemsSourceContainerReuse(true, () =>
+            {
+                ListView list = null;
+                var oldContainers = new HashSet<SelectorItem>();
+                var groups = GetGroupedData(numGroups: 10, itemsPerGroup: 10);
+                var flatItems = Enumerable.Range(0, 100).Select(i => 50000 + i).ToList();
+
+                UIExecutor.Execute(() =>
+                {
+                    list = new ListView { Width = 300, Height = 300 };
+                    list.GroupStyle.Add((GroupStyle)XamlReader.Load(
+                        "<GroupStyle xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><GroupStyle.HeaderTemplate><DataTemplate><TextBlock Text='Group'/></DataTemplate></GroupStyle.HeaderTemplate></GroupStyle>"));
+                    list.ItemsSource = Enumerable.Range(0, 100).ToList();
+                    TestServices.WindowHelper.WindowContent = list;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                // Not grouped, then grouped.
+                UIExecutor.Execute(() =>
+                {
+                    oldContainers.UnionWith(GetRealizedContainers(list));
+                    list.ItemsSource = new CollectionViewSource { IsSourceGrouped = true, Source = groups }.View;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    var containers = GetRealizedContainers(list);
+                    Verify.IsGreaterThan(containers.Count, 0);
+                    Verify.AreEqual(0, containers.Count(c => oldContainers.Contains(c)), "A grouped new source gets new containers.");
+                    foreach (var container in containers)
+                    {
+                        int index = list.IndexFromContainer(container);
+                        Verify.AreEqual(groups[index / 10][index % 10], (int)container.Content);
+                        Verify.IsNotNull(list.GroupHeaderContainerFromItemContainer(container));
+                    }
+
+                    oldContainers.Clear();
+                    oldContainers.UnionWith(containers);
+
+                    // Grouped, then not grouped.
+                    list.ItemsSource = flatItems;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    var containers = GetRealizedContainers(list);
+                    Verify.IsGreaterThan(containers.Count, 0);
+                    Verify.AreEqual(0, containers.Count(c => oldContainers.Contains(c)), "The containers of grouped items are not reused.");
+                    foreach (var container in containers)
+                    {
+                        Verify.AreEqual(flatItems[list.IndexFromContainer(container)], (int)container.Content);
+                    }
+
+                    Verify.AreEqual(0, list.ItemsPanelRoot.Children.OfType<ListViewHeaderItem>().Count(), "The group headers are gone.");
+                });
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "With ReuseContainersOnItemsSourceChange, a smaller new ItemsSource shows only its own items, an incrementally loading source loads more items into reused containers, and items that are their own containers are shown.")]
+        public void ReusedContainersShowOnlyTheNewItems()
+        {
+            WithItemsSourceContainerReuse(true, () =>
+            {
+                ListView list = null;
+                var oldContainers = new HashSet<SelectorItem>();
+                var fewItems = new List<string> { "B0", "B1", "B2" };
+                CustomCollection incrementalSource = null;
+                var loadRequested = new AutoResetEvent(false);
+                List<ListViewItem> itemContainers = null;
+
+                UIExecutor.Execute(() =>
+                {
+                    list = new ListView { Width = 300, Height = 300 };
+                    list.ItemsSource = Enumerable.Range(0, 100).Select(i => "A" + i).ToList();
+                    TestServices.WindowHelper.WindowContent = list;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    oldContainers.UnionWith(GetRealizedContainers(list));
+                    list.ItemsSource = fewItems;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    var containers = GetRealizedContainers(list);
+                    Verify.AreEqual(fewItems.Count, containers.Count);
+                    Verify.AreEqual(fewItems.Count, containers.Count(c => oldContainers.Contains(c)));
+                    Verify.IsNull(list.ContainerFromIndex(fewItems.Count));
+
+                    // The containers left in the recycle queue are not shown.
+                    var shown = GetShownItemContainers(list);
+                    Verify.AreEqual(fewItems.Count, shown.Count);
+                    foreach (var container in shown)
+                    {
+                        Verify.AreEqual(fewItems[list.IndexFromContainer(container)], container.Content);
+                    }
+
+                    incrementalSource = new CustomCollection(DataSourceHelper.GeneratePersonDataSource(2)) { HasMoreItems = true };
+                    incrementalSource.LoadMoreItemsAsyncFired += (s, e) => loadRequested.Set();
+                    list.ItemsSource = incrementalSource;
+                });
+
+                Verify.IsTrue(loadRequested.WaitOne(TimeSpan.FromSeconds(10)), "The new source is asked for more items.");
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    var containers = GetRealizedContainers(list);
+                    Verify.IsGreaterThan(containers.Count, fewItems.Count);
+                    Verify.IsGreaterThan(containers.Count(c => oldContainers.Contains(c)), 0);
+                    foreach (var container in containers)
+                    {
+                        Verify.AreSame(incrementalSource[list.IndexFromContainer(container)], container.Content);
+                    }
+
+                    itemContainers = Enumerable.Range(0, 5).Select(i => new ListViewItem { Content = "C" + i }).ToList();
+                    list.ItemsSource = itemContainers;
+                });
+                TestServices.WindowHelper.WaitForIdle();
+
+                UIExecutor.Execute(() =>
+                {
+                    for (int i = 0; i < itemContainers.Count; i++)
+                    {
+                        Verify.AreSame(itemContainers[i], list.ContainerFromIndex(i));
+                    }
+
+                    var shown = GetShownItemContainers(list);
+                    Verify.AreEqual(itemContainers.Count, shown.Count);
+                    Verify.IsTrue(shown.All(c => itemContainers.Contains(c)));
+                });
+            });
+        }
+
+        private static List<ListViewItem> GetShownItemContainers(Xaml.Controls.ListViewBase list)
+        {
+            var bounds = list.TransformToVisual(null).TransformBounds(new Rect(0, 0, list.ActualWidth, list.ActualHeight));
+            var shown = new HashSet<ListViewItem>();
+            foreach (var element in VisualTreeHelper.FindElementsInHostCoordinates(bounds, list))
+            {
+                for (DependencyObject current = element; current != null && current != list; current = VisualTreeHelper.GetParent(current))
+                {
+                    var container = current as ListViewItem;
+                    if (container != null)
+                    {
+                        shown.Add(container);
+                        break;
+                    }
+                }
+            }
+
+            return shown.ToList();
+        }
+
+        // Sets ReuseContainersOnItemsSourceChange for one test. ItemsControl reads it when ItemsSource changes, so it can
+        // change after XAML is initialized; the other optional changes keep their state.
+        private static void WithItemsSourceContainerReuse(bool enabled, Action test)
+        {
+            var previouslyEnabled = new List<XamlChangeId>();
+            bool wasLocked = false;
+            UIExecutor.Execute(() =>
+            {
+                wasLocked = XamlOptionalChanges.IsLocked();
+                foreach (XamlChangeId change in Enum.GetValues(typeof(XamlChangeId)))
+                {
+                    if (XamlOptionalChanges.IsChangeEnabled(change))
+                    {
+                        previouslyEnabled.Add(change);
+                    }
+                }
+
+                var changes = previouslyEnabled.Where(change => change != XamlChangeId.ReuseContainersOnItemsSourceChange).ToList();
+                if (enabled)
+                {
+                    changes.Add(XamlChangeId.ReuseContainersOnItemsSourceChange);
+                }
+
+                SetOptionalChanges(changes, wasLocked);
+                Verify.AreEqual(enabled, XamlOptionalChanges.IsChangeEnabled(XamlChangeId.ReuseContainersOnItemsSourceChange));
+            });
+
+            try
+            {
+                test();
+            }
+            finally
+            {
+                TestServices.WindowHelper.ResetWindowContentAndWaitForIdle();
+                UIExecutor.Execute(() => SetOptionalChanges(previouslyEnabled, wasLocked));
+            }
+        }
+
+        private static void SetOptionalChanges(IEnumerable<XamlChangeId> changes, bool locked)
+        {
+            TestServices.Utilities.ResetOptionalChanges();
+            foreach (XamlChangeId change in changes)
+            {
+                XamlOptionalChanges.EnableChange(change);
+            }
+
+            if (locked)
+            {
+                XamlOptionalChanges.Lock();
+            }
+        }
+
+        private static List<SelectorItem> GetRealizedContainers(Xaml.Controls.ListViewBase list)
+        {
+            int first;
+            int last;
+            var stackPanel = list.ItemsPanelRoot as ItemsStackPanel;
+            if (stackPanel != null)
+            {
+                first = stackPanel.FirstCacheIndex;
+                last = stackPanel.LastCacheIndex;
+            }
+            else
+            {
+                var wrapGrid = (ItemsWrapGrid)list.ItemsPanelRoot;
+                first = wrapGrid.FirstCacheIndex;
+                last = wrapGrid.LastCacheIndex;
+            }
+
+            var containers = new List<SelectorItem>();
+            for (int i = Math.Max(first, 0); i <= last; i++)
+            {
+                var container = list.ContainerFromIndex(i) as SelectorItem;
+                if (container != null)
+                {
+                    containers.Add(container);
+                }
+            }
+
+            return containers;
+        }
+
+        private static void VerifyContainersAfterItemsSourceReplacement(bool useGridView, bool expectReuse)
+        {
+            Xaml.Controls.ListViewBase list = null;
+            Button focusTarget = null;
+            var oldContainers = new HashSet<SelectorItem>();
+            var newItems = Enumerable.Range(0, 200).Select(i => "B" + i).ToList();
+            var preparedItems = new Dictionary<SelectorItem, object>();
+            int oldContainersLoaded = 0;
+            int suggestedContainers = 0;
+
+            UIExecutor.Execute(() =>
+            {
+                list = useGridView ? (Xaml.Controls.ListViewBase)new GridView() : new ListView();
+                list.Width = 400;
+                list.Height = 400;
+                list.ItemsSource = Enumerable.Range(0, 200).Select(i => "A" + i).ToList();
+                focusTarget = new Button { Content = "Focus target" };
+                var root = new StackPanel();
+                root.Children.Add(focusTarget);
+                root.Children.Add(list);
+                TestServices.WindowHelper.WindowContent = root;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                // Keep focus out of the list: the container that holds focus is not reused.
+                focusTarget.Focus(FocusState.Programmatic);
+                foreach (var container in GetRealizedContainers(list))
+                {
+                    oldContainers.Add(container);
+                    container.Loaded += (s, e) => oldContainersLoaded++;
+                }
+
+                list.ChoosingItemContainer += (s, args) =>
+                {
+                    if (args.ItemContainer != null)
+                    {
+                        suggestedContainers++;
+                    }
+                };
+                list.ContainerContentChanging += (s, args) =>
+                {
+                    if (!args.InRecycleQueue)
+                    {
+                        preparedItems[(SelectorItem)args.ItemContainer] = args.Item;
+                    }
+                };
+
+                list.ItemsSource = newItems;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                var containers = GetRealizedContainers(list);
+                int reused = containers.Count(c => oldContainers.Contains(c));
+                Log.Comment("{0}: {1} old containers, {2} realized for the new items, {3} reused, {4} suggested by ChoosingItemContainer",
+                    useGridView ? "GridView" : "ListView", oldContainers.Count, containers.Count, reused, suggestedContainers);
+
+                Verify.AreEqual(oldContainers.Count, containers.Count, "The new items realize as many containers as the old ones.");
+                foreach (var container in containers)
+                {
+                    string item = newItems[list.IndexFromContainer(container)];
+                    Verify.AreEqual(item, list.ItemFromContainer(container));
+                    Verify.AreEqual(item, container.Content);
+                    Verify.AreEqual(item, preparedItems[container], "ContainerContentChanging gets the new item.");
+                }
+
+                if (expectReuse)
+                {
+                    Verify.AreEqual(containers.Count, reused, "Every realized container is reused.");
+                    Verify.IsTrue(suggestedContainers >= containers.Count, "ChoosingItemContainer suggests the reused containers.");
+                    Verify.AreEqual(0, oldContainersLoaded, "Reused containers stay in the tree, so they are not loaded again.");
+                }
+                else
+                {
+                    Verify.AreEqual(0, reused, "The new items get new containers.");
+                    Verify.AreEqual(0, suggestedContainers);
+                }
+            });
+
+            TestServices.WindowHelper.ResetWindowContentAndWaitForIdle();
+        }
+
+        // Selects and focuses an item of a scrolled ListView, replaces its ItemsSource, then moves focus and selects with the
+        // reused containers. Returns what the app can see at each step.
+        private static List<string> ReplaceItemsSourceOfFocusedScrolledList(bool expectReuse)
+        {
+            var observed = new List<string>();
+            ListView list = null;
+            ScrollViewer scrollViewer = null;
+            ListViewItem focusedContainer = null;
+            var oldContainers = new HashSet<SelectorItem>();
+            var newItems = Enumerable.Range(0, 100).Select(i => "B" + i).ToList();
+
+            UIExecutor.Execute(() =>
+            {
+                list = new ListView { Width = 300, Height = 300 };
+                list.ItemsSource = Enumerable.Range(0, 100).Select(i => "A" + i).ToList();
+                TestServices.WindowHelper.WindowContent = list;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                scrollViewer = list.FindElementOfTypeInSubtree<ScrollViewer>();
+                list.SelectedIndex = 20;
+                list.ScrollIntoView(list.Items[20], ScrollIntoViewAlignment.Leading);
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                Verify.IsGreaterThan(scrollViewer.VerticalOffset, 0.0);
+                focusedContainer = (ListViewItem)list.ContainerFromIndex(21);
+                Verify.IsTrue(focusedContainer.Focus(FocusState.Keyboard));
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                oldContainers.UnionWith(GetRealizedContainers(list));
+                list.ItemsSource = newItems;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                var containers = GetRealizedContainers(list);
+                int reused = containers.Count(c => oldContainers.Contains(c));
+                Log.Comment("{0} old containers, {1} realized for the new items, {2} reused", oldContainers.Count, containers.Count, reused);
+                Verify.AreEqual(expectReuse, reused > 0);
+                Verify.IsFalse(containers.Contains(focusedContainer), "The focused container is not reused.");
+                Verify.IsNull(VisualTreeHelper.GetParent(focusedContainer), "The focused container left the tree.");
+                Verify.AreEqual(0.0, scrollViewer.VerticalOffset, "The list scrolls to the top.");
+                foreach (var container in containers)
+                {
+                    Verify.AreEqual(newItems[list.IndexFromContainer(container)], container.Content);
+                }
+
+                var focused = FocusManager.GetFocusedElement(list.XamlRoot) as ListViewItem;
+                observed.Add("after replace: selected " + list.SelectedIndex + ", " + list.SelectedItems.Count +
+                    " selected items, selected containers [" + string.Join(",", containers.Where(c => c.IsSelected).Select(c => list.IndexFromContainer(c))) +
+                    "], focused " + (focused != null ? list.IndexFromContainer(focused) + " " + focused.Content : "none"));
+            });
+
+            TestServices.KeyboardHelper.Down();
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                var focused = FocusManager.GetFocusedElement(list.XamlRoot) as ListViewItem;
+                observed.Add("after Down: selected " + list.SelectedIndex + ", focused " +
+                    (focused != null ? list.IndexFromContainer(focused) + " " + focused.Content : "none"));
+                list.SelectedIndex = 3;
+            });
+            TestServices.WindowHelper.WaitForIdle();
+
+            UIExecutor.Execute(() =>
+            {
+                var containers = GetRealizedContainers(list);
+                observed.Add("after selecting 3: selected containers [" +
+                    string.Join(",", containers.Where(c => c.IsSelected).Select(c => list.IndexFromContainer(c) + " " + c.Content)) + "]");
+            });
+
+            foreach (var line in observed)
+            {
+                Log.Comment(line);
+            }
+
+            return observed;
         }
 
         [TestMethod]
