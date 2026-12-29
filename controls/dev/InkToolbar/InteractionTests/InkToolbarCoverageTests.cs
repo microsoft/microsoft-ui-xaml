@@ -325,7 +325,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 var stencil = FindElement.ById(StencilId);
                 var stencilDropDown = new ExpandCollapseImplementation(stencil);
                 var unhandledKeysText = FindElement.ById("UnhandledStencilDropDownKeysText");
-                Verify.AreEqual("arrows=0;other=0", unhandledKeysText.GetText(), "The page should observe the stencil dropdown with no key presses yet.");
+                Verify.AreEqual(0, GetUnhandledStencilKeyCount(unhandledKeysText, "arrows"), "The page should observe the stencil dropdown with no unhandled arrow key yet.");
+                Verify.AreEqual(0, GetUnhandledStencilKeyCount(unhandledKeysText, "other"), "The page should observe the stencil dropdown with no other unhandled key yet.");
 
                 try
                 {
@@ -333,18 +334,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     var ruler = FindElement.ById(RulerItemId);
                     var protractor = FindElement.ById(ProtractorItemId);
 
+                    // Each arrow key is checked on its own, and only against the arrow count, so key presses the
+                    // items leave unhandled on purpose (non-arrow keys) cannot mask or fake an arrow-key result.
                     FocusHelper.SetFocus(ruler);
-                    PressAndWait(Key.Down);
+                    Verify.IsTrue(ruler.HasKeyboardFocus, "Precondition: the ruler item should have keyboard focus before the arrow keys are pressed.");
+                    PressArrowAndVerifyHandled(unhandledKeysText, Key.Down);
                     Verify.IsTrue(protractor.HasKeyboardFocus, "Down should move focus to the protractor item.");
-                    PressAndWait(Key.Up);
+                    PressArrowAndVerifyHandled(unhandledKeysText, Key.Up);
                     Verify.IsTrue(ruler.HasKeyboardFocus, "Up should move focus back to the ruler item.");
-                    PressAndWait(Key.Right);
-                    PressAndWait(Key.Left);
-                    Verify.IsTrue(ruler.HasKeyboardFocus, "Right then Left should return focus to the ruler item.");
-                    Verify.AreEqual("arrows=0;other=0", unhandledKeysText.GetText(), "Arrow keys used by the items should be marked handled.");
+                    PressArrowAndVerifyHandled(unhandledKeysText, Key.Right);
+                    Verify.IsTrue(protractor.HasKeyboardFocus, "Right should move focus to the protractor item.");
+                    PressArrowAndVerifyHandled(unhandledKeysText, Key.Left);
+                    Verify.IsTrue(ruler.HasKeyboardFocus, "Left should move focus back to the ruler item.");
 
+                    int otherKeysBeforeHome = GetUnhandledStencilKeyCount(unhandledKeysText, "other");
                     PressAndWait(Key.Home);
-                    Verify.AreEqual("arrows=0;other=1", unhandledKeysText.GetText(), "A key the items do not use should reach the dropdown content unhandled.");
+                    Verify.AreEqual(otherKeysBeforeHome + 1, GetUnhandledStencilKeyCount(unhandledKeysText, "other"), "A key the items do not use should reach the dropdown content unhandled.");
+                    Verify.AreEqual(0, GetUnhandledStencilKeyCount(unhandledKeysText, "arrows"), "Home should not be counted as an unhandled arrow key.");
 
                     PressAndWaitForDropDown(stencilDropDown, Key.Escape, false, "Escape should close the stencil dropdown.");
                 }
@@ -365,6 +371,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 var stencil = FindElement.ById(StencilId);
                 var stencilToggle = new ToggleImplementation(stencil);
                 var stencilDropDown = new ExpandCollapseImplementation(stencil);
+                var lastPointerEnteredText = FindElement.ById("LastPointerEnteredStencilItemText");
 
                 try
                 {
@@ -373,9 +380,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     var ruler = FindElement.ById(RulerItemId);
                     var protractor = FindElement.ById(ProtractorItemId);
 
-                    // Hover the ruler item before clicking the protractor item.
-                    InputHelper.MoveMouse(ruler, 0, 0);
-                    Wait.ForIdle();
+                    // Hover the ruler item (entered from the protractor item, which the pointer is moved to first so that
+                    // it enters it wherever the pointer started) before clicking the protractor item.
+                    MoveMouseToCenter(ruler);
+                    MoveMouseToCenter(protractor);
+                    Verify.AreEqual(ProtractorItemId, lastPointerEnteredText.GetText(), "Precondition: the pointer should have entered the protractor item.");
+                    MoveMouseToCenter(ruler);
+                    Verify.AreEqual(RulerItemId, lastPointerEnteredText.GetText(), "Moving the pointer to the ruler item's center should raise PointerEntered on it.");
                     using (var waiter = stencilDropDown.GetCollapsedWaiter())
                     {
                         InputHelper.LeftClick(protractor);
@@ -506,6 +517,31 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             Wait.ForIdle();
         }
 
+        private static void PressArrowAndVerifyHandled(UIObject unhandledKeysText, Key key)
+        {
+            int arrowsBefore = GetUnhandledStencilKeyCount(unhandledKeysText, "arrows");
+            PressAndWait(key);
+            Verify.AreEqual(arrowsBefore, GetUnhandledStencilKeyCount(unhandledKeysText, "arrows"), key + " should be marked handled by the stencil dropdown item.");
+        }
+
+        // Reads one count from the page's "arrows=N;other=M" text.
+        private static int GetUnhandledStencilKeyCount(UIObject unhandledKeysText, string name)
+        {
+            string text = unhandledKeysText.GetText();
+            string prefix = name + "=";
+            foreach (string part in text.Split(';'))
+            {
+                int count;
+                if (part.StartsWith(prefix, StringComparison.Ordinal) &&
+                    int.TryParse(part.Substring(prefix.Length), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out count))
+                {
+                    return count;
+                }
+            }
+            Verify.Fail("UnhandledStencilDropDownKeysText should report the '" + name + "' count, but it is '" + text + "'.");
+            return -1;
+        }
+
         private static void PressAndWaitForDropDown(ExpandCollapseImplementation dropDown, Key key, bool expanded, string message)
         {
             using (var waiter = expanded ? dropDown.GetExpandedWaiter() : dropDown.GetCollapsedWaiter())
@@ -535,6 +571,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 dropDown.Collapse();
                 Wait.ForIdle();
             }
+        }
+
+        private static void MoveMouseToCenter(UIObject target)
+        {
+            var bounds = target.BoundingRectangle;
+            InputHelper.MoveMouse(new System.Drawing.Point(bounds.X + bounds.Width / 2, bounds.Y + bounds.Height / 2));
+            Wait.ForIdle();
         }
 
         private static bool IsItemSelected(string automationId)

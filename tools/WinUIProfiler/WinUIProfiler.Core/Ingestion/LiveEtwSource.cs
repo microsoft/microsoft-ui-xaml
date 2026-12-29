@@ -267,9 +267,10 @@ public sealed class LiveEtwSource : IDisposable
         }
     }
 
-    // The System process writes some of the target's GPU memory events (such as those written when it exits), so
-    // the provider is enabled for every process and XamlEventSubscription keeps the target's by their ProcessId
-    // or hProcessId field. A kernel provider writes only to sessions in nonpaged memory, which TraceEventSession uses.
+    // The System process and DWM write some of the target's GPU memory events (such as those written when it exits, and
+    // most frees of its allocations), so the provider is enabled for every process and XamlEventSubscription keeps the
+    // target's by their ProcessId or hProcessId field, and an allocation's free by the allocation it frees.
+    // A kernel provider writes only to sessions in nonpaged memory, which TraceEventSession uses.
     // Best effort: without these events the session still reads the XAML events.
     private static bool EnableGpuMemory(TraceEventSession session, bool previouslyEnabled = false) =>
         EnableGpuMemory(options => session.EnableProvider(XamlProviders.DxgKrnl, TraceEventLevel.Verbose,

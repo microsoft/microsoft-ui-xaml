@@ -116,6 +116,15 @@ public:
         return m_indexesInOriginalVector[index];
     }
 
+    int TryIndexToIndexInOriginalVector(int index)
+    {
+        if (index >= 0 && index < Size())
+        {
+            return m_indexesInOriginalVector[index];
+        }
+        return -1;
+    }
+
     int IndexFromIndexInOriginalVector(int indexInOriginalVector)
     {
         auto pos = std::find(m_indexesInOriginalVector.begin(), m_indexesInOriginalVector.end(), indexInOriginalVector);

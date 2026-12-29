@@ -46,6 +46,10 @@
                 <TextBlock x:Name="InteractingForRefreshLabel" Text="Interacting for refresh:" VerticalAlignment="Center" />
                 <TextBox x:Name="InteractingForRefresh" IsReadOnly="True" Text="" Width="60"
                          AutomationProperties.LabeledBy="{Binding ElementName=InteractingForRefreshLabel}" />
+                <!-- IsInteractingForRefresh read when each scroll-away step is applied (offset:value;), see the code behind. -->
+                <TextBlock x:Name="InteractingAtScrollAwayLabel" Text="Interacting at scroll away:" VerticalAlignment="Center" />
+                <TextBox x:Name="InteractingAtScrollAway" IsReadOnly="True" Text="" Width="120"
+                         AutomationProperties.LabeledBy="{Binding ElementName=InteractingAtScrollAwayLabel}" />
             </StackPanel>
         </StackPanel>
 
