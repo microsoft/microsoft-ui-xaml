@@ -80,6 +80,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        [TestMethod]
+        public void VerifyItemsRepeaterPeerClassName()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var repeater = new ItemsRepeater();
+                Content = repeater;
+                Content.UpdateLayout();
+
+                Verify.AreEqual("Microsoft.UI.Xaml.Controls.ItemsRepeater",
+                    FrameworkElementAutomationPeer.CreatePeerForElement(repeater).GetClassName(),
+                    "UI Automation must get the class name of ItemsRepeater.");
+            });
+        }
+
         // Scenario: construct a RepeaterAutomationPeer with its public constructor for a repeater showing three Buttons.
         // Expected: the peer owns the repeater, reports control type Group, and returns one child peer per realized item in
         //           item order; the framework creates the same kind of peer for the repeater.

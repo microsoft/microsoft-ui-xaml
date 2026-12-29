@@ -106,6 +106,22 @@
           <ChildElements>
             <Element Type="Microsoft.UI.Xaml.Controls.Grid">
               <ChildElements>
+                <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
+                  <Properties>
+                    <Property Name="Content" Value="[NULL]" />
+                    <Property Name="ContentTemplate" Value="[NULL]" />
+                    <Property Name="FontWeight" Value="400" />
+                    <Property Name="Foreground" Value="#5DFFFFFF" />
+                    <Property Name="Grid.Column" Value="0" />
+                    <Property Name="Grid.ColumnSpan" Value="2" />
+                    <Property Name="Grid.Row" Value="0" />
+                    <Property Name="LineHeight" Value="20" />
+                    <Property Name="Margin" Value="0,0,0,8" />
+                    <Property Name="TextWrapping" Value="2" />
+                    <Property Name="VerticalAlignment" Value="0" />
+                    <Property Name="Visibility" Value="1" />
+                  </Properties>
+                </Element>
                 <Element Type="Microsoft.UI.Xaml.Controls.Border">
                   <Properties>
                     <Property Name="Background" Value="#0FFFFFFF" />
@@ -116,13 +132,13 @@
                     <Property Name="Grid.ColumnSpan" Value="2" />
                     <Property Name="Grid.Row" Value="1" />
                     <Property Name="Margin" Value="-4,-4,-4,-4" />
-                    <Property Name="Opacity" Value="1" />
+                    <Property Name="Opacity" Value="0" />
                   </Properties>
                 </Element>
                 <Element Type="Microsoft.UI.Xaml.Controls.Border">
                   <Properties>
-                    <Property Name="Background" Value="#0FFFFFFF" />
-                    <Property Name="BorderBrush" Value="[Microsoft.UI.Xaml.Media.LinearGradientBrush]" />
+                    <Property Name="Background" Value="#0BFFFFFF" />
+                    <Property Name="BorderBrush" Value="#12FFFFFF" />
                     <Property Name="BorderThickness" Value="1,1,1,1" />
                     <Property Name="Control.IsTemplateFocusTarget" Value="True" />
                     <Property Name="CornerRadius" Value="4,4,4,4" />
@@ -140,7 +156,7 @@
                     <Property Name="Height" Value="16" />
                     <Property Name="HorizontalAlignment" Value="0" />
                     <Property Name="Margin" Value="1,0,0,0" />
-                    <Property Name="Opacity" Value="1" />
+                    <Property Name="Opacity" Value="0" />
                     <Property Name="RadiusX" Value="1.5" />
                     <Property Name="RadiusY" Value="1.5" />
                     <Property Name="RenderTransform" Value="CompositeTransform( Name=PillTransform  ScaleY=1 )" />

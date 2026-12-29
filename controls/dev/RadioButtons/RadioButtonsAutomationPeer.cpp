@@ -28,7 +28,19 @@ hstring RadioButtonsAutomationPeer::GetNameCore()
     {
         if (auto radioButtons = Owner().try_as<winrt::RadioButtons>())
         {
-            name = SharedHelpers::TryGetStringRepresentationFromObject(radioButtons.Header());
+            auto const header = radioButtons.Header();
+
+            // Read the header element itself, because asking its peer for the name would create that peer.
+            if (auto const headerElement = header.try_as<winrt::UIElement>())
+            {
+                name = winrt::AutomationProperties::GetName(headerElement);
+            }
+
+            if (name.empty())
+            {
+                auto const textBlock = header.try_as<winrt::TextBlock>();
+                name = textBlock ? textBlock.Text() : SharedHelpers::TryGetStringRepresentationFromObject(header);
+            }
         }
     }
 

@@ -187,9 +187,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         // Scenario: through the ABI, get IMap.GetView of RecyclingElementFactory.Templates and split it; iterate the map
         //           with IIterator.GetMany using zero, smaller and larger buffers; call Current and MoveNext past the end;
         //           and call HasCurrent/Current on an iterator after the map changed.
-        // Expected: the view reports the map's keys and Size (live, or a consistent snapshot taken at GetView); Split returns
-        //           no partitions or partitions that together hold the view's entries; GetMany returns min(capacity,
-        //           remaining) entries and leaves the iterator on the next entry, so all entries are returned exactly once;
+        // Expected: the view reports the map's keys and Size; after the map changes, the view is live, a consistent snapshot
+        //           taken at GetView, or invalidated (fails every operation, as IMap.GetView allows) and a new view reports
+        //           the changed map; Split returns no partitions or partitions that together hold the view's entries;
+        //           GetMany returns min(capacity, remaining) entries and leaves the iterator on the next entry, so all entries
+        //           are returned exactly once;
         //           Current past the end fails with E_BOUNDS and MoveNext past the end fails or reports no item; a stale
         //           iterator fails instead of returning data.
         // A failure means: native consumers (XAML, C++ apps) reading the templates map see wrong sizes, duplicated or
@@ -223,20 +225,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     Verify.IsFalse(NativeMap.ViewHasKey(view, "Missing"), "The view does not have a key the map does not have");
 
                     templates["D"] = Template("D");
-                    // IMap.GetView may return a live view or a snapshot taken at GetView; either way it must be consistent.
-                    uint viewSizeAfterInsert = NativeMap.ViewSize(view);
-                    Verify.IsTrue(viewSizeAfterInsert == 3u || viewSizeAfterInsert == 4u,
-                        $"The view reports the map's Size at GetView (3) or its live Size (4): {viewSizeAfterInsert}");
-                    Verify.AreEqual(viewSizeAfterInsert == 4u, NativeMap.ViewHasKey(view, "D"), "The view has the inserted key exactly when it is live");
-                    Verify.IsTrue(NativeMap.ViewHasKey(view, "A"), "The view still has a key the map had at GetView");
+                    string[] viewKeysAtGetView = VerifyViewAfterMapChange(map, ref view, new[] { "A", "B", "C" }, templates, "After inserting D");
 
                     // Split may return no partitions or two partitions that together hold the view's entries.
+                    uint viewSize = NativeMap.ViewSize(view);
                     Verify.AreEqual(S_OK, NativeMap.ViewSplit(view, out first, out second), "IMapView.Split HRESULT");
                     if (first != IntPtr.Zero || second != IntPtr.Zero)
                     {
                         uint firstSize = first == IntPtr.Zero ? 0u : NativeMap.ViewSize(first);
                         uint secondSize = second == IntPtr.Zero ? 0u : NativeMap.ViewSize(second);
-                        Verify.AreEqual(viewSizeAfterInsert, firstSize + secondSize, "Split partitions hold the view's entries");
+                        Verify.AreEqual(viewSize, firstSize + secondSize, "Split partitions hold the view's entries");
                     }
                     Verify.AreEqual(4, templates.Count, "Split does not change the map");
 
@@ -269,8 +267,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     NativeMap.Release(staleCurrent);
                     Verify.IsTrue(currentHr == E_BOUNDS || currentHr == E_CHANGED_STATE,
                         $"Current of a stale iterator fails (HRESULT 0x{currentHr:X8})");
-                    Verify.AreEqual(3u, NativeMap.ViewSize(view), "After removing A the view has 3 entries (live view: B,C,D; snapshot: A,B,C)");
-                    Verify.AreEqual(viewSizeAfterInsert == 3u, NativeMap.ViewHasKey(view, "A"), "The view has the removed key exactly when it is a snapshot");
+                    VerifyViewAfterMapChange(map, ref view, viewKeysAtGetView, templates, "After removing A");
                 }
                 finally
                 {
@@ -361,6 +358,55 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 NativeMap.ReleaseAll(pairs);
             }
             return entries;
+        }
+
+        // Verifies a view after its map changed. IMap.GetView allows the view to reflect the change (live), keep the entries it
+        // had at GetView (snapshot), or fail every subsequent operation; an invalidated view is replaced with a fresh one that
+        // must match the map. Returns the map's keys at the GetView of the view now held in 'view'.
+        private static string[] VerifyViewAfterMapChange(IntPtr map, ref IntPtr view, string[] keysAtGetView, IDictionary<string, DataTemplate> templates, string context)
+        {
+            string[] mapKeys = templates.Keys.OrderBy(key => key, StringComparer.Ordinal).ToArray();
+            int hr = NativeMap.ViewSizeHResult(view, out uint size);
+            if (hr < 0)
+            {
+                Log.Comment($"{context}: the view is invalidated (HRESULT 0x{hr:X8}); checking that its other operations fail too, then reacquiring a view.");
+                // An invalidated view fails every subsequent operation, not only Size; a view that still answers HasKey,
+                // Lookup or Split after a failing Size is broken, not invalidated.
+                string probeKey = keysAtGetView[0];
+                int hasKeyHr = NativeMap.ViewHasKeyHResult(view, probeKey);
+                int lookupHr = NativeMap.ViewLookupHResult(view, probeKey);
+                int splitHr = NativeMap.ViewSplit(view, out IntPtr first, out IntPtr second);
+                NativeMap.ReleaseAll(new[] { first, second });
+                Log.Comment($"{context}: invalidated view HasKey 0x{hasKeyHr:X8}, Lookup 0x{lookupHr:X8}, Split 0x{splitHr:X8}");
+                Verify.IsTrue(hasKeyHr < 0, context + ": IMapView.HasKey fails on the invalidated view");
+                Verify.IsTrue(lookupHr < 0, context + ": IMapView.Lookup fails on the invalidated view");
+                Verify.IsTrue(splitHr < 0, context + ": IMapView.Split fails on the invalidated view");
+
+                NativeMap.Release(view);
+                view = IntPtr.Zero;
+                Verify.AreEqual(S_OK, NativeMap.MapGetView(map, out view), context + ": IMap.GetView HRESULT");
+                Verify.AreEqual((uint)mapKeys.Length, NativeMap.ViewSize(view), context + ": a new view has the map's Size");
+                foreach (string key in mapKeys)
+                {
+                    Verify.IsTrue(NativeMap.ViewHasKey(view, key), context + ": a new view has the map's key " + key);
+                }
+                return mapKeys;
+            }
+
+            Verify.AreEqual(S_OK, hr, context + ": IMapView.Size HRESULT");
+            bool isLive = size == (uint)mapKeys.Length;
+            foreach (string key in mapKeys)
+            {
+                isLive &= NativeMap.ViewHasKey(view, key);
+            }
+            bool isSnapshot = size == (uint)keysAtGetView.Length;
+            foreach (string key in keysAtGetView)
+            {
+                isSnapshot &= NativeMap.ViewHasKey(view, key);
+            }
+            Verify.IsTrue(isLive || isSnapshot,
+                $"{context}: the view has the map's entries ({string.Join(",", mapKeys)}) or those at GetView ({string.Join(",", keysAtGetView)}); Size {size}");
+            return keysAtGetView;
         }
 
         private static DataTemplate Template(string text)
@@ -577,10 +623,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             public static uint ViewSize(IntPtr view)
             {
-                uint size = 0;
-                int hr = ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)Slot(view, 7))(view, &size);
+                int hr = ViewSizeHResult(view, out uint size);
                 Verify.AreEqual(S_OK, hr, "IMapView.Size HRESULT");
                 return size;
+            }
+
+            public static int ViewSizeHResult(IntPtr view, out uint size)
+            {
+                uint result = 0;
+                int hr = ((delegate* unmanaged[Stdcall]<IntPtr, uint*, int>)Slot(view, 7))(view, &result);
+                size = result;
+                return hr;
             }
 
             public static bool ViewHasKey(IntPtr view, string key)
@@ -592,6 +645,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     int hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, byte*, int>)Slot(view, 8))(view, hstring, &found);
                     Verify.AreEqual(S_OK, hr, "IMapView.HasKey HRESULT");
                     return found != 0;
+                }
+                finally
+                {
+                    WinRT.MarshalString.DisposeAbi(hstring);
+                }
+            }
+
+            // IMapView.HasKey (slot 8), returning only the HRESULT.
+            public static int ViewHasKeyHResult(IntPtr view, string key)
+            {
+                IntPtr hstring = WinRT.MarshalString.FromManaged(key);
+                try
+                {
+                    byte found = 0;
+                    return ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, byte*, int>)Slot(view, 8))(view, hstring, &found);
+                }
+                finally
+                {
+                    WinRT.MarshalString.DisposeAbi(hstring);
+                }
+            }
+
+            // IMapView.Lookup (slot 6), returning only the HRESULT; a returned value is released.
+            public static int ViewLookupHResult(IntPtr view, string key)
+            {
+                IntPtr hstring = WinRT.MarshalString.FromManaged(key);
+                try
+                {
+                    IntPtr value = IntPtr.Zero;
+                    int hr = ((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Slot(view, 6))(view, hstring, &value);
+                    Release(value);
+                    return hr;
                 }
                 finally
                 {

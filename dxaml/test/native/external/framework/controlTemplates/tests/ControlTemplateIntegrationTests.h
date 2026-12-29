@@ -33,6 +33,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(CanApplyTemplateToTargetType)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Create ControlTemplates that target various types, and verify that they can be applied to compatible controls")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanObserveOnApplyTemplateCall)
@@ -53,6 +54,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(CanGetTemplateChildFindControlTemplateChildren)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Apply a ControlTemplate with nested, named elements, and verify that each are findable via GetTemplateChild")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanGetTemplateChildIgnoreUnnamedChildrenAndOutOfScopeNames)

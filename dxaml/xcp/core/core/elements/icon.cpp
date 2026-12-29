@@ -18,6 +18,11 @@ bool IsFontIconNoGridOptimizationEnabled()
     return OptionalChangeState::IsIconNoGridOptimizationEnabled();
 }
 
+bool IsSymbolIconNoGridOptimizationEnabled()
+{
+    return OptionalChangeState::IsSymbolIconNoGridOptimizationEnabled();
+}
+
 bool IsBitmapIconNoGridOptimizationEnabled()
 {
     return OptionalChangeState::IsIconNoGridOptimizationEnabled();
@@ -327,7 +332,8 @@ _Check_return_ HRESULT CSymbolIcon::ApplyTemplate(_Inout_ bool& fAddedVisuals)
     CDependencyObject* pFontFamily = NULL;
     const xstring_ptr c_strSegoeFluentIcons = XSTRING_PTR_FROM_STORAGE(c_strSegoeFluentIconsStorage);
 
-    if (!GetChildElementNoRef())
+    CUIElement* existingChild = IsSymbolIconNoGridOptimizationEnabled() ? GetFirstChildNoAddRef() : GetChildElementNoRef();
+    if (!existingChild)
     {
         CValue horizontalAlignment;
         CValue verticalAlignment;
@@ -342,7 +348,14 @@ _Check_return_ HRESULT CSymbolIcon::ApplyTemplate(_Inout_ bool& fAddedVisuals)
         // Create a new TextBlock
         CREATEPARAMETERS cp(GetContext());
         IFC(CTextBlock::Create(reinterpret_cast<CDependencyObject**>(&pTextBlock), &cp));
-        IFC(AddChildElement(pTextBlock));
+        if (IsSymbolIconNoGridOptimizationEnabled())
+        {
+            IFC(AddChild(pTextBlock));
+        }
+        else
+        {
+            IFC(AddChildElement(pTextBlock));
+        }
 
         // Set the TextBlock's style to null so an implicit style doesn't affect it.
         style.SetNull();
@@ -426,7 +439,7 @@ _Check_return_
 HRESULT
 CSymbolIcon::UpdateChildTextBlockText()
 {
-    CUIElement* pTextBlock = GetChildElementNoRef();
+    CUIElement* pTextBlock = IsSymbolIconNoGridOptimizationEnabled() ? GetFirstChildNoAddRef() : GetChildElementNoRef();
 
     if (pTextBlock)
     {
@@ -637,7 +650,7 @@ WCHAR CSymbolIcon::ConvertSymbolValueToGlyph(const UINT32 symbolValue)
     case 0xE117: return static_cast<WCHAR>(0xE895); // Sync
     case 0xE1DF: return static_cast<WCHAR>(0xE8F7); // SyncFolder
     case 0xE1CB: return static_cast<WCHAR>(0xE8EC); // Tag
-    case 0xE1D2: return static_cast<WCHAR>(0xF5F0); // Target
+    case 0xE1D2: return static_cast<WCHAR>(0xE81D); // Target
     case 0xE1E8: return static_cast<WCHAR>(0xE907); // ThreeBars
     case 0xE1E3: return static_cast<WCHAR>(0xE7C9); // TouchPointer
     case 0xE12C: return static_cast<WCHAR>(0xE78A); // Trim

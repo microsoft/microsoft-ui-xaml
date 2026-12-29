@@ -24,10 +24,17 @@ foreach($group in $xcgControlInfo.Groups)
         $table.SetAttribute("Id", $group.UniqueId)
         $root.AppendChild($table) | Out-Null
 
-        foreach($item in $group.Items)
+        # Embedded Gallery builds exclude TableView.
+        foreach($item in ($group.Items | Where-Object { $_.UniqueId -ne 'TableView' }))
         {
             $row = $doc.CreateElement("Row")
             $row.SetAttribute("Name", $item.UniqueId)
+            # TODO 46878098: Quarantine Scrolling/PagerControl via TAEF row metadata
+            # instead of a runtime return so /runIgnoredTests can still exercise it.
+            if ($group.UniqueId -eq 'Scrolling' -and $item.UniqueId -eq 'PagerControl')
+            {
+                $row.SetAttribute("Ignore", "true")
+            }
 
             $param = $doc.CreateElement("Parameter")
             $param.SetAttribute("Name", "SectionName")

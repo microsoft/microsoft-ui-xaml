@@ -367,10 +367,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static void WaitForTextBoxValue(Edit textbox, string expectedValue, bool match = true)
         {
-            // if value is empty, wait for it
-            if (textbox.Value == string.Empty)
+            // Listen before reading the value: a change between the read and the start of the waiter would be missed.
+            using (var waiter = new ValueChangedEventWaiter(textbox, expectedValue))
             {
-                using (var waiter = new ValueChangedEventWaiter(textbox, expectedValue))
+                // if value is empty, wait for it
+                if (textbox.Value == string.Empty)
                 {
                     waiter.Wait();
                 }
@@ -394,10 +395,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         private static void WaitForNonEmptyTextBoxValue(Edit textbox)
         {
-            // Wait for textbox to have any non-empty value
-            if (textbox.Value == string.Empty)
+            // Wait for textbox to have any non-empty value. Listen before reading it, so that no change is missed.
+            using (var waiter = new ValueChangedEventWaiter(textbox))
             {
-                using (var waiter = new ValueChangedEventWaiter(textbox))
+                if (textbox.Value == string.Empty)
                 {
                     waiter.Wait();
                 }
@@ -573,11 +574,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
             {
                 ChooseTest("BasicRenderingTest");
-                Wait.ForMilliseconds(100); // rendering a webpage takes some time after navigation completed
+
+                // Navigation completes before the page is on screen. This waits until the page is rendered.
+                CompleteTestAndWaitForResult("BasicRenderingTest");
 
                 // To verify, check for the appropriate pixel(s) using User32 and GDI32 calls here in the test runner.
                 WebView2Temporary.WebView2RenderingVerifier.VerifyInstances("BasicRenderingTest");
-                CompleteTestAndWaitForResult("BasicRenderingTest");
             }
         }
 
@@ -1137,6 +1139,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             {
                 ChooseTest("DragDropIntoWebView2Test");
 
+                // This waits until the page is rendered at its final size, and lets it report the center of w2 again.
+                CompleteTestAndWaitForResult("DragDropIntoWebView2Test");
+
                 var wv2 = FindElement.ById("MyWebView2");
                 Rectangle wv2_bounds = wv2.BoundingRectangle;
                 Log.Comment("[MyWebView2] Bounds = X:{0}, Y:{1}, Width:{2}, Height:{3}", wv2_bounds.X, wv2_bounds.Y, wv2_bounds.Width, wv2_bounds.Height);
@@ -1148,14 +1153,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 // Drag & Drop Target - HTML Input/Text control 'w2'
                 var miscTextBox = new Edit(FindElement.ById("MiscTextBox"));
-                WaitForTextBoxValue(miscTextBox, string.Empty, false /* match = false for not match */);
+                WaitForNonEmptyTextBoxValue(miscTextBox);
                 string wv2CenterFullString = miscTextBox.Value;
                 Verify.IsTrue(wv2CenterFullString.StartsWith("w2 CenterPoint:"), "w2 Center information is available");
 
                 // Read center point of Input control reported by webpage (expected format: "w2 CenterPoint: (CenterX,CenterY)")
                 string[] w2_xy = ((wv2CenterFullString.Split('(')[1]).Split(')')[0]).Split(',');
-                int w2_centerX = int.Parse(w2_xy[0]);
-                int w2_centerY = int.Parse(w2_xy[1]);
+                int w2_centerX = (int)Math.Round(double.Parse(w2_xy[0]));
+                int w2_centerY = (int)Math.Round(double.Parse(w2_xy[1]));
                 Log.Comment("w2: CenterX=" + w2_centerX + ", CenterY=" + w2_centerY);
 
                 // Final target offset computed by adjusting w2 CenterPoint from WV2 center to it's top/left corner
@@ -1166,7 +1171,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 InputHelper.DragToTarget(draggableTextTextBlock, wv2, w2_effectiveOffsetX, w2_effectiveOffsetY);
                 Log.Comment("Done with drag and drop");
 
-                CompleteTestAndWaitForWebMessageResult("DragDropIntoWebView2Test");
+                WaitForWebMessageResult("DragDropIntoWebView2Test");
             }
         }
 
@@ -1701,18 +1706,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 // Get the bounds of the webview without any scaling
                 Rectangle preScaleBounds = webview.BoundingRectangle;
 
-                // Scale the webview up by 1.2 in both directions and get the new bounds
+                // Scale the webview up by 1.2 in both directions, wait for XAML render and Chromium's
+                // compositor frame commit, and read the scaled bounds.
                 CompleteTestAndWaitForResult("ScaledTouchTest");
                 Rectangle postScaleBounds = webview.BoundingRectangle;
                 int halfDelta = (postScaleBounds.Width - preScaleBounds.Width) / 2;
+                Log.Comment("ScaledTouchTest bounds: pre={0}, post={1}, halfDelta={2}", preScaleBounds, postScaleBounds, halfDelta);
+                Verify.IsTrue(
+                    halfDelta > 0,
+                    $"Expected visible WebView2 width to expand after applying 1.2x scale transform (pre={preScaleBounds}, post={postScaleBounds}).");
 
                 // TODO_WebView2Input - Task 30555367 - Stack Overflow in WebView2 pointer tests when (MUXC) test infra calls WV2.GetClickablePoint()
-                //                      Workaround to avoid any calls to WebView2.GetClickablePoint
-                /*
-                // Test tap injection outside of bounds of unscaled button.
-                InputHelper.Tap(webview, preScaleBounds.Width + halfDelta, preScaleBounds.Height / 2);
-                */
-                webview.Tap(preScaleBounds.Width + halfDelta, preScaleBounds.Height / 2);
+                //                      Workaround to avoid any calls to WebView2.GetClickablePoint.
+                // Tap outside the unscaled bounds using TouchInjection.Run to retry only Windows error 87
+                // touch-frame rejections (bug 65248069) without swallowing other failures.
+                TouchInjection.Run("Tap", () => webview.Tap(preScaleBounds.Width + halfDelta, preScaleBounds.Height / 2));
 
                 WaitForWebMessageResult("ScaledTouchTest");
             }
@@ -1737,10 +1745,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             using (var setup = new WebView2TestSetupHelper(new[] { "WebView2 Tests", "navigateToBasicWebView2" }))
             {
                 ChooseTest("ReparentElementTest");
-                Wait.ForMilliseconds(100); // The rendering verifier needs extra time for the webview to finish rendering
 
                 // TODO_WebView2: Check that the webview is not visible when it is out of the tree.
 
+                // This moves the webview and waits until it is rendered in its new place.
                 CompleteTestAndWaitForResult("ReparentElementTest");
 
                 // Ensure that the moved WebView is still visible
@@ -3240,6 +3248,7 @@ namespace WebView2Temporary
                 public int Bottom;      // y position of lower-right corner
             }
 
+            [DllImport("dwmapi.dll")] public static extern int DwmFlush();
             [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr hdc);
             [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr hdc);
             [DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleBitmap(IntPtr hdc, int width, int height);
@@ -3293,6 +3302,9 @@ namespace WebView2Temporary
                     if (memoryBitmap != IntPtr.Zero)
                     {
                         NativeMethods.SelectObject(memoryHdc, memoryBitmap);
+
+                        // Let the DWM compose the frames that XAML and the browser have already submitted.
+                        NativeMethods.DwmFlush();
 
                         // Print the window into the memory Hdc.
                         NativeMethods.PrintWindow(targetHwnd, memoryHdc, NativeMethods.PW_RENDERFULLCONTENT);

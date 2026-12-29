@@ -591,6 +591,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Exception clearPoolFailure = null;
             bool templatesPooled = false;
 
+            // The app creates its start page two seconds after its launch. ApiTestBase waits for that page, so this test has to do it
+            // itself: RunOnUIThread runs nothing before the page exists.
+            RunOnUIThread.Execute(() => { });
+            IdleSynchronizer.Wait();
+
             var thread = new global::System.Threading.Thread(() =>
             {
                 try
