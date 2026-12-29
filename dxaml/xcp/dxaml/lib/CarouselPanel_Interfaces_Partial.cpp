@@ -1724,13 +1724,15 @@ CarouselPanel::OnItemsAdd(
         }
 
         IFC(spGenerator.Cast<ItemContainerGenerator>()->RealizedIndexFromGeneratorIndex(spRealizedChildren.Get(), position.Index, realizedIndex));
-        if (newlyRealized)
+        bool isItemOfItsOwn = false;
+        IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
+        if (!newlyRealized && (isItemOfItsOwn || !InRecyclingMode()))
         {
-            IFC(AddContainerFromGenerator(realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
         }
         else
         {
-            IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
+            IFC(AddContainerFromGenerator(realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
         }
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 

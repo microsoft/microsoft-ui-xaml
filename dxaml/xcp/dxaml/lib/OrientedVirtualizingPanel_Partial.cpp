@@ -1660,7 +1660,6 @@ OrientedVirtualizingPanel::OnItemsAdd(
     BOOLEAN bIsHorizontal = FALSE;
     FLOAT availableSize = 0.0;
     UINT nlineCount = 0;
-    ctl::ComPtr<xaml::IDependencyObject> spSelectionBoxContainer;
 
     IFC(args->get_Position(&position));
     IFC(args->get_ItemCount(&itemCount));
@@ -1718,8 +1717,6 @@ OrientedVirtualizingPanel::OnItemsAdd(
             }
         }
 
-        IFC(GetSelectionBoxContainerOutsidePanel(&spSelectionBoxContainer));
-        if (spSelectionBoxContainer)
         {
             ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
             INT realizedIndex = 0;
@@ -1729,13 +1726,15 @@ OrientedVirtualizingPanel::OnItemsAdd(
             position.Index = realizedIndex;
         }
 
-        if (newlyRealized)
+        bool isItemOfItsOwn = false;
+        IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
+        if (!newlyRealized && (isItemOfItsOwn || !InRecyclingMode()))
         {
-            IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, position.Index, spUIChild.Get()));
         }
         else
         {
-            IFC(ItemContainerGenerator::PlaceRealizedChild(this, position.Index, spUIChild.Get()));
+            IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
         }
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 

@@ -1284,7 +1284,7 @@ IFACEMETHODIMP ComboBox::ClearContainerForItemOverride(
 
         // A container that is only going to be prepared again keeps its content in the selection box. SetContentPresenter
         // would also remove it from the generator, if it isn't a row, just before the generator prepares it.
-        if (spGenerator.Cast<ItemContainerGenerator>()->m_pContainerToPrepareAgain != element)
+        if (!spGenerator || spGenerator.Cast<ItemContainerGenerator>()->m_pContainerToPrepareAgain != element)
         {
             IFC_RETURN(SetContentPresenter(-1));
         }
