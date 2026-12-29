@@ -23,6 +23,7 @@ public sealed class SnapshotMemoryItem
     public IReadOnlyList<string> Nearby { get; init; } = [];
     public ulong? TreeNode { get; init; }
     public string? Source { get; init; }
+    public IReadOnlyList<SnapshotMemorySection> Sections { get; init; } = []; // what else to say about a row of GPU memory
     public SnapshotMemoryItem? Parent { get; internal set; }
     public IReadOnlyList<SnapshotMemoryItem> Children { get; internal set; } = [];
 
@@ -93,7 +94,7 @@ public sealed partial class SnapshotMemoryData
     private readonly Dictionary<string, MemoryBreakdownObject> objects;
     private readonly Dictionary<ulong, MemoryBreakdownObject> elements;
 
-    public long TotalBytes => Ledger?.TotalBytes ?? 0; // of the rows
+    public long TotalBytes => Gpu is null ? Ledger?.TotalBytes ?? 0 : GpuRowBytes; // of the rows
     public long PrivateWorkingSetBytes => PrivateWorkingSet(Ledger?.CounterBefore, TotalBytes);
     // What Windows reports. The rows' total takes its place when there is no counter.
     public static long PrivateWorkingSet(long? counter, long total) => counter ?? total;

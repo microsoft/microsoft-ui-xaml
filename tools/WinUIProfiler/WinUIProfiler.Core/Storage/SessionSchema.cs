@@ -13,6 +13,65 @@ internal static class SessionSchema
     internal const int Version = 2;
     internal const int LegacyVersion = 1;
 
+    // What a snapshot's GPU memory is read from. Like the ledger's, these take space even when empty, so the writer adds them
+    // with the first event that needs them.
+    internal const string CreateGpuMemory = """
+        -- The state Windows charges GPU memory by. Trimming keeps what was true at the cutoff, so these don't refer to Events.
+        CREATE TABLE GpuResidency (
+            Seq INTEGER PRIMARY KEY,
+            Qpc INTEGER NOT NULL,
+            Handle TEXT NOT NULL,      -- a device allocation's hVidMmAlloc, as GraphicsObjects.Handle
+            ResidencyCount INTEGER NOT NULL); -- resident, and charged to the process, while above 0
+        CREATE INDEX GpuResidencyByHandle ON GpuResidency (Handle, Qpc, Seq);
+        CREATE TABLE GpuUsage (
+            Seq INTEGER PRIMARY KEY,
+            Qpc INTEGER NOT NULL,
+            Adapter TEXT NOT NULL,     -- pDxgAdapter
+            PhysicalAdapter INTEGER NOT NULL,
+            SegmentGroup INTEGER NOT NULL, -- 0 local, 1 non-local
+            UsageBytes INTEGER NOT NULL); -- what QueryVideoMemoryInfo returns as CurrentUsage
+        CREATE INDEX GpuUsageByAdapter ON GpuUsage (Adapter, PhysicalAdapter, SegmentGroup, Qpc, Seq);
+        CREATE INDEX GraphicsKernelResources ON GraphicsObjects (hKMResource) WHERE hKMResource IS NOT NULL;
+        CREATE VIEW SnapshotGpuUsage AS
+        -- The GPU memory Windows charged the process for at each snapshot, by adapter and memory segment group (0 local, 1 non-local).
+        SELECT s.CaptureId, u.Adapter, u.PhysicalAdapter, u.SegmentGroup, u.UsageBytes, u.Qpc AS ChangedQpc
+        FROM TreeSnapshots s JOIN GpuUsage u ON u.Qpc <= s.EndQpc
+        WHERE NOT EXISTS (SELECT 1 FROM GpuUsage n WHERE n.Adapter = u.Adapter AND n.PhysicalAdapter = u.PhysicalAdapter
+            AND n.SegmentGroup = u.SegmentGroup AND n.Qpc <= s.EndQpc AND (n.Qpc, n.Seq) > (u.Qpc, u.Seq));
+        CREATE VIEW SnapshotGpuAllocations AS
+        -- The allocations behind SnapshotGpuUsage. Windows charges a process for each device allocation it made resident, so memory
+        -- that two Direct3D devices of a process opened counts twice: OtherDevice is 1 for all but the first. SizeBytes is null when
+        -- it is unknown. A resource is only named when it is the only live one with the allocation's kernel handle.
+        WITH Resident AS (
+            SELECT s.CaptureId, s.EndQpc, d.*, COALESCE(d.StartQpc, d.KnownFromQpc) AS FromQpc
+            FROM TreeSnapshots s JOIN GraphicsObjects d ON d.Kind = 'DeviceAllocation'
+                AND COALESCE(d.StartQpc, d.KnownFromQpc) <= s.EndQpc AND (d.EndQpc IS NULL OR d.EndQpc > s.EndQpc)
+            WHERE (SELECT r.ResidencyCount FROM GpuResidency r
+                WHERE r.Handle = d.Handle AND r.Qpc <= s.EndQpc
+                    -- A rundown can report the residency just before the allocation, so only an earlier allocation there is a limit.
+                    AND r.Qpc >= COALESCE(d.StartQpc, (SELECT MAX(p.EndQpc) FROM GraphicsObjects p WHERE p.Kind = d.Kind
+                        AND p.Handle = d.Handle AND p.EndQpc <= d.KnownFromQpc), 0)
+                ORDER BY r.Qpc DESC, r.Seq DESC LIMIT 1) > 0),
+        Sized AS (
+            SELECT d.*, (SELECT a.GraphicsObjectId FROM GraphicsObjects a
+                WHERE a.Kind = 'AdapterAllocation' AND a.Handle = d.hVidMmGlobalAlloc AND a.Qualifier = d.pDxgAdapter
+                    AND COALESCE(a.StartQpc, a.KnownFromQpc) <= d.EndQpcAt AND (a.EndQpc IS NULL OR a.EndQpc > d.EndQpcAt)
+                ORDER BY COALESCE(a.StartQpc, a.KnownFromQpc) DESC LIMIT 1) AS AdapterAllocationId,
+                (SELECT CASE WHEN COUNT(*) = 1 THEN MIN(r.GraphicsObjectId) END FROM GraphicsObjects r
+                WHERE r.hKMResource = d.hThunkResource AND r.Kind IN ('Buffer', 'Texture1D', 'Texture2D', 'Texture3D')
+                    AND COALESCE(r.StartQpc, r.KnownFromQpc) <= d.EndQpcAt AND (r.EndQpc IS NULL OR r.EndQpc > d.EndQpcAt)) AS ResourceId
+            FROM (SELECT CaptureId, EndQpc AS EndQpcAt, FromQpc, GraphicsObjectId, Handle, hDevice, pDxgAdapter, hVidMmGlobalAlloc,
+                hThunkResource, pVirtualAddress, Trimmed FROM Resident) d)
+        SELECT z.CaptureId, z.GraphicsObjectId AS DeviceAllocationId, z.Handle AS Allocation, z.hDevice AS Device, z.pDxgAdapter AS Adapter,
+            z.hVidMmGlobalAlloc AS GlobalAllocation, CAST(a.SizeBytes AS INTEGER) AS SizeBytes, a.Flags, z.pVirtualAddress AS Address, z.hThunkResource AS KernelResource,
+            r.GraphicsObjectId AS ResourceId, r.Kind AS ResourceKind, r.Handle AS ResourceHandle,
+            z.hVidMmGlobalAlloc IS NOT NULL AND ROW_NUMBER() OVER (PARTITION BY z.CaptureId, z.pDxgAdapter, z.hVidMmGlobalAlloc
+                ORDER BY z.FromQpc, z.GraphicsObjectId) > 1 AS OtherDevice, z.Trimmed
+        FROM Sized z
+        LEFT JOIN GraphicsObjects a ON a.GraphicsObjectId = z.AdapterAllocationId
+        LEFT JOIN GraphicsObjects r ON r.GraphicsObjectId = z.ResourceId;
+        """;
+
     // The memory ledger tables and views. They take about 44 KB even when empty, which counts in a recording with a small
     // limit, so the writer adds them with the first ledger.
     internal const string CreateMemoryLedger = """
@@ -313,6 +372,8 @@ internal static class SessionSchema
             hDxgResource TEXT,         -- not D3D11's hKMResource
             hDxgSharedResource TEXT,
             SizeBytes TEXT,            -- allocSize as exact unsigned decimal text; null when unknown
+            Flags INTEGER,             -- an adapter allocation's D3DDDI flags; bit 0 is memory the CPU can access
+            pVirtualAddress TEXT,      -- where a device allocation is in the process's address space, if it is
             -- CompositionResource: Handle is resourcePointer and Qualifier is resourceHandle, not channelHandle.
             channelHandle TEXT,        -- creation's channel ID
             releaseChannelHandle TEXT, -- release's channel pointer; deliberately not equated with channelHandle
@@ -816,7 +877,7 @@ internal static class SessionSchema
         {ActiveStoryboardsView};
         CREATE VIEW QueryCatalog (Name, Shows, RowsAreIdentifiedBy, Example) AS
         -- What each view shows, how its rows are identified, and an example. Start here.
-        -- The Memory views are created with the first memory ledger, so they are listed only when they exist.
+        -- The Memory and SnapshotGpu views are created with their first data, so they are listed only when they exist.
         SELECT * FROM (VALUES
             ('EventDetails', 'Every event with its fields by name, its tick and bucket, and the objects it mentions', 'Seq',
                 'SELECT Seq, Ms, Name, Bucket, Fields FROM EventDetails WHERE ThreadId = :thread AND Seq BETWEEN :first AND :last ORDER BY Seq'),
@@ -856,6 +917,12 @@ internal static class SessionSchema
             ('GraphicsResourceAllocations', 'Time-bounded process-local resource and allocation correlations',
                 'ResourceId, DeviceAllocationId, AdapterAllocationId, StartSeq',
                 'SELECT * FROM GraphicsResourceAllocations WHERE ResourceId = :resource ORDER BY StartSeq'),
+            ('SnapshotGpuUsage', 'GPU memory Windows charged the process for at each snapshot, by adapter and segment group (0 local, 1 non-local)',
+                'CaptureId, Adapter, PhysicalAdapter, SegmentGroup',
+                'SELECT Adapter, SegmentGroup, UsageBytes FROM SnapshotGpuUsage WHERE CaptureId = :capture'),
+            ('SnapshotGpuAllocations', 'The allocations that make up a snapshot''s GPU memory, with the Direct3D resource of each if known',
+                'CaptureId, DeviceAllocationId',
+                'SELECT ResourceKind, OtherDevice, COUNT(*), SUM(SizeBytes) FROM SnapshotGpuAllocations WHERE CaptureId = :capture GROUP BY 1, 2'),
             ('ElementSurfaces', 'Which surface each element''s visual showed as its brush or mask, with the element''s peer and comp node',
                 'BindingSeq', 'SELECT * FROM ElementSurfaces WHERE ElementId = :element ORDER BY StartQpc, BindingSeq'),
             ('ElementTextures', 'Element-to-texture links with their allocations; a texture can be shared by many elements',
@@ -896,7 +963,7 @@ internal static class SessionSchema
             ('AnimationRecords', 'Each StoryboardActivity and AnimationActivity record, in recording order', 'Seq',
                 'SELECT Ms, Source, Operation, State FROM AnimationRecords WHERE TimelineId = :timeline ORDER BY Seq'),
             ('QueryCatalog', 'This list', 'Name', 'SELECT * FROM QueryCatalog'))
-        WHERE column1 NOT LIKE 'Memory%' OR column1 IN (SELECT name FROM sqlite_master WHERE type = 'view');
+        WHERE column1 NOT LIKE 'Memory%' AND column1 NOT LIKE 'SnapshotGpu%' OR column1 IN (SELECT name FROM sqlite_master WHERE type = 'view');
         """;
 
     // The views over the runtime's animation bookkeeping (StoryboardActivity and AnimationActivity), in creation order. A

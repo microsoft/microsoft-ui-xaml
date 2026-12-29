@@ -769,7 +769,8 @@ Below it, the same total opens step by step down to a single object. **Group by*
   the DLLs didn't report can't be linked.
 - **Smaller items** is what doesn't fit: each grouping lists its 1,500 largest rows and 500 largest address ranges.
   **Kind of memory** lists the 256 largest rows below each row instead.
-- **There's no GPU memory here.** The textures of the software renderer (WARP) are CPU memory, so they are included.
+- **CPU memory** and **GPU memory** at the top switch between the private working set and the [GPU memory](#gpu-memory). The
+  textures of the software renderer (WARP) are CPU memory, so they are under **CPU memory**.
 - **The first snapshot has the memory from before the profiler's DLL was loaded,** about half a second after a
   launch, but its trees are from a few seconds later. A line at the top says so. Take another snapshot for the settled app.
 - **Later snapshots include the profiler's own memory.** Part of it is an 8 MB region under **Unknown**, of which
@@ -808,6 +809,8 @@ WHERE CaptureId = :capture AND Grouping = 'layer' ORDER BY Position;
 
 `MemoryBreakdownList` has the rows of the **Memory** tab, except the `region` grouping, which is `MemoryRows`.
 
+The GPU memory is in `SnapshotGpuUsage` and `SnapshotGpuAllocations`; see [GPU memory](#gpu-memory).
+
 `MemoryObjectLinks` says which object uses which. This finds every element that uses one
 object, with the `LedgerId` and `ObjectId` from `MemoryObjectList`:
 
@@ -834,8 +837,54 @@ fit its size limit, the blocks are left out first, then the regions and objects,
 the top level. `StoredDetail` says what was kept (`blocks`, `regions`, `rows` or
 `summary`), and the top rows still sum to the total.
 
-### Understand missing capture data
+#### GPU memory
 
+`snapshot memory --gpu` and **GPU memory** in the **Memory** tab show the GPU memory that Windows charges the app for, at the
+time of the snapshot:
+
+```powershell
+& $cli snapshot memory C:\Captures\session.sqlite --gpu
+& $cli snapshot memory C:\Captures\session.sqlite --gpu --group-by kind --json
+& $cli snapshot memory C:\Captures\Before.json --gpu --session C:\Captures\session.sqlite
+```
+
+`--group-by` takes `layer`, `kind` or `adapter`. A session file gives its latest snapshot. The GPU memory is only in
+the session file, so a snapshot's JSON file needs `--session`.
+
+The total is what `IDXGIAdapter3::QueryVideoMemoryInfo` returns in the app as `CurrentUsage`: the memory that the app's
+Direct3D devices keep resident. It's split into:
+
+| Part | Contents |
+| --- | --- |
+| Direct3D resources | Textures and buffers with an allocation of their own, under the layer that owns them when it's known |
+| Driver memory | What the graphics driver allocated without a Direct3D resource, such as its own buffers and pools |
+| Unknown | The rest of Windows' figure, or a row's memory that the events didn't identify |
+
+- **Don't add it to the private working set.** The driver's memory for the CPU has addresses in the app, so part of it
+  can be in both. A note gives the size of that part.
+- **It isn't Task Manager's figure.** Task Manager shows the committed memory, which is higher.
+- **Memory that DWM is charged for isn't included,** even if the app's content is in it.
+- **A texture that two Direct3D devices of the app opened counts twice,** because Windows charges for each. The second
+  row says "opened by another device".
+- **Small textures and buffers can be in a driver pool.** Direct3D then gives them no allocation of their own, and Windows
+  doesn't report which pool has which. The pool is one row under driver memory.
+- **An atlas is one row,** not divided over the elements that use it. Its details have how many pixels its surfaces use,
+  the padding around them, what is waiting to be freed and what is free. This needs a build of the composition DLLs that
+  reports it; other builds show "not reported".
+- **Without a GPU,** Direct3D uses the software renderer (WARP), whose memory is in the private working set.
+  The profiler then says that no GPU memory was recorded.
+
+In a session file, the views are added when the first GPU memory is recorded:
+
+```sql
+SELECT * FROM SnapshotGpuUsage WHERE CaptureId = :capture;
+SELECT Allocation, SizeBytes, ResourceKind, ResourceId, OtherDevice FROM SnapshotGpuAllocations
+WHERE CaptureId = :capture ORDER BY SizeBytes DESC;
+```
+
+`SegmentGroup` is 0 for local and 1 for non-local memory. `ResourceId` is a `GraphicsObjectId` in `GraphicsObjects`.
+
+### Understand missing capture data
 Missing data is not a measured zero. Check which feature supplied the data:
 
 | Observation | What remains usable and what to do |
@@ -1051,7 +1100,7 @@ recorded `.etl` file. Each event becomes a `ProfilerEvent`
 | Microsoft.UI.Xaml | `2dc72f6e-e4d1-5f58-3245-09a4243799dd` | The runtime's telemetry events, such as the first UI thread frame (`FirstUiThreadFrameEnd`), D3D device sharing and loss, XAML islands, GC durations and fail-fasts |
 | Microsoft.UI.Xaml.Controls | `21e0ae07-56a7-55b5-12f9-011e6bc08cca` | The controls' telemetry events, such as NavigationView, ink, WebView2 and TableView usage and errors |
 | Microsoft-Windows-Direct3D11 | `db6f6ddb-ac77-4e88-8253-819df9bbf140` | Devices/resources, keywords `0x6`: `Device/Start`, `/Stop`, `/DCStart` (3-5); `Buffer` and `Texture1D/2D/3D` Start/Stop/DCStart (6-17); `D3D11CoreCreateDevice` Start/Stop (20-21), `KMDDeviceCreate` Start/Stop (22-23), and `UMDDeviceCreate` Start/Stop (24-25) |
-| Microsoft-Windows-DxgKrnl | `802ec45a-1e99-4b83-9920-87c98277ba9d` | GPU memory, keyword `0x4`: `VidMmProcessUsageChange` (367) and `VidMmProcessBudgetChange` (366), the process's usage and budget per adapter and memory segment group (`MemorySegmentGroup` 0 is local, 1 is non-local). Allocations, keyword `0x40`: `AdapterAllocation` Start/Stop/DCStart (33-35) and `DeviceAllocation` Start/Stop/DCStart (36-38). Combined keywords: `0x44` |
+| Microsoft-Windows-DxgKrnl | `802ec45a-1e99-4b83-9920-87c98277ba9d` | GPU memory, keyword `0x4`: `VidMmProcessUsageChange` (367) and `VidMmProcessBudgetChange` (366), the process's usage and budget per adapter and memory segment group (`MemorySegmentGroup` 0 is local, 1 is non-local); and `MakeResident` (320), `Evict` (321) and the rundown of what is resident (374). Allocations, keyword `0x40`: `AdapterAllocation` Start/Stop/DCStart (33-35) and `DeviceAllocation` Start/Stop/DCStart (36-38). Combined keywords: `0x44` |
 | Microsoft-Windows-Win32k | `8c416c79-d49b-4f01-a467-e56d3aa8234c` | Window focus changes, keyword `0x2000` at level 4: event 2, the only event with that keyword, once per focus change. Its fields are the thread that lost focus and the thread that got it |
 
 Layout, focus, virtualization, navigation, hit-testing and PasswordBox TraceLogging
@@ -1078,6 +1127,10 @@ their `ProcessId` field, which becomes the event's process ID.
 D3D11 events use the event header's process ID. Kernel allocation events use
 their payload's `hProcessId`, not the header PID, which can be System.
 Missing or invalid owners are discarded, not attributed to the writer.
+Residency events have no process field. Windows charges the process that makes
+an allocation resident, which is the header PID of events 320 and 321. The
+rundown (374) is written by whoever requested it, so its owner is the process of
+the same allocation's DCStart (38), and it is discarded without one.
 Both graphics providers are requested to capture state on attach and after
 launch selection, so existing devices, resources and allocations can emit
 DCStart rundown. Rundown identifies existing objects; it does not recover

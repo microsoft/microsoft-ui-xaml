@@ -206,9 +206,10 @@ Rules:
 These aren't stored, or the tools don't read them, so say so, and don't estimate them from other data:
 
 - the events' field values, and counts of raw events by provider;
-- the process's GPU memory use, or an element's share of it: `gpu` gives the
-  textures an element showed and their allocations, which every element
-  linked to a texture shares;
+- the process's GPU memory use at a snapshot, and what it consists of: name the CLI's
+  `snapshot memory <session.sqlite> --gpu`. Never add it to the private working set;
+- an element's share of the GPU memory: `gpu` gives the textures an element showed and their allocations,
+  which every element linked to a texture shares;
 - how much memory the process used, what it held and which layer, type or function
   allocated it, and which elements use it. The session file has this when a snapshot was taken, but the tools don't
   read it: name the CLI's `snapshot memory <session.sqlite>`, which reads the latest

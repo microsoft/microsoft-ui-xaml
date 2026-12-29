@@ -253,7 +253,7 @@ public static class OfflineEtlSource
                     ProfilerEvents++;
                     break;
                 case XamlProvider.DxgKrnl:
-                    if (eventId is not (>= 33 and <= 38)) GpuMemoryEvents++;
+                    if (XamlEventSubscription.IsMemoryTotalEvent(eventId)) GpuMemoryEvents++;
                     break;
                 case XamlProvider.Win32k:
                 case XamlProvider.KernelProcess:

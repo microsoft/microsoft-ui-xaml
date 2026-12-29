@@ -13,8 +13,16 @@ namespace WinUIProfiler.Cli;
 internal static class SnapshotMemoryCommand
 {
     internal static async Task<int> RunAsync(string file, bool json, string? groupBy, string? objectId, string? element, bool shared,
-        bool unmatched, TextWriter output, CancellationToken token)
+        bool unmatched, bool gpu, string? session, TextWriter output, CancellationToken token)
     {
+        if (gpu)
+        {
+            if (objectId is not null || element is not null || shared || unmatched) throw new ArgumentException("Use only --group-by and --session with --gpu.");
+            if (groupBy is not (null or SnapshotMemoryData.GpuLayer or SnapshotMemoryData.GpuKind or SnapshotMemoryData.GpuAdapter))
+                throw new ArgumentException("--group-by must be layer, kind or adapter with --gpu.");
+            return await RunGpuAsync(file, json, groupBy ?? SnapshotMemoryData.GpuLayer, session, output, token).ConfigureAwait(false);
+        }
+        if (session is not null) throw new ArgumentException("Use --session with --gpu.");
         if (new[] { groupBy is not null, objectId is not null, element is not null, shared, unmatched }.Count(used => used) > 1)
             throw new ArgumentException("Use only one of --group-by, --object, --element, --shared and --unmatched.");
         if (groupBy is not (null or MemoryBreakdown.Layer or MemoryBreakdown.Type or MemoryBreakdown.Element or MemoryBreakdown.Dll or MemoryBreakdown.Region))
@@ -121,6 +129,56 @@ internal static class SnapshotMemoryCommand
         {
             WriteText(output, captureId, ledger, stored, blocksStored, token);
         }
+        return 0;
+    }
+
+    private static async Task<int> RunGpuAsync(string file, bool json, string groupBy, string? session, TextWriter output, CancellationToken token)
+    {
+        TreeSnapshotDocument document;
+        if (await IsSessionAsync(file, token).ConfigureAwait(false))
+        {
+            if (session is not null) throw new ArgumentException("Use --session with a snapshot file, not with a session file.");
+            session = file;
+            document = SessionFile.ReadLatestSnapshot(file, token) ?? throw new InvalidDataException("The session file has no snapshots.");
+        }
+        else
+        {
+            if (session is null) throw new ArgumentException("GPU memory is in the session file: use snapshot memory <session.sqlite> --gpu, or add --session <session.sqlite>.");
+            if (!File.Exists(session)) throw new FileNotFoundException($"There is no session file {session}.", session);
+            document = (await SnapshotViewerData.LoadAsync(file, token).ConfigureAwait(false)).Document;
+        }
+
+        var data = new SnapshotMemoryData(SessionFile.ReadGpuMemory(session, document, token), document.MemoryLedger);
+        if (json)
+        {
+            SnapshotCommands.WriteJson(output, new
+            {
+                schemaVersion = 1, command = "snapshot memory", captureId = document.CaptureId, domain = "gpu", status = data.Missing is null ? "available" : "unavailable",
+                reason = data.Missing, groupBy, totalBytes = data.TotalBytes, usageBytes = data.GpuUsageBytes, resourceBytes = data.GpuResourceBytes,
+                driverBytes = data.GpuDriverBytes, unknownBytes = data.GpuUnknownBytes, alsoInPrivateWorkingSetBytes = data.GpuCpuResidentBytes,
+                usage = data.Gpu!.Usage, notes = data.Notes, rows = (data.Grouping(groupBy)?.Rows() ?? []).Select(row => new
+                {
+                    row.Id, parentId = row.Parent?.Id, row.Kind, row.Name, row.Bytes, row.Count, row.ObjectId, row.Address, row.Length, details = row.Sections
+                }).ToArray()
+            });
+            return 0;
+        }
+
+        output.WriteLine($"Snapshot {document.CaptureId:D}");
+        if (data.Missing is { } missing)
+        {
+            output.WriteLine(missing);
+            return 0;
+        }
+        string Share(long bytes) => $"{Kilobytes(bytes)} ({(100.0 * bytes / Math.Max(1, data.TotalBytes)).ToString("N1", CultureInfo.InvariantCulture)}%)";
+        output.WriteLine($"GPU memory that Windows charges for: {Kilobytes(data.GpuUsageBytes)}");
+        foreach (var usage in data.Gpu!.Usage)
+            output.WriteLine($"  {Kilobytes(usage.Bytes)} {(usage.SegmentGroup == 0 ? "local" : "non-local")}, adapter {usage.Adapter}{(usage.PhysicalAdapter == 0 ? "" : $", GPU {usage.PhysicalAdapter}")}");
+        output.WriteLine($"  Direct3D resources {Share(data.GpuResourceBytes)}, driver memory {Share(data.GpuDriverBytes)}, unknown {Share(data.GpuUnknownBytes)}");
+        output.WriteLine();
+        WriteRows(output, data.Grouping(groupBy)!.Roots, token);
+        output.WriteLine();
+        foreach (var note in data.Notes) output.WriteLine(note);
         return 0;
     }
 
@@ -386,16 +444,30 @@ internal static class SnapshotMemoryCommand
                 schemaVersion = 1, command = "snapshot memory", captureId, status = data.Ledger!.Status, groupBy = id,
                 totalBytes = data.TotalBytes, counterBytes = data.Ledger.CounterBefore, unknownBytes = data.UnknownBytes,
                 coverage = data.Coverage, notes = data.Notes,
-                rows = grouping.Rows().Select(row => new
-                {
-                    row.Id, parentId = row.Parent?.Id, row.Kind, row.Name, row.Bytes, row.Count, row.Inferred, row.Estimated,
-                    row.ObjectId, row.Address, row.Length, row.Nearby, row.TreeNode, row.Source
-                }).ToArray()
+                rows = Rows(grouping)
             });
             return;
         }
 
+        output.WriteLine($"Snapshot {captureId:D}");
+        output.WriteLine($"Private working set: {Kilobytes(data.PrivateWorkingSetBytes)} ({data.Ledger!.Status}); ledger total {Kilobytes(data.TotalBytes)}");
+        output.WriteLine();
+        WriteRows(output, grouping.Roots, token);
+        output.WriteLine();
+        foreach (var note in data.Notes) output.WriteLine(note);
+    }
+
+    private static object[] Rows(SnapshotMemoryGrouping grouping) => [.. grouping.Rows().Select(row => new
+    {
+        row.Id, parentId = row.Parent?.Id, row.Kind, row.Name, row.Bytes, row.Count, row.Inferred, row.Estimated,
+        row.ObjectId, row.Address, row.Length, row.Nearby, row.TreeNode, row.Source
+    })];
+
+    private static void WriteRows(TextWriter output, IReadOnlyList<SnapshotMemoryItem> roots, CancellationToken token)
+    {
         const int Maximum = 15;
+        Write(roots, 0);
+
         void Write(IReadOnlyList<SnapshotMemoryItem> rows, int depth)
         {
             var indent = new string(' ', 2 * depth);
@@ -408,12 +480,6 @@ internal static class SnapshotMemoryCommand
             if (rows.Count > Maximum)
                 output.WriteLine($"{Kilobytes(rows.Skip(Maximum).Sum(row => row.Bytes)),16}  {indent}{rows.Count - Maximum} more rows; --json lists them");
         }
-        output.WriteLine($"Snapshot {captureId:D}");
-        output.WriteLine($"Private working set: {Kilobytes(data.PrivateWorkingSetBytes)} ({data.Ledger!.Status}); ledger total {Kilobytes(data.TotalBytes)}");
-        output.WriteLine();
-        Write(grouping.Roots, 0);
-        output.WriteLine();
-        foreach (var note in data.Notes) output.WriteLine(note);
     }
 
     private static void WriteObject(TextWriter output, Guid captureId, SnapshotMemoryData data, string id, bool json)

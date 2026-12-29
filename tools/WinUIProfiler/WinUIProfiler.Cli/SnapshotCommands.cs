@@ -38,7 +38,7 @@ internal static class SnapshotCommands
                 "node" or "matches" => ["--tree", "--node"],
                 "diff" => ["--tree", "--node", "--side", "--changes", "--properties"],
                 "resources" => [],
-                "memory" => ["--group-by", "--object", "--element", "--shared", "--unmatched"],
+                "memory" => ["--group-by", "--object", "--element", "--shared", "--unmatched", "--gpu", "--session"],
                 "list" => [],
                 "history" => ["--tree", "--node", "--session"],
                 _ => throw new ArgumentException($"Unknown snapshot command '{command}'.")
@@ -59,7 +59,7 @@ internal static class SnapshotCommands
             if (command == "memory")
                 return await SnapshotMemoryCommand.RunAsync(options.Files[0], options.Json, options.Get("--group-by"),
                     options.Get("--object"), options.Get("--element"),
-                    options.Has("--shared"), options.Has("--unmatched"), output, cancellationToken).ConfigureAwait(false);
+                    options.Has("--shared"), options.Has("--unmatched"), options.Has("--gpu"), options.Get("--session"), output, cancellationToken).ConfigureAwait(false);
             var kind = options.Get("--tree") switch
             {
                 null or "xaml" => SnapshotTreeKind.Xaml,
@@ -272,6 +272,9 @@ internal static class SnapshotCommands
               --group-by lists the rows of the viewer's Memory tab; --object the details of one object in them;
               --element shows what one element uses; --shared lists what several elements can use;
               --unmatched lists memory without an element.
+            snapshot memory <session.sqlite> --gpu [--group-by layer|kind|adapter] [--json]
+            snapshot memory <file.json> --gpu --session <session.sqlite> [--group-by layer|kind|adapter] [--json]
+              --gpu shows the GPU memory that Windows charges the app for, which is not part of the private working set.
             Node IDs are decimal, local to a capture and tree; diff --node defaults to the after side.
             Depth 0 shows only the selected node(s); the default is unlimited. JSON trees/diffs are flat.
             Diff filters retain ancestor context and cross-tree matches. Null means unavailable, not zero.
@@ -525,7 +528,7 @@ internal static class SnapshotCommands
                 if (result.values.ContainsKey(arg)) throw new ArgumentException($"Duplicate option {arg}.");
                 if (arg is "--json" or "--help") { result.values.Add(arg, null); continue; }
                 if (!allowed.Contains(arg, StringComparer.Ordinal)) throw new ArgumentException($"Unknown option {arg}.");
-                if (arg is "--shared" or "--unmatched") { result.values.Add(arg, null); continue; }
+                if (arg is "--shared" or "--unmatched" or "--gpu") { result.values.Add(arg, null); continue; }
                 if (!iterator.MoveNext() || iterator.Current.StartsWith("--", StringComparison.Ordinal))
                     throw new ArgumentException($"{arg} requires a value.");
                 result.values.Add(arg, iterator.Current);

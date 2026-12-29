@@ -269,7 +269,8 @@ public sealed class LiveEtwSource : IDisposable
 
     // The System process and DWM write some of the target's GPU memory events (such as those written when it exits, and
     // most frees of its allocations), so the provider is enabled for every process and XamlEventSubscription keeps the
-    // target's by their ProcessId or hProcessId field, and an allocation's free by the allocation it frees.
+    // target's by their ProcessId or hProcessId field, and an allocation's free by the allocation it frees. 320, 321 and 374
+    // tell which allocations are resident. Windows charges the process for those.
     // A kernel provider writes only to sessions in nonpaged memory, which TraceEventSession uses.
     // Best effort: without these events the session still reads the XAML events.
     private static bool EnableGpuMemory(TraceEventSession session, bool previouslyEnabled = false) =>
@@ -280,7 +281,7 @@ public sealed class LiveEtwSource : IDisposable
     {
         try
         {
-            enable(new() { EventIDsToEnable = [33, 34, 35, 36, 37, 38, 366, 367] });
+            enable(new() { EventIDsToEnable = [33, 34, 35, 36, 37, 38, 320, 321, 366, 367, 374] });
             return true;
         }
         catch (Exception error) when (error is not OutOfMemoryException && !previouslyEnabled)

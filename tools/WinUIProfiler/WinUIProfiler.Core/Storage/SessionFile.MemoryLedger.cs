@@ -42,6 +42,18 @@ public static partial class SessionFile
         return new(captureId, snapshot.MemoryLedger, reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? 0 : reader.GetInt64(3));
     }
 
+    // Null when the file has no snapshots.
+    public static TreeSnapshotDocument? ReadLatestSnapshot(string path, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        using var connection = Open(path);
+        if (!HasTable(connection, "TreeSnapshots")) return null;
+        using var command = Command(connection, null, "SELECT CaptureId, Document FROM TreeSnapshots ORDER BY EndQpc DESC, CaptureId DESC LIMIT 1");
+        using var reader = command.ExecuteReader();
+        return reader.Read()
+            ? TreeSnapshotCodec.DecodeSaved(Encoding.UTF8.GetBytes(reader.GetString(1)), captureId: Guid.Parse(reader.GetString(0)), token: token) : null;
+    }
+
     // Null when the object is unknown, or when the file does not have the snapshot's objects.
     public static MemoryObjectUsage? ReadMemoryObject(string path, Guid captureId, ulong id, CancellationToken token = default)
     {

@@ -29,8 +29,12 @@ public sealed partial class SnapshotMemoryData
 
     public IReadOnlyList<SnapshotMemorySection> Describe(SnapshotMemoryItem item)
     {
-        var lines = new List<SnapshotMemoryLine> { new("In the private working set", item.Bytes, Percent(item.Bytes)) };
-        if (item.Count is { } count)
+        var lines = new List<SnapshotMemoryLine> { new(Gpu is null ? "In the private working set" : "GPU memory", item.Bytes, Percent(item.Bytes)) };
+        if (Gpu is not null)
+        {
+            if (item.Count is > 1 and var allocations) lines.Add(new("Allocations", null, Number(allocations)));
+        }
+        else if (item.Count is { } count)
         {
             lines.Add(new("Blocks or ranges", null, Number(count)));
             lines.Add(new("How we know", null, SourceName(item.Source)));
@@ -41,7 +45,9 @@ public sealed partial class SnapshotMemoryData
         if (item.Address is { } address) lines.Add(new("Address", null, item.Length is { } length ? $"{address}, {Number(length)} bytes long" : address));
         if (item.Nearby.Count > 0) lines.Add(new("Closest DLLs in memory (a hint, not an owner)", null, string.Join(", ", item.Nearby)));
         var sections = new List<SnapshotMemorySection> { new(item.Name, lines) };
-        if (Object(item.ObjectId) is { } found) sections.AddRange(Describe(found));
+        sections.AddRange(item.Sections);
+        // What an object owns is CPU memory, so GPU memory has only who uses it.
+        if (Object(item.ObjectId) is { } found) sections.AddRange(Gpu is null ? Describe(found) : [DescribeUsers(found), DescribeChain(found)]);
         return sections;
     }
 
@@ -64,21 +70,27 @@ public sealed partial class SnapshotMemoryData
             if (item.OmittedReferences > 0) references.Add(new($"{Number(item.OmittedReferences)} more are not listed"));
             sections.Add(new("References (each counts once in the total, not in this object)", references));
         }
-        if (item.Kind != "element")
-        {
-            var users = item.Users.Select(user => new SnapshotMemoryLine(Label(user.TypeName ?? "Element", user.Name), null, user.Id)).ToList();
-            if (item.UserCount > item.Users.Count) users.Add(new($"{Number(item.UserCount - item.Users.Count)} more are not listed"));
-            if (users.Count == 0) users.Add(new("No element is known to use it"));
-            sections.Add(new($"Used by {Users(item.UserCount)}", users));
-        }
+        if (item.Kind != "element") sections.Add(DescribeUsers(item));
+        sections.Add(DescribeChain(item));
+        return sections;
+    }
 
+    private static SnapshotMemorySection DescribeUsers(MemoryBreakdownObject item)
+    {
+        var users = item.Users.Select(user => new SnapshotMemoryLine(Label(user.TypeName ?? "Element", user.Name), null, user.Id)).ToList();
+        if (item.UserCount > item.Users.Count) users.Add(new($"{Number(item.UserCount - item.Users.Count)} more are not listed"));
+        if (users.Count == 0) users.Add(new("No element is known to use it"));
+        return new($"Used by {Users(item.UserCount)}", users);
+    }
+
+    private static SnapshotMemorySection DescribeChain(MemoryBreakdownObject item)
+    {
         var chain = Chain(item).SelectMany(stage => stage.Items.Count == 0
             ? (IEnumerable<SnapshotMemoryLine>)[new(StageName(stage.Stage), null, LinkNotRecorded)]
             : stage.Items.Select(link => new SnapshotMemoryLine($"{StageName(stage.Stage)}: {link.Label}", null,
                 link.Detail is null ? link.Id : $"{link.Id}, {link.Detail}"))).ToList();
         if (item.OmittedLinks > 0) chain.Add(new($"{Number(item.OmittedLinks)} more links are not listed"));
-        sections.Add(new("From the element to the screen", chain));
-        return sections;
+        return new("From the element to the screen", chain);
     }
 
     // What the tree view says about the memory of the selected element.

@@ -37,10 +37,13 @@ public sealed class SnapshotMemoryComparison
     private readonly SnapshotTreeData beforeTree;
     private readonly SnapshotTreeData afterTree;
 
-    internal SnapshotMemoryComparison(SnapshotViewerData before, SnapshotViewerData after)
+    internal SnapshotMemoryComparison(SnapshotViewerData before, SnapshotViewerData after) : this(before, before.Memory, after, after.Memory) { }
+
+    // The memory of each side is its private working set, or the GPU memory of both.
+    public SnapshotMemoryComparison(SnapshotViewerData before, SnapshotMemoryData beforeMemory, SnapshotViewerData after, SnapshotMemoryData afterMemory)
     {
-        Before = before.Memory;
-        After = after.Memory;
+        Before = beforeMemory;
+        After = afterMemory;
         beforeTree = before.Xaml;
         afterTree = after.Xaml;
         Missing = Before.Missing is { } earlier ? $"First snapshot: {earlier}" : After.Missing is { } later ? $"Second snapshot: {later}" : null;

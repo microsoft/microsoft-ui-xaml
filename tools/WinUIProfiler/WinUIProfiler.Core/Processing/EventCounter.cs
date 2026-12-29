@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using WinUIProfiler.Engine.Events;
+using WinUIProfiler.Engine.Ingestion;
 
 namespace WinUIProfiler.Engine.Processing;
 
@@ -30,7 +31,7 @@ public sealed class EventCounter : IEventProcessor
             case XamlProvider.XamlProfiler:
                 Interlocked.Increment(ref profilerEvents);
                 break;
-            case XamlProvider.DxgKrnl when profilerEvent.EventId is not (>= 33 and <= 38):
+            case XamlProvider.DxgKrnl when XamlEventSubscription.IsMemoryTotalEvent(profilerEvent.EventId):
                 Interlocked.Increment(ref gpuMemoryEvents);
                 break;
         }
