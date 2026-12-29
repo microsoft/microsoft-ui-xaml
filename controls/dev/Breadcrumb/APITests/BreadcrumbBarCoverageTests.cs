@@ -245,7 +245,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             try
             {
-                string ellipsisName = null;
                 RunOnUI(() =>
                 {
                     var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
@@ -254,8 +253,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.Fail("The ellipsis container was not found.");
                         return;
                     }
-                    ellipsisName = FrameworkElementAutomationPeer.CreatePeerForElement(ellipsis).GetName();
-                    Verify.IsFalse(string.IsNullOrEmpty(ellipsisName), "The ellipsis item should have a localized accessible name.");
+                    Verify.AreEqual("More", FrameworkElementAutomationPeer.CreatePeerForElement(ellipsis).GetName(), "Precondition: the ellipsis button uses the localized 'More' resource.");
                     InvokeItem(ellipsis);
                 });
 
@@ -265,7 +263,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     var repeater = FindOpenDropDownRepeater();
                     Verify.IsNotNull(repeater, "The drop-down ItemsRepeater was not found.");
-                    Verify.AreEqual(ellipsisName, AutomationProperties.GetName(repeater), "The drop-down ItemsRepeater should use the localized ellipsis name instead of EllipsisItemsRepeater.");
+                    var repeaterPeer = FrameworkElementAutomationPeer.CreatePeerForElement(repeater);
+                    Verify.IsNotNull(repeaterPeer, "The drop-down ItemsRepeater should have an AutomationPeer.");
+                    Verify.AreEqual("More", repeaterPeer.GetName(), "The drop-down ItemsRepeater AutomationPeer should report the localized 'More' name instead of EllipsisItemsRepeater.");
 
                     DependencyObject element = repeater;
                     while (element != null && !(element is FlyoutPresenter))
@@ -279,7 +279,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         return;
                     }
                     var peer = FrameworkElementAutomationPeer.CreatePeerForElement(presenter);
-                    Verify.AreEqual(ellipsisName, peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
+                    Verify.AreEqual("More", peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
                     Verify.AreEqual("PART_EllipsisFlyout", peer.GetAutomationId(), "The flyout should keep its existing PART_EllipsisFlyout AutomationId.");
                 });
 
