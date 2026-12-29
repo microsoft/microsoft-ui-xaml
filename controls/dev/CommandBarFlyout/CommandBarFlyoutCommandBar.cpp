@@ -214,7 +214,7 @@ void CommandBarFlyoutCommandBar::OnApplyTemplate()
             m_openAnimationKind = CommandBarFlyoutOpenCloseAnimationKind::Clip;
             return GetTemplateChildT<winrt::Storyboard>(L"OpeningStoryboard", thisAsControlProtected);
         }());
-    m_closingStoryboard.set([this, thisAsControlProtected]()
+    m_closingStoryboard.set([thisAsControlProtected]()
         {
             if (auto const opacityStoryBoard = GetTemplateChildT<winrt::Storyboard>(L"ClosingOpacityStoryboard", thisAsControlProtected))
             {
@@ -362,6 +362,9 @@ void CommandBarFlyoutCommandBar::AttachControlEventHandlers()
                     OnKeyDown(args);
                     break;
                 }
+
+                default:
+                    break;
                 }
             }
         });
@@ -482,7 +485,7 @@ void CommandBarFlyoutCommandBar::PlayCloseAnimation(
         {
             m_closingStoryboardCompletedCallbackRevoker = closingStoryboard.Completed(winrt::auto_revoke,
             {
-                [this, weakCommandBarFlyout, onCompleteFunc](auto const&, auto const&)
+                [weakCommandBarFlyout, onCompleteFunc](auto const&, auto const&)
                 {
                     if (weakCommandBarFlyout.get())
                     {
@@ -624,7 +627,7 @@ void CommandBarFlyoutCommandBar::UpdateVisualState(
 
         // If there isn't enough space to display the overflow below the command bar,
         // and if there is enough space above, then we'll display it above instead.
-        if (m_secondaryItemsRoot)
+        if (!hadActualPlacement && m_secondaryItemsRoot)
         {
             double availableHeight = -1;
             const auto controlBounds = TransformToVisual(nullptr).TransformBounds({ 0, 0, static_cast<float>(ActualWidth()), static_cast<float>(ActualHeight()) });
@@ -1218,7 +1221,6 @@ void CommandBarFlyoutCommandBar::OnKeyDown(
     {
         const bool isRightToLeft = m_primaryItemsRoot && m_primaryItemsRoot.get().FlowDirection() == winrt::FlowDirection::RightToLeft;
         const bool isLeft = (args.Key() == winrt::VirtualKey::Left && !isRightToLeft) || (args.Key() == winrt::VirtualKey::Right && isRightToLeft);
-        const bool isRight = (args.Key() == winrt::VirtualKey::Right && !isRightToLeft) || (args.Key() == winrt::VirtualKey::Left && isRightToLeft);
         const bool isDown = args.Key() == winrt::VirtualKey::Down;
         const bool isUp = args.Key() == winrt::VirtualKey::Up;
 
@@ -1304,6 +1306,9 @@ void CommandBarFlyoutCommandBar::OnKeyDown(
         }
         break;
     }
+
+    default:
+        break;
     }
 
     __super::OnKeyDown(args);
@@ -1526,7 +1531,7 @@ void CommandBarFlyoutCommandBar::AttachEventsToSecondaryStoryboards()
         {
             if (const auto owningFlyout = m_owningFlyout.get())
             {
-                if (const auto actualFlyout = winrt::get_self<CommandBarFlyout>(owningFlyout))
+                if (const auto actualFlyout = TryGetSelf<CommandBarFlyout>(owningFlyout))
                 {
                     actualFlyout->AddDropShadow();
                 }
@@ -1559,7 +1564,7 @@ void CommandBarFlyoutCommandBar::BindOwningFlyoutPresenterToCornerRadius()
 {
     if (const auto owningFlyout = m_owningFlyout.get())
     {
-        if (const auto actualFlyout = winrt::get_self<CommandBarFlyout>(owningFlyout))
+        if (const auto actualFlyout = TryGetSelf<CommandBarFlyout>(owningFlyout))
         {
             winrt::IControlProtected thisAsControlProtected = *this;
             if (const auto root = GetTemplateChildT<winrt::Grid>(L"LayoutRoot", thisAsControlProtected))
@@ -1644,14 +1649,18 @@ void CommandBarFlyoutCommandBar::TryDisconnectSystemBackdrop(const winrt::System
     const auto backdropTarget = (disconnectPrimary && m_backdropLink) ? m_backdropLink.SystemBackdropTarget() : nullptr;
     const auto overflowBackdropTarget = (disconnectOverflow && m_overflowPopupBackdropLink) ? m_overflowPopupBackdropLink.SystemBackdropTarget() : nullptr;
 
-    if (backdropTarget)
+    if (backdropTarget || overflowBackdropTarget)
     {
-        systemBackdrop.OnTargetDisconnected(backdropTarget);
-    }
+        auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
+        if (backdropTarget)
+        {
+            systemBackdropOverrides.OnTargetDisconnected(backdropTarget);
+        }
 
-    if (overflowBackdropTarget)
-    {
-        systemBackdrop.OnTargetDisconnected(overflowBackdropTarget);
+        if (overflowBackdropTarget)
+        {
+            systemBackdropOverrides.OnTargetDisconnected(overflowBackdropTarget);
+        }
     }
 }
 
@@ -1679,10 +1688,11 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
 
         const auto backdropTarget = m_backdropLink.SystemBackdropTarget();
         const auto overflowBackdropTarget = m_overflowPopupBackdropLink.SystemBackdropTarget();
+        auto systemBackdropOverrides = systemBackdrop.as<winrt::ISystemBackdropOverrides>();
         m_systemBackdropXamlRoot = xamlRoot;
         m_registeredWithSystemBackdrop = true;
         m_backdropTargetConnected = true;
-        systemBackdrop.OnTargetConnected(backdropTarget, xamlRoot);
+        systemBackdropOverrides.OnTargetConnected(backdropTarget, xamlRoot);
         if (m_systemBackdrop.get() == systemBackdrop && m_registeredWithSystemBackdrop)
         {
             if (XamlRoot() != xamlRoot)
@@ -1694,7 +1704,7 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
                 !m_overflowBackdropTargetConnected)
             {
                 m_overflowBackdropTargetConnected = true;
-                systemBackdrop.OnTargetConnected(overflowBackdropTarget, xamlRoot);
+                systemBackdropOverrides.OnTargetConnected(overflowBackdropTarget, xamlRoot);
             }
         }
     }

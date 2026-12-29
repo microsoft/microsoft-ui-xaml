@@ -63,7 +63,7 @@ void XamlAmbientLightProperties::OnColorPropertyChanged(
 
 void XamlAmbientLightProperties::Color(winrt::Color const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<XamlAmbientLight*>(this)->SetValue(s_ColorProperty, ValueHelper<winrt::Color>::BoxValueIfNecessary(value));
     }

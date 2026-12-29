@@ -116,8 +116,14 @@ class ManifestTests(unittest.TestCase):
     def test_render_body(self):
         body = render_pr_body(build_manifest(LKG, self.commits, [], now=utc("2026-12-11T02:30")))
         self.assertIn("| #11 | Fix A | alice | copilot | m1 |", body)
-        self.assertIn("Merge method: true merge (do not squash)", body)
         self.assertIn("abc123", body)
+
+    def test_body_starts_with_the_merge_method_warning(self):
+        body = render_pr_body(build_manifest(LKG, self.commits, [], now=utc("2026-12-11T02:30")))
+        warning = body[:body.index("| PR |")]
+        for text in ('"Create a merge commit"', "merges it automatically once", "Never squash or rebase",
+                     "every sync from main conflicts"):
+            self.assertIn(text, warning)
 
 
 class ClassifyTests(unittest.TestCase):

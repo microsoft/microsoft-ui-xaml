@@ -35,7 +35,7 @@ struct HWRenderParams;
 struct HWElementRenderParams;
 struct FocusRectangleOptions;
 enum class CalendarViewBaseItemChromeLayerPosition;
-enum ListViewBaseItemChromeLayerPosition;
+enum ListViewBaseItemChromeLayerPosition : int;
 
 // Interface for content rendering implementations:
 // This abstracts away the details of exactly which composition APIs are being used to generate content

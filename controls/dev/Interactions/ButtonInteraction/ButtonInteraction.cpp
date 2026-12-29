@@ -81,6 +81,8 @@ void ButtonInteraction::OnKeyDown(winrt::UIElement const& sender, winrt::KeyRout
                 RaiseInvoked(target);
             }
             break;
+        default:
+            break;
         }
     }
 }
@@ -104,6 +106,8 @@ void ButtonInteraction::OnKeyUp(winrt::UIElement const& sender, winrt::KeyRouted
                 RaiseInvoked(target);
             }
 
+            break;
+        default:
             break;
         }
     }

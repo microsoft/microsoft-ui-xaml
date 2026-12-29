@@ -12,6 +12,7 @@
 #include "VisualTreeHelper.h"
 #include "ElementSoundPlayerService_Partial.h"
 #include "MenuFlyoutSubItem.g.h"
+#include "Button.g.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -631,6 +632,21 @@ _Check_return_ HRESULT CascadingMenuHelper::OpenSubMenu()
 
             if (ownerAsControl)
             {
+                if (const auto button = ownerAsControl.AsOrNull<xaml_controls::IButton>())
+                {
+                    ctl::ComPtr<IFlyoutBase> flyout;
+                    IFC_RETURN(button->get_Flyout(&flyout));
+                    if (flyout)
+                    {
+                        bool canShow = false;
+                        IFC_RETURN(flyout.Cast<FlyoutBase>()->CanShowOnVisualTreeOf(ownerAsControl->GetHandle(), &canShow));
+                        if (!canShow)
+                        {
+                            return S_OK;
+                        }
+                    }
+                }
+
                 IFC_RETURN(EnsureCloseExistingSubItems());
 
                 double subItemWidth = 0;
@@ -708,13 +724,8 @@ _Check_return_ HRESULT CascadingMenuHelper::OpenSubMenu()
                 }
 
                 IFC_RETURN(ownerAsSubMenuOwner->OpenSubMenu(subMenuPosition));
-                BOOLEAN isNowOpen = FALSE;
-                IFC_RETURN(ownerAsSubMenuOwner->get_IsSubMenuOpen(&isNowOpen));
-                if (isNowOpen)
-                {
-                    IFC_RETURN(ownerAsSubMenuOwner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
-                    IFC_RETURN(ElementSoundPlayerService::RequestInteractionSoundForElementStatic(xaml::ElementSoundKind_Invoke, ownerAsControl.Get()));
-                }
+                IFC_RETURN(ownerAsSubMenuOwner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
+                IFC_RETURN(ElementSoundPlayerService::RequestInteractionSoundForElementStatic(xaml::ElementSoundKind_Invoke, ownerAsControl.Get()));
             }
         }
     }
