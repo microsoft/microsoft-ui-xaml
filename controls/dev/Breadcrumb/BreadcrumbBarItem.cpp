@@ -499,7 +499,7 @@ void BreadcrumbBarItem::InstantiateFlyout()
             // Create ItemsRepeater and set the DataTemplate
             const auto& ellipsisItemsRepeater = winrt::ItemsRepeater();
             ellipsisItemsRepeater.Name(s_ellipsisItemsRepeaterPartName);
-            winrt::AutomationProperties::SetName(ellipsisItemsRepeater, s_ellipsisItemsRepeaterAutomationName);
+            winrt::AutomationProperties::SetName(ellipsisItemsRepeater, ResourceAccessor::GetLocalizedStringResource(SR_AutomationNameEllipsisBreadcrumbBarItem));
             ellipsisItemsRepeater.HorizontalAlignment(winrt::HorizontalAlignment::Stretch);
 
             ellipsisItemsRepeater.Layout(winrt::StackLayout());
@@ -518,7 +518,7 @@ void BreadcrumbBarItem::InstantiateFlyout()
             m_ellipsisItemsRepeater.set(ellipsisItemsRepeater);
 
             // Name the flyout after the ellipsis button unless the template already set one.
-            if (winrt::AutomationProperties::GetName(ellipsisFlyout).empty())
+            if (ellipsisFlyout.ReadLocalValue(winrt::AutomationProperties::NameProperty()) == winrt::DependencyProperty::UnsetValue())
             {
                 winrt::AutomationProperties::SetName(ellipsisFlyout, ResourceAccessor::GetLocalizedStringResource(SR_AutomationNameEllipsisBreadcrumbBarItem));
             }

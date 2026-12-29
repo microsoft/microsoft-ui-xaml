@@ -223,7 +223,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
-        [TestProperty("Description", "The ellipsis flyout has the localized name of the ellipsis button, not a technical name. The technical name stays as its AutomationId.")]
+        [TestProperty("Description", "The ellipsis flyout has the localized name of the ellipsis button instead of a technical name, keeps its PART_EllipsisFlyout AutomationId, and preserves a custom template name.")]
         public void VerifyEllipsisFlyoutHasLocalizedName()
         {
             var items = new List<string>
@@ -271,14 +271,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.Fail("The presenter of the open ellipsis flyout was not found.");
                         return;
                     }
-                    var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
-                    var ellipsisPeer = ellipsis != null ? FrameworkElementAutomationPeer.CreatePeerForElement(ellipsis) : null;
-                    var expectedName = ellipsisPeer?.GetName();
-                    Verify.IsFalse(string.IsNullOrEmpty(expectedName), "The ellipsis item should have a localized UIA Name.");
                     var peer = FrameworkElementAutomationPeer.CreatePeerForElement(presenter);
-                    Verify.AreEqual(expectedName, peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
-                    Verify.AreNotEqual("EllipsisFlyout", peer.GetName(), "The flyout should not expose the unlocalized technical name.");
+                    Verify.AreEqual("More", peer.GetName(), "A screen reader should hear the localized name of the ellipsis button for its flyout.");
                     Verify.AreEqual("PART_EllipsisFlyout", peer.GetAutomationId(), "The flyout should keep its existing PART_EllipsisFlyout AutomationId.");
+                });
+
+                RunOnUI(() => CloseOpenPopups());
+                IdleSynchronizer.Wait();
+
+                // A custom template that sets AutomationProperties.Name on PART_EllipsisFlyout must keep its own name.
+                RunOnUI(() =>
+                {
+                    var ellipsis = GetRepeater(breadcrumb)?.TryGetElement(0) as BreadcrumbBarItem;
+                    Verify.IsNotNull(ellipsis, "The ellipsis container was not found for custom template test.");
+                    ellipsis.Template = (ControlTemplate)Microsoft.UI.Xaml.Markup.XamlReader.Load(
+                        "<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
+                        "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' " +
+                        "xmlns:controls='using:Microsoft.UI.Xaml.Controls' " +
+                        "TargetType='controls:BreadcrumbBarItem'>" +
+                        "<Grid x:Name='PART_LayoutRoot'>" +
+                        "<Grid.Resources>" +
+                        "<Flyout x:Name='PART_EllipsisFlyout' AutomationProperties.Name='Custom Overflow'/>" +
+                        "</Grid.Resources>" +
+                        "<Button x:Name='PART_ItemButton' Content='...'/>" +
+                        "</Grid></ControlTemplate>");
+                    ellipsis.ApplyTemplate();
+                    Content.UpdateLayout();
+                    InvokeItem(ellipsis);
+                });
+
+                IdleSynchronizer.Wait();
+
+                RunOnUI(() =>
+                {
+                    DependencyObject element = FindOpenDropDownRepeater();
+                    while (element != null && !(element is FlyoutPresenter))
+                    {
+                        element = VisualTreeHelper.GetParent(element);
+                    }
+                    var presenter = element as FlyoutPresenter;
+                    Verify.IsNotNull(presenter, "The presenter of the custom-templated ellipsis flyout was not found.");
+                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(presenter);
+                    Verify.AreEqual("Custom Overflow", peer.GetName(), "A custom template's AutomationProperties.Name on PART_EllipsisFlyout must be preserved.");
                 });
             }
             finally
