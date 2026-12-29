@@ -3518,6 +3518,58 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         task.wait();
     }
 
+    void ContentDialogIntegrationTests::SmokeLayerResizesWithXamlRoot()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto contentDialog = SetupContentDialogTest(ContentDialogContent::Default);
+        auto task = create_task(OpenContentDialog(contentDialog));
+
+        auto verifySmokeLayerCoversXamlRoot = [&]()
+        {
+            wf::Size xamlRootSize{};
+            RunOnUIThread([&]()
+            {
+                xaml::FrameworkElement^ smokeLayer = nullptr;
+                auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(contentDialog->XamlRoot);
+                for (unsigned int i = 0; i < popups->Size; ++i)
+                {
+                    auto child = dynamic_cast<xaml::FrameworkElement^>(popups->GetAt(i)->Child);
+                    if (child && child->Name == L"SmokeLayerBackground")
+                    {
+                        smokeLayer = child;
+                    }
+                }
+                VERIFY_IS_NOT_NULL(smokeLayer);
+
+                xamlRootSize = contentDialog->XamlRoot->Size;
+                LOG_OUTPUT(L"XamlRoot size: %f x %f, smoke layer size: %f x %f",
+                    xamlRootSize.Width, xamlRootSize.Height, smokeLayer->Width, smokeLayer->Height);
+                VERIFY_IS_LESS_THAN(std::abs(smokeLayer->Width - xamlRootSize.Width), 1.0);
+                VERIFY_IS_LESS_THAN(std::abs(smokeLayer->Height - xamlRootSize.Height), 1.0);
+            });
+            return xamlRootSize;
+        };
+
+        const auto initialSize = verifySmokeLayerCoversXamlRoot();
+
+        LOG_OUTPUT(L"Shrinking the window while the dialog is open.");
+        TestServices::WindowHelper->SetDesktopWindowSize(300, 300);
+        TestServices::WindowHelper->WaitForIdle();
+        const auto shrunkSize = verifySmokeLayerCoversXamlRoot();
+        VERIFY_IS_LESS_THAN(shrunkSize.Width, initialSize.Width);
+
+        LOG_OUTPUT(L"Growing the window while the dialog is open.");
+        TestServices::WindowHelper->SetDesktopWindowSize(800, 700);
+        TestServices::WindowHelper->WaitForIdle();
+        const auto grownSize = verifySmokeLayerCoversXamlRoot();
+        VERIFY_IS_GREATER_THAN(grownSize.Width, shrunkSize.Width);
+        VERIFY_IS_GREATER_THAN(grownSize.Height, shrunkSize.Height);
+
+        RunOnUIThread([&]() { contentDialog->Hide(); });
+        task.wait();
+    }
+
      void ContentDialogIntegrationTests::CanClickButtonsNotCoveredByDialogWithPlacementInPlace()
     {
         TestCleanupWrapper cleanup;

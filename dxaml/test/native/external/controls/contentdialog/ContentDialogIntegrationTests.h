@@ -470,6 +470,13 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(SmokeLayerResizesWithXamlRoot)
+        TEST_METHOD_PROPERTY(L"Description", L"Ensure that the smoke layer of an open ContentDialog in a XAML island follows the island size when the host window is resized. Regression test for GitHub issue #3577.")
+        TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")  // This test changes the window size, isolating it to reduce risk
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(CanUseContentDialogWithSmokeBackgroundPart)
         TEST_METHOD_PROPERTY(L"Description", L"Uses a ContentDialog style that includes a smoke background Rectangle which reflects theme brushes.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
