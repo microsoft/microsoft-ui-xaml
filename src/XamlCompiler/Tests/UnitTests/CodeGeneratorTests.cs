@@ -337,7 +337,7 @@ namespace UnitTests
             AssertCppWinRTDeferredNamedStrings("x:DeferLoadStrategy='Lazy'", "DeferLoadNamedStrings");
         }
 
-        private string GenerateVisualStatePage(string visualStateContent, CodeGenLanguage language, string siblings = "")
+        private string GenerateVisualStatePage(string visualStateContent, CodeGenLanguage language, string siblings = "", bool xBindDiagnostics = false)
         {
             // Everything under VisualStateManager.VisualStateGroups is created on demand by the
             // visual state manager, or never if the groups are not on a control's root element.
@@ -359,6 +359,12 @@ namespace UnitTests
 </Page>";
             DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
             var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "VisualStateBindings");
+            if (xBindDiagnostics)
+            {
+                // What EnableXBindDiagnostics (on by default in Debug builds) sets.
+                object projectInfo = context.ProjectInfo.Instance;
+                projectInfo.GetType().GetProperty("ShouldGenerateDisableXBind").SetValue(projectInfo, true);
+            }
             List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
                 context, new List<string> { xaml }, schema, language);
             return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
@@ -524,6 +530,133 @@ namespace UnitTests
         public void CodeGenerator_VisualStateBindings_SameNamedAttachedOwnersHaveDistinctKeptFields_CppWinRT()
         {
             AssertSameNamedAttachedOwnersHaveDistinctKeptFields(CodeGenLanguage.CppWinRT);
+        }
+
+        // Review case: v3:IsActive and notv3:IsActive on one trigger are two bindings of the same property under
+        // different conditional XAML namespaces, so each needs its own kept field and has-value flag.
+        private void AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage language)
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger " +
+                "xmlns:v3='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractPresent(Windows.Foundation.UniversalApiContract,3)' " +
+                "xmlns:notv3='http://schemas.microsoft.com/winfx/2006/xaml/presentation?IsApiContractNotPresent(Windows.Foundation.UniversalApiContract,3)' " +
+                "v3:IsActive='{x:Bind BoolProperty}' notv3:IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>",
+                language);
+
+            string[] kept = Regex.Matches(code, @"\bobj\d+IsActiveDeferredValue\w*")
+                .Cast<Match>().Select(m => m.Value).Where(name => !name.EndsWith("Set", StringComparison.Ordinal))
+                .Distinct().ToArray();
+            string[] flags = Regex.Matches(code, @"\bobj\d+IsActiveDeferredValue\w*Set\b")
+                .Cast<Match>().Select(m => m.Value).Distinct().ToArray();
+            Assert.AreEqual(2, kept.Length,
+                language + " does not keep the two conditional IsActive values in two fields (" + string.Join(", ", kept) + "):" +
+                Environment.NewLine + code);
+            Assert.AreEqual(2, flags.Length,
+                language + " does not use two has-value flags (" + string.Join(", ", flags) + "):" + Environment.NewLine + code);
+            foreach (string name in kept.Concat(flags))
+            {
+                // One declaration per field; a second one would not compile.
+                Assert.AreEqual(1, Regex.Matches(code,
+                    @"(?m)^[ \t]*(private[ \t]+[^\r\n;]+[ \t]|Private[ \t]+|bool[ \t]+|[\w:<>^]+[ \t]+)" + name + @"([ \t]+As[ \t]|[ \t]*[;{=])").Count,
+                    language + " declares " + name + " more than once:" + Environment.NewLine + code);
+            }
+            foreach (string name in kept)
+            {
+                Assert.IsTrue(Regex.IsMatch(code, @"Set_\w*StateTrigger_IsActive\([^\r\n;]*\b" + name + @"\b"),
+                    language + " never sets the trigger from " + name + ":" + Environment.NewLine + code);
+            }
+
+            if (language == CodeGenLanguage.CSharp)
+            {
+                foreach (ClassDeclarationSyntax type in CSharpSyntaxTree.ParseText(code).GetRoot()
+                    .DescendantNodes().OfType<ClassDeclarationSyntax>())
+                {
+                    string[] fields = type.Members.OfType<FieldDeclarationSyntax>()
+                        .SelectMany(field => field.Declaration.Variables).Select(variable => variable.Identifier.ValueText).ToArray();
+                    Assert.AreEqual(fields.Length, fields.Distinct(StringComparer.Ordinal).Count(),
+                        "Duplicate fields in " + type.Identifier.ValueText + ":" + Environment.NewLine + code);
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_CSharp()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.CSharp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_VisualBasic()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.VisualBasic);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_CppCX()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.Cpp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualStateBindings_ConditionalBindingsOfOnePropertyHaveDistinctKeptFields_CppWinRT()
+        {
+            AssertConditionalBindingsHaveDistinctKeptFields(CodeGenLanguage.CppWinRT);
+        }
+
+        // Review case: a DataTemplate binds to a named state trigger of the page, so the template's bindings class
+        // also connects the trigger. Only the page's bindings class owns the trigger's bindings (their kept values
+        // and, with x:Bind diagnostics, their disable flags), so only it may apply the kept value on connect.
+        private void AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage language)
+        {
+            string code = GenerateVisualStatePage(
+                "<VisualState.StateTriggers><StateTrigger x:Name='trigger' IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>",
+                language,
+                "<ContentControl><ContentControl.ContentTemplate><DataTemplate x:DataType='dll:BindPathParserClass'>" +
+                "<TextBlock Tag='{x:Bind trigger.IsActive}'/></DataTemplate></ContentControl.ContentTemplate></ContentControl>",
+                xBindDiagnostics: true);
+
+            string flagCheck = language == CodeGenLanguage.CSharp ? @"if \(this\.obj\d+IsActiveDeferredValueSet\)"
+                : language == CodeGenLanguage.VisualBasic ? @"If Me\.obj\d+IsActiveDeferredValueSet Then"
+                : @"if \(this->obj\d+IsActiveDeferredValueSet\)";
+            Assert.AreEqual(1, Regex.Matches(code, flagCheck).Count,
+                language + " applies the trigger's kept value outside the bindings class that owns it:" + Environment.NewLine + code);
+
+            if (language == CodeGenLanguage.CSharp)
+            {
+                // Each bindings class may only use the disable flags it declares.
+                foreach (ClassDeclarationSyntax type in CSharpSyntaxTree.ParseText(code).GetRoot()
+                    .DescendantNodes().OfType<ClassDeclarationSyntax>())
+                {
+                    var declared = new HashSet<string>(type.Members.OfType<FieldDeclarationSyntax>()
+                        .SelectMany(field => field.Declaration.Variables).Select(variable => variable.Identifier.ValueText));
+                    foreach (string used in type.DescendantNodes().OfType<IdentifierNameSyntax>()
+                        .Where(name => name.Ancestors().OfType<ClassDeclarationSyntax>().First() == type)
+                        .Select(name => name.Identifier.ValueText)
+                        .Where(name => Regex.IsMatch(name, @"^isobj\d+\w*Disabled$")).Distinct())
+                    {
+                        Assert.IsTrue(declared.Contains(used),
+                            type.Identifier.ValueText + " uses " + used + ", which it does not declare:" + Environment.NewLine + code);
+                    }
+                }
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_CSharp()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.CSharp);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_VisualBasic()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.VisualBasic);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_CppCX()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.Cpp);
         }
 
         [TestMethod]
