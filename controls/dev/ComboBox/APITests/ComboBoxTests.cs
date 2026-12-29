@@ -1706,22 +1706,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
-                // Select entry 0 while realized rows are around 60, so entry 0 is realized only for the selection box.
-                comboBox.SelectedIndex = 0;
-                Content.UpdateLayout();
-
                 var rows = comboBox.ItemsPanelRoot.Children;
                 int rowCountBefore = rows.Count;
-                var selectionBoxOnly = entries[0];
-                Verify.IsFalse(rows.Contains(selectionBoxOnly), "Entry 0 should only be realized for the selection box.");
+                int selectionOnlyIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) == null);
+                int targetRowIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
+                int nextSelectionIndex = Enumerable.Range(0, entries.Count).First(i => i != targetRowIndex && comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
 
-                // Move entry 0 into an existing realized row, change selection to clear the faceplate tracking,
-                // then replace its old non-row slot at index 0.
-                entries[60] = selectionBoxOnly;
-                comboBox.SelectedIndex = 61;
+                // Select an unrealized entry while rows are realized elsewhere, so it is realized only for the selection box.
+                comboBox.SelectedIndex = selectionOnlyIndex;
                 Content.UpdateLayout();
 
-                entries[0] = new ComboBoxItem { Content = "New 0" };
+                var selectionBoxOnly = entries[selectionOnlyIndex];
+                Verify.IsFalse(rows.Contains(selectionBoxOnly), "Selected entry should only be realized for the selection box.");
+
+                // Move that item into an existing realized row, change selection to clear the faceplate tracking,
+                // then replace its old non-row slot.
+                entries[targetRowIndex] = selectionBoxOnly;
+                comboBox.SelectedIndex = nextSelectionIndex;
+                Content.UpdateLayout();
+
+                entries[selectionOnlyIndex] = new ComboBoxItem { Content = "New selection-only" };
                 Content.UpdateLayout();
 
                 Verify.AreEqual(rowCountBefore, comboBox.ItemsPanelRoot.Children.Count,
