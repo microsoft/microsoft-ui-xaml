@@ -149,6 +149,8 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
             case KnownPropertyIndex::Window_MaxHeight:
                 IFC_RETURN(window->put_MaxHeight(value));
                 break;
+            default:
+                break;
             }
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
@@ -163,6 +165,8 @@ _Check_return_ HRESULT CWindow::SetValue(_In_ const SetValueParams& args)
                 static_cast<ABI::Microsoft::UI::Xaml::WindowStartupLocation>(args.m_value.AsEnum())));
         }
         return S_OK; // EARLY EXIT! We don't want to call super::SetValue() because we don't want to set the DP
+    default:
+        break;
     }
 
     return CDependencyObject::SetValue(args);

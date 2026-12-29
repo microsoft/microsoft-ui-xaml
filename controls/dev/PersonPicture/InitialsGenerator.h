@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <cstdint>
+
     /// <summary>
     /// Value indicating the general character set for a given character.
     /// </summary>
@@ -65,13 +67,13 @@ public:
     static CharacterType GetCharacterType(const wstring_view &str);
 
     /// <summary>
-    /// Helper function which indicates the character-set of a given character.
+    /// Helper function which indicates the character-set of a given Unicode code point.
     /// </summary>
-    /// <param name="character">Character for which to detect character-set.</param>
+    /// <param name="codePoint">Unicode code point for which to detect character-set.</param>
     /// <returns>
     /// Character set of the string: Latin, Symbolic, Glyph, or other.
     /// </returns>
-    static CharacterType GetCharacterType(wchar_t character);
+    static CharacterType GetCharacterType(std::uint32_t codePoint);
 
 private:
     /// <summary>

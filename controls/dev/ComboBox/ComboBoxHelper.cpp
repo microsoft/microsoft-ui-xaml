@@ -8,8 +8,8 @@
 #include "ResourceAccessor.h"
 
 static constexpr auto c_popupBorderName = L"PopupBorder"sv;
+static constexpr auto c_popupBackdropName = L"PopupBackdrop"sv;
 static constexpr auto c_editableTextName = L"EditableText"sv;
-static constexpr auto c_editableTextBorderName = L"BorderElement"sv;
 static constexpr auto c_overlayCornerRadiusKey = L"OverlayCornerRadius"sv;
 GlobalDependencyProperty ComboBoxHelper::s_DropDownEventRevokersProperty{ nullptr };
 
@@ -65,6 +65,11 @@ void ComboBoxHelper::OnKeepInteriorCornersSquarePropertyChanged(
         else
         {
             comboBox.SetValue(DropDownEventRevokersProperty(), nullptr);
+            // Nothing updates the backdrop from here on, so don't leave it over a brush that changes later.
+            if (auto popupBackdrop = GetTemplateChildT<winrt::SystemBackdropElement>(c_popupBackdropName, comboBox))
+            {
+                popupBackdrop.Visibility(winrt::Visibility::Collapsed);
+            }
         }
     }
 }
@@ -72,12 +77,32 @@ void ComboBoxHelper::OnKeepInteriorCornersSquarePropertyChanged(
 void ComboBoxHelper::OnDropDownOpened(const winrt::IInspectable& sender, const winrt::IInspectable& args)
 {
     auto comboBox = sender.as<winrt::ComboBox>();
+    auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, comboBox);
+    auto popupBackdrop = GetTemplateChildT<winrt::SystemBackdropElement>(c_popupBackdropName, comboBox);
+    // There are no revokers if an earlier DropDownOpened handler turned KeepInteriorCornersSquare off.
+    auto revokers = comboBox.GetValue(DropDownEventRevokersProperty()).try_as<ComboBoxDropDownEventRevokers>();
+    if (popupBorder && popupBackdrop && revokers)
+    {
+        UpdateBackdropVisibility(comboBox);
+        // The app can change PopupBorder's Background while the dropdown is open. A theme or high contrast change updates it
+        // before Tag, so watch both.
+        winrt::DependencyPropertyChangedCallback onBrushChanged{ [weakComboBox = winrt::make_weak(comboBox)](auto const&, auto const&)
+        {
+            if (auto comboBox = weakComboBox.get())
+            {
+                UpdateBackdropVisibility(comboBox);
+            }
+        } };
+        revokers->m_popupBorderBackgroundChangedRevoker = RegisterPropertyChanged(popupBorder, winrt::Border::BackgroundProperty(), onBrushChanged);
+        revokers->m_backdropTagChangedRevoker = RegisterPropertyChanged(popupBackdrop, winrt::FrameworkElement::TagProperty(), onBrushChanged);
+    }
+
     // We need to know whether the dropDown opens above or below the ComboBox in order to update corner radius correctly.
     // Sometimes TransformToPoint value is incorrect because popup is not fully opened when this function gets called.
     // Use dispatcher to make sure we get correct VerticalOffset.
     if(auto dispatcherQueue = winrt::DispatcherQueue::GetForCurrentThread())
     {
-        auto result = dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler([comboBox]()
+        (void)dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler([comboBox]()
         {
             UpdateCornerRadius(comboBox, /*IsDropDownOpen=*/true);
         }));
@@ -88,6 +113,19 @@ void ComboBoxHelper::OnDropDownClosed(const winrt::IInspectable& sender, const w
 {
     auto comboBox = sender.as<winrt::ComboBox>();
     UpdateCornerRadius(comboBox, /*IsDropDownOpen=*/false);
+}
+
+// Shows PopupBackdrop only while PopupBorder draws the default brush, which PopupBackdrop has in its Tag. Any other brush,
+// such as an app's or high contrast's, stays visible.
+void ComboBoxHelper::UpdateBackdropVisibility(const winrt::ComboBox& comboBox)
+{
+    auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, comboBox);
+    auto popupBackdrop = GetTemplateChildT<winrt::SystemBackdropElement>(c_popupBackdropName, comboBox);
+    if (popupBorder && popupBackdrop)
+    {
+        const bool isDefaultBrush = popupBorder.Background() == popupBackdrop.Tag();
+        popupBackdrop.Visibility(isDefaultBrush ? winrt::Visibility::Visible : winrt::Visibility::Collapsed);
+    }
 }
 
 void ComboBoxHelper::UpdateCornerRadius(const winrt::ComboBox& comboBox, bool isDropDownOpen)
@@ -110,12 +148,18 @@ void ComboBoxHelper::UpdateCornerRadius(const winrt::ComboBox& comboBox, bool is
             textBoxRadius = cornerRadiusConverter->Convert(textBoxRadius, textBoxRadiusFilter);
         }
 
-        if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, comboBox))
+        const auto controlProtected = comboBox.as<winrt::IControlProtected>();
+        if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
         {
             popupBorder.CornerRadius(popupRadius);
         }
 
-        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, comboBox))
+        if (auto popupBackdrop = GetTemplateChildT<winrt::SystemBackdropElement>(c_popupBackdropName, controlProtected))
+        {
+            popupBackdrop.CornerRadius(popupRadius);
+        }
+
+        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, controlProtected))
         {
             textBox.CornerRadius(textBoxRadius);
         }
@@ -125,9 +169,10 @@ void ComboBoxHelper::UpdateCornerRadius(const winrt::ComboBox& comboBox, bool is
 bool ComboBoxHelper::IsPopupOpenDown(const winrt::ComboBox& comboBox)
 {
     double verticalOffset = 0;
-    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, comboBox))
+    const auto controlProtected = comboBox.as<winrt::IControlProtected>();
+    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
     {
-        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, comboBox))
+        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_editableTextName, controlProtected))
         {
             const auto transform = popupBorder.TransformToVisual(textBox);
             const auto popupTop = transform.TransformPoint(winrt::Point(0, 0));

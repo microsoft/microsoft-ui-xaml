@@ -36,8 +36,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             Border content = null;
             FrameworkElement target = null;
             int bringingIntoViewCount = 0;
+            int bringIntoViewRequestedCount = 0;
             AutoResetEvent scrollPresenterLoadedEvent = new AutoResetEvent(false);
+            AutoResetEvent bringIntoViewRequestedEvent = new AutoResetEvent(false);
             AutoResetEvent scrollPresenterViewChangedEvent = new AutoResetEvent(false);
+            TypedEventHandler<UIElement, BringIntoViewRequestedEventArgs> bringIntoViewRequestedHandler = (sender, args) =>
+            {
+                bringIntoViewRequestedCount++;
+                bringIntoViewRequestedEvent.Set();
+            };
             TypedEventHandler<ScrollPresenter, ScrollingBringingIntoViewEventArgs> bringingIntoViewHandler = (sender, args) =>
             {
                 bringingIntoViewCount++;
@@ -68,12 +75,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.IsNotNull(target, "Precondition: the 13th child of the StackPanel");
                         Verify.AreEqual(0.0, scrollPresenter.VerticalOffset, "Precondition: the view starts at the top");
 
+                        // ScrollPresenter hooks BringIntoViewRequested in its constructor, so this handler runs
+                        // strictly after ScrollPresenter::OnBringIntoViewRequestedHandler for each request.
+                        scrollPresenter.AddHandler(UIElement.BringIntoViewRequestedEvent, bringIntoViewRequestedHandler, true);
                         scrollPresenter.BringingIntoView += bringingIntoViewHandler;
                         scrollPresenter.ViewChanged += viewChangedHandler;
 
                         Log.Comment("(1) StartBringIntoView on a Collapsed target.");
                         target.Visibility = Visibility.Collapsed;
                         scrollPresenter.UpdateLayout();
+                        bringIntoViewRequestedEvent.Reset();
                         target.StartBringIntoView(new BringIntoViewOptions() { AnimationDesired = false });
                     }
                     catch (Exception e)
@@ -81,19 +92,25 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.Fail("Unexpected exception on the UI thread: " + e);
                     }
                 });
+                // Wait for the async BringIntoViewRequested event to actually be delivered to ScrollPresenter
+                // while the target is still Collapsed (IdleSynchronizer.Wait alone can return before
+                // CXcpDispatcher drains the queued WM_SCRIPT_CALL_BACK behind WM_INTERNAL_TICK).
+                WaitForEvent("Waiting for (1) ScrollPresenter.BringIntoViewRequested event", bringIntoViewRequestedEvent);
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
                     try
                     {
-                        Verify.AreEqual(0, bringingIntoViewCount, "(1) A collapsed target raises no BringingIntoView event (checked once the UI thread is idle)");
+                        Verify.AreEqual(1, bringIntoViewRequestedCount, "(1) BringIntoViewRequested reached ScrollPresenter while target was collapsed");
+                        Verify.AreEqual(0, bringingIntoViewCount, "(1) A collapsed target raises no BringingIntoView event");
                         Verify.AreEqual(0.0, scrollPresenter.VerticalOffset, "(1) The view does not move for a collapsed target");
 
                         Log.Comment("(2) StartBringIntoView on a visible target inside a Collapsed ScrollPresenter.Content.");
                         target.Visibility = Visibility.Visible;
                         content.Visibility = Visibility.Collapsed;
                         scrollPresenter.UpdateLayout();
+                        bringIntoViewRequestedEvent.Reset();
                         target.StartBringIntoView(new BringIntoViewOptions() { AnimationDesired = false });
                     }
                     catch (Exception e)
@@ -101,18 +118,21 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         Verify.Fail("Unexpected exception on the UI thread: " + e);
                     }
                 });
+                WaitForEvent("Waiting for (2) ScrollPresenter.BringIntoViewRequested event", bringIntoViewRequestedEvent);
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
                     try
                     {
-                        Verify.AreEqual(0, bringingIntoViewCount, "(2) A target inside collapsed content raises no BringingIntoView event (checked once the UI thread is idle)");
+                        Verify.AreEqual(2, bringIntoViewRequestedCount, "(2) BringIntoViewRequested reached ScrollPresenter while content was collapsed");
+                        Verify.AreEqual(0, bringingIntoViewCount, "(2) A target inside collapsed content raises no BringingIntoView event");
                         Verify.AreEqual(0.0, scrollPresenter.VerticalOffset, "(2) The view does not move for a target inside collapsed content");
 
                         Log.Comment("(3) StartBringIntoView on the visible target with visible content.");
                         content.Visibility = Visibility.Visible;
                         scrollPresenter.UpdateLayout();
+                        bringIntoViewRequestedEvent.Reset();
                         scrollPresenterViewChangedEvent.Reset();
                         target.StartBringIntoView(new BringIntoViewOptions() { AnimationDesired = false });
                     }
@@ -123,8 +143,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 });
 
                 // BringingIntoView is raised asynchronously after StartBringIntoView returns and before the view starts to move, so
-                // it is counted once the ViewChanged event of (3) arrived. A late event from (1) or (2) would also have arrived by
-                // then and makes the total larger than one.
+                // it is counted once both BringIntoViewRequested and ViewChanged of (3) arrived.
+                WaitForEvent("Waiting for (3) ScrollPresenter.BringIntoViewRequested event", bringIntoViewRequestedEvent);
                 WaitForEvent("Waiting for ScrollPresenter.ViewChanged event", scrollPresenterViewChangedEvent);
                 IdleSynchronizer.Wait();
 
@@ -133,6 +153,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     try
                     {
                         Log.Comment("Final view - VerticalOffset={0}", scrollPresenter.VerticalOffset);
+                        Verify.AreEqual(3, bringIntoViewRequestedCount, "(3) All three BringIntoViewRequested events reached ScrollPresenter");
                         Verify.AreEqual(1, bringingIntoViewCount, "(3) Exactly one BringingIntoView event in total");
                         Verify.AreEqual(1083.0, scrollPresenter.VerticalOffset, "(3) The visible target is brought into view");
                         Verify.AreEqual(0.0, scrollPresenter.HorizontalOffset, "(3) The horizontal offset does not change");
@@ -153,6 +174,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     if (scrollPresenter != null)
                     {
+                        scrollPresenter.RemoveHandler(UIElement.BringIntoViewRequestedEvent, bringIntoViewRequestedHandler);
                         scrollPresenter.BringingIntoView -= bringingIntoViewHandler;
                         scrollPresenter.ViewChanged -= viewChangedHandler;
                     }

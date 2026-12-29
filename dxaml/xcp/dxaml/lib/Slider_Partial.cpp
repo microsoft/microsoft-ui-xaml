@@ -149,6 +149,9 @@ Slider::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC_RETURN(UpdateVisualState());
             break;
 #endif
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -2270,6 +2273,8 @@ Slider::OnTickPlacementChanged()
         break;
     case xaml_primitives::TickPlacement_Inline:
         inlineVisibility = xaml::Visibility_Visible;
+        break;
+    case xaml_primitives::TickPlacement_None:
         break;
     }
 

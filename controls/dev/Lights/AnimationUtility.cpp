@@ -25,6 +25,8 @@ void SetValueDirect(const winrt::SpotLight& target, const SpotlightProperty prop
     case SpotlightProperty::Direction:
         target.Direction(value);
         break;
+    default:
+        break;
     }
 }
 
@@ -59,6 +61,8 @@ void SetValueDirect(const winrt::SpotLight& target, const SpotlightProperty prop
     case SpotlightProperty::OuterConeIntensity:
         target.OuterConeIntensity(value);
         break;
+    default:
+        break;
     }
 }
 
@@ -71,6 +75,8 @@ void SetValueDirect(const winrt::CompositionPropertySet& target, const Spotlight
         break;
     case SpotlightProperty::OuterConeColor:
         target.InsertColor(L"OuterConeColor", value);
+        break;
+    default:
         break;
     }
 }

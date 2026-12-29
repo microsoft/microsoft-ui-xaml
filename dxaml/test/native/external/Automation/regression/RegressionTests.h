@@ -38,6 +38,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates proper handling in AutomationPeer if corresponding UIElement is dtor'd")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateRatingControlValueInArabic)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the value of a RatingControl has the rating and the maximum in the same digits in a language with digits of its own.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateListViewDuplicateItemPeers)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies duplicate ListView items do not repeat automation peer identities or cycle sibling navigation.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

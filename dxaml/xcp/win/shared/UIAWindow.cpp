@@ -666,7 +666,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::GetRuntimeId(_Out_ SAFEARRAY ** pRetVal)
 
         unique_safearray safeArray(SafeArrayCreateVector(VT_I4, 0, _countof(rId)));
         IFCOOMFAILFAST(safeArray.get());
-        for (LONG i = 0; i < _countof(rId); i++)
+        for (LONG i = 0; i < static_cast<LONG>(_countof(rId)); i++)
         {
             IFC_RETURN(SafeArrayPutElement(safeArray.get(), &i, &(rId[i])));
         }
@@ -791,6 +791,10 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::NavigateImpl(_In_ NavigateDirection direct
                 case NavigateDirection_PreviousSibling:
                     IFCFAILFAST(contentIslandAutomation->get_PreviousSiblingAutomationProvider(&nextProvider));
                     break;
+
+                case NavigateDirection_FirstChild:
+                case NavigateDirection_LastChild:
+                    break;
             }
 
             if (nextProvider)
@@ -828,6 +832,11 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::NavigateImpl(_In_ NavigateDirection direct
                         IFC(wrapper->QueryInterface(__uuidof(IRawElementProviderFragment), reinterpret_cast<void**>(&pFrag)));
                     }
                 }
+                break;
+
+            case NavigateDirection_Parent:
+            case NavigateDirection_NextSibling:
+            case NavigateDirection_PreviousSibling:
                 break;
         }
     }
@@ -991,13 +1000,12 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::ElementProviderFromPointImpl(_In_ double x
             xref_ptr<CAutomationPeer> spAPParent;
 
             CAutomationPeer* pAPEventsSourceNoRef = spAP->GetAPEventsSource();
-            XINT32 cChildren = 0;
             if (pAPEventsSourceNoRef)
             {
                 spAP = pAPEventsSourceNoRef;
             }
 
-            cChildren = spAP->GetChildren(&pAPChildren);
+            static_cast<void>(spAP->GetChildren(&pAPChildren));
             delete[] pAPChildren;
             pAPChildren = nullptr;
 
@@ -2067,6 +2075,8 @@ EVENTID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationEvents eEvent)
             return m_pUIAIds->TextEdit_ConversionTargetChanged_Event;
         case UIAXcp::AELayoutInvalidated:
             return m_pUIAIds->LayoutInvalidated_Event;
+        case UIAXcp::AENotification:
+            return (EVENTID)0;
     };
 
     return (EVENTID)0;
@@ -2093,6 +2103,8 @@ CONTROLTYPEID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationControlType e
             return m_pUIAIds->ListItem_ControlType;
         case UIAXcp::ACTList:
             return m_pUIAIds->List_ControlType;
+        case UIAXcp::ACTFlipView:
+            return (CONTROLTYPEID)0;
         case UIAXcp::ACTMenu:
             return m_pUIAIds->Menu_ControlType;
         case UIAXcp::ACTMenuBar:
@@ -2208,6 +2220,20 @@ PROPERTYID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationProperties eProp
             return m_pUIAIds->IsPassword_Property;
         case UIAXcp::APIsRequiredForFormProperty:
             return m_pUIAIds->IsRequiredForForm_Property;
+        case UIAXcp::APStructureChangeType_ChildrenBulkRemovedProperty:
+        case UIAXcp::APStructureChangeType_ChildrenBulkAddedProperty:
+        case UIAXcp::APStructureChangeType_ChildrenInvalidatedProperty:
+        case UIAXcp::APStructureChangeType_ChildAddedProperty:
+        case UIAXcp::APStructureChangeType_ChildRemovedProperty:
+        case UIAXcp::APStructureChangeType_ChildernReorderedProperty:
+        case UIAXcp::APParentProperty:
+        case UIAXcp::APAccessibilityViewProperty:
+        case UIAXcp::APAnnotationsProperty:
+        case UIAXcp::APEmptyProperty:
+        case UIAXcp::APLandmarkTypeProperty:
+        case UIAXcp::APLocalizedLandmarkTypeProperty:
+        case UIAXcp::APHeadingLevelProperty:
+            return (PROPERTYID)0;
         case UIAXcp::APAnnotationTypeIdProperty:
             return m_pUIAIds->Annotation_AnnotationTypeId_Property;
         case UIAXcp::APAnnotationTypeNameProperty:
