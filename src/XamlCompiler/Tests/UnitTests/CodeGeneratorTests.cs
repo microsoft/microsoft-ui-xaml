@@ -625,7 +625,8 @@ namespace UnitTests
 
             string flagCheck = language == CodeGenLanguage.CSharp ? @"if \(this\.obj\d+IsActiveDeferredValueSet\)"
                 : language == CodeGenLanguage.VisualBasic ? @"If Me\.obj\d+IsActiveDeferredValueSet Then"
-                : @"if \(this->obj\d+IsActiveDeferredValueSet\)";
+                : language == CodeGenLanguage.Cpp ? @"if \(this->obj\d+IsActiveDeferredValueSet\)"
+                : @"if \(obj\d+IsActiveDeferredValueSet\)";
             Assert.AreEqual(1, Regex.Matches(code, flagCheck).Count,
                 language + " applies the trigger's kept value outside the bindings class that owns it:" + Environment.NewLine + code);
 
@@ -665,6 +666,14 @@ namespace UnitTests
         public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_CppCX()
         {
             AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.Cpp);
+        }
+
+        // C++/WinRT emits the binding setters per bindings class, so a replay in the template's class would
+        // call a setter that only the page's class declares.
+        [TestMethod]
+        public void CodeGenerator_OuterScopeStateTrigger_ReplaysOnlyInOwningScope_CppWinRT()
+        {
+            AssertOuterScopeStateTriggerReplaysOnlyInOwningScope(CodeGenLanguage.CppWinRT);
         }
 
         [TestMethod]
