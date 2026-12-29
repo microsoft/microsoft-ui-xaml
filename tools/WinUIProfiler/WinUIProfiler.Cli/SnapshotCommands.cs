@@ -37,7 +37,8 @@ internal static class SnapshotCommands
                 "tree" => new[] { "--tree", "--node", "--depth" },
                 "node" or "matches" => ["--tree", "--node"],
                 "diff" => ["--tree", "--node", "--side", "--changes", "--properties"],
-                "resources" or "memory" => [],
+                "resources" => [],
+                "memory" => ["--element", "--shared", "--unmatched"],
                 "list" => [],
                 "history" => ["--tree", "--node", "--session"],
                 _ => throw new ArgumentException($"Unknown snapshot command '{command}'.")
@@ -56,7 +57,8 @@ internal static class SnapshotCommands
             if (command == "list")
                 return await ListAsync(options.Files[0], options.Json, output, error, cancellationToken).ConfigureAwait(false);
             if (command == "memory")
-                return await SnapshotMemoryCommand.RunAsync(options.Files[0], options.Json, output, cancellationToken).ConfigureAwait(false);
+                return await SnapshotMemoryCommand.RunAsync(options.Files[0], options.Json, options.Get("--element"),
+                    options.Has("--shared"), options.Has("--unmatched"), output, cancellationToken).ConfigureAwait(false);
             var kind = options.Get("--tree") switch
             {
                 null or "xaml" => SnapshotTreeKind.Xaml,
@@ -263,8 +265,10 @@ internal static class SnapshotCommands
             snapshot diff <before.json> <after.json> [--tree xaml|composition] [--node ID --side before|after]
               [--changes all|unchanged|added,removed,properties,moved,reordered] [--properties all|changed] [--json]
             snapshot resources <file.json> [<after.json>] [--json]
-            snapshot memory <file.json|session.sqlite> [--json]
+            snapshot memory <file.json|session.sqlite> [--element 0xADDRESS|--shared|--unmatched] [--json]
             snapshot history <file.json> --node ID --session <session.sqlite> [--tree xaml|composition] [--json]
+              --element shows what one element uses; --shared lists what several elements can use;
+              --unmatched lists memory without an element.
             Node IDs are decimal, local to a capture and tree; diff --node defaults to the after side.
             Depth 0 shows only the selected node(s); the default is unlimited. JSON trees/diffs are flat.
             Diff filters retain ancestor context and cross-tree matches. Null means unavailable, not zero.
@@ -496,6 +500,7 @@ internal static class SnapshotCommands
         private readonly Dictionary<string, string?> values = new(StringComparer.Ordinal);
         internal bool Json => values.ContainsKey("--json");
         internal bool Help => values.ContainsKey("--help");
+        internal bool Has(string name) => values.ContainsKey(name);
         internal string? Get(string name) => values.GetValueOrDefault(name);
 
         internal static Options Parse(IEnumerable<string> arguments, string[] allowed)
@@ -517,6 +522,7 @@ internal static class SnapshotCommands
                 if (result.values.ContainsKey(arg)) throw new ArgumentException($"Duplicate option {arg}.");
                 if (arg is "--json" or "--help") { result.values.Add(arg, null); continue; }
                 if (!allowed.Contains(arg, StringComparer.Ordinal)) throw new ArgumentException($"Unknown option {arg}.");
+                if (arg is "--shared" or "--unmatched") { result.values.Add(arg, null); continue; }
                 if (!iterator.MoveNext() || iterator.Current.StartsWith("--", StringComparison.Ordinal))
                     throw new ArgumentException($"{arg} requires a value.");
                 result.values.Add(arg, iterator.Current);

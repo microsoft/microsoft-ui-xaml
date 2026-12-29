@@ -43,7 +43,7 @@ internal static class MemoryLedgerCodec
         if (ledger.Status == MemoryLedger.Failed)
         {
             Check(!string.IsNullOrEmpty(ledger.Reason) && ledger.Rows!.Count == 0 && ledger.TotalBytes == 0 && ledger.VisibleBytes == 0 &&
-                ledger.UnknownRanges!.Count == 0 && ledger.Attribution is null, "failure has no reason or has rows");
+                ledger.UnknownRanges!.Count == 0 && ledger.Attribution is null && ledger.Objects is null, "failure has no reason or has rows");
             return ledger;
         }
 
@@ -62,7 +62,81 @@ internal static class MemoryLedgerCodec
         Check(unknown == ledger.Rows.Where(row => row is { Kind: "unknown", ParentId: null }).Sum(row => row.Bytes),
             "unknown ranges disagree with their row");
         if (ledger.Attribution is { } attribution) CheckAttribution(attribution, ledger.TotalBytes);
+        if (ledger.Objects is { } objects) CheckObjects(objects, ledger.TotalBytes);
         return ledger;
+    }
+
+    private static void CheckObjects(MemoryObjectMap value, long total)
+    {
+        Check(value.Version == MemoryObjectMap.CurrentVersion, "object version is not supported");
+        Check(value.Status is MemoryObjectMap.Complete or MemoryObjectMap.Partial, "object status is unknown");
+        Check(value.Producers is { Count: <= MemoryObjectMapper.MaximumProducers } && value.Producers.All(item => item is not null) &&
+            value.Items is { Count: <= 3 * MemoryObjectMapper.MaximumItems } && value.Items.All(item => item is not null) &&
+            value.Mismatches is { Count: <= MemoryObjectMapper.MaximumMismatches } && value.Mismatches.All(item => item is not null) &&
+            value.Textures is { Count: <= MemoryObjectMapper.MaximumTextures } && value.Textures.All(item => item is not null) &&
+            value.Notes is { Count: <= 64 } && value.Totals is { Elements: not null, Shared: not null, NoUser: not null, NoObject: not null, Changed: not null },
+            "object lists are missing or too long");
+        foreach (var note in value.Notes!) Text(note);
+        foreach (var producer in value.Producers!)
+        {
+            Text(producer.Module);
+            Text(producer.Layer);
+            Check(producer.Expected >= 0 && producer.Received >= 0 && producer.Objects >= 0 && double.IsFinite(producer.DurationMs) &&
+                producer.DurationMs >= 0, "an object rundown is invalid");
+            if (producer.Targets is not { } targets) continue;
+            Check(targets.Count <= MemoryObjectMapper.MaximumTargets && targets.All(target => target is
+                { ThreadId: >= 0, Objects: >= 0, HeldMs: null or (>= 0 and < double.PositiveInfinity), Status: null or >= 0 }), "an object rundown is invalid");
+            foreach (var target in targets) Address(target.Id);
+        }
+
+        var totals = value.Totals!;
+        MemoryObjectPart[] parts = [totals.Elements!, totals.Shared!, totals.NoUser!, totals.NoObject!, totals.Changed!];
+        Check(parts.All(part => part.ResidentBytes >= 0 && part.Bytes >= 0 && part.Blocks >= 0 && part.Objects >= 0 && part.OmittedObjects >= 0 &&
+            part.OmittedResidentBytes >= 0) && totals.OtherResidentBytes >= 0 && totals.SameMemoryBytes >= 0, "object totals are negative");
+        Check(totals.TotalBytes == total && parts.Select(part => part.ResidentBytes).Aggregate(totals.OtherResidentBytes, Add) == total,
+            "objects do not sum to the total");
+        foreach (var item in value.Items!)
+        {
+            Address(item.Id);
+            Text(item.Use);
+            Text(item.Layer);
+            Text(item.Kind);
+            Text(item.TypeName, optional: true);
+            Text(item.Name, optional: true);
+            Check(item.Use is MemoryObjectMap.Element or MemoryObjectMap.Shared or MemoryObjectMap.NoUser && item.ResidentBytes >= 0 && item.Bytes >= 0 &&
+                item.Blocks >= 0 && item.Users is { Count: <= MemoryObjectMapper.MaximumUsers } && item.Users.Count <= item.UserCount &&
+                item.UserCount == 0 == (item.Use == MemoryObjectMap.NoUser) && item.Users.All(user => user is not null), "an object is invalid");
+            foreach (var user in item.Users!)
+            {
+                Address(user.Id);
+                Text(user.TypeName, optional: true);
+                Text(user.Name, optional: true);
+            }
+        }
+
+        foreach (var (use, part) in new[] { (MemoryObjectMap.Element, parts[0]), (MemoryObjectMap.Shared, parts[1]), (MemoryObjectMap.NoUser, parts[2]) })
+        {
+            var listed = value.Items.Where(item => item.Use == use).ToArray();
+            Check(listed.Length + part.OmittedObjects == part.Objects && listed.Select(item => item.ResidentBytes).Aggregate(part.OmittedResidentBytes, Add) ==
+                part.ResidentBytes && listed.DistinctBy(item => item.Id).Count() == listed.Length, $"objects do not sum to '{use}'");
+        }
+
+        Check(value.MismatchCount >= value.Mismatches!.Count && value.TextureCount >= value.Textures!.Count && value.DroppedLinks >= 0, "object counts are invalid");
+        foreach (var item in value.Mismatches)
+        {
+            Address(item.ObjectId);
+            Address(item.Address);
+            Text(item.Reason);
+            Check(item.ExpectedBytes >= 0 && item.FoundBytes >= 0, "a mismatch is invalid");
+        }
+
+        foreach (var texture in value.Textures!)
+        {
+            Address(texture.Id);
+            if (texture.OwnerId is not null) Address(texture.OwnerId);
+            Check(texture.Width >= 0 && texture.Height >= 0 && texture.Format >= 0 && texture.MipLevels >= 0 && texture.ArraySize >= 0 &&
+                texture.SampleCount >= 0, "a texture is invalid");
+        }
     }
 
     private static void CheckAttribution(MemoryAttribution value, long total)
@@ -78,6 +152,7 @@ internal static class MemoryLedgerCodec
         var coverage = value.Coverage!;
         long[] layers = [coverage.LayerBytes, coverage.SharedBytes, coverage.NoLayerBytes];
         long[] names = [coverage.TypeBytes, coverage.FunctionBytes, coverage.CallSiteBytes, coverage.CategoryBytes, coverage.UnnamedBytes];
+        Check(coverage.InferredBytes >= 0 && coverage.InferredBytes <= Math.Min(coverage.NoLayerBytes, coverage.UnnamedBytes), "the inferred memory is invalid");
         Check(layers.Concat(names).All(bytes => bytes >= 0) && coverage.TotalBytes == total && layers.Aggregate(0L, Add) == total &&
             names.Aggregate(0L, Add) == total, "coverage does not sum to the total");
         foreach (var table in value.TagTables!)

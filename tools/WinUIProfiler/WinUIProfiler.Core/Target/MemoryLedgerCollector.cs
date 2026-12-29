@@ -10,7 +10,7 @@ namespace WinUIProfiler.Engine.Target;
 
 // The full lists behind a ledger. They go only into the session recording. Paths are by allocation address.
 internal sealed record MemoryLedgerDetail(LedgerRegion[] Regions, LedgerHeap[] Heaps, LedgerBlock[] Blocks,
-    IReadOnlyDictionary<ulong, string> Paths, MemoryNameList? Names = null);
+    IReadOnlyDictionary<ulong, string> Paths, MemoryNameList? Names = null, MemoryObjectDetail? Objects = null);
 
 internal sealed record MemoryLedgerCapture(MemoryLedger Ledger, MemoryLedgerDetail? Detail);
 
@@ -19,7 +19,8 @@ internal sealed record NtdllSymbols(string? Path, string? Identity, string? Prob
 
 // What one walk of the target measured. Building the rows happens later, without holding up the target.
 internal sealed record MemoryMeasurement(ProcessInstanceKey Target, string Phase, NtdllSymbols Symbols, DateTime StartUtc,
-    long StartQpc, NativeLedgerCapture? Native, string? Problem, HeapStackSnapshot? Stacks = null, string? NoStacksReason = null)
+    long StartQpc, NativeLedgerCapture? Native, string? Problem, HeapStackSnapshot? Stacks = null, string? NoStacksReason = null,
+    MemoryObjectCapture? Objects = null, string? NoObjectsReason = null, IReadOnlyList<WarpRegion>? Warp = null)
 {
     // A walk that failed early has no end time.
     internal TimeSpan Age => Stopwatch.GetElapsedTime(Native?.Summary.EndQpc is > 0 and var end ? (long)end : StartQpc);
@@ -120,8 +121,24 @@ internal static class MemoryLedgerCollector
             Unnamed = [],
             Notes = [$"Names below the layers, tag tables and unnamed parts: {NotStoredForSize}", .. attribution.Notes.Take(63)]
         } : null,
-        Notes = [$"Rows below the top level, regions and blocks: {NotStoredForSize}", .. ledger.Notes.Take(63)]
+        Objects = ledger.Objects is { } objects ? objects with
+        {
+            Items = [],
+            Mismatches = [],
+            Textures = [],
+            Totals = objects.Totals with
+            {
+                Elements = WithoutItems(objects.Totals.Elements),
+                Shared = WithoutItems(objects.Totals.Shared),
+                NoUser = WithoutItems(objects.Totals.NoUser)
+            },
+            Notes = [$"Objects, mismatches and textures: {NotStoredForSize}", .. objects.Notes.Take(63)]
+        } : null,
+        Notes = [$"Rows below the top level, regions, blocks and objects: {NotStoredForSize}", .. ledger.Notes.Take(63)]
     };
+
+    private static MemoryObjectPart WithoutItems(MemoryObjectPart part) =>
+        part with { OmittedObjects = part.Objects, OmittedResidentBytes = part.ResidentBytes };
 
     private static MemoryLedger Failed(MemoryMeasurement measurement, string problem)
     {
@@ -215,24 +232,47 @@ internal static class MemoryLedgerCollector
                 [.. ranges.Take(MemoryLedgerCodec.MaximumUnknownRanges).Select(range => new MemoryLedgerUnknownRange(Hex(range.Address),
                     checked((long)range.Length), checked((long)range.Bytes), Hex(range.Allocation)))],
                 omitted.Length, omitted.Sum(range => (long)range.Bytes), native.Regions.Length, checked((long)summary.BlockCount), Notes(heapDetail));
-            var (named, list) = Attribute(MemoryLedgerCodec.Validate(ledger), ours, token);
-            return new(named, new(native.Regions, native.Heaps, native.Blocks, paths, list));
+            var (named, list, objects) = Attribute(MemoryLedgerCodec.Validate(ledger), ours, token);
+            return new(named, new(native.Regions, native.Heaps, native.Blocks, paths, list, objects));
         }
 
         // The ledger stays valid without names, so a failure here only leaves them out.
-        private (MemoryLedger, MemoryNameList?) Attribute(MemoryLedger ledger, LedgerRegion[] ours, CancellationToken token)
+        private (MemoryLedger, MemoryNameList?, MemoryObjectDetail?) Attribute(MemoryLedger ledger, LedgerRegion[] ours, CancellationToken token)
         {
             try
             {
-                var (attribution, list) = new MemoryAttributor(native, paths, ours, measurement.Stacks, measurement.NoStacksReason, names)
-                    .Run(ledger.TotalBytes, token);
-                return (MemoryLedgerCodec.Validate(ledger with { Attribution = attribution }), list);
+                var attributor = new MemoryAttributor(native, paths, ours, measurement.Stacks, measurement.NoStacksReason, names, measurement.Warp);
+                var (attribution, list) = attributor.Run(ledger.TotalBytes, token);
+                var named = MemoryLedgerCodec.Validate(ledger with { Attribution = attribution });
+                var (complete, objects) = AddObjects(named, attributor, token);
+                return (complete, list, objects);
             }
             catch (Exception error) when (error is not OperationCanceledException and not OutOfMemoryException)
             {
-                return (ledger with { Notes = [.. ledger.Notes.Take(63), Shorten($"The memory could not be named: {error.Message}")] }, null);
+                return (WithNote(ledger, $"The memory could not be named: {error.Message}"), null, null);
             }
         }
+
+        private (MemoryLedger, MemoryObjectDetail?) AddObjects(MemoryLedger ledger, MemoryAttributor attributor, CancellationToken token)
+        {
+            const string Failure = "The objects that use the memory could not be read:";
+            if (measurement.Objects is not { } capture)
+            {
+                return (measurement.NoObjectsReason is { } reason ? WithNote(ledger, $"{Failure} {reason}") : ledger, null);
+            }
+
+            try
+            {
+                var (map, detail) = MemoryObjectMapper.Build(capture, attributor.Tagged(capture.Changed), native.Blocks.Length, ledger.TotalBytes, token);
+                return (MemoryLedgerCodec.Validate(ledger with { Objects = map }), detail);
+            }
+            catch (Exception error) when (error is not OperationCanceledException and not OutOfMemoryException)
+            {
+                return (WithNote(ledger, $"{Failure} {error.Message}"), null);
+            }
+        }
+
+        private static MemoryLedger WithNote(MemoryLedger ledger, string note) => ledger with { Notes = [.. ledger.Notes.Take(63), Shorten(note)] };
 
         private unsafe long AddHeaps()
         {

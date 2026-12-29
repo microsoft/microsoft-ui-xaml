@@ -20,6 +20,7 @@ internal static class MemoryAttributionTests
         Names();
         TagsAndRegions();
         LaunchStacks();
+        WarpMemory();
         ManyNames();
         InvalidAttributionIsRejected();
         NamingFailureKeepsTheLedger();
@@ -47,9 +48,9 @@ internal static class MemoryAttributionTests
         ("combase.dll", 0x10, new("combase.dll", 0x10, "CoTaskMemAlloc")),
         ("d3d11.dll", 0x10, new("d3d11.dll", 0x10, "CDevice::CreateTexture")));
 
-    private static LedgerBlock Block(ulong address, ulong requested, ulong? resident = null, uint heap = 0) =>
+    internal static LedgerBlock Block(ulong address, ulong requested, ulong? resident = null, uint heap = 0) =>
         new() { Address = address, RequestedBytes = requested, ResidentBytes = resident ?? requested, HeapIndex = heap, Backend = 1 };
-    private static LedgerTagEntry Entry(ulong address, ulong bytes, ulong caller, uint table = 0, LedgerTagKind kind = LedgerTagKind.Heap,
+    internal static LedgerTagEntry Entry(ulong address, ulong bytes, ulong caller, uint table = 0, LedgerTagKind kind = LedgerTagKind.Heap,
         uint site = None, bool mib = false) =>
         new() { Address = address, Bytes = bytes, Caller = caller, Table = table, Kind = kind, Site = site, SizeInMib = mib ? 1u : 0 };
 
@@ -62,7 +63,7 @@ internal static class MemoryAttributionTests
     }
 
     // The heap pages hold the resident bytes of the given blocks, 100 bytes of headers and free space.
-    private static unsafe LedgerHeap HeapWith(ulong address, uint index, LedgerBlock[] blocks, long pages, long withoutRecord = 0)
+    internal static unsafe LedgerHeap HeapWith(ulong address, uint index, LedgerBlock[] blocks, long pages, long withoutRecord = 0)
     {
         var heap = new LedgerHeap { Address = address, Blocks = (ulong)blocks.Length };
         var live = (ulong)(blocks.Where(block => block.HeapIndex == index).Sum(block => (long)block.ResidentBytes) + withoutRecord);
@@ -80,9 +81,10 @@ internal static class MemoryAttributionTests
     private static LedgerRegion[] Images() =>
         [.. new[] { App, Xaml, D3D, Ntdll, Combase, Dcomp }.Select(address => Region(address, LedgerCategory.Image, 1))];
 
-    private static MemoryLedgerCapture Build(NativeLedgerCapture capture, HeapStackSnapshot? stacks = null, string? reason = null, ICodeNames? names = null) =>
+    internal static MemoryLedgerCapture Build(NativeLedgerCapture capture, HeapStackSnapshot? stacks = null, string? reason = null, ICodeNames? names = null,
+        MemoryObjectCapture? objects = null, string? noObjects = null, WarpRegion[]? warp = null) =>
         MemoryLedgerCollector.Build(new(capture.Target, MemoryLedger.BeforeInjection, new(@"C:\symbols\ntdll.pdb", "ntdll.pdb/1", null),
-            new DateTime(2026, 1, 1, 0, 0, 3, DateTimeKind.Utc), 1000, capture, null, stacks, reason), [], CancellationToken.None, names ?? Code);
+            new DateTime(2026, 1, 1, 0, 0, 3, DateTimeKind.Utc), 1000, capture, null, stacks, reason, objects, noObjects, warp), [], CancellationToken.None, names ?? Code);
 
     private static MemoryAttribution Attribution(MemoryLedgerCapture capture)
     {
@@ -231,6 +233,70 @@ internal static class MemoryAttributionTests
             "Missing heap detail and stacks must be explained.");
     }
 
+    // Memory that the kernel allocated for WARP has no tag or call stack. The WARP objects that point into it show whose it is.
+    private static void WarpMemory()
+    {
+        const ulong Warp = 0x70000000, First = 0x100000000, Second = 0x200000000, Small = 0x300000000, Tagged = 0x400000000, Header = 0xBAD;
+        const int Objects = WarpMemoryCheck.MinimumObjects;
+        var blocks = Enumerable.Range(0, 3 * Objects).Select(i => Block(Heap + (ulong)i * 0x40, 48)).ToArray();
+        var native = Capture(
+            [
+                Region(Heap, LedgerCategory.Heap, 1), Region(First, LedgerCategory.Other, 10), Region(Second, LedgerCategory.Other, 20),
+                Region(Small, LedgerCategory.Other, 1), Region(Tagged, LedgerCategory.Other, 1), Region(Warp, LedgerCategory.Image, 1), .. Images()
+            ],
+            [HeapWith(Heap, 0, blocks, 1)], blocks, mappings: [.. Modules(), Mapping(Warp, 4, @"C:\Windows\System32\D3D10Warp.dll")],
+            tags: new(true, [new() { Module = Xaml, Layer = 2 }], [Entry(Tagged, 4096, Xaml + 0x200, kind: LedgerTagKind.VirtualAlloc)], [], []));
+
+        // Block i holds the words that contents(i) gives.
+        WarpRegion[] Run(NativeLedgerCapture capture, Func<int, ulong[]> contents, ulong later = WarpMemoryCheck.ReservedBytes)
+        {
+            var queries = 0;
+            return WarpMemoryCheck.Run(capture, (address, buffer) =>
+            {
+                buffer.Clear();
+                System.Runtime.InteropServices.MemoryMarshal.AsBytes(contents((int)((address - Heap) / 0x40)).AsSpan()).CopyTo(buffer);
+                return true;
+            }, allocation => allocation == Small ? 1 << 20 : allocation == First && queries++ > 0 ? later : WarpMemoryCheck.ReservedBytes, CancellationToken.None);
+        }
+
+        static ulong[] Object(ulong target) => [Header, 0, Warp + 0x500, 7, target];
+        static ulong[] Foreign(ulong target) => [D3D + 0x500, target];
+        MemoryAttribution With(WarpRegion[] found) => Attribution(Build(native, warp: found));
+        const string Name = "WARP textures and related memory (inferred)", Untagged = "VirtualAlloc memory without a tag";
+
+        var regions = Run(native, i => i < Objects ? Object(First + (ulong)i * 4096) : i == Objects ? Foreign(First) : i == Objects + 1 ? Object(Small) : i == Objects + 2 ? Object(Tagged) : [0, First]);
+        Require(regions is [{ Allocation: First, WarpObjects: Objects, OtherObjects: 1 }, { Allocation: Second, WarpObjects: 0, OtherObjects: 0 }],
+            $"Only objects count, and only for untagged memory of the right size: {string.Join("; ", regions)}");
+        var value = With(regions);
+        Holds(value, 10 * 4096, "directx", "inferred", Name);
+        Holds(value, 21 * 4096, "unknown", "unnamed", Untagged);
+        Require(value.Rows.Single(row => row.Name == Name).Heuristic && value.Unnamed.All(item => item.Where?.Contains("WARP", StringComparison.Ordinal) != true),
+            "The row must be marked as inferred, and nothing else may be called WARP memory.");
+        var without = With([]);
+        Holds(without, 31 * 4096, "unknown", "unnamed", Untagged);
+        Require(value.Coverage == without.Coverage with { InferredBytes = 10 * 4096 } && value.Coverage.LayerPercentWithInferred > value.Coverage.LayerPercent &&
+            value.Coverage.DetailPercentWithInferred > value.Coverage.DetailPercent, "Inferred memory must change only the second coverage figure.");
+        Require(MemoryLedgerCollector.Summarize(Build(native, warp: regions).Ledger).Attribution!.Coverage == value.Coverage, "A cut ledger keeps the inferred bytes.");
+
+        void Unclear(string what, WarpRegion[] found, params ulong[] noted)
+        {
+            var result = With(found);
+            Holds(result, 31 * 4096, "unknown", "unnamed", Untagged);
+            var marked = result.Unnamed.Where(item => item.Where?.EndsWith(", probably WARP textures and related memory", StringComparison.Ordinal) == true).Select(item => item.Where!).ToArray();
+            Require(result.Coverage.InferredBytes == 0 && marked.Length == noted.Length && noted.All(address => marked.Any(text => text.Contains($"{address:X}", StringComparison.OrdinalIgnoreCase))),
+                $"{what} must stay unknown. Marked: {string.Join("; ", marked)}");
+        }
+
+        Unclear("Two allocations that fit", Run(native, i => Object(i % 2 == 0 ? First : Second)), First, Second);
+        Unclear("Memory with too few WARP objects", Run(native, i => i < Objects - 1 ? Object(First) : []), First);
+        Unclear("Memory that other DLLs use as much", Run(native, i => i < Objects ? Object(First) : i < 2 * Objects ? Foreign(First) : []), First);
+        Unclear("Memory without WARP objects", Run(native, i => Foreign(First)));
+        Unclear("An allocation that was replaced", Run(native, i => Object(First), later: 1 << 20), First);
+        Require(Run(native with { Mappings = Modules() }, i => Object(First)).Length == 0, "Without WARP there is nothing to look for.");
+        var absent = native with { Blocks = [.. blocks.Select(block => block with { ResidentBytes = 0 })] };
+        Require(Run(absent, i => throw new InvalidOperationException("read")).All(region => region.WarpObjects == 0), "Blocks outside the working set must not be read.");
+    }
+
     private static MemoryLedgerCapture Many()
     {
         LedgerBlock[] blocks = [.. Enumerable.Range(0, 400).Select(i => Block(Heap + (ulong)i * 0x40, 32))];
@@ -260,6 +326,7 @@ internal static class MemoryAttributionTests
             ("missing layer", value with { Rows = [.. value.Rows.Where(row => row.Id != "xaml/smaller")] }),
             ("coverage", value with { Coverage = value.Coverage with { TypeBytes = value.Coverage.TypeBytes + 1 } }),
             ("layer coverage", value with { Coverage = value.Coverage with { SharedBytes = value.Coverage.SharedBytes + 1 } }),
+            ("inferred coverage", value with { Coverage = value.Coverage with { InferredBytes = value.Coverage.UnnamedBytes + 1 } }),
             ("counter", value with { TagTables = [value.TagTables[0] with { Matched = -1 }] })
         }) Throws<InvalidDataException>(() => MemoryLedgerCodec.Validate(ledger with { Attribution = changed }), $"A wrong {what} must be rejected.");
     }

@@ -9,13 +9,22 @@ namespace WinUIProfiler.Cli;
 // Prints the memory ledger stored with a snapshot: where the process's private working set went.
 internal static class SnapshotMemoryCommand
 {
-    internal static async Task<int> RunAsync(string file, bool json, TextWriter output, CancellationToken token)
+    internal static async Task<int> RunAsync(string file, bool json, string? element, bool shared, bool unmatched, TextWriter output,
+        CancellationToken token)
     {
+        if ((element is null ? 0 : 1) + (shared ? 1 : 0) + (unmatched ? 1 : 0) > 1)
+            throw new ArgumentException("Use only one of --element, --shared and --unmatched.");
+        ulong id = 0;
+        if (element is not null && (!element.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ||
+            !ulong.TryParse(element.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out id) || id == 0))
+            throw new ArgumentException("--element must be an address such as 0x1A2B3C40.");
+
         Guid captureId;
         MemoryLedger? ledger;
         string? stored = null;
         long? blocksStored = null;
-        if (await IsSessionAsync(file, token).ConfigureAwait(false))
+        var isSession = await IsSessionAsync(file, token).ConfigureAwait(false);
+        if (isSession)
         {
             var latest = SessionFile.ReadLatestMemoryLedger(file, token)
                 ?? throw new InvalidDataException("The session file has no snapshots.");
@@ -26,6 +35,53 @@ internal static class SnapshotMemoryCommand
         {
             var data = await SnapshotViewerData.LoadAsync(file, token).ConfigureAwait(false);
             (captureId, ledger) = (data.Document.CaptureId, data.Document.MemoryLedger);
+        }
+
+        if (element is not null || shared || unmatched)
+        {
+            var objects = ledger?.Objects ?? throw new InvalidDataException(ledger is null ? MemoryLedger.NotCaptured
+                : string.Join(" ", (string[])["The snapshot does not say which elements use the memory.", .. ledger.Notes]));
+            if (element is not null)
+            {
+                var usage = (isSession ? SessionFile.ReadMemoryObject(file, captureId, id, token) : null) ?? Find(objects, id)
+                    ?? throw new InvalidDataException($"The snapshot has no element or object 0x{id:X}{(IsWhole(objects) ? "." : " among those it lists.")}" +
+                        (objects.Status == MemoryObjectMap.Complete ? "" : " " + NotAllRead));
+                var isCut = !usage.Complete;
+                usage = usage with { Complete = !isCut && objects.Status == MemoryObjectMap.Complete };
+                if (json) SnapshotCommands.WriteJson(output, new { schemaVersion = 1, command = "snapshot memory", captureId, status = objects.Status, element = usage });
+                else WriteElement(output, captureId, objects, usage, isCut);
+            }
+            else if (shared)
+            {
+                var items = objects.Items.Where(item => item.Use == MemoryObjectMap.Shared).ToArray();
+                if (json)
+                {
+                    SnapshotCommands.WriteJson(output, new
+                    {
+                        schemaVersion = 1, command = "snapshot memory", captureId, status = objects.Status, total = objects.Totals.Shared, shared = items, notes = objects.Notes
+                    });
+                }
+                else WriteItems(output, captureId, objects, "Shared resources", objects.Totals.Shared, items);
+            }
+            else
+            {
+                var items = objects.Items.Where(item => item.Use == MemoryObjectMap.NoUser).ToArray();
+                if (json)
+                {
+                    SnapshotCommands.WriteJson(output, new
+                    {
+                        schemaVersion = 1, command = "snapshot memory", captureId, status = objects.Status, noObject = objects.Totals.NoObject,
+                        changed = objects.Totals.Changed, noUser = objects.Totals.NoUser, noUserObjects = items, mismatchCount = objects.MismatchCount,
+                        mismatches = objects.Mismatches, notes = objects.Notes
+                    });
+                }
+                else
+                {
+                    WriteItems(output, captureId, objects, "Objects without a user", objects.Totals.NoUser, items);
+                    WriteUnmatched(output, objects, int.MaxValue);
+                }
+            }
+            return 0;
         }
 
         if (json)
@@ -110,6 +166,7 @@ internal static class SnapshotMemoryCommand
         if (NotStored(ledger, stored) is { } missing && !ledger.Notes.Contains(missing)) output.WriteLine(missing);
         foreach (var note in ledger.Notes) output.WriteLine(note);
         if (ledger.Attribution is { } attribution) WriteAttribution(output, attribution, token);
+        if (ledger.Objects is { } objects) WriteObjects(output, objects);
         foreach (var binary in ledger.Binaries)
             output.WriteLine($"{binary.Path} version {binary.Version ?? "unknown"} SHA-256 {binary.Sha256 ?? "unavailable"}");
     }
@@ -123,7 +180,7 @@ internal static class SnapshotMemoryCommand
             foreach (var row in ordered.Take(maximum))
             {
                 token.ThrowIfCancellationRequested();
-                output.WriteLine($"{Kilobytes(row.Bytes),16}  {new string(' ', 2 * depth)}{row.Name}{(row.Heuristic ? " (estimated)" : "")}");
+                output.WriteLine($"{Kilobytes(row.Bytes),16}  {new string(' ', 2 * depth)}{row.Name}{(row.Heuristic && row.Kind != MemoryAttribution.Inferred ? " (estimated)" : "")}");
                 Write(row.Id, depth + 1);
             }
             if (ordered.Length > maximum)
@@ -135,7 +192,6 @@ internal static class SnapshotMemoryCommand
     private static void WriteAttribution(TextWriter output, MemoryAttribution attribution, CancellationToken token)
     {
         static string Percent(double value) => value.ToString("N1", CultureInfo.InvariantCulture) + "%";
-        static string Count(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
         var coverage = attribution.Coverage;
         output.WriteLine();
         output.WriteLine("By layer, type and call site:");
@@ -144,6 +200,9 @@ internal static class SnapshotMemoryCommand
         output.WriteLine($"Belongs to one layer: {Percent(coverage.LayerPercent)}; with memory shared by all layers: {Percent(coverage.LayerOrSharedPercent)}");
         output.WriteLine($"Has a type, call site or category: {Percent(coverage.DetailPercent)} (types {Kilobytes(coverage.TypeBytes)}, functions {Kilobytes(coverage.FunctionBytes)}, " +
             $"addresses only {Kilobytes(coverage.CallSiteBytes)}, categories {Kilobytes(coverage.CategoryBytes)}, unnamed {Kilobytes(coverage.UnnamedBytes)})");
+        if (coverage.InferredBytes > 0)
+            output.WriteLine($"With {Kilobytes(coverage.InferredBytes).Trim()} of inferred memory, which is not in these figures: {Percent(coverage.LayerPercentWithInferred)} one layer, " +
+                $"{Percent(coverage.LayerOrSharedPercentWithInferred)} with shared memory, {Percent(coverage.DetailPercentWithInferred)} with a type, call site or category");
         if (attribution.Unnamed.Count > 0) output.WriteLine("Largest parts without a layer or a name:");
         foreach (var part in attribution.Unnamed)
             output.WriteLine($"{Kilobytes(part.Bytes),16}  {part.What}{(part.Where is null ? "" : $" ({part.Where})")}");
@@ -164,14 +223,110 @@ internal static class SnapshotMemoryCommand
         foreach (var note in attribution.Notes) output.WriteLine(note);
     }
 
+    private const string NotAllRead = "The objects were not read completely, so more can be missing.";
+
+    // A snapshot file lists only the largest objects, and for a shared one only its first users.
+    private static MemoryObjectUsage? Find(MemoryObjectMap objects, ulong id)
+    {
+        var name = $"0x{id:X}";
+        var own = objects.Items.Where(item => item.Id == name).ToArray();
+        var shared = objects.Items.Where(item => item.Id != name && item.Users.Any(user => user.Id == name)).ToArray();
+        if (own.Length + shared.Length == 0) return null;
+        var user = shared.SelectMany(item => item.Users).FirstOrDefault(user => user.Id == name);
+        return new(name, own.Length > 0 ? own[0].TypeName : user!.TypeName, own.Length > 0 ? own[0].Name : user!.Name,
+            [.. own.Select(WithoutUsers)], [.. shared.Select(WithoutUsers)], IsWhole(objects));
+
+        static MemoryObjectItem WithoutUsers(MemoryObjectItem item) => item with { Users = [] };
+    }
+
+    private static bool IsWhole(MemoryObjectMap objects) => objects.Totals.Elements.OmittedObjects + objects.Totals.Shared.OmittedObjects +
+        objects.Totals.NoUser.OmittedObjects == 0 && objects.Items.All(item => item.Use != MemoryObjectMap.Shared || item.Users.Count == item.UserCount);
+
+    private static void WriteObjects(TextWriter output, MemoryObjectMap objects)
+    {
+        var totals = objects.Totals;
+        output.WriteLine();
+        output.WriteLine($"By element ({objects.Status}):");
+        void Part(string name, MemoryObjectPart part) => output.WriteLine($"{Kilobytes(part.ResidentBytes),16}  {name}: {Count(part.Objects)} objects, {Kilobytes(part.Bytes)} allocated");
+        Part("Elements", totals.Elements);
+        Part("Shared resources", totals.Shared);
+        Part("Objects without a user", totals.NoUser);
+        output.WriteLine($"{Kilobytes(totals.NoObject.ResidentBytes),16}  Tagged memory that no object claims: {Count(totals.NoObject.Blocks)} blocks, {Kilobytes(totals.NoObject.Bytes)} allocated");
+        if (totals.Changed.Blocks > 0)
+            output.WriteLine($"{Kilobytes(totals.Changed.ResidentBytes),16}  Freed or changed before the objects were read: {Count(totals.Changed.Blocks)} blocks");
+        output.WriteLine($"{Kilobytes(totals.OtherResidentBytes),16}  Memory without a tag");
+        foreach (var use in new[] { MemoryObjectMap.Element, MemoryObjectMap.Shared })
+        {
+            var items = objects.Items.Where(item => item.Use == use).Take(5).ToArray();
+            if (items.Length == 0) continue;
+            output.WriteLine(use == MemoryObjectMap.Element ? "Largest elements:" : "Largest shared resources:");
+            foreach (var item in items) WriteItem(output, item);
+        }
+        WriteUnmatched(output, objects, 0);
+        var held = objects.Producers.SelectMany(producer => (producer.Targets ?? []).Select(target => (producer.Module, target.HeldMs))).Where(item => item.HeldMs != null)
+            .GroupBy(item => item.Module, (module, all) => $"{module} {all.Max(item => item.HeldMs)!.Value.ToString("N1", CultureInfo.InvariantCulture)} ms").ToArray();
+        if (held.Length != 0) output.WriteLine($"Longest time that reading the objects held a thread of the app: {string.Join(", ", held)}");
+        foreach (var note in objects.Notes) output.WriteLine(note);
+    }
+
+    private static void WriteItems(TextWriter output, Guid captureId, MemoryObjectMap objects, string title, MemoryObjectPart part, MemoryObjectItem[] items)
+    {
+        output.WriteLine($"Snapshot {captureId:D} ({objects.Status})");
+        output.WriteLine($"{title}: {Count(part.Objects)}, {Kilobytes(part.ResidentBytes)} in the private working set, {Kilobytes(part.Bytes)} allocated");
+        foreach (var item in items)
+        {
+            WriteItem(output, item);
+            foreach (var user in item.Users) output.WriteLine($"{"",16}    {user.Id} {Named(user.TypeName, user.Name)}");
+            if (item.UserCount > item.Users.Count) output.WriteLine($"{"",16}    {Count(item.UserCount - item.Users.Count)} more users");
+        }
+        if (part.Objects > items.Length) output.WriteLine($"{Count(part.Objects - items.Length)} smaller ones are not listed.");
+        foreach (var note in objects.Notes) output.WriteLine(note);
+    }
+
+    private static void WriteUnmatched(TextWriter output, MemoryObjectMap objects, int maximum)
+    {
+        if (maximum > 0)
+        {
+            output.WriteLine($"Tagged memory that no object claims: {Kilobytes(objects.Totals.NoObject.ResidentBytes)} in the private working set, {Kilobytes(objects.Totals.NoObject.Bytes)} allocated, {Count(objects.Totals.NoObject.Blocks)} blocks");
+            output.WriteLine($"Freed or changed before the objects were read: {Kilobytes(objects.Totals.Changed.ResidentBytes)}, {Count(objects.Totals.Changed.Blocks)} blocks");
+        }
+        if (maximum > 0 || objects.MismatchCount > 0)
+            output.WriteLine($"Memory that objects claim but that was not found as described: {Count(objects.MismatchCount)} (not counted)");
+        foreach (var item in objects.Mismatches.Take(maximum))
+            output.WriteLine($"  {item.ObjectId} at {item.Address}: {(item.ExpectedBytes == 0 ? "" : $"expected {Count(item.ExpectedBytes)} bytes, ")}found {Count(item.FoundBytes)} bytes ({item.Reason})");
+        if (maximum > 0 && objects.MismatchCount > objects.Mismatches.Count)
+            output.WriteLine($"  {Count(objects.MismatchCount - objects.Mismatches.Count)} more");
+    }
+
+    private static void WriteElement(TextWriter output, Guid captureId, MemoryObjectMap objects, MemoryObjectUsage usage, bool isCut)
+    {
+        output.WriteLine($"Snapshot {captureId:D} ({objects.Status})");
+        output.WriteLine($"{usage.Id} {Named(usage.TypeName, usage.Name)}");
+        output.WriteLine($"Counts for this object: {Kilobytes(usage.Own.Sum(item => item.ResidentBytes))} in the private working set, {Kilobytes(usage.Own.Sum(item => item.Bytes))} allocated, {Count(usage.Own.Sum(item => item.Blocks))} blocks");
+        output.WriteLine($"Uses {Count(usage.Shared.Count)} shared resources. Each counts once for all its users, so don't add these to the line above:");
+        foreach (var item in usage.Shared) WriteItem(output, item);
+        if (isCut) output.WriteLine("The snapshot lists only the largest objects and the first users of each, so more can be missing.");
+        if (objects.Status != MemoryObjectMap.Complete) output.WriteLine(NotAllRead);
+        foreach (var note in objects.Notes) output.WriteLine(note);
+    }
+
+    private static void WriteItem(TextWriter output, MemoryObjectItem item) =>
+        output.WriteLine($"{Kilobytes(item.ResidentBytes),16}  {item.Id} {Named(item.TypeName ?? MemoryObjectKinds.Label(item.Kind), item.Name)}" +
+            (item.Kind == "resource" && item.TypeName is not null ? $" ({MemoryObjectKinds.Label(item.Kind)})" : "") +
+            (item.Use == MemoryObjectMap.Shared ? $", {Count(item.UserCount)} {(item.UserCount == 1 ? "user" : "users")}" : "") +
+            $", {Kilobytes(item.Bytes)} allocated");
+
+    private static string Named(string? type, string? name) => name is null ? type ?? "unknown type" : $"{type ?? "unknown type"} '{name}'";
+    private static string Count(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
     private static string? NotStored(MemoryLedger ledger, string? stored) =>
         NotStored(ledger.Detail == MemoryLedger.SummaryDetail ? "summary" : ledger.Status == MemoryLedger.Failed ? null : stored);
 
     private static string? NotStored(string? stored) => stored switch
     {
         "regions" => "Heap blocks: Not stored: size limit.",
-        "rows" => "Regions and heap blocks: Not stored: size limit.",
-        "summary" => "Rows below the top level, regions and blocks: Not stored: size limit.",
+        "rows" => "Regions, heap blocks and the full object list: Not stored: size limit.",
+        "summary" => "Rows below the top level, regions, blocks and objects: Not stored: size limit.",
         _ => null
     };
 

@@ -37,7 +37,9 @@ public sealed record MemoryLedger(
     [property: JsonRequired] long BlockCount,
     [property: JsonRequired] IReadOnlyList<string> Notes,
     // Who uses the memory. Null in ledgers saved before this existed and when it could not be worked out; Notes then says why.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MemoryAttribution? Attribution = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MemoryAttribution? Attribution = null,
+    // Which elements and resources use it. Null unless the process has DLLs that can say so; Notes says when reading them failed.
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MemoryObjectMap? Objects = null)
 {
     public const int CurrentVersion = 1;
     public const string Complete = "complete";

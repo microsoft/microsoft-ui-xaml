@@ -24,6 +24,7 @@ public sealed record MemoryAttribution(
     public const string Function = "function";   // the function that allocated it
     public const string CallSite = "callSite";   // only the address of the call: no symbols
     public const string Category = "category";   // what the memory is for, such as heap headers or a DLL's pages
+    public const string Inferred = "inferred";   // what it is follows from what points to it, not from a tag or call stack
     public const string NoName = "unnamed";
 
     // Layers that are not a component.
@@ -31,7 +32,8 @@ public sealed record MemoryAttribution(
     public const string UnknownLayer = "unknown";
 }
 
-// Bytes of private working set. LayerBytes + SharedBytes + NoLayerBytes is the total, and so is the sum of the other five.
+// Bytes of private working set. LayerBytes + SharedBytes + NoLayerBytes is the total, and so is the sum of the next five.
+// Inferred memory counts as NoLayerBytes and UnnamedBytes here, although its row is in a layer; InferredBytes says how much that is.
 public sealed record MemoryCoverage(
     [property: JsonRequired] long TotalBytes,
     [property: JsonRequired] long LayerBytes,    // one component uses it
@@ -41,7 +43,8 @@ public sealed record MemoryCoverage(
     [property: JsonRequired] long FunctionBytes,
     [property: JsonRequired] long CallSiteBytes,
     [property: JsonRequired] long CategoryBytes,
-    [property: JsonRequired] long UnnamedBytes)
+    [property: JsonRequired] long UnnamedBytes,
+    long InferredBytes = 0) // the oldest snapshots don't have it
 {
     [JsonIgnore]
     public double LayerPercent => Percent(LayerBytes);
@@ -49,6 +52,12 @@ public sealed record MemoryCoverage(
     public double LayerOrSharedPercent => Percent(LayerBytes + SharedBytes);
     [JsonIgnore]
     public double DetailPercent => Percent(TotalBytes - UnnamedBytes);
+    [JsonIgnore]
+    public double LayerPercentWithInferred => Percent(LayerBytes + InferredBytes);
+    [JsonIgnore]
+    public double LayerOrSharedPercentWithInferred => Percent(LayerBytes + SharedBytes + InferredBytes);
+    [JsonIgnore]
+    public double DetailPercentWithInferred => Percent(TotalBytes - UnnamedBytes + InferredBytes);
 
     private double Percent(long bytes) => TotalBytes == 0 ? 0 : 100.0 * bytes / TotalBytes;
 }

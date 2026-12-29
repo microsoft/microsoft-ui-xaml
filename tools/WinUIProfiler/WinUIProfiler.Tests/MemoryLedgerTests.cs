@@ -24,6 +24,7 @@ internal static class MemoryLedgerTests
         RejectsInvalidLedgers();
         SnapshotVersions();
         PendingMeasurement();
+        MemoryMapTests.Run();
         await MemoryAttributionTests.RunAsync();
         var live = "";
         if (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64)
@@ -224,6 +225,15 @@ internal static class MemoryLedgerTests
         var saved = TreeSnapshotCodec.Encode(TreeSnapshotCodec.WithMemory(version4, Sample().Ledger));
         var read = TreeSnapshotCodec.DecodeSaved(saved);
         Require(read.SchemaVersion == 5 && TreeSnapshotCodec.Encode(read).SequenceEqual(saved), "A snapshot must keep its whole ledger.");
+        var older = JsonNode.Parse(TreeSnapshotCodec.Encode(TreeSnapshotCodec.WithMemory(version4, MemoryMapTests.Sample().Capture.Ledger)))!;
+        var objects = older["memoryLedger"]!["objects"]!.AsObject();
+        Require(objects.Remove("droppedLinks") && objects["producers"]![0]!.AsObject().Remove("targets"), "The object map must have these fields.");
+        Require(TreeSnapshotCodec.DecodeSaved(JsonSerializer.SerializeToUtf8Bytes(older)).MemoryLedger!.Objects is { DroppedLinks: 0 } map && map.Producers[0].Targets is null,
+            "An older object map must still open.");
+        older = JsonNode.Parse(TreeSnapshotCodec.Encode(TreeSnapshotCodec.WithMemory(version4, MemoryMapTests.Sample().Capture.Ledger)))!;
+        Require(older["memoryLedger"]!["attribution"]!["coverage"]!.AsObject().Remove("inferredBytes"), "The coverage must have this field.");
+        Require(TreeSnapshotCodec.DecodeSaved(JsonSerializer.SerializeToUtf8Bytes(older)).MemoryLedger!.Attribution!.Coverage is { InferredBytes: 0 } coverage &&
+            coverage.LayerPercentWithInferred == coverage.LayerPercent, "A snapshot from before the inferred row must still open.");
         Throws<InvalidDataException>(() => TreeSnapshotCodec.Decode(saved), "The target must not be able to send a memory ledger.");
         void Reject(Action<JsonObject> change, string message)
         {

@@ -30,6 +30,7 @@ internal static class SnapshotStorageTests
             await ProcessRoutingAsync(directory);
             await StartupFailureAsync(directory);
             await MemoryLedgerAsync(Path.Combine(directory, "ledger.sqlite"));
+            await MemoryObjectsAsync(Path.Combine(directory, "objects.sqlite"));
             await MemoryLedgerRetentionAsync(Path.Combine(directory, "ledger-retention.sqlite"));
             await MemoryLedgerSizeAsync(Path.Combine(directory, "ledger-size.sqlite"));
             await MemoryLedgerRollbackAsync(Path.Combine(directory, "ledger-rollback.sqlite"));
@@ -546,9 +547,107 @@ internal static class SnapshotStorageTests
         Require(Whole(ledger, wide).IncomingBytes > Whole(ledger, detail).IncomingBytes, "The size estimate must count bytes, not characters.");
     }
 
+    private static async Task MemoryObjectsAsync(string path)
+    {
+        var (memory, ids) = MemoryMapTests.Sample();
+        var (ledger, detail) = (memory.Ledger, memory.Detail!);
+        var (first, image, unused) = (MemoryObjectMapper.Hex(ids[0]), MemoryObjectMapper.Hex(ids[2]), MemoryObjectMapper.Hex(ids[3]));
+        var capture = TreeSnapshotCodec.WithMemory(Capture(100), ledger);
+        var jsonPath = Path.ChangeExtension(path, ".json");
+        await using (var output = File.Create(jsonPath)) await TreeSnapshotCodec.WriteAsync(output, capture, default);
+        using (var writer = SessionWriter.Create(path, Source()))
+        {
+            Require(await writer.SaveSnapshotAsync(capture, jsonPath, memory: detail) == "blocks", "The objects must be stored with the blocks.");
+            writer.Close("Test complete");
+        }
+
+        using (var connection = SessionFile.Open(path))
+        {
+            long Value(string sql) => Sql.Scalar(connection, sql);
+            var totals = ledger.Objects!.Totals;
+            Require(Value("SELECT COUNT(*) FROM MemoryObjectList") == 4 &&
+                Value("SELECT SUM(ResidentBytes) FROM MemoryObjectList WHERE Use = 'element'") == totals.Elements.ResidentBytes &&
+                Value("SELECT SUM(ResidentBytes) FROM MemoryObjectList WHERE Use = 'shared'") == totals.Shared.ResidentBytes &&
+                Value("SELECT SUM(ResidentBytes) FROM MemoryObjectList WHERE Use = 'noUser'") == totals.NoUser.ResidentBytes,
+                "The stored objects must sum to the totals.");
+            Require(Value("SELECT COUNT(*) FROM MemoryBlockList b JOIN MemoryObjectList o ON (o.CaptureId, o.Object, o.Use) = (b.CaptureId, b.Object, b.ObjectUse)") == 4 &&
+                Value("SELECT COUNT(*) FROM MemoryBlockList WHERE Object IS NULL") == 3 &&
+                Value("SELECT COUNT(*) FROM MemorySummary WHERE ObjectStatus = 'complete'") == 1, "Each block must have its object.");
+            Require(Value($"""
+                WITH RECURSIVE Uses(Id) AS (SELECT {ids[2]} UNION SELECT l.FromId FROM Uses u JOIN MemoryObjectLinks l ON l.ToId = u.Id)
+                SELECT COUNT(*) FROM MemoryObjects WHERE Kind = 'element' AND ObjectId IN (SELECT Id FROM Uses)
+                """) == 2, "The links must lead from a shared object to its users.");
+        }
+
+        foreach (var file in new[] { path, jsonPath })
+        {
+            JsonElement Json(params string[] options)
+            {
+                using var json = JsonDocument.Parse(Cli(["snapshot", "memory", file, .. options, "--json"]));
+                return json.RootElement.Clone();
+            }
+
+            var element = Json("--element", first.ToLowerInvariant().Replace("0x", "0X", StringComparison.Ordinal)).GetProperty("element");
+            var shared = element.GetProperty("shared");
+            Require(element.GetProperty("complete").GetBoolean() && element.GetProperty("own")[0].GetProperty("residentBytes").GetInt64() == 10 &&
+                shared.GetArrayLength() == 1 && shared[0].GetProperty("id").GetString() == image && shared[0].GetProperty("userCount").GetInt64() == 2,
+                "An element must show its own memory and, separately, what it shares.");
+            var list = Json("--shared").GetProperty("shared");
+            Require(list.GetArrayLength() == 1 && list[0].GetProperty("users").GetArrayLength() == 2, "The shared list must name the users.");
+            var unmatched = Json("--unmatched");
+            Require(unmatched.GetProperty("noUserObjects")[0].GetProperty("id").GetString() == unused && unmatched.GetProperty("mismatchCount").GetInt64() == 1 &&
+                unmatched.GetProperty("noObject").GetProperty("residentBytes").GetInt64() == 50, "The rest must be listed as not matched.");
+
+            Require(Cli(["snapshot", "memory", file]).Contains("By element (complete):", StringComparison.Ordinal) &&
+                Cli(["snapshot", "memory", file, "--element", first]).Contains(image, StringComparison.Ordinal) &&
+                Cli(["snapshot", "memory", file, "--shared"]).Contains(first, StringComparison.Ordinal) &&
+                Cli(["snapshot", "memory", file, "--unmatched"]).Contains("(notFound)", StringComparison.Ordinal), "The text must show the objects.");
+            foreach (var (options, code) in new (string[], int)[]
+                { (["--element", "0x1"], 3), (["--element", "12"], 2), (["--element"], 2), (["--shared", "--unmatched"], 2) })
+                Require(CliApplication.Run(["snapshot", "memory", file, .. options], TextWriter.Null, TextWriter.Null, default) == code,
+                    $"{string.Join(" ", options)} must fail with {code}.");
+        }
+
+        // The reading missed something, so the list of an element can be too short even in a file with everything that was read.
+        var partial = ledger with { Objects = ledger.Objects! with { Status = MemoryObjectMap.Partial, Notes = ["dcompi.dll: no answer"] } };
+        var partialCapture = TreeSnapshotCodec.WithMemory(Capture(200), partial);
+        await using (var output = File.Create(jsonPath)) await TreeSnapshotCodec.WriteAsync(output, partialCapture, default);
+        var partialPath = path + ".partial.sqlite";
+        using (var writer = SessionWriter.Create(partialPath, Source()))
+        {
+            await writer.SaveSnapshotAsync(partialCapture, jsonPath, memory: detail);
+            var twoUses = MemoryMapTests.TwoUses();
+            await writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(100), twoUses.Ledger), jsonPath, memory: twoUses.Detail);
+            writer.Close("Test complete");
+        }
+
+        foreach (var file in new[] { partialPath, jsonPath })
+        {
+            using var json = JsonDocument.Parse(Cli(["snapshot", "memory", file, "--element", first, "--json"]));
+            Require(!json.RootElement.GetProperty("element").GetProperty("complete").GetBoolean(), "An element of a partial reading must not be called complete.");
+            var text = Cli(["snapshot", "memory", file, "--element", first]);
+            Require(text.Contains("not read completely", StringComparison.Ordinal) && !text.Contains("only the largest objects", StringComparison.Ordinal),
+                "The text must say why something can be missing.");
+        }
+
+        using (var connection = SessionFile.Open(partialPath))
+        {
+            const string Joined = "FROM MemoryBlockList b JOIN MemoryObjectList o ON (o.CaptureId, o.Object, o.Use) = (b.CaptureId, b.Object, b.ObjectUse) WHERE b.RequestedBytes";
+            // Each of the two snapshots has one block of 30 bytes.
+            Require(Sql.Scalar(connection, $"SELECT COUNT(*) {Joined} = 30") == 2 &&
+                Sql.Scalar(connection, $"SELECT COUNT(*) {Joined} = 30 AND o.Use = 'shared' AND o.Bytes = 30") == 1 &&
+                Sql.Scalar(connection, "SELECT COUNT(DISTINCT Use) FROM MemoryObjectList WHERE Object = (SELECT Object FROM MemoryObjectList WHERE Bytes = 30 AND Blocks = 1)") == 2,
+                "An object with two uses must have each block once.");
+        }
+
+        var regions = LedgerWrite.Choose(ledger, detail, LedgerWrite.Choose(ledger, detail, long.MaxValue, long.MaxValue, 4096).IncomingBytes - 1, long.MaxValue, 4096);
+        Require(regions is { StoredDetail: "regions", Detail.Objects: not null }, "The objects must be kept without the blocks.");
+    }
+
     private static async Task MemoryLedgerRetentionAsync(string path)
     {
         var (ledger, detail) = MemoryLedgerTests.Sample(20_000);
+        detail = detail! with { Objects = MemoryMapTests.Sample().Capture.Detail!.Objects };
         using (var writer = SessionWriter.Create(path, Source(), 1024 * 1024))
         {
             TreeSnapshotDocument last = null!;
@@ -569,7 +668,7 @@ internal static class SnapshotStorageTests
         Require(snapshots is > 0 and < 12 && Sql.Scalar(connection,
             "SELECT COUNT(*) FROM MemoryLedgers WHERE CaptureId IN (SELECT CaptureId FROM TreeSnapshots)") == snapshots,
             "Old ledgers must be removed with their snapshots.");
-        foreach (var table in new[] { "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames" })
+        foreach (var table in new[] { "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames", "MemoryObjects", "MemoryObjectLinks" })
             Require(Sql.Scalar(connection, $"SELECT COUNT(DISTINCT LedgerId) FROM {table}") == snapshots, $"{table} must keep no rows of a removed snapshot.");
     }
 
@@ -624,7 +723,7 @@ internal static class SnapshotStorageTests
                 Require(writer.Failure is null && new FileInfo(file).Length <= writer.LimitBytes && saved?.StoredDetail == stored &&
                     saved?.Ledger is { } kept && kept.Rows.Count == rows && kept.TotalBytes == memory.Ledger.TotalBytes &&
                     kept.Detail == (stored == "summary" ? "summary" : "full") &&
-                    Sql.Scalar(connection, "SELECT COUNT(*) FROM QueryCatalog WHERE Name LIKE 'Memory%'") == 5 &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM QueryCatalog WHERE Name LIKE 'Memory%'") == 6 &&
                     Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryLedgers") == 1 &&
                     Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRegions") == (stored == "regions" ? memory.Detail!.Regions.Length : 0) &&
                     Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRows") == rows, $"The {stored} form must replace the larger one completely.");
@@ -634,12 +733,12 @@ internal static class SnapshotStorageTests
     }
     private static async Task MemoryLedgerRollbackAsync(string path)
     {
-        var (ledger, detail) = MemoryLedgerTests.Sample();
+        var (ledger, detail) = MemoryMapTests.Sample().Capture;
         using var writer = SessionWriter.Create(path, Source());
         using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
         connection.Open();
         await writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(50), ledger), path + ".json", memory: detail);
-        string[] tables = ["TreeSnapshots", "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames"];
+        string[] tables = ["TreeSnapshots", "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames", "MemoryObjects", "MemoryObjectLinks"];
         var counts = tables.Select(table => Sql.Scalar(connection, $"SELECT COUNT(*) FROM {table}")).ToArray();
         Sql.Execute(connection, """
             CREATE TRIGGER FailBlocks BEFORE INSERT ON MemoryBlocks

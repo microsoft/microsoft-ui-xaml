@@ -45,7 +45,8 @@ internal sealed record MemoryNameList(MemoryName[] Names, int[] BlockNames);
 // Assigns every byte of a walk to one layer and one name. Uses the allocation tags first, then recorded call stacks; what is
 // left stays visible as unnamed memory.
 internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDictionary<ulong, string> paths,
-    IReadOnlyCollection<LedgerRegion> profiler, HeapStackSnapshot? stacks, string? noStacksReason, ICodeNames names)
+    IReadOnlyCollection<LedgerRegion> profiler, HeapStackSnapshot? stacks, string? noStacksReason, ICodeNames names,
+    IReadOnlyList<WarpRegion>? warp = null)
 {
     internal const int MaximumNames = 100;    // rows under a layer
     internal const int MaximumSites = 4;      // rows under a name
@@ -61,6 +62,8 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
     private long stackMatches;
     private long stackMissing;
     private long stackMismatches;
+    private int[] matched = [];                                       // the tag entry of each block, or -1
+    private readonly Dictionary<ulong, int> regionTags = [];          // tag entries by allocation address
 
     private sealed class TableCounts
     {
@@ -73,7 +76,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
         images = [.. native.Mappings.Where(mapping => imageBases.Contains(mapping.Address) && paths.ContainsKey(mapping.Address))
             .Select(mapping => (mapping.Address, mapping.Address + mapping.Bytes, paths[mapping.Address])).OrderBy(image => image.Address)];
 
-        var tagged = MatchBlocks();
+        var tagged = matched = MatchBlocks();
         PrepareNames(tagged);
         var blockNames = AddBlocks(tagged, token);
         AddRegions(token);
@@ -89,6 +92,34 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
         var attribution = new MemoryAttribution(MemoryAttribution.CurrentVersion, Rows(), Coverage(total), Tables(), Stacks(), Unnamed(),
             [.. names.Missing.Take(64).Select(Shorten)], Notes());
         return (attribution, new([.. items], blockNames));
+    }
+
+    // The memory with a usable tag. changed has an item for each tag entry. Call after Run.
+    internal TaggedMemoryList Tagged(bool[] changed)
+    {
+        var result = new List<TaggedMemory>();
+        var blocks = new List<int>();
+        uint Layer(int entry) => native.Tags.Tables[native.Tags.Entries[entry].Table].Layer;
+        for (var i = 0; i < matched.Length; i++)
+        {
+            if (matched[i] < 0) continue;
+            var block = native.Blocks[i];
+            result.Add(new(block.Address, block.RequestedBytes, checked((long)block.ResidentBytes), Layer(matched[i]), true, changed[matched[i]]));
+            blocks.Add(i);
+        }
+
+        var resident = regionTags.Keys.ToDictionary(address => address, _ => 0L);
+        foreach (var region in native.Regions.Where(region => region.Category is LedgerCategory.Other or LedgerCategory.Private or LedgerCategory.Mapped))
+        {
+            if (resident.TryGetValue(region.Allocation, out var known)) resident[region.Allocation] = checked(known + (long)region.PrivateResidentBytes);
+        }
+
+        foreach (var (address, entry) in regionTags)
+        {
+            result.Add(new(address, native.Tags.Entries[entry].Bytes, resident[address], Layer(entry), false, changed[entry]));
+        }
+
+        return new([.. result], [.. blocks]);
     }
 
     // ---- Heap blocks ----
@@ -295,20 +326,22 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
     private void AddRegions(CancellationToken token)
     {
         var ours = profiler.Select(region => region.Address).ToHashSet();
-        var tags = new Dictionary<ulong, LedgerTagEntry>();
         var bases = native.Regions.Where(region => region.Category is LedgerCategory.Other or LedgerCategory.Private or LedgerCategory.Mapped)
             .Select(region => region.Allocation).ToHashSet();
-        foreach (var entry in native.Tags.Entries.Where(entry => entry.Kind != LedgerTagKind.Heap))
+        for (var i = 0; i < native.Tags.Entries.Length; i++)
         {
+            var entry = native.Tags.Entries[i];
+            if (entry.Kind == LedgerTagKind.Heap) continue;
             counts[entry.Table].Regions++;
             if (!bases.Contains(entry.Address)) counts[entry.Table].RegionsNotFound++;
-            else if (!tags.TryAdd(entry.Address, entry)) counts[entry.Table].Repeated++;
+            else if (!regionTags.TryAdd(entry.Address, i)) counts[entry.Table].Repeated++;
         }
 
         // A table's list of buffers can be out of date, so only memory that is really there counts.
         var tables = new Dictionary<ulong, uint>();
         var starts = native.Regions.Where(region => region.Address == region.Allocation).Select(region => region.Address).ToHashSet();
         foreach (var memory in native.Tags.Memory.Where(memory => starts.Contains(memory.Address))) tables.TryAdd(memory.Address, memory.Table);
+        var (textures, unclear) = WarpMemoryCheck.Choose(warp ?? []);
         var threads = native.Threads.ToLookup(thread => (ulong)thread.ThreadId);
         foreach (var region in native.Regions)
         {
@@ -356,10 +389,16 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
                         AddRegion(new(MemoryLayers.Tracking, MemoryAttribution.Category, "Allocation tag tables",
                             ModuleName(native.Tags.Tables[table].Module), FromRegion, false), bytes);
                     }
-                    else if (tags.TryGetValue(region.Allocation, out var entry))
+                    else if (regionTags.TryGetValue(region.Allocation, out var tag))
                     {
+                        var entry = native.Tags.Entries[tag];
                         counts[entry.Table].RegionBytes += bytes;
                         AddRegion(TagName(entry), bytes);
+                    }
+                    else if (region.Category == LedgerCategory.Other && region.Allocation == textures)
+                    {
+                        AddRegion(new(MemoryLayers.DirectX, MemoryAttribution.Inferred, "WARP textures and related memory (inferred)", $"Allocation {Hex(region.Allocation)}",
+                            FromRegion, true), bytes);
                     }
                     else
                     {
@@ -368,7 +407,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
                             LedgerCategory.Mapped => "Sections without a file or tag",
                             LedgerCategory.Private => "Heaps and other VirtualAlloc memory, not separated",
                             _ => "VirtualAlloc memory without a tag"
-                        }, $"Allocation {Hex(region.Allocation)}"), bytes);
+                        }, $"Allocation {Hex(region.Allocation)}{(unclear.Contains(region.Allocation) ? ", probably WARP textures and related memory" : "")}"), bytes);
                     }
 
                     break;
@@ -450,9 +489,10 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
         long Kind(string kind) => items.Where(item => item.Kind == kind).Sum(item => item.Bytes);
         long Layer(string layer) => items.Where(item => item.Layer == layer).Sum(item => item.Bytes);
         var shared = Layer(MemoryAttribution.SharedLayer);
-        var none = Layer(MemoryAttribution.UnknownLayer);
+        var inferred = Kind(MemoryAttribution.Inferred);
+        var none = Layer(MemoryAttribution.UnknownLayer) + inferred;
         return new(total, total - shared - none, shared, none, Kind(MemoryAttribution.Type), Kind(MemoryAttribution.Function),
-            Kind(MemoryAttribution.CallSite), Kind(MemoryAttribution.Category), Kind(MemoryAttribution.NoName));
+            Kind(MemoryAttribution.CallSite), Kind(MemoryAttribution.Category), Kind(MemoryAttribution.NoName) + inferred, inferred);
     }
 
     private unsafe MemoryTagTable[] Tables() => [.. native.Tags.Tables.Select((table, i) =>

@@ -1077,6 +1077,8 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 DELETE FROM MemoryBlocks WHERE LedgerId = {ledger};
                 DELETE FROM MemoryRegions WHERE LedgerId = {ledger};
                 DELETE FROM MemoryNames WHERE LedgerId = {ledger};
+                DELETE FROM MemoryObjects WHERE LedgerId = {ledger};
+                DELETE FROM MemoryObjectLinks WHERE LedgerId = {ledger};
                 DELETE FROM MemoryLedgerRows WHERE LedgerId = {ledger};
                 DELETE FROM MemoryLedgers WHERE CaptureId = {oldest};
                 """, current);

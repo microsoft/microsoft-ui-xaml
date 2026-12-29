@@ -20,5 +20,6 @@
     <ProjectReference Include="..\..\..\perf\tooling\XamlTimeline\XamlTimeline.csproj" />
     <Content Include="..\..\..\perf\profiles\XAML.regions.complete.with.startup.xml"
              Link="XAML.regions.complete.with.startup.xml" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="MemoryMapSamples\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

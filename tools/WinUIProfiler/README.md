@@ -667,6 +667,12 @@ Read the list with these points in mind:
 - **Shared by all layers** is free space and headers in heaps that several layers use.
   There's no honest way to divide it. The coverage line shows the layer share with and
   without it.
+- **WARP textures and related memory (inferred)** is a guess with evidence. Windows allocates this memory in the kernel for
+  the software Direct3D device (WARP), so it has no tag or call stack. The snapshot names it only if
+  exactly one 32 MB allocation has at least eight WARP objects that point into it, and more than
+  other DLLs have. About a tenth of it can be other WARP memory. If the evidence is weaker or two allocations fit,
+  it stays in **Unknown**, marked "probably WARP textures and related memory". The coverage line leaves
+  inferred memory out, and a second line has the figures with it.
 - **The layer of a block with a call stack** is that of the first DLL on the stack that isn't
   a general runtime or Windows allocation helper. A thread's stack belongs to the layer of the
   DLL the thread started in.
@@ -686,6 +692,51 @@ The session file has every name.
 The binaries list gives the path, version and SHA-256 of the WinUI and composition DLLs
 that the app had loaded, to tell which build was measured.
 
+#### Which elements use it
+
+Builds of the WinUI and composition DLLs that have allocation tags can also say which
+element or resource each tagged block belongs to. The profiler asks for this right after it
+has measured the pages, so an attached app works too. With other builds this part is missing and
+the rest of the snapshot is unchanged.
+
+| Part | Contents |
+| --- | --- |
+| Elements | Memory that belongs to one element |
+| Shared resources | Memory that several elements can use, such as a decoded image or a glyph atlas |
+| Objects without a user | Objects that no element leads to, such as a resource nothing shows |
+| Tagged memory that no object claims | Tagged blocks that no object named as its own |
+| Freed or changed | Blocks that were gone or different when the objects were read |
+| Memory without a tag | Everything else |
+
+The parts sum to the total. List them with:
+
+```powershell
+& $cli snapshot memory C:\Captures\session.sqlite --shared
+& $cli snapshot memory C:\Captures\session.sqlite --element 0x1A2B3C40
+& $cli snapshot memory C:\Captures\session.sqlite --unmatched
+```
+
+- **A shared resource counts once,** however many elements use it. `--element` lists the
+  shared resources an element uses apart from its own memory. Don't add them up over elements.
+  An element that is the only user today still doesn't own the resource.
+- **An object's memory must match a live tagged block** by address and size. What doesn't match is
+  listed by `--unmatched` and never counted.
+- **`partial`** means that a DLL didn't answer, or that events were lost. The notes say which.
+  A busy or blocked UI thread is the usual reason: the profiler waits up to 5 seconds. Too many events
+  or links have the same effect. `--element` then has `complete: false`, because the element can use more
+  than what is listed.
+- **Reading the objects holds the app's UI thread** for a moment, after the pages were measured. The snapshot
+  has the time for each thread in `producers[].targets[].heldMs`, up to the 32 longest of each DLL.
+- **`droppedLinks`** counts "same memory" links and owners that name a texture or atlas that was already gone. It also counts
+  all links and owners that name an address with a new object since, or an object that two DLLs describe with a different kind or size.
+  They aren't used, and they don't make the snapshot partial.
+- **A DLL that this version doesn't know** can report objects too. They count like the others, and a note
+  names the DLL. `producers` has the DLLs that answered.
+- **The snapshot JSON has the largest objects only,** and the first 16 users of each. The session file has
+  all of them.
+- **Textures of the software renderer** are listed with their sizes as information. They aren't added to
+  the total.
+
 In a session file, start with `MemorySummary`. The Memory views are added when the first
 measurement is stored, so a recording without one doesn't have them:
 
@@ -699,10 +750,32 @@ SELECT * FROM MemoryRegionList WHERE CaptureId = :capture ORDER BY PrivateReside
 SELECT Layer, Kind, Name, SUM(Bytes) AS Bytes FROM MemoryNameList
 WHERE CaptureId = :capture GROUP BY Layer, Kind, Name ORDER BY Bytes DESC LIMIT 100;
 SELECT * FROM MemoryBlockList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC LIMIT 100;
+SELECT * FROM MemoryObjectList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC LIMIT 100;
+```
+
+`MemoryObjectLinks` says which object uses which. This finds every element that uses one
+object, with the `LedgerId` and `ObjectId` from `MemoryObjectList`:
+
+```sql
+WITH RECURSIVE Uses(Id) AS (
+    SELECT :object
+    UNION
+    SELECT l.FromId FROM Uses u JOIN MemoryObjectLinks l ON l.LedgerId = :ledger AND l.ToId = u.Id)
+SELECT Object, TypeName, Name FROM MemoryObjectList
+WHERE LedgerId = :ledger AND Kind = 'element' AND ObjectId IN (SELECT Id FROM Uses);
+```
+
+To list the blocks of an object, join on its use as well. An object can have memory of its own and
+memory that it shares:
+
+```sql
+SELECT o.Object, o.Use, b.* FROM MemoryObjectList o
+JOIN MemoryBlockList b ON b.CaptureId = o.CaptureId AND b.Object = o.Object AND b.ObjectUse = o.Use
+WHERE o.CaptureId = :capture ORDER BY b.ResidentBytes DESC LIMIT 100;
 ```
 
 Regions and heap blocks are only in the session file, not in the JSON. When they don't
-fit its size limit, the blocks are left out first, then the regions, then the rows below
+fit its size limit, the blocks are left out first, then the regions and objects, then the rows below
 the top level. `StoredDetail` says what was kept (`blocks`, `regions`, `rows` or
 `summary`), and the top rows still sum to the total.
 
@@ -2032,6 +2105,7 @@ Capture, inspect and compare snapshots without the desktop app:
 & $cli snapshot resources C:\Captures\Before.json C:\Captures\After.json --json
 & $cli snapshot memory C:\Captures\After.json --json
 & $cli snapshot memory C:\Captures\session.sqlite
+& $cli snapshot memory C:\Captures\session.sqlite --shared
 & $cli snapshot history C:\Captures\After.json --tree xaml --node 1 --session C:\Captures\session.sqlite --json
 ```
 

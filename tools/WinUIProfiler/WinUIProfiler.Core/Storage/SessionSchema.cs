@@ -13,7 +13,7 @@ internal static class SessionSchema
     internal const int Version = 2;
     internal const int LegacyVersion = 1;
 
-    // The memory ledger tables and views. They take about 33 KB even when empty, which counts in a recording with a small
+    // The memory ledger tables and views. They take about 44 KB even when empty, which counts in a recording with a small
     // limit, so the writer adds them with the first ledger.
     internal const string CreateMemoryLedger = """
         CREATE TABLE MemoryLedgers (
@@ -38,7 +38,8 @@ internal static class SessionSchema
             PagesFaultedByRead INTEGER NOT NULL,
             RegionCount INTEGER NOT NULL,   -- regions and blocks found; StoredDetail tells whether they were kept
             BlockCount INTEGER NOT NULL,
-            BlocksStored INTEGER NOT NULL);
+            BlocksStored INTEGER NOT NULL,
+            ObjectStatus TEXT);             -- complete or partial; null when the app did not say which objects use its memory
         CREATE TABLE MemoryLedgerRows (
             LedgerId INTEGER NOT NULL,
             RowId TEXT NOT NULL,
@@ -75,8 +76,29 @@ internal static class SessionSchema
             Backend TEXT NOT NULL,
             TagId INTEGER,                  -- NameId in MemoryNames; null for a block outside the working set
             StackId INTEGER,
-            ObjectId INTEGER,
+            ObjectId INTEGER,               -- the object in MemoryObjects that its bytes count for; null if there is none
+            ObjectUse TEXT,                 -- its Use in MemoryObjects; one object can have several
             PRIMARY KEY (LedgerId, Address)) WITHOUT ROWID;
+        CREATE TABLE MemoryObjects (
+            LedgerId INTEGER NOT NULL,
+            ObjectId INTEGER NOT NULL,      -- its address
+            Use TEXT NOT NULL,              -- element, shared or noUser; none when no bytes count for the object itself
+            Layer TEXT NOT NULL,
+            Kind TEXT NOT NULL,             -- element, encodedImage, texture and so on
+            TypeName TEXT,
+            Name TEXT,
+            ResidentBytes INTEGER NOT NULL,
+            Bytes INTEGER NOT NULL,         -- the size asked for
+            Blocks INTEGER NOT NULL,
+            UserCount INTEGER NOT NULL,     -- elements that use it
+            PRIMARY KEY (LedgerId, ObjectId, Use)) WITHOUT ROWID;
+        CREATE TABLE MemoryObjectLinks (
+            LedgerId INTEGER NOT NULL,
+            ToId INTEGER NOT NULL,
+            FromId INTEGER NOT NULL,        -- uses ToId
+            Kind TEXT NOT NULL,
+            Owns INTEGER NOT NULL,          -- 1 when ToId goes away with FromId
+            PRIMARY KEY (LedgerId, ToId, FromId, Kind, Owns)) WITHOUT ROWID;
         CREATE TABLE MemoryNames (
             LedgerId INTEGER NOT NULL,
             NameId INTEGER NOT NULL,
@@ -95,7 +117,7 @@ internal static class SessionSchema
             CounterBefore, CounterAfter, VisibleBytes, TotalBytes, DifferenceBytes,
             CASE WHEN Status <> 'failed' AND CounterBefore > 0
                 THEN 100.0 * (VisibleBytes - CounterBefore) / CounterBefore END AS VisibleDifferencePercent,
-            NonResidentLiveBytes, PagesFaultedByRead, HeapDetail, HeapDetailReason, RegionCount, BlockCount, BlocksStored
+            NonResidentLiveBytes, PagesFaultedByRead, HeapDetail, HeapDetailReason, RegionCount, BlockCount, BlocksStored, ObjectStatus
         FROM MemoryLedgers;
         CREATE VIEW MemoryRows AS
         -- Each resident private byte is in one row per level: rows without a ParentId sum to the total, children to their parent.
@@ -110,13 +132,20 @@ internal static class SessionSchema
         CREATE VIEW MemoryBlockList AS
         -- Heap blocks in use, also those outside the working set (ResidentBytes 0). A freed block can still be listed.
         SELECT l.CaptureId, printf('0x%X', b.Address) AS Address, b.RequestedBytes, b.ResidentBytes,
-            printf('0x%X', b.Heap) AS Heap, b.Backend, n.Layer, n.Kind, n.Name, n.Site
+            printf('0x%X', b.Heap) AS Heap, b.Backend, n.Layer, n.Kind, n.Name, n.Site, n.Source,
+            CASE WHEN b.ObjectId IS NOT NULL THEN printf('0x%X', b.ObjectId) END AS Object, b.ObjectUse
         FROM MemoryBlocks b JOIN MemoryLedgers l USING (LedgerId)
             LEFT JOIN MemoryNames n ON n.LedgerId = b.LedgerId AND n.NameId = b.TagId;
         CREATE VIEW MemoryNameList AS
         -- Who uses the memory. Each resident private byte is in one row, so Bytes sums to TotalBytes. Kind unnamed is memory without a name.
         SELECT l.CaptureId, n.NameId, n.Layer, n.Kind, n.Name, n.Site, n.Source, n.Heuristic, n.Bytes, n.Blocks
         FROM MemoryNames n JOIN MemoryLedgers l USING (LedgerId);
+        CREATE VIEW MemoryObjectList AS
+        -- The elements and resources that use memory. Each byte counts for one object. A shared object counts once, so its bytes are never
+        -- added to its users. An object with Use none counts for its owner, or has no memory that was found. Links: MemoryObjectLinks.
+        SELECT l.CaptureId, printf('0x%X', o.ObjectId) AS Object, o.Use, o.Layer, o.Kind, o.TypeName, o.Name, o.ResidentBytes, o.Bytes,
+            o.Blocks, o.UserCount, o.LedgerId, o.ObjectId
+        FROM MemoryObjects o JOIN MemoryLedgers l USING (LedgerId);
         """;
 
     internal const string Create = $"""
@@ -830,6 +859,8 @@ internal static class SessionSchema
                 'SELECT * FROM MemoryBlockList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC'),
             ('MemoryNameList', 'Private working set by layer, type or call site', 'CaptureId, NameId',
              'SELECT * FROM MemoryNameList WHERE CaptureId = :capture ORDER BY Bytes DESC'),
+            ('MemoryObjectList', 'Elements and shared resources with the memory that counts for them', 'CaptureId, ObjectId, Use',
+             'SELECT * FROM MemoryObjectList WHERE CaptureId = :capture AND Use <> ''none'' ORDER BY ResidentBytes DESC'),
             ('ActiveStoryboards', 'Storyboards whose latest state is Active, longest running first', 'StoryboardId',
                 'SELECT Name, StoryboardId, Run, ActiveForMs, SinceObservedMs FROM ActiveStoryboards ORDER BY ActiveForMs DESC'),
             ('StoryboardStates', 'Each storyboard: latest run and state, when it became Active, its latest observation', 'StoryboardId',

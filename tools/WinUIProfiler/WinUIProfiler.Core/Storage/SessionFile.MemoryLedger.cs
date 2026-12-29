@@ -7,6 +7,11 @@ using WinUIProfiler.Engine.Target;
 
 namespace WinUIProfiler.Engine.Storage;
 
+// What one object uses. Own has the bytes that count for it. Shared has the resources it uses; they count once for all users, so their bytes
+// are never added to Own. Complete is false when something can be missing: only the largest objects were stored, or not all were read.
+public sealed record MemoryObjectUsage(string Id, string? TypeName, string? Name, IReadOnlyList<MemoryObjectItem> Own,
+    IReadOnlyList<MemoryObjectItem> Shared, bool Complete);
+
 // The latest snapshot of a session file. Ledger is null when memory was not captured with it.
 public sealed record SessionMemoryLedger(Guid CaptureId, MemoryLedger? Ledger, string? StoredDetail, long BlocksStored);
 
@@ -33,24 +38,94 @@ public static partial class SessionFile
         SessionQueries.Report(command, 1);
         return new(captureId, snapshot.MemoryLedger, reader.IsDBNull(2) ? null : reader.GetString(2), reader.IsDBNull(3) ? 0 : reader.GetInt64(3));
     }
+
+    // Null when the object is unknown, or when the file does not have the snapshot's objects.
+    public static MemoryObjectUsage? ReadMemoryObject(string path, Guid captureId, ulong id, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        using var connection = Open(path);
+        if (Sql.Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'MemoryObjects'") == 0) return null;
+        var items = new List<(ulong Id, MemoryObjectItem Item)>();
+        using (var command = Command(connection, null, """
+            SELECT o.ObjectId, Use, Layer, Kind, TypeName, Name, ResidentBytes, Bytes, Blocks, UserCount
+            FROM MemoryObjects o JOIN MemoryLedgers USING (LedgerId)
+            WHERE CaptureId = $capture AND (Use = 'shared' OR ObjectId = $id) ORDER BY ResidentBytes DESC, Bytes DESC, ObjectId
+            """, ("$capture", captureId.ToString("D")), ("$id", (long)id)))
+        using (var reader = command.ExecuteReader())
+        {
+            string? Text(int column) => reader.IsDBNull(column) ? null : reader.GetString(column);
+            while (reader.Read())
+            {
+                var item = (ulong)reader.GetInt64(0);
+                items.Add((item, new(MemoryObjectMapper.Hex(item), reader.GetString(1), reader.GetString(2), reader.GetString(3), Text(4), Text(5),
+                    reader.GetInt64(6), reader.GetInt64(7), reader.GetInt64(8), reader.GetInt64(9), [])));
+            }
+        }
+
+        if (items.FirstOrDefault(item => item.Id == id).Item is not { } self) return null;
+        var uses = new Dictionary<ulong, List<ulong>>();
+        var ownedBy = new Dictionary<ulong, List<ulong>>();
+        using (var command = Command(connection, null, """
+            SELECT FromId, ToId, Owns FROM MemoryObjectLinks JOIN MemoryLedgers USING (LedgerId) WHERE CaptureId = $capture
+            """, ("$capture", captureId.ToString("D"))))
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read())
+            {
+                token.ThrowIfCancellationRequested();
+                var (from, to) = ((ulong)reader.GetInt64(0), (ulong)reader.GetInt64(1));
+                Add(uses, from, to);
+                if (reader.GetInt64(2) != 0) Add(ownedBy, to, from);
+            }
+        }
+
+        // An object can use a part of a shared resource without a link to the resource itself. The part's bytes count for the resource.
+        var shared = items.Where(item => item.Id != id && item.Item.Use == MemoryObjectMap.Shared).ToDictionary(item => item.Id, item => item.Item);
+        var reached = Follow([id], uses, _ => true);
+        var used = Follow(reached.Where(item => item != id), ownedBy, item => !shared.ContainsKey(item));
+        return new(self.Id, self.TypeName, self.Name, [.. items.Where(item => item.Id == id && item.Item.Use != "none").Select(item => item.Item)],
+            [.. shared.Where(item => used.Contains(item.Key)).Select(item => item.Value)], true);
+
+        static void Add(Dictionary<ulong, List<ulong>> map, ulong key, ulong value)
+        {
+            if (!map.TryGetValue(key, out var list)) map.Add(key, list = []);
+            list.Add(value);
+        }
+
+        static HashSet<ulong> Follow(IEnumerable<ulong> start, Dictionary<ulong, List<ulong>> links, Func<ulong, bool> continues)
+        {
+            var seen = new HashSet<ulong>(start);
+            var pending = new Stack<ulong>(seen);
+            while (pending.TryPop(out var item))
+            {
+                if (!continues(item) || !links.TryGetValue(item, out var next)) continue;
+                foreach (var target in next)
+                {
+                    if (seen.Add(target)) pending.Push(target);
+                }
+            }
+
+            return seen;
+        }
+    }
 }
 
-// A memory ledger on its way into a session file, cut down to what fits: first without blocks, then without regions,
-// then with only the top rows.
+// A memory ledger on its way into a session file, cut down to what fits: first without blocks, then without regions
+// and objects, then with only the top rows.
 internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, MemoryLedgerDetail? Detail, long IncomingBytes)
 {
     internal const string Summary = "summary";
     internal const int MaximumBlocks = 2_000_000;
-    // Regions and blocks may take at most this part of the file, so that they don't push out most of the recording.
+    // Regions, objects and blocks may take at most this part of the file, so that they don't push out most of the recording.
     private const int DetailFraction = 4;
-    private const int BlockBytes = 64;
+    private const int BlockBytes = 72;
 
     // available is what is left after the snapshot document, which contains the ledger's rows.
     internal static LedgerWrite Choose(MemoryLedger ledger, MemoryLedgerDetail? detail, long available, long limitBytes, long pageSize)
     {
         static long Text(string? value) => value is null ? 0 : Encoding.UTF8.GetByteCount(value);
         // Each table and index can start a page, and the first ledger also adds their definitions. Row ids are also in an index.
-        long RowBytes(MemoryLedger value) => 12 * pageSize + 1024 +
+        long RowBytes(MemoryLedger value) => 14 * pageSize + 1024 +
             value.Rows.Sum(row => 80L + 2 * (Text(row.Id) + Text(row.ParentId) + Text(row.Name)));
         var rows = RowBytes(ledger);
         if (rows > available)
@@ -63,6 +138,13 @@ internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, Mem
         var room = Math.Min(available - rows, limitBytes / DetailFraction);
         var regions = detail.Regions.Sum(region => 96L + 2 * Text(detail.Paths.GetValueOrDefault(region.Allocation)));
         regions += detail.Names?.Names.Sum(name => 96L + 2 * (Text(name.Layer) + Text(name.Kind) + Text(name.Name) + Text(name.Site) + Text(name.Source))) ?? 0;
+        if (detail.Objects is { } objects)
+        {
+            // An item can be an object that was not described, or have two uses, so count the items as well.
+            regions += objects.Graph.Objects.Values.Sum(item => 112L + 2 * (Text(item.Object.TypeName) + Text(item.Object.Name))) +
+                160L * objects.Use.Items.Count + 72L * objects.Graph.Links.Count;
+        }
+
         var blocks = (long)detail.Blocks.Length * BlockBytes;
         return regions > room ? new(ledger, "rows", null, rows)
             : detail.Blocks.Length > MaximumBlocks || detail.Blocks.Length < ledger.BlockCount || regions + blocks > room || Repeats(detail)
@@ -86,21 +168,22 @@ internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, Mem
 
     internal void Insert(SqliteConnection connection, Guid captureId, SqliteTransaction transaction)
     {
-        var blocks = Detail?.Blocks.Select((block, index) => (Block: block, Name: Detail.Names?.BlockNames[index] ?? -1))
+        var blocks = Detail?.Blocks.Select((block, index) => (Block: block, Name: Detail.Names?.BlockNames[index] ?? -1,
+                Object: Detail.Objects?.BlockObjects[index]))
             .OrderBy(item => item.Block.Address).ToArray() ?? [];
         Sql.Execute(connection, """
             INSERT INTO MemoryLedgers (CaptureId, StoredDetail, Status, Reason, HeapDetail, HeapDetailReason, Phase, StartUtc, StartQpc,
                 EndQpc, SuspendedMs, CounterBefore, CounterAfter, VisibleBytes, TotalBytes, DifferenceBytes, NonResidentLiveBytes,
-                PagesFaultedByRead, RegionCount, BlockCount, BlocksStored)
+                PagesFaultedByRead, RegionCount, BlockCount, BlocksStored, ObjectStatus)
             VALUES ($capture, $stored, $status, $reason, $heap, $heapReason, $phase, $utc, $start, $end, $suspended, $before, $after,
-                $visible, $total, $difference, $nonResident, $faulted, $regions, $blocks, $blocksStored)
+                $visible, $total, $difference, $nonResident, $faulted, $regions, $blocks, $blocksStored, $objects)
             """, transaction, ("$capture", captureId.ToString("D")), ("$stored", StoredDetail), ("$status", Ledger.Status),
             ("$reason", Ledger.Reason), ("$heap", Ledger.HeapDetail), ("$heapReason", Ledger.HeapDetailReason), ("$phase", Ledger.Phase),
             ("$utc", Ledger.StartUtc.ToString("O", CultureInfo.InvariantCulture)), ("$start", Ledger.StartQpc), ("$end", Ledger.EndQpc),
             ("$suspended", Ledger.SuspendedMs), ("$before", Ledger.CounterBefore), ("$after", Ledger.CounterAfter),
             ("$visible", Ledger.VisibleBytes), ("$total", Ledger.TotalBytes), ("$difference", Ledger.DifferenceBytes),
             ("$nonResident", Ledger.NonResidentLiveBytes), ("$faulted", Ledger.PagesFaultedByRead), ("$regions", Ledger.RegionCount),
-            ("$blocks", Ledger.BlockCount), ("$blocksStored", blocks.LongLength));
+            ("$blocks", Ledger.BlockCount), ("$blocksStored", blocks.LongLength), ("$objects", Ledger.Objects?.Status));
         var id = Sql.Scalar(connection, "SELECT last_insert_rowid()", transaction);
 
         using (var insert = new SqliteCommand("""
@@ -130,6 +213,8 @@ internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, Mem
             }
         }
 
+        if (Detail.Objects is { } objects) InsertObjects(connection, transaction, id, objects);
+
         using (var insert = new SqliteCommand("""
             INSERT INTO MemoryRegions VALUES ($ledger, $address, $bytes, $allocation, $owner, $private, $resident, $protection, $type,
                 $category, $path)
@@ -146,16 +231,43 @@ internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, Mem
         }
 
         using (var insert = new SqliteCommand("""
-            INSERT INTO MemoryBlocks (LedgerId, Address, RequestedBytes, ResidentBytes, Heap, Backend, TagId)
-            VALUES ($ledger, $address, $requested, $resident, $heap, $backend, $name)
+            INSERT INTO MemoryBlocks (LedgerId, Address, RequestedBytes, ResidentBytes, Heap, Backend, TagId, ObjectId, ObjectUse)
+            VALUES ($ledger, $address, $requested, $resident, $heap, $backend, $name, $object, $use)
             """, connection, transaction))
         {
-            var set = Prepare(insert, "$ledger", "$address", "$requested", "$resident", "$heap", "$backend", "$name");
-            foreach (var (block, name) in blocks)
+            var set = Prepare(insert, "$ledger", "$address", "$requested", "$resident", "$heap", "$backend", "$name", "$object", "$use");
+            foreach (var (block, name, item) in blocks)
             {
                 set(id, (long)block.Address, (long)block.RequestedBytes, (long)block.ResidentBytes,
-                    (long)Detail.Heaps[(int)block.HeapIndex].Address, Backend((uint)block.Backend), name < 0 ? null : name);
+                    (long)Detail.Heaps[(int)block.HeapIndex].Address, Backend((uint)block.Backend), name < 0 ? null : name,
+                    item is null ? null : (long)item.Id, item is null ? null : MemoryObjectMapper.UseOf(item));
             }
+        }
+    }
+
+    private static void InsertObjects(SqliteConnection connection, SqliteTransaction transaction, long ledger, MemoryObjectDetail detail)
+    {
+        using (var insert = new SqliteCommand("""
+            INSERT INTO MemoryObjects VALUES ($ledger, $id, $use, $layer, $kind, $type, $name, $resident, $bytes, $blocks, $users)
+            """, connection, transaction))
+        {
+            var set = Prepare(insert, "$ledger", "$id", "$use", "$layer", "$kind", "$type", "$name", "$resident", "$bytes", "$blocks", "$users");
+            var items = detail.Use.Items.ToLookup(item => item.Id);
+            foreach (var id in detail.Graph.Objects.Keys.Union(detail.Use.Items.Select(item => item.Id)).Order())
+            {
+                var item = MemoryObjectMapper.Describe(detail.Graph, id);
+                void Add(string use, ObjectMemory? memory) => set(ledger, (long)id, use, item.Layer, item.Kind, item.TypeName, item.Name,
+                    memory?.Resident ?? 0, memory?.Bytes ?? 0, memory?.Blocks ?? 0, memory?.Users.Length ?? 0);
+                foreach (var memory in items[id]) Add(MemoryObjectMapper.UseOf(memory), memory);
+                if (!items.Contains(id)) Add("none", null);
+            }
+        }
+
+        using var link = new SqliteCommand("INSERT INTO MemoryObjectLinks VALUES ($ledger, $to, $from, $kind, $owns)", connection, transaction);
+        var setLink = Prepare(link, "$ledger", "$to", "$from", "$kind", "$owns");
+        foreach (var (from, to, kind, owns) in detail.Graph.Links.OrderBy(item => item.To))
+        {
+            setLink(ledger, (long)to, (long)from, MemoryMap.LinkName(kind), owns ? 1 : 0);
         }
     }
 

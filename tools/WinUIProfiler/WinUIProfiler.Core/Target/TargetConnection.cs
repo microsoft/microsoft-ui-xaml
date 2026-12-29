@@ -712,7 +712,9 @@ public sealed class TargetConnection : IAsyncDisposable
             try
             {
                 var measurement = MemoryLedgerCollector.Measure(metricLibrary, process, symbols, phase, token);
-                if (heapTrace is null || measurement.Native is not { } native) return measurement with { NoStacksReason = noHeapStacks };
+                if (measurement.Native is not { } native) return measurement with { NoStacksReason = noHeapStacks };
+                measurement = await AddObjectsAsync(AddWarp(measurement, native, token), native, token).ConfigureAwait(false);
+                if (heapTrace is null) return measurement with { NoStacksReason = noHeapStacks };
                 try
                 {
                     return measurement with { Stacks = await heapTrace.TakeAsync(checked((long)native.Summary.EndQpc), token).ConfigureAwait(false) };
@@ -729,6 +731,35 @@ public sealed class TargetConnection : IAsyncDisposable
                 heapTrace?.Release();
             }
         }, token);
+    }
+
+    private static MemoryMeasurement AddWarp(MemoryMeasurement measurement, NativeLedgerCapture native, CancellationToken token)
+    {
+        try
+        {
+            return measurement with { Warp = WarpMemoryCheck.Read(measurement.Target, native, token) };
+        }
+        catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+        {
+            // The memory then stays unknown.
+            Trace.TraceWarning($"Looking for WARP memory failed: {error}");
+            return measurement;
+        }
+    }
+
+    private static async Task<MemoryMeasurement> AddObjectsAsync(MemoryMeasurement measurement, NativeLedgerCapture native, CancellationToken token)
+    {
+        try
+        {
+            var tagged = MemoryMapReader.Tagged(native);
+            if (tagged.Length == 0) return measurement; // a build without allocation tags
+            return measurement with { Objects = await MemoryMapReader.ReadAsync(measurement.Target, native.Tags, tagged, token).ConfigureAwait(false) };
+        }
+        catch (Exception error) when (error is not (OperationCanceledException or OutOfMemoryException))
+        {
+            Trace.TraceWarning($"Reading memory objects failed: {error}");
+            return measurement with { NoObjectsReason = error.Message };
+        }
     }
 
     private void StartHeapTrace(int processId)
