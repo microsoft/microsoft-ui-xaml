@@ -498,6 +498,7 @@ bool RatingControl::CustomizeRatingItem(const winrt::UIElement& ui, RatingContro
 void RatingControl::CustomizeStackPanel(const winrt::StackPanel& stackPanel, RatingControlStates state)
 {
     const auto stampGeneration = m_stampGeneration;
+    const auto appearanceGeneration = m_appearanceGeneration;
     const auto children = stackPanel.Children();
     // Keep the font's peer alive across the loop. Each item still reads FontFamily
     // so a re-entrant font change is respected.
@@ -506,7 +507,9 @@ void RatingControl::CustomizeStackPanel(const winrt::StackPanel& stackPanel, Rat
 
     for (uint32_t i = 0; i < children.Size(); i++)
     {
-        if (!CustomizeRatingItem(children.GetAt(i), state) || m_stampGeneration != stampGeneration)
+        if (!CustomizeRatingItem(children.GetAt(i), state) ||
+            m_stampGeneration != stampGeneration ||
+            m_appearanceGeneration != appearanceGeneration)
         {
             return;
         }
