@@ -2,7 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 // Memory map events, contract version 1. They say which object owns or uses which memory.
-// Standalone: needs only <stdint.h>. Rules are in memory-map-events-v1.md.
+// Standalone: needs only <stdint.h>.
 #pragma once
 #include <stdint.h>
 
