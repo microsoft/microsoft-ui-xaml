@@ -695,13 +695,13 @@ void CXamlIslandRoot::ReplayPointerUpdate()
 // Route this over to CJupiterWindow so that XAML input is processed in a unified way.
 _Check_return_ HRESULT CXamlIslandRoot::OnIslandGotFocus()
 {
-    if (m_creatingUIAWindow)
-    {
-        m_focusGainedWhileCreatingUIAWindow = true;
-    }
-
     auto jupiterWindow = DirectUI::DXamlServices::GetCurrentJupiterWindow();
     xref_ptr<CContentRoot> contentRoot(m_contentRoot);
+    if (m_creatingUIAWindow)
+    {
+        m_rootFocusedWhileCreatingUIAWindow = contentRoot;
+    }
+
     if (jupiterWindow && contentRoot)
     {
         // The last-used input device may have changed since the last time this window had focus,
@@ -1001,8 +1001,7 @@ CUIAWindow* CXamlIslandRoot::GetUIAWindowNoRef(bool onlyGet)
             nullptr,    // We don't need to pass in the public root visual here because CUIAHostWindow will query the island for it.
             uiaWindow.ReleaseAndGetAddressOf()));
         m_creatingUIAWindow = false;
-        const bool focusGainedWhileCreating = m_focusGainedWhileCreatingUIAWindow;
-        m_focusGainedWhileCreatingUIAWindow = false;
+        xref_ptr<CContentRoot> rootFocusedWhileCreating = std::move(m_rootFocusedWhileCreatingUIAWindow);
 
         // If the island was disposed meanwhile, DisconnectUIA has already run, so don't attach a provider that would
         // never be disconnected.
@@ -1015,9 +1014,10 @@ CUIAWindow* CXamlIslandRoot::GetUIAWindowNoRef(bool onlyGet)
             m_uiaWindow = std::move(uiaWindow);
 
             // A focus gain forwarded while the UIA window was being created raised its focus event with no UIA window
-            // to raise it on, so screen readers missed it. Raise it now if the island still owns focus.
+            // to raise it on, so screen readers missed it. Raise it now if the same root is still attached and the island
+            // still owns focus.
             xref_ptr<CContentRoot> contentRoot(m_contentRoot);
-            if (focusGainedWhileCreating && contentRoot)
+            if (rootFocusedWhileCreating && rootFocusedWhileCreating == contentRoot)
             {
                 bool ownsFocus = HasFocus();
                 if (!ownsFocus)
