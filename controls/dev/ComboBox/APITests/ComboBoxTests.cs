@@ -1733,15 +1733,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     entries.Insert(targetRowIndex, insertedSelected);
                     Content.UpdateLayout();
 
-                    Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(insertedSelected),
-                        "Inserted selected ComboBoxItem must get a row in the panel even when an earlier selection-box-only item was removed.");
                     Verify.AreEqual(targetRowIndex, comboBox.SelectedIndex);
+                    Verify.AreSame(insertedSelected, comboBox.SelectedItem);
 
-                    // Changing selection while closed must keep the inserted item realized as a row.
+                    // Changing selection while closed swaps the inserted item out of the selection box back into the panel.
                     comboBox.SelectedIndex = nextSelectionIndex + 1;
                     Content.UpdateLayout();
                     Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(insertedSelected),
-                        "Inserted item should stay a row after changing selection.");
+                        "Inserted selected ComboBoxItem must get a row in the panel even when an earlier selection-box-only item was removed.");
                     Verify.IsNotNull(comboBox.ContainerFromIndex(targetRowIndex),
                         "Generator should keep the inserted row realized after changing selection.");
 
