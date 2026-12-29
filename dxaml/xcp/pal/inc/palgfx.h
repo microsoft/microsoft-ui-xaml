@@ -11,13 +11,11 @@
 #define __PAL__GFX__
 
 #include <vector>
+#include <dcommon.h>
+#include "PixelFormat.h"
 #include "Refcounting.h"
 #include "xref_ptr.h"
 #include "Matrix.h"
-
-enum PixelFormat;
-
-enum DWRITE_GLYPH_IMAGE_FORMATS;
 
 struct IUnknown;
 struct ID2D1SvgDocument;
@@ -650,8 +648,6 @@ struct IPALAcceleratedBitmap : public IObject
     virtual XUINT32 GetWidth() = 0;
     virtual XUINT32 GetHeight() = 0;
 };
-
-enum DCOMPOSITION_COMPOSITE_MODE;
 
 template <typename TData>
 class xvector;

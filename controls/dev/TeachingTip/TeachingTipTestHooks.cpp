@@ -11,7 +11,7 @@ com_ptr<TeachingTipTestHooks> TeachingTipTestHooks::s_testHooks{};
 
 com_ptr<TeachingTipTestHooks> TeachingTipTestHooks::EnsureGlobalTestHooks()
 {
-    static bool s_initialized = []() {
+    [[maybe_unused]] static bool s_initialized = []() {
         s_testHooks = winrt::make_self<TeachingTipTestHooks>();
         return true;
     }();

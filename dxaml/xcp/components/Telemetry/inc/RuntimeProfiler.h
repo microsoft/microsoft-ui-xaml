@@ -18,45 +18,33 @@ namespace RuntimeProfiler
     void RegisterMethod(_In_ ProfileGroup group, _In_ PCSTR pszIdentifier, _In_ UINT16 uTypeIndex, _In_ UINT16 uMethodIndex, _Inout_ volatile LONG *pCount);
 }
 
-#if !defined(EXP_CLANG)
-    #define __RP_Marker(group, friendlyname, typeindex, methodindex) \
-        __pragma (message ("RuntimeProfiler Inventory:[" #group "|" #friendlyname "," #typeindex "," #methodindex "]:'" __FUNCSIG__ "'")) \
-        { \
-            static volatile LONG __RuntimeProfiler_Counter = -1; \
-            if (0 == ::InterlockedIncrement(&__RuntimeProfiler_Counter)) \
-            { \
-                RuntimeProfiler::RegisterMethod(group, friendlyname, (UINT16)typeindex, (UINT16)methodindex, &__RuntimeProfiler_Counter); \
-            } \
-        }
-
-    #define __RP_Marker_WUX(group, friendlyname, typeindex, methodindex) \
-        __pragma (message ("RuntimeProfiler Inventory:[" #group "|" #friendlyname "," #typeindex "," #methodindex "]:'" __FUNCSIG__ "'")) \
-        { \
-            static volatile LONG __RuntimeProfiler_Counter = -1; \
-            if (0 == ::InterlockedIncrement(&__RuntimeProfiler_Counter)) \
-            { \
-                RuntimeProfiler::RegisterMethod(group, friendlyname, (UINT16)typeindex, (UINT16)methodindex, &__RuntimeProfiler_Counter); \
-            } \
-        }
+#if defined(__clang__)
+    #define RuntimeProfiler_StringizeImpl(value) #value
+    #define RuntimeProfiler_Stringize(value) RuntimeProfiler_StringizeImpl(value)
+    #define RuntimeProfiler_InventoryLocation __FILE__ ":" RuntimeProfiler_Stringize(__LINE__)
 #else
-    #define __RP_Marker(group, friendlyname, typeindex, methodindex) \
-        { \
-            static volatile LONG __RuntimeProfiler_Counter = -1; \
-            if (0 == ::InterlockedIncrement(&__RuntimeProfiler_Counter)) \
-            { \
-                RuntimeProfiler::RegisterMethod(group, friendlyname, (UINT16)typeindex, (UINT16)methodindex, &__RuntimeProfiler_Counter); \
-            } \
-        }
-
-    #define __RP_Marker_WUX(group, friendlyname, typeindex, methodindex) \
-        { \
-            static volatile LONG __RuntimeProfiler_Counter = -1; \
-            if (0 == ::InterlockedIncrement(&__RuntimeProfiler_Counter)) \
-            { \
-                RuntimeProfiler::RegisterMethod(group, friendlyname, (UINT16)typeindex, (UINT16)methodindex, &__RuntimeProfiler_Counter); \
-            } \
-        }
+    #define RuntimeProfiler_InventoryLocation __FUNCSIG__
 #endif
+
+#define __RP_Marker(group, friendlyname, typeindex, methodindex) \
+    __pragma (message ("RuntimeProfiler Inventory:[" #group "|" #friendlyname "," #typeindex "," #methodindex "]:'" RuntimeProfiler_InventoryLocation "'")) \
+    { \
+        static volatile LONG __RuntimeProfiler_Counter = -1; \
+        if (0 == ::InterlockedIncrement(&__RuntimeProfiler_Counter)) \
+        { \
+            RuntimeProfiler::RegisterMethod(group, friendlyname, (UINT16)typeindex, (UINT16)methodindex, &__RuntimeProfiler_Counter); \
+        } \
+    }
+
+#define __RP_Marker_WUX(group, friendlyname, typeindex, methodindex) \
+    __pragma (message ("RuntimeProfiler Inventory:[" #group "|" #friendlyname "," #typeindex "," #methodindex "]:'" RuntimeProfiler_InventoryLocation "'")) \
+    { \
+        static volatile LONG __RuntimeProfiler_Counter = -1; \
+        if (0 == ::InterlockedIncrement(&__RuntimeProfiler_Counter)) \
+        { \
+            RuntimeProfiler::RegisterMethod(group, friendlyname, (UINT16)typeindex, (UINT16)methodindex, &__RuntimeProfiler_Counter); \
+        } \
+    }
 
 #define __RP_Marker_ClassById(typeindex) __RP_Marker_WUX(RuntimeProfiler::PG_Class, nullptr, typeindex, RuntimeProfiler_Constructor)
 #define __RP_Marker_ClassMemberById(typeindex, memberindex) __RP_Marker_WUX(RuntimeProfiler::PG_Class, nullptr, typeindex, memberindex)

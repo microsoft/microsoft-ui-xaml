@@ -33,6 +33,8 @@ _Check_return_ HRESULT Binding::OnPropertyChanged2(_In_ const PropertyChangedPar
     case KnownPropertyIndex::Binding_Mode:
         m_fHasExplicitMode = TRUE;
         break;
+    default:
+        break;
     }
 
     return S_OK;

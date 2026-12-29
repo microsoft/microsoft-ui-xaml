@@ -82,6 +82,13 @@ AutoSuggestBox::~AutoSuggestBox()
         }
     }
 
+    // Nothing else would stop a running timer: its Tick handler is not called any more once the control is gone.
+    auto spTextChangedEventTimer = m_tpTextChangedEventTimer.GetSafeReference();
+    if (spTextChangedEventTimer)
+    {
+        IGNOREHR(spTextChangedEventTimer->Stop());
+    }
+
     // Should have been clean up in the unloaded handler.
     ASSERT(!m_isOverlayVisible);
 }
@@ -135,6 +142,11 @@ _Check_return_ HRESULT
 
     interval.Duration = s_textChangedEventTimerDuration;
     IFC_RETURN(spTextChangedEventTimer->put_Interval(interval));
+
+    // The timer lives as long as the control, so it gets its handler here, once, and not with each template.
+    IFC_RETURN(m_epTextChangedEventTimerTickEventHandler.AttachEventHandler(
+        spTextChangedEventTimer.Get(),
+        std::bind(&AutoSuggestBox::OnTextChangedEventTimerTick, this, _1, _2)));
 
     IFC_RETURN(m_epUnloadedEventHandler.AttachEventHandler(
         this,
@@ -204,6 +216,7 @@ AutoSuggestBox::OnApplyTemplate()
     {
         IFC_RETURN(m_epTextBoxTextChangedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
         IFC_RETURN(m_epTextBoxLoadedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
+        IFC_RETURN(m_epTextBoxUnloadedEventHandler.DetachEventHandler(iinspectable_cast(m_tpTextBoxPart.Cast<TextBox>())));
         IFC_RETURN(m_epTextBoxCandidateWindowBoundsChangedEventHandler.DetachEventHandler(m_tpTextBoxPart.Get()));
     }
 
@@ -344,13 +357,6 @@ AutoSuggestBox::OnApplyTemplate()
             std::bind(&AutoSuggestBox::OnSuggestionsContainerLoaded, this, _1, _2)));
     }
 
-    if (m_tpTextChangedEventTimer)
-    {
-        IFC_RETURN(m_epTextChangedEventTimerTickEventHandler.AttachEventHandler(
-            m_tpTextChangedEventTimer.Get(),
-            std::bind(&AutoSuggestBox::OnTextChangedEventTimerTick, this, _1, _2)));
-    }
-
     IFC_RETURN(ReevaluateIsOverlayVisible());
 
     return S_OK;
@@ -430,6 +436,9 @@ _Check_return_ HRESULT AutoSuggestBox::OnPropertyChanged2(_In_ const PropertyCha
             m_spPropertyPathListener = nullptr;
             break;
         }
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -632,6 +641,7 @@ AutoSuggestBox::OnSuggestionListKeyDown(
         break;
 
     case wsy::VirtualKey_Escape:
+    {
         // Reset the text in the TextBox to what the user had typed.
         IFC_RETURN(UpdateTextBoxText(m_userTypedText.Get(), xaml_controls::AutoSuggestionBoxTextChangeReason_ProgrammaticChange));
         // Close the suggestion list.
@@ -641,6 +651,11 @@ AutoSuggestBox::OnSuggestionListKeyDown(
         IFC_RETURN(m_tpTextBoxPart.AsOrNull<IUIElement>()->Focus(xaml::FocusState_Keyboard, &succeeded));
 
         wasHandledLocally = true;
+        break;
+    }
+
+    default:
+        break;
     }
 
     if (wasHandledLocally)
@@ -1147,6 +1162,7 @@ AutoSuggestBox::OnKeyDown(
         }
 
         case wsy::VirtualKey_Enter:
+        {
             ctl::ComPtr<IInspectable> spSelectedItem;
 
             // If the AutoSuggestBox supports QueryIcon, then pressing the Enter key
@@ -1157,6 +1173,10 @@ AutoSuggestBox::OnKeyDown(
 
             IFC_RETURN(put_IsSuggestionListOpen(FALSE));
             wasHandledLocally = true;
+            break;
+        }
+
+        default:
             break;
         }
 
