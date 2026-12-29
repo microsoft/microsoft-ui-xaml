@@ -1311,15 +1311,17 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
             IFC_RETURN(get_IsDropDownOpen(&isDropDownOpen));
             if (!isDropDownOpen)
             {
+                wrl_wrappers::HString path;
                 ctl::ComPtr<IDataTemplate> oldTemplate;
+                IFC_RETURN(get_DisplayMemberPath(path.GetAddressOf()));
                 IFC_RETURN(get_SelectionBoxItemTemplate(&oldTemplate));
-                if (oldTemplate.AsOrNull<DisplayMemberTemplate>())
+                // An app clears the path to use an ItemTemplate instead. Setting the ItemTemplate doesn't update the closed box,
+                // so an empty path would leave it showing the item's type name.
+                if (path.Get() && oldTemplate.AsOrNull<DisplayMemberTemplate>())
                 {
                     // Refresh only the synthesized template. The selected item and its container stay in place.
-                    wrl_wrappers::HString path;
                     ctl::ComPtr<DisplayMemberTemplate> displayTemplate;
                     ctl::ComPtr<IDataTemplate> newTemplate;
-                    IFC_RETURN(get_DisplayMemberPath(path.GetAddressOf()));
                     IFC_RETURN(ctl::make(&displayTemplate));
                     IFC_RETURN(displayTemplate->put_DisplayMemberPath(path.Get()));
                     IFC_RETURN(displayTemplate.As(&newTemplate));

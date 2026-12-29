@@ -131,6 +131,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that changing DisplayMemberPath updates a realized ItemsControl and the closed ComboBox selection box without changing selection.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyDisplayMemberPathKeepsOtherItemContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that changing DisplayMemberPath doesn't affect items that have an ItemTemplate or are their own containers, and that other containers are updated in place.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDisplayMemberPathChangedBeforeFirstOpen)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that all items in the drop-down show the new DisplayMemberPath when it changes before the drop-down is opened for the first time.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateSelectedValuePathProperty)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectedValuePath property behaves as expected")
         END_TEST_METHOD()
