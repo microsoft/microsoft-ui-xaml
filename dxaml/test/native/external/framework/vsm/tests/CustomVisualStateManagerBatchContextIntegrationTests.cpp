@@ -17,10 +17,11 @@ using namespace test_infra;
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework {
 
-    // A ListViewItem template with the visual state groups ListViewItem drives.
+    // A ListViewItem template with the visual state groups ListViewItem drives. The item is not hit-test visible, so a
+    // pointer over it cannot turn the selection states into their PointerOver variants.
     const wchar_t c_listViewItemMarkup[] =
         L"<ListViewItem xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
-        L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+        L"xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' IsHitTestVisible='False'>"
         L"  <ListViewItem.Template>"
         L"    <ControlTemplate TargetType='ListViewItem'>"
         L"      <Grid>"

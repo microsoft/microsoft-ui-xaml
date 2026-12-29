@@ -191,7 +191,7 @@ namespace System.Xaml.Schema
 
         internal static Type GetTypeFromFullTypeName(string fullName)
         {
-            return Type.GetType(fullName);
+            return KnownRuntimeTypes.GetType(fullName);
         }
 
         // ======================================================

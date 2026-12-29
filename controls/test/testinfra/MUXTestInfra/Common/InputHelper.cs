@@ -401,6 +401,24 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             DragToTargetHelper(obj, obj2, xOffset, yOffset, useMouse: true);
         }
 
+        public static void RunPointerGesture(string gesture, Action inject)
+        {
+            RunPointerGesture(gesture, inject, InputController.ActiveInputType);
+        }
+
+        public static void RunPointerGesture(string gesture, Action inject, PointerInputType activeInputType)
+        {
+            if (activeInputType == PointerInputType.Pen)
+            {
+                // MITA injects pen ClickDrag via RIMPointerInput, which can hit transient Windows error 87 rejections.
+                TouchInjection.Run(gesture, inject);
+            }
+            else
+            {
+                inject();
+            }
+        }
+
         public static void DragToTargetHelper(UIObject obj, UIObject obj2, int xOffset, int yOffset, bool useMouse)
         {
             Point startPoint = obj.GetClickablePoint();
@@ -419,21 +437,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    PointerInput.Move(startPoint);
+                    // Retry transient Windows error 87 rejections only when callers have activated pen input.
+                    RunPointerGesture("PenDrag", () =>
+                    {
+                        PointerInput.Move(startPoint);
+                        Log.Comment("Begin Drag.");
+                        PointerInput.ClickDrag(end, PointerButtons.Primary, dragDuration);
+                    });
                 }
                 else
                 {
                     SinglePointGesture.Current.Move(startPoint);
-                }
-
-                Log.Comment("Begin Drag.");
-
-                if (useMouse)
-                {
-                    PointerInput.ClickDrag(end, PointerButtons.Primary, dragDuration);
-                }
-                else
-                {
+                    Log.Comment("Begin Drag.");
                     TouchInjection.Run("Drag", () => SinglePointGesture.Current.PressAndDrag(end, dragDuration, 500));
                 }
 
@@ -473,21 +488,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    PointerInput.Move(startPoint);
+                    RunPointerGesture("PenDrag", () =>
+                    {
+                        PointerInput.Move(startPoint);
+                        Log.Comment("Begin Drag.");
+                        PointerInput.ClickDrag(end, PointerButtons.Primary, duration);
+                    });
                 }
                 else
                 {
                     SinglePointGesture.Current.Move(startPoint);
-                }
-
-                Log.Comment("Begin Drag.");
-
-                if (useMouse)
-                {
-                    PointerInput.ClickDrag(end, PointerButtons.Primary, duration);
-                }
-                else
-                {
+                    Log.Comment("Begin Drag.");
                     TouchInjection.Run("Drag", () => SinglePointGesture.Current.ClickDrag(end, PointerButtons.Primary, duration));
                 }
 

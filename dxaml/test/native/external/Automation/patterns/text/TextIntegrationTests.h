@@ -82,6 +82,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyRichTextBlockInlineUIContainerAndLinkChildren)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that the children of a RichTextBlock text range are the element in an InlineUIContainer and the Hyperlink, in document order.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyTrimmedTextCharacterNavigationWithClusters)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that UIA character navigation over trimmed RichTextBlock and inline TextBlock text containing multi-character clusters succeeds and matches untrimmed text.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

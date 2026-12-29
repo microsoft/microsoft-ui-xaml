@@ -8,7 +8,9 @@ using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Tabular;
 using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -1913,6 +1915,76 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifySelectableCellTextStaysVisibleWithSelectedWordWhenRowStateChanges()
+        {
+            VerifySelectableCellTextStaysVisibleWhenRowStateChanges(selectWord: true);
+        }
+
+        [TestMethod]
+        public void VerifySelectableCellTextStaysVisibleWithFocusOnlyWhenRowStateChanges()
+        {
+            VerifySelectableCellTextStaysVisibleWhenRowStateChanges(selectWord: false);
+        }
+
+        // The row states change HighContrastAdjustment, an inherited property, which makes the cell text lay out again.
+        private void VerifySelectableCellTextStaysVisibleWhenRowStateChanges(bool selectWord)
+        {
+            // High Contrast can draw the letters in the system text color, so red pixels don't show whether they are visible.
+            if (new global::Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+            {
+                Log.Result(TestResult.Skipped, "High Contrast can change the red text color that this test counts.");
+                return;
+            }
+
+            TableView tableView = null;
+            TableViewRow row = null;
+            TextBlock text = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                tableView = CreateTableView(headers: Array.Empty<string>());
+                tableView.Columns.Add(MakeTemplateColumn("Text", (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>" +
+                    "<TextBlock Text='Test test test' Foreground='Red' IsTextSelectionEnabled='True' VerticalAlignment='Center' Padding='16,2,8,2'/>" +
+                    "</DataTemplate>")));
+                LoadContent(tableView);
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                row = GetRealizedRows(tableView)[0];
+                text = GetCellTextBlock(GetRowCell(row, 0));
+                Verify.IsTrue(text.Focus(FocusState.Programmatic), "The selectable TextBlock must take focus.");
+                if (selectWord)
+                {
+                    // Two positions come before the first letter.
+                    text.Select(text.ContentStart, text.ContentStart.GetPositionAtOffset("Test".Length + 2, LogicalDirection.Forward));
+                    Verify.AreEqual("Test", text.SelectedText);
+                }
+            });
+            IdleSynchronizer.Wait();
+
+            // Selected letters are not red, so this counts the letters outside the selection.
+            int redPixels = CountRedPixels(text);
+            Verify.IsGreaterThan(redPixels, 0, "Precondition: the text is visible.");
+
+            foreach (var state in new[] { "PointerOver", "Normal" })
+            {
+                RunOnUIThread.Execute(() => Verify.IsTrue(VisualStateManager.GoToState(row, state, false)));
+                IdleSynchronizer.Wait();
+
+                Verify.AreEqual(redPixels, CountRedPixels(text), $"The text must stay visible when the row goes to {state}.");
+            }
+        }
+
+        private static int CountRedPixels(FrameworkElement element)
+        {
+            var pixels = RenderElementPixels(element).Pixels;
+            return Enumerable.Range(0, pixels.Length / 4).Count(i => pixels[i * 4 + 2] > 128 && pixels[i * 4 + 1] < 64 && pixels[i * 4] < 64);
+        }
+
+        [TestMethod]
         public void VerifyHighContrastRowOutlinesPreserveContentAndLayout()
         {
             bool highContrast = false;
@@ -2023,6 +2095,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public void VerifyRowSelectionUsesThemeSpecificOutlineStates()
         {
             TableView tableView = null;
+            TableViewRow selectedRow = null;
             bool highContrast = false;
             RunOnUIThread.Execute(() =>
             {
@@ -2041,16 +2114,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     GetCurrentVisualState(row, "CommonStates"), "Real selection must choose the correct theme's state.");
                 var outline = (Border)row.FindVisualChildByName("PART_SelectionIndicator");
                 Verify.AreEqual(1.0, outline.Opacity);
-                row.IsEnabled = false;
+                selectedRow = row;
             });
-            IdleSynchronizer.Wait();
+            SetIsEnabledAndWait(selectedRow, false);
             RunOnUIThread.Execute(() =>
             {
                 var row = GetRealizedRows(tableView).First();
                 Verify.AreEqual("SelectedDisabled", GetCurrentVisualState(row, "CommonStates"));
-                row.IsEnabled = true;
             });
-            IdleSynchronizer.Wait();
+            SetIsEnabledAndWait(selectedRow, true);
             RunOnUIThread.Execute(() =>
             {
                 var row = GetRealizedRows(tableView).First();
@@ -6545,6 +6617,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var disabled = Color.FromArgb(0xFF, 0x20, 0x40, 0x60);
             TableView tableView = null;
             TableViewColumnHeader header = null;
+            using var enabledChanged = new AutoResetEvent(false);
 
             RunOnUIThread.Execute(() =>
             {
@@ -6567,8 +6640,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     // The hovered High Contrast states, entered directly: a test cannot switch the system theme.
                     Verify.IsTrue(VisualStateManager.GoToState(header, "PointerOver", false), "PointerOver must exist.");
                     Verify.IsTrue(VisualStateManager.GoToState(header, "HighContrastPointerOver", false), "HighContrastPointerOver must exist.");
+                    // IsEnabledChanged is raised asynchronously; the header's own handler was attached first.
+                    header.IsEnabledChanged += (s, e) =>
+                    {
+                        try { enabledChanged.Set(); } catch (ObjectDisposedException) { }
+                    };
                     header.IsEnabled = false;
                 });
+                Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
@@ -6583,6 +6662,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "Leaving the High Contrast hover state must not drop the disabled glyph brush.");
                     header.IsEnabled = true;
                 });
+                Verify.IsTrue(enabledChanged.WaitOne(TimeSpan.FromSeconds(5)), "IsEnabledChanged must be raised.");
                 IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
