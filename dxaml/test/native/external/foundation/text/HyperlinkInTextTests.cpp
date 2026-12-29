@@ -12,7 +12,6 @@
 #include <Utils.h>
 #include "KeyboardInjectionOverride.h"
 #include <WUCRenderingScopeGuard.h>
-#include <TestComparisonGuards.h>
 #include <FocusTestHelper.h>
 #include <AutomationClient\AutomationClientManager.h>
 
@@ -72,26 +71,6 @@ void HyperlinkInTextTests::ValidateHyperlinkInText()
 // Validates the look of hyperlink in text without underline in PointerOver visual state
 void HyperlinkInTextTests::ValidateHyperlinkInTextWithoutPointerOverUnderline()
 {
-    // On Win11 25H2, the PointerOver hover color shifted from light-blue to orange
-    // and a new underline visual appears. We use $$variables$$ in the PointerOver
-    // XML master so one file works for both OS versions.
-    // Text glyph antialiasing also shifted slightly (max 15/255 grayscale),
-    // so we set tolerance=15 on 25H2 to share the PNG surface masters.
-    if (IsOSBuildAtLeast(26200))
-    {
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverColor", L"rgb {1, 0.6471, 0}");
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverUnderline",
-            L"                <wucSpriteVisual SizeX=\"60.84\" SizeY=\"0.87\" BorderMode=\"Soft\" OffsetX=\"140.1\" OffsetY=\"99\" OffsetZ=\"0\">\r\n"
-            L"                  <ColorBrush Color=\"rgb {1, 0.6471, 0}\" />\r\n"
-            L"                </wucSpriteVisual>\r\n");
-    }
-    else
-    {
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverColor", L"rgb {0.651, 0.8471, 1}");
-        TestServices::Utilities->SetDCompXmlVariable(L"HyperlinkHoverUnderline", L"");
-    }
-
-    ImageCompareToleranceGuard tolerance(IsOSBuildAtLeast(26200) ? 15 : 0);
     ValidateHyperlinkInText(true /*testPointerOver*/, false /*withUnderline*/, false /*useHighContrast*/);
 }
 
@@ -128,6 +107,8 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
 
     auto pointerEnteredTextBlockEvent = std::make_shared<Event>();
     auto pointerEnteredTextBlockRegistration = CreateSafeEventRegistration(TextBlock, PointerEntered);
+    auto pointerMovedTextBlockEvent = std::make_shared<Event>();
+    auto pointerMovedTextBlockRegistration = CreateSafeEventRegistration(TextBlock, PointerMoved);
 
     // Clear out the current window content before injecting MockDComp, to
     // MockDComp doesn't capture an image for anything currently in the content,
@@ -147,6 +128,7 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
 
             LOG_OUTPUT(L"Adding dictionary with HyperlinkUnderlineVisible=False.");
             Application::Current->Resources->MergedDictionaries->Append(dictionary);
+            TestServices::Utilities->DeleteResourceDictionaryCaches();
         }
 
         if (useHighContrast)
@@ -170,17 +152,38 @@ void HyperlinkInTextTests::ValidateHyperlinkInText(bool testPointerOver, bool wi
                 LOG_OUTPUT(L"Pointer entered TextBlock.");
                 pointerEnteredTextBlockEvent->Set();
             }));
+
+        pointerMovedTextBlockRegistration.Attach(textBlock, ref new PointerEventHandler(
+            [pointerMovedTextBlockEvent](Platform::Object^, PointerRoutedEventArgs^)
+            {
+                LOG_OUTPUT(L"Pointer moved on TextBlock.");
+                pointerMovedTextBlockEvent->Set();
+            }));
     });
 
     TestServices::WindowHelper->WaitForIdle();
 
     if (testPointerOver)
     {
+        // Prime pointer input after WindowContent is live so InputHelper::EnsureInputReady()'s cross-process move
+        // out of the window settles before Normal verification rather than racing with the
+        // subsequent hover move onto TextBlock2 and reverting the hyperlink back to Normal.
+        // Use a point below both TextBlocks and not the corner of the window: a move away from the corner raises an extra
+        // PointerExited on the element at the new position, and sometimes it arrives after the PointerEntered.
+        TestServices::InputHelper->MoveMouse(wf::Point(200, 200));
+        TestServices::WindowHelper->WaitForIdle();
+
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::AllSurfaces, "Normal");
+
+        pointerEnteredTextBlockEvent->Reset();
+        pointerMovedTextBlockEvent->Reset();
 
         LOG_OUTPUT(L"Move the mouse to the TextBlock");
         TestServices::InputHelper->MoveMouse(textBlock, 50, 2);
         pointerEnteredTextBlockEvent->WaitForDefault();
+        // CTextBlock updates Hyperlink PointerOver state in OnPointerMoved (WM_POINTERUPDATE),
+        // which can arrive separately after PointerEntered (WM_POINTERENTER).
+        pointerMovedTextBlockEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::AllSurfaces, "PointerOver");
@@ -1714,7 +1717,6 @@ void HyperlinkInTextTests::ValidateProgrammaticFocusRectOnPreviousInputPointer()
 void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
 {
     TestCleanupWrapper cleanup;
-    KeyboardInjectionIgnoreEventWaitOverride keyboardEventsOverride;
     Hyperlink^ hyperlink1 = nullptr;
     StackPanel^ root = nullptr;
     XamlRoot^ xamlRoot = nullptr;
@@ -1782,6 +1784,7 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
 
     //Puts Keyboard focus onto the hyperlink.
     TestServices::KeyboardHelper->Tab();
+    gotFocusEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
     TestServices::Utilities->IsWindowFocused(&isFocused, xamlRoot);
 
@@ -1790,13 +1793,22 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     {
         VERIFY_IS_TRUE(xaml_input::FocusManager::GetFocusedElement(xamlRoot)->Equals(hyperlink1));
         VERIFY_IS_TRUE(isFocused);
+        lostFocusEvent->Reset();
+        gotFocusEvent->Reset();
     });
 
-    //Sends an window key input, causing the window to lose focus.
-    TestServices::WindowHelper->WaitForIdle();
-    TestServices::KeyboardHelper->PressKeySequence("$d$_lwin#$u$_lwin");
-    TestServices::WindowHelper->WaitForIdle();
+    // Activates another top-level window, causing the Xaml window to lose focus. The Start menu is not used for this: it
+    // takes the foreground before it handles keys, so the Escape that should close it can be lost and leave it open.
+    const HWND xamlWindow = ::GetForegroundWindow();
+    VERIFY_IS_NOT_NULL(xamlWindow);
+    wil::unique_hwnd otherWindow(::CreateWindowExW(
+        0, L"STATIC", L"HyperlinkInTextTests other window", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+        400, 300, 300, 200, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr));
+    VERIFY_IS_NOT_NULL(otherWindow.get());
+    VERIFY_IS_TRUE(!!::SetForegroundWindow(otherWindow.get()));
 
+    lostFocusEvent->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
     waitForWindowFocus(false);
 
     //Checks that the hyperlink has lost focus.
@@ -1804,26 +1816,13 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     {
         VERIFY_IS_TRUE(xaml_input::FocusManager::GetFocusedElement(xamlRoot)->Equals(hyperlink1));
         VERIFY_IS_FALSE(isFocused);
-        VERIFY_IS_TRUE(lostFocusEvent->HasFired());
+        VERIFY_ARE_EQUAL(1, lostFocusEvent->TimesFired());
+        VERIFY_ARE_EQUAL(0, gotFocusEvent->TimesFired());
     });
 
     //Refocuses primary window
-    TestServices::WindowHelper->WaitForIdle();
-
-    //When the window is about to come back, we need to wait for it to send activtions/etc. There is currently no
-    //good way to do this, so we've defaulted to just sleeping for a second.
-    Sleep(1000);
-    //There is a difference between how the XBox and Desktop shells bring back the background app back into foreground from Home
-    //On Desktop, we follow the sequence: (FGApp) LWin -> Start -> (Start) Escape -> FGApp
-    //On XBox, we follow the sequence: (FGApp) LWin -> Home -> (Home) Enter -> FGApp
-    if (TestServices::Utilities->IsXBox)
-    {
-        TestServices::KeyboardHelper->Enter();
-    }
-    else
-    {
-        TestServices::KeyboardHelper->Escape();
-    }
+    VERIFY_IS_TRUE(!!::SetForegroundWindow(xamlWindow));
+    gotFocusEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
     waitForWindowFocus(true);
 
@@ -1832,7 +1831,7 @@ void HyperlinkInTextTests::ValidateHyperlinkGotFocusOnLoad()
     {
         VERIFY_IS_TRUE(xaml_input::FocusManager::GetFocusedElement(xamlRoot)->Equals(hyperlink1));
         VERIFY_IS_TRUE(isFocused);
-        VERIFY_IS_TRUE(gotFocusEvent->HasFired());
+        VERIFY_ARE_EQUAL(1, gotFocusEvent->TimesFired());
     });
 
     TestServices::WindowHelper->WaitForIdle();
@@ -2243,6 +2242,257 @@ private:
     std::shared_ptr<Event> m_clickEvent { std::make_shared<Event>() };
     std::shared_ptr<Event> m_pointerEnteredEvent { std::make_shared<Event>() };
 };
+
+void HyperlinkInTextTests::ValidateTextBlockSelectionDuringHyperlinkUnderlineChanges()
+{
+    ValidateSelectionDuringHyperlinkUnderlineChanges(false);
+}
+
+void HyperlinkInTextTests::ValidateRichTextBlockSelectionDuringHyperlinkUnderlineChanges()
+{
+    ValidateSelectionDuringHyperlinkUnderlineChanges(true);
+}
+
+void HyperlinkInTextTests::ValidateSelectionDuringHyperlinkUnderlineChanges(bool useRichTextBlock)
+{
+    TestCleanupWrapper cleanup;
+    ResourceDictionary^ dictionary = nullptr;
+    Platform::Object^ originalUnderlineResource = nullptr;
+    bool hadUnderlineResource = false;
+    auto resourcesCleanup = wil::scope_exit([&]
+    {
+        RunOnUIThread([&]()
+        {
+            if (dictionary != nullptr)
+            {
+                auto resources = Application::Current->Resources;
+                if (hadUnderlineResource)
+                {
+                    resources->Insert(L"HyperlinkUnderlineVisible", originalUnderlineResource);
+                }
+                else
+                {
+                    resources->Remove(L"HyperlinkUnderlineVisible");
+                }
+            }
+            TestServices::Utilities->DeleteResourceDictionaryCaches();
+        });
+    });
+
+    TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+
+    TextBlock^ textBlock = nullptr;
+    RichTextBlock^ richTextBlock = nullptr;
+    FrameworkElement^ element = nullptr;
+    Hyperlink^ hyperlink = nullptr;
+    Run^ prefix = nullptr;
+    Run^ linkText = nullptr;
+    int selectionStart = 0;
+    int selectionEnd = 0;
+    int clickCount = 0;
+    wf::Point hyperlinkOffset;
+    wf::Point dragStartOffset;
+    wf::Point dragEndOffset;
+    auto clickRegistration = CreateSafeEventRegistration(Hyperlink, Click);
+    auto pointerMovedRegistration = CreateSafeEventRegistration(FrameworkElement, PointerMoved);
+    auto pointerMovedEvent = std::make_shared<Event>();
+
+    RunOnUIThread([&]()
+    {
+        TestServices::ThemingHelper->HighContrastTheme = HighContrastTheme::None;
+        dictionary = safe_cast<ResourceDictionary^>(XamlReader::Load(
+            LR"(<ResourceDictionary
+                    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                    <x:Boolean x:Key='HyperlinkUnderlineVisible'>False</x:Boolean>
+                </ResourceDictionary>)"));
+        auto resources = Application::Current->Resources;
+        hadUnderlineResource = resources->HasKey(L"HyperlinkUnderlineVisible");
+        if (hadUnderlineResource)
+        {
+            originalUnderlineResource = resources->Lookup(L"HyperlinkUnderlineVisible");
+        }
+        resources->Insert(L"HyperlinkUnderlineVisible", dictionary->Lookup(L"HyperlinkUnderlineVisible"));
+        TestServices::Utilities->DeleteResourceDictionaryCaches();
+
+        prefix = ref new Run();
+        prefix->Text = L"Before ";
+        linkText = ref new Run();
+        linkText->Text = L"link";
+        hyperlink = ref new Hyperlink();
+        hyperlink->Inlines->Append(linkText);
+        clickRegistration.Attach(hyperlink, [&]()
+        {
+            ++clickCount;
+        });
+
+        auto paragraph = ref new Paragraph();
+        auto inlines = paragraph->Inlines;
+        if (useRichTextBlock)
+        {
+            richTextBlock = ref new RichTextBlock();
+            richTextBlock->FontSize = 24;
+            richTextBlock->IsTextSelectionEnabled = true;
+            richTextBlock->Blocks->Append(paragraph);
+            element = richTextBlock;
+        }
+        else
+        {
+            textBlock = ref new TextBlock();
+            textBlock->FontSize = 24;
+            textBlock->IsTextSelectionEnabled = true;
+            inlines = textBlock->Inlines;
+            element = textBlock;
+        }
+        inlines->Append(prefix);
+        inlines->Append(hyperlink);
+        element->Width = 400;
+        element->Height = 80;
+        element->Margin = Thickness{20, 20, 20, 20};
+        element->HorizontalAlignment = HorizontalAlignment::Left;
+        element->VerticalAlignment = VerticalAlignment::Top;
+        pointerMovedRegistration.Attach(element, ref new PointerEventHandler(
+            [pointerMovedEvent](Platform::Object^, PointerRoutedEventArgs^)
+            {
+                pointerMovedEvent->Set();
+            }));
+        TestServices::WindowHelper->WindowContent = element;
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        auto start = prefix->ContentStart->GetPositionAtOffset(2, LogicalDirection::Forward);
+        auto end = linkText->ContentEnd->GetPositionAtOffset(-1, LogicalDirection::Backward);
+        selectionStart = start->Offset;
+        selectionEnd = end->Offset;
+        if (textBlock)
+        {
+            textBlock->Select(start, end);
+        }
+        else
+        {
+            richTextBlock->Select(start, end);
+        }
+        auto bounds = linkText->ContentStart->GetPositionAtOffset(2, LogicalDirection::Forward)
+            ->GetCharacterRect(LogicalDirection::Forward);
+        VERIFY_IS_GREATER_THAN(bounds.Height, 0.0f);
+        const auto centerX = static_cast<float>(element->ActualWidth / 2);
+        const auto centerY = static_cast<float>(element->ActualHeight / 2);
+        hyperlinkOffset = wf::Point(bounds.X + 2 - centerX, bounds.Y + bounds.Height / 2 - centerY);
+        auto firstBounds = start->GetCharacterRect(LogicalDirection::Forward);
+        auto lastBounds = end->GetCharacterRect(LogicalDirection::Backward);
+        dragStartOffset = wf::Point(firstBounds.X + 1 - centerX, firstBounds.Y + firstBounds.Height / 2 - centerY);
+        dragEndOffset = wf::Point(lastBounds.X - centerX, lastBounds.Y + lastBounds.Height / 2 - centerY);
+    });
+    TestServices::WindowHelper->WaitForIdle();
+
+    auto verifySelection = [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            Platform::String^ expectedText = L"fore lin";
+            VERIFY_ARE_EQUAL(expectedText,
+                textBlock ? textBlock->SelectedText : richTextBlock->SelectedText);
+            VERIFY_ARE_EQUAL(selectionStart,
+                (textBlock ? textBlock->SelectionStart : richTextBlock->SelectionStart)->Offset);
+            VERIFY_ARE_EQUAL(selectionEnd,
+                (textBlock ? textBlock->SelectionEnd : richTextBlock->SelectionEnd)->Offset);
+        });
+    };
+    verifySelection();
+
+    TestServices::WindowHelper->RestoreForegroundWindow();
+    TestServices::InputHelper->MoveMouse(element,
+        static_cast<int>(hyperlinkOffset.X), static_cast<int>(hyperlinkOffset.Y));
+    // Entering the host may only raise PointerEntered; also move within the link.
+    TestServices::InputHelper->MoveMouse(element,
+        static_cast<int>(hyperlinkOffset.X) + 1, static_cast<int>(hyperlinkOffset.Y));
+    pointerMovedEvent->WaitForDefault();
+    TestServices::WindowHelper->WaitForIdle();
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(::Windows::UI::Text::TextDecorations::None, hyperlink->TextDecorations);
+    });
+    verifySelection();
+
+    TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+    TestServices::WindowHelper->WaitForIdle();
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(::Windows::UI::Text::TextDecorations::Underline, hyperlink->TextDecorations);
+    });
+    verifySelection();
+
+    RunOnUIThread([&]()
+    {
+        auto start = prefix->ContentStart;
+        if (textBlock)
+        {
+            textBlock->Select(start, start);
+        }
+        else
+        {
+            richTextBlock->Select(start, start);
+        }
+    });
+    TestServices::WindowHelper->RestoreForegroundWindow();
+    bool isMouseButtonDown = false;
+    auto mouseCleanup = wil::scope_exit([&]
+    {
+        if (isMouseButtonDown)
+        {
+            TestServices::InputHelper->MouseButtonUp(
+                element, static_cast<int>(dragEndOffset.X), static_cast<int>(dragEndOffset.Y), MouseButton::Left);
+        }
+    });
+    TestServices::InputHelper->MouseButtonDown(
+        element, static_cast<int>(dragStartOffset.X), static_cast<int>(dragStartOffset.Y), MouseButton::Left);
+    isMouseButtonDown = true;
+    TestServices::InputHelper->MoveMouse(
+        element, static_cast<int>(dragEndOffset.X), static_cast<int>(dragEndOffset.Y));
+    TestServices::InputHelper->MouseButtonUp(
+        element, static_cast<int>(dragEndOffset.X), static_cast<int>(dragEndOffset.Y), MouseButton::Left);
+    isMouseButtonDown = false;
+    TestServices::WindowHelper->WaitForIdle();
+    verifySelection();
+    RunOnUIThread([&]()
+    {
+        VERIFY_ARE_EQUAL(0, clickCount);
+    });
+
+    auto verifySelectionCleared = [&]()
+    {
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(
+                (textBlock ? textBlock->SelectionStart : richTextBlock->SelectionStart)->Offset,
+                (textBlock ? textBlock->SelectionEnd : richTextBlock->SelectionEnd)->Offset);
+        });
+    };
+    RunOnUIThread([&]()
+    {
+        linkText->Text = L"changed";
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    verifySelectionCleared();
+
+    RunOnUIThread([&]()
+    {
+        if (textBlock)
+        {
+            textBlock->Select(prefix->ContentStart, linkText->ContentEnd);
+            textBlock->Inlines->RemoveAt(1);
+        }
+        else
+        {
+            richTextBlock->Select(prefix->ContentStart, linkText->ContentEnd);
+            safe_cast<Paragraph^>(richTextBlock->Blocks->GetAt(0))->Inlines->RemoveAt(1);
+        }
+    });
+    TestServices::WindowHelper->WaitForIdle();
+    verifySelectionCleared();
+}
 
 void HyperlinkInTextTests::ValidateTapAndClick()
 {

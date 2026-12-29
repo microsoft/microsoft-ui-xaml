@@ -435,13 +435,16 @@ namespace Private.Infrastructure.Hosting.WPF
 
         public void GCCollect()
         {
-            // CsWinRT RCWs and dispatcher-callback CCWs can take two GC/finalization passes to release
-            // their native peers, so match CommonTestSetupHelper.CommonTestClassCleanup and UIThreadProc
-            // to ensure all dead peers are queued before CleanupReleaseQueue runs.
-            GC.Collect(2, GCCollectionMode.Forced, true);
-            GC.WaitForPendingFinalizers();
-            GC.Collect(2, GCCollectionMode.Forced, true);
-            GC.WaitForPendingFinalizers();
+            // All dead peers have to be queued before CleanupReleaseQueue runs. That can take three GC/finalization passes:
+            // the first one releases the native wrapper of a dispatcher callback, which held the callback and everything that it
+            // captured. A captured XAML object then needs two more passes, because CsWinRT releases its native peer in the second.
+            // With only two passes that peer is left over. The GC that XAML starts itself during a frame
+            // (TriggerCollectionForOrphanedObjects) can then queue it just before VerifyTestCleanup checks that the queue is empty.
+            for (int pass = 0; pass < 3; pass++)
+            {
+                GC.Collect(2, GCCollectionMode.Forced, true);
+                GC.WaitForPendingFinalizers();
+            }
         }
 
         void IWin32Host.DoEvents()

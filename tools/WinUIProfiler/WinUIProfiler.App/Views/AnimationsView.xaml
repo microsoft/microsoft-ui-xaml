@@ -1,0 +1,103 @@
+<UserControl
+    x:Class="WinUIProfiler.App.Views.AnimationsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:WinUIProfiler.App.Views">
+    <UserControl.Resources>
+        <Style x:Key="AnimationRowStyle" TargetType="ListViewItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Padding" Value="12,2" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+    </UserControl.Resources>
+    <!-- The lists share the tab's height, but never less than MinimumContentHeight; below that the page scrolls. -->
+    <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                  SizeChanged="Scroller_SizeChanged">
+        <Grid x:Name="Root" Padding="0,8,0,0" RowSpacing="6" RowDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,*">
+            <TextBlock x:Uid="AnimationsDescription" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+            <InfoBar x:Name="ReadError" x:Uid="AnimationsReadError" Grid.Row="1" Severity="Error" IsClosable="False" />
+            <TextBlock x:Name="Status" Grid.Row="2" TextWrapping="Wrap" />
+            <TextBlock x:Name="Summary" Grid.Row="3" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+
+            <TextBlock x:Name="ActiveHeader" Grid.Row="4" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <ListView x:Name="ActiveList" x:Uid="AnimationsActiveList" Grid.Row="5" SelectionMode="Single"
+                      SelectionChanged="ActiveList_SelectionChanged" ItemContainerStyle="{StaticResource AnimationRowStyle}">
+                <ListView.Header>
+                    <Grid Padding="12,4" ColumnDefinitions="2*,1.2*,120,100,120,70,90,70" ColumnSpacing="12">
+                        <TextBlock x:Uid="AnimationsStoryboard" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="AnimationsParent" Grid.Column="1" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="AnimationsActiveSince" Grid.Column="2" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="AnimationsActiveFor" Grid.Column="3" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="AnimationsLastObserved" Grid.Column="4" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="AnimationsChildren" Grid.Column="5" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="AnimationsIndependent" Grid.Column="6" FontWeight="SemiBold" />
+                        <TextBlock x:Uid="AnimationsOmitted" Grid.Column="7" FontWeight="SemiBold" />
+                    </Grid>
+                </ListView.Header>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="local:ActiveStoryboardRow">
+                        <Grid ColumnDefinitions="2*,1.2*,120,100,120,70,90,70" ColumnSpacing="12">
+                            <TextBlock Text="{x:Bind Storyboard}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Parent}" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="2" Text="{x:Bind ActiveSince}" />
+                            <TextBlock Grid.Column="3" Text="{x:Bind ActiveFor}" />
+                            <TextBlock Grid.Column="4" Text="{x:Bind LastObserved}" />
+                            <TextBlock Grid.Column="5" Text="{x:Bind Children}" />
+                            <TextBlock Grid.Column="6" Text="{x:Bind Independent}" />
+                            <TextBlock Grid.Column="7" Text="{x:Bind Omitted}" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <Grid Grid.Row="6" ColumnDefinitions="*,*" ColumnSpacing="16">
+                <TextBlock x:Name="TimelinesHeader" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <TextBlock x:Name="HistoryHeader" Grid.Column="1" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            </Grid>
+            <Grid Grid.Row="7" ColumnDefinitions="*,*" ColumnSpacing="16">
+                <ListView x:Name="TimelineList" x:Uid="AnimationsTimelineList" SelectionMode="None"
+                          ItemContainerStyle="{StaticResource AnimationRowStyle}">
+                    <ListView.Header>
+                        <Grid Padding="12,4" ColumnDefinitions="2*,90,1.2*,70" ColumnSpacing="12">
+                            <TextBlock x:Uid="AnimationsTimeline" FontWeight="SemiBold" />
+                            <TextBlock x:Uid="AnimationsKind" Grid.Column="1" FontWeight="SemiBold" />
+                            <TextBlock x:Uid="AnimationsLastOperation" Grid.Column="2" FontWeight="SemiBold" />
+                            <TextBlock x:Uid="AnimationsOmitted" Grid.Column="3" FontWeight="SemiBold" />
+                        </Grid>
+                    </ListView.Header>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:AnimationTimelineRow">
+                            <Grid ColumnDefinitions="2*,90,1.2*,70" ColumnSpacing="12">
+                                <TextBlock Text="{x:Bind Timeline}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind Kind}" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind LastOperation}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="3" Text="{x:Bind Omitted}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+                <ListView x:Name="HistoryList" x:Uid="AnimationsHistoryList" Grid.Column="1" SelectionMode="None"
+                          ItemContainerStyle="{StaticResource AnimationRowStyle}">
+                    <ListView.Header>
+                        <Grid Padding="12,4" ColumnDefinitions="90,150,*,90" ColumnSpacing="12">
+                            <TextBlock x:Uid="AnimationsTime" FontWeight="SemiBold" />
+                            <TextBlock x:Uid="AnimationsSource" Grid.Column="1" FontWeight="SemiBold" />
+                            <TextBlock x:Uid="AnimationsOperation" Grid.Column="2" FontWeight="SemiBold" />
+                            <TextBlock x:Uid="AnimationsState" Grid.Column="3" FontWeight="SemiBold" />
+                        </Grid>
+                    </ListView.Header>
+                    <ListView.ItemTemplate>
+                        <DataTemplate x:DataType="local:AnimationRecordRow">
+                            <Grid ColumnDefinitions="90,150,*,90" ColumnSpacing="12">
+                                <TextBlock Text="{x:Bind Time}" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind Source}" />
+                                <TextBlock Grid.Column="2" Text="{x:Bind Operation}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Column="3" Text="{x:Bind State}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+            </Grid>
+        </Grid>
+    </ScrollViewer>
+</UserControl>

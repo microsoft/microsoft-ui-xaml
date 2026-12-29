@@ -384,8 +384,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 VerifyIteratorBatches<IndexPath>(selectionModel.SelectedIndices, p => p.ToString(), new string[] { "R.1", "R.3", "R.4", "R.7", "R.9" });
                 VerifyIteratorBatches<object>(selectionModel.SelectedItems, o => (string)o, new string[] { "Item #1", "Item #3", "Item #4", "Item #7", "Item #9" });
+                // The views and iterators reference the selection nodes weakly: keep the models alive while they are read.
+                GC.KeepAlive(selectionModel);
 
-                var emptyItems = SelectionIteratorAbi.ReadAll<object>(new SelectionModel() { Source = source }.SelectedItems, capacity: 3, out int emptyItemsCalls);
+                var emptySelectionModel = new SelectionModel() { Source = source };
+                var emptyItems = SelectionIteratorAbi.ReadAll<object>(emptySelectionModel.SelectedItems, capacity: 3, out int emptyItemsCalls);
+                GC.KeepAlive(emptySelectionModel);
                 Verify.AreEqual(0, emptyItems.Count, "An empty selection yields no item.");
                 Verify.AreEqual(1, emptyItemsCalls, "The first GetMany on an empty item selection returns 0.");
             });

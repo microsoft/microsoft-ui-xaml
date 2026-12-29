@@ -243,12 +243,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return m_records;
         }
 
-        size_t Count()
-        {
-            std::lock_guard<std::mutex> lock(m_mutex);
-            return m_records.size();
-        }
-
         void Clear()
         {
             std::lock_guard<std::mutex> lock(m_mutex);
