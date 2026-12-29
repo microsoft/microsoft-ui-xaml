@@ -153,6 +153,22 @@ _Check_return_ __declspec(allocator) void *XcpDebugResize(
     DebugAllocationClass  allocationClass
 );
 
+#ifdef ALLOCATION_TAG_TRACKING
+// caller is recorded as the place that allocated; the functions above record their own caller.
+_Check_return_ __declspec(allocator) void *XcpDebugAllocate(
+    size_t               cSize,
+    DebugAllocationClass allocationClass,
+    const void*          caller
+);
+
+_Check_return_ __declspec(allocator) void *XcpDebugResize(
+    _In_ void            *pAddress,
+    size_t                cSize,
+    DebugAllocationClass  allocationClass,
+    const void*           caller
+);
+#endif
+
 // Mark LeakDetection flag in individual object that was allocated
 // through XcpDebugAllocate.
 void XcpDebugSetLeakDetectionFlag(_In_ void *pAddress, _In_ bool fDisableLeakDetection);

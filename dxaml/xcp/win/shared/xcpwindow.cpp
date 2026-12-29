@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 #include "MetadataAPI.h"
 #include "wrlhelper.h"
 #include <FeatureFlags.h>
@@ -115,6 +116,7 @@ CDeferredInvoke::QueueDeferredInvoke(
         return E_OUTOFMEMORY;
     }
 
+    ALLOCATION_TAG_ADD(pInvoke, sizeof(DeferredInvoke), ALLOCATION_TAG_KIND_HEAP, "DeferredInvoke");
     pInvoke->Next       = NULL;
     pInvoke->Prev       = NULL;
     pInvoke->Msg        = nMsg;
@@ -123,6 +125,7 @@ CDeferredInvoke::QueueDeferredInvoke(
 
     if (!Enqueue(pInvoke, isFirstItem))
     {
+        ALLOCATION_TAG_REMOVE(pInvoke);
         free(pInvoke);
         return E_OUTOFMEMORY;
     }
@@ -144,6 +147,7 @@ void CDeferredInvoke::DispatchQueuedMessage(_Out_ bool* dispatchedWork, _Out_ bo
             pInvoke->LParam);
 
         // Free resources
+        ALLOCATION_TAG_REMOVE(pInvoke);
         free(pInvoke);
 
         *dispatchedWork = true;

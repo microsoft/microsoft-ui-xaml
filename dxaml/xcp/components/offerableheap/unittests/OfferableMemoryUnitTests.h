@@ -23,6 +23,12 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(OfferReclaim)
                 TEST_METHOD_PROPERTY(L"Description", L"Tests offering up memory and reclaiming it immediately.")
             END_TEST_METHOD()
+
+#ifdef ALLOCATION_TAG_TRACKING
+            BEGIN_TEST_METHOD(TagsRecordReservationUntilRelease)
+                TEST_METHOD_PROPERTY(L"Description", L"Tests that each offerable block has one VirtualAlloc entry with its rounded size from allocation until release.")
+            END_TEST_METHOD()
+#endif
         
         private:
             NTSTATUS WriteOnEachPage(_In_ LPVOID BaseAddress, _In_ ULONG NumberOfPages, _In_ ULONG PageSize, _In_ ULONG Value);

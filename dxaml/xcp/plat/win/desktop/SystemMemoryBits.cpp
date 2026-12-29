@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 #include <MUX-ETWEvents.h>
 
 #include "XcpAllocation.h"
@@ -190,6 +191,11 @@ SystemMemoryBitsHeap::Create(
     void *pAllocation =
         XcpAllocation::OSMemoryAllocateNoFailFast(allocationSize);
     IFCOOM_RETURN(pAllocation);
+#ifdef ALLOCATION_TAG_TRACKING
+    // The allocator already recorded this block; record it again to give it a name.
+    AllocationTags::Remove(pAllocation);
+    ALLOCATION_TAG_ADD(pAllocation, allocationSize, ALLOCATION_TAG_KIND_HEAP, "SystemMemoryBitsHeap");
+#endif
 
     pSystemMemoryBits =
         new SystemMemoryBitsHeap(

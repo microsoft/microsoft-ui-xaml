@@ -4,6 +4,7 @@
 #include <memoryapi.h>
 #include <minerror.h>
 #include "OfferableMemory.h"
+#include "AllocationTags.h"
 
 // round allocation size to multiple of page size for VirtualAlloc
 #define ROUND_TO_PAGESIZE(size, pagesize)    \
@@ -20,11 +21,13 @@ OfferableMemory::OfferableMemory ( uint32_t size ) : m_size(size)
     // If the offerable heap allocation failed, more detailed information can be obtained by checking the
     // last NTSTATUS for the active thread (in WinDbg, it's available via !teb or !gle).
     IFCOOMFAILFAST(m_buffer);
+    ALLOCATION_TAG_ADD(m_buffer, m_roundedsize, ALLOCATION_TAG_KIND_VIRTUAL, "OfferableMemory");
 }
 
 OfferableMemory::~OfferableMemory()
 {
     // Fails fast if any params are wrong, buffer is not from this heap
+    ALLOCATION_TAG_REMOVE(m_buffer);
     BOOL result = VirtualFree(m_buffer, 0, MEM_RELEASE);
     if(result == FALSE)
     {

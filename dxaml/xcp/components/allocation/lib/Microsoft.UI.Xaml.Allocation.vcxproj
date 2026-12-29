@@ -25,6 +25,7 @@
         <ClCompile Include="XcpNewDelete.cpp"/>
         <ClCompile Include="XcpAllocation.cpp"/>
         <ClCompile Include="XcpAllocationDebug.cpp"/>
+        <ClCompile Include="AllocationTags.cpp" Condition="'$(AllocationTagTracking)'=='true'"/>
     </ItemGroup>
 
     <ItemGroup>

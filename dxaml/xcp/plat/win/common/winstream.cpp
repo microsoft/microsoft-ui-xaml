@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 
 //------------------------------------------------------------------------
 //
@@ -357,6 +358,7 @@ CWinHttp11StreamBuffer::CreateMediaMappedMemory(
 
         pMapping = MapViewOfFile(m_hMapFile, dwViewMode, 0, cbOffset, cbSize);
         IFCOOM(pMapping);
+        ALLOCATION_TAG_ADD(pMapping, cbSize, ALLOCATION_TAG_KIND_MAPPED, "CMappedMemory");
 
         pMemory = new CMappedMemory(NULL, NULL, pMapping, cbSize, cbOffset);
         pMapping = NULL;
@@ -367,6 +369,7 @@ CWinHttp11StreamBuffer::CreateMediaMappedMemory(
 Cleanup:
     if (pMapping)
     {
+        ALLOCATION_TAG_REMOVE(pMapping);
         UnmapViewOfFile(pMapping);
     }
     ReleaseInterface(pMemory);

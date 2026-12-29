@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "AllocationTags.h"
 #include "FileMappedMemory.h"
 
 FileMappedMemory::FileMappedMemory()
@@ -17,6 +18,7 @@ FileMappedMemory::~FileMappedMemory()
 {
     if (m_pData)
     {
+        ALLOCATION_TAG_REMOVE(m_pData);
         UnmapViewOfFile(m_pData);
     }
     if (m_hMapped)
@@ -92,6 +94,7 @@ _Check_return_ HRESULT FileMappedMemory::Create(_In_ const xstring_ptr& strFileP
     cMapped = DWORD(fileSize & 0xffffffff);
     pMapped = static_cast<unsigned char*>(MapViewOfFile(hMapped, FILE_MAP_READ, 0, 0, cMapped));
     IFCOOM(pMapped);
+    ALLOCATION_TAG_ADD(pMapped, cMapped, ALLOCATION_TAG_KIND_MAPPED, "FileMappedMemory");
 
     // Now create a mapped memory object to allow the caller to access the memory
     pMemory = make_xref<FileMappedMemory>();
@@ -110,6 +113,7 @@ _Check_return_ HRESULT FileMappedMemory::Create(_In_ const xstring_ptr& strFileP
 Cleanup:
     if (pMapped != nullptr)
     {
+        ALLOCATION_TAG_REMOVE(pMapped);
         UnmapViewOfFile(pMapped);
     }
     if (hMapped != nullptr)

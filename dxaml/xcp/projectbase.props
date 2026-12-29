@@ -21,6 +21,9 @@
         <!-- full details of leaked memory include stack traces.                -->
         <ProjectPreprocessorDefinitions Condition="'$(XcpMonitor)'!=''">$(ProjectPreprocessorDefinitions) XCP_MONITOR=$(XcpMonitor);</ProjectPreprocessorDefinitions>
 
+        <!-- Records every live allocation for a memory profiler. See components\allocation\inc\AllocationTags.h. -->
+        <ProjectPreprocessorDefinitions Condition="'$(AllocationTagTracking)'=='true'">$(ProjectPreprocessorDefinitions) ALLOCATION_TAG_TRACKING=1;</ProjectPreprocessorDefinitions>
+
         <!-- This flag is largely undocumented. It's used very sparingly across Windows, and appears to affect -->
         <!-- passing an undocumented compiler flag in tools\makefile.def. Leaving intact for now.              -->
         <!-- TODO: Reach out to the build/compiler team about this flag and its purpose.                       -->

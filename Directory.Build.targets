@@ -8,6 +8,12 @@
             <LinkIncremental>true</LinkIncremental>
         </Link>
     </ItemDefinitionGroup>
+    <!-- Folding identical functions would make one call site stand for several allocating functions. -->
+    <ItemDefinitionGroup Condition="'$(AllocationTagTracking)'=='true'">
+        <Link>
+            <EnableCOMDATFolding>false</EnableCOMDATFolding>
+        </Link>
+    </ItemDefinitionGroup>
     <Import Project="eng\configuration.arm64ec.targets" Condition="'$(Platform)'=='ARM64EC'"/>
     <Import Project="eng\sdkconfig.targets" />
     <Import Project="eng\crtstl.targets" Condition="('$(UseLocalSDK)' != 'true' and '$(ResourceOnlyDll)' != 'true') and '$(MSBuildProjectExtension)' == '.vcxproj'" />

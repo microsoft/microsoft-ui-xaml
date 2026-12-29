@@ -16,6 +16,9 @@
 #include <new.h>
 #include <unknwn.h>
 #include "AssertMacros.h"
+#ifdef ALLOCATION_TAG_TRACKING
+#include "AllocationTags.h"
+#endif
 
 #ifndef XWINRT_ASSERT
     // NOTES:
@@ -162,6 +165,9 @@ inline XPlex* XPlex::Create(
     {
         return( NULL );
     }
+#ifdef ALLOCATION_TAG_TRACKING
+    ALLOCATION_TAG_ADD(pPlex, nBytes, ALLOCATION_TAG_KIND_HEAP, "XWinRT::XPlex");
+#endif
 
     pPlex->pNext = pHead;
     pHead = pPlex;
@@ -177,6 +183,9 @@ inline void XPlex::FreeDataChain()
     while( pPlex != NULL )
     {
         XPlex* pNextPlex = pPlex->pNext;
+#ifdef ALLOCATION_TAG_TRACKING
+        ALLOCATION_TAG_REMOVE(pPlex);
+#endif
         ::free( pPlex );
         pPlex = pNextPlex;
     }

@@ -33,6 +33,7 @@
 #include "winuri.h"
 
 #include "LoadLibraryAbs.h"
+#include "AllocationTags.h"
 
 using namespace DirectUI;
 
@@ -167,11 +168,21 @@ ObtainPlatformServices(
             if(ghHeap != nullptr)
                 XAML_FAIL_FAST();
             ghHeap = HeapCreate(0 /* options */, 0 /* initial size */, 0 /* max size */);
+#ifdef ALLOCATION_TAG_TRACKING
+            if (ghHeap)
+            {
+                AllocationTags::SetHeap(ghHeap, true);
+            }
+#endif
             EmitHeapHandleExportEtwEvent();
         }
         if (!ghHeap)
         {
+#ifdef ALLOCATION_TAG_TRACKING
+            XcpAllocation::GetHeapHandle(); // chooses the heap and publishes it to the tag table
+#else
             ghHeap = GetProcessHeap();
+#endif
         }
 
 #if XCP_MONITOR

@@ -27,6 +27,13 @@ namespace XcpAllocation {
     _Check_return_ __declspec(allocator) void *OSMemoryAllocateNoFailFast(_In_ size_t cSize);
     _Check_return_ __declspec(allocator) void *OSMemoryAllocateZeroMemoryFailFast(_In_ size_t cSize);
     _Check_return_ __declspec(allocator) void *OSMemoryResize(_Frees_ptr_opt_ void *pAddress, _In_ size_t cSize);
+#ifdef ALLOCATION_TAG_TRACKING
+    // caller is recorded as the place that allocated; the functions above record their own caller.
+    _Check_return_ __declspec(allocator) void *OSMemoryAllocateFailFast(_In_ size_t cSize, const void* caller);
+    _Check_return_ __declspec(allocator) void *OSMemoryAllocateNoFailFast(_In_ size_t cSize, const void* caller);
+    _Check_return_ __declspec(allocator) void *OSMemoryAllocateZeroMemoryFailFast(_In_ size_t cSize, const void* caller);
+    _Check_return_ __declspec(allocator) void *OSMemoryResize(_Frees_ptr_opt_ void *pAddress, _In_ size_t cSize, const void* caller);
+#endif
     _Check_return_ size_t OSMemoryGetBlockSize(_In_opt_ const void *pAddress) noexcept;
     void __stdcall OSMemoryFree(_Frees_ptr_opt_ void *pAddress);
 

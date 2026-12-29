@@ -4,6 +4,7 @@
 #include "precomp.h"
 
 #include "XcpAllocation.h"
+#include "AllocationTags.h"
 
 // Right now we define our own memory allocators for Jupiter in debug builds. This
 // historically was done to support a feature called XcpLeakDetector. This feature
@@ -22,36 +23,36 @@
 
 // In checked builds, memory allocation is done through the memory allocator
 // in the PAL debugging service.
-__declspec(allocator) void * __cdecl operator new(size_t cSize)
+ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new(size_t cSize)
 {
-    return XcpDebugAllocate(cSize, AllocationNewScalar);
+    return XcpDebugAllocate(cSize, AllocationNewScalar ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
-__bcount(cSize) __declspec(allocator) void * __cdecl operator new[](size_t cSize)
+__bcount(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize)
 {
-    return XcpDebugAllocate(cSize, AllocationNewArray);
+    return XcpDebugAllocate(cSize, AllocationNewArray ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
-__declspec(allocator) void * __cdecl operator new(size_t cSize, NoFailFastAllocationPolicy /*policy*/)
+ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new(size_t cSize, NoFailFastAllocationPolicy /*policy*/)
 {
-    return XcpDebugAllocate(cSize, AllocationNewScalar);
+    return XcpDebugAllocate(cSize, AllocationNewScalar ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
-__bcount(cSize) XCP_FORCEINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize, NoFailFastAllocationPolicy /*policy*/)
+__bcount(cSize) ALLOCATION_TAG_NOINLINE_OR(XCP_FORCEINLINE) __declspec(allocator) void * __cdecl operator new[](size_t cSize, NoFailFastAllocationPolicy /*policy*/)
 {
-    return XcpDebugAllocate(cSize, AllocationNewArray);
+    return XcpDebugAllocate(cSize, AllocationNewArray ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
-__declspec(allocator) void * __cdecl operator new(size_t cSize, ZeroMemAllocationPolicy /*policy*/)
+ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new(size_t cSize, ZeroMemAllocationPolicy /*policy*/)
 {
-    void * pAllocation = XcpDebugAllocate(cSize, AllocationNewScalar);
+    void * pAllocation = XcpDebugAllocate(cSize, AllocationNewScalar ALLOCATION_TAG_RETURN_ADDRESS);
     ZeroMemory(pAllocation, cSize);
     return pAllocation;
 }
 
-__bcount(cSize) XCP_FORCEINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize, ZeroMemAllocationPolicy /*policy*/)
+__bcount(cSize) ALLOCATION_TAG_NOINLINE_OR(XCP_FORCEINLINE) __declspec(allocator) void * __cdecl operator new[](size_t cSize, ZeroMemAllocationPolicy /*policy*/)
 {
-    void * pAllocation = XcpDebugAllocate(cSize, AllocationNewArray);
+    void * pAllocation = XcpDebugAllocate(cSize, AllocationNewArray ALLOCATION_TAG_RETURN_ADDRESS);
     ZeroMemory(pAllocation, cSize);
     return pAllocation;
 }
@@ -77,36 +78,36 @@ void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress) noexcept
 #elif !defined(NO_XCP_NEW_AND_DELETE)
 
 // Fail fast allocators - these are also default allocators
-_Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new(size_t cSize)
+_Ret_notnull_ _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new(size_t cSize)
 {
-    return XcpAllocation::OSMemoryAllocateFailFast(cSize);
+    return XcpAllocation::OSMemoryAllocateFailFast(cSize ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
-_Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new[](size_t cSize)
+_Ret_notnull_ _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize)
 {
-    return XcpAllocation::OSMemoryAllocateFailFast(cSize);
+    return XcpAllocation::OSMemoryAllocateFailFast(cSize ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
 // Zero memory allocators
-_Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new(size_t cSize, ZeroMemAllocationPolicy /*policy*/)
+_Ret_notnull_ _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new(size_t cSize, ZeroMemAllocationPolicy /*policy*/)
 {
-    return XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(cSize);
+    return XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(cSize ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
-_Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new[](size_t cSize, ZeroMemAllocationPolicy /*policy*/)
+_Ret_notnull_ _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize, ZeroMemAllocationPolicy /*policy*/)
 {
-    return XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(cSize);
+    return XcpAllocation::OSMemoryAllocateZeroMemoryFailFast(cSize ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
 // No fail fast allocators
-_Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new(size_t cSize, NoFailFastAllocationPolicy /*policy*/)
+_Ret_notnull_ _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new(size_t cSize, NoFailFastAllocationPolicy /*policy*/)
 {
-    return XcpAllocation::OSMemoryAllocateNoFailFast(cSize);
+    return XcpAllocation::OSMemoryAllocateNoFailFast(cSize ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
-_Ret_notnull_ _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new[](size_t cSize, NoFailFastAllocationPolicy /*policy*/)
+_Ret_notnull_ _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize, NoFailFastAllocationPolicy /*policy*/)
 {
-    return XcpAllocation::OSMemoryAllocateNoFailFast(cSize);
+    return XcpAllocation::OSMemoryAllocateNoFailFast(cSize ALLOCATION_TAG_RETURN_ADDRESS);
 }
 
 // Some header files have their own definition of this function and don't 
@@ -133,14 +134,32 @@ void __cdecl operator delete[](_Frees_ptr_opt_ void *pAddress)
 
 #endif // #if DBG && !defined(NO_XCP_NEW_AND_DELETE)
 
-_Ret_maybenull_ _Success_(return != NULL) _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new(size_t cSize, std::nothrow_t const&) noexcept
+_Ret_maybenull_ _Success_(return != NULL) _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new(size_t cSize, std::nothrow_t const&) noexcept
 {
+#if defined(ALLOCATION_TAG_TRACKING) && !defined(NO_XCP_NEW_AND_DELETE)
+    // Same as operator new(cSize), but records this function's caller.
+#if DBG && !defined(_PREFAST_)
+    return XcpDebugAllocate(cSize, AllocationNewScalar, _ReturnAddress());
+#else
+    return XcpAllocation::OSMemoryAllocateFailFast(cSize, _ReturnAddress());
+#endif
+#else
     return operator new(cSize);
+#endif
 }
 
-_Ret_maybenull_ _Success_(return != NULL) _Post_writable_byte_size_(cSize) __declspec(allocator) void * __cdecl operator new[](size_t cSize, const std::nothrow_t&) noexcept
+_Ret_maybenull_ _Success_(return != NULL) _Post_writable_byte_size_(cSize) ALLOCATION_TAG_NOINLINE __declspec(allocator) void * __cdecl operator new[](size_t cSize, const std::nothrow_t&) noexcept
 {
+#if defined(ALLOCATION_TAG_TRACKING) && !defined(NO_XCP_NEW_AND_DELETE)
+    // Same as operator new[](cSize), but records this function's caller.
+#if DBG && !defined(_PREFAST_)
+    return XcpDebugAllocate(cSize, AllocationNewArray, _ReturnAddress());
+#else
+    return XcpAllocation::OSMemoryAllocateFailFast(cSize, _ReturnAddress());
+#endif
+#else
     return operator new[](cSize);
+#endif
 }
 
 #pragma warning(suppress: 28301) // warning C28301: No annotations for first declaration
