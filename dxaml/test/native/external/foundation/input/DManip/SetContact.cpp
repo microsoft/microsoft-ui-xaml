@@ -36,6 +36,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         static void LogLostClick(DWORD uiThreadId)
         {
+            // The low bit is only a hint: 1 proves that Windows saw the button, but 0 proves nothing, because any other process
+            // that calls GetAsyncKeyState clears it.
             const SHORT leftButton = ::GetAsyncKeyState(VK_LBUTTON);
             POINT cursor = {};
             ::GetCursorPos(&cursor);
@@ -43,7 +45,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             ::GetGUIThreadInfo(uiThreadId, &uiThread);
 
             LOG_OUTPUT(L"The click did not arrive in test process %u.", ::GetCurrentProcessId());
-            LOG_OUTPUT(L"  Left button: pressed since the click %d, down now %d, swapped %d",
+            LOG_OUTPUT(L"  Left button: pressed since the click %d (0 proves nothing), down now %d, swapped %d",
                 leftButton & 1, leftButton < 0 ? 1 : 0, ::GetSystemMetrics(SM_SWAPBUTTON));
             LOG_OUTPUT(L"  Cursor: (%d, %d)", cursor.x, cursor.y);
             LogWindow(L"Window at the cursor", ::WindowFromPoint(cursor));
@@ -227,7 +229,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }));
 
             // On Windows 10 1809 this click, the first of the process, sometimes never arrives although the mouse moves do.
-            // Log what the content receives and, if the click is lost, whether Windows saw it and where it could have gone.
+            // Log what the content receives and, if the click is lost, what Windows knows about it and where it could have gone.
             DWORD uiThreadId = 0;
             RunOnUIThread([&]()
             {
