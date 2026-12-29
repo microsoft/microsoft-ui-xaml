@@ -1189,6 +1189,8 @@ enum class KnownPropertyIndex: UINT16
     Typography_StylisticSet9,
     Typography_Variants,
     Validation_Errors,
+    Validation_ErrorTemplate,
+    Validation_ErrorVisual,
     Validation_HasError,
     XamlBindingHelper_DataTemplateComponent,
     AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth,

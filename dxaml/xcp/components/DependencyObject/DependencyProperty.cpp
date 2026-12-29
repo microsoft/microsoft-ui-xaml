@@ -408,6 +408,14 @@ CDependencyProperty::GetDefaultValue(
         return S_OK;
     }
 
+    case KnownPropertyIndex::Validation_ErrorTemplate:
+    {
+        xref_ptr<CDependencyObject> errorTemplate;
+        IFC_RETURN(GetDefaultValidationErrorTemplate(core, referenceObject, errorTemplate.ReleaseAndGetAddressOf()));
+        defaultValue->SetObjectAddRef(errorTemplate.get());
+        return S_OK;
+    }
+
     case KnownPropertyIndex::FrameworkElement_FocusVisualPrimaryThickness:
         defaultValue->WrapThickness(&DefaultFocusVisualPrimaryThickness);
         return S_OK;

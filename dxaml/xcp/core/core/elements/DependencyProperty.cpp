@@ -150,6 +150,17 @@ _Check_return_ HRESULT CDependencyProperty::GetDefaultFocusVisualBrush(
 }
 
 /*static*/
+_Check_return_ HRESULT CDependencyProperty::GetDefaultValidationErrorTemplate(
+    _In_ CCoreServices* core,
+    _In_opt_ CDependencyObject* targetObject,
+    _Outptr_result_maybenull_ CDependencyObject** errorTemplate)
+{
+    DECLARE_CONST_STRING_IN_FUNCTION_SCOPE(c_resourceKey, L"DefaultValidationErrorTemplate");
+    const auto theme = targetObject ? targetObject->GetTheme() : core->GetFrameworkTheming()->GetTheme();
+    return core->LookupThemeResource(theme, c_resourceKey, errorTemplate);
+}
+
+/*static*/
 _Check_return_ HRESULT CDependencyProperty::GetDefaultFontIconFontFamily(
     _In_ CCoreServices* core,
     _Outptr_ CDependencyObject** fontFamily)

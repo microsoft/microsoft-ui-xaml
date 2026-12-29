@@ -1947,6 +1947,9 @@ namespace Microsoft.UI.Xaml.Controls
         static Boolean GetHasError(Microsoft.UI.Xaml.DependencyObject element);
         static Microsoft.UI.Xaml.DependencyProperty ErrorsProperty{ get; };
         static Windows.Foundation.Collections.IVectorView<Microsoft.UI.Xaml.Controls.ValidationError> GetErrors(Microsoft.UI.Xaml.DependencyObject element);
+        static Microsoft.UI.Xaml.DependencyProperty ErrorTemplateProperty{ get; };
+        static Microsoft.UI.Xaml.Controls.ControlTemplate GetErrorTemplate(Microsoft.UI.Xaml.DependencyObject element);
+        static void SetErrorTemplate(Microsoft.UI.Xaml.DependencyObject element, Microsoft.UI.Xaml.Controls.ControlTemplate value);
         static void AddErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler);
         static void RemoveErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler);
     };

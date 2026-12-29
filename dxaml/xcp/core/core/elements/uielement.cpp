@@ -1714,6 +1714,12 @@ _Check_return_ HRESULT CUIElement::LeaveImpl(_In_ CDependencyObject *pNamescopeO
     const bool isParentEnabled = params.fCoercedIsEnabled;
     bool alreadyCanceledTransitions = false;
 
+    // Do this while the element that draws the visual can still be found. Arrange attaches it again.
+    if (params.fIsLive && HasValidationErrorVisual())
+    {
+        IFC_RETURN(DetachValidationErrorVisual());
+    }
+
     // If this element is targeted by an RTB, cancel the in-flight render.
     // The composition peer is about to be removed, and PreCommit would crash
     // trying to access it.
@@ -4113,6 +4119,11 @@ CUIElement::Measure(XSIZEF availableSize)
             break;
     }
 
+    if (HasValidationErrorVisual())
+    {
+        IFC(MeasureValidationErrorVisual());
+    }
+
     // If this ASSERT was hit it means that there is a layout cycle and we hit the limit
     ASSERT(count > 0);
 
@@ -4421,6 +4432,11 @@ CUIElement::Arrange(XRECTF finalRect)
         }
         else
             break;
+    }
+
+    if (HasValidationErrorVisual() && !pLayoutManager->GetRequiresMeasure() && !GetIsLayoutSuspended())
+    {
+        IFC(ArrangeValidationErrorVisual());
     }
 
 Cleanup:
