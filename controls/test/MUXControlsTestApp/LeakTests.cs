@@ -1187,6 +1187,84 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             ReleaseAndVerifyDestroyed(queue, tracked, () => s_keepAlive = null);
         }
 
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        [TestProperty("Description", "Verifies a control released off-thread is kept alive, not destroyed, while its UI thread has shut down its DispatcherQueue but is still running.")]
+        public void VerifyControlReleasedWhileItsThreadStillRunsIsKept()
+        {
+            var tracked = new TrackedObjects();
+            var queueShutDown = new ManualResetEventSlim();
+            var mayExit = new ManualResetEventSlim();
+            Microsoft.UI.Dispatching.DispatcherQueue queue = null;
+            Exception failure = null;
+
+            var thread = new global::System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var controller = Microsoft.UI.Dispatching.DispatcherQueueController.CreateOnCurrentThread();
+                    var xaml = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.InitializeForCurrentThread();
+                    queue = controller.DispatcherQueue;
+                    CreateInfoBar(tracked);
+                    queue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => queue.EnqueueEventLoopExit());
+                    queue.RunEventLoop();
+
+                    controller.ShutdownQueue();
+                    xaml.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    failure = ex;
+                }
+                finally
+                {
+                    queueShutDown.Set();
+                }
+
+                // The thread keeps running, with its queue shut down, until the test has checked the control.
+                mayExit.Wait(TimeSpan.FromSeconds(60));
+            });
+            thread.SetApartmentState(global::System.Threading.ApartmentState.STA);
+            thread.Start();
+
+            try
+            {
+                Verify.IsTrue(queueShutDown.Wait(TimeSpan.FromSeconds(60)), "The secondary UI thread should shut down its queue.");
+                Verify.IsNull(failure, $"Secondary UI thread failed: {failure}");
+                Verify.IsFalse(queue.TryEnqueue(() => { }), "Precondition: the control's DispatcherQueue must reject work once it has shut down.");
+
+                // The finalizer releases the control while its thread is still running. Destroying it there could race
+                // with that thread, so it must be kept.
+                s_keepAlive = null;
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+
+                Verify.IsFalse(tracked.ManagedWeakReferences[0].IsAlive, "Precondition: the InfoBar RCW should be collected.");
+                Verify.IsTrue(IsAlive(tracked.NativeWeakReferences[0]), "The InfoBar must not be destroyed while its UI thread is still running.");
+            }
+            finally
+            {
+                mayExit.Set();
+                thread.Join(TimeSpan.FromSeconds(60));
+                foreach (IntPtr weakReference in tracked.NativeWeakReferences)
+                {
+                    if (weakReference != IntPtr.Zero)
+                    {
+                        Marshal.Release(weakReference);
+                    }
+                }
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void CreateInfoBar(TrackedObjects tracked)
+        {
+            var infoBar = new InfoBar { Title = "Info" };
+            s_keepAlive = new object[] { infoBar };
+            tracked.Add("InfoBar", infoBar);
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static void CreateControls(TrackedObjects tracked)
         {
