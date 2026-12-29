@@ -821,7 +821,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     });
                     IdleSynchronizer.Wait();
                 }
-                Log.Comment("Canvas wrapper collected before the stream was released: " + (!weakCanvas.IsAlive).ToString(CultureInfo.InvariantCulture));
+                Verify.IsFalse(weakCanvas.IsAlive, "Precondition: the canvas should be collected before the stream is released.");
 
                 gate.Set();
                 Verify.IsTrue(loadEnded.WaitOne(DefaultWaitTimeInMS), "The load should end once the stream is released.");

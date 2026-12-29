@@ -14,7 +14,6 @@
 #include <winrt/Windows.UI.Core.h>
 #include <winrt/Windows.UI.Input.h>
 #include <winrt/Windows.UI.Composition.h>
-#include <winrt/Microsoft.UI.Composition.Experimental.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <future>
 #include <vector>
@@ -26,33 +25,6 @@
 #pragma warning (disable : 6553)
 #include <wil\resource.h>
 #pragma warning(pop)
-
-// IExpCompositorInterop2 (system-composition switcher splice) is declared in the InteractiveExperiences
-// package's experimental interop header. That header (and the ABI IVisual it pulls in) is internal-only
-// and absent from public build flavors, so including it unconditionally breaks the public PR pipeline.
-// Use the package header when it is present; otherwise declare the single interface we call locally.
-// The local declaration is binary-compatible with the package header (same IID and vtable slot), and
-// the runtime InteractiveExperiences DLL still provides the implementation (resolved by IID via
-// QueryInterface on the compositor). It takes the parent visual as IUnknown* so it does not depend on
-// the internal ABI composition header; the caller passes the projected Visual's default (IVisual)
-// interface pointer either way.
-#if __has_include(<Microsoft.UI.Composition.Experimental.Interop.h>)
-#include <Microsoft.UI.Composition.Experimental.Interop.h>
-#else
-struct IDCompositionDesktopDevice;
-struct IDCompositionTarget;
-namespace ABI::Microsoft::UI::Composition::Experimental
-{
-    MIDL_INTERFACE("033C5AC8-5D75-4B18-90AB-BE8EB8E1E633")
-    IExpCompositorInterop2 : public ::IUnknown
-    {
-        virtual HRESULT STDMETHODCALLTYPE CreateDCompVisualUnderMUCVisual(
-            _In_ ::IUnknown* parentMucVisual,
-            _In_ ::IDCompositionDesktopDevice* externalDevice,
-            _COM_Outptr_ ::IDCompositionTarget** ppTarget) = 0;
-    };
-}
-#endif
 
 // We use a weak pointer to track this so that it goes away when the last Ink control goes
 // away, rather than living until the end of the thread.
@@ -75,7 +47,7 @@ struct ThreadData
     winrt::com_ptr<IInkDesktopHost> m_inkHost;
     // m_inkHost's thread id, shared with every presenter on it (see InkPresenter::m_inkThreadId).
     std::shared_ptr<std::atomic<DWORD>> m_inkThreadId{ std::make_shared<std::atomic<DWORD>>(0) };
-    // Private DirectComposition device (dcomp.dll) for the lifted path and the system splice fallback. Created on
+    // Private DirectComposition device (dcomp.dll) for the lifted path and shared-visual fallback. Created on
     // first use by one of those paths; never created on the XAML-device path.
     // Created as IDCompositionDesktopDevice: DCompositionCreateDevice3 does not hand out IDCompositionDevice2 by IID
     // (E_NOINTERFACE), but the desktop device derives from it.
@@ -183,10 +155,8 @@ void InkCanvas::OnLoaded(winrt::IInspectable const& sender, winrt::RoutedEventAr
     InkTelemetry::SetCanvasInitializationStage(m_telemetryState, InkTelemetry::InitializationStage::InkPresenter);
     EnsureInkPresenter();
 
-    // Hook up this ink canvas with the DComp tree. Attaching can throw on an OS build that lacks the
-    // system-composition splice interop, on a null XamlRoot, or on a transient composition/device
-    // failure; contain it here and detach so the canvas renders no ink instead of throwing out of
-    // Loaded and tearing down the app.
+    // Contain attachment failures after all supported paths have been tried, leaving no ink rather
+    // than throwing out of Loaded and tearing down the app.
     InkTelemetry::SetCanvasInitializationStage(m_telemetryState, InkTelemetry::InitializationStage::VisualLink);
     try
     {
@@ -476,8 +446,8 @@ void InkCanvas::AttachToVisualLink()
     // ink root on one device, hands DirectInk that same device, and commits it only through that device's
     // InkCommitScheduler:
     //   system: XAML's own composition device (AttachToSystemCompositorOnXamlDevice), as UWP does. Fallbacks
-    //           (AttachToFallbackCompositor): the splice (private device under a MUC visual through
-    //           IExpCompositorInterop2), used if the runtime does not expose the system twins of XAML's compositor
+    //           (AttachToFallbackCompositor): the public shared-visual bridge, used if the runtime
+    //           does not expose the system twins of XAML's compositor
     //           and visuals, or later, from OnXamlDeviceBindFailed, if DirectInk rejects XAML's device; then the
     //           lifted path, which also works on a system-backed compositor.
     //   lifted: the private dcomp.dll device bridged in through ContentExternalOutputLink.
@@ -521,13 +491,13 @@ bool InkCanvas::TryAttach(void (InkCanvas::*attach)())
     }
 }
 
-// The attach paths after XAML's device: the splice on a system compositor, then the lifted path (which also
-// works on a system-backed compositor, so ink still renders). Throws if the last one fails.
+// Try the public shared-visual bridge, then the existing lifted bridge if the new API is absent,
+// disabled or fails. Both bridges work on a system-backed compositor.
 void InkCanvas::AttachToFallbackCompositor(bool isSystemCompositor)
 {
     if (isSystemCompositor)
     {
-        if (TryAttach(&InkCanvas::AttachToSystemCompositorSplice))
+        if (TryAttach(&InkCanvas::AttachToSystemCompositorWithSharedVisual))
         {
             return;
         }
@@ -651,7 +621,7 @@ void InkCanvas::SetInkRootVisual(IDCompositionTarget* target)
 // IVisual, so it can be a child of one (UWP's DCompVisual::InsertWinRTChildAtTop bridges the other direction).
 // Every DirectInk edit of the root - including EndDry's removal of the wet stroke - then lands in the batch XAML
 // commits with the app's own content, so the wet-to-dry handoff is atomic, as in UWP. Throws if the runtime does
-// not expose the system objects (the caller falls back to the splice); DirectInk rejecting them is reported later,
+// not expose the system objects (the caller falls back to the bridges); DirectInk rejecting them is reported later,
 // on the UI thread, through OnXamlDeviceBindFailed, which falls back the same way.
 void InkCanvas::AttachToSystemCompositorOnXamlDevice()
 {
@@ -689,7 +659,7 @@ void InkCanvas::AttachToSystemCompositorOnXamlDevice()
     m_commitScheduler = EnsureXamlDeviceCommitScheduler(xamlDevice);
 
     // Queue the bind; never block the UI thread on the shared ink thread. A rejected device or visual comes back
-    // through OnXamlDeviceBindFailed, which falls back to the splice. Until the bind runs the ink root is an empty
+    // through OnXamlDeviceBindFailed, which falls back to the bridges. Until the bind runs the ink root is an empty
     // visual. The bind's structural commit request and every later one are committed by XAML's frame, never ahead
     // of it.
     winrt::get_self<::InkPresenter>(m_inkPresenterProxy)->BindRootVisual(m_inkRootVisual, m_commitScheduler,
@@ -704,48 +674,39 @@ void InkCanvas::AttachToSystemCompositorOnXamlDevice()
     winrt::ElementCompositionPreview::SetElementChildVisual(*this, container);
 }
 
-// System compositor fallback: splices a private-device ink visual directly under a lifted MUC visual via
-// IExpCompositorInterop2::CreateDCompVisualUnderMUCVisual, so XAML natively clips/scrolls/z-orders it. The
-// private device is presented separately from XAML's, so it is committed through the deferring scheduler.
-void InkCanvas::AttachToSystemCompositorSplice()
+// The public shared handle connects the private ink device's target to a system visual in XAML's tree.
+// Keep the handle and both roles alive until detach; the private device still uses its commit scheduler.
+void InkCanvas::AttachToSystemCompositorWithSharedVisual()
 {
-    // Create the ink visual and bind it to the presenter before the compositor-specific splice.
-    AttachPrivateInkVisualToPresenter();
-
-    auto compositor = winrt::CompositionTarget::GetCompositorForCurrentThread();
-
-    winrt::com_ptr<ABI::Microsoft::UI::Composition::Experimental::IExpCompositorInterop2> interop;
-    const HRESULT interopHr = winrt::get_unknown(compositor)->QueryInterface(IID_PPV_ARGS(interop.put()));
-    if (FAILED(interopHr))
+    EnsurePrivateDeviceCommitScheduler();
+    // A static import would prevent the DLL from loading on older Windows versions. Never use an ordinal.
+    auto createHandle = reinterpret_cast<InkSharedVisualInterop::CreateSharedVisualHandle>(
+        ::GetProcAddress(m_threadData->m_hmodDComp.get(), "DCompositionCreateSharedVisualHandle"));
+    if (!createHandle)
     {
-        throw winrt::hresult_error(interopHr, L"The compositor does not expose IExpCompositorInterop2.");
+        winrt::throw_hresult(HRESULT_FROM_WIN32(ERROR_PROC_NOT_FOUND));
     }
 
-    auto mucRootVisual = compositor.CreateContainerVisual();
-    auto desktopDevice = m_threadData->m_compositionDevice;
+    auto compositor = winrt::CompositionTarget::GetCompositorForCurrentThread();
+    auto container = compositor.CreateContainerVisual();
+    auto systemCompositor = winrt::Microsoft::UI::Composition::CompositionEngine::GetForSystemEngine(compositor);
+    auto systemContainer = winrt::Microsoft::UI::Composition::CompositionEngine::GetForSystemEngine(container)
+        .try_as<winrt::Windows::UI::Composition::ContainerVisual>();
+    if (!systemCompositor || !systemContainer)
+    {
+        winrt::throw_hresult(E_NOINTERFACE);
+    }
 
-    // Get the MUC visual's IVisual interface pointer through the projection: up-cast to Visual (whose
-    // default interface is IVisual) and take its ABI pointer. The projected ContainerVisual's own default
-    // ABI interface is IContainerVisual, which is why we up-cast to Visual first. Doing it through the
-    // projection avoids a compile-time dependency on the internal ABI composition header; the pointer is
-    // forwarded unchanged to the interop (as ABI IVisual* with the package header, IUnknown* without it).
-    auto parentVisual = mucRootVisual.as<winrt::Microsoft::UI::Composition::Visual>();
-    auto parentAbi = winrt::get_abi(parentVisual);
+    winrt::check_hresult(InkSharedVisualInterop::Create(
+        createHandle, winrt::get_unknown(systemCompositor), m_threadData->m_compositionDevice.get(), m_sharedVisualBridge));
+    winrt::com_ptr<IUnknown> sharedVisual;
+    sharedVisual.copy_from(m_sharedVisualBridge.visual.Get());
+    systemContainer.Children().InsertAtTop(sharedVisual.as<winrt::Windows::UI::Composition::Visual>());
 
-    // m_systemDCompTarget roots the ink visual under the MUC visual and must outlive this call; it
-    // is released in DetachFromVisualLink.
-    winrt::check_hresult(interop->CreateDCompVisualUnderMUCVisual(
-#if __has_include(<Microsoft.UI.Composition.Experimental.Interop.h>)
-        reinterpret_cast<ABI::Microsoft::UI::Composition::IVisual*>(parentAbi),
-#else
-        reinterpret_cast<::IUnknown*>(parentAbi),
-#endif
-        desktopDevice.get(),
-        m_systemDCompTarget.put()));
-    SetInkRootVisual(m_systemDCompTarget.get());
+    AttachPrivateInkVisualToPresenter();
+    SetInkRootVisual(m_sharedVisualBridge.target.Get());
     m_commitScheduler->RequestStructuralCommit();
-
-    winrt::ElementCompositionPreview::SetElementChildVisual(*this, mucRootVisual);
+    winrt::ElementCompositionPreview::SetElementChildVisual(*this, container);
 }
 
 // Lifted compositor path: ContentExternalOutputLink produces a lifted PlacementVisual (backed by a
@@ -807,13 +768,13 @@ void InkCanvas::DetachFromVisualLink()
 
     // Only a canvas that attached has a child visual to clear. A canvas that was never loaded (e.g. on an unselected
     // tab) is destroyed during app shutdown, where SetElementChildVisual can throw.
-    if (m_systemDCompTarget || m_systemVisualLink || m_systemXamlContainer || m_inkRootVisual)
+    if (m_sharedVisualBridge.target.Get() || m_systemVisualLink || m_systemXamlContainer || m_inkRootVisual)
     {
         winrt::ElementCompositionPreview::SetElementChildVisual(*this, nullptr);
     }
 
     auto scheduler = std::move(m_commitScheduler);
-    m_systemDCompTarget = nullptr;
+    m_sharedVisualBridge = {};
     m_systemVisualLink = nullptr;
     m_systemXamlContainer = nullptr;
     m_inkRootVisual = nullptr;
@@ -829,7 +790,7 @@ void InkCanvas::DetachFromVisualLink()
 
 // Compositor-engine detection: true when the process runs on the system composition engine.
 // CompositionEngine::GetForSystemEngine returns a non-null system object only on a system-backed
-// compositor, so it selects the system paths (AttachToSystemCompositorOnXamlDevice, then the splice) over the lifted
+// compositor, so it selects the system paths (XAML's device, then the public shared-visual bridge) over the lifted
 // ContentExternalOutputLink path (AttachToLiftedCompositor). Evaluated once per process on first
 // use, so every InkCanvas on the thread agrees for the process lifetime.
 bool InkCanvas::IsSystemCompositor()

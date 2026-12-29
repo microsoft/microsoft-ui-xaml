@@ -43,6 +43,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(CanAccessMultiLevelResources)
                 TEST_METHOD_PROPERTY(L"Description",
                 L"Validates successful retrieval of style using three levels of resources in separately defined dictionaries")
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CanGetStyleResourcesByName)
@@ -252,6 +253,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ActualThemeBasic)
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ActualThemeWithAppThemeChanges)

@@ -1013,6 +1013,8 @@ _Check_return_ HRESULT DXamlCore::DeinitializeInstance()
         m_pControl->SetTicksEnabled(false);
     }
 
+    m_coreEventListenerCountTarget_TestHook = nullptr;
+
     // Shut down any drag in progress, and delete the DragDrop instance.
     DeleteDragDrop();
 
@@ -1499,9 +1501,24 @@ DXamlCore::TryGetPeer(_In_ CDependencyObject* pDO, _Out_ bool *pIsPendingDelete,
 }
 
 _Check_return_ HRESULT
-DXamlCore::GetPeer(_In_opt_ IInspectable* pOuter, _In_ CDependencyObject* pDO, _COM_Outptr_ DependencyObject** ppObject)
+DXamlCore::CreatePeerForActivatedCoreObject(_In_opt_ IInspectable* pOuter, xref_ptr<CDependencyObject>&& spDO, _COM_Outptr_ DependencyObject** ppObject)
 {
-    return GetPeerPrivate(pOuter, pDO, GetPeerPrivateCreateMode::CreateIfNecessary, FALSE, NULL, ppObject);
+    IFCPTR_RETURN(ppObject);
+    *ppObject = nullptr;
+
+    xref_ptr<CDependencyObject> localCoreDO = std::move(spDO);
+    IFCPTR_RETURN(localCoreDO.get());
+
+    return GetPeerPrivate(
+        pOuter,
+        localCoreDO.get(),
+        GetPeerPrivateCreateMode::CreateIfNecessary,
+        KnownTypeIndex::Object,
+        FALSE,
+        /* fCreatePegged */ FALSE,
+        nullptr,
+        ppObject,
+        &localCoreDO);
 }
 
 _Check_return_ HRESULT
@@ -1587,7 +1604,8 @@ DXamlCore::GetPeerPrivate(
     _In_ bool bInternalRef,
     _In_ bool fCreatePegged,
     _Out_opt_ bool *pIsPendingDelete,
-    _Out_ DependencyObject** ppObject)
+    _Out_ DependencyObject** ppObject,
+    _Inout_opt_ xref_ptr<CDependencyObject>* pOwnedCoreDO)
 {
     HRESULT hr = S_OK;
     DependencyObject* pDO = NULL;
@@ -1710,6 +1728,18 @@ DXamlCore::GetPeerPrivate(
             }
 
             pDO = static_cast<DependencyObject*>(static_cast<ctl::ComBase*>(spNewInstance.Detach()));
+
+            if (pOwnedCoreDO)
+            {
+                ASSERT(pOwnedCoreDO->get() == pCoreDO);
+                // Release the caller's temporary activation ref now that pDO holds its own ref to pCoreDO
+                // (added in DependencyObject::Initialize). Dropping it before
+                // DependencyObject_ShouldCreatePeerWithStrongRef / NotifyHasManagedPeer prevents
+                // ControlsManagedPeerLifetime() types (such as DispatcherTimer) from spuriously pegging
+                // and unpegging during COM aggregation, which would otherwise QI pOuter before the outer
+                // wrapper finishes initializing its inner pointer.
+                pOwnedCoreDO->reset();
+            }
 
             #if DBG
             ReferenceTrackerLogCreate::Log( pDO, pCoreDO );
@@ -2035,14 +2065,29 @@ DXamlCore::RegisterEventSource(_In_ IUntypedEventSource* pEventSource, _In_ bool
         DependencyObject* pTarget = static_cast<DependencyObject*>(pEventSource->GetTargetNoRef());
         IFCEXPECT_RETURN(pTarget);
 
+        if (pTarget->GetPeerLifetimeState() == ctl::WeakReferenceSourceNoThreadId::PeerLifetimeState::TornDown)
+        {
+            // DisconnectFrameworkPeerCore() has already started tearing down this peer and
+            // disconnecting its core event sources. Do not register a new core listener while
+            // m_pDO is still being released during ClearPeerReferences().
+            return S_FALSE;
+        }
+
         CValue notUsed;
         CDependencyObject* pObject = pTarget->GetHandle();
         KnownEventIndex eventIndex = pEventSource->GetHandle();
 
-        if(pObject)
+        if (pObject)
         {
+            if (m_coreEventListenerCountTarget_TestHook == pObject)
+            {
+                ++m_coreEventListenerAddCount_TestHook;
+            }
             IFC_RETURN(pObject->AddEventListener(EventHandle(eventIndex), &notUsed, EVENTLISTENER_CLR, /* fHandledEventsToo */ true));
+            return S_OK;
         }
+
+        return S_FALSE;
     }
 
     return S_OK;
@@ -2071,6 +2116,10 @@ DXamlCore::UnregisterEventSource(_In_ IUntypedEventSource* pEventSource, _In_ bo
 
         IFCEXPECT_RETURN(pObject);
 
+        if (m_coreEventListenerCountTarget_TestHook == pObject)
+        {
+            ++m_coreEventListenerRemoveCount_TestHook;
+        }
         IFC_RETURN(pObject->RemoveEventListener(EventHandle(eventIndex), &notUsed));
     }
 

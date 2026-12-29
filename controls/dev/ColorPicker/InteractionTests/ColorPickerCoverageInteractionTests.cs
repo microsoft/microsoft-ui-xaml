@@ -45,8 +45,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         // Scenario: on the (Hue, Saturation) box spectrum, press in the centre and drag the mouse far beyond the left,
-        //     right, top and bottom edges; then, for (Hue, Value), (Value, Hue), (Saturation, Value) and (Value, Saturation),
-        //     click at its own unequal x/y fractions after starting from a colour whose third component is not the default.
+        //     right, top and bottom edges; then, for (Hue, Value), (Value, Hue), (Saturation, Value), (Value, Saturation) and
+        //     (Saturation, Hue), click at its own unequal x/y fractions after starting from a colour whose third component is
+        //     not the default.
         // Expected: points outside the spectrum are clamped to its edge (left = exactly the lowest hue 0, right = exactly the
         //     highest hue 359, top = exactly full saturation 100, bottom = exactly zero saturation, the other axis stays where
         //     the press was; the top-left corner is exactly pure red #FF0000 and the bottom-left corner exactly white #FFFFFF,
@@ -126,6 +127,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     new { Id = "ColorSpectrumComponentsSaturationValue", Start = new[] { 0, 0, 255 }, X = 0.60, Y = 0.20, Hue = 240, Saturation = 60, Value = 80 },
                     // (Value, Saturation): x -> value (left = 100), y -> saturation (top = 0).
                     new { Id = "ColorSpectrumComponentsValueSaturation", Start = new[] { 0, 0, 255 }, X = 0.15, Y = 0.65, Hue = 240, Saturation = 65, Value = 85 },
+                    // (Saturation, Hue): x -> saturation (left = 100), y -> hue (top = 0); the start colour's value (50) is kept.
+                    new { Id = "ColorSpectrumComponentsSaturationHue", Start = new[] { 128, 64, 64 }, X = 0.25, Y = 0.40, Hue = 144, Saturation = 75, Value = 50 },
                 };
 
                 foreach (var ordering in orderings)

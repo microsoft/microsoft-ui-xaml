@@ -306,11 +306,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestProperty("Description", "Verifies a ScrollView template without a horizontal scroll bar part drives its vertical ScrollBar and keeps the auto-hiding scroll bars separator collapsed.")]
         public void VerifyScrollBarsSeparatorStaysCollapsedWithoutHorizontalScrollBarPart()
         {
-            if (!PlatformConfiguration.IsDebugBuildConfiguration() && !new UISettings().AutoHideScrollBars)
+            if (!PlatformConfiguration.IsDebugBuildConfiguration())
             {
-                // The ScrollViewTestHooks auto-hide override is only read by debug product builds; without it, scroll controllers
-                // auto-hide only when the OS setting says so.
-                Log.Warning("Test is disabled on release builds when the OS does not auto-hide scroll bars.");
+                // ScrollViewTestHooks, which forces the auto-hiding scroll controllers, is only available in debug product builds.
+                Log.Warning("Test is disabled on non-debug builds.");
                 return;
             }
 
@@ -319,6 +318,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             AutoResetEvent scrollViewLoadedEvent = new AutoResetEvent(false);
             bool animationsEnabled = new UISettings().AnimationsEnabled;
             Exception uiException = null;
+
+            // The ScrollView updates its visual states when IsEnabledChanged is raised. That event is raised asynchronously, sometimes after
+            // IdleSynchronizer.Wait() has returned, so it needs to be awaited before the states are read.
+            AutoResetEvent isEnabledChangedEvent = new AutoResetEvent(false);
+            DependencyPropertyChangedEventHandler isEnabledChangedHandler = (object sender, DependencyPropertyChangedEventArgs args) =>
+            {
+                Log.Comment($"ScrollView.IsEnabledChanged event handler - NewValue={args.NewValue}");
+                isEnabledChangedEvent.Set();
+            };
 
             string GetSeparatorState()
             {
@@ -395,6 +403,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     try
                     {
+                        scrollView.IsEnabledChanged += isEnabledChangedHandler;
+
                         Log.Comment($"OS animations enabled: {animationsEnabled}");
                         var verticalScrollBar = VisualTreeUtils.FindVisualChildByName(scrollView, "PART_VerticalScrollBar") as Microsoft.UI.Xaml.Controls.Primitives.ScrollBar;
                         Verify.IsNotNull(verticalScrollBar, "PART_VerticalScrollBar");
@@ -420,8 +430,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         uiException = e;
                     }
                 });
-                IdleSynchronizer.Wait();
                 Verify.IsNull(uiException, "Loading a ScrollView without a horizontal scroll bar part must not throw: " + uiException);
+                WaitForEvent("Waiting for IsEnabledChanged event after disabling the ScrollView", isEnabledChangedEvent);
+                IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -439,8 +450,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         uiException = e;
                     }
                 });
-                IdleSynchronizer.Wait();
                 Verify.IsNull(uiException, "Disabling the ScrollView must not throw: " + uiException);
+                WaitForEvent("Waiting for IsEnabledChanged event after enabling the ScrollView", isEnabledChangedEvent);
+                IdleSynchronizer.Wait();
 
                 RunOnUIThread.Execute(() =>
                 {
@@ -455,6 +467,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                     finally
                     {
+                        scrollView.IsEnabledChanged -= isEnabledChangedHandler;
                         Content = null;
                     }
                 });
