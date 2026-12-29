@@ -20,10 +20,6 @@ public:
 
 protected:
     _Success_(return) _Must_inspect_result_
-    bool TryGetVisualStateImpl(_In_z_ const WCHAR* stateName, 
-        _Out_ int* stateIndex, _Out_ int* groupIndex) override;
-
-    _Success_(return) _Must_inspect_result_
     bool TryGetVisualStateImpl(_In_ VisualStateToken vsToken, 
         _Out_ int* stateIndex, _Out_ int* groupIndex) override;
 

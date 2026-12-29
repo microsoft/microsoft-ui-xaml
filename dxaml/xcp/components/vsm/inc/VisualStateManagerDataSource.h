@@ -11,6 +11,7 @@
 
 class CSetter;
 class CStoryboard;
+class CVisualState;
 class CVisualTransition;
 class CVisualStateGroupCollection;
 
@@ -20,6 +21,10 @@ public:
     _Success_(return) _Must_inspect_result_
     bool TryGetVisualState(_In_z_ const WCHAR* stateName,
         _Out_ int* stateIndex, _Out_ int* groupIndex);
+
+    _Success_(return) _Must_inspect_result_
+    bool TryGetVisualState(_In_z_ const WCHAR* stateName,
+        _Out_ int* stateIndex, _Out_ int* groupIndex, _Outptr_result_maybenull_ CVisualState** materializedStateNoRef);
 
     _Success_(return) _Must_inspect_result_
      bool TryGetVisualState(_In_ const VisualStateToken vsToken,
@@ -81,7 +86,7 @@ protected:
     _Check_return_ HRESULT UnparentDeferredSetter(xref_ptr<CSetter> setter);
     _Success_(return) _Must_inspect_result_
     virtual bool TryGetVisualStateImpl(_In_z_ const WCHAR* stateName, 
-        _Out_ int* stateIndex, _Out_ int* groupIndex) = 0;
+        _Out_ int* stateIndex, _Out_ int* groupIndex, _Outptr_opt_result_maybenull_ CVisualState** materializedStateNoRef);
     virtual bool TryGetVisualStateImpl(_In_ VisualStateToken vsToken, 
         _Out_ int* stateIndex, _Out_ int* groupIndex) = 0;
     virtual void ClearActiveStoryboardsImpl(_In_ int groupIndex) = 0;
