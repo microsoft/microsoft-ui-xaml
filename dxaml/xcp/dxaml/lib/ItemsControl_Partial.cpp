@@ -194,6 +194,8 @@ _Check_return_ HRESULT ItemsControl::OnPropertyChanged2(_In_ const PropertyChang
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         ItemsControl::TraceVirtualizationEnabledByModernPanel();
         break;
+    default:
+        break;
     }
 
 Cleanup:
@@ -1018,9 +1020,12 @@ _Check_return_ HRESULT ItemsControl::PrepareContainerForItemOverrideImpl(
         IFC(get_ItemTemplateSelector(&spItemTemplateSelector));
         IFC(get_DisplayMemberPath(strDisplayMemberPath.GetAddressOf()));
 
-        // TODO: Report Error Resx.ItemsControls_CannotSetItemTemplateAndDisplayMemberPathSimultaneously
-        // Bug#95997
-        IFCEXPECT(!(spItemTemplate || spItemTemplateSelector) || !strDisplayMemberPath.Get());
+        // DisplayMemberPath stands for a template of its own, so it can't be used together with another one. We check that
+        // here and not where the properties are set, because an app can set the new one before it clears the old one.
+        if (strDisplayMemberPath.Get() && (spItemTemplate || spItemTemplateSelector))
+        {
+            IFC(ErrorHelper::OriginateErrorUsingResourceID(E_UNEXPECTED, ERROR_DISPLAYMEMBERPATH_WITH_ITEMTEMPLATE));
+        }
 
         // In this case there is no DataTemplate the item itself will simply be added to the visual tree.
         if (!ctl::is<IUIElement>(spItemAsDO) && !spItemTemplate && !spItemTemplateSelector)
@@ -1173,6 +1178,8 @@ _Check_return_
             m_elementCountRemovedThisLayoutTick += 1;
             break;
         }
+    case wfc::CollectionChange_ItemChanged:
+        break;
     }
 
     if (spItemsHost)

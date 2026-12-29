@@ -5,6 +5,7 @@
 #include "TimePickerCoverageIntegrationTests.h"
 
 #include <XamlTailored.h>
+#include <algorithm>
 #include <collection.h>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
@@ -241,6 +242,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 count = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(TestServices::WindowHelper->WindowContent->XamlRoot)->Size;
             });
             return count;
+        }
+
+        // The text blocks in the button are hidden from screen readers. All that they get is the name of the button.
+        // Returned without the direction marks of the time formatter, and with plain spaces.
+        std::wstring GetFlyoutButtonName(xaml_controls::TimePicker^ picker)
+        {
+            auto button = dynamic_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(picker, L"FlyoutButton"));
+            VERIFY_IS_NOT_NULL(button);
+            auto name = button ? xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button)->GetName() : nullptr;
+            std::wstring result = name != nullptr ? name->Data() : L"";
+            result.erase(std::remove(result.begin(), result.end(), L'\u200E'), result.end());
+            std::replace(result.begin(), result.end(), L'\u00A0', L' ');
+            std::replace(result.begin(), result.end(), L'\u202F', L' ');
+            return result;
+        }
+
+        // Verifies that the button's name starts with the label and then the whole time. The hour may have a leading zero.
+        void VerifyNameHasTime(xaml_controls::TimePicker^ picker, const std::wstring& label, const std::wstring& time)
+        {
+            auto name = GetFlyoutButtonName(picker);
+            VERIFY_IS_TRUE(name.find(label + L" " + time + L" ") == 0 || name.find(label + L" 0" + time + L" ") == 0,
+                WEX::Common::String().Format(L"The time is '%s', the button's name is '%s'", time.c_str(), name.c_str()));
+        }
+
+        // Verifies that these texts for hour, minute and period are visible in the button.
+        void VerifyShownTime(xaml_controls::TimePicker^ picker, const std::vector<std::wstring>& shownTexts)
+        {
+            const wchar_t* textBlockNames[] = { L"HourTextBlock", L"MinuteTextBlock", L"PeriodTextBlock" };
+            for (size_t i = 0; i < shownTexts.size(); ++i)
+            {
+                auto textBlock = dynamic_cast<xaml_controls::TextBlock^>(TreeHelper::GetVisualChildByName(picker, ref new Platform::String(textBlockNames[i])));
+                VERIFY_IS_NOT_NULL(textBlock);
+                if (textBlock)
+                {
+                    VERIFY_ARE_EQUAL(ref new Platform::String(shownTexts[i].c_str()), textBlock->Text);
+                }
+                for (xaml::DependencyObject^ current = textBlock; current != nullptr && !current->Equals(picker); current = xaml_media::VisualTreeHelper::GetParent(current))
+                {
+                    auto element = dynamic_cast<xaml::UIElement^>(current);
+                    VERIFY_IS_TRUE(element != nullptr && element->Visibility == xaml::Visibility::Visible);
+                }
+            }
         }
 
         typedef std::vector<std::pair<wf::TimeSpan, wf::TimeSpan>> TimeChanges;
@@ -855,6 +898,126 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             picker->Time = MakeTime(10, 45);
             VERIFY_ARE_EQUAL(oldContent, dynamic_cast<Platform::String^>(flyoutButton->Content));
             VerifyTime(picker->Time, 10, 45);
+        });
+    }
+
+    void TimePickerCoverageIntegrationTests::VerifyFlyoutButtonNameHasTimeAtMidnight()
+    {
+        TestCleanupWrapper cleanup;
+        auto languageGuard = OverrideLanguage(L"en-US");
+        xaml_controls::StackPanel^ root = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel " XAML_NAMESPACES L">"
+                L"  <TimePicker x:Name='TwelveHour' Header='Alarm' ClockIdentifier='12HourClock' SelectedTime='00:00'/>"
+                L"  <TimePicker x:Name='TwentyFourHour' Header='Alarm' ClockIdentifier='24HourClock' SelectedTime='00:00'/>"
+                L"  <TimePicker x:Name='ButtonOnly' Header='Alarm' ClockIdentifier='12HourClock' SelectedTime='00:00'>"
+                L"    <TimePicker.Template><ControlTemplate TargetType='TimePicker'><Button x:Name='FlyoutButton'/></ControlTemplate></TimePicker.Template>"
+                L"  </TimePicker>"
+                L"</StackPanel>"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto twelveHour = safe_cast<xaml_controls::TimePicker^>(root->FindName(L"TwelveHour"));
+            auto twentyFourHour = safe_cast<xaml_controls::TimePicker^>(root->FindName(L"TwentyFourHour"));
+
+            LOG_OUTPUT(L"Midnight is set in markup.");
+            VerifyShownTime(twelveHour, { L"12", L"00", L"AM" });
+            VerifyNameHasTime(twelveHour, L"Alarm", L"12:00 AM");
+            VerifyShownTime(twentyFourHour, { L"0", L"00" });
+            VerifyNameHasTime(twentyFourHour, L"Alarm", L"0:00");
+            VerifyNameHasTime(safe_cast<xaml_controls::TimePicker^>(root->FindName(L"ButtonOnly")), L"Alarm", L"12:00 AM");
+
+            LOG_OUTPUT(L"The time changes to one minute past midnight.");
+            twelveHour->SelectedTime = ref new Platform::Box<wf::TimeSpan>(MakeTime(0, 1));
+            VerifyNameHasTime(twelveHour, L"Alarm", L"12:01 AM");
+
+            LOG_OUTPUT(L"The time changes back to midnight.");
+            twelveHour->SelectedTime = ref new Platform::Box<wf::TimeSpan>(MakeTime(0, 0));
+            VerifyShownTime(twelveHour, { L"12", L"00", L"AM" });
+            VerifyNameHasTime(twelveHour, L"Alarm", L"12:00 AM");
+
+            LOG_OUTPUT(L"From 13:45, a Time of exactly one day wraps to midnight.");
+            twentyFourHour->Time = MakeTime(13, 45);
+            VerifyNameHasTime(twentyFourHour, L"Alarm", L"13:45");
+            twentyFourHour->Time = MakeTime(24, 0);
+            VerifyTime(twentyFourHour->Time, 0, 0);
+            VERIFY_IS_NOT_NULL(twentyFourHour->SelectedTime);
+            VerifyTime(twentyFourHour->SelectedTime->Value, 0, 0);
+            VerifyShownTime(twentyFourHour, { L"0", L"00" });
+            VerifyNameHasTime(twentyFourHour, L"Alarm", L"0:00");
+        });
+    }
+
+    void TimePickerCoverageIntegrationTests::VerifyFlyoutButtonNameHasTimeAtMidnightWithLongLabel()
+    {
+        TestCleanupWrapper cleanup;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        auto picker = LoadTimePicker([](xaml_controls::TimePicker^ timePicker)
+        {
+            timePicker->ClockIdentifier = wg::ClockIdentifiers::TwelveHour;
+        });
+
+        RunOnUIThread([&]()
+        {
+            // With 246 characters the name has 259 characters without a time, and more than MAX_PATH with one.
+            const size_t labelLengths[] = { 246, 1000 };
+            for (auto labelLength : labelLengths)
+            {
+                LOG_OUTPUT(L"The time changes to midnight after the label got %d characters.", static_cast<int>(labelLength));
+                picker->Header = L"Alarm";
+                picker->SelectedTime = ref new Platform::Box<wf::TimeSpan>(MakeTime(13, 45));
+                VerifyNameHasTime(picker, L"Alarm", L"1:45 PM");
+
+                std::wstring longLabel(labelLength, L'x');
+                picker->Header = ref new Platform::String(longLabel.c_str());
+                picker->SelectedTime = ref new Platform::Box<wf::TimeSpan>(MakeTime(0, 0));
+                VerifyNameHasTime(picker, longLabel, L"12:00 AM");
+            }
+        });
+    }
+
+    void TimePickerCoverageIntegrationTests::VerifyFlyoutButtonNameHasNoTimeWithoutSelectedTime()
+    {
+        TestCleanupWrapper cleanup;
+        auto languageGuard = OverrideLanguage(L"en-US");
+
+        auto picker = LoadTimePicker([](xaml_controls::TimePicker^ timePicker)
+        {
+            timePicker->Header = L"Alarm";
+            timePicker->ClockIdentifier = wg::ClockIdentifiers::TwelveHour;
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto verifyNameHasNoTime = [&]()
+            {
+                VERIFY_IS_NULL(picker->SelectedTime);
+                auto name = GetFlyoutButtonName(picker);
+                VERIFY_IS_TRUE(name.find(L"Alarm ") == 0 && name.find_first_of(L"0123456789") == std::wstring::npos,
+                    WEX::Common::String().Format(L"No time is chosen, the button's name is '%s'", name.c_str()));
+            };
+
+            LOG_OUTPUT(L"No time was chosen yet.");
+            verifyNameHasNoTime();
+
+            LOG_OUTPUT(L"Midnight is chosen, then SelectedTime is set to null.");
+            picker->SelectedTime = ref new Platform::Box<wf::TimeSpan>(MakeTime(0, 0));
+            VerifyNameHasTime(picker, L"Alarm", L"12:00 AM");
+            picker->SelectedTime = nullptr;
+            verifyNameHasNoTime();
+
+            LOG_OUTPUT(L"Midnight is chosen, then SelectedTime is cleared.");
+            picker->SelectedTime = ref new Platform::Box<wf::TimeSpan>(MakeTime(0, 0));
+            VerifyNameHasTime(picker, L"Alarm", L"12:00 AM");
+            picker->ClearValue(xaml_controls::TimePicker::SelectedTimeProperty);
+            verifyNameHasNoTime();
         });
     }
 

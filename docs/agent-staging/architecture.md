@@ -88,7 +88,7 @@ URL switches every pipeline ([steps](pipelines.md#state-store-migration)). Phase
 | `revert.py` | WI-47, WI-48 | `dependents(window, culprits: set[int]) -> list[int]`; `plan_revert(window, culprits) -> dict`; `plan_rollback(window, lkg_sha) -> dict` |
 | `promotion.py` | WI-49, WI-52, WI-52a, WI-54 | `should_cut(state, lkg, open_promotion, now, owners) -> tuple[bool, str]`; `build_manifest(lkg, commits, main_reverts) -> dict`; `render_pr_body(manifest) -> str`; `classify_promotion_failure(jobs: list[dict], main_status: dict) -> str`; `on_promotion_failure(record, kind, now) -> tuple[dict, list[Action]]` |
 | `signoff.py` | WI-50 | `area_expert_signoff(changed_files, area_owners: dict, approvals: list[str], tier1_strict: bool) -> CheckVerdict` |
-| `monitor.py` | WI-52b | `monitor_step(pr: dict, runs: list[dict], record: dict, now) -> list[Action]` |
+| `monitor.py` | WI-52b | `monitor_step(pr: dict, runs: list[dict], record: dict, now) -> list[Action]`; `on_promotion_merged(number, merge_sha, parents) -> tuple[dict, list[Action]]` (records `mergedAs`; a merge commit with fewer than 2 parents alerts the pipeline owners) |
 | `notify.py` | WI-45 | `incident_notifications(incident, run, owners, area_tests) -> list[Notification]`; `ado_task_payload(incident, assignee, area_path, tags) -> list[dict]`; `teams_card(notification) -> dict`; `dedupe_key(incident, channel, stage) -> str` |
 | `area_tests.py` | WI-28 | `areas_for_files(files, area_owners) -> list[str]`; `selectors_for_files(files, area_owners, area_tests) -> list[str]`; `ado_area_path(areas, area_tests) -> str` |
 | `metrics.py` | WI-25c, WI-60 | `reviewer_metrics(reviews) -> dict`; `pipeline_metrics(runs, incidents, promotions) -> dict` |

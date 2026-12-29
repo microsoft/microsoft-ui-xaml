@@ -6,6 +6,8 @@
 #include "ContainerNode.h"
 #include "DynamicArray.h"
 #include "BlockNodeBreak.h"
+#include <optional>
+#include <vector>
 
 class ParagraphNode;
 
@@ -70,6 +72,26 @@ public:
     // Handle desired size changes in embedded elements.
     void OnChildDesiredSizeChanged(_In_ CUIElement* pChild);
 
+    // Handles an embedded element whose baseline moved while its desired size stayed the same. Lines still break where
+    // they did before, so the next Measure keeps the elements hosted instead of removing and adding them again. If the
+    // page break may move, elements may have to change pages, and Measure falls back to removing and adding them.
+    // InvalidateMeasure cancels this, because other changes can make lines break elsewhere.
+    void InvalidateMeasureKeepingElements();
+    void InvalidateMeasure();
+    bool IsKeepingElements() const { return m_isKeepingElements; }
+
+    // Remembers the first line that didn't fit on the page. Call this while the page still hosts the line's elements.
+    _Check_return_ HRESULT SetClippedLine(uint32_t paragraphLength, float availableWidth, float height);
+
+    // Tells whether a Measure that keeps its elements has reached the end of the page's previous content and must not format
+    // the line that follows, because that would take the line's elements from the page that hosts them. In that case it also
+    // records whether the line may fit on the page now.
+    _Check_return_ HRESULT HasReachedPreviousEnd(
+        uint32_t paragraphLength,
+        _In_ const XSIZEF& availableSize,
+        float lineOffset,
+        _Out_ bool* pHasReachedEnd);
+
     uint32_t FindInlineUIContainerOffset(_In_ CInlineUIContainer* iuc);
 
 protected:
@@ -109,6 +131,36 @@ private:
     // TODO: Consider setting it to some default value e.g. -1 in InvalidateContent override. Not necessary
     // now since can just check if first child == NULL, but may be necessary with incremental layout.
     uint32_t m_firstChildIndex;
+
+    // An element on the first line that didn't fit on the page, with the layout that it had on this page.
+    struct ClippedElement
+    {
+        xref::weakref_ptr<CInlineUIContainer> container;
+        XSIZEF size = {};
+        float baseline = 0.0f;
+    };
+    struct ClippedLine
+    {
+        float availableWidth = 0.0f;
+        float height = 0.0f;
+        std::vector<ClippedElement> elements;
+    };
+    std::optional<ClippedLine> m_clippedLine;
+
+    uint32_t m_previousStartPosition = 0;
+    uint32_t m_previousLength = 0;
+    bool m_shouldKeepElements = false;
+    bool m_isKeepingElements = false;
+    bool m_mayPageBreakMove = false;
+
+    _Check_return_ HRESULT MeasureContent(
+        _In_ XSIZEF availableSize,
+        _In_ XUINT32 blockMaxLines,
+        _In_ bool allowEmptyContent,
+        _In_ bool measureBottomless,
+        _In_ bool suppressTopMargin,
+        _In_opt_ BlockNodeBreak *pPreviousBreak
+        );
 
     _Check_return_ HRESULT GetChildNode(
         _In_opt_ CBlockCollection *pBlocks,

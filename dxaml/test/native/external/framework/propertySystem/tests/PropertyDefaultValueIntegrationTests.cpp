@@ -294,6 +294,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
     }
 
+    void PropertyDefaultValueIntegrationTests::MetadataDefaultsForCalendarViewFonts()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([]()
+        {
+            auto calendarViewType = xaml_controls::CalendarView::typeid;
+            auto calendarView = ref new xaml_controls::CalendarView();
+
+            LOG_OUTPUT(L"The font sizes: a fresh instance, the metadata and a cleared property agree.");
+            auto verifyFontSize = [&](xaml::DependencyProperty^ property, double expected)
+            {
+                VERIFY_ARE_EQUAL(expected, safe_cast<double>(calendarView->GetValue(property)));
+                VERIFY_ARE_EQUAL(expected, safe_cast<double>(MetadataDefault(property, calendarViewType)));
+
+                calendarView->SetValue(property, expected + 1);
+                calendarView->ClearValue(property);
+                VERIFY_ARE_EQUAL(expected, safe_cast<double>(calendarView->GetValue(property)));
+            };
+            verifyFontSize(xaml_controls::CalendarView::DayItemFontSizeProperty, 20.0);
+            verifyFontSize(xaml_controls::CalendarView::MonthYearItemFontSizeProperty, 20.0);
+            verifyFontSize(xaml_controls::CalendarView::FirstOfMonthLabelFontSizeProperty, 12.0);
+            verifyFontSize(xaml_controls::CalendarView::FirstOfYearDecadeLabelFontSizeProperty, 12.0);
+
+            LOG_OUTPUT(L"So do the three for TodayFontWeight.");
+            const auto semiBold = Microsoft::UI::Text::FontWeights::SemiBold.Weight;
+            auto todayFontWeight = safe_cast<::Windows::UI::Text::FontWeight>(MetadataDefault(xaml_controls::CalendarView::TodayFontWeightProperty, calendarViewType));
+            VERIFY_ARE_EQUAL(semiBold, calendarView->TodayFontWeight.Weight);
+            VERIFY_ARE_EQUAL(semiBold, todayFontWeight.Weight);
+
+            calendarView->TodayFontWeight = Microsoft::UI::Text::FontWeights::Light;
+            calendarView->ClearValue(xaml_controls::CalendarView::TodayFontWeightProperty);
+            VERIFY_ARE_EQUAL(semiBold, calendarView->TodayFontWeight.Weight);
+        });
+    }
+
     void PropertyDefaultValueIntegrationTests::MetadataDefaultForTypeNamePropertyIsEmpty()
     {
         TestCleanupWrapper cleanup;
