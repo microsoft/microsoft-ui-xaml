@@ -1884,6 +1884,14 @@ _Check_return_ HRESULT CUIElement::LeaveImpl(_In_ CDependencyObject *pNamescopeO
             RemoveCompositionPeer();
         }
 
+        // The element is no longer on screen, so there's no old color for a brush transition to start from. Clean up the
+        // transitions it already has, so that they don't play if the element is added back.
+        m_hasRenderedContent = false;
+        if (DCompTreeHost* dcompTreeHost = GetDCompTreeHost())
+        {
+            dcompTreeHost->GetWUCBrushManager()->CleanUpBrushTransitions(*this);
+        }
+
         // If there is a UIA client listening, register this element to have the StructureChanged
         // automation event fired for it. We do this here because CUIElement::LeavePCSceneRecursive
         // (i.e. the place where we register removed elements) will not be called on this subtree,
@@ -11736,6 +11744,9 @@ void CUIElement::CleanupDeviceRelatedResourcesRecursive(_In_ bool cleanupDComp)
     // cleanupDComp == true only when MockDComp triggers device loss
     if (cleanupDComp)
     {
+        // The DComp tree is being reset, so nothing is left on screen for this element.
+        m_hasRenderedContent = false;
+
         // Any running implicit Show/Hide animation takes references on Composition objects, clean these up
         CancelImplicitAnimation(ImplicitAnimationType::Show);
         CancelImplicitAnimation(ImplicitAnimationType::Hide);

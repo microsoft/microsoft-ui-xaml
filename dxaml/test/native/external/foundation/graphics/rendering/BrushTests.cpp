@@ -31,6 +31,20 @@ using namespace ::Windows::Storage::Streams;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Graphics {
 
+namespace
+{
+    // The events are named after the UI thread, so this has to be called on it.
+    wil::unique_handle OpenBrushTransitionEvent(const wchar_t* name)
+    {
+        wchar_t eventName[80];
+        swprintf_s(eventName, L"%s.%lu.%lu", name, GetCurrentProcessId(), GetCurrentThreadId());
+        wil::unique_handle event(OpenEventW(SYNCHRONIZE | EVENT_MODIFY_STATE, FALSE, eventName));
+        VERIFY_IS_NOT_NULL(event.get());
+        VERIFY_IS_TRUE(ResetEvent(event.get()));
+        return event;
+    }
+}
+
 Platform::String^ BrushTests::GetResourcesPath() const
 {
     return GetPackageFolder() + L"resources\\native\\foundation\\graphics\\rendering\\";
@@ -1536,6 +1550,178 @@ void BrushTests::SolidColorBrushTransition_SetStaticValueWhenComplete()
     });
     windowHelper->SynchronouslyTickUIThread(5);
     utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison);
+}
+
+void BrushTests::BrushTransition_ElementLeavesTree()
+{
+    const auto& windowHelper = TestServices::WindowHelper;
+    RuntimeEnabledFeatureOverride animations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+
+    Grid^ root = nullptr;
+    Border^ border = nullptr;
+    wil::unique_handle started;
+    wil::unique_handle completed;
+
+    RunOnUIThread([&]()
+    {
+        border = ref new Border();
+        border->Width = 32;
+        border->Height = 32;
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+
+        root = ref new Grid();
+        root->Children->Append(border);
+        windowHelper->WindowContent = root;
+    });
+    windowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Changing the background, then removing the element before the transition starts.");
+        started = OpenBrushTransitionEvent(L"HasBrushTransitions");
+        completed = OpenBrushTransitionEvent(L"BrushTransitionsComplete");
+
+        BrushTransition^ brushTransition = ref new BrushTransition();
+        brushTransition->Duration = { 10000000000L };    // 1000 seconds
+        border->BackgroundTransition = brushTransition;
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+        root->Children->RemoveAt(0);
+    });
+    windowHelper->SynchronouslyTickUIThread(2);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Adding the element back with the same brush. This should be a hard cut.");
+        root->Children->Append(border);
+    });
+    windowHelper->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_TIMEOUT, WaitForSingleObject(started.get(), 0));
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Changing the background again. The element has been drawn, so this should be animated.");
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+    });
+    windowHelper->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_OBJECT_0, WaitForSingleObject(started.get(), 0));
+    VERIFY_ARE_EQUAL(WAIT_TIMEOUT, WaitForSingleObject(completed.get(), 0));
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Removing the element. This should end the running transition.");
+        root->Children->RemoveAt(0);
+    });
+    VERIFY_ARE_EQUAL(WAIT_OBJECT_0, WaitForSingleObject(completed.get(), 0));
+
+    // The completed event was consumed above, so don't let WaitForIdle wait for it.
+    VERIFY_IS_TRUE(ResetEvent(started.get()));
+}
+
+void BrushTests::BrushTransition_DetachedAfterDeviceLost()
+{
+    const auto& windowHelper = TestServices::WindowHelper;
+
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+    RuntimeEnabledFeatureOverride animations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+
+    Grid^ root = nullptr;
+    Border^ border = nullptr;
+    wil::unique_handle started;
+
+    RunOnUIThread([&]()
+    {
+        border = ref new Border();
+        border->Width = 32;
+        border->Height = 32;
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Red);
+
+        root = ref new Grid();
+        root->Children->Append(border);
+        windowHelper->WindowContent = root;
+    });
+    windowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Collapsing the element, so it isn't drawn again after the device is lost.");
+        border->Visibility = Visibility::Collapsed;
+    });
+    windowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Simulating device lost.");
+        windowHelper->SimulateDeviceLost();
+    });
+    windowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Changing the background while the element is out of the tree. This should be a hard cut.");
+        started = OpenBrushTransitionEvent(L"HasBrushTransitions");
+
+        root->Children->RemoveAt(0);
+        border->BackgroundTransition = ref new BrushTransition();
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Blue);
+        border->Visibility = Visibility::Visible;
+        root->Children->Append(border);
+    });
+    windowHelper->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_TIMEOUT, WaitForSingleObject(started.get(), 0));
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Changing the background again. The element has been drawn, so this should be animated.");
+        border->Background = ref new SolidColorBrush(Microsoft::UI::Colors::Green);
+    });
+    windowHelper->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_OBJECT_0, WaitForSingleObject(started.get(), 0));
+}
+
+void BrushTests::ListViewItemPresenterBrushTransition_FirstDraw()
+{
+    const auto& windowHelper = TestServices::WindowHelper;
+    RuntimeEnabledFeatureOverride animations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
+
+    Grid^ root = nullptr;
+    Grid^ content = safe_cast<Grid^>(LoadXamlFileOnUIThread(GetResourcesPath() + L"ListViewBrushTransition.xaml"));
+    ListViewItem^ lvi = nullptr;
+    wil::unique_handle started;
+
+    // UpdateLayout does nothing until XAML has finished starting up, so let an empty root settle first.
+    RunOnUIThread([&]()
+    {
+        root = ref new Grid();
+        windowHelper->WindowContent = root;
+    });
+    windowHelper->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Selecting an item that has a BrushTransition before its first draw. This should be a hard cut.");
+        started = OpenBrushTransitionEvent(L"HasBrushTransitions");
+
+        root->Children->Append(content);
+        ListView^ listView = safe_cast<ListView^>(content->FindName(L"listView"));
+        listView->SelectedIndex = 0;
+        root->UpdateLayout();
+
+        lvi = TreeHelper::GetVisualChildByType<ListViewItem>(listView);
+        VERIFY_IS_NOT_NULL(lvi);
+        ListViewItemPresenter^ lvip = TreeHelper::GetVisualChildByType<ListViewItemPresenter>(lvi);
+        VERIFY_IS_NOT_NULL(lvip);
+        lvip->BackgroundTransition = ref new BrushTransition();
+    });
+    windowHelper->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_TIMEOUT, WaitForSingleObject(started.get(), 0));
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Changing states. The item has been drawn, so this should be animated.");
+        VisualStateManager::GoToState(lvi, "PointerOverSelected", false);
+    });
+    windowHelper->SynchronouslyTickUIThread(2);
+    VERIFY_ARE_EQUAL(WAIT_OBJECT_0, WaitForSingleObject(started.get(), 0));
 }
 
 LinearGradientBrush^ BrushTests::MakeLinearGradientBrush(float startX, float endX)
