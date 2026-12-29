@@ -70,7 +70,15 @@ _Success_(return) _Must_inspect_result_
 bool VisualStateManagerDataSource::TryGetVisualState(_In_z_ const WCHAR* stateName,
         _Out_ int* stateIndex, _Out_ int* groupIndex)
 {
-    return TryGetVisualStateImpl(stateName, stateIndex, groupIndex);
+    return TryGetVisualStateImpl(stateName, stateIndex, groupIndex, nullptr);
+}
+
+_Success_(return) _Must_inspect_result_
+bool VisualStateManagerDataSource::TryGetVisualState(_In_z_ const WCHAR* stateName,
+        _Out_ int* stateIndex, _Out_ int* groupIndex, _Outptr_result_maybenull_ CVisualState** materializedStateNoRef)
+{
+    *materializedStateNoRef = nullptr;
+    return TryGetVisualStateImpl(stateName, stateIndex, groupIndex, materializedStateNoRef);
 }
 
 _Success_(return) _Must_inspect_result_
@@ -329,7 +337,7 @@ _Check_return_ HRESULT VisualStateManagerDataSource::OnCompleteTransitionToState
 
 _Success_(return) _Must_inspect_result_
 bool VisualStateManagerDataSource::TryGetVisualStateImpl(_In_z_ const WCHAR* stateName,
-    _Out_ int* stateIndex, _Out_ int* groupIndex)
+    _Out_ int* stateIndex, _Out_ int* groupIndex, _Outptr_opt_result_maybenull_ CVisualState** /*materializedState*/)
 {
     *stateIndex = 0;
     *groupIndex = 0;
