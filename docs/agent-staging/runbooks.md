@@ -105,7 +105,7 @@ git checkout -B reconnect/staging origin/staging/agentic_signoff
 git merge --no-ff --no-commit origin/main      # conflicts are expected
 # Take main's version of the staging infrastructure (resolves the add/add conflicts) and drop files main deleted there.
 $infra = "build/AgentStaging", "docs/agent-staging", ".github/agent-staging", ".github/workflows/staging-*.yml"
-git rm -r -q --ignore-unmatch -- $infra
+git rm -r -q -f --ignore-unmatch -- $infra
 git checkout origin/main -- $infra
 # Resolve any remaining (product) conflicts by hand, then confirm none are left:
 git diff --name-only --diff-filter=U
@@ -133,7 +133,7 @@ first-parent history from the LKG; a merge made from main's side (first parent `
 commit since the LKG as a new staging commit, select their change tests and fail the run. If that happened, push a
 fast-forward that restores the order without changing the tree, with the staging tip from before the reconnect (not the
 LKG, which can be older) as the first parent:
-`git commit-tree <merge>^{tree} -p <pre-reconnect staging tip> -p <merge> -m "Merge main into staging/agentic_signoff (re-parent)"`.
+`git commit-tree "<merge>^{tree}" -p <pre-reconnect staging tip> -p <merge> -m "Merge main into staging/agentic_signoff (re-parent)"`.
 
 If the staging ruleset blocks the push, use [Ruleset break-glass](#ruleset-break-glass). Afterwards:
 
