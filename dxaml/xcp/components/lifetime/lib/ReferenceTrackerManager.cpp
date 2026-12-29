@@ -761,6 +761,14 @@ ReferenceTrackerManager::RunValidation()
 
 
 #if DBG
+// Guards m_allTrackerPtrs. UI threads update it while they hold their core's reference lock, so it can't be the static
+// lock: a thread that deletes an object off its UI thread holds the static lock while it takes those reference locks.
+static wil::critical_section& AllTrackerPtrsLock()
+{
+    static wil::critical_section lock;
+    return lock;
+}
+
 void
 ReferenceTrackerManager::ValidateTrackerPtrs( IDXamlCore *pCore)
 {
@@ -778,7 +786,7 @@ ReferenceTrackerManager::ValidateTrackerPtrs( IDXamlCore *pCore)
     pCore->SetTrackerPtrsNeedValidation(FALSE);
 
     PeerMapEntriesHelper peerMap(pCore);
-    CStaticLock lock;
+    auto trackerPtrsLock = AllTrackerPtrsLock().lock();
 
     // Reset the flag in all the TrackerPtrs
     for (auto& pTrackerBase : This->m_allTrackerPtrs)
@@ -1065,7 +1073,7 @@ ReferenceTrackerManager::UnregisterTrackerPtr( _In_ TrackerTargetReference *pTra
 
     if( pCore )
     {
-        CStaticLock lock;
+        auto lock = AllTrackerPtrsLock().lock();
 
         This->m_allTrackerPtrs.erase(pTrackerPtr);
     }
@@ -1080,7 +1088,7 @@ ReferenceTrackerManager::RegisterTrackerPtr( _In_ TrackerTargetReference *pTrack
 {
     if( pCore )
     {
-        CStaticLock lock;
+        auto lock = AllTrackerPtrsLock().lock();
         ASSERT(This->m_allTrackerPtrs.insert(pTrackerPtr).second);
     }
 }
