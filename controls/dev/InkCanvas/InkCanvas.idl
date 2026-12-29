@@ -175,6 +175,48 @@
         event Windows.Foundation.TypedEventHandler<CoreWetStrokeUpdateSource, Windows.UI.Input.Inking.Core.CoreWetStrokeUpdateEventArgs> WetStrokeCanceled;
     }
 
+    // Mirror of Windows.UI.Input.Inking.IInkPresenterStencil, implemented by InkPresenterRuler and
+    // InkPresenterProtractor.
+    [MUX_PREVIEW]
+    [webhosthidden]
+    interface IInkPresenterStencil
+    {
+        Windows.UI.Input.Inking.InkPresenterStencilKind Kind{ get; };
+        Boolean IsVisible;
+        Windows.UI.Color BackgroundColor;
+        Windows.UI.Color ForegroundColor;
+        Windows.Foundation.Numerics.Matrix3x2 Transform;
+    };
+
+    // Mirror of Windows.UI.Input.Inking.InkPresenterRuler for a WinUI InkPresenter (UWP:
+    // new InkPresenterRuler(inkCanvas.InkPresenter)). Fronts the presenter's OS ruler; every instance for
+    // the same presenter controls the same ruler.
+    [MUX_PREVIEW]
+    runtimeclass InkPresenterRuler : IInkPresenterStencil
+    {
+        InkPresenterRuler(InkPresenter inkPresenter);
+
+        Double Length;
+        Double Width;
+        Boolean AreTickMarksVisible;
+        Boolean IsCompassVisible;
+    }
+
+    // Mirror of Windows.UI.Input.Inking.InkPresenterProtractor for a WinUI InkPresenter.
+    [MUX_PREVIEW]
+    runtimeclass InkPresenterProtractor : IInkPresenterStencil
+    {
+        InkPresenterProtractor(InkPresenter inkPresenter);
+
+        Boolean AreTickMarksVisible;
+        Boolean AreRaysVisible;
+        Boolean IsCenterMarkerVisible;
+        Boolean IsAngleReadoutVisible;
+        Boolean IsResizable;
+        Double Radius;
+        Windows.UI.Color AccentColor;
+    }
+
     [MUX_PREVIEW]
     unsealed runtimeclass InkCanvas : Microsoft.UI.Xaml.FrameworkElement
     {

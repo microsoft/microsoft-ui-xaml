@@ -5,6 +5,7 @@
 
 #include "InkCanvas.g.h"
 #include "InkTelemetry.h"
+#include "InkSharedVisualInterop.h"
 #include <dcomp.h>
 #include <CppWinrtContentExternalOutputLinkHelper.h>
 #include <windows.ui.input.inking.h>
@@ -55,7 +56,7 @@ private:
     // Compositor fork: IsSystemCompositor() detects (via CompositionEngine::GetForSystemEngine) whether the
     // process runs on the system composition engine. A system-backed process roots the ink on XAML's own
     // composition device (AttachToSystemCompositorOnXamlDevice, the UWP model), falling back to splicing a
-    // private-device ink visual under a MUC visual (AttachToSystemCompositorSplice). A lifted process bridges a
+    // private-device ink visual through the public shared-visual API, then the external-output link. A lifted process bridges a
     // private-device ink visual into the XAML tree via ContentExternalOutputLink (AttachToLiftedCompositor).
     bool IsSystemCompositor();
     // The per-thread commit scheduler for the private dcomp.dll device, creating the device on first use.
@@ -67,10 +68,10 @@ private:
     void ReportUsageTelemetry(InkTelemetry::CompositorEngine engine) noexcept;
     void SubscribeToStrokeTelemetry() noexcept;
     void AttachToSystemCompositorOnXamlDevice();
-    void AttachToSystemCompositorSplice();
+    void AttachToSystemCompositorWithSharedVisual();
     void AttachToLiftedCompositor();
     // Shared by the private-device paths: creates the ink visual on the private DComp device and queues its bind
-    // to the presenter. Called first by AttachToSystemCompositorSplice/AttachToLiftedCompositor, before their
+    // to the presenter. Used by AttachToSystemCompositorWithSharedVisual/AttachToLiftedCompositor, before their
     // compositor-specific rooting.
     void AttachPrivateInkVisualToPresenter();
     // Sizes the lifted PlacementVisual to the control's physical-pixel bounds (lifted path only).
@@ -97,9 +98,8 @@ private:
     // ContentExternalOutputLink host for the lifted compositor path; null on the system path.
     ContentExternalLinkHelper::OutputLink m_systemVisualLink{ nullptr };
 
-    // Writer-side DComp target from the system splice; roots the ink visual under the MUC visual and
-    // is released in DetachFromVisualLink. Null on the other paths.
-    winrt::com_ptr<IDCompositionTarget> m_systemDCompTarget;
+    // Both shared-visual roles and their handle are released on detach. Empty on the other paths.
+    InkSharedVisualInterop::Bridge m_sharedVisualBridge;
 
     // XAML-device path: the MUC container set as the canvas's child visual. Its system-engine visual parents the
     // ink root. Null on the other paths.

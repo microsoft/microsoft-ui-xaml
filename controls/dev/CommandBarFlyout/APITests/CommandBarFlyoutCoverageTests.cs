@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Microsoft.UI.Composition;
 using Microsoft.UI.Text;
@@ -809,6 +810,149 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: with system animations and the default style's expand animations on, the test window maximized and the
+        //     test frame's lab-dimension cap lifted, a CommandBarFlyout with primary and secondary commands is shown for a Button
+        //     anchored at the bottom edge of the content and its overflow is opened (CommandBar.IsOpen, like the "..." button).
+        //     While it is open, a secondary command gets a longer label, which resizes the overflow.
+        // Expected: the overflow opens above the primary commands (ExpandedUpWithPrimaryCommands) and the FlyoutPresenter has
+        //     its shadow back; after the resize the FlyoutPresenter still has that same shadow.
+        // Failure means: the shadow CommandBarFlyout removes for the expand animation is not put back when
+        //     CommandBarFlyoutCommandBar::UpdateVisualState expands without that animation, so nothing shadows the flyout's
+        //     bottom edge; or every later relayout replaces the shadow.
+        [TestMethod]
+        public void VerifyFlyoutShadowAfterOverflowExpandsUp()
+        {
+            const uint SPI_GETCLIENTAREAANIMATION = 0x1042;
+            const uint SPI_SETCLIENTAREAANIMATION = 0x1043;
+            const uint SPIF_SENDCHANGE = 0x2;
+
+            var previousWindowState = EnsureTestWindowIsMaximized();
+            bool? capWasEnabled = null;
+            bool? disableLongAnimations = null;
+            int originalAnimations = 0;
+            bool animationsChanged = false;
+            CommandBarFlyout flyout = null;
+            Button target = null;
+            AppBarButton secondaryCommand = null;
+            CommandBarFlyoutCommandBar commandBar = null;
+            FlyoutPresenter presenter = null;
+            FrameworkElement overflowRoot = null;
+            Shadow expandedShadow = null;
+            double overflowWidth = 0;
+
+            try
+            {
+                // The flyout only removes its shadow for the expand animation when system animations are on. Verify failures
+                // only log in MUXControlsTestApp, so stop here rather than run, and later restore, with a guessed setting.
+                bool read = SystemParametersInfoGet(SPI_GETCLIENTAREAANIMATION, 0, ref originalAnimations, 0);
+                if (!read || !SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(1), SPIF_SENDCHANGE))
+                {
+                    string message = $"SystemParametersInfo({(read ? "SPI_SETCLIENTAREAANIMATION" : "SPI_GETCLIENTAREAANIMATION")}) failed: {Marshal.GetLastWin32Error()}";
+                    Verify.Fail(message);
+                    throw new InvalidOperationException(message);
+                }
+                animationsChanged = true;
+                Verify.IsTrue(new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled, "Precondition: system animations are on.");
+
+                capWasEnabled = SetTestFrameLabDimensionCap(false);
+                RunOnUIThread.Execute(() =>
+                {
+                    // The test app's long-animation overrides drop the expand storyboards.
+                    disableLongAnimations = MUXControlsTestApp.App.DisableLongAnimations;
+                    MUXControlsTestApp.App.DisableLongAnimations = false;
+
+                    flyout = new CommandBarFlyout() { Placement = FlyoutPlacementMode.Bottom };
+                    flyout.PrimaryCommands.Add(new AppBarButton() { Icon = new SymbolIcon(Symbol.Cut) });
+                    flyout.PrimaryCommands.Add(new AppBarButton() { Icon = new SymbolIcon(Symbol.Copy) });
+                    secondaryCommand = new AppBarButton() { Label = "Undo" };
+                    flyout.SecondaryCommands.Add(secondaryCommand);
+                    flyout.SecondaryCommands.Add(new AppBarButton() { Label = "Redo" });
+                    flyout.SecondaryCommands.Add(new AppBarButton() { Label = "Select all" });
+
+                    var grid = new Grid();
+                    target = new Button() { Content = "Anchor", HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom };
+                    grid.Children.Add(target);
+                    Content = grid;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                ShowFlyout(flyout, target);
+                RunOnUIThread.Execute(() =>
+                {
+                    commandBar = FindCommandBar(target.XamlRoot);
+                    presenter = VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot)
+                        .SelectMany(popup => TestUtilities.FindDescendents<FlyoutPresenter>(popup)).Distinct().Single();
+                    Verify.IsNotNull(presenter.Shadow, "The collapsed flyout has a shadow.");
+                    commandBar.IsOpen = true;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var overflowPopup = TestUtilities.FindDescendents<Popup>(commandBar).Single(popup => popup.Name == "OverflowPopup");
+                    var states = GetCurrentVisualStateNames(commandBar);
+                    Log.Comment("Overflow placement: {0}; states: {1}", overflowPopup.ActualPlacement, string.Join(",", states));
+                    Verify.IsTrue(overflowPopup.ActualPlacement == PopupPlacementMode.TopEdgeAlignedLeft || overflowPopup.ActualPlacement == PopupPlacementMode.TopEdgeAlignedRight,
+                        "Precondition: the overflow opens above the primary commands.");
+                    Verify.IsTrue(states.Contains("ExpandedUpWithPrimaryCommands"), "Precondition: the command bar is expanded up with primary commands.");
+                    Verify.IsNotNull(presenter.Shadow, "The flyout expanded up has a shadow.");
+
+                    expandedShadow = presenter.Shadow;
+                    overflowRoot = (FrameworkElement)overflowPopup.Child;
+                    overflowWidth = overflowRoot.ActualWidth;
+                    secondaryCommand.Label = "Undo the last change to the document";
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment("Overflow width: {0} -> {1}", overflowWidth, overflowRoot.ActualWidth);
+                    Verify.IsGreaterThan(overflowRoot.ActualWidth, overflowWidth, "Precondition: the open overflow was resized.");
+                    Verify.AreSame(expandedShadow, presenter.Shadow, "Resizing the open overflow keeps the flyout's shadow.");
+                });
+            }
+            finally
+            {
+                try
+                {
+                    try
+                    {
+                        bool isOpen = false;
+                        if (flyout != null)
+                        {
+                            RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                        }
+                        if (isOpen)
+                        {
+                            CloseFlyout(flyout);
+                        }
+                    }
+                    finally
+                    {
+                        if (disableLongAnimations.HasValue)
+                        {
+                            RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations.Value);
+                        }
+                        if (capWasEnabled.HasValue)
+                        {
+                            SetTestFrameLabDimensionCap(capWasEnabled.Value);
+                        }
+                        RestoreTestWindowState(previousWindowState);
+                    }
+                }
+                finally
+                {
+                    // Own scope, so a failing UI-thread cleanup above can't leave system animations on for later tests.
+                    if (animationsChanged)
+                    {
+                        Verify.IsTrue(SystemParametersInfoSet(SPI_SETCLIENTAREAANIMATION, 0, new IntPtr(originalAnimations), SPIF_SENDCHANGE),
+                            "The system animation setting is restored.");
+                    }
+                }
+            }
+        }
+
         // Scenario: two CommandBarFlyoutCommandBars with a primary and a secondary command get a SystemBackdrop before they are
         //     templated; on the second one the backdrop is cleared again before it enters the tree. Both are put in the tree
         //     and expanded (IsOpen = true, which opens the overflow popup).
@@ -1193,13 +1337,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Opens the flyout for the target; while it opens, moves the command of the given kind (offered by the flyout in its
-        // secondary or primary commands) to the end of the primary commands; then invokes it there and waits until idle.
-        // Verifies that the flyout stays open and, for a command that the flyout itself put in the secondary commands, that
-        // the rebuilt command set has it back there instead of in the primary commands.
+        // secondary or primary commands) to the end of the primary commands and adds a sentinel command; then invokes it there
+        // and waits until idle. Verifies that the flyout stays open, that running the command rebuilt the command set (the
+        // sentinel is gone, wherever the flyout originally placed the command) and, for a command that the flyout itself put
+        // in the secondary commands, that the rebuilt command set has it back there instead of in the primary commands.
         private void ExecuteTextCommandFromPrimaryCommands(TextCommandBarFlyout flyout, FrameworkElement target, StandardUICommandKind kind)
         {
             string openingError = null;
             bool wasSecondary = false;
+            AppBarButton sentinel = null;
             EventHandler<object> onOpening = (s, a) =>
             {
                 // An exception escaping this handler would take down the test host: record the problem, verify on the test thread.
@@ -1214,6 +1360,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 {
                     openingError = kind + " is not offered by the flyout.";
                 }
+                sentinel = new AppBarButton() { Label = "Sentinel" };
+                flyout.PrimaryCommands.Add(sentinel);
             };
 
             RunOnUIThread.Execute(() => flyout.Opening += onOpening);
@@ -1227,12 +1375,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
             Verify.IsNull(openingError, "Precondition: " + openingError);
 
-            RunOnUIThread.Execute(() => InvokeButton(FindCommand(flyout.PrimaryCommands, kind)));
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(sentinel != null && flyout.PrimaryCommands.Contains(sentinel), "Precondition: the sentinel command is a primary command.");
+                InvokeButton(FindCommand(flyout.PrimaryCommands, kind));
+            });
             IdleSynchronizer.Wait();
 
             RunOnUIThread.Execute(() =>
             {
                 Verify.IsTrue(flyout.IsOpen, "Running " + kind + " from the primary commands does not close the flyout.");
+                Verify.IsFalse(flyout.PrimaryCommands.Contains(sentinel), "Running " + kind + " from the primary commands rebuilds the commands, removing the sentinel command.");
                 if (wasSecondary)
                 {
                     Verify.IsNull(FindCommand(flyout.PrimaryCommands, kind), kind + " is no longer a primary command after the commands were rebuilt.");
@@ -1451,6 +1604,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             IdleSynchronizer.Wait();
             RunOnUIThread.Execute(() => Verify.IsTrue(flyout.IsOpen, "The flyout is still open."));
         }
+
+        [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SystemParametersInfoGet(uint action, uint param, ref int value, uint winIni);
+
+        [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool SystemParametersInfoSet(uint action, uint param, IntPtr value, uint winIni);
 
         private partial class RecordingBackdrop : SystemBackdrop
         {

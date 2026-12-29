@@ -143,19 +143,41 @@ namespace MUXControlsTestApp
                 };
             };
 
+            bool readInteractingAtFirstScroll = false;
+            bool readInteractingAtSecondScroll = false;
             scrollViewer.ViewChanged += (s, e) =>
             {
                 if (scenario == Scenario.ScrollAwayWhenPullStarts && scrollViewer.VerticalOffset == 50.0)
                 {
                     // Records that the first scroll alone (still within the threshold at the time) did not end the pull.
                     StateLog.Text += "[offset 50: " + container.Visualizer.State + "]";
+                    if (!readInteractingAtFirstScroll)
+                    {
+                        readInteractingAtFirstScroll = true;
+                        AppendInteractingForRefreshReading(container, "50");
+                    }
                     scrollViewer.ChangeView(null, 100.0, null, true);
+                }
+                else if (scenario == Scenario.ScrollAwayWhenPullStarts && scrollViewer.VerticalOffset == 100.0 && !readInteractingAtSecondScroll)
+                {
+                    readInteractingAtSecondScroll = true;
+                    AppendInteractingForRefreshReading(container, "100");
                 }
             };
 
             StateLog.Text = "";
+            InteractingAtScrollAway.Text = "";
             Host.Children.Clear();
             Host.Children.Add(container);
+        }
+
+        // Both scroll-away steps run right after the pull started, long before the touch gesture ends, so these readings are
+        // taken while the contact is still held.
+        private void AppendInteractingForRefreshReading(RefreshContainer container, string offset)
+        {
+            IRefreshInfoProvider provider = ((IRefreshVisualizerPrivate)container.Visualizer).InfoProvider;
+            string interacting = provider == null ? "None" : provider.IsInteractingForRefresh.ToString(CultureInfo.InvariantCulture);
+            InteractingAtScrollAway.Text += offset + ":" + interacting + ";";
         }
 
         private void StartSampling(RefreshContainer container, ScrollViewer scrollViewer, RefreshPullDirection direction)

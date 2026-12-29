@@ -222,12 +222,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return;
         }
 
-        TestServices::InputHelper->MouseButtonDown(header, 0, 0, MouseButton::Left);
+        bool buttonPressed = false;
         auto releaseButton = wil::scope_exit([&]()
         {
-            TestServices::InputHelper->MouseButtonUp(header, 0, 0, MouseButton::Left);
-            TestServices::WindowHelper->WaitForIdle();
+            if (buttonPressed)
+            {
+                try
+                {
+                    TestServices::InputHelper->MouseButtonUp(header, 0, 0, MouseButton::Left);
+                    TestServices::WindowHelper->WaitForIdle();
+                }
+                catch (...)
+                {
+                }
+            }
         });
+        buttonPressed = true;
+        TestServices::InputHelper->MouseButtonDown(header, 0, 0, MouseButton::Left);
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()

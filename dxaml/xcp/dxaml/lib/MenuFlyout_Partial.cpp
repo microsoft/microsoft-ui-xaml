@@ -455,6 +455,13 @@ _Check_return_ HRESULT MenuFlyout::OnProcessKeyboardAcceleratorsImpl(_In_ xaml_i
             ctl::ComPtr<xaml_controls::IMenuFlyoutItemBase> spItem;
             IFC_RETURN(m_tpItems->GetAt(i, spItem.ReleaseAndGetAddressOf()));
             IFC_RETURN(spItem.Cast<MenuFlyoutItemBase>()->TryInvokeKeyboardAccelerator(pArgs));
+
+            BOOLEAN handled = FALSE;
+            IFC_RETURN(pArgs->get_Handled(&handled));
+            if (handled)
+            {
+                break;
+            }
         }
     }
     return S_OK;

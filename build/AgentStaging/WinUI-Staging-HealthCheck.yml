@@ -1,0 +1,40 @@
+# Copyright (c) Microsoft Corporation.
+# Licensed under the MIT License.
+
+# WinUI-Staging-HealthCheck: manual smoke test of the agentic staging wiring (`agentstaging health-check`). Posts a
+# test card to the Teams webhook, writes and reads back one record in the state store, and reads the staging branch
+# with the GitHub token. No other side effects; run it after changing a secret or connection, and during drills.
+
+trigger: none
+pr: none
+
+name: WinUI-Staging-HealthCheck_$(Date:yyyyMMdd)$(Rev:.r)
+
+parameters:
+- name: checks
+  displayName: 'Checks to run (comma-separated: teams, store, github)'
+  type: string
+  default: 'teams,store,github'
+
+variables:
+- group: AgentStaging-Secrets
+
+jobs:
+- job: Run
+  displayName: agentstaging health-check
+  timeoutInMinutes: 15
+  pool:
+    vmImage: 'windows-2022'
+  steps:
+  - checkout: self
+    fetchDepth: 1
+    persistCredentials: true
+
+  - template: Templates/WinUI-Staging-AgentStagingCli-Steps.yml
+    parameters:
+      scripts:
+      - displayName: 'agentstaging health-check'
+        script: |
+          $url = "$(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)"
+          python -m agentstaging --store "$(AgentStagingStore)" health-check --checks "${{ parameters.checks }}" --url $url
+          exit $LASTEXITCODE

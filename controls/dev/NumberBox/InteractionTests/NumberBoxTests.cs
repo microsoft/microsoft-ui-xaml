@@ -629,6 +629,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 RangeValueSpinner numBox = FindElement.ByName<RangeValueSpinner>("TestNumberBox");
                 numBox.SetValue(0);
 
+                Log.Comment("Give something else focus first: SetValue already focuses the NumberBox, and can replace the text after it was selected");
+                FocusHelper.SetFocus(FindElement.ByName("ValidationComboBox"));
+
                 Log.Comment("Verify that focusing the NumberBox selects the text");
                 numBox.SetFocus();
                 Wait.ForIdle();
