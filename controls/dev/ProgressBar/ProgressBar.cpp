@@ -23,6 +23,7 @@ ProgressBar::ProgressBar()
     RegisterPropertyChangedCallback(winrt::RangeBase::MaximumProperty(), { this, &ProgressBar::OnIndicatorWidthComponentChanged });
     RegisterPropertyChangedCallback(winrt::Control::PaddingProperty(), { this, &ProgressBar::OnIndicatorWidthComponentChanged });
     RegisterPropertyChangedCallback(winrt::UIElement::VisibilityProperty(), { this, &ProgressBar::OnVisibilityPropertyChanged });
+    RegisterPropertyChangedCallback(winrt::Control::ForegroundProperty(), { this, &ProgressBar::OnForegroundPropertyChanged });
 
     SetValue(s_TemplateSettingsProperty, winrt::make<::ProgressBarTemplateSettings>());
 }
@@ -77,6 +78,21 @@ void ProgressBar::OnShowPausedPropertyChanged(const winrt::DependencyPropertyCha
 void ProgressBar::OnVisibilityPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty& args)
 {
     UpdateStates();
+}
+
+void ProgressBar::OnForegroundPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&)
+{
+    if (ShowError() || ShowPaused())
+    {
+        if (m_isFillStateActive)
+        {
+            // Leave the current Fill state through Updating so re-entering it reapplies the status Fill
+            // over the TemplateBinding update.
+            winrt::VisualStateManager::GoToState(*this, s_UpdatingStateName, false);
+            m_isFillStateActive = false;
+        }
+        UpdateStates();
+    }
 }
 
 void ProgressBar::OnShowErrorPropertyChanged(const winrt::DependencyPropertyChangedEventArgs& args)

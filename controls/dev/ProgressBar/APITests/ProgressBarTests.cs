@@ -410,6 +410,37 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
             RunOnUIThread.Execute(() =>
             {
+                var pausedColor = (Color)Application.Current.Resources["ProgressBarPausedForegroundColor"];
+                var errorColor = (Color)Application.Current.Resources["ProgressBarErrorForegroundColor"];
+
+                progressBar.ShowPaused = true;
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", pausedColor);
+
+                // Replacing Foreground with another gradient while paused must keep the paused color.
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", pausedColor);
+
+                // Switching from a solid Foreground to a gradient while paused or in error must show the status color.
+                progressBar.ShowPaused = false;
+                progressBar.Foreground = new SolidColorBrush(Colors.Blue);
+                progressBar.ShowPaused = true;
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", pausedColor);
+
+                progressBar.ShowPaused = false;
+                progressBar.Foreground = new SolidColorBrush(Colors.Blue);
+                progressBar.ShowError = true;
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "DeterminateProgressBarIndicator", errorColor);
+
+                progressBar.IsIndeterminate = true;
+                progressBar.Foreground = new SolidColorBrush(Colors.Blue);
+                progressBar.Foreground = new LinearGradientBrush();
+                VerifyFillColor(progressBar, "IndeterminateProgressBarIndicator2", errorColor);
+
+                progressBar.IsIndeterminate = false;
+                progressBar.ShowError = false;
+                progressBar.Foreground = new LinearGradientBrush();
                 progressBar.ShowPaused = true;
                 progressBar.Foreground = new SolidColorBrush(Colors.Blue);
             });
