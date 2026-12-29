@@ -1174,7 +1174,7 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
     }
     else if ((args.m_pDP->GetIndex() == KnownPropertyIndex::BitmapImage_DecodePixelWidth))
     {
-        XUINT32 originalDPW = m_decodePixelWidth;
+        XINT32 originalDPW = m_decodePixelWidth;
 
         IFC_RETURN(__super::SetValue(args));
 
@@ -1186,8 +1186,8 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool dpwAuto = (m_decodePixelWidth == 0);
 
         bool dpwMatch =
-            (m_decodePixelWidth == GetWidth()) &&
-            (m_decodePixelHeight == GetHeight());
+            (static_cast<XUINT32>(m_decodePixelWidth) == GetWidth()) &&
+            (static_cast<XUINT32>(m_decodePixelHeight) == GetHeight());
 
         XUINT32 inferredWidth = 0;
 
@@ -1201,9 +1201,9 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool inferredMatch =
             ((originalDPW == 0) &&
             IsMetadataAvailable() &&
-            (m_decodePixelWidth == inferredWidth)) ||
+            (static_cast<XUINT32>(m_decodePixelWidth) == inferredWidth)) ||
             (dpwAuto &&
-            (originalDPW != inferredWidth));
+            (static_cast<XUINT32>(originalDPW) != inferredWidth));
 
         if (dpwChanged &&
             (!dpwMatch ||
@@ -1215,7 +1215,7 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
     }
     else if ((args.m_pDP->GetIndex() == KnownPropertyIndex::BitmapImage_DecodePixelHeight))
     {
-        XUINT32 originalDPH = m_decodePixelHeight;
+        XINT32 originalDPH = m_decodePixelHeight;
 
         IFC_RETURN(__super::SetValue(args));
 
@@ -1227,8 +1227,8 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool dpwAuto = (m_decodePixelHeight == 0);
 
         bool dpwMatch =
-            (m_decodePixelWidth == GetWidth()) &&
-            (m_decodePixelHeight == GetHeight());
+            (static_cast<XUINT32>(m_decodePixelWidth) == GetWidth()) &&
+            (static_cast<XUINT32>(m_decodePixelHeight) == GetHeight());
 
         XUINT32 inferredHeight = 0;
 
@@ -1242,9 +1242,9 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool inferredMatch =
             ((originalDPH == 0) &&
             IsMetadataAvailable() &&
-            (m_decodePixelHeight == inferredHeight)) ||
+            (static_cast<XUINT32>(m_decodePixelHeight) == inferredHeight)) ||
             (dpwAuto &&
-            (originalDPH != inferredHeight));
+            (static_cast<XUINT32>(originalDPH) != inferredHeight));
 
         if (dpwChanged &&
             (!dpwMatch ||
@@ -1582,7 +1582,7 @@ CImageSource::ReloadImage(bool uriChanged, bool retainPlaybackState)
         {
             HRESULT errorToRaise = AG_E_NETWORK_ERROR;
 
-            if (hr == E_INVALID_CHARS_IN_URI)
+            if (hr == static_cast<HRESULT>(E_INVALID_CHARS_IN_URI))
             {
                 errorToRaise = AG_E_INVALID_SOURCE_URI;
             }
@@ -1816,12 +1816,12 @@ CImageSource::FireImageFailed(_In_ XUINT32 iErrorCode)
                 switch(iErrorCode)
                 {
                     case AG_E_NETWORK_ERROR:
-                    case INET_E_RESOURCE_NOT_FOUND:
+                    case static_cast<XUINT32>(INET_E_RESOURCE_NOT_FOUND):
                     {
                         status = DirectUI::SvgImageSourceLoadStatus::NetworkError;
                         break;
                     }
-                    case E_INVALIDARG:
+                    case static_cast<XUINT32>(E_INVALIDARG):
                     {
                         status = DirectUI::SvgImageSourceLoadStatus::InvalidFormat;
                         break;
@@ -3216,6 +3216,10 @@ CImageSource::SetBitmapState(BitmapImageState newState)
             ASSERT(m_imageCache != nullptr && m_imageCache->GetEncodedImageData() != nullptr);
             ASSERT(!m_pImageSurfaceWrapper->HasHardwareSurfaces());
             ASSERT(m_pImageSurfaceWrapper->GetSoftwareSurface() == NULL);
+            break;
+
+        case BitmapImageState::Downloading:
+        case BitmapImageState::Decoding:
             break;
     }
 

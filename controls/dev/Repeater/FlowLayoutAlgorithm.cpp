@@ -76,7 +76,7 @@ winrt::Size FlowLayoutAlgorithm::Measure(
         m_elementManager.OnBeginMeasure(orientation);
     }
 
-    const int anchorIndex = GetAnchorIndex(availableSize, isWrapping, minItemSpacing, isVirtualizationEnabled, layoutId);
+    const int anchorIndex = GetAnchorIndex(availableSize, isWrapping, minItemSpacing, maxItemsPerLine, isVirtualizationEnabled, layoutId);
     Generate(GenerateDirection::Forward, anchorIndex, availableSize, isWrapping, minItemSpacing, lineSpacing, maxItemsPerLine, isVirtualizationEnabled, layoutId);
     Generate(GenerateDirection::Backward, anchorIndex, availableSize, isWrapping, minItemSpacing, lineSpacing, maxItemsPerLine, isVirtualizationEnabled, layoutId);
     if (isWrapping && IsReflowRequired())
@@ -198,6 +198,7 @@ int FlowLayoutAlgorithm::GetAnchorIndex(
     const winrt::Size& availableSize,
     bool isWrapping,
     double minItemSpacing,
+    unsigned int maxItemsPerLine,
     const bool isVirtualizationEnabled,
     const wstring_view& layoutId)
 {
@@ -320,6 +321,13 @@ int FlowLayoutAlgorithm::GetAnchorIndex(
     m_firstRealizedDataIndexInsideRealizationWindow = m_lastRealizedDataIndexInsideRealizationWindow = anchorIndex;
     if (m_elementManager.IsIndexValidInData(anchorIndex))
     {
+        if (maxItemsPerLine > 0 && maxItemsPerLine != std::numeric_limits<unsigned int>::max())
+        {
+            // When maxItemsPerLine limits the lines, the anchor can be anywhere in its line and its index alone tells the column.
+            // Do not reuse the minor position of a realized anchor, it is outdated when the item size or items per line changed.
+            Minor(anchorPosition) = m_algorithmCallbacks->Algorithm_GetAnchorMinorOffset(anchorIndex, availableSize, context);
+        }
+
         if (!m_elementManager.IsDataIndexRealized(anchorIndex))
         {
             // Disconnected, throw everything and create new anchor
@@ -396,8 +404,9 @@ void FlowLayoutAlgorithm::Generate(
         float lineMajorSize = MajorSize(anchorBounds);
         unsigned int countInLine = 1;
         bool lineNeedsReposition = false;
+        const bool isItemsPerLineLimited = maxItemsPerLine > 0 && maxItemsPerLine != std::numeric_limits<unsigned int>::max();
 
-        if (maxItemsPerLine > 0 && maxItemsPerLine != std::numeric_limits<unsigned int>::max())
+        if (isItemsPerLineLimited)
         {
             // Initialize countInLine based on anchorIndex & maxItemsPerLine for a UniformGridLayout for example.
             const int anchorLineIndex = static_cast<int>(anchorIndex / maxItemsPerLine);
@@ -475,7 +484,13 @@ void FlowLayoutAlgorithm::Generate(
                 const double remainingSpace = MinorStart(previousElementBounds) - (Minor(desiredSize) + minItemSpacing);
                 if (countInLine >= maxItemsPerLine || m_algorithmCallbacks->Algorithm_ShouldBreakLine(currentIndex, remainingSpace))
                 {
-                    if (isWrapping)
+                    if (isItemsPerLineLimited)
+                    {
+                        // Wrap to the last column of the previous row. The last extent cannot tell where that column is, it still
+                        // reflects the item size and items per line of the previous measure pass.
+                        MinorStart(currentBounds) = m_algorithmCallbacks->Algorithm_GetAnchorMinorOffset(currentIndex, availableSize, m_context.get());
+                    }
+                    else if (isWrapping)
                     {
                         // Does not fit, wrap to the previous row
                         const auto availableSizeMinor = Minor(availableSize);

@@ -51,7 +51,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             xaml_animation::ConnectedAnimationService^ service = nullptr;
             std::vector<xaml_animation::ConnectedAnimation^> animations;
             std::vector<wf::IAsyncOperation<bool>^> operations;
-            std::shared_ptr<std::atomic<int>> animationsCompleted = std::make_shared<std::atomic<int>>(0);
+            // Whether each animation (same index) raised Completed.
+            std::vector<std::shared_ptr<std::atomic<bool>>> animationsCompleted;
+            // The pending operations keep the element name's HSTRING without copying it, so the names are owned here and
+            // outlive the operations.
+            std::vector<Platform::String^> elementNames;
         };
 
         void Load(Scene& scene)
@@ -119,11 +123,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                     scene.operations.clear();
                     scene.animations.clear();
+                    scene.animationsCompleted.clear();
                     scene.items = nullptr;
                     scene.listview = nullptr;
                     scene.source = nullptr;
                     scene.destination = nullptr;
                     scene.service = nullptr;
+                    scene.elementNames.clear();
                 });
             }
             catch (...)
@@ -150,11 +156,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             {
                 return started;
             }
-            auto completed = scene.animationsCompleted;
+            auto completed = std::make_shared<std::atomic<bool>>(false);
             animation->Completed += ref new wf::TypedEventHandler<xaml_animation::ConnectedAnimation^, Platform::Object^>(
-                [completed](xaml_animation::ConnectedAnimation^, Platform::Object^) { ++*completed; });
+                [completed](xaml_animation::ConnectedAnimation^, Platform::Object^) { *completed = true; });
             scene.animations.push_back(animation);
-            started.operation = scene.listview->TryStartConnectedAnimationAsync(animation, scene.items->GetAt(itemIndex), elementName);
+            scene.animationsCompleted.push_back(completed);
+            auto ownedElementName = ref new Platform::String(elementName->Data(), elementName->Length());
+            scene.elementNames.push_back(ownedElementName);
+            started.operation = scene.listview->TryStartConnectedAnimationAsync(animation, scene.items->GetAt(itemIndex), ownedElementName);
             scene.operations.push_back(started.operation);
             started.initialStatus = static_cast<int>(started.operation->Status);
             return started;
@@ -184,26 +193,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return snapshot;
         }
 
-        // Test thread. The test ends with no connected animation prepared or running: a prepared one that was never
-        // started is used up by starting it on the destination element, then every animation is waited for.
+        // Test thread. The test ends with no connected animation prepared or running: the animations the operations did not
+        // start are canceled (a prepared animation that is never started can also time out on its own, so it cannot reliably
+        // be started here), then the animations the operations started are waited for.
         void FinishAnimations(Scene& scene, size_t startedByOperations)
         {
-            std::vector<bool> started;
+            VERIFY_IS_TRUE(startedByOperations <= scene.animations.size());
             RunOnUIThread([&]()
             {
                 for (size_t i = startedByOperations; i < scene.animations.size(); ++i)
                 {
-                    started.push_back(scene.animations[i]->TryStart(scene.destination));
+                    scene.animations[i]->Cancel();
                 }
             });
-            VERIFY_ARE_EQUAL(scene.animations.size() - startedByOperations, started.size());
-            for (bool wasStarted : started)
-            {
-                VERIFY_IS_TRUE(wasStarted);
-            }
             VERIFY_IS_TRUE(WaitForConditionOnUIThread([&]()
             {
-                return scene.animationsCompleted->load() >= static_cast<int>(scene.animations.size());
+                for (size_t i = 0; i < startedByOperations; ++i)
+                {
+                    if (!scene.animationsCompleted[i]->load())
+                    {
+                        return false;
+                    }
+                }
+                return true;
             }, 600));
         }
 

@@ -2194,7 +2194,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
         [TestProperty("Description", "Verifies LayoutsTestHooks Set/GetLayoutLogItemIndex, GetLayoutAnchorIndex/Offset and the LayoutAnchorIndexChanged/LayoutAnchorOffsetChanged events for a scrolling StackLayout.")]
         public void VerifyLayoutLogItemIndexAndAnchorInfoTestHooks()
         {
-            const double itemHeight = 50.0;
             StackLayout layout = null;
             ItemsRepeater repeater = null;
             ScrollViewer scrollViewer = null;
@@ -2306,8 +2305,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Verify.IsGreaterThan(anchorIndex, 0);
                         var anchorElement = repeater.TryGetElement(anchorIndex);
                         Verify.IsNotNull(anchorElement, "The anchor is a realized item.");
-                        Verify.AreEqual(anchorIndex * itemHeight, anchorOffset, "The anchor offset is the anchor item's position.");
-                        Verify.AreEqual(anchorIndex * itemHeight, anchorElement.TransformToVisual(repeater).TransformPoint(new Point(0, 0)).Y);
+                        // Layout rounding at non-100% display scales changes the measured 50px item height, so the anchor
+                        // is compared with the anchor element's arranged position and measured height.
+                        double anchorElementTop = anchorElement.TransformToVisual(repeater).TransformPoint(new Point(0, 0)).Y;
+                        double positionTolerance = 0.5 / repeater.XamlRoot.RasterizationScale + 0.001;
+                        Log.Comment($"Anchor element top {anchorElementTop}, measured height {anchorElement.DesiredSize.Height}");
+                        Verify.IsLessThan(Math.Abs(anchorOffset - anchorElementTop), positionTolerance, "The anchor offset is the anchor item's position.");
+                        Verify.IsLessThan(Math.Abs(anchorIndex * anchorElement.DesiredSize.Height - anchorElementTop), positionTolerance, "The anchor item is placed after the items before it.");
                     }
                     else
                     {
@@ -2332,8 +2336,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     {
                         int anchorIndex = global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorIndex(layout);
                         Log.Comment("Anchor after scrolling back: " + anchorIndex);
-                        Verify.IsNotNull(repeater.TryGetElement(anchorIndex), "The anchor is a realized item.");
-                        Verify.AreEqual(anchorIndex * itemHeight, global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorOffset(layout));
+                        var anchorElement = repeater.TryGetElement(anchorIndex);
+                        Verify.IsNotNull(anchorElement, "The anchor is a realized item.");
+                        double anchorElementTop = anchorElement.TransformToVisual(repeater).TransformPoint(new Point(0, 0)).Y;
+                        double positionTolerance = 0.5 / repeater.XamlRoot.RasterizationScale + 0.001;
+                        Verify.IsLessThan(Math.Abs(global::Microsoft.UI.Private.Controls.LayoutsTestHooks.GetLayoutAnchorOffset(layout) - anchorElementTop), positionTolerance,
+                            "The anchor offset is the anchor item's position.");
                     }
                     Verify.AreEqual(0, anchorIndexChanges.Count, "Removed LayoutAnchorIndexChanged handlers are not called.");
                     Verify.AreEqual(0, anchorOffsetChanges.Count, "Removed LayoutAnchorOffsetChanged handlers are not called.");
@@ -2382,7 +2390,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     var parent = new Border() { Padding = new Thickness(3, 5, 0, 0), Child = repeater };
                     Content = parent;
 
-                    foreach (int loggedIndex in new int[] { 2, 4, -1 })
+                    // The first pass, with the log item index off, is the baseline. Layout rounding at non-100% display
+                    // scales changes the item size, margin and padding, so the baseline is checked against the measured
+                    // item sizes within a rounding tolerance, and the passes with the log item index set must reproduce
+                    // it exactly.
+                    Point[] baselineOffsets = null;
+                    Point[] baselineParentOffsets = null;
+                    Size baselineSize = Size.Empty;
+                    foreach (int loggedIndex in new int[] { -1, 2, 4, -1 })
                     {
                         Log.Comment("Layout log item index: " + loggedIndex);
                         global::Microsoft.UI.Private.Controls.LayoutsTestHooks.SetLayoutLogItemIndex(layout, loggedIndex);
@@ -2390,18 +2405,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         repeater.InvalidateMeasure();
                         Content.UpdateLayout();
 
+                        var offsets = new Point[5];
+                        var parentOffsets = new Point[5];
+                        double expectedTop = 0;
+                        double scale = repeater.XamlRoot.RasterizationScale;
+                        double positionTolerance = 0.5 / scale + 0.001;
                         for (int i = 0; i < 5; i++)
                         {
                             var element = repeater.TryGetElement(i);
                             Verify.IsNotNull(element, $"Item {i} is realized.");
                             Verify.AreEqual(i, repeater.GetElementIndex(element));
-                            var offset = element.TransformToVisual(repeater).TransformPoint(new Point(0, 0));
-                            Verify.AreEqual(new Point(0, 20 * i), offset, $"Item {i} position is not affected by the log index.");
-                            var parentOffset = element.TransformToVisual(parent).TransformPoint(new Point(0, 0));
-                            Verify.AreEqual(new Point(10, 16 + 20 * i), parentOffset, $"Item {i} offset within the repeater's parent (padding + margin).");
+                            offsets[i] = element.TransformToVisual(repeater).TransformPoint(new Point(0, 0));
+                            parentOffsets[i] = element.TransformToVisual(parent).TransformPoint(new Point(0, 0));
+                            if (baselineOffsets == null)
+                            {
+                                Verify.IsLessThan(Math.Abs(offsets[i].X), positionTolerance, $"Item {i} is placed at the repeater's left edge.");
+                                Verify.IsLessThan(Math.Abs(offsets[i].Y - expectedTop), positionTolerance, $"Item {i} is placed after the measured items before it.");
+                                // The 3,5 padding and the 7,11 margin are each rounded, so allow one physical pixel.
+                                Verify.IsLessThan(Math.Abs(parentOffsets[i].X - offsets[i].X - 10), 1.0 / scale + 0.001, $"Item {i} offset within the repeater's parent includes the padding and margin (X).");
+                                Verify.IsLessThan(Math.Abs(parentOffsets[i].Y - offsets[i].Y - 16), 1.0 / scale + 0.001, $"Item {i} offset within the repeater's parent includes the padding and margin (Y).");
+                                expectedTop += element.DesiredSize.Height;
+                            }
+                            else
+                            {
+                                Verify.AreEqual(baselineOffsets[i], offsets[i], $"Item {i} position is not affected by the log index.");
+                                Verify.AreEqual(baselineParentOffsets[i], parentOffsets[i], $"Item {i} offset within the repeater's parent is not affected by the log index.");
+                            }
                         }
-                        Verify.AreEqual(50.0, repeater.ActualWidth, "The repeater keeps its width.");
-                        Verify.AreEqual(100.0, repeater.ActualHeight, "The repeater keeps its height.");
+
+                        var size = new Size(repeater.ActualWidth, repeater.ActualHeight);
+                        if (baselineOffsets == null)
+                        {
+                            Log.Comment($"Baseline: RasterizationScale {scale}, repeater size {size.Width} x {size.Height}");
+                            Verify.IsLessThan(Math.Abs(size.Width - 50.0), 1.0 / scale + 0.001, "The repeater is as wide as the items.");
+                            Verify.IsLessThan(Math.Abs(size.Height - expectedTop), 1.0 / scale + 0.001, "The repeater is as tall as the measured items.");
+                            baselineOffsets = offsets;
+                            baselineParentOffsets = parentOffsets;
+                            baselineSize = size;
+                        }
+                        else
+                        {
+                            Verify.AreEqual(baselineSize, size, "The repeater keeps its size.");
+                        }
                     }
                 });
             }
@@ -2649,7 +2694,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 }
                 Log.Comment($"GetItemAt(ItemCount): HResult=0x{pastEndHResult:X8}");
                 Verify.AreNotEqual(0, pastEndHResult, "GetItemAt past the end fails.");
-                Verify.AreEqual(40.0, repeater.ActualHeight, "The layout still measured every item.");
+                // The items' measured heights are used because layout rounding at non-100% display scales changes the 10px height.
+                double measuredHeight = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    var element = repeater.TryGetElement(i);
+                    Verify.IsNotNull(element, $"Item {i} is realized.");
+                    Verify.IsGreaterThan(element.DesiredSize.Height, 0.0, $"Item {i} was measured.");
+                    measuredHeight += element.DesiredSize.Height;
+                }
+                Verify.IsLessThan(Math.Abs(measuredHeight - repeater.ActualHeight), 1.0 / repeater.XamlRoot.RasterizationScale + 0.001, "The layout still measured every item.");
 
                 var inserted = new LayoutContextItem(100);
                 items.Insert(1, inserted);

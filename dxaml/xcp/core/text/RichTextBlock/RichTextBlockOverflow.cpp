@@ -209,6 +209,8 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
             }
             break;
         }
+    default:
+        break;
     }
 
     // SetValue for OverflowContentTarget is a special case since we need the local field to be written, but not pass through the property system, otherwise the multiple association code
@@ -276,6 +278,8 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
         case KnownPropertyIndex::RichTextBlockOverflow_MaxLines:
             // Invalidate measure of this and all subsequent overflows.
             CRichTextBlockOverflow::InvalidateAllOverflowContentMeasure(this);
+            break;
+        default:
             break;
         }
     }
@@ -499,7 +503,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::GetTextElementBoundRect(
 //
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CRichTextBlockOverflow::HitTestLink(
-    _In_ XPOINTF *ptPointer,
+    _In_ XPOINTF ptPointer,
     _Outptr_ CHyperlink **ppLink
     )
 {
@@ -1747,7 +1751,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnPointerMoved(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pMaster->m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }
@@ -1855,7 +1859,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnPointerPressed(
                     IFC_RETURN(CRichTextBlock::HitTestLink(
                         m_pMaster->m_pBlocks->GetTextContainer(),
                         this,
-                        &pPointerArgs->GetGlobalPoint(),
+                        pPointerArgs->GetGlobalPoint(),
                         m_pTextView,
                         &pLink));
                 }
@@ -1912,7 +1916,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnPointerReleased(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pMaster->m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
 
@@ -2055,7 +2059,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnTapped(
                 IFC(CRichTextBlock::HitTestLink(
                     m_pMaster->m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }

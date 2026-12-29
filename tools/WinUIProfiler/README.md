@@ -114,6 +114,131 @@ dependency in the app yet. The profiler UI uses its pinned SDK runtime. It
 replaces the target's WinUI runtime only when it launches the target with
 private WinUI DLLs (see "Profile an app with private WinUI DLLs").
 
+## Animation observations (managed reader)
+
+`SessionFile.ReadAnimationActivities(path)` returns typed observations from
+self-describing `AnimationActivity` events on `Microsoft-Windows-XAML-Profiler`.
+For live/incremental reads, use
+`SessionFile.OpenSnapshot(path).ReadAnimationActivities(afterSeq, sink)` and
+dispose the snapshot. Its returned cursor and `Info.CompleteFromSeq` have the
+same retention contract as `Snapshot.ReadEvents`. The original fields remain in generic events;
+the Animations tab reads them through views (see below).
+
+`CurrentAttempt` describes current root/local Begin generations. Each Begin
+attempt of a storyboard, animation or connected animation, including one that
+fails, starts its next local generation.
+`SuccessfulStart` uses **only** that row's `StartedRootTimelineId`,
+`StartedRunGeneration`, and `StartedTimelineRunGeneration`, gated by
+`IsStartKnown`. A late capture can therefore report current run 4 with successful
+start run 3 without having captured `WucStarted`. Failed restarts never rewrite
+that start; inactive/released handoffs may retain its historical identity.
+Missing/zero start fields remain unknown, never inferred from current or later
+events. Raw optional fields remain nullable, except the optional `SourceName`
+and `DestinationName` strings, which default to empty for older events; unsigned
+IDs retain all 64 bits. For connected animations, `Name` is the animation key,
+`SourceName` and `DestinationName` label the endpoints, `PropertyPath` identifies
+the property, and `TargetName` remains the effective target (source during
+prepare, destination at accepted start and afterward).
+
+Parent/root/base keys include recording path, PID and recorded process creation
+time when available. They are recording-local, not global lifetime guarantees;
+do not combine recordings or infer pointer ownership from `ObjectAddress`.
+Legacy `StoryboardActivity`, other providers and manifest events remain generic.
+`RequestedDelay` is milliseconds; `SourceLocation` packs line in the high 32
+bits and column in the low 32 bits. `OmittedEvents` counts cumulatively suppressed
+physical records per object across Begin attempts, not row deltas or animations;
+`Flags` retains history-unknown (1), source-unavailable (2), truncation (4) and
+downstream-unverified (8) bits. Missing/trimmed events and unavailable creation
+identity limit correlation. There is no full rundown; observed WUC operations
+do not prove downstream execution or completion.
+
+Run the focused managed regressions from this directory:
+
+```powershell
+dotnet run --project .\WinUIProfiler.Tests -- --animation-tests
+```
+
+## Animations tab: active storyboards
+
+The **Animations** tab lists the storyboards running now: those whose latest
+`StoryboardActivity` state is `Active` and that no paused, stopped or filling
+ancestor storyboard holds, longest running first. They are candidates to
+investigate for a "VSync leak" (the screen looks idle but the UI thread keeps
+waking up), of which a storyboard nobody stops is a common cause. The tab reads
+only the runtime's animation bookkeeping on `Microsoft-Windows-XAML-Profiler`:
+
+| Event | Gives |
+| --- | --- |
+| `StoryboardActivity` | A storyboard's run (`RunId`), state (`NotStarted`, `Active`, `Paused`, `Filling`, `Stopped` or `Destroyed`), operation, child count and whether it has an independent animation. |
+| `AnimationActivity` | Every storyboard and timeline: its parent and root (`ParentTimelineId`, `RootTimelineId`), target and property, operation and `OmittedEvents`. |
+
+So the tab shows which storyboards are active, not what is causing a VSync
+leak. Its active storyboards are candidates: the bookkeeping doesn't record
+which storyboard, if any, made the UI thread request a frame, or whether its
+target is visible, and other sources of UI-thread work, such as timers,
+`CompositionTarget.Rendering` handlers or layout, don't appear here. To confirm
+a candidate, check whether the ticks stop when it's stopped.
+
+Both use one ID space, so a storyboard's timelines are the `AnimationActivity`
+rows whose parent or root is its ID. The runtime records lifecycle operations as
+they happen and observes a running storyboard about once a second. It writes at
+most 512 records a second over all timelines and 64 lifecycle records a run (a
+storyboard's lifecycle operation is two records: `AnimationActivity` and
+`StoryboardActivity`), and counts the rest in `OmittedEvents`, so a storyboard's
+latest state can lag when records were omitted. A running storyboard's next
+observation corrects that within about a second. The operations after which a
+storyboard stops ticking (`StopRequested`, `PauseRequested`, `Unregistered`,
+`Completed` and `BeginFailed`) have no later observation to correct them, so
+the per-run limit never drops them. Of the shared 512 a second, the last 64 are
+kept for them and for teardown records (`Destroyed`, `WucStopped`), so other
+records can't crowd them out; only more than 64 of them in one second can still
+be dropped. A storyboard whose final records were dropped reports nothing more,
+so not even its `OmittedEvents` count changes. The tab therefore marks an active
+storyboard **unconfirmed** when it wasn't observed for over 3 seconds before the
+end of the recording (two observations in a row missing): it may have stopped,
+or it ticks rarely, as with key frames seconds apart.
+
+For each active storyboard the tab shows its run and the storyboard it is in,
+when its latest run was first seen `Active` (later than its start when the
+recording began after it), how long it has been active, its latest observation,
+its child count, whether it has an independent animation, and its omitted
+records. Selecting one lists its timelines, those last recorded in an earlier
+run (such as ones removed before it restarted, or left behind when it moved to
+another storyboard) marked and listed last, and its lifecycle records. During a
+live session the tab reads the file again every 2 seconds, each time from one
+snapshot, so its panes always agree. It updates its lists in place, so they keep
+their scroll positions: new lifecycle records are added at the end. The summary
+counts the unconfirmed storyboards, and the storyboards destroyed while active, without being stopped: a
+recording that ends with the app's exit destroys every storyboard, and that
+count shows the ones that ran until then.
+
+The tab, the `animations` CLI command and these session file views read the same
+rows:
+
+| View | Rows |
+| --- | --- |
+| `ActiveStoryboards` | Storyboards running, the candidates to investigate: latest state `Active` and not held by an ancestor (`HeldByStoryboardId` null), with `ActiveForMs` and `SinceObservedMs` to the end of the recording (`EndMs`), and `Unconfirmed` when not observed for over 3 seconds. |
+| `StoryboardStates` | Every storyboard: latest run, state and operation, `ActiveSinceMs`, `LastObservedMs`, `LastLiveState` (its latest state other than `Destroyed`) and its place in the tree. A nested storyboard's own state can stay `Active` while an ancestor holds its clock: `HeldByStoryboardId` is its nearest ancestor storyboard, at any depth, whose latest state isn't `Active`, with that `InheritedState`. |
+| `AnimationTimelines` | Every storyboard and timeline: parent, root, target, property, latest operation and omitted records. Parent and root are its latest record's other than at teardown (`Destroyed` and `WucStopped` report none), so a nested storyboard later started on its own leaves its former parent's tree. Target and property come together from its latest record that names either, so a target name cleared on retargeting stays cleared. `LastRun` is its root's run generation at that record: a timeline is in its storyboard's current run when their `RootTimelineId` and `LastRun` both match. |
+| `AnimationRecords` | Every `StoryboardActivity` and `AnimationActivity` record, in recording order. |
+
+IDs and runs are unsigned 64-bit values. The views keep them exact, storing one
+above 2^63-1 as its two's-complement `INTEGER`, as the GPU views store pointers;
+the readers and the CLI return them as `ulong`. Each `Ms` column has a raw QPC
+timestamp beside it (`Qpc`, `FirstQpc`, `LastQpc`, `StateQpc`, `ActiveSinceQpc`,
+`LastObservedQpc`, `EndQpc`). A short recording can end before its QPC frequency
+is known, which leaves the `Ms` columns null; the readers, the tab and the CLI
+then convert the timestamps with this machine's frequency, as other session
+readers do.
+
+```powershell
+dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite
+dotnet run --project .\WinUIProfiler.Cli -- animations session.sqlite --storyboard 42 --json
+```
+
+To capture with WPR instead, add the provider to a profile, for example
+`<EventProvider Id="XamlProfiler" Name="b3f4d2db-9f31-4f20-a04a-b9b16d5961a1" Level="5" />`,
+then import the trace with `record`.
 ## Build and run
 
 Requires Windows 11, Visual Studio 2022 or 2026 (any edition, including Build
@@ -175,7 +300,9 @@ also matching legacy manifest events. Snapshot checks cover allocator deltas,
 named graphics resources, untracked versus observed lifetimes, four-group
 classification, missing captures and full-range 64-bit graphics comparisons.
 They also run the Copilot plugin server's checks (see Copilot plugin below).
-DirectX checks cover device/resource event selection, allocation ownership,
+DirectX checks cover device/resource event selection, allocation ownership
+(including frees written by System or DWM, late frees after handle reuse,
+out-of-order Starts and allocations shared through rundown),
 process isolation, original ETW IDs/versions, and lossless 64-bit handles in
 stored payloads and readable JSON. Processed-index checks cover lifetimes,
 rundown and missing endpoints, correlations in either observation order,
@@ -692,6 +819,42 @@ launch selection, so existing devices, resources and allocations can emit
 DCStart rundown. Rundown identifies existing objects; it does not recover
 their creation times. `Device/Stop` ends a device lifetime, whereas
 `D3D11CoreCreateDevice/Stop` only ends device creation. No DXGI provider is enabled.
+
+An allocation's Stop is the exception to `hProcessId` ownership: Windows writes
+it in the process that frees the allocation, which is seldom the one that
+created it. When an app releases an allocation the GPU may still be using, the
+kernel frees it later on a System thread, and DWM frees an allocation it shares
+with the app, so the Stop's `hProcessId` and header name System (4) or DWM. So
+the profiler keeps a timeline of each allocation identity's events
+(`hVidMmGlobalAlloc` and `pDxgAdapter` for an `AdapterAllocation`,
+`hVidMmAlloc` and `hDevice` for a `DeviceAllocation`, as `GraphicsObjects`
+keys them): every process's Starts and Stops, and the target's rundown. A Stop
+frees the allocation the identity held just before it, which the latest Start
+or Stop before the Stop tells: the target's Start, or the target's rundown
+since the last Start or Stop, makes it the target's, and the Stop is recorded
+as the target's, whichever process wrote it, which closes the allocation's
+lifetime. At one timestamp, a Stop comes before a Start, as a handle is freed
+before it's reused.
+The stored event keeps its `hProcessId` and thread ID, which name the process
+and thread that freed it. Handles are reused once freed, so a Stop another
+process writes for an allocation the target never had, already freed, or
+whose handle another process reused since, is not recorded; the target's own
+Stops are, as before. Another process's rundown is ignored, as it may report
+an allocation it shares with the target. When a startup group records several
+processes, another selected process's rundown of a selected process's
+allocation reports the same, shared allocation, so its Stop goes to both
+recordings. This applies to live sessions, `record` from an `.etl` and
+Recorded trace mode. A live session gets the kernel's buffers out of time
+order, by up to 2 seconds, so nothing is decided until a Stop is read, and
+each event is kept for at least 2 seconds of trace time: a Stop is matched
+with every earlier event of its allocation identity read before it, in
+whatever order. An earlier event read after the Stop, such as its
+allocation's Start or another process's Start that bounds the allocation,
+can't change the match, so the Stop may be missed (that lifetime keeps
+`StopKnown` false in `GraphicsLifetimes`) or go to an earlier holder of the
+identity. Older events are forgotten once they can't decide a later Stop: an
+identity keeps the last Start or Stop before the window only if it's the
+target's Start, and the target's rundown after it.
 
 The focus events also come from Windows, for every process with windows. They
 are matched to the process by the event header, and only start the Frames

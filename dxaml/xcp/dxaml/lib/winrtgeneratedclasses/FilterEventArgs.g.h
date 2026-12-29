@@ -27,7 +27,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::IFilterEventArgs, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IFilterEventArgs, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Accepted)(_Out_ BOOLEAN* pValue) override { return This()->get_Accepted(pValue); }
         IFACEMETHOD(put_Accepted)(BOOLEAN value) override { return This()->put_Accepted(value); }
         IFACEMETHOD(get_Item)(_Outptr_result_maybenull_ IInspectable** ppValue) override { return This()->get_Item(ppValue); }

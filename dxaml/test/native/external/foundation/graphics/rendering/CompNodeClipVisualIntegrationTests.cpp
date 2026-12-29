@@ -19,6 +19,8 @@ namespace
 {
     const uint32_t c_blue = 0xFF0000FF;
     const uint32_t c_green = 0xFF00FF00;
+    const uint32_t c_red = 0xFFFF0000;
+    const uint32_t c_black = 0xFF000000;
     const uint32_t c_white = 0xFFFFFFFF;
 }
 
@@ -195,7 +197,7 @@ void CompNodeClipVisualIntegrationTests::ScrollViewerScrollsStrictContentAfterIt
 
     xaml_controls::Canvas^ root = nullptr;
     xaml_controls::ScrollViewer^ viewer = nullptr;
-    xaml_shapes::Rectangle^ content = nullptr;
+    xaml_controls::StackPanel^ content = nullptr;
     auto release = wil::scope_exit([&]() { ReleaseOnUIThread([&]() { content = nullptr; viewer = nullptr; root = nullptr; }); });
     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
     {
@@ -206,15 +208,28 @@ void CompNodeClipVisualIntegrationTests::ScrollViewerScrollsStrictContentAfterIt
         viewer->CanContentRenderOutsideBounds = true;
         viewer->VerticalScrollBarVisibility = xaml_controls::ScrollBarVisibility::Hidden;
         viewer->HorizontalScrollBarVisibility = xaml_controls::ScrollBarVisibility::Hidden;
-        content = ref new xaml_shapes::Rectangle();
+        // Six 100-pixel bands, blue until the viewport is collapsed.
+        content = ref new xaml_controls::StackPanel();
         content->Width = 200;
-        content->Height = 600;
-        content->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+        for (int i = 0; i < 6; ++i)
+        {
+            auto band = ref new xaml_shapes::Rectangle();
+            band->Width = 200;
+            band->Height = 100;
+            band->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Blue);
+            content->Children->Append(band);
+        }
         // A strict-only facade keeps the content's own comp node while it is not manipulatable.
         content->CenterPoint = { 100, 300, 0 };
         content->Rotation = 0.01f;
         viewer->Content = content;
         root->Children->Append(viewer);
+        auto marker = ref new xaml_shapes::Rectangle();
+        marker->Width = 20;
+        marker->Height = 20;
+        marker->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Black);
+        xaml_controls::Canvas::SetLeft(marker, 300);
+        root->Children->Append(marker);
         TestServices::WindowHelper->WindowContent = root;
     }));
     TestServices::WindowHelper->WaitForIdle();
@@ -248,20 +263,49 @@ void CompNodeClipVisualIntegrationTests::ScrollViewerScrollsStrictContentAfterIt
     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
     {
         viewportHeight = viewer->ViewportHeight;
-        content->Fill = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Lime);
+        // The bands turn alternately lime and red: lime from content y 0, 200 and 400, red from 100, 300 and 500.
+        for (unsigned int i = 0; i < content->Children->Size; ++i)
+        {
+            safe_cast<xaml_shapes::Rectangle^>(content->Children->GetAt(i))->Fill =
+                ref new xaml_media::SolidColorBrush((i % 2) ? Microsoft::UI::Colors::Red : Microsoft::UI::Colors::Lime);
+        }
     }));
     TestServices::WindowHelper->WaitForIdle();
     LOG_OUTPUT(L"Collapsed viewport height %.1f", viewportHeight);
     VERIFY_ARE_EQUAL(0.0, viewportHeight);
 
-    LOG_OUTPUT(L"Restore the viewport: the content scrolls again and shows the fill set while the viewport was collapsed.");
+    LOG_OUTPUT(L"Restore the viewport: the content scrolls again and shows the fills set while the viewport was collapsed.");
     VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]() { viewer->Height = 200; }));
     TestServices::WindowHelper->WaitForIdle();
     scrollTo(100);
-    auto captured = CaptureElementWhen(viewer, 200, 100, 100, [](uint32_t pixel) { return IsNearColor(pixel, c_green); });
-    captured->VerifyColor(100, 100, c_green);
-    captured->VerifyColor(10, 10, c_green);
-    captured->VerifyColor(190, 190, c_green);
+    // The content renders outside the viewport, so the capture of the root starts at the content's top edge and the
+    // marker at the root's top appears as far below the capture's top as the content is visually scrolled: 100 rows,
+    // not 50 if the restored content still rendered at the offset before the collapse, or 0 if it rendered unscrolled.
+    // The capture spans the root's children horizontally: the viewer (x 0..200) and the marker (x 300..320).
+    const double markerX = 310;
+    auto captured = CaptureElementWhen(root, 320, markerX, 110, [](uint32_t pixel) { return IsNearColor(pixel, c_black); });
+    const int markerColumn = static_cast<int>(markerX * captured->scale);
+    VERIFY_IS_LESS_THAN(markerColumn, captured->width);
+    int markerTop = -1;
+    for (int y = 0; y < captured->height && markerTop < 0; ++y)
+    {
+        if (IsNearColor(captured->pixels[static_cast<size_t>(y) * captured->width + markerColumn], c_black))
+        {
+            markerTop = y;
+        }
+    }
+    const double markerTopLogical = markerTop / captured->scale;
+    LOG_OUTPUT(L"Capture %d x %d, marker top at %.1f", captured->width, captured->height, markerTopLogical);
+    VERIFY_IS_TRUE(markerTop >= 0);
+    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(markerTopLogical - 100.0), 1.0);
+
+    // In the viewport the edge between the red band (content y 100..200) and the lime band (200..300) is at y 100.
+    captured->VerifyColor(100, markerTopLogical + 10, c_red);
+    captured->VerifyColor(10, markerTopLogical + 50, c_red);
+    captured->VerifyColor(100, markerTopLogical + 95, c_red);
+    captured->VerifyColor(100, markerTopLogical + 105, c_green);
+    captured->VerifyColor(190, markerTopLogical + 150, c_green);
+    captured->VerifyColor(100, markerTopLogical + 190, c_green);
 }
 
 } } } } } }

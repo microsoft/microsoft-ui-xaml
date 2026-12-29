@@ -3312,6 +3312,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateSignedValue(_In_ KnownProperty
             IFC_RETURN(E_INVALIDARG);
         }
         break;
+
+    default:
+        break;
     }
 
     return S_OK;
@@ -3365,6 +3368,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateThicknessValue(
                 IFC_RETURN(E_INVALIDARG);
             }
             break;
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -3394,6 +3400,9 @@ _Check_return_ HRESULT CDependencyObject::ValidateCornerRadiusValue(
                 // Negative values are not valid for Border.CornerRadius
                 IFC_RETURN(E_INVALIDARG);
             }
+            break;
+
+        default:
             break;
     }
 

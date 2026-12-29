@@ -43,9 +43,11 @@ Describe 'WPFHost UI-thread Dispatcher shutdown and resource cleanup' {
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 
 namespace Windows.Foundation
@@ -123,13 +125,73 @@ namespace Microsoft.UI.Xaml.Hosting
 
 namespace Microsoft.Toolkit.Wpf.UI.XamlHost
 {
-    internal sealed class WindowsXamlHost : FrameworkElement, IDisposable
+    internal sealed class WindowsXamlHost : HwndHost
     {
+        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        private static extern IntPtr CreateWindowEx(
+            int exStyle, string className, string windowName, int style,
+            int x, int y, int width, int height,
+            IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool DestroyWindow(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindow(IntPtr hwnd);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetParent(IntPtr hwnd);
+
+        public static int BuildCount;
+        public static int UnexpectedReparentCount;
+
+        private IntPtr _originalParent;
+        private bool _closed;
+
         public Microsoft.UI.Xaml.UIElement Child { get; set; }
         public void SetFocus() { }
         public Task AwaitLoaded() => Task.CompletedTask;
         public Task AwaitUnloaded() => Task.CompletedTask;
-        public void Dispose() { }
+
+        protected override HandleRef BuildWindowCore(HandleRef hwndParent)
+        {
+            BuildCount++;
+            if (_closed)
+            {
+                throw new COMException(
+                    "Cannot attach to a window when the DesktopWindowXamlSource instance has been closed",
+                    unchecked((int)0x8000FFFF));
+            }
+
+            _originalParent = hwndParent.Handle;
+            const int WS_CHILD = 0x40000000;
+            const int WS_VISIBLE = 0x10000000;
+            IntPtr hwnd = CreateWindowEx(0, "STATIC", "", WS_CHILD | WS_VISIBLE, 0, 0, 100, 100, hwndParent.Handle, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            return new HandleRef(this, hwnd);
+        }
+
+        protected override void DestroyWindowCore(HandleRef hwnd)
+        {
+            _closed = true;
+            if (hwnd.Handle != IntPtr.Zero && IsWindow(hwnd.Handle))
+            {
+                DestroyWindow(hwnd.Handle);
+            }
+        }
+
+        protected override IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            const int WM_WINDOWPOSCHANGED = 0x0047;
+            if (msg == WM_WINDOWPOSCHANGED && !_closed && _originalParent != IntPtr.Zero && GetParent(hwnd) != _originalParent)
+            {
+                // DesktopChildSiteBridge closes itself and destroys its HWND if reparented away from its host window.
+                UnexpectedReparentCount++;
+                _closed = true;
+                DestroyWindow(hwnd);
+            }
+
+            return base.WndProc(hwnd, msg, wParam, lParam, ref handled);
+        }
     }
 }
 
@@ -170,8 +232,22 @@ namespace Private.Infrastructure.Hosting.WPF
 
     internal static class WPFHostTestHarness
     {
+        private delegate bool EnumThreadWndProc(IntPtr hwnd, IntPtr lParam);
+
         [DllImport("user32.dll")]
         private static extern int GetGuiResources(IntPtr hProcess, int uiFlags);
+
+        [DllImport("user32.dll")]
+        private static extern bool EnumThreadWindows(uint threadId, EnumThreadWndProc callback, IntPtr lParam);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr hwnd, StringBuilder text, int maxCount);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetCurrentThreadId();
 
         private static void Main(string[] args)
         {
@@ -190,6 +266,9 @@ namespace Private.Infrastructure.Hosting.WPF
                     break;
                 case "repeated-cycles-no-leak":
                     exitCode = RunRepeatedCyclesNoLeak();
+                    break;
+                case "theme-change-does-not-reparent-hwndhost":
+                    exitCode = RunThemeChangeDoesNotReparentHwndHost();
                     break;
                 default:
                     Console.Error.WriteLine($"Unknown scenario: {scenario}");
@@ -405,6 +484,84 @@ namespace Private.Infrastructure.Hosting.WPF
 
             return 0;
         }
+
+        private static int RunThemeChangeDoesNotReparentHwndHost()
+        {
+            Microsoft.Toolkit.Wpf.UI.XamlHost.WindowsXamlHost.BuildCount = 0;
+            Microsoft.Toolkit.Wpf.UI.XamlHost.WindowsXamlHost.UnexpectedReparentCount = 0;
+
+            int unhandledExceptionCount = 0;
+            string firstException = null;
+            AppDomainExceptionHandler.SetExceptionHandler(ex =>
+            {
+                if (Interlocked.Increment(ref unhandledExceptionCount) == 1)
+                {
+                    firstException = ex;
+                }
+            });
+
+            try
+            {
+                using var host = CreateStartedHost();
+                int sentThemeChangedCount = 0;
+
+                host.ExecuteOnUIThread(() =>
+                {
+                    // Ensure WPF's per-thread SystemResourceNotifyWindow is created before sending WM_THEMECHANGED.
+                    _ = SystemParameters.WindowGlassBrush;
+
+                    host.Content = new Microsoft.UI.Xaml.UIElement();
+                    Dispatcher.CurrentDispatcher.DoEvents();
+
+                    const int WM_THEMECHANGED = 0x031A;
+                    uint uiThreadId = GetCurrentThreadId();
+                    EnumThreadWindows(uiThreadId, (hwnd, _) =>
+                    {
+                        var title = new StringBuilder(64);
+                        GetWindowText(hwnd, title, title.Capacity);
+                        if (title.ToString() == "SystemResourceNotifyWindow")
+                        {
+                            SendMessage(hwnd, WM_THEMECHANGED, IntPtr.Zero, IntPtr.Zero);
+                            sentThemeChangedCount++;
+                        }
+                        return true;
+                    }, IntPtr.Zero);
+
+                    Dispatcher.CurrentDispatcher.DoEvents();
+                });
+
+                if (sentThemeChangedCount == 0)
+                {
+                    Console.Error.WriteLine("Expected to find and signal SystemResourceNotifyWindow on the WPFHost UI thread.");
+                    return 1;
+                }
+
+                if (Microsoft.Toolkit.Wpf.UI.XamlHost.WindowsXamlHost.UnexpectedReparentCount != 0)
+                {
+                    Console.Error.WriteLine($"Expected 0 unexpected HwndHost reparents on WM_THEMECHANGED, got {Microsoft.Toolkit.Wpf.UI.XamlHost.WindowsXamlHost.UnexpectedReparentCount}.");
+                    return 1;
+                }
+
+                if (Microsoft.Toolkit.Wpf.UI.XamlHost.WindowsXamlHost.BuildCount != 1)
+                {
+                    Console.Error.WriteLine($"Expected BuildWindowCore count 1, got {Microsoft.Toolkit.Wpf.UI.XamlHost.WindowsXamlHost.BuildCount}.");
+                    return 1;
+                }
+
+                if (unhandledExceptionCount != 0)
+                {
+                    Console.Error.WriteLine($"Expected 0 unhandled dispatcher exceptions on WM_THEMECHANGED, got {unhandledExceptionCount}: {firstException}");
+                    return 1;
+                }
+
+                host.ExecuteOnUIThread(() => { host.Content = null; });
+                return 0;
+            }
+            finally
+            {
+                AppDomainExceptionHandler.SetExceptionHandler(null);
+            }
+        }
     }
 }
 '@ | Set-Content -LiteralPath $stubsPath -Encoding UTF8
@@ -431,6 +588,11 @@ namespace Private.Infrastructure.Hosting.WPF
 
     It 'does not leak Private Bytes or GDI handles across 32 x86 WPFHost create/dispose cycles' {
         & $testExe 'repeated-cycles-no-leak'
+        $LASTEXITCODE | Should Be 0
+    }
+
+    It 'does not detach or reparent WindowsXamlHost when WM_THEMECHANGED arrives' {
+        & $testExe 'theme-change-does-not-reparent-hwndhost'
         $LASTEXITCODE | Should Be 0
     }
 }
