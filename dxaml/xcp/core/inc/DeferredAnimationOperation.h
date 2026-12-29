@@ -32,7 +32,7 @@ public:
         _In_ DeferredOperation operation,
         _In_ xref_ptr<CDependencyObject> sourceSetter,
         _In_ xref::weakref_ptr<CAnimation> sourceAnimation = {},
-        _In_ unsigned int animationControlCount = 0);
+        _In_ uint16_t animationControlCount = 0);
     CDeferredAnimationOperation(CDeferredAnimationOperation&& other) = default;
     ~CDeferredAnimationOperation();
 
@@ -49,6 +49,6 @@ private:
     xref::weakref_ptr<CAnimation> m_sourceAnimation;
     CValue m_vValue;
     DeferredOperation m_operation;
-    unsigned int m_animationControlCount = 0;
+    uint16_t m_animationControlCount = 0;
     bool m_targetHasPeggedPeer;
 };

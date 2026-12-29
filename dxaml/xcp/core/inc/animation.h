@@ -96,7 +96,7 @@ public:
 
     void TakeControlOfTarget(_In_ CAnimation *pPreviousAnimation);
     void ReleaseControlOfTarget();
-    void StopAfterFailedTick(unsigned int controlCount, bool onlyIfActive = false);
+    void StopAfterFailedTick(uint16_t controlCount, bool onlyIfActive = false);
 
     bool IsAnimation() final { return true; }
 
@@ -251,9 +251,6 @@ public:
 
     bool m_enableDependentAnimation; // Cannot be a bit, since it is set by property system
 
-    // Counts TakeControlOfTarget, to tell whether a callback of the app has begun this animation again.
-    unsigned int m_controlCount = 0;
-
     bool m_fUsesKeyFrames : 1;
     bool m_fFiredDependentAnimationWarning : 1;
     bool m_hasControlOfTarget : 1;    // Whether ticking this animation will affect the value of the object+target
@@ -267,4 +264,8 @@ public:
     bool m_isZeroDuration : 1;
 
     bool m_fAnimationApplied : 1;
+
+    // Counts TakeControlOfTarget, to tell whether a callback of the app has begun this animation again.
+    // Packed after the bitfields to fit in existing tail padding without growing CAnimation (perf_guard).
+    uint16_t m_controlCount = 0;
 };

@@ -818,7 +818,7 @@ void CAnimation::ReleaseControlOfTarget()
     m_hasControlOfTarget = false;
 }
 
-void CAnimation::StopAfterFailedTick(unsigned int controlCount, bool onlyIfActive)
+void CAnimation::StopAfterFailedTick(uint16_t controlCount, bool onlyIfActive)
 {
     xref_ptr<CAnimation> self(this);
     if (controlCount != m_controlCount)

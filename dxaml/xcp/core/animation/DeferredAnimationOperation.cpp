@@ -17,7 +17,7 @@ CDeferredAnimationOperation::CDeferredAnimationOperation(
     _In_ DeferredOperation operation,
     _In_ xref_ptr<CDependencyObject> sourceSetter,
     _In_ xref::weakref_ptr<CAnimation> sourceAnimation,
-    _In_ unsigned int animationControlCount)
+    _In_ uint16_t animationControlCount)
     : m_target(std::move(target))
     , m_targetHasPeggedPeer(targetHasPeggedPeer)
     , m_operation(operation)
