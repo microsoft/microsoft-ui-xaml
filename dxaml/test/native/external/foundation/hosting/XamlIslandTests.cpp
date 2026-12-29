@@ -4717,11 +4717,12 @@ void XamlIslandTests::LightDismissOnTopLevelWindowDeactivation()
 {
     // Deactivating the top-level window closes light-dismiss popups in a DesktopWindowXamlSource exactly once without
     // pulling activation back. Popups whose focused element is in a windowed popup, or hosts an HWND-based component
-    // (like WebView2), stay open, e.g. while a file picker opened from them is showing. Opening, clicking into and
-    // keyboard-focusing windowed popups and submenus must not deactivate the island or dismiss anything.
+    // (like WebView2), stay open only while a window owned by the top-level window is active, e.g. a file picker opened
+    // from them; activating an unrelated window (alt-tab) closes them too. Opening, clicking into and keyboard-focusing
+    // windowed popups and submenus must not deactivate the island or dismiss anything.
     //  +-----------------------------------+
-    //  | island:  [ button ]               |   other: a separate top-level window
-    //  +-----------------------------------+
+    //  | island:  [ button ]               |   other: an unrelated top-level window
+    //  +-----------------------------------+   owned: a top-level window owned by the island's window
     enum class Kind { NonWindowedFlyout, WindowedFlyout, WindowedMenuFlyoutSubMenu, HostedComponent };
 
     XamlIslandTestHelper testHelper(this);
@@ -4731,6 +4732,7 @@ void XamlIslandTests::LightDismissOnTopLevelWindowDeactivation()
     DesktopWindowXamlSource^ dwxs;
     Button^ button;
     HWND otherHwnd = nullptr;
+    HWND ownedHwnd = nullptr;
 
     testHelper.RunOnIslandUIThread([&]()
     {
@@ -4747,6 +4749,10 @@ void XamlIslandTests::LightDismissOnTopLevelWindowDeactivation()
         otherHwnd = ::CreateWindowExW(0, L"STATIC", L"other", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
             600, 0, 300, 300, nullptr, nullptr, ::GetModuleHandleW(nullptr), nullptr);
         VERIFY_IS_NOT_NULL(otherHwnd);
+
+        ownedHwnd = ::CreateWindowExW(0, L"STATIC", L"owned", WS_OVERLAPPEDWINDOW | WS_VISIBLE,
+            600, 350, 300, 300, testHelper.m_topLevelHwnd, nullptr, ::GetModuleHandleW(nullptr), nullptr);
+        VERIFY_IS_NOT_NULL(ownedHwnd);
     });
 
     const auto isIslandActive = [&]()
@@ -4808,12 +4814,12 @@ void XamlIslandTests::LightDismissOnTopLevelWindowDeactivation()
 
     activate(testHelper.m_topLevelHwnd);
 
-    const auto runScenario = [&](Kind kind, const wchar_t* name)
+    const auto runScenario = [&](Kind kind, HWND deactivateTo, const wchar_t* name)
     {
         LOG_OUTPUT(L"> Scenario: %s", name);
 
-        // Popups that keep focus in a windowed popup or a hosted component stay open when the window deactivates.
-        const bool expectDismiss = (kind == Kind::NonWindowedFlyout);
+        // Popups that keep focus in a windowed popup or a hosted component stay open only while an owned window is active.
+        const bool expectDismiss = (kind == Kind::NonWindowedFlyout) || (deactivateTo != ownedHwnd);
 
         xaml_primitives::FlyoutBase^ flyout;
         Button^ buttonInFlyout;
@@ -4924,7 +4930,7 @@ void XamlIslandTests::LightDismissOnTopLevelWindowDeactivation()
         });
 
         LOG_OUTPUT(L"  > Deactivate the top-level window.");
-        activate(otherHwnd);
+        activate(deactivateTo);
         testHelper.RunOnIslandUIThread([&]()
         {
             LOG_OUTPUT(L"  > After deactivation: IsOpen=%d Closed=%d", flyout->IsOpen, *closedCount);
@@ -4965,13 +4971,18 @@ void XamlIslandTests::LightDismissOnTopLevelWindowDeactivation()
         });
     };
 
-    runScenario(Kind::NonWindowedFlyout, L"Non-windowed Flyout");
-    runScenario(Kind::WindowedFlyout, L"Windowed Flyout with keyboard focus");
-    runScenario(Kind::WindowedMenuFlyoutSubMenu, L"Windowed MenuFlyout with a submenu");
-    runScenario(Kind::HostedComponent, L"Flyout with a focused hosted HWND component");
+    for (const HWND deactivateTo : { otherHwnd, ownedHwnd })
+    {
+        LOG_OUTPUT(L"Deactivate to the %s window.", deactivateTo == ownedHwnd ? L"owned" : L"unrelated");
+        runScenario(Kind::NonWindowedFlyout, deactivateTo, L"Non-windowed Flyout");
+        runScenario(Kind::WindowedFlyout, deactivateTo, L"Windowed Flyout with keyboard focus");
+        runScenario(Kind::WindowedMenuFlyoutSubMenu, deactivateTo, L"Windowed MenuFlyout with a submenu");
+        runScenario(Kind::HostedComponent, deactivateTo, L"Flyout with a focused hosted HWND component");
+    }
 
     testHelper.RunOnIslandUIThread([&]()
     {
+        ::DestroyWindow(ownedHwnd);
         ::DestroyWindow(otherHwnd);
         button = nullptr;
         CloseObject(dwxs);
