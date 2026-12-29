@@ -568,8 +568,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         //------------------------------------------------------------------------
         // Test case: verify that ActualHeight with LineStackingStrategy
-        // BaselineToBaseline keeps describing the last layout when LineHeight or
-        // FontSize changes, until the next measure.
+        // BaselineToBaseline keeps describing the last layout when LineHeight,
+        // FontSize, FontFamily, TextLineBounds or LineStackingStrategy changes,
+        // until the next measure.
         //------------------------------------------------------------------------
         void TextBlockTests::ActualHeightKeepsTheLaidOutHeightUntilTheNextMeasure()
         {
@@ -577,7 +578,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             const float tolerance = 0.05f;
             StackPanel^ rootPanel = nullptr;
-            const wchar_t* names[] = { L"oneLineText", L"twoLinesText", L"autoLineHeightText", L"fontSizeText" };
+            const wchar_t* names[] = { L"oneLineText", L"twoLinesText", L"autoLineHeightText", L"fontSizeText", L"fontFamilyText",
+                L"textLineBoundsText", L"textLineBoundsAutoText", L"toBaselineText", L"fromBaselineText" };
             float laidOutHeights[ARRAYSIZE(names)] = {};
 
             RunOnUIThread([&]()
@@ -598,6 +600,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"  <TextBlock x:Name='twoLinesText'/>"
                     L"  <TextBlock x:Name='autoLineHeightText'/>"
                     L"  <TextBlock x:Name='fontSizeText'/>"
+                    L"  <TextBlock x:Name='fontFamilyText' Text='Ag'/>"
+                    L"  <TextBlock x:Name='textLineBoundsText' Text='Ag'/>"
+                    L"  <TextBlock x:Name='textLineBoundsAutoText' LineHeight='0' Text='Ag'/>"
+                    L"  <TextBlock x:Name='toBaselineText' LineStackingStrategy='MaxHeight' Text='Ag'/>"
+                    L"  <TextBlock x:Name='fromBaselineText' Text='Ag'/>"
                     L"  <Border x:Name='follower'/>"
                     L"</StackPanel>"));
                 safe_cast<TextBlock^>(rootPanel->FindName(L"twoLinesText"))->Text = L"Ag\nAg";
@@ -618,14 +625,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 safe_cast<TextBlock^>(rootPanel->FindName(L"twoLinesText"))->LineHeight = 100;
                 safe_cast<TextBlock^>(rootPanel->FindName(L"autoLineHeightText"))->LineHeight = 0;
                 safe_cast<TextBlock^>(rootPanel->FindName(L"fontSizeText"))->FontSize = 28;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"fontFamilyText"))->FontFamily = ref new xaml_media::FontFamily(L"Consolas");
+                safe_cast<TextBlock^>(rootPanel->FindName(L"textLineBoundsText"))->TextLineBounds = xaml::TextLineBounds::Tight;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"textLineBoundsAutoText"))->TextLineBounds = xaml::TextLineBounds::Tight;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"toBaselineText"))->LineStackingStrategy = Microsoft::UI::Xaml::LineStackingStrategy::BaselineToBaseline;
+                safe_cast<TextBlock^>(rootPanel->FindName(L"fromBaselineText"))->LineStackingStrategy = Microsoft::UI::Xaml::LineStackingStrategy::MaxHeight;
 
-                // Before the next measure, the text layout and its metrics are still the old ones.
+                // Before the next measure, the text layout and its metrics are still the old ones. Every row is logged before the check.
+                bool allMatch = true;
                 for (size_t i = 0; i < ARRAYSIZE(names); i++)
                 {
                     const float actualHeight = static_cast<float>(safe_cast<TextBlock^>(rootPanel->FindName(ref new Platform::String(names[i])))->ActualHeight);
-                    LOG_OUTPUT(L"%s: ActualHeight %f before the change, %f after it and before the next measure", names[i], laidOutHeights[i], actualHeight);
-                    VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(laidOutHeights[i] - actualHeight), tolerance, L"ActualHeight still describes the last layout");
-                    safe_cast<Border^>(rootPanel->FindName(L"follower"))->Height = actualHeight;
+                    const bool match = std::abs(laidOutHeights[i] - actualHeight) <= tolerance;
+                    LOG_OUTPUT(L"%s: ActualHeight %f before the change, %f after it and before the next measure%s", names[i], laidOutHeights[i], actualHeight, match ? L"" : L" MISMATCH");
+                    allMatch = allMatch && match;
+                }
+                VERIFY_IS_TRUE(allMatch, L"ActualHeight still describes the last layout");
+                for (const wchar_t* name : names)
+                {
+                    safe_cast<Border^>(rootPanel->FindName(L"follower"))->Height = safe_cast<TextBlock^>(rootPanel->FindName(ref new Platform::String(name)))->ActualHeight;
                 }
             });
             TestServices::WindowHelper->WaitForIdle();

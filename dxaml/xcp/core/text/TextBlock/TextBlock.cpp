@@ -777,18 +777,8 @@ _Check_return_ HRESULT CTextBlock::GetActualHeight(_Out_ float* pHeight)
             DWRITE_TEXT_METRICS m = {};
             if (SUCCEEDED(m_pTextLayout->GetMetrics(&m)))
             {
-                // Apply the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight > 0, as MeasureOverride does.
-                // Take the line height and font size from the layout, as these metrics do: until the next measure, they are the
-                // values of the last one, and LineHeight or FontSize may have changed since.
-                DWRITE_LINE_SPACING_METHOD lineSpacingMethod;
-                float layoutLineHeight;
-                float layoutBaseline;
-                float layoutFontSize;
-                float lineStackingOffset;
-                IFC_RETURN(m_pTextLayout->GetLineSpacing(&lineSpacingMethod, &layoutLineHeight, &layoutBaseline));
-                IFC_RETURN(m_pTextLayout->GetFontSize(0, &layoutFontSize));
-                IFC_RETURN(GetLineStackingOffset(m.lineCount, layoutLineHeight, layoutFontSize, &lineStackingOffset));
-                *pHeight = m.height - lineStackingOffset + CBorder::HelperCollapseThickness(m_padding).height;
+                // Use the offset of the last layout, as these metrics are: a property it depends on may have changed since.
+                *pHeight = m.height - m_lineStackingOffset + CBorder::HelperCollapseThickness(m_padding).height;
             }
         }
         else
@@ -1721,6 +1711,7 @@ _Check_return_ HRESULT CTextBlock::MeasureOverride(
 
         // Calculate the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight  > 0.
         IFC_RETURN(GetLineStackingOffset(textMetrics.lineCount, &lineStackingOffset));
+        m_lineStackingOffset = lineStackingOffset;
         desiredSize.width = textMetrics.width + m_padding.left + m_padding.right;
         desiredSize.height = textMetrics.height -lineStackingOffset + m_padding.top + m_padding.bottom;
     }
@@ -1837,6 +1828,7 @@ _Check_return_ HRESULT CTextBlock::ArrangeOverride(
                 {
                     // Calculate the bottom adjustment for LineStackingStrategy.BaselineToBaseline && LineHeight  > 0.
                     IFC_RETURN(GetLineStackingOffset(m.lineCount, &lineStackingOffset));
+                    m_lineStackingOffset = lineStackingOffset;
 
                     renderSize.width = MIN(m.width, m.layoutWidth);
                     renderSize.height = MIN(m.height - lineStackingOffset, m.layoutHeight);
@@ -3176,20 +3168,11 @@ _Check_return_ HRESULT CTextBlock::OnPointerCaptureLost(_In_ CEventArgs* pEventA
 // Please see ApplyLineStackingStrategy() for the slow path peer.
 _Check_return_ HRESULT CTextBlock::GetLineStackingOffset(_In_ uint32_t lineCount, _Out_ float* offset)
 {
-    const TextFormatting* pTextFormatting = nullptr;
-    IFC_RETURN(GetTextFormatting(&pTextFormatting));
-    IFC_RETURN(GetLineStackingOffset(lineCount, m_eLineHeight, pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale()), offset));
-    return S_OK;
-}
-
-// The same offset for the given line height and scaled font size, such as the ones the current text layout was configured with.
-_Check_return_ HRESULT CTextBlock::GetLineStackingOffset(_In_ uint32_t lineCount, _In_ float lineHeight, _In_ float scaledFontSize, _Out_ float* offset)
-{
     ASSERT(m_textMode == TextMode::DWriteLayout);
     ASSERT(lineCount != 0); // Line count formatted by DWrite will never be 0.Even an empty TextBlock will have 1 line.
     *offset = 0.0f;
 
-    if (m_lineStackingStrategy == DirectUI::LineStackingStrategy::BaselineToBaseline && lineHeight > 0)
+    if (m_lineStackingStrategy == DirectUI::LineStackingStrategy::BaselineToBaseline && m_eLineHeight > 0)
     {
         float fontBaseline;
         float fontLineAdvance;
@@ -3197,15 +3180,16 @@ _Check_return_ HRESULT CTextBlock::GetLineStackingOffset(_In_ uint32_t lineCount
         IFC_RETURN(GetTextFormatting(&pTextFormatting));
         IFC_RETURN(pTextFormatting->m_pFontFamily->GetTextLineBoundsMetrics(GetFontContext(), m_textLineBounds, &fontBaseline, &fontLineAdvance));
         ASSERT(fontLineAdvance > 0);
+        float scaledFontSize = pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale());
 
         if (lineCount == 1)
         {
             float fontBaselineRatio = fontBaseline / fontLineAdvance;
-            *offset = (lineHeight - scaledFontSize*fontLineAdvance) * fontBaselineRatio;
+            *offset = (m_eLineHeight - scaledFontSize*fontLineAdvance) * fontBaselineRatio;
         }
         else
         {
-            *offset = lineHeight - scaledFontSize*fontLineAdvance;
+            *offset = m_eLineHeight - scaledFontSize*fontLineAdvance;
         }
     }
     return S_OK;

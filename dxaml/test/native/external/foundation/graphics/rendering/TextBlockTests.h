@@ -111,7 +111,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(ActualHeightKeepsTheLaidOutHeightUntilTheNextMeasure)
-                TEST_METHOD_PROPERTY(L"Description", L"Verify that ActualHeight with LineStackingStrategy BaselineToBaseline keeps describing the last layout when LineHeight or FontSize changes, until the next measure")
+                TEST_METHOD_PROPERTY(L"Description", L"Verify that ActualHeight with LineStackingStrategy BaselineToBaseline keeps describing the last layout when a property that moves its lines changes, until the next measure")
                 TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
             END_TEST_METHOD()
 
