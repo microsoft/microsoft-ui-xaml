@@ -72,8 +72,8 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
             }
 
             TryConnectSystemBackdrop();
-            // If we have a SystemBackdrop, it should be connected by now.
-            MUX_ASSERT(m_registeredWithSystemBackdrop || !m_systemBackdrop);
+            // If we have a SystemBackdrop and remain in a XamlRoot, it should be connected by now.
+            MUX_ASSERT(m_registeredWithSystemBackdrop || !m_systemBackdrop || !XamlRoot());
         }
     });
 

@@ -1369,7 +1369,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         FlyoutHelper::HideFlyout(menu);
 
         // Moving the shared menu from commandB's overflow to a regular transient target in window A
-        // must update OverlayInputPassThroughElement to window A.
+        // must update OverlayInputPassThroughElement to window A and detach stale ParentMenu from barB.
         ShowFlyout(menu, [&]()
         {
             auto options = ref new xaml_primitives::FlyoutShowOptions();
@@ -1377,7 +1377,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             menu->ShowAt(windows.buttonA, options);
         });
         VerifyPassesInputToWindowOf(windows.buttonA, menu);
-        FlyoutHelper::HideFlyout(menu);
+        RunOnUIThread([&]()
+        {
+            auto item = safe_cast<xaml_controls::MenuFlyoutItem^>(menu->Items->GetAt(0));
+            auto itemPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(item);
+            safe_cast<xaml_automation::Provider::IInvokeProvider^>(itemPeer->GetPattern(xaml_automation_peers::PatternInterface::Invoke))->Invoke();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(menu->IsOpen, L"Invoking the item in window A should close window A's menu.");
+            VERIFY_IS_TRUE(barB->IsOpen, L"Invoking the moved menu in window A must not close barB in window B.");
+        });
 
         RunOnUIThread([&]()
         {

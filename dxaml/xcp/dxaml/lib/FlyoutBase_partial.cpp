@@ -965,6 +965,22 @@ _Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* pl
         }
     }
 
+    if (const auto thisAsIMenu = ctl::query_interface_cast<IMenu>(this))
+    {
+        ctl::ComPtr<IMenu> parentMenu;
+        IFC_RETURN(thisAsIMenu->get_ParentMenu(&parentMenu));
+        if (parentMenu)
+        {
+            if (const auto parentMenuDO = parentMenu.AsOrNull<xaml::IDependencyObject>())
+            {
+                if (VisualTree::GetForElementNoRef(parentMenuDO.Cast<DependencyObject>()->GetHandle()) != targetTree)
+                {
+                    IFC_RETURN(thisAsIMenu->put_ParentMenu(nullptr));
+                }
+            }
+        }
+    }
+
     flyout->SetVisualTree(targetTree);
     return S_OK;
 }
