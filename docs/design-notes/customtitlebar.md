@@ -101,6 +101,8 @@ Open issues:
 - High-contrast (mentioned above)
 - It's unclear why we need to set the top margin >1 when calling `DwmExtendFrameIntoClientArea`.  When setting the top margin to 1, the top border still
 looks wrong in the inactive state.
+  A window with `HasTransparentBackground` uses 1 anyway, because content doesn't cover the rest of the margin. See
+  [Transparent windows](./xaml-window.md#transparent-windows).
 
 ### Min/Max/Close buttons and dragging
 

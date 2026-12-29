@@ -36,6 +36,8 @@ namespace ctl
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::IWindowFeature_ExperimentalApi, impl_type>
     {
         impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_HasTransparentBackground)(_Out_ BOOLEAN* pValue) override { return This()->get_HasTransparentBackground(pValue); }
+        IFACEMETHOD(put_HasTransparentBackground)(BOOLEAN value) override { return This()->put_HasTransparentBackground(value); }
         IFACEMETHOD(get_Height)(_Out_ DOUBLE* pValue) override { return This()->get_Height(pValue); }
         IFACEMETHOD(put_Height)(DOUBLE value) override { return This()->put_Height(value); }
         IFACEMETHOD(get_MaxHeight)(_Out_ DOUBLE* pValue) override { return This()->get_MaxHeight(pValue); }
@@ -111,6 +113,8 @@ namespace DirectUI
         IFACEMETHOD(get_DispatcherQueue)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Dispatching::IDispatcherQueue** ppValue) override;
         IFACEMETHOD(get_ExtendsContentIntoTitleBar)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_ExtendsContentIntoTitleBar)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_HasTransparentBackground(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_HasTransparentBackground(BOOLEAN value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_Height(_Out_ DOUBLE* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_Height(DOUBLE value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_MaxHeight(_Out_ DOUBLE* pValue);
@@ -203,7 +207,8 @@ namespace DirectUI
         
         
         
-
+        
+        
 
         // Attached properties.
 
