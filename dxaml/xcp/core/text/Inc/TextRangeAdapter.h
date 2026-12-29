@@ -138,7 +138,7 @@ public:
     static _Check_return_ HRESULT ValidateAndAdjust(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ const CPlainTextPosition& nextPosition, _In_ CTextRangeAdapter* pTextRangeAdapter, _Out_opt_ bool* doAgain = nullptr);
     static _Check_return_ HRESULT ExpandToCharacter(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount);
     static _Check_return_ HRESULT ExpandToFormat(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount);
-    static _Check_return_ HRESULT ExpandToWord(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount);
+    static _Check_return_ HRESULT ExpandToWord(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount, _In_ bool countOnlyStepsOverText);
     static _Check_return_ HRESULT ExpandToLine(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount, _Out_opt_ bool* pbIsEmptyLine = nullptr);
     static _Check_return_ HRESULT ExpandToParagraph(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount, _Out_ bool* doExecuteForNextUnit);
     static _Check_return_ HRESULT ExpandToPage(_In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count);

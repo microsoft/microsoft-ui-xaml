@@ -417,31 +417,14 @@ _Check_return_ HRESULT CTextRangeAdapter::ExpandToEnclosingUnit(_In_ UIAXcp::Tex
         }
         break;
     case UIAXcp::TextUnit_Word :
-    {
-        IFC_RETURN(ExpandToWord(UIAXcp::TextPatternRangeEndpoint_Start, this, 1, &moveCount));
-        bool stepBack = (moveCount > 0);
-        if (!stepBack)
+        // Count every step: after the last word, and in an element without words, a step passes only element tags, and the
+        // range still has to expand around the start.
+        IFC_RETURN(ExpandToWord(UIAXcp::TextPatternRangeEndpoint_Start, this, 1, &moveCount, false /* countOnlyStepsOverText */));
+        if (moveCount > 0)
         {
-            // After the last word a step forward passes only element tags: it counts no word and leaves the start
-            // where it is. The word before is still the enclosing one, unless the start can't move at all.
-            const CTextPosition start(m_pStartTextPointer->GetPlainTextPosition());
-            CTextPosition next;
-            TextGravity gravity = LineForwardCharacterForward;
-            IFC_RETURN(CTextBoxHelpers::GetAdjacentWordNavigationBoundaryPosition(
-                m_pStartTextPointer->GetPlainTextPosition().GetTextContainer(),
-                start,
-                FindBoundaryType::ForwardIncludeTrailingWhitespace,
-                TagConversion::Default,
-                &next,
-                &gravity));
-            stepBack = (next != start);
-        }
-        if (stepBack)
-        {
-            IFC_RETURN(ExpandToWord(UIAXcp::TextPatternRangeEndpoint_Start, this, -1, &moveCount));
+            IFC_RETURN(ExpandToWord(UIAXcp::TextPatternRangeEndpoint_Start, this, -1, &moveCount, false /* countOnlyStepsOverText */));
         }
         break;
-    }
     case UIAXcp::TextUnit_Line :
         IFC_RETURN(IsAtEmptyLine(&bIsEmptyLine)); /*Empty line is already an enclosing unit*/
         if (!bIsEmptyLine)
@@ -828,7 +811,7 @@ _Check_return_ HRESULT CTextRangeAdapter::MoveEndpointByUnit(
         IFC_RETURN(ExpandToFormat(endPoint, this, count, &moveCount));
         break;
     case UIAXcp::TextUnit_Word :
-        IFC_RETURN(ExpandToWord(endPoint, this, count, &moveCount));
+        IFC_RETURN(ExpandToWord(endPoint, this, count, &moveCount, true /* countOnlyStepsOverText */));
         break;
     case UIAXcp::TextUnit_Line :
         IFC_RETURN(ExpandToLine(endPoint, this, count, &moveCount, pbIsEmptyLine));
@@ -1370,7 +1353,7 @@ _Check_return_ HRESULT CTextRangeAdapter::ExpandToFormat(_In_ UIAXcp::TextPatter
     return S_OK;
 }
 
-_Check_return_ HRESULT CTextRangeAdapter::ExpandToWord(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount)
+_Check_return_ HRESULT CTextRangeAdapter::ExpandToWord(_In_ UIAXcp::TextPatternRangeEndpoint endPoint, _In_ CTextRangeAdapter* pTextRangeAdapter, _In_ XINT32 count, _Out_ XUINT32* pnCount, _In_ bool countOnlyStepsOverText)
 {
     CPlainTextPosition plainTextPosition;
     XUINT32 moveCount = 0;
@@ -1387,11 +1370,11 @@ _Check_return_ HRESULT CTextRangeAdapter::ExpandToWord(_In_ UIAXcp::TextPatternR
         {
             plainTextPosition = pTextRangeAdapter->m_pEndTextPointer->GetPlainTextPosition();
         }
-        IFC_RETURN(CTextRangeAdapter::MoveByWord(count, &moveCount, &plainTextPosition, true /* countOnlyStepsOverText */));
+        IFC_RETURN(CTextRangeAdapter::MoveByWord(count, &moveCount, &plainTextPosition, countOnlyStepsOverText));
         IFC_RETURN(ValidateAndAdjust(endPoint, plainTextPosition, pTextRangeAdapter, &foundEmptyAdjustedRange));
         if (foundEmptyAdjustedRange)
         {
-            IFC_RETURN(ExpandToWord(endPoint, pTextRangeAdapter, count, pnCount));
+            IFC_RETURN(ExpandToWord(endPoint, pTextRangeAdapter, count, pnCount, countOnlyStepsOverText));
         }
     }
     *pnCount = moveCount;
@@ -1438,8 +1421,8 @@ namespace
     }
 }
 
-// With countOnlyStepsOverText (UI Automation), a step that crosses no text isn't a word: it isn't counted, and the
-// position stays where the last counted step ended. Caret navigation counts every step that moves.
+// With countOnlyStepsOverText (UI Automation moves), a step that crosses no text isn't a word: it isn't counted, and the
+// position stays where the last counted step ended. Caret navigation and ExpandToEnclosingUnit count every step that moves.
 _Check_return_ HRESULT CTextRangeAdapter::MoveByWord(
     _In_ int count,
     _Out_ uint32_t* movedCount,

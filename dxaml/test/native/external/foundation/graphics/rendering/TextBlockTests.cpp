@@ -643,6 +643,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"  <TextBlock x:Name='text' Text='alpha beta gamma'/>"
                     L"  <TextBlock x:Name='run'><Run Text='alpha beta gamma'/></TextBlock>"
                     L"  <RichTextBlock x:Name='rich'><Paragraph>alpha beta gamma</Paragraph></RichTextBlock>"
+                    L"  <TextBlock x:Name='emptyText' Text=''/>"
+                    L"  <TextBlock x:Name='emptyRun'><Run Text=''/></TextBlock>"
+                    L"  <RichTextBlock x:Name='emptyRich'/>"
+                    L"  <RichTextBlock x:Name='emptyParagraph'><Paragraph/></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='object'><Paragraph><InlineUIContainer><Border Width='20' Height='10'/></InlineUIContainer></Paragraph></RichTextBlock>"
+                    L"  <RichTextBlock x:Name='objectAfterEmpty'><Paragraph/><Paragraph><InlineUIContainer><Border Width='20' Height='10'/></InlineUIContainer></Paragraph></RichTextBlock>"
                     L"</StackPanel>"));
                 TestServices::WindowHelper->WindowContent = rootPanel;
             });
@@ -683,6 +689,25 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 { L"rich", Start::AfterLastCharacterWordForward, L"gamma" },
                 { L"rich", Start::DocumentEnd, L"" },
                 { L"rich", Start::LastWordStart, L"gamma" },
+            };
+
+            // Without a word around the start, the range encloses the element tags around it, and so an object there.
+            struct ExpectedWithoutWord
+            {
+                const wchar_t* name;
+                int charactersMoved;    // from the document start
+                int start;              // both ends as positions from the document start
+                int end;
+            };
+
+            const ExpectedWithoutWord expectedWithoutWord[] =
+            {
+                { L"emptyText", 0, 0, 3 },
+                { L"emptyRun", 0, 0, 3 },
+                { L"emptyRich", 0, 0, 0 },
+                { L"emptyParagraph", 0, 0, 1 },
+                { L"object", 0, 0, 3 },
+                { L"objectAfterEmpty", 1, 1, 5 },   // the object's paragraph, with the line break before it
             };
 
             RunOnUIThread([&]()
@@ -738,7 +763,110 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                         e.name, startName, wordsMoved, text->Data(), e.text, match ? L"" : L" MISMATCH");
                     allMatch = allMatch && match;
                 }
-                VERIFY_IS_TRUE(allMatch, L"A word expanded at each start encloses the expected text");
+                for (const ExpectedWithoutWord& e : expectedWithoutWord)
+                {
+                    auto element = safe_cast<FrameworkElement^>(rootPanel->FindName(ref new Platform::String(e.name)));
+                    auto peer = FrameworkElementAutomationPeer::CreatePeerForElement(element);
+                    auto textProvider = safe_cast<xaml_automation::Provider::ITextProvider^>(peer->GetPattern(PatternInterface::Text));
+                    auto document = textProvider->DocumentRange;
+                    auto range = document->Clone();
+                    range->MoveEndpointByUnit(AT::TextPatternRangeEndpoint::Start, AT::TextUnit::Character, e.charactersMoved);
+                    range->ExpandToEnclosingUnit(AT::TextUnit::Word);
+                    const int start = range->CompareEndpoints(AT::TextPatternRangeEndpoint::Start, document, AT::TextPatternRangeEndpoint::Start);
+                    const int end = range->CompareEndpoints(AT::TextPatternRangeEndpoint::End, document, AT::TextPatternRangeEndpoint::Start);
+                    const bool match = start == e.start && end == e.end;
+                    LOG_OUTPUT(L"%s, start after %d characters: ExpandToEnclosingUnit(Word) gives %d to %d; expected %d to %d%s",
+                        e.name, e.charactersMoved, start, end, e.start, e.end, match ? L"" : L" MISMATCH");
+                    allMatch = allMatch && match;
+                }
+                VERIFY_IS_TRUE(allMatch, L"A word expanded at each start encloses the expected text or element tags");
+            });
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: verify that a text range expanded to the last word is the
+        // same range from inside the word and from right after its last character,
+        // and that collapsing it to its end and expanding again doesn't repeat it.
+        //------------------------------------------------------------------------
+        void TextBlockTests::TextRangeExpandToLastWordEndsAtTheSamePosition()
+        {
+            TestCleanupWrapper cleanup;
+
+            StackPanel^ rootPanel = nullptr;
+
+            RunOnUIThread([&]()
+            {
+                rootPanel = safe_cast<StackPanel^>(XamlReader::Load(
+                    L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                    L"  <TextBlock x:Name='text' Text='alpha beta gamma'/>"
+                    L"  <TextBlock x:Name='run'><Run Text='alpha beta gamma'/></TextBlock>"
+                    L"  <RichTextBlock x:Name='rich'><Paragraph>alpha beta gamma</Paragraph></RichTextBlock>"
+                    L"</StackPanel>"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                namespace AT = xaml_automation::Text;
+                const auto startPoint = AT::TextPatternRangeEndpoint::Start;
+                const auto endPoint = AT::TextPatternRangeEndpoint::End;
+
+                // Every row is measured before the check, so each one is logged.
+                bool allMatch = true;
+                for (const wchar_t* name : { L"text", L"run", L"rich" })
+                {
+                    auto element = safe_cast<FrameworkElement^>(rootPanel->FindName(ref new Platform::String(name)));
+                    auto peer = FrameworkElementAutomationPeer::CreatePeerForElement(element);
+                    auto textProvider = safe_cast<xaml_automation::Provider::ITextProvider^>(peer->GetPattern(PatternInterface::Text));
+                    auto document = textProvider->DocumentRange;
+
+                    // The word as expanded from a start this many characters into the text: 'gamma' is 11 to 16.
+                    auto expandAt = [&](int characters)
+                    {
+                        auto range = document->Clone();
+                        range->MoveEndpointByUnit(startPoint, AT::TextUnit::Character, characters);
+                        range->ExpandToEnclosingUnit(AT::TextUnit::Word);
+                        return range;
+                    };
+                    auto inside = expandAt(13);
+                    for (int characters : { 11, 13, 15, 16 })
+                    {
+                        auto range = expandAt(characters);
+                        const bool same = range->Compare(inside);
+                        const int startDifference = range->CompareEndpoints(startPoint, inside, startPoint);
+                        const int endDifference = range->CompareEndpoints(endPoint, inside, endPoint);
+                        const int fromDocumentEnd = range->CompareEndpoints(endPoint, document, endPoint);
+                        Platform::String^ text = range->GetText(-1);
+
+                        // A reader's next step: collapse to the end, expand again.
+                        auto next = range->Clone();
+                        next->MoveEndpointByRange(startPoint, next, endPoint);
+                        next->ExpandToEnclosingUnit(AT::TextUnit::Word);
+                        Platform::String^ nextText = next->GetText(-1);
+
+                        const bool match = same && startDifference == 0 && endDifference == 0 &&
+                            Platform::String::CompareOrdinal(text, L"gamma") == 0 && nextText->IsEmpty();
+                        LOG_OUTPUT(L"%s, start after %d characters: '%s', Compare with the range from inside the word %d, start %d, end %d, end against the document's %d; collapsed to its end and expanded again '%s'%s",
+                            name, characters, text->Data(), same, startDifference, endDifference, fromDocumentEnd, nextText->Data(), match ? L"" : L" MISMATCH");
+                        allMatch = allMatch && match;
+                    }
+
+                    // Read the text word by word, as a screen reader does.
+                    std::wstring words;
+                    auto reader = document->Clone();
+                    reader->MoveEndpointByRange(endPoint, reader, startPoint);
+                    for (int i = 0; i < 6; i++)
+                    {
+                        reader->ExpandToEnclosingUnit(AT::TextUnit::Word);
+                        words += std::wstring(L"[") + reader->GetText(-1)->Data() + L"]";
+                        reader->MoveEndpointByRange(startPoint, reader, endPoint);
+                    }
+                    const bool wordsMatch = words == L"[alpha ][beta ][gamma][][][]";
+                    LOG_OUTPUT(L"%s, word by word: %s%s", name, words.c_str(), wordsMatch ? L"" : L" MISMATCH");
+                    allMatch = allMatch && wordsMatch;
+                }
+                VERIFY_IS_TRUE(allMatch, L"The last word is one range, read once");
             });
         }
 
