@@ -16,6 +16,7 @@
 #include <ReferenceTrackerManager.h>
 
 #include <list>
+#include <thread>
 #include <unordered_map>
 
 using namespace ctl;
@@ -29,6 +30,9 @@ namespace
         STDMETHOD(FoundTrackerTarget)(IReferenceTrackerTarget *target) override { ++CallbacksCount; return S_OK; }
         unsigned CallbacksCount = 0;
     };
+
+    // TrackerTargetReference can only be created by a derived type.
+    struct BookkeepingTrackerPtr : DirectUI::TrackerTargetReference {};
 }
 
 namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace Lifetime {
@@ -311,6 +315,46 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         THROW_IF_FAILED(manager->ReferenceTrackingCompleted());
 
         return 0;
+    }
+
+    // In debug builds a UI thread records each tracker pointer it registers or unregisters while it holds its core's
+    // reference lock. A thread that deletes an object off its UI thread holds the static lock while it takes those
+    // reference locks, so recording a tracker pointer must not wait for the static lock.
+    void LifetimeUnitTests::TrackerPtrBookkeepingDoesNotWaitForStaticLock()
+    {
+#if DBG
+        wil::unique_event staticLockHeld(wil::EventOptions::ManualReset);
+        wil::unique_event releaseStaticLock(wil::EventOptions::ManualReset);
+        std::thread staticLockHolder([&]()
+        {
+            CStaticLock lock;
+            staticLockHeld.SetEvent();
+            releaseStaticLock.wait(30000);
+        });
+        auto releaseHolder = wil::scope_exit([&]()
+        {
+            releaseStaticLock.SetEvent();
+            staticLockHolder.join();
+        });
+        VERIFY_IS_TRUE(staticLockHeld.wait(10000));
+
+        BookkeepingTrackerPtr trackerPtr;
+        wil::unique_event recorded(wil::EventOptions::ManualReset);
+        std::thread recorder([&]()
+        {
+            ReferenceTrackerManager::RegisterTrackerPtr(&trackerPtr, m_dxamlCore);
+            ReferenceTrackerManager::UnregisterTrackerPtr(&trackerPtr, m_dxamlCore);
+            recorded.SetEvent();
+        });
+        const bool recordedWhileStaticLockHeld = recorded.wait(5000);
+
+        // Let the recorder finish either way.
+        releaseHolder.reset();
+        recorder.join();
+        VERIFY_IS_TRUE(recordedWhileStaticLockHeld, L"Recording a tracker pointer doesn't wait for the static lock.");
+#else
+        WEX::Logging::Log::Comment(L"Tracker pointers are recorded only in debug builds.");
+#endif
     }
 
 
