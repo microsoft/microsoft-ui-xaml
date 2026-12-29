@@ -517,6 +517,7 @@ namespace DirectUI
         bool m_isExpanded                           : 1;
         bool m_isOverlayVisible                     : 1;
         bool m_restoreIndexSet                      : 1;
+        bool m_restoreCustomValueOnCancel           : 1;
         bool m_isClosingDueToCancel                 : 1;
         bool m_doKeepInView                         : 1;
 

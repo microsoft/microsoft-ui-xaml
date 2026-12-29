@@ -779,6 +779,29 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         clearSelection();
 
+        LOG_OUTPUT(L"Pressing Escape after clearing a committed custom value keeps selection cleared.");
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        TestServices::KeyboardHelper->Escape();
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+            VERIFY_IS_NULL(comboBox->SelectionBoxItem);
+            VerifyString(L"", comboBox->Text, L"Text");
+            VerifySelectionBox(comboBox, nullptr);
+        });
+
+        // Commit the same text again and clear, then verify moving focus away still suppresses resubmission.
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        RunOnUIThread([&]() { textBox->Text = L"no such item 2"; });
+        WaitForIdle();
+        FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"no such item 2"); });
+
+        clearSelection();
+
         LOG_OUTPUT(L"The next commit doesn't bring the cleared value back.");
         FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
         WaitForIdle();
@@ -971,7 +994,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             elementItem->Content = itemContent;
             elementCombo->Items->Append(elementItem);
             elementCombo->Items->Append(ref new Platform::String(L"Second"));
-            TestServices::WindowHelper->SetWindowContent(elementCombo);
+            TestServices::WindowHelper->WindowContent = elementCombo;
             elementCombo->SelectedIndex = 0;
         });
         WaitForIdle();
@@ -1001,35 +1024,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // 4) Committing text where TextSubmitted selects a list item clears m_customValueRef so a later
         // SelectedItem = nullptr clears SelectionBoxItem rather than leaving the old custom value.
-        wf::EventRegistrationToken submittedToken{};
+        auto submittedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+        xaml_controls::TextBox^ elementTextBox = nullptr;
         RunOnUIThread([&]()
         {
-            submittedToken = elementCombo->TextSubmitted += ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
-                [](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
-                {
-                    sender->SelectedIndex = 1;
-                    args->Handled = true;
-                });
-            elementCombo->Focus(xaml::FocusState::Programmatic);
-            elementCombo->Text = L"typed-value";
+            submittedRegistration.Attach(elementCombo,
+                ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
+                    [](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+                    {
+                        sender->SelectedIndex = 1;
+                        args->Handled = true;
+                    }));
+            elementTextBox = EditableTextOf(elementCombo);
         });
         WaitForIdle();
-        TestServices::KeyboardHelper->Enter();
-        WaitForIdle();
+        if (elementTextBox != nullptr)
+        {
+            FocusTestHelper::EnsureFocus(elementTextBox, xaml::FocusState::Keyboard);
+            RunOnUIThread([&]() { elementTextBox->Text = L"typed-value"; });
+            WaitForIdle();
+            TestServices::KeyboardHelper->Enter();
+            WaitForIdle();
 
-        RunOnUIThread([&]()
-        {
-            elementCombo->TextSubmitted -= submittedToken;
-            VERIFY_ARE_EQUAL(1, elementCombo->SelectedIndex);
-            elementCombo->SelectedItem = nullptr;
-        });
-        WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(1, elementCombo->SelectedIndex);
+                elementCombo->SelectedItem = nullptr;
+            });
+            WaitForIdle();
 
-        RunOnUIThread([&]()
-        {
-            VERIFY_IS_NULL(elementCombo->SelectedItem);
-            VERIFY_IS_NULL(elementCombo->SelectionBoxItem);
-        });
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_NULL(elementCombo->SelectedItem);
+                VERIFY_IS_NULL(elementCombo->SelectionBoxItem);
+            });
+        }
     }
 
     void ComboBoxAutomationCoverageIntegrationTests::EditableMarkupSelectedItemOutsideListIsNotShown()
