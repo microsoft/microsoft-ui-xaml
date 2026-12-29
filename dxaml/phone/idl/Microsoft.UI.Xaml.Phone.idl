@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -307,7 +308,8 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty ConfirmationButtonsVisibleProperty{ get; };
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
-        [constructor_name("Microsoft.UI.Xaml.Controls.IPickerFlyoutFactory2")]
+        [feature(Feature_ExperimentalApi)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IPickerFlyoutFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] PickerFlyout();
         }
