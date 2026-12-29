@@ -198,6 +198,8 @@ static class ModeLab
         public bool Ok { get; set; }
         public string? Error { get; set; }
         public string? Actual { get; set; }
+        // "# fallback" / "# paint-failed" lines from the stats file: why the immediate renderer stopped painting.
+        public string? RendererIssue { get; set; }
         public string? InputMode { get; set; }
         public double? RefreshHz { get; set; }
         public string? Screenshot { get; set; }
@@ -357,22 +359,45 @@ static class ModeLab
                         {
                             dwmBaseline ??= DwmPrivateMB();
                             await WaitForDwmAsync(dwmBaseline, progress, token);
-                            try
+                            // A run without phase timings is useless: retry it, and if it never gets them, exclude it.
+                            for (int attempt = 1; ; attempt++)
                             {
-                                run = await RunOneAsync(scenario, mode, rep, request, shots, token);
-                            }
-                            catch (Exception ex) when (ex is not OperationCanceledException)
-                            {
-                                // One broken run never ends the lab.
-                                run = new RunResult { Scenario = scenarioId, Mode = modeId, Repeat = rep, Error = "run failed: " + ex.Message };
+                                try
+                                {
+                                    run = await RunOneAsync(scenario, mode, rep, request, shots, token);
+                                }
+                                catch (Exception ex) when (ex is not OperationCanceledException)
+                                {
+                                    // One broken run never ends the lab.
+                                    run = new RunResult { Scenario = scenarioId, Mode = modeId, Repeat = rep, Error = "run failed: " + ex.Message };
+                                }
+                                if (!MissingTimings(run, scenario))
+                                {
+                                    break;
+                                }
+                                string why = run.RendererIssue ?? "no stats lines inside the interaction";
+                                if (attempt > MaxTimingRetries)
+                                {
+                                    run.Ok = false;
+                                    run.Error = $"no phase timings after {attempt} attempts ({why}); excluded";
+                                    break;
+                                }
+                                progress.Report($"    no phase timings ({why}); retrying ({attempt}/{MaxTimingRetries})");
+                                await WaitForDwmAsync(dwmBaseline, progress, token);
                             }
                         }
                         results.Runs.Add(run);
                         progress.Report(run.Ok ? "    " + Summary(scenario, run.Metrics) : "    " + run.Error);
-                        timingsSeen |= run.Metrics.TickMs is not null;
-                        if (MissingTimings(run, scenario))
+                        if (run.Ok && run.RendererIssue is { } issue)
                         {
-                            string warning = $"{scenarioId}/{modeId} repeat {rep}: no phase timings (raw logs kept in diag\\)" +
+                            string warning = $"{scenarioId}/{modeId} repeat {rep}: renderer reported {issue}; part of this run may be Composition";
+                            results.Notes.Add(warning);
+                            progress.Report("    WARNING: " + warning);
+                        }
+                        timingsSeen |= run.Metrics.TickMs is not null;
+                        if (run.Error?.StartsWith("no phase timings", StringComparison.Ordinal) == true)
+                        {
+                            string warning = $"{scenarioId}/{modeId} repeat {rep}: {run.Error} (raw logs in diag\\)" +
                                 (timingsSeen ? "" : ". No run has phase timings yet: check that app\\Microsoft.UI.Xaml.dll is the branch build.");
                             results.Notes.Add(warning);
                             progress.Report("    WARNING: " + warning);
@@ -407,6 +432,8 @@ static class ModeLab
         }
         return results;
     }
+
+    const int MaxTimingRetries = 2;
 
     static bool MissingTimings(RunResult run, Scenario scenario) =>
         run.Ok && !scenario.Idle && run.Metrics.Fps > 0 && run.Metrics.TickMs is null;
@@ -522,6 +549,9 @@ static class ModeLab
             try
             {
                 ParseStats(ReadShared(stats), File.ReadAllLines(log), run.Metrics);
+                var issues = ReadShared(stats).Where(l => l.StartsWith("# fallback ", StringComparison.Ordinal) ||
+                    l.StartsWith("# paint-failed ", StringComparison.Ordinal)).Select(l => l[2..]).Distinct().Take(3).ToList();
+                run.RendererIssue = issues.Count > 0 ? string.Join("; ", issues) : null;
             }
             catch (Exception ex) when (ex is IOException or FormatException)
             {
