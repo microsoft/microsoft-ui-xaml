@@ -59,9 +59,15 @@ namespace UnitTests
         // target writes: "ReportDesignTimeCopyItems" for what VS sees, "ReportBuildCopyItems" for what MSBuild copies.
         private static string[] BuildAndReport(string reportTarget, params string[] properties)
         {
-            Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
+            return BuildAndReportWithTargets(TargetsPath, reportTarget, properties);
+        }
 
-            string dir = Path.Combine(Path.GetDirectoryName(TargetsPath), "CopyToOutputTest_" + Guid.NewGuid().ToString("N"));
+        // The stub project is created in a new folder next to targetsPath.
+        private static string[] BuildAndReportWithTargets(string targetsPath, string reportTarget, params string[] properties)
+        {
+            Assert.IsTrue(File.Exists(targetsPath), "Targets file not found: " + targetsPath);
+
+            string dir = Path.Combine(Path.GetDirectoryName(targetsPath), "CopyToOutputTest_" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
             string projectPath = Path.Combine(dir, "ClassLib.proj");
             string reportPath = Path.Combine(dir, "report.txt");
@@ -95,7 +101,7 @@ namespace UnitTests
                 "  <Target Name='ReportBuildCopyItems' DependsOnTargets='GetCopyToOutputDirectoryItems'>" +
                 "    <WriteLinesToFile File='" + reportPath + "' Lines=\"@(_AllChildProjectItemsWithTargetPath->'%(FullPath)|%(TargetPath)|%(CopyToOutputDirectory)')\" Overwrite='true' />" +
                 "  </Target>" +
-                "  <Import Project='" + TargetsPath + "' />" +
+                "  <Import Project='" + targetsPath + "' />" +
                 "</Project>";
             File.WriteAllText(projectPath, projectXml);
 
@@ -150,6 +156,25 @@ namespace UnitTests
         {
             string[] items = BuildAndReport("ReportDesignTimeCopyItems", "_SupportXbfAsEmbedFileResources=true");
             Assert.AreEqual(0, items.Length, "Items: " + string.Join("; ", items));
+        }
+
+        // The test payload folder can contain characters that are special in XML, such as ' and &.
+        [TestMethod]
+        public void DesignTimeCopyItems_PathWithSpecialCharacters_IsReported()
+        {
+            string root = Path.Combine(Path.GetDirectoryName(TargetsPath), "Lib's & Co_" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                string targetsCopy = Path.Combine(root, Path.GetFileName(TargetsPath));
+                File.Copy(TargetsPath, targetsCopy);
+                string[] items = BuildAndReportWithTargets(targetsCopy, "ReportDesignTimeCopyItems");
+                CollectionAssert.AreEqual(new[] { @"Styles.xbf|ClassLib\Styles.xbf|PreserveNewest" }, items, "Items: " + string.Join("; ", items));
+            }
+            finally
+            {
+                Directory.Delete(root, true);
+            }
         }
     }
 }
