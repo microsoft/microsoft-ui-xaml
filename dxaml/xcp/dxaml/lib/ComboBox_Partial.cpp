@@ -1369,8 +1369,6 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
             // reverting to this value in case selection changes.
             if (spSelectedItem && selectedIndex == -1)
             {
-                m_customValueRef = spSelectedItem;
-
                 // A closed ComboBox doesn't commit a custom value below, so fill the selection box here. The new text
                 // doesn't empty it again, because SetContentPresenter keeps SelectionBoxItem while m_customValueRef is set.
                 // Until the edit mode is set up, for example while markup is loaded, Selector doesn't keep custom values.
@@ -1415,6 +1413,8 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
                     {
                         return S_OK;
                     }
+
+                    m_customValueRef = spSelectedItem;
 
                     if (!isOpen)
                     {

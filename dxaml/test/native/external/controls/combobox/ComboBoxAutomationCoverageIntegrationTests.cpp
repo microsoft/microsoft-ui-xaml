@@ -891,6 +891,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifySelectionBox(comboBox, nullptr);
         });
 
+        // Opening and closing with Escape must not resurrect the cleared item from m_customValueRef.
+        dd.SetOpenAndWait(true);
+        TestServices::KeyboardHelper->Escape();
+        WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(comboBox->SelectedItem);
+            VerifyString(L"", comboBox->Text, L"Text");
+            VerifySelectionBox(comboBox, nullptr);
+        });
+
         // 2) Faceplate TextBlock.Text callback opens the drop-down before SelectionBoxItem is published.
         RunOnUIThread([&]()
         {
