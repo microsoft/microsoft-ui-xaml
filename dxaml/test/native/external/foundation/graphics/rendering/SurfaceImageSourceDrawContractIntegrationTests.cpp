@@ -324,7 +324,13 @@ void SurfaceImageSourceDrawContractIntegrationTests::OversizedSurfaceImageSource
             beginHr = native->BeginDraw(RECT{ 0, 0, width, height }, &surface, &offset);
             if (SUCCEEDED(beginHr))
             {
-                clearHr = devices.Clear(surface.Get(), offset, 32, height, D2D1::ColorF(0.0f, 1.0f, 0.0f, 1.0f));
+                // BeginDraw leaves the contents of the update rectangle undefined, so all of it is written: transparent,
+                // then the green strip on the left.
+                clearHr = devices.Clear(surface.Get(), offset, width, height, D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
+                if (SUCCEEDED(clearHr))
+                {
+                    clearHr = devices.Clear(surface.Get(), offset, 32, height, D2D1::ColorF(0.0f, 1.0f, 0.0f, 1.0f));
+                }
                 endHr = native->EndDraw();
             }
         }

@@ -23,6 +23,7 @@ namespace Win8Xaml.CompilerProxies
         static PropertyInfo _targetPlatformMinVersion;
         static PropertyInfo _codeGenFlagsProperty;
         static PropertyInfo _usingCSWinRTProperty;
+        static PropertyInfo _shouldGenerateDisableXBindProperty;
         static PropertyInfo _unionTypesProperty;
 
         object _instance;
@@ -40,6 +41,7 @@ namespace Win8Xaml.CompilerProxies
             _targetPlatformMinVersion = _xamlProjectInfoType.GetProperty("TargetPlatformMinVersion");
             _codeGenFlagsProperty = _xamlProjectInfoType.GetProperty("CodeGenFlags");
             _usingCSWinRTProperty = _xamlProjectInfoType.GetProperty("UsingCSWinRT");
+            _shouldGenerateDisableXBindProperty = _xamlProjectInfoType.GetProperty("ShouldGenerateDisableXBind");
             _unionTypesProperty = _xamlProjectInfoType.GetProperty("UnionTypes");
         }
 
@@ -110,6 +112,12 @@ namespace Win8Xaml.CompilerProxies
         {
             get { return (bool)_usingCSWinRTProperty.GetValue(_instance, null); }
             set { _usingCSWinRTProperty.SetValue(_instance, value); }
+        }
+
+        public bool ShouldGenerateDisableXBind
+        {
+            get { return (bool)_shouldGenerateDisableXBindProperty.GetValue(_instance, null); }
+            set { _shouldGenerateDisableXBindProperty.SetValue(_instance, value); }
         }
 
         // The union type support, which has to be created with the UnionTypeSupport proxy

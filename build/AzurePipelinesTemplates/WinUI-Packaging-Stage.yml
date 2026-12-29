@@ -14,6 +14,7 @@ stages:
     normalizedConfiguration: 'chk'
   jobs:
   - job: CreateTransportNupkg
+    timeoutInMinutes: 120
     pool:
       type: windows
     variables:

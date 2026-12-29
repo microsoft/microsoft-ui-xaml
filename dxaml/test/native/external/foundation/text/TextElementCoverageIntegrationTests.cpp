@@ -29,6 +29,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return XamlReader::Load(ref new Platform::String((before + c_xmlns + after).c_str()));
         }
 
+        // XamlReader.Load reports a markup value rejected by the property as E_XAMLPARSEFAILED (no test-visible symbol).
+        const HRESULT c_xamlParseFailed = static_cast<HRESULT>(0x802B000A);
+
         // Runs a call that is expected to fail and returns its HRESULT (S_OK if it did not throw).
         template <typename TAction>
         HRESULT CaptureHResult(TAction action)
@@ -125,7 +128,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // An empty C++/CX string is a null HSTRING, which FindName rejects.
             HRESULT hr = CaptureHResult([&]() { r1->FindName(ref new Platform::String(L"")); });
             LOG_OUTPUT(L"FindName(empty) hr=0x%08x", hr);
-            VERIFY_IS_TRUE(FAILED(hr));
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hr);
         });
     }
 
@@ -142,13 +145,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // Not a UIElement/TextElement/flyout.
             HRESULT hr = CaptureHResult([&]() { run->AccessKeyScopeOwner = brush; });
             LOG_OUTPUT(L"Brush owner hr=0x%08x", hr);
-            VERIFY_IS_TRUE(FAILED(hr));
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hr);
             VERIFY_IS_NULL(run->AccessKeyScopeOwner);
 
             // A text element that is not an access key scope.
             hr = CaptureHResult([&]() { run->AccessKeyScopeOwner = span; });
             LOG_OUTPUT(L"Non-scope Span owner hr=0x%08x", hr);
-            VERIFY_IS_TRUE(FAILED(hr));
+            VERIFY_ARE_EQUAL(E_INVALIDARG, hr);
             VERIFY_IS_NULL(run->AccessKeyScopeOwner);
 
             span->IsAccessKeyScope = true;
@@ -157,8 +160,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             // A rejected assignment keeps the previous owner.
             auto otherSpan = ref new Span();
-            VERIFY_IS_TRUE(FAILED(CaptureHResult([&]() { run->AccessKeyScopeOwner = otherSpan; })));
-            VERIFY_IS_TRUE(FAILED(CaptureHResult([&]() { run->AccessKeyScopeOwner = brush; })));
+            VERIFY_ARE_EQUAL(E_INVALIDARG, CaptureHResult([&]() { run->AccessKeyScopeOwner = otherSpan; }));
+            VERIFY_ARE_EQUAL(E_INVALIDARG, CaptureHResult([&]() { run->AccessKeyScopeOwner = brush; }));
             VERIFY_IS_TRUE(AreSame(span, run->AccessKeyScopeOwner));
 
             auto button = ref new Button();
@@ -197,9 +200,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             // Once set, the XamlRoot cannot be cleared (for detached and in-tree elements alike).
             HRESULT hr = CaptureHResult([&]() { detached->XamlRoot = nullptr; });
             LOG_OUTPUT(L"Clear detached XamlRoot hr=0x%08x", hr);
-            VERIFY_IS_TRUE(FAILED(hr));
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, hr);
             VERIFY_IS_TRUE(AreSame(xamlRoot, detached->XamlRoot));
-            VERIFY_IS_TRUE(FAILED(CaptureHResult([&]() { inTree->XamlRoot = nullptr; })));
+            VERIFY_ARE_EQUAL(E_UNEXPECTED, CaptureHResult([&]() { inTree->XamlRoot = nullptr; }));
             VERIFY_IS_TRUE(AreSame(xamlRoot, inTree->XamlRoot));
         });
     }
@@ -278,7 +281,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 {
                     HRESULT hr = CaptureHResult([&]() { paragraph->Margin = margin; });
                     LOG_OUTPUT(L"Margin {%f,%f,%f,%f} hr=0x%08x", margin.Left, margin.Top, margin.Right, margin.Bottom, hr);
-                    VERIFY_IS_TRUE(FAILED(hr));
+                    VERIFY_ARE_EQUAL(E_INVALIDARG, hr);
                     VERIFY_IS_TRUE(AreEqual(initial, paragraph->Margin));
                 }
 
@@ -318,7 +321,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     LOG_OUTPUT(L"EnforceXbfV2Stream=%d: hr=0x%08x for %s", enforceXbfV2Stream, hr, testCase.markup);
                     if (testCase.left < 0)
                     {
-                        VERIFY_IS_TRUE(FAILED(hr));
+                        VERIFY_ARE_EQUAL(c_xamlParseFailed, hr, testCase.markup);
                         continue;
                     }
                     VERIFY_SUCCEEDED(hr, testCase.markup);
