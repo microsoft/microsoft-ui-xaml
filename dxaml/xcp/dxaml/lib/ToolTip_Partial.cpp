@@ -35,7 +35,9 @@ ToolTip::ToolTip()
 
 ToolTip::~ToolTip()
 {
-    VERIFYHR(UnhookOwnerLayoutChangedEvent());
+    // Fails when the ToolTip is destroyed off its UI thread after XAML shut down there; the owner can't raise
+    // LayoutUpdated any more.
+    IGNOREHR(UnhookOwnerLayoutChangedEvent());
     VERIFYHR(UnhookFromXamlIslandRoot());
 
     delete m_pToolTipServicePlacementModeOverride;
@@ -2500,7 +2502,9 @@ _Check_return_ HRESULT ToolTip::GetXamlIslandRootElement(_Outptr_ UIElement** ro
 
     if (owner)
     {
-        CContentRoot* contentRoot = VisualTree::GetContentRootForElement(static_cast<DependencyObject*>(owner.Get())->GetHandle());
+        // After XAML shut down on the owner's thread, the owner has no core object and there's no root to find.
+        CDependencyObject* ownerHandle = static_cast<DependencyObject*>(owner.Get())->GetHandle();
+        CContentRoot* contentRoot = ownerHandle ? VisualTree::GetContentRootForElement(ownerHandle) : nullptr;
         if (contentRoot && contentRoot->GetXamlIslandRootNoRef())
         {
             auto rootNoRef = contentRoot->GetVisualTreeNoRef()->GetRootElementNoRef();

@@ -40,6 +40,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(XamlRootKeptPastXamlShutdownReportsDefaults)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that a XamlRoot kept while Xaml shuts down with the thread's DispatcherQueue reports default values when it is read on that thread afterwards.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OpenToolTipReleasedOffThreadAfterXamlShutdown)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that a ToolTip that's open when its window closes and Xaml shuts down on the window's thread can be released on another thread.")
+        END_TEST_METHOD()
     };
 
 } } } } } }
