@@ -149,6 +149,21 @@ public:
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(BrushTransition_ElementLeavesTree)
+        TEST_METHOD_PROPERTY(L"Description", L"Removing an element drops its pending and running brush transitions.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(BrushTransition_DetachedAfterDeviceLost)
+        TEST_METHOD_PROPERTY(L"Description", L"A detached element doesn't queue a brush transition, even if the device was lost while it was collapsed.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(ListViewItemPresenterBrushTransition_FirstDraw)
+        TEST_METHOD_PROPERTY(L"Description", L"A ListViewItemPresenter that starts out selected doesn't fade in on its first draw.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
     //void RenderTest(Platform::String^ fileName);
