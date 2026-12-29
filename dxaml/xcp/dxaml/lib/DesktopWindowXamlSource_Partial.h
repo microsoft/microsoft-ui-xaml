@@ -32,7 +32,13 @@ namespace DirectUI
         _Check_return_ HRESULT put_SystemBackdropImpl(_In_opt_ xaml::Media::ISystemBackdrop* iSystemBackdrop);
 
         _Check_return_ xaml_hosting::IXamlIslandRoot* GetXamlIslandRootNoRef();
-        void PrepareToClose() { m_xamlIsland->PrepareToClose(); }
+        void PrepareToClose()
+        {
+            if (m_xamlIsland)
+            {
+                m_xamlIsland->PrepareToClose();
+            }
+        }
         _Check_return_ HRESULT UpdateContentIsland(bool initialize);
 
         // Called by DesktopWindowImpl before Initialize(WindowId); a WinUI Window isn't a Win32 dialog host.
@@ -70,6 +76,12 @@ namespace DirectUI
         _Check_return_ HRESULT QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject) override;
 
     private:
+
+        // Close() (app- or bridge-initiated) releases the island; later calls must not touch it.
+        _Check_return_ HRESULT CheckNotClosed() const
+        {
+            return m_xamlIsland ? S_OK : RO_E_CLOSED;
+        }
 
         HWND GetChildHwnd() const
         {
