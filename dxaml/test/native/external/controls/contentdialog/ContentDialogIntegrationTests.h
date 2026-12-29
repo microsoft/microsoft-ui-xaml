@@ -425,6 +425,16 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ButtonClickCanceledAfterHideKeepsClosingTransition)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that canceling a button click whose deferral the app held while it called Hide doesn't finish the close before the closing transition has played.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DialogClosedWhileItsPopupsOpenCanBeShownAgain)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog that the app closes from a property callback while the dialog opens its popups finishes closing once, leaves no popup, and can be shown again.")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(DialogRemovedFromPageCanBeShownAgain)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that a dialog shown from the page can be shown again after the app removed it from the page, whether it was open or closed when removed.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
@@ -652,6 +662,7 @@ private:
     static void HideAndWaitForClose(TestDialog& entry);
     static xaml_controls::Button^ CreatePageWithButton();
     static void CloseDialogPopupDirectly(xaml_controls::ContentDialog^ dialog);
+    void VerifyDialogClosedWhileItsPopupsOpen(int testCase);
     static void HideTestDialogsIfShowing(std::vector<TestDialog*> entries);
 
     void CanOpenAndClose();

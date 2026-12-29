@@ -912,10 +912,10 @@ _Check_return_ HRESULT ContentDialog::OnCommandButtonClicked(
 
                     IFC_RETURN(spThis.Cast<ContentDialog>()->HideInternal(result));
                 }
-                else if (spThis.Cast<ContentDialog>()->m_popupChildUnloadedEventHandler)
+                else if (spThis.Cast<ContentDialog>()->m_popupChildUnloadedEventHandler && !spThis.Cast<ContentDialog>()->m_hideInProgress)
                 {
-                    // The popup opened for this show, but may have closed while the app held the deferral. If so,
-                    // finish closing now.
+                    // The popup opened for this show, but may have closed without Hide() while the app held the deferral.
+                    // If so, finish closing now. After a Hide(), the end of the closing transition does that.
                     IFC_RETURN(spThis.Cast<ContentDialog>()->OnPopupChildUnloaded(nullptr, nullptr));
                 }
             }
@@ -1164,7 +1164,8 @@ _Check_return_ HRESULT ContentDialog::DeferredOpenPopup(_In_ wf::IAsyncOperation
     // after the dialog has been hidden so make sure the dialog is still showing before
     // actually opening them. If it has been shown again since, that show opens them from its
     // own callback, so that it opens the popup only for the show that queued it.
-    if (m_isShowing && m_tpCurrentAsyncOperation.Get() == showOperation)
+    const auto isStillShowing = [&]() { return m_isShowing && m_tpCurrentAsyncOperation.Get() == showOperation; };
+    if (isStillShowing())
     {
         VisualTree* tree = nullptr;
         IFC_RETURN(VisualTree::GetUniqueVisualTreeNoRef(GetHandle(), nullptr /*positionReferenceElement*/, nullptr, &tree));
@@ -1173,11 +1174,22 @@ _Check_return_ HRESULT ContentDialog::DeferredOpenPopup(_In_ wf::IAsyncOperation
         {
             static_cast<CPopup*>(m_tpSmokeLayerPopup.Cast<DirectUI::Popup>()->GetHandle())->SetAssociatedVisualTree(tree);
             IFC_RETURN(m_tpSmokeLayerPopup->put_IsOpen(TRUE));
+
+            // An app's property callback for IsOpen runs inside put_IsOpen, and can close the dialog. Once the close has
+            // finished, nothing is left to open here, even if the app has shown the dialog again.
+            if (!isStillShowing())
+            {
+                return S_OK;
+            }
             UpdateCanDragStatusWindowChrome(false); //disable dragging in custom titlebar
         }
 
         static_cast<CPopup*>(m_tpPopup.Cast<DirectUI::Popup>()->GetHandle())->SetAssociatedVisualTree(tree);
         IFC_RETURN(m_tpPopup->put_IsOpen(TRUE));
+        if (!isStillShowing())
+        {
+            return S_OK;
+        }
 
         // The popup can close without Hide(): the app closes it, or the content that holds this dialog leaves the
         // tree. Watch for that from the start, so that the smoke layer and the ShowAsync operation don't stay behind.
