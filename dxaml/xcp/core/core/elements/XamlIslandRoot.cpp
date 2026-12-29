@@ -276,15 +276,22 @@ _Check_return_ HRESULT CXamlIslandRoot::InitializeContentIsland()
         [weakXamlIslandRoot](ixp::IInputActivationListener*, ixp::IInputActivationListenerActivationChangedEventArgs*)
         -> HRESULT
     {
-        CXamlIslandRoot* that = weakXamlIslandRoot.lock();
+        auto that = weakXamlIslandRoot.lock();
         // Note: m_contentRoot could be null here if this is happening while the DesktopWindowXamlSource is closing.
         if (that && that->m_contentRoot)
         {
             ixp::InputActivationState state = {};
             IFC_RETURN(that->m_inputActivationListener->get_State(&state));
 
-            that->m_contentRoot->SetIsInputActive(state == ixp::InputActivationState::InputActivationState_Activated);
+            const bool isInputActive = (state == ixp::InputActivationState::InputActivationState_Activated);
+            that->m_contentRoot->SetIsInputActive(isInputActive);
             that->m_contentRoot->RaiseXamlRootInputActivationChanged();
+
+            // InputActivationState_None isn't a deactivation, so only Deactivated dismisses popups.
+            if (state == ixp::InputActivationState::InputActivationState_Deactivated)
+            {
+                that->OnIslandDeactivated();
+            }
         }
         return S_OK;
     };
@@ -780,6 +787,85 @@ _Check_return_ HRESULT CXamlIslandRoot::OnIslandLostFocus()
     }
 
     return S_OK;
+}
+
+void CXamlIslandRoot::OnIslandDeactivated()
+{
+    // The island doesn't always get a LostFocus when its top-level window is deactivated. A windowless island (e.g.
+    // one hosted through a ChildSiteLink, like React Native Windows does) keeps its logical focus, so light-dismiss
+    // popups in it would stay open. When the island does get a LostFocus, the popups are already closed and this does
+    // nothing. Windowed popups never take activation, so opening or focusing one doesn't get here.
+    if (!m_contentRoot ||
+        !RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
+            RuntimeFeatureBehavior::RuntimeEnabledFeature::LightDismissOnIslandDeactivation))
+    {
+        return;
+    }
+
+    xref_ptr<CContentRoot> contentRoot(m_contentRoot);
+    CPopupRoot* popupRoot = GetPopupRootNoRef();
+    if (!popupRoot || !popupRoot->HasOpenOrUnloadingPopups())
+    {
+        return;
+    }
+
+    // Like OnIslandLostFocus, keep popups open when focus is in a windowed popup or in an HWND-based component (e.g.
+    // WebView2), but only while a window owned by the island's window is active, e.g. a file picker or dialog opened
+    // from the popup. Switching to an unrelated window (e.g. alt-tab) still dismisses them. Win32 focus has already
+    // left the thread here, so check where XAML focus is instead.
+    CFocusManager* focusManager = contentRoot->GetFocusManagerNoRef();
+    if (focusManager && IsForegroundWindowOwnedByIslandWindow())
+    {
+        if (focusManager->GetFocusedElementComponentHwnd())
+        {
+            return;
+        }
+
+        if (CDependencyObject* focusedElement = focusManager->GetFocusedElementNoRef())
+        {
+            for (CPopup* popup : popupRoot->GetOpenPopupList(true /* includeUnloadingPopups */))
+            {
+                CUIElement* child = popup->GetChildNoRef();
+                if (popup->IsWindowed() && child && (child == focusedElement || child->IsAncestorOf(focusedElement)))
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    // Closing a popup can run app code (e.g. Flyout.Closing) that closes the island, so keep it alive.
+    xref_ptr<CXamlIslandRoot> keepAlive(this);
+    popupRoot->OnIslandLostFocus();
+}
+
+// Returns whether the foreground window is a different window owned (directly or not) by the island's top-level window.
+bool CXamlIslandRoot::IsForegroundWindowOwnedByIslandWindow() const
+{
+    const HWND foregroundHwnd = ::GetForegroundWindow();
+    if (!foregroundHwnd)
+    {
+        return false;
+    }
+
+    HWND islandHwnd = nullptr;
+    ABI::Microsoft::UI::WindowId appWindowId{};
+    if (m_topLevelHost && SUCCEEDED(m_topLevelHost->get_AppWindowId(&appWindowId)) && appWindowId.Value != 0)
+    {
+        IGNOREHR(Windowing_GetWindowFromWindowId(appWindowId, &islandHwnd));
+    }
+    if (!islandHwnd)
+    {
+        islandHwnd = m_contentBridgeWindow;
+    }
+    if (!islandHwnd)
+    {
+        return false;
+    }
+
+    const HWND islandRootHwnd = ::GetAncestor(islandHwnd, GA_ROOT);
+    return foregroundHwnd != islandRootHwnd &&
+        ::GetAncestor(foregroundHwnd, GA_ROOTOWNER) == ::GetAncestor(islandRootHwnd, GA_ROOTOWNER);
 }
 
 // Island text input

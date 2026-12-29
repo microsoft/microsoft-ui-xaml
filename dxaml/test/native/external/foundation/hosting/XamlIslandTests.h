@@ -221,6 +221,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Moving Win32 focus to a sibling HWND while a light-dismiss flyout (non-windowed, windowed, CommandBarFlyout, MenuFlyout submenu) is open in the island closes it without stealing Win32 focus back. Focus moved to the top-level frame, to a hidden HWND or to no HWND is still restored to the island, and with LightDismissFocusRestoreKeepsIslandWin32Focus off the old behavior (focus taken back) is kept.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(LightDismissOnTopLevelWindowDeactivation)
+        TEST_METHOD_PROPERTY(L"Description", L"Deactivating the top-level window closes a non-windowed light-dismiss flyout exactly once without re-activating the window, and keeps flyouts open whose focus is in a windowed popup, a windowed MenuFlyout submenu or a hosted HWND component. Opening, clicking into and keyboard-focusing windowed popups doesn't deactivate the island or dismiss them.")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(LightDismissRestoresIslandWin32FocusWhenPopupHadFocus)
         TEST_METHOD_PROPERTY(L"Description", L"Hiding a light-dismiss flyout (non-windowed, windowed) while it has keyboard focus, or closing a focused MenuFlyout submenu, restores both XAML focus and Win32 focus to the island.")
     END_TEST_METHOD()
