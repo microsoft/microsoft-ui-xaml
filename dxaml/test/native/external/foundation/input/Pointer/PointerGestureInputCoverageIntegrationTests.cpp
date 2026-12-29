@@ -422,8 +422,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         auto parentExitedEvent = std::make_shared<Event>();
         auto parentEnteredEvent = std::make_shared<Event>();
         auto backgroundMovedEvent = std::make_shared<Event>();
+        auto backgroundExitedEvent = std::make_shared<Event>();
         auto childMovedRegistration = CreateSafeEventRegistration(xaml_controls::Border, PointerMoved);
         auto backgroundMovedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerMoved);
+        auto backgroundExitedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerExited);
         auto childExitedRegistration = CreateSafeEventRegistration(xaml_controls::Border, PointerExited);
         auto parentExitedRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerExited);
         auto parentEnteredRegistration = CreateSafeEventRegistration(xaml_controls::Grid, PointerEntered);
@@ -449,6 +451,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     backgroundMovedEvent->Set();
                 }
             }));
+
+        backgroundExitedRegistration.Attach(background, ref new xaml_input::PointerEventHandler(
+            [backgroundExitedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                backgroundExitedEvent->Set();
+            }));
+
+        // The first MoveMouse of a test also moves the mouse over the window and out to the taskbar. The PointerExited of
+        // that trip can arrive after the mouse is back in the window, and it would end the hover of the child. So go to an
+        // empty part of the window first and wait for it there.
+        LOG_OUTPUT(L"Move over the window background and wait until the mouse has left the window once.");
+        TestServices::InputHelper->MoveMouse(wf::Point(500.0f, 400.0f));
+        backgroundExitedEvent->WaitForDefault();
+        backgroundExitedRegistration.Detach();
+        TestServices::WindowHelper->WaitForIdle();
 
         LOG_OUTPUT(L"Hover the child.");
         TestServices::InputHelper->MoveMouse(child);
