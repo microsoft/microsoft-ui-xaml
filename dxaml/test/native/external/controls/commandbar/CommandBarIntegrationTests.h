@@ -162,6 +162,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(DoesStayInPlaceWhenOpenedAsPopupChildWithDifferentFlowDirection)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a LeftToRight CommandBar that is the direct child of a parented RightToLeft Popup does not move when it opens.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(DoesCloseBeforeButtonClickHandlersExecute)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that after clicking on an AppBarButton, the CommandBar closes before the button's click handlers execute.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
