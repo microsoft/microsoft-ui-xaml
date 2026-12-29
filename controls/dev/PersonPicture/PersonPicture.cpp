@@ -87,7 +87,14 @@ void PersonPicture::LoadImageAsync(
         }));
     }));
 
-    m_profilePictureReadAsync.set(operation);
+    if (version == m_profilePictureVersion)
+    {
+        m_profilePictureReadAsync.set(operation);
+    }
+    else
+    {
+        operation.Cancel();
+    }
 }
 
 winrt::AutomationPeer PersonPicture::OnCreateAutomationPeer()
@@ -512,11 +519,21 @@ void PersonPicture::UpdateControlForContact(bool isNewContact)
     // Cancellation of any previously-activated tasks will mitigate race conditions.
     // It can't stop a picture that is already open, but that one has the old version.
     // It can run code of the app, so the contact is only read after it.
-    ++m_profilePictureVersion;
+    if (isNewContact)
+    {
+        // Clear any previous contact's photo before Cancel() can re-entrantly update Contact.
+        m_contactImageSource.set(nullptr);
+    }
+
+    const auto version = ++m_profilePictureVersion;
     if (auto profilePictureReadAsync = m_profilePictureReadAsync.get())
     {
         m_profilePictureReadAsync.set(nullptr);
         profilePictureReadAsync.Cancel();
+        if (m_profilePictureVersion != version)
+        {
+            return;
+        }
     }
 
     winrt::Contact contact = Contact();
