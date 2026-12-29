@@ -535,6 +535,7 @@ static_assert(sizeof(CRichEditBox::m_bAcceptsReturn) == sizeof(bool), "Incorrect
 static_assert(sizeof(CRichEditBox::m_textAlignment) == sizeof(uint8_t), "Incorrect size for CRichEditBox::m_textAlignment");
 static_assert(sizeof(CRichEditBox::m_pInputScope) == sizeof(nullptr_t), "Incorrect size for CRichEditBox::m_pInputScope");
 static_assert(sizeof(CRichEditBox::m_isColorFontEnabled) == sizeof(bool), "Incorrect size for CRichEditBox::m_isColorFontEnabled");
+static_assert(sizeof(CRichEditBox::m_bIsDocumentEnabled) == sizeof(bool), "Incorrect size for CRichEditBox::m_bIsDocumentEnabled");
 static_assert(sizeof(CRichEditBox::m_bIsReadOnly) == sizeof(bool), "Incorrect size for CRichEditBox::m_bIsReadOnly");
 static_assert(sizeof(CRichEditBox::m_isSpellCheckEnabled) == sizeof(bool), "Incorrect size for CRichEditBox::m_isSpellCheckEnabled");
 static_assert(sizeof(CRichEditBox::m_bIsTelemetryCollectionEnabled) == sizeof(bool), "Incorrect size for CRichEditBox::m_bIsTelemetryCollectionEnabled");
@@ -16831,6 +16832,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     {
         (METHODPFN)OFFSET(CRichEditBox, m_isColorFontEnabled), // Offset. Cast to METHODPFN to force it into the union.
         &CUIElement::NWSetContentAndBoundsDirty, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.RichEditBox.IsDocumentEnabled
+    {
+        (METHODPFN)OFFSET(CRichEditBox, m_bIsDocumentEnabled), // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
     },
