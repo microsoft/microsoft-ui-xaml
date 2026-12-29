@@ -1637,6 +1637,144 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // A screen reader gets the name that the app gives a button of any kind, however and whenever the app gives it, and also
+        // when it is the same word as the built-in name. While the app gives none, the button has its built-in name.
+        [TestMethod]
+        public void InkToolbarButtonsKeepNameFromApp()
+        {
+            const string xmlns = "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:controls='using:Microsoft.UI.Xaml.Controls'";
+
+            foreach (var (type, builtInWord, builtInName) in new[]
+            {
+                ("InkToolbarBallpointPenButton", "Ballpoint pen", "Ballpoint pen"),
+                ("InkToolbarEraserButton", "Eraser", "Eraser"),
+                ("InkToolbarStencilButton", "Ruler", "Measuring tools, Ruler"),
+                ("InkToolbarRulerButton", "Ruler", "Ruler"),
+            })
+            {
+                StackPanel root = null;
+
+                // Each way to give a name: in markup and the name that the button has with it, then in code, and how to take it back.
+                var ways = new (string Description, string Markup, string NameAtFirst, Action<FrameworkElement, string> Give, Action<FrameworkElement> TakeBack)[]
+                {
+                    ("a name", "AutomationProperties.Name='From markup'", "From markup",
+                        (button, name) => AutomationProperties.SetName(button, name),
+                        button => button.ClearValue(AutomationProperties.NameProperty)),
+                    ("a name next to a label", "AutomationProperties.Name='From markup' AutomationProperties.LabeledBy='{Binding ElementName=caption}'", "From markup",
+                        (button, name) =>
+                        {
+                            AutomationProperties.SetName(button, name);
+                            AutomationProperties.SetLabeledBy(button, root.Children[0]);
+                        },
+                        button =>
+                        {
+                            button.ClearValue(AutomationProperties.NameProperty);
+                            button.ClearValue(AutomationProperties.LabeledByProperty);
+                        }),
+                    ("a label", "AutomationProperties.LabeledBy='{Binding ElementName=caption}'", "From a caption",
+                        (button, name) =>
+                        {
+                            ((TextBlock)root.Children[1]).Text = name;
+                            AutomationProperties.SetLabeledBy(button, root.Children[1]);
+                        },
+                        button => button.ClearValue(AutomationProperties.LabeledByProperty)),
+                    ("a style", "Style='{StaticResource Named}'", "From a style",
+                        (button, name) =>
+                        {
+                            var style = new Style(button.GetType());
+                            style.Setters.Add(new Setter(AutomationProperties.NameProperty, name));
+                            button.Style = style;
+                        },
+                        button => button.ClearValue(FrameworkElement.StyleProperty)),
+                    // The binding has no value at first, and loses it again at the end.
+                    ("a binding", "AutomationProperties.Name='{Binding}'", builtInName,
+                        (button, name) => button.DataContext = name,
+                        button => button.DataContext = null),
+                };
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // Two captions, then two buttons for each way: one that has the name from markup, and one that gets it after loading.
+                    root = (StackPanel)XamlReader.Load(
+                        $"<StackPanel {xmlns}>" +
+                        "<StackPanel.Resources>" +
+                        $"<Style x:Key='Named' TargetType='controls:{type}'><Setter Property='AutomationProperties.Name' Value='From a style' /></Style>" +
+                        "</StackPanel.Resources>" +
+                        "<TextBlock x:Name='caption' Text='From a caption' /><TextBlock />" +
+                        string.Concat(ways.Select(way => $"<controls:{type} {way.Markup} /><controls:{type} />")) +
+                        "</StackPanel>");
+                    Content = root;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    // Only the last button gets its binding here. The one before it has to keep the binding from markup.
+                    ((FrameworkElement)root.Children.Last()).SetBinding(AutomationProperties.NameProperty, new global::Microsoft.UI.Xaml.Data.Binding());
+
+                    for (int i = 0; i < ways.Length; i++)
+                    {
+                        foreach (var (child, nameAtFirst, moment) in new[]
+                        {
+                            (2 * i + 2, ways[i].NameAtFirst, "from markup"),
+                            (2 * i + 3, builtInName, "after loading"),
+                        })
+                        {
+                            var button = (FrameworkElement)root.Children[child];
+                            var description = $"{type}, {ways[i].Description} {moment}";
+                            VerifyAccessibleName(nameAtFirst, button, $"{description}, at first");
+                            ways[i].Give(button, builtInWord);
+                            VerifyAccessibleName(builtInWord, button, $"{description}, changed to the built-in word");
+                            ways[i].Give(button, "From code");
+                            VerifyAccessibleName("From code", button, $"{description}, changed");
+                            ways[i].TakeBack(button);
+                            VerifyAccessibleName(builtInName, button, $"{description}, taken back");
+                        }
+                    }
+                });
+            }
+        }
+
+        // Selecting another tool or another stencil keeps the name from the app, also one from a binding. The built-in name of
+        // the stencil button follows the selected stencil.
+        [TestMethod]
+        public void InkToolbarButtonsKeepNameFromAppWhenSelectionChanges()
+        {
+            InkToolbarBallpointPenButton pen = null;
+            var toolbar = LoadToolbar(t =>
+            {
+                pen = new InkToolbarBallpointPenButton();
+                AutomationProperties.SetName(pen, "Signature pen");
+                t.Children.Add(pen);
+            }, withCanvas: false);
+            if (toolbar == null) { return; }
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreSame(pen, toolbar.ActiveTool, "Precondition: the first pen should be the active tool.");
+                VerifyAccessibleName("Signature pen, selected", pen, "The active pen named by the app");
+                toolbar.ActiveTool = toolbar.GetToolButton(InkToolbarTool.Pencil);
+                Verify.AreEqual(InkToolbarTool.Pencil, toolbar.ActiveTool?.ToolKind, "Precondition: the pencil should be the active tool now.");
+                VerifyAccessibleName("Signature pen", pen, "The pen named by the app, after another tool was selected");
+
+                var stencil = toolbar.GetMenuButton(InkToolbarMenuKind.Stencil) as InkToolbarStencilButton;
+                Verify.IsNotNull(stencil, "The default toolbar should have a stencil button.");
+                if (stencil == null) { return; }
+                VerifyAccessibleName("Measuring tools, Ruler", stencil, "The stencil button without a name from the app");
+                stencil.SelectedStencil = InkToolbarStencilKind.Protractor;
+                VerifyAccessibleName("Measuring tools, Protractor", stencil, "The stencil button without a name from the app, after the protractor was selected");
+
+                // The binding gives the word of the selected stencil. It is the app's all the same.
+                stencil.SetBinding(AutomationProperties.NameProperty, new global::Microsoft.UI.Xaml.Data.Binding());
+                stencil.DataContext = "Protractor";
+                stencil.SelectedStencil = InkToolbarStencilKind.Ruler;
+                VerifyAccessibleName("Protractor", stencil, "The stencil button with a bound name, after the ruler was selected");
+                stencil.DataContext = "Geometry tools";
+                VerifyAccessibleName("Geometry tools", stencil, "The stencil button after its bound name has changed");
+            });
+        }
+
         // The built-in toggle templates have no flyout direction states, but an app template can add the
         // ButtonFlyoutDirectionStates group the tool buttons use. A toggle with such a template starts in BottomDirection
         // when no toolbar has given it a placement yet, and inside a toolbar it follows ButtonFlyoutPlacement like the tool
@@ -2165,6 +2303,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // ---- Helpers --------------------------------------------------------------------------------------------
+
+        // Checks the name that a screen reader gets.
+        private static void VerifyAccessibleName(string expected, UIElement element, string description)
+        {
+            var peer = element == null ? null : FrameworkElementAutomationPeer.CreatePeerForElement(element);
+            Verify.IsNotNull(peer, $"{description}: should have an automation peer.");
+            Verify.AreEqual(expected, peer?.GetName(), $"{description}: name for screen readers.");
+        }
 
         private sealed class StencilParts
         {

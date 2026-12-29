@@ -45,7 +45,9 @@ namespace Parser
 #include "CValue.h"
 #include <xcpdebug.h>
 
-enum DebugAllocationClass;
+#if XCP_MONITOR
+#include "XcpAllocationDebug.h"
+#endif
 
 //------------------------------------------------------------------------
 //
