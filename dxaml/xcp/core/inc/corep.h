@@ -1623,6 +1623,8 @@ public:
 
     // Perform deferred operation for each entry in m_deferredAnimationOperationQueue (and optionally failed-tick operations)
     _Check_return_ HRESULT FlushDeferredAnimationOperationQueue(bool doDeferredOperation = true, bool includeFailedTickOperations = false);
+    // Move pending deferred animation operations from a failed tick off the shared queue
+    void DeferFailedTickAnimationOperations();
     // Queue an animation operation to be performed at a later time
     void EnqueueDeferredAnimationOperation(_In_ std::shared_ptr<CDeferredAnimationOperation> deferredAnimationOperation);
     // Remove from the queue any animation operations that match the set of DO/DP pairs

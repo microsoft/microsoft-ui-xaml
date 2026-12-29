@@ -3451,6 +3451,16 @@ CCoreServices::EnqueueDeferredAnimationOperation(
     IFCFAILFAST(SetHasDeferredAnimationOperationsEventSignaledStatus(TRUE /* bSignaled */));
 }
 
+void
+CCoreServices::DeferFailedTickAnimationOperations()
+{
+    while (!m_deferredAnimationOperationQueue.empty())
+    {
+        m_failedTickDeferredAnimationOperationQueue.emplace_back(std::move(m_deferredAnimationOperationQueue.front()));
+        m_deferredAnimationOperationQueue.pop_front();
+    }
+}
+
 // Remove from the queue any animation operations that match the set of DO/DP pairs
 void
 CCoreServices::RemoveMatchingDeferredAnimationOperations(_In_ CDependencyObject* targetObject, KnownPropertyIndex targetPropertyIndex)
@@ -4416,11 +4426,7 @@ _Check_return_ HRESULT CCoreServices::Tick(
         // work. They are invoked after the next Tick that succeeds.
         if (FAILED(hrTick))
         {
-            while (!m_deferredAnimationOperationQueue.empty())
-            {
-                m_failedTickDeferredAnimationOperationQueue.emplace_back(std::move(m_deferredAnimationOperationQueue.front()));
-                m_deferredAnimationOperationQueue.pop_front();
-            }
+            DeferFailedTickAnimationOperations();
             IFC_RETURN(hrTick);
         }
         IFC_RETURN(FlushDeferredAnimationOperationQueue(true /*doDeferredOperation*/, true /*includeFailedTickOperations*/));
@@ -6766,7 +6772,7 @@ CCoreServices::NWDrawTree(
         // (to tick normal Storyboards) with newTimelinesOnly == false, and once after layout (to tick animations kicked
         // off by layout) with newTimelinesOnly == true. When we decide whether there are animations active, we need to
         // look at both these places and combine the result.
-        IFC(pTimeMgrNoRef->Tick(
+        HRESULT hrNewTick = pTimeMgrNoRef->Tick(
             TRUE /* newTimelinesOnly */,
             TRUE /* processIATargets */,
             m_pNWWindowRenderTarget->GetDCompTreeHost()->GetMainDevice(),
@@ -6776,7 +6782,12 @@ CCoreServices::NWDrawTree(
             false /* tickOnlyTimers */,
             &newAnimationsCheckForAnimationComplete,
             &newAnimationsHasActiveFiniteAnimations
-            ));
+            );
+        if (FAILED(hrNewTick))
+        {
+            DeferFailedTickAnimationOperations();
+            IFC(hrNewTick);
+        }
 
         checkForAnimationComplete |= newAnimationsCheckForAnimationComplete;
         hasActiveFiniteAnimations |= newAnimationsHasActiveFiniteAnimations;
