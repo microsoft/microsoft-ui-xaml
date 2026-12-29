@@ -1,0 +1,3 @@
+<Project>
+  <!-- Standalone app on the WinUI package: do not import repo build defaults. -->
+</Project>

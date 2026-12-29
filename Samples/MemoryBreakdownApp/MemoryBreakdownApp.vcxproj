@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unpackaged, self-contained x64 app on the local WinUI component package.
+     Versions must match packages.config. IXPVersion can be set to a local compositor package. -->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{5D3B8A53-0C0E-4E57-9E0A-7B0F6B0F2C11}</ProjectGuid>
+    <ProjectName>MemoryBreakdownApp</ProjectName>
+    <RootNamespace>MemoryBreakdownApp</RootNamespace>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>16.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>false</AppContainerApplication>
+    <AppxPackage>false</AppxPackage>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <WindowsTargetPlatformVersion Condition="'$(WindowsTargetPlatformVersion)'==''">10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <UseWinUI>true</UseWinUI>
+    <WebView2UseWinRT>true</WebView2UseWinRT>
+    <CppWinRTOptimized>true</CppWinRTOptimized>
+    <MinimalCoreWin>true</MinimalCoreWin>
+
+    <Pkgs>$(MSBuildThisFileDirectory)packages\</Pkgs>
+    <WinUIVersion Condition="'$(WinUIVersion)'==''">3.0.0-dev</WinUIVersion>
+    <IXPVersion Condition="'$(IXPVersion)'==''">2.6.6-experimental</IXPVersion>
+    <FoundationVersion Condition="'$(FoundationVersion)'==''">2.6.6-experimental</FoundationVersion>
+    <BaseVersion Condition="'$(BaseVersion)'==''">2.6.6-experimental</BaseVersion>
+    <PkgWinUI>$(Pkgs)Microsoft.WindowsAppSDK.WinUI.$(WinUIVersion)\build\native\Microsoft.WindowsAppSDK.WinUI</PkgWinUI>
+    <PkgIXP>$(Pkgs)Microsoft.WindowsAppSDK.InteractiveExperiences.$(IXPVersion)\build\native\Microsoft.WindowsAppSDK.InteractiveExperiences</PkgIXP>
+    <PkgFoundation>$(Pkgs)Microsoft.WindowsAppSDK.Foundation.$(FoundationVersion)\build\native\Microsoft.WindowsAppSDK.Foundation</PkgFoundation>
+    <PkgBase>$(Pkgs)Microsoft.WindowsAppSDK.Base.$(BaseVersion)\build\native\Microsoft.WindowsAppSDK.Base</PkgBase>
+    <PkgMsix>$(Pkgs)Microsoft.Windows.SDK.BuildTools.MSIX.1.7.20250508.1\build\Microsoft.Windows.SDK.BuildTools.MSIX</PkgMsix>
+    <PkgCppWinRT>$(Pkgs)Microsoft.Windows.CppWinRT.2.0.230706.1\build\native\Microsoft.Windows.CppWinRT</PkgCppWinRT>
+    <PkgWebView2>$(Pkgs)Microsoft.Web.WebView2.1.0.3719.77\build\native\Microsoft.Web.WebView2</PkgWebView2>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <!-- Imports are unconditional so a missing or mismatched package stops the build. -->
+  <Import Project="$(PkgWinUI).props" />
+  <Import Project="$(PkgFoundation).props" />
+  <Import Project="$(PkgIXP).props" />
+  <Import Project="$(PkgBase).props" />
+  <Import Project="$(PkgMsix).props" />
+  <Import Project="$(PkgCppWinRT).props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <DesktopCompatible>true</DesktopCompatible>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(MSBuildThisFileDirectory)bin\ixp-$(IXPVersion)\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)obj\ixp-$(IXPVersion)\$(Platform)\$(Configuration)\</IntDir>
+    <GeneratedFilesDir>$(IntDir)Generated Files\</GeneratedFilesDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <WarningLevel>Level4</WarningLevel>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <AdditionalOptions>%(AdditionalOptions) /bigobj /utf-8</AdditionalOptions>
+      <PreprocessorDefinitions>NOMINMAX;DISABLE_XAML_GENERATED_MAIN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>d3d11.lib;dxgi.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp" />
+    <Manifest Include="app.manifest" />
+    <None Include="packages.config" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+    <Import Project="$(PkgWinUI).targets" />
+    <Import Project="$(PkgBase).targets" />
+    <Import Project="$(PkgIXP).targets" />
+    <Import Project="$(PkgFoundation).targets" />
+    <Import Project="$(PkgMsix).targets" />
+    <Import Project="$(PkgCppWinRT).targets" />
+    <Import Project="$(PkgWebView2).targets" />
+  </ImportGroup>
+</Project>
