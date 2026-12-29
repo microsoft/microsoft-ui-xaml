@@ -39,6 +39,12 @@ HRESULT DirectUI::RichEditBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -172,6 +178,15 @@ IFACEMETHODIMP DirectUI::RichEditBoxGenerated::put_IsColorFontEnabled(BOOLEAN va
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsColorFontEnabled, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::get_IsCtrlTabEnabled(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsCtrlTabEnabled, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::put_IsCtrlTabEnabled(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::RichEditBox_IsCtrlTabEnabled, value));
 }
 IFACEMETHODIMP DirectUI::RichEditBoxGenerated::get_IsReadOnly(_Out_ BOOLEAN* pValue)
 {
@@ -1056,6 +1071,12 @@ HRESULT DirectUI::RichEditBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outpt
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxStaticsFeature_HeaderPlacement)))
     {
@@ -1197,6 +1218,10 @@ IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_DescriptionProperty(_Out_ ABI::
 IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_HeaderPlacement, ppValue));
+}
+IFACEMETHODIMP DirectUI::RichEditBoxFactory::get_IsCtrlTabEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::RichEditBox_IsCtrlTabEnabled, ppValue));
 }
 
 

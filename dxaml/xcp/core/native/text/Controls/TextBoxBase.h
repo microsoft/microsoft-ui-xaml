@@ -361,6 +361,8 @@ protected:
 
     bool IsSecondaryInputScopeDefault() const;
 
+    virtual bool ShouldProcessKeyMessage(_In_ CEventArgs* pEventArgs);
+
     _Check_return_ HRESULT EnterImpl(_In_ CDependencyObject *namescopeOwner, _In_ EnterParams params) override;
 
 private:
@@ -397,8 +399,6 @@ private:
     bool FocusOnPointerReleased(_In_ CPointerEventArgs* pPointerEventArgs);
 
     bool UseMultiLineMode() const;
-
-    bool ShouldProcessKeyMessage(_In_ CEventArgs* pEventArgs);
 
     _Check_return_ HRESULT IsFrozen(_Out_ bool& isFrozen);
 
