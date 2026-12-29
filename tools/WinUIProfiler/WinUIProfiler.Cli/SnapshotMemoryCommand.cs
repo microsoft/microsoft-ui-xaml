@@ -54,14 +54,22 @@ internal static class SnapshotMemoryCommand
             else if (shared)
             {
                 var items = objects.Items.Where(item => item.Use == MemoryObjectMap.Shared).ToArray();
+                var oneUser = objects.Items.Where(item => item.Use == MemoryObjectMap.OneUser).ToArray();
                 if (json)
                 {
                     SnapshotCommands.WriteJson(output, new
                     {
-                        schemaVersion = 1, command = "snapshot memory", captureId, status = objects.Status, total = objects.Totals.Shared, shared = items, notes = objects.Notes
+                        schemaVersion = 1, command = "snapshot memory", captureId, status = objects.Status, total = objects.Totals.Shared, shared = items,
+                        oneUserTotal = objects.Totals.OneUser, oneUser, notes = objects.Notes
                     });
                 }
-                else WriteItems(output, captureId, objects, "Shared resources", objects.Totals.Shared, items);
+                else
+                {
+                    output.WriteLine($"Snapshot {captureId:D} ({objects.Status})");
+                    WriteItems(output, SharedName(objects), objects.Totals.Shared, items);
+                    if (objects.Totals.OneUser is { } part) WriteItems(output, OneUserName, part, oneUser);
+                    foreach (var note in objects.Notes) output.WriteLine(note);
+                }
             }
             else
             {
@@ -77,7 +85,9 @@ internal static class SnapshotMemoryCommand
                 }
                 else
                 {
-                    WriteItems(output, captureId, objects, "Objects without a user", objects.Totals.NoUser, items);
+                    output.WriteLine($"Snapshot {captureId:D} ({objects.Status})");
+                    WriteItems(output, "Objects without a user", objects.Totals.NoUser, items);
+                    foreach (var note in objects.Notes) output.WriteLine(note);
                     WriteUnmatched(output, objects, int.MaxValue);
                 }
             }
@@ -197,12 +207,13 @@ internal static class SnapshotMemoryCommand
         output.WriteLine("By layer, type and call site:");
         WriteRows(output, attribution.Rows, token, 15);
         output.WriteLine();
-        output.WriteLine($"Belongs to one layer: {Percent(coverage.LayerPercent)}; with memory shared by all layers: {Percent(coverage.LayerOrSharedPercent)}");
+        var inferred = coverage.InferredBytes > 0;
+        output.WriteLine($"Belongs to one layer: {Percent(coverage.LayerPercent)}{(inferred ? $" ({Percent(coverage.LayerPercentWithInferred)} with inferred memory)" : "")}; " +
+            $"with memory shared by all layers: {Percent(coverage.LayerOrSharedPercent)}{(inferred ? $" ({Percent(coverage.LayerOrSharedPercentWithInferred)})" : "")}");
         output.WriteLine($"Has a type, call site or category: {Percent(coverage.DetailPercent)} (types {Kilobytes(coverage.TypeBytes)}, functions {Kilobytes(coverage.FunctionBytes)}, " +
             $"addresses only {Kilobytes(coverage.CallSiteBytes)}, categories {Kilobytes(coverage.CategoryBytes)}, unnamed {Kilobytes(coverage.UnnamedBytes)})");
-        if (coverage.InferredBytes > 0)
-            output.WriteLine($"With {Kilobytes(coverage.InferredBytes).Trim()} of inferred memory, which is not in these figures: {Percent(coverage.LayerPercentWithInferred)} one layer, " +
-                $"{Percent(coverage.LayerOrSharedPercentWithInferred)} with shared memory, {Percent(coverage.DetailPercentWithInferred)} with a type, call site or category");
+        if (inferred)
+            output.WriteLine($"Inferred memory: {Kilobytes(coverage.InferredBytes)}. It is only in the figures in brackets; with it, {Percent(coverage.DetailPercentWithInferred)} has a type, call site or category");
         if (attribution.Unnamed.Count > 0) output.WriteLine("Largest parts without a layer or a name:");
         foreach (var part in attribution.Unnamed)
             output.WriteLine($"{Kilobytes(part.Bytes),16}  {part.What}{(part.Where is null ? "" : $" ({part.Where})")}");
@@ -239,8 +250,13 @@ internal static class SnapshotMemoryCommand
         static MemoryObjectItem WithoutUsers(MemoryObjectItem item) => item with { Users = [] };
     }
 
-    private static bool IsWhole(MemoryObjectMap objects) => objects.Totals.Elements.OmittedObjects + objects.Totals.Shared.OmittedObjects +
-        objects.Totals.NoUser.OmittedObjects == 0 && objects.Items.All(item => item.Use != MemoryObjectMap.Shared || item.Users.Count == item.UserCount);
+    private const string OneUserName = "Resources that one element uses";
+    // Older snapshots don't separate the resources with one user.
+    private static string SharedName(MemoryObjectMap objects) =>
+        objects.Totals.OneUser is null ? "Shared resources" : "Resources that several elements use";
+
+    private static bool IsWhole(MemoryObjectMap objects) => objects.Totals.Elements.OmittedObjects + (objects.Totals.OneUser?.OmittedObjects ?? 0) +
+        objects.Totals.Shared.OmittedObjects + objects.Totals.NoUser.OmittedObjects == 0 && objects.Items.All(item => item.Use != MemoryObjectMap.Shared || item.Users.Count == item.UserCount);
 
     private static void WriteObjects(TextWriter output, MemoryObjectMap objects)
     {
@@ -248,18 +264,28 @@ internal static class SnapshotMemoryCommand
         output.WriteLine();
         output.WriteLine($"By element ({objects.Status}):");
         void Part(string name, MemoryObjectPart part) => output.WriteLine($"{Kilobytes(part.ResidentBytes),16}  {name}: {Count(part.Objects)} objects, {Kilobytes(part.Bytes)} allocated");
-        Part("Elements", totals.Elements);
-        Part("Shared resources", totals.Shared);
+        if (totals.OneUser is { } oneUser)
+        {
+            output.WriteLine($"{Kilobytes(totals.OneElementResidentBytes),16}  Used by one element:");
+            Part("  Elements", totals.Elements);
+            Part($"  {OneUserName}", oneUser);
+        }
+        else
+        {
+            Part("Elements", totals.Elements);
+        }
+        Part(SharedName(objects), totals.Shared);
         Part("Objects without a user", totals.NoUser);
         output.WriteLine($"{Kilobytes(totals.NoObject.ResidentBytes),16}  Tagged memory that no object claims: {Count(totals.NoObject.Blocks)} blocks, {Kilobytes(totals.NoObject.Bytes)} allocated");
         if (totals.Changed.Blocks > 0)
             output.WriteLine($"{Kilobytes(totals.Changed.ResidentBytes),16}  Freed or changed before the objects were read: {Count(totals.Changed.Blocks)} blocks");
         output.WriteLine($"{Kilobytes(totals.OtherResidentBytes),16}  Memory without a tag");
-        foreach (var use in new[] { MemoryObjectMap.Element, MemoryObjectMap.Shared })
+        foreach (var (use, title) in new[] { (MemoryObjectMap.Element, "Largest elements:"), (MemoryObjectMap.OneUser, "Largest resources that one element uses:"),
+            (MemoryObjectMap.Shared, totals.OneUser is null ? "Largest shared resources:" : "Largest resources that several elements use:") })
         {
             var items = objects.Items.Where(item => item.Use == use).Take(5).ToArray();
             if (items.Length == 0) continue;
-            output.WriteLine(use == MemoryObjectMap.Element ? "Largest elements:" : "Largest shared resources:");
+            output.WriteLine(title);
             foreach (var item in items) WriteItem(output, item);
         }
         WriteUnmatched(output, objects, 0);
@@ -269,9 +295,8 @@ internal static class SnapshotMemoryCommand
         foreach (var note in objects.Notes) output.WriteLine(note);
     }
 
-    private static void WriteItems(TextWriter output, Guid captureId, MemoryObjectMap objects, string title, MemoryObjectPart part, MemoryObjectItem[] items)
+    private static void WriteItems(TextWriter output, string title, MemoryObjectPart part, MemoryObjectItem[] items)
     {
-        output.WriteLine($"Snapshot {captureId:D} ({objects.Status})");
         output.WriteLine($"{title}: {Count(part.Objects)}, {Kilobytes(part.ResidentBytes)} in the private working set, {Kilobytes(part.Bytes)} allocated");
         foreach (var item in items)
         {
@@ -280,7 +305,6 @@ internal static class SnapshotMemoryCommand
             if (item.UserCount > item.Users.Count) output.WriteLine($"{"",16}    {Count(item.UserCount - item.Users.Count)} more users");
         }
         if (part.Objects > items.Length) output.WriteLine($"{Count(part.Objects - items.Length)} smaller ones are not listed.");
-        foreach (var note in objects.Notes) output.WriteLine(note);
     }
 
     private static void WriteUnmatched(TextWriter output, MemoryObjectMap objects, int maximum)
@@ -303,8 +327,11 @@ internal static class SnapshotMemoryCommand
         output.WriteLine($"Snapshot {captureId:D} ({objects.Status})");
         output.WriteLine($"{usage.Id} {Named(usage.TypeName, usage.Name)}");
         output.WriteLine($"Counts for this object: {Kilobytes(usage.Own.Sum(item => item.ResidentBytes))} in the private working set, {Kilobytes(usage.Own.Sum(item => item.Bytes))} allocated, {Count(usage.Own.Sum(item => item.Blocks))} blocks");
-        output.WriteLine($"Uses {Count(usage.Shared.Count)} shared resources. Each counts once for all its users, so don't add these to the line above:");
-        foreach (var item in usage.Shared) WriteItem(output, item);
+        var alone = usage.Shared.Where(item => item.Use == MemoryObjectMap.OneUser).ToArray();
+        output.WriteLine($"Resources that only it uses: {Count(alone.Length)}, {Kilobytes(alone.Sum(item => item.ResidentBytes))} in the private working set");
+        foreach (var item in alone) WriteItem(output, item);
+        output.WriteLine($"Uses {Count(usage.Shared.Count - alone.Length)} shared resources. Each counts once for all its users, so don't add these to the lines above:");
+        foreach (var item in usage.Shared.Except(alone)) WriteItem(output, item);
         if (isCut) output.WriteLine("The snapshot lists only the largest objects and the first users of each, so more can be missing.");
         if (objects.Status != MemoryObjectMap.Complete) output.WriteLine(NotAllRead);
         foreach (var note in objects.Notes) output.WriteLine(note);
@@ -313,7 +340,7 @@ internal static class SnapshotMemoryCommand
     private static void WriteItem(TextWriter output, MemoryObjectItem item) =>
         output.WriteLine($"{Kilobytes(item.ResidentBytes),16}  {item.Id} {Named(item.TypeName ?? MemoryObjectKinds.Label(item.Kind), item.Name)}" +
             (item.Kind == "resource" && item.TypeName is not null ? $" ({MemoryObjectKinds.Label(item.Kind)})" : "") +
-            (item.Use == MemoryObjectMap.Shared ? $", {Count(item.UserCount)} {(item.UserCount == 1 ? "user" : "users")}" : "") +
+            (item.Use is MemoryObjectMap.OneUser or MemoryObjectMap.Shared ? $", {Count(item.UserCount)} {(item.UserCount == 1 ? "user" : "users")}" : "") +
             $", {Kilobytes(item.Bytes)} allocated");
 
     private static string Named(string? type, string? name) => name is null ? type ?? "unknown type" : $"{type ?? "unknown type"} '{name}'";

@@ -17,7 +17,7 @@ namespace WinUIProfiler.Engine.Ingestion;
 internal readonly record struct WarpRegion(ulong Allocation, ulong Reserved, int WarpObjects, int OtherObjects);
 
 // WARP, the software Direct3D device, gets its texture memory from the kernel, so no tag or call stack names it. What shows whose it is
-// are the WARP objects that point into it. They are read after the walk, while the process runs, and only from pages that were resident.
+// are the WARP objects that point into it. They are read after the walk, while the process runs, and only from resident pages.
 internal static class WarpMemoryCheck
 {
     internal delegate bool Reader(ulong address, Span<byte> buffer);
@@ -85,20 +85,13 @@ internal static class WarpMemoryCheck
         Path.GetFileName(new string(mapping.Path)).Equals("d3d10warp.dll", StringComparison.OrdinalIgnoreCase);
 
     [SupportedOSPlatform("windows")]
-    internal static unsafe WarpRegion[] Read(ProcessInstanceKey target, NativeLedgerCapture native, CancellationToken token)
+    internal static WarpRegion[] Read(ProcessInstanceKey target, NativeLedgerCapture native, CancellationToken token)
     {
-        const uint VmRead = 0x10, QueryInformation = 0x400;
-        using var process = OpenProcess(VmRead | QueryInformation, false, target.ProcessId);
+        using var process = OpenProcess(ResidentMemory.Access, false, target.ProcessId);
         if (process.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), "The process could not be opened.");
         if (!GetProcessTimes(process, out var created, out _, out _, out _)) throw new Win32Exception(Marshal.GetLastWin32Error());
         if (target.CreationTimeFileTime is { } expected && expected != created) throw new InvalidOperationException("The process exited.");
-        return Run(native, (address, buffer) =>
-        {
-            fixed (byte* data = buffer)
-            {
-                return ReadProcessMemory(process, (nuint)address, data, (nuint)buffer.Length, out var done) && done == (nuint)buffer.Length;
-            }
-        }, allocation => Reserved(process, allocation), token);
+        return Run(native, (address, buffer) => ResidentMemory.Read(process, address, buffer), allocation => Reserved(process, allocation), token);
     }
 
     private static unsafe ulong Reserved(SafeProcessHandle process, ulong allocation)
@@ -137,9 +130,4 @@ internal static class WarpMemoryCheck
     [DllImport("kernel32.dll", ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nuint VirtualQueryEx(SafeProcessHandle process, nuint address, out RegionInformation information, nuint size);
-
-    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern unsafe bool ReadProcessMemory(SafeProcessHandle process, nuint address, void* buffer, nuint size, out nuint read);
 }

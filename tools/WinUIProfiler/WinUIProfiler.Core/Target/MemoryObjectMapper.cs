@@ -47,12 +47,14 @@ internal static class MemoryObjectMapper
         }
 
         var elements = Part(MemoryObjectMap.Element);
+        var oneUser = Part(MemoryObjectMap.OneUser);
         var shared = Part(MemoryObjectMap.Shared);
         var noUser = Part(MemoryObjectMap.NoUser);
         var changed = memory.Items.Count(item => item.Changed);
         var noObject = new MemoryObjectPart(use.NoObjectResident, use.NoObjectBytes,
-            memory.Items.Length - changed - elements.Blocks - shared.Blocks - noUser.Blocks, 0);
-        var tagged = elements.ResidentBytes + shared.ResidentBytes + noUser.ResidentBytes + use.NoObjectResident + use.ChangedResident;
+            memory.Items.Length - changed - elements.Blocks - oneUser.Blocks - shared.Blocks - noUser.Blocks, 0);
+        var tagged = elements.ResidentBytes + oneUser.ResidentBytes + shared.ResidentBytes + noUser.ResidentBytes +
+            use.NoObjectResident + use.ChangedResident;
         var notes = graph.Notes.Take(58).Select(Shorten).ToList();
         if (graph.Notes.Count > notes.Count) notes.Add($"{graph.Notes.Count - notes.Count:N0} more notes were left out.");
         if (changed != 0) notes.Add($"{changed:N0} tagged allocations were freed, or could not be checked, before the objects were read.");
@@ -64,7 +66,7 @@ internal static class MemoryObjectMapper
         if (use.Limited) notes.Add("There were too many links between the objects. Memory that was not yet assigned is listed as having no object.");
         var map = new MemoryObjectMap(MemoryObjectMap.CurrentVersion, graph.Complete && !use.Limited ? MemoryObjectMap.Complete : MemoryObjectMap.Partial,
             [.. graph.Rundowns.Take(MaximumProducers).Select(Producer)],
-            new(total, elements, shared, noUser, noObject, new(use.ChangedResident, use.ChangedBytes, changed, 0), total - tagged, use.SameMemoryBytes),
+            new(total, elements, shared, noUser, noObject, new(use.ChangedResident, use.ChangedBytes, changed, 0), total - tagged, use.SameMemoryBytes, oneUser),
             items,
             [.. use.Mismatches.Take(MaximumMismatches).Select(item => new MemoryObjectMismatch(Hex(item.Object), Hex(item.Address),
                 Size(item.Expected), Size(item.Found), item.Reason))], use.Mismatches.Count,
@@ -75,8 +77,12 @@ internal static class MemoryObjectMapper
         return (map, new(graph, use, owners));
     }
 
-    internal static string UseOf(ObjectMemory item) =>
-        !item.Shared ? MemoryObjectMap.Element : item.Users.Length != 0 ? MemoryObjectMap.Shared : MemoryObjectMap.NoUser;
+    internal static string UseOf(ObjectMemory item) => !item.Shared ? MemoryObjectMap.Element : item.Users.Length switch
+    {
+        0 => MemoryObjectMap.NoUser,
+        1 => MemoryObjectMap.OneUser,
+        _ => MemoryObjectMap.Shared
+    };
 
     internal static string LayerOf(uint layer) => MemoryLayers.Of(layer) ?? MemoryAttribution.UnknownLayer;
 

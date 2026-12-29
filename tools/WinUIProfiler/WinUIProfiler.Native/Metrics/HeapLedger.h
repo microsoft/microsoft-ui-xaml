@@ -5,6 +5,7 @@
 #include <functional>
 #include <map>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace wup::detail
@@ -19,8 +20,8 @@ struct LedgerRegion
     std::vector<uint8_t> pages;
     std::vector<uint16_t> covered; // heap regions only: bytes of each page that already have an owner
     std::vector<uint16_t> reached; // heap regions only: where the last owned range of each page ends
-    std::vector<uint8_t> copy;
-    std::vector<uint8_t> unreadable;
+    std::vector<uint8_t> copy; // only the pages that were resident at the walk
+    std::vector<uint32_t> slots; // once copied: 1 + the position of each page in copy, 0 if it is not there
 };
 
 class LedgerRegions
@@ -32,7 +33,8 @@ public:
     uint64_t AllocationBytes(uint64_t base) const;
 };
 
-// Reads go to the target only until Seal; after that every byte comes from the copies.
+// Reads go to the target only until Seal; after that every byte comes from the copies. Reading a page that is not resident would
+// bring it into the working set and make the next walk larger, so such pages are not read.
 class LedgerReader
 {
 public:
@@ -40,6 +42,11 @@ public:
         LedgerRegions& regions, const LedgerApi& api, HANDLE process, uint64_t limit, std::function<bool()> held);
     bool Copy(LedgerRegion& region);
     bool Read(uint64_t address, void* output, size_t bytes);
+    // Leaves zeros for pages that are not resident and adds their number to absent.
+    bool ReadResident(uint64_t address, void* output, size_t bytes, uint64_t& absent);
+    // Whether Read may read all of these bytes.
+    bool Allowed(uint64_t address, size_t bytes);
+    static uint64_t ResidentBytes(const LedgerRegion& region);
     // Returns zero and remembers the failure, so a parser can read a whole record and then check once.
     template <typename T>
     T Get(uint64_t address)
@@ -53,6 +60,10 @@ public:
         return value;
     }
     bool TakeFailure();
+    // Whether the failure that TakeFailure returned last was a page that is not resident.
+    bool failure_absent() const { return taken_absent_; }
+    // Pages that were needed but are not resident.
+    size_t absent() const { return absent_.size(); }
     void Seal() { sealed_ = true; }
     bool stopped() const { return stopped_; }
     // For long work between reads. False once the suspension is over.
@@ -73,7 +84,10 @@ private:
     uint64_t copied_ = 0;
     std::function<bool()> held_;
     std::unordered_map<uint64_t, std::vector<uint8_t>> pages_;
+    std::unordered_set<uint64_t> absent_;
     bool failed_ = false;
+    bool failed_absent_ = false;
+    bool taken_absent_ = false;
     bool sealed_ = false;
     bool stopped_ = false;
     bool over_limit_ = false;
@@ -136,6 +150,7 @@ private:
     bool Claim(const Heap& heap, uint64_t address, bool copy);
     bool Fits(uint64_t start, uint64_t end);
     void Confine(uint64_t address);
+    std::vector<uint64_t> Links(Heap& heap, uint64_t head, const wchar_t* text);
     void DiscoverNt(Heap& heap);
     void DiscoverSegment(Heap& heap);
     void ParseNt(Heap& heap);
@@ -145,9 +160,11 @@ private:
     void ParseVs(Heap& heap, uint64_t start, uint64_t end);
     Entry Decode(const Heap& heap, uint64_t address);
     void Cover(Heap& heap, uint64_t start, uint64_t end, uint32_t split);
-    void Block(Heap& heap, uint64_t start, uint64_t header, uint64_t requested, uint64_t end, uint32_t backend);
-    static void Error(Heap& heap, const wchar_t* text, uint64_t address);
+    void Block(Heap& heap, uint64_t start, uint64_t header, uint64_t requested, uint64_t end, uint32_t backend,
+        bool sizeUnknown = false);
+    void Error(Heap& heap, const wchar_t* text, uint64_t address);
     uint64_t Bits(uint64_t address, const BitField& field);
+    uint64_t Unused(uint64_t end, bool& unknown);
     LedgerRegions& regions_;
     LedgerReader& reader_;
     const HeapLayout& layout_;

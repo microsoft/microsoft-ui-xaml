@@ -218,6 +218,18 @@ internal static class MemoryAttributionTests
         Holds(value, 56, "xaml", "type", "CButton");
         Require(value.HeapStacks is { Available: true, BlocksMatched: 4, BlocksWithoutStack: 1, SizeMismatches: 1, EventsLost: 0, Reason: null },
             $"The stack counts are wrong: {value.HeapStacks}");
+        // The exact size of these blocks is unknown, so the recorded one only has to fit.
+        LedgerBlock[] unsized = [.. blocks.Select(block => block with { SizeUnknown = 1, RequestedBytes = block.RequestedBytes + 7 })];
+        unsized[1].RequestedBytes = 15;
+        tags = new(true, [new() { Module = Xaml, Layer = 2 }], [Entry(Heap + 0x700, 56, Xaml + 0x100), Entry(Heap + 0x600, 56, Xaml + 0x100)], [], []);
+        value = Attribution(Build(Capture([Region(Heap, LedgerCategory.Heap, 1), .. Images()], [HeapWith(Heap, 0, unsized, 1)], unsized,
+            mappings: Modules(), tags: tags), stacks));
+        Require(value.TagTables[0] is { Matched: 1, SizeMismatches: 1 } && value.HeapStacks is { BlocksMatched: 4, SizeMismatches: 1 },
+            $"Blocks of unknown size must be matched when the recorded size fits: {value.TagTables[0]} {value.HeapStacks}");
+        tags = new(true, [], [], [], [], Unsearched: true);
+        Require(With(stacks).Notes.Any(note => note.StartsWith("No allocation tags were found", StringComparison.Ordinal)) &&
+            !With(stacks).Notes.Any(note => note.StartsWith("No DLL", StringComparison.Ordinal)), "An incomplete search can't say that no DLL has tags.");
+        tags = new(true, [new() { Module = Xaml, Layer = 2 }], [Entry(Heap + 0x700, 56, Xaml + 0x100)], [], []);
         foreach (var incomplete in new[] { stacks with { EventsLost = 5 }, stacks with { Problem = "The trace stopped." } })
         {
             value = With(incomplete);

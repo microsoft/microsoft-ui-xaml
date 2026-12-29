@@ -323,7 +323,7 @@ internal static class NativeMetricAbi
         internal uint ReleaseFailed;
         internal uint CoreClrLoaded;
         internal uint TagsRead;
-        internal uint Reserved;
+        internal uint HeapPagesAbsent;
         internal fixed char Reason[TextLength];
         internal fixed char HeapReason[TextLength];
     }
@@ -361,13 +361,14 @@ internal static class NativeMetricAbi
         internal ulong RequestedBytes;
         internal ulong ResidentBytes;
         internal uint HeapIndex;
-        internal uint Backend;
+        internal ushort Backend;
+        internal ushort SizeUnknown;
     }
     [StructLayout(LayoutKind.Sequential, Pack = 8)]
     internal struct LedgerThread
     {
         internal uint ThreadId;
-        internal uint Reserved;
+        internal uint TebAbsent;
         internal ulong Teb;
         internal ulong StartAddress;
         internal ulong StackAllocation;

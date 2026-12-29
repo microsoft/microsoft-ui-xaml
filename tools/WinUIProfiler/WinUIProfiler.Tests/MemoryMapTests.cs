@@ -33,6 +33,7 @@ internal static class MemoryMapTests
         Cycles();
         ProgressEnds();
         LedgerWithObjects();
+        OneUserIsNotShared();
         UnknownDll();
         LimitedJoinIsPartial();
         TagsAreReadAgain();
@@ -114,6 +115,45 @@ internal static class MemoryMapTests
         }) Throws<InvalidDataException>(() => MemoryLedgerCodec.Validate(capture.Ledger with { Objects = changed }), $"A wrong {what} must be rejected.");
     }
 
+    // A resource with one user counts for that element, and moves to the shared part with a second one.
+    private static void OneUserIsNotShared()
+    {
+        LedgerBlock[] blocks = [Heaped(1, 10), Heaped(2, 20), Heaped(3, 30), Heaped(4, 40)];
+        MemoryLedger Ledger(params (int From, int To)[] links)
+        {
+            var rundown = new Rundown(Xaml, 2, 1).Object(blocks[0].Address, 1).Object(blocks[1].Address, 1)
+                .Object(blocks[2].Address, 5, shared: true).Object(blocks[3].Address, 5, shared: true);
+            foreach (var (from, to) in links) rundown.Link(blocks[from].Address, blocks[to].Address);
+            var ledger = MemoryAttributionTests.Build(Walk(blocks, [.. blocks.Select(Tagged)]), objects: new(MemoryMapAssembler.Assemble(rundown.End(), [Xaml], 50), new bool[4])).Ledger;
+            CheckSums(ledger);
+            return MemoryLedgerCodec.Validate(JsonSerializer.Deserialize<MemoryLedger>(JsonSerializer.SerializeToUtf8Bytes(ledger))!);
+        }
+
+        var ledger = Ledger((0, 2), (0, 3), (1, 3));
+        var value = ledger.Objects!;
+        var totals = value.Totals;
+        Require(totals is { Elements.ResidentBytes: 30, OneUser: { ResidentBytes: 30, Objects: 1 }, Shared: { ResidentBytes: 40, Objects: 1 }, OneElementResidentBytes: 60 },
+            $"Only the resource with two users is shared: {totals}");
+        var one = value.Items.Single(item => item.Use == MemoryObjectMap.OneUser);
+        Require(one.UserCount == 1 && one.Users.Single().Id == MemoryObjectMapper.Hex(blocks[0].Address), "The only user must be named.");
+        Require(Ledger((0, 2), (1, 2), (0, 3), (1, 3)).Objects!.Totals is { OneUser.Objects: 0, Shared.ResidentBytes: 70 }, "With a second user the resource is shared.");
+        Require(MemoryLedgerCollector.Summarize(ledger).Objects!.Totals.OneUser is { ResidentBytes: 30, OmittedObjects: 1 }, "A cut ledger keeps the total.");
+
+        // Snapshots saved before the part existed have these resources in the shared one.
+        var old = value with
+        {
+            Items = [.. value.Items.Select(item => item.Use == MemoryObjectMap.OneUser ? item with { Use = MemoryObjectMap.Shared } : item)],
+            Totals = totals with { OneUser = null, Shared = new(totals.Shared.ResidentBytes + 30, totals.Shared.Bytes + 30, 2, 2) }
+        };
+        Require(MemoryLedgerCodec.Validate(ledger with { Objects = old }).Objects!.Totals.OneElementResidentBytes == 30, "An older snapshot must still open.");
+        foreach (var (what, changed) in new (string, MemoryObjectMap)[]
+        {
+            ("missing part", value with { Totals = totals with { OneUser = null, OtherResidentBytes = totals.OtherResidentBytes + 30 } }),
+            ("sum", value with { Totals = totals with { OneUser = totals.OneUser! with { ResidentBytes = 20 }, OtherResidentBytes = totals.OtherResidentBytes + 10 } }),
+            ("number of users", value with { Items = [.. value.Items.Select(item => item.Use == MemoryObjectMap.OneUser ? item with { UserCount = 2 } : item)] })
+        }) Throws<InvalidDataException>(() => MemoryLedgerCodec.Validate(ledger with { Objects = changed }), $"A wrong {what} must be rejected.");
+    }
+
     // A DLL that this version doesn't know counts like the others, but the result says where its objects are from.
     private static void UnknownDll()
     {
@@ -150,7 +190,8 @@ internal static class MemoryMapTests
     private static void TagsAreReadAgain()
     {
         const ulong Table = 0x1000, Module = 0x20000000;
-        var memory = new byte[0x4000];
+        var memory = new byte[0x5000];
+        var absent = ulong.MaxValue;
         void Write(ulong address, params uint[] values)
         {
             for (var i = 0; i < values.Length; i++) BitConverter.TryWriteBytes(memory.AsSpan((int)address + 4 * i), values[i]);
@@ -158,7 +199,7 @@ internal static class MemoryMapTests
 
         bool Read(ulong address, Span<byte> buffer)
         {
-            if (address + (ulong)buffer.Length > (ulong)memory.Length) return false;
+            if (address + (ulong)buffer.Length > Math.Min(absent, (ulong)memory.Length)) return false;
             memory.AsSpan((int)address, buffer.Length).CopyTo(buffer);
             return true;
         }
@@ -179,6 +220,13 @@ internal static class MemoryMapTests
         var (changed, unreadable) = MemoryTagCheck.Run(tags, Read, CancellationToken.None);
         Require(changed.SequenceEqual([false, false, false, false, true, true, true, true]) && unreadable == 1,
             $"Tags that are different must be found: {string.Join(",", changed)}, {unreadable} parts not read.");
+        // The second shard's buffer now starts 16 bytes before a page that isn't resident. The entries before it still count.
+        absent = 0x4000;
+        Write(Table + 192 + 24, 0x3FF0);
+        Write(0x3FF0, 0x700000 | 2 | 4, 0, 8, 0x200);
+        (changed, unreadable) = MemoryTagCheck.Run(tags, Read, CancellationToken.None);
+        Require(!changed[0] && !changed[2] && changed[3] && unreadable == 1, "Pages outside the working set must be left out, and only their tags.");
+        Write(Table + 192 + 24, 0x3000);
         Write(Table + 128, 3); // always being written
         (changed, unreadable) = MemoryTagCheck.Run(tags, Read, CancellationToken.None);
         Require(changed[0] && changed[1] && !changed[2] && unreadable == 2, "Tags that cannot be read must not count.");

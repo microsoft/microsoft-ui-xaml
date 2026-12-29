@@ -275,6 +275,11 @@ internal static class MemoryLedgerTests
     private const int LiveChildVirtualBytes = 5 << 20;
     private static readonly int[] LiveChildHeapSizes = [40, 1000, 30_000, 3_000_000];
 
+    private const int LiveChildTouchedBytes = 8 << 20;
+    private const long LiveChildPageNoise = 16; // measured: 0
+    private const long LiveChildHiddenPages = 96; // pages that the counter includes but a walk can't see; measured: 74 to 75
+    private static long Pages(ulong value, ulong baseline) => ((long)value - (long)baseline) / 4096;
+
     [SupportedOSPlatform("windows")]
     private static async Task LiveChildAsync(string library)
     {
@@ -287,19 +292,38 @@ internal static class MemoryLedgerTests
             NtdllSymbols symbols;
             try { symbols = await MemoryLedgerCollector.FindSymbolsAsync(CancellationToken.None).WaitAsync(TimeSpan.FromMinutes(1)); }
             catch (TimeoutException) { symbols = new(null, null, "The symbol server did not answer."); }
-            MemoryLedger ledger = null!;
-            MemoryLedgerDetail? detail = null;
-            // The child's runtime threads can change its memory between the counter and the walk.
-            for (var attempt = 0; attempt < 5; attempt++)
+            async Task<(LedgerSummary Summary, MemoryLedger Ledger, MemoryLedgerDetail? Detail)> MeasureAsync()
             {
-                (ledger, detail) = MemoryLedgerCollector.Build(MemoryLedgerCollector.Measure(library, MemoryLedgerIntegration.Identify((uint)child.Id),
-                    symbols, MemoryLedger.BeforeInjection, CancellationToken.None), [], CancellationToken.None);
-                if (ledger.VisibleDifferencePercent is { } percent && Math.Abs(percent) <= 1) break;
-                await Task.Delay(500);
+                for (var attempt = 1; ; attempt++)
+                {
+                    var measurement = MemoryLedgerCollector.Measure(library, MemoryLedgerIntegration.Identify((uint)child.Id), symbols,
+                        MemoryLedger.BeforeInjection, CancellationToken.None);
+                    var summary = measurement.Native!.Summary;
+                    // Windows can trim a process at any time. Only a counter that moved during the walk is a reason to measure again.
+                    if (Pages(summary.CounterAfter, summary.CounterBefore) is < -LiveChildPageNoise or > LiveChildPageNoise && attempt < 5)
+                    {
+                        await Task.Delay(500);
+                        continue;
+                    }
+                    var (ledger, detail) = MemoryLedgerCollector.Build(measurement, [], CancellationToken.None);
+                    CheckSums(ledger);
+                    var excess = Pages(summary.VisibleBytes, summary.CounterBefore);
+                    Require(summary.FailedPages == 0 && excess is >= -LiveChildHiddenPages and <= LiveChildPageNoise,
+                        $"The walk found {excess} pages more than the counter, and {summary.FailedPages} pages failed.");
+                    Require(Pages(summary.CounterAfterReads, summary.CounterAfter) <= LiveChildPageNoise, "Reading the heaps must not grow the working set.");
+                    return (summary, ledger, detail);
+                }
             }
-            CheckSums(ledger);
-            Require(ledger.VisibleDifferencePercent is { } difference && Math.Abs(difference) <= 1,
-                $"The walk must be within 1% of the counter, not {ledger.VisibleDifferencePercent}%.");
+            async Task SendAsync(string text)
+            {
+                await child.StandardInput.WriteLineAsync(text);
+                Require(await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)) == "pong", "The process must still run after the walk.");
+            }
+
+            await SendAsync("ping");
+            var (before, ledger, detail) = await MeasureAsync();
+            await SendAsync("touch");
+            var (after, larger, _) = await MeasureAsync();
             if (symbols.Path is null)
             {
                 Require(ledger is { HeapDetail: MemoryLedger.Unavailable, HeapDetailReason: not null }, "Missing symbols must be reported.");
@@ -307,14 +331,18 @@ internal static class MemoryLedgerTests
             else
             {
                 Require(ledger.HeapDetail == MemoryLedger.Available, $"Heap detail must be available with symbols: {ledger.HeapDetailReason}");
-                Require(Row(ledger, $"other/0x{addresses[0]:X}").Bytes == LiveChildVirtualBytes,
+                var growth = Row(larger, $"other/0x{addresses[0]:X}").Bytes - Row(ledger, $"other/0x{addresses[0]:X}").Bytes;
+            var visible = Pages(after.VisibleBytes, before.VisibleBytes + LiveChildTouchedBytes);
+            var counter = Pages(after.CounterBefore, before.CounterBefore + LiveChildTouchedBytes);
+            Require(growth == LiveChildTouchedBytes && visible is >= -LiveChildPageNoise and <= LiveChildPageNoise &&
+                counter is >= -LiveChildPageNoise and <= LiveChildPageNoise,
+                $"8 MB of new memory must add 8 MB, not {growth} bytes to its row; the total is off by {visible} pages and the counter by {counter}.");
+            Require(Row(ledger, $"other/0x{addresses[0]:X}").Bytes == LiveChildVirtualBytes,
                     "A VirtualAlloc block must be in its own row, with only the pages that were written.");
                 for (var i = 0; i < LiveChildHeapSizes.Length; i++)
                     Require(detail!.Blocks.Any(block => block.Address == addresses[i + 1] && block.RequestedBytes == (ulong)LiveChildHeapSizes[i]),
                         $"The {LiveChildHeapSizes[i]}-byte heap block must be listed with its size.");
             }
-            await child.StandardInput.WriteLineAsync("ping");
-            Require(await child.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(30)) == "pong", "The process must still run after the walk.");
         }
         finally
         {
@@ -326,8 +354,8 @@ internal static class MemoryLedgerTests
     [SupportedOSPlatform("windows")]
     internal static unsafe void RunLiveChild()
     {
-        // 6 MB committed, 5 MB written.
-        var memory = (byte*)VirtualAlloc(0, 6 << 20, 0x3000, 4);
+        // 14 MB committed, 5 MB written.
+        var memory = (byte*)VirtualAlloc(0, 14 << 20, 0x3000, 4);
         new Span<byte>(memory, LiveChildVirtualBytes).Fill(1);
         var addresses = $"{(ulong)memory}";
         foreach (var size in LiveChildHeapSizes)
@@ -337,7 +365,11 @@ internal static class MemoryLedgerTests
             addresses += $" {(ulong)block}";
         }
         Console.WriteLine(addresses);
-        while (Console.ReadLine() is not null) Console.WriteLine("pong");
+        while (Console.ReadLine() is { } line)
+        {
+            if (line == "touch") new Span<byte>(memory + LiveChildVirtualBytes, LiveChildTouchedBytes).Fill(1);
+            Console.WriteLine("pong");
+        }
     }
 
     [DllImport("kernel32.dll")]
@@ -477,6 +509,7 @@ internal static class MemoryLedgerTests
                     RangeFlags(library);
                     DamagedHeaps(library);
                     UnreadableBitmaps(library);
+                    AbsentStructures(library);
                     MissingSymbols(library);
                     TagTables(library);
                     AlwaysResumes(library);
@@ -512,9 +545,9 @@ internal static class MemoryLedgerTests
                 (4, PageSegment + 0x2000, 0x1F00), (5, PageSegment + 0x4040, 0x40), (5, PageSegment + 0x4080, 0x30), (5, PageSegment + 0x40C0, 0x40),
                 (6, PageSegment + 0x5040, 0x1FD0), (6, PageSegment + 0x7040, 0xF0), (7, Large, 0x2F00)
             ];
-            var found = capture.Blocks.Select(block => (block.Backend, block.Address, block.RequestedBytes)).Order().ToArray();
+            var found = capture.Blocks.Select(block => ((uint)block.Backend, block.Address, block.RequestedBytes)).Order().ToArray();
             Require(found.SequenceEqual(expected.Order()), $"Every heap format must list its live blocks, and no freed or skipped ones. Found: {string.Join(", ",
-                found.Select(block => $"{block.Backend}:0x{block.Address:X}+0x{block.RequestedBytes:X}"))}");
+                found.Select(block => $"{block.Item1}:0x{block.Address:X}+0x{block.RequestedBytes:X}"))}");
             Require(Row(ledger, "heap/live/blocks").Bytes == 0x100 + 2 * 0x18 + 0x2FB0 + 0x1F00 + 0xB0 + 0x2000 &&
                 Row(ledger, "heap/live/vsLarge").Bytes == 0x1FD0 && Row(ledger, "heap/live/vsSmall").Bytes == 0xF0,
                 "Live bytes must count only resident pages and keep uncertain chunks apart.");
@@ -614,6 +647,101 @@ internal static class MemoryLedgerTests
             });
         }
 
+        private static void AbsentStructures(string library)
+        {
+            // Pages outside the working set are never read. The memory that only they describe is unknown, and the ledger says why.
+            (NativeLedgerCapture Capture, MemoryLedger Ledger) Check(string name, ulong page, bool complete, Action? change = null)
+            {
+                Script();
+                change?.Invoke();
+                Regions.Sort((left, right) => left.Address.CompareTo(right.Address));
+                Regions.Single(region => page >= region.Address && page < region.Address + region.Bytes).Absent.Add(page);
+                var capture = Walk(library);
+                var ledger = Ledger(capture);
+                CheckSums(ledger);
+                CheckReleased(name);
+                Require(!Snapshot().Contains("read absent"), $"{name}: a page outside the working set was read.");
+                var problem = capture.Heaps.Any(heap => FirstError(heap).StartsWith("Heap data outside the working set", StringComparison.Ordinal));
+                Require(complete ? !problem && ledger.Status == MemoryLedger.Complete : problem && ledger.Status == MemoryLedger.Partial && capture.Summary.HeapPagesAbsent > 0,
+                    $"{name}: {ledger.Status}, {capture.Summary.HeapPagesAbsent} pages, {string.Join("; ", capture.Heaps.Select(FirstError))}");
+                return (capture, ledger);
+            }
+            static long Bytes(MemoryLedger ledger, string id) => ledger.Rows.SingleOrDefault(row => row.Id == id)?.Bytes ?? 0;
+            // The process environment block has the other page.
+            static void Holds(string name, MemoryLedger ledger, long unknown, params (ulong Address, long Bytes)[] other) =>
+                Require(Bytes(ledger, "unknown") == unknown && Bytes(ledger, "other") == 4096 + other.Sum(item => item.Bytes) &&
+                    other.All(item => Bytes(ledger, $"other/0x{item.Address:X}") == item.Bytes),
+                    $"{name}: {Bytes(ledger, "unknown")} unknown and {Bytes(ledger, "other")} other bytes: {string.Join(", ", ledger.Rows.Where(row => row.Id.StartsWith("other/", StringComparison.Ordinal)).Select(row => $"{row.Id}={row.Bytes}"))}.");
+
+            // Only the header has the link to the large block, so that block can't be told apart from other memory.
+            var (capture, ledger) = Check("Heap header", NtHeap, false);
+            Holds("Heap header", ledger, 0x3000 + 0x90, (Other, 0x4000), (NtLarge, 0x3000));
+            (_, ledger) = Check("Segment heap header", SegmentHeap, false);
+            Holds("Segment heap header", ledger, 0, (Other, 0x4000), (PageSegment, 0xB000), (Large, 0x2000));
+            // The second page only has range descriptors, which are heap headers.
+            (_, ledger) = Check("Page segment header", PageSegment, false);
+            Holds("Page segment header", ledger, 0x9000, (Other, 0x4000));
+
+            // The list is damaged at the first large block, so the second one is found from the end of the list.
+            const ulong second = 0x2200000, secondLarge = 0x5100000;
+            (capture, ledger) = Check("Link of an NT large block", NtLarge, false, () =>
+            {
+                Add(second, 0x3000);
+                Link(NtHeap + 0x88, NtLarge, second);
+                Put(second + 0x20, 0x3000);
+                Put(second + 0x38, 0x50, 2);
+                Put(second + 0x3A, 1, 1);
+            });
+            Holds("Link of an NT large block", ledger, 0x2000 + 0x90, (Other, 0x4000));
+            Require(capture.Blocks.Length == 11 && capture.Blocks.Any(block => block.Address == second + 0x40), "The large block behind the absent link must be found.");
+            (capture, ledger) = Check("Node of a large block", Other + 0x1000, false, () =>
+            {
+                Add(secondLarge, 0x2000);
+                Put(SegmentHeap + 0x800, SegmentHeap + 0xA00);
+                Put(SegmentHeap + 0x808, Other + 0x1000);
+                Put(SegmentHeap + 0xA18, secondLarge);
+                Put(SegmentHeap + 0xA20, 2 << 12);
+            });
+            Holds("Node of a large block", ledger, 0x90, (Other, 0x3000));
+            Require(capture.Blocks.Length == 12 && capture.Blocks.Any(block => block.Address == secondLarge), "The rest of the tree must be read.");
+
+            // The size of the block is on its last page.
+            (capture, _) = Check("End of a variable-size block", PageSegment + 0x7000, false);
+            Require(capture.Blocks.Single(block => block.Address == PageSegment + 0x5040) is { SizeUnknown: 1, RequestedBytes: 0x1FF0, ResidentBytes: 0x1FC0 },
+                "A block whose size is on an absent page must count as completely used and say so.");
+            Require(capture.Blocks.Count(block => block.SizeUnknown != 0) == 1, "Only that block's size is unknown.");
+            Check("Block bitmap", NtHeap + 0x1000, false, () =>
+            {
+                NtEntry(0x400, 0x1CA0, 9, 8);
+                NtEntry(0x20A0, 0x1F20, 0, 0);
+                Put(LfhUser + 0x10, 0x1C00 ^ (uint)LfhUser ^ (uint)NtHeap ^ NtKey, 4);
+                Put(LfhUser + 0x20, NtHeap + 0x1100);
+            });
+            Check("Data of a large block", Large + 0x1000, true);
+
+            // Either page of the environment block identifies the stack.
+            Script();
+            var stack = Bytes(Ledger(Walk(library)), "stack/threads");
+            foreach (var page in new[] { Teb, Teb + 0x1000 })
+            {
+                Script();
+                Regions.Single(region => region.Address == Teb).Absent.Add(page);
+                ledger = Ledger(Walk(library));
+                Require(stack > 0 && ledger.Status == MemoryLedger.Complete && Bytes(ledger, "stack/threads") == stack && !Snapshot().Contains("read absent"),
+                    $"A stack must be found without page {page:X}: {ledger.Status}, {Bytes(ledger, "stack/threads")} of {stack}");
+            }
+            Script();
+            Regions.Single(region => region.Address == Teb).Absent.UnionWith([Teb, Teb + 0x1000]);
+            capture = Walk(library);
+            ledger = Ledger(capture);
+            CheckSums(ledger);
+            Require(!Snapshot().Contains("read absent") && capture.Heaps.All(heap => heap.Errors == 0) && capture.Summary.HeapPagesAbsent == 0,
+                "An absent thread environment block is not heap data.");
+            Require(ledger is { Status: MemoryLedger.Partial, HeapDetail: MemoryLedger.Available } && capture.Reason.Contains("environment block", StringComparison.Ordinal) &&
+                ledger.Notes.Any(note => note.StartsWith("The environment blocks of 1 threads", StringComparison.Ordinal)) && Bytes(ledger, "stack/threads") == 0,
+                $"A stack that can't be identified must make the ledger partial: {ledger.Status} {capture.Reason}");
+        }
+
         private static void MissingSymbols(string library)
         {
             Script();
@@ -696,6 +824,24 @@ internal static class MemoryLedgerTests
 
             Script();
             Require(Walk(library).Tags is { Complete: true, Tables.Length: 0 }, "A process without tag tables is not an error.");
+            // The export data is not resident, so the table is found by its header. That page is private once the table is used.
+            void Absent(uint protect = 4, bool shared = false, bool absent = false)
+            {
+                TagModule(Tagged2, 0);
+                var whole = Regions.Single(region => region.Address == Tagged2);
+                Regions.Remove(whole);
+                Add(Tagged2, 0x1000, protect: 2, type: Image).Absent.Add(Tagged2);
+                var data = Add(Tagged2 + 0x1000, 0x2000, protect: protect, type: Image, allocation: Tagged2);
+                Array.Copy(whole.Data, 0x1000, data.Data, 0, data.Data.Length);
+                if (shared) data.Shared.Add(Tagged2 + 0x1000);
+                if (absent) data.Absent.Add(Tagged2 + 0x1000);
+            }
+            Require(Tags(() => Absent()) is { Complete: true, Unsearched: false, Tables: [{ Module: Tagged }, { Module: Tagged2 }] } && !Snapshot().Contains("read absent"),
+                "A tag table must be found without its export data.");
+            Require(Tags(() => Absent(shared: true)) is { Unsearched: false, Tables: [{ Module: Tagged }] } && !Snapshot().Contains("read absent"), "A header on a shared page was never used.");
+            Require(Tags(() => Absent(absent: true)) is { Complete: true, Unsearched: true, Tables: [{ Module: Tagged }] } && !Snapshot().Contains("read absent"),
+                "A table that may be on an absent page must be reported.");
+            Require(Tags(() => Absent(protect: 8, absent: true)) is { Unsearched: false, Tables: [{ Module: Tagged }] }, "A page that was never written has no table in use.");
             Require(Tags(() => Put(Tagged + 0x341, 'x', 1)).Tables.Length == 0, "Only the exact export name is a tag table.");
             foreach (var (offset, value) in new (uint, uint)[]
                 { (0x248, 0x380), (0x248, 0x2FC0), (0x248, 0x600000), (0x214, 2), (0x264, 0x600000), (0x220, 0x2FFC), (0x108, 0x600000) })
@@ -756,6 +902,22 @@ internal static class MemoryLedgerTests
             });
             Require(tags.Tables.Length == 2 && tags.Entries.Select(entry => (entry.Table, entry.Address)).SequenceEqual(new (uint, ulong)[] { (0, Large), (1, NtHeap + 0x210) }),
                 "Each module's table must be read.");
+
+            // A buffer has pages that were never used. Only an entry on one of them would be missed.
+            foreach (var (page, live, missed) in new (ulong, uint, bool)[] { (0x1000, 1, false), (0x1000, 2, true), (0x2000, 1, true) })
+            {
+                tags = Tags(() =>
+                {
+                    TagShard(Tagged, 0, TagBuffer, 512, (Large, 0x2F00, 0));
+                    Put(Tagged + 0x1080 + 48, live, 4);
+                    Put(Tagged + 0x1038, TagBuffer + 0x2000);
+                    Put(Tagged + 0x1040, 1, 4);
+                    Put(Tagged + 0x1044, 1, 4);
+                    Regions.Single(region => region.Address == TagBuffer).Absent.Add(TagBuffer + page);
+                });
+                Require(tags.Entries.Single().Address == Large && Problem(tags.Tables.Single()).Contains("outside the working set", StringComparison.Ordinal) == missed &&
+                    !Snapshot().Contains("read absent"), $"Absent page {page:X} with {live} live: {Problem(tags.Tables.Single())}");
+            }
 
             tags = Tags(() =>
             {
@@ -1096,6 +1258,9 @@ internal static class MemoryLedgerTests
         {
             Log("read");
             *read = 0;
+            foreach (var region in Regions)
+                foreach (var page in region.Absent)
+                    if (address < page + 4096 && address + bytes > page) Log("read absent");
             if (Fails("read") || (unreadable != 0 && address < unreadable + 4096 && address + bytes > unreadable)) return 0;
             while (*read < bytes)
             {

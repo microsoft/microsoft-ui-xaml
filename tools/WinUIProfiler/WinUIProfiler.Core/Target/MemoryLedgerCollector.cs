@@ -130,7 +130,8 @@ internal static class MemoryLedgerCollector
             {
                 Elements = WithoutItems(objects.Totals.Elements),
                 Shared = WithoutItems(objects.Totals.Shared),
-                NoUser = WithoutItems(objects.Totals.NoUser)
+                NoUser = WithoutItems(objects.Totals.NoUser),
+                OneUser = objects.Totals.OneUser is { } oneUser ? WithoutItems(oneUser) : null
             },
             Notes = [$"Objects, mismatches and textures: {NotStoredForSize}", .. objects.Notes.Take(63)]
         } : null,
@@ -380,9 +381,24 @@ internal static class MemoryLedgerCollector
                 notes.Add("Measured before the profiler loaded its snapshot DLL. The process may still have been starting.");
             }
 
-            if (heapDetail)
+            if (heapDetail && native.Summary.HeapPagesAbsent is not 0 and var absent)
             {
-                notes.Add("Reading the heaps brought pages into the target's working set after they were measured.");
+                notes.Add($"{absent} pages with heap structures were outside the working set and weren't read. Heap memory that only they describe is unknown.");
+            }
+
+            if (heapDetail && native.Blocks.Count(block => block.SizeUnknown != 0) is > 0 and var unsized)
+            {
+                notes.Add($"The exact size of {unsized} heap blocks was outside the working set. They count as completely used.");
+            }
+
+            if (native.Threads.Count(thread => thread.TebAbsent != 0) is > 0 and var stackless)
+            {
+                notes.Add($"The environment blocks of {stackless} threads were outside the working set, so their stacks are in Other.");
+            }
+
+            if (FaultedPages() is > 0 and var faulted)
+            {
+                notes.Add($"The working set grew by {faulted} pages while the heaps were read. They aren't in this snapshot.");
             }
 
             return notes;

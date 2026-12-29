@@ -12,6 +12,8 @@ public:
     TagTables(LedgerRegions& regions, LedgerReader& reader);
     // Runs while the target is suspended. False when the time or copy limit ended the search early.
     bool Copy();
+    // A module may have a table that was not found, because its pages are outside the working set.
+    bool unsearched() const { return unsearched_; }
     std::vector<WupLedgerTagTable> tables;
     std::vector<WupLedgerTagEntry> entries;
     std::vector<WupLedgerTagSite> sites;
@@ -19,10 +21,12 @@ public:
 
 private:
     uint64_t FindExport(uint64_t module, uint64_t mapped);
+    uint64_t FindHeader(uint64_t module, size_t firstRegion);
     void CopyTable(uint64_t module, uint64_t address, uint64_t moduleEnd);
-    bool CopyArray(uint64_t address, uint64_t bytes, std::vector<uint8_t>& output);
+    bool CopyArray(uint64_t address, uint64_t bytes, std::vector<uint8_t>& output, uint64_t& absent);
     LedgerRegions& regions_;
     LedgerReader& reader_;
     uint64_t copied_ = 0;
+    bool unsearched_ = false;
 };
 }

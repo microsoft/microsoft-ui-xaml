@@ -82,7 +82,7 @@ internal static class SessionSchema
         CREATE TABLE MemoryObjects (
             LedgerId INTEGER NOT NULL,
             ObjectId INTEGER NOT NULL,      -- its address
-            Use TEXT NOT NULL,              -- element, shared or noUser; none when no bytes count for the object itself
+            Use TEXT NOT NULL,              -- element, oneUser, shared or noUser; none when no bytes count for the object itself
             Layer TEXT NOT NULL,
             Kind TEXT NOT NULL,             -- element, encodedImage, texture and so on
             TypeName TEXT,

@@ -71,7 +71,7 @@ internal static class MemoryLedgerCodec
         Check(value.Version == MemoryObjectMap.CurrentVersion, "object version is not supported");
         Check(value.Status is MemoryObjectMap.Complete or MemoryObjectMap.Partial, "object status is unknown");
         Check(value.Producers is { Count: <= MemoryObjectMapper.MaximumProducers } && value.Producers.All(item => item is not null) &&
-            value.Items is { Count: <= 3 * MemoryObjectMapper.MaximumItems } && value.Items.All(item => item is not null) &&
+            value.Items is { Count: <= 4 * MemoryObjectMapper.MaximumItems } && value.Items.All(item => item is not null) &&
             value.Mismatches is { Count: <= MemoryObjectMapper.MaximumMismatches } && value.Mismatches.All(item => item is not null) &&
             value.Textures is { Count: <= MemoryObjectMapper.MaximumTextures } && value.Textures.All(item => item is not null) &&
             value.Notes is { Count: <= 64 } && value.Totals is { Elements: not null, Shared: not null, NoUser: not null, NoObject: not null, Changed: not null },
@@ -90,7 +90,8 @@ internal static class MemoryLedgerCodec
         }
 
         var totals = value.Totals!;
-        MemoryObjectPart[] parts = [totals.Elements!, totals.Shared!, totals.NoUser!, totals.NoObject!, totals.Changed!];
+        var none = new MemoryObjectPart(0, 0, 0, 0);
+        MemoryObjectPart[] parts = [totals.Elements!, totals.Shared!, totals.NoUser!, totals.OneUser ?? none, totals.NoObject!, totals.Changed!];
         Check(parts.All(part => part.ResidentBytes >= 0 && part.Bytes >= 0 && part.Blocks >= 0 && part.Objects >= 0 && part.OmittedObjects >= 0 &&
             part.OmittedResidentBytes >= 0) && totals.OtherResidentBytes >= 0 && totals.SameMemoryBytes >= 0, "object totals are negative");
         Check(totals.TotalBytes == total && parts.Select(part => part.ResidentBytes).Aggregate(totals.OtherResidentBytes, Add) == total,
@@ -103,9 +104,10 @@ internal static class MemoryLedgerCodec
             Text(item.Kind);
             Text(item.TypeName, optional: true);
             Text(item.Name, optional: true);
-            Check(item.Use is MemoryObjectMap.Element or MemoryObjectMap.Shared or MemoryObjectMap.NoUser && item.ResidentBytes >= 0 && item.Bytes >= 0 &&
+            Check(item.Use is MemoryObjectMap.Element or MemoryObjectMap.OneUser or MemoryObjectMap.Shared or MemoryObjectMap.NoUser && item.ResidentBytes >= 0 && item.Bytes >= 0 &&
                 item.Blocks >= 0 && item.Users is { Count: <= MemoryObjectMapper.MaximumUsers } && item.Users.Count <= item.UserCount &&
-                item.UserCount == 0 == (item.Use == MemoryObjectMap.NoUser) && item.Users.All(user => user is not null), "an object is invalid");
+                item.UserCount == 0 == (item.Use == MemoryObjectMap.NoUser) &&
+                (item.Use != MemoryObjectMap.OneUser || item.UserCount == 1) && item.Users.All(user => user is not null), "an object is invalid");
             foreach (var user in item.Users!)
             {
                 Address(user.Id);
@@ -114,7 +116,8 @@ internal static class MemoryLedgerCodec
             }
         }
 
-        foreach (var (use, part) in new[] { (MemoryObjectMap.Element, parts[0]), (MemoryObjectMap.Shared, parts[1]), (MemoryObjectMap.NoUser, parts[2]) })
+        foreach (var (use, part) in new[] { (MemoryObjectMap.Element, parts[0]), (MemoryObjectMap.Shared, parts[1]), (MemoryObjectMap.NoUser, parts[2]),
+            (MemoryObjectMap.OneUser, parts[3]) })
         {
             var listed = value.Items.Where(item => item.Use == use).ToArray();
             Check(listed.Length + part.OmittedObjects == part.Objects && listed.Select(item => item.ResidentBytes).Aggregate(part.OmittedResidentBytes, Add) ==

@@ -10,8 +10,9 @@ internal sealed record NativeLedgerCapture(ProcessInstanceKey Target, LedgerSumm
     LedgerUnknownRange[] Unknown, NativeTags Tags);
 
 // What modules' allocation tag tables listed. Complete is false when a limit ended the search for tables early.
+// Unsearched: a table may have been missed because its pages were outside the working set.
 internal sealed record NativeTags(bool Complete, LedgerTagTable[] Tables, LedgerTagEntry[] Entries, LedgerTagSite[] Sites,
-    LedgerTagMemory[] Memory);
+    LedgerTagMemory[] Memory, bool Unsearched = false);
 
 // Windows did not confirm that the target was resumed. Nothing more may be sent to it.
 internal sealed class TargetNotResumedException(string message) : IOException(message);
@@ -78,7 +79,7 @@ internal static unsafe class NativeMemoryLedger
                 Records<LedgerMapping>(LedgerRecordKind.Mappings), Records<LedgerUnknownRange>(LedgerRecordKind.Unknown),
                 new(summary.TagsRead != 0, Records<LedgerTagTable>(LedgerRecordKind.TagTables),
                     Records<LedgerTagEntry>(LedgerRecordKind.TagEntries), Records<LedgerTagSite>(LedgerRecordKind.TagSites),
-                    Records<LedgerTagMemory>(LedgerRecordKind.TagMemory)));
+                    Records<LedgerTagMemory>(LedgerRecordKind.TagMemory), summary.TagsRead == 2));
         }
         finally
         {

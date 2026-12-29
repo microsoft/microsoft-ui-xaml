@@ -18,7 +18,7 @@ namespace WinUIProfiler.Engine.Ingestion;
 [SupportedOSPlatform("windows")]
 internal static class MemoryMapReader
 {
-    private const uint VmRead = 0x10, QueryLimitedInformation = 0x1000, Synchronize = 0x100000;
+    private const uint QueryLimitedInformation = 0x1000, Synchronize = 0x100000;
     private static readonly TimeSpan MaximumWait = TimeSpan.FromSeconds(5); // a UI thread that is busy for longer does not answer
     private const int MaximumEvents = 500_000;
     private const long MaximumEventBytes = 64L << 20;
@@ -35,14 +35,14 @@ internal static class MemoryMapReader
 
     internal static async Task<MemoryObjectCapture> ReadAsync(ProcessInstanceKey target, NativeTags tags, string[] tagged, CancellationToken token)
     {
-        using var process = OpenProcess(VmRead | QueryLimitedInformation | Synchronize, false, target.ProcessId);
+        using var process = OpenProcess(ResidentMemory.Access | QueryLimitedInformation | Synchronize, false, target.ProcessId);
         if (process.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error(), "The process could not be opened.");
         if (!GetProcessTimes(process, out var created, out _, out _, out _)) throw new Win32Exception(Marshal.GetLastWin32Error());
         if (target.CreationTimeFileTime is { } expected && expected != created) throw new InvalidOperationException("The process exited.");
 
         var (events, request, problems) = await CollectAsync(process, checked((int)target.ProcessId), tagged, token).ConfigureAwait(false);
         // Only now, so that a block freed while the objects were read is not counted for its old object.
-        var (changed, unreadable) = MemoryTagCheck.Run(tags, (address, buffer) => Read(process, address, buffer), token);
+        var (changed, unreadable) = MemoryTagCheck.Run(tags, (address, buffer) => ResidentMemory.Read(process, address, buffer), token);
         var graph = MemoryMapAssembler.Assemble(events, tagged, request, token: token);
         if (problems.Length != 0) graph = graph with { Notes = [.. graph.Notes, .. problems] };
         if (unreadable != 0)
@@ -160,14 +160,6 @@ internal static class MemoryMapReader
 
     private static bool IsXaml(string file) => file.Equals("Microsoft.ui.xaml.dll", StringComparison.OrdinalIgnoreCase);
 
-    private static unsafe bool Read(SafeProcessHandle process, ulong address, Span<byte> buffer)
-    {
-        fixed (byte* data = buffer)
-        {
-            return ReadProcessMemory(process, (nuint)address, data, (nuint)buffer.Length, out var read) && read == (nuint)buffer.Length;
-        }
-    }
-
     [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern SafeProcessHandle OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint processId);
@@ -180,9 +172,4 @@ internal static class MemoryMapReader
     [DllImport("kernel32.dll", ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern uint WaitForSingleObject(SafeProcessHandle handle, uint milliseconds);
-
-    [DllImport("kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern unsafe bool ReadProcessMemory(SafeProcessHandle process, nuint address, void* buffer, nuint size, out nuint read);
 }

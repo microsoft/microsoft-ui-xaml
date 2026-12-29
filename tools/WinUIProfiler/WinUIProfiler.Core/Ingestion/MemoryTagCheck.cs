@@ -11,10 +11,11 @@ namespace WinUIProfiler.Engine.Ingestion;
 // The layout is version 1 of the allocation tag format, see TagTables.cpp in WinUIProfiler.Native.
 internal static class MemoryTagCheck
 {
+    // False if any of it is outside the working set or can't be read.
     internal delegate bool Reader(ulong address, Span<byte> buffer);
 
     private const ulong Magic = 0x3142415447415441; // "ATAGTAB1"
-    private const int HeaderBytes = 128, ShardBytes = 40, Attempts = 8;
+    private const int HeaderBytes = 128, ShardBytes = 40, Attempts = 8, Page = 4096;
     private const uint IndexedFlag = 1, MibFlag = 2, InnerKind = 3;
     private const long MaximumBytes = 256L << 20;
 
@@ -75,8 +76,16 @@ internal static class MemoryTagCheck
             if (length > left) return false;
             left -= length;
             var data = new byte[length];
-            // The buffer can be freed while it is read. The shard shows this too.
-            if (!read(entries, data) || !read(address, after) || !before.SequenceEqual(after)) continue;
+            // Pages outside the working set stay zero: the walk has no entries from them, or they left since and count as changed.
+            // The buffer can be freed while it is read. The shard shows this.
+            for (var offset = 0; offset < data.Length;)
+            {
+                var part = data.AsSpan(offset, (int)Math.Min(data.Length - offset, Page - (long)((entries + (ulong)offset) % Page)));
+                if (!read(entries + (ulong)offset, part)) part.Clear();
+                offset += part.Length;
+            }
+
+            if (!read(address, after) || !before.SequenceEqual(after)) continue;
             for (var offset = 0; offset < data.Length; offset += entrySize)
             {
                 var entry = data.AsSpan(offset, 16);

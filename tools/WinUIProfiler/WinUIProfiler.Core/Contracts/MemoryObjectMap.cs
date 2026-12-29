@@ -26,7 +26,8 @@ public sealed record MemoryObjectMap(
 
     // Uses of memory: the parts of the totals that have items.
     public const string Element = "element"; // one element uses it, and it goes away with that element
-    public const string Shared = "shared";   // a resource that elements use together, or could
+    public const string OneUser = "oneUser"; // a resource that several elements could use, but only one does
+    public const string Shared = "shared";   // a resource that several elements use
     public const string NoUser = "noUser";   // an object that no element was found to use
 }
 
@@ -39,7 +40,13 @@ public sealed record MemoryObjectTotals(
     [property: JsonRequired] MemoryObjectPart NoObject,  // tagged, but no object says it uses it
     [property: JsonRequired] MemoryObjectPart Changed,   // freed or replaced before the objects were read, or not certain
     [property: JsonRequired] long OtherResidentBytes,    // everything without a usable tag
-    [property: JsonRequired] long SameMemoryBytes);      // the size of second mappings of memory that is already counted
+    [property: JsonRequired] long SameMemoryBytes,       // the size of second mappings of memory that is already counted
+    MemoryObjectPart? OneUser = null)                    // null in older snapshots, where Shared has these too
+{
+    // What one element uses alone: its own memory and resources that nothing else uses now.
+    [JsonIgnore]
+    public long OneElementResidentBytes => Elements.ResidentBytes + (OneUser?.ResidentBytes ?? 0);
+}
 
 // Bytes is the size asked for. ResidentBytes is the private working set, which is what sums with other memory.
 public sealed record MemoryObjectPart(

@@ -610,9 +610,13 @@ Know these limits before you compare numbers:
   row because of this.
 - **Blocks on pages outside the working set** are reported as `nonResidentLiveBytes`.
   They aren't part of the private working set and are never added to it.
-- **Reading the heap can bring its pages into the working set.** The pages and the counter
-  are read first, so this doesn't change the snapshot, but it can raise the next one.
-  `pagesFaultedByRead` says by how many pages.
+- **The profiler reads only pages that are in the working set,** so a snapshot doesn't raise the
+  next one. If the heap's own structures are on other pages, the memory that only they
+  describe is **Unknown**, and a note has the number of pages. If they hold the links to other parts of
+  a heap, those parts can be in **Other**. If only a block's size is missing, the block counts
+  as completely used. A page can still leave just before it is read and come back:
+  `pagesFaultedByRead` counts these for heaps and allocation tags, but not for the WARP and
+  object checks that follow.
 - **The profiler's heap allocations in the app can't be told apart** from the app's own in
   these rows. Only the initial snapshot is free of them.
 - **An initial snapshot during startup** can differ more from the Windows counter, because
@@ -672,7 +676,7 @@ Read the list with these points in mind:
   exactly one 32 MB allocation has at least eight WARP objects that point into it, and more than
   other DLLs have. About a tenth of it can be other WARP memory. If the evidence is weaker or two allocations fit,
   it stays in **Unknown**, marked "probably WARP textures and related memory". The coverage line leaves
-  inferred memory out, and a second line has the figures with it.
+  inferred memory out and has the figures with it in brackets.
 - **The layer of a block with a call stack** is that of the first DLL on the stack that isn't
   a general runtime or Windows allocation helper. A thread's stack belongs to the layer of the
   DLL the thread started in.
@@ -701,8 +705,9 @@ the rest of the snapshot is unchanged.
 
 | Part | Contents |
 | --- | --- |
-| Elements | Memory that belongs to one element |
-| Shared resources | Memory that several elements can use, such as a decoded image or a glyph atlas |
+| Used by one element: elements | Memory that belongs to one element |
+| Used by one element: resources | Resources that several elements could use, but only one does, such as an image shown once |
+| Used by several elements | Resources that several elements use now, such as a glyph atlas |
 | Objects without a user | Objects that no element leads to, such as a resource nothing shows |
 | Tagged memory that no object claims | Tagged blocks that no object named as its own |
 | Freed or changed | Blocks that were gone or different when the objects were read |
@@ -716,9 +721,10 @@ The parts sum to the total. List them with:
 & $cli snapshot memory C:\Captures\session.sqlite --unmatched
 ```
 
-- **A shared resource counts once,** however many elements use it. `--element` lists the
-  shared resources an element uses apart from its own memory. Don't add them up over elements.
-  An element that is the only user today still doesn't own the resource.
+- **A shared resource counts once,** however many elements use it. `--element` lists these
+  resources apart from the element's own memory. Don't add them up over elements.
+- **A resource with one user counts as used by one element.** `--element` lists it separately. It
+  moves to the shared part when a second element uses it. Older snapshots don't separate the two.
 - **An object's memory must match a live tagged block** by address and size. What doesn't match is
   listed by `--unmatched` and never counted.
 - **`partial`** means that a DLL didn't answer, or that events were lost. The notes say which.

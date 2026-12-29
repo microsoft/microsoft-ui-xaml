@@ -138,7 +138,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
             var table = counts[entry.Table];
             table.Heap++;
             if (!blocks.TryGetValue(entry.Address, out var block)) table.WithoutBlock++;
-            else if (!SameSize(native.Blocks[block].RequestedBytes, entry)) table.Mismatched++;
+            else if (!SameSize(native.Blocks[block], entry)) table.Mismatched++;
             else if (result[block] >= 0) table.Repeated++;
             else
             {
@@ -149,6 +149,9 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
 
         return result;
     }
+
+    private static bool SameSize(in LedgerBlock block, in LedgerTagEntry entry) => block.SizeUnknown != 0 ? entry.Bytes <= block.RequestedBytes
+        : SameSize(block.RequestedBytes, entry);
 
     private static bool SameSize(ulong requested, in LedgerTagEntry entry) => entry.SizeInMib == 0 ? requested == entry.Bytes
         : (requested >> 20) + ((requested & 0xFFFFF) != 0 ? 1u : 0u) == entry.Bytes >> 20;
@@ -260,7 +263,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
         List<ulong>? result = null;
         if (usable.Blocks.TryGetValue(block.Address, out var recorded))
         {
-            if (recorded.Bytes != block.RequestedBytes)
+            if (block.SizeUnknown != 0 ? recorded.Bytes > block.RequestedBytes : recorded.Bytes != block.RequestedBytes)
             {
                 if (count) stackMismatches++;
                 return null;
@@ -523,7 +526,8 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
     {
         var notes = new List<string> { "A stack belongs to the layer of the DLL its thread started in." };
         var tables = native.Tags.Tables;
-        if (tables.Length == 0) notes.Add("No DLL in the process has allocation tags.");
+        if (native.Tags.Unsearched) notes.Add("Some DLL data was outside the working set, so allocation tags in it may be missing.");
+        if (tables.Length == 0) notes.Add(native.Tags.Unsearched ? "No allocation tags were found." : "No DLL in the process has allocation tags.");
         else notes.Add("DLLs with allocation tags are larger than normal builds, so their image rows cannot be compared with a normal build.");
         if (native.Summary.HeapDetail == 0) notes.Add("Heap blocks could not be read, so heap tags and call stacks were not used.");
         if (!native.Tags.Complete) notes.Add("The search for allocation tags stopped early; some tags are missing.");

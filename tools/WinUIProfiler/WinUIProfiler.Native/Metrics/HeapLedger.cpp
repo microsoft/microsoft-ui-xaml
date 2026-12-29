@@ -42,11 +42,6 @@ uint64_t Mask(uint32_t width)
     return width >= 64 ? UINT64_MAX : (1ull << width) - 1;
 }
 
-// The last two bytes of a block with unused space: one unused byte, or a 14-bit count.
-uint64_t UnusedTail(uint16_t tail)
-{
-    return tail & 0x8000 ? 1 : tail & 0x3fff;
-}
 }
 
 wup::detail::LedgerRegion* wup::detail::LedgerRegions::Find(uint64_t address)
@@ -76,7 +71,8 @@ wup::detail::LedgerReader::LedgerReader(
 bool wup::detail::LedgerReader::TakeFailure()
 {
     const bool failed = failed_;
-    failed_ = false;
+    taken_absent_ = failed && failed_absent_;
+    failed_ = failed_absent_ = false;
     return failed;
 }
 
@@ -103,36 +99,93 @@ bool wup::detail::LedgerReader::Remote(uint64_t address, void* output, size_t by
     return ok;
 }
 
+uint64_t wup::detail::LedgerReader::ResidentBytes(const LedgerRegion& region)
+{
+    return LedgerPage * static_cast<uint64_t>(std::count_if(region.pages.begin(), region.pages.end(),
+        [](uint8_t page) { return (page & ResidentPage) != 0; }));
+}
+
 bool wup::detail::LedgerReader::Copy(LedgerRegion& region)
 {
-    if (!region.copy.empty() || !Readable(region.record.protection))
+    if (!region.slots.empty() || !Readable(region.record.protection))
     {
         return !stopped_;
     }
-    if (region.record.bytes > limit_ - copied_)
+    const auto total = ResidentBytes(region);
+    if (total > limit_ - copied_)
     {
         over_limit_ = stopped_ = true;
         return false;
     }
-    region.copy.resize(static_cast<size_t>(region.record.bytes));
-    constexpr size_t part = 1024 * 1024;
-    for (size_t offset = 0; offset < region.copy.size() && !stopped_; offset += part)
+    region.copy.resize(static_cast<size_t>(total));
+    region.slots.resize(region.pages.size());
+    constexpr size_t part = 1024 * 1024 / LedgerPage;
+    size_t slot = 0;
+    for (size_t page = 0; page < region.pages.size() && !stopped_;)
     {
-        const auto bytes = (std::min)(part, region.copy.size() - offset);
-        if (Remote(region.record.address + offset, region.copy.data() + offset, bytes))
+        size_t count = 0;
+        while (count < part && page + count < region.pages.size() && (region.pages[page + count] & ResidentPage))
         {
+            ++count;
+        }
+        if (!count)
+        {
+            ++page;
             continue;
         }
-        for (size_t page = offset; page < offset + bytes && !stopped_; page += LedgerPage)
+        const auto target = region.copy.data() + slot * LedgerPage;
+        const bool whole = Remote(region.record.address + page * LedgerPage, target, count * LedgerPage);
+        for (size_t i = 0; i < count && !stopped_; ++i)
         {
-            if (!Remote(region.record.address + page, region.copy.data() + page, LedgerPage))
+            if (whole || Remote(region.record.address + (page + i) * LedgerPage, target + i * LedgerPage, LedgerPage))
             {
-                region.unreadable.resize(region.pages.size());
-                region.unreadable[page / LedgerPage] = 1;
+                region.slots[page + i] = static_cast<uint32_t>(slot + i + 1);
             }
         }
+        slot += count;
+        page += count;
     }
     return !stopped_;
+}
+
+bool wup::detail::LedgerReader::Allowed(uint64_t address, size_t bytes)
+{
+    for (auto page = PageOf(address); page < address + bytes; page += LedgerPage)
+    {
+        const auto region = regions_.Find(page);
+        if (!region)
+        {
+            return false;
+        }
+        // Image pages too: Windows can have made one private and then read-only, such as an import table.
+        if (!(region->pages[static_cast<size_t>((page - region->record.address) / LedgerPage)] & ResidentPage))
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool wup::detail::LedgerReader::ReadResident(uint64_t address, void* output, size_t bytes, uint64_t& absent)
+{
+    auto target = static_cast<uint8_t*>(output);
+    while (bytes)
+    {
+        const auto take = (std::min)(bytes, static_cast<size_t>(LedgerPage - (address & (LedgerPage - 1))));
+        if (!Allowed(address, take))
+        {
+            std::memset(target, 0, take);
+            ++absent;
+        }
+        else if (!Read(address, target, take))
+        {
+            return false;
+        }
+        address += take;
+        target += take;
+        bytes -= take;
+    }
+    return true;
 }
 
 bool wup::detail::LedgerReader::Read(uint64_t address, void* output, size_t bytes)
@@ -152,18 +205,26 @@ bool wup::detail::LedgerReader::Read(uint64_t address, void* output, size_t byte
         {
             return false;
         }
-        const auto offset = static_cast<size_t>(address - region->record.address);
-        if (!region->copy.empty())
+        const auto page = PageOf(address);
+        if (!Allowed(page, LedgerPage))
         {
-            if (!region->unreadable.empty() && region->unreadable[offset / LedgerPage])
+            absent_.insert(page);
+            failed_absent_ = true;
+            return false;
+        }
+        const auto offset = static_cast<size_t>(address - page);
+        const auto index = static_cast<size_t>((page - region->record.address) / LedgerPage);
+        if (!region->slots.empty() && (region->pages[index] & ResidentPage))
+        {
+            const auto slot = region->slots[index];
+            if (!slot)
             {
                 return false;
             }
-            std::memcpy(target, region->copy.data() + offset, take);
+            std::memcpy(target, region->copy.data() + (slot - 1) * LedgerPage + offset, take);
         }
         else
         {
-            const auto page = PageOf(address);
             auto cached = pages_.find(page);
             if (cached == pages_.end())
             {
@@ -174,7 +235,7 @@ bool wup::detail::LedgerReader::Read(uint64_t address, void* output, size_t byte
                 }
                 cached = pages_.emplace(page, std::move(data)).first;
             }
-            std::memcpy(target, cached->second.data() + (address - page), take);
+            std::memcpy(target, cached->second.data() + offset, take);
         }
         address += take;
         target += take;
@@ -201,7 +262,8 @@ void wup::detail::HeapLedger::Error(Heap& heap, const wchar_t* text, uint64_t ad
 {
     if (!heap.record.errors++)
     {
-        _snwprintf_s(heap.record.first_error, _TRUNCATE, L"%ls at 0x%llx", text, address);
+        _snwprintf_s(heap.record.first_error, _TRUNCATE, L"%ls at 0x%llx",
+            reader_.failure_absent() ? L"Heap data outside the working set" : text, address);
     }
 }
 
@@ -258,6 +320,45 @@ wup::detail::HeapLedger::Entry wup::detail::HeapLedger::Decode(const Heap& heap,
     return entry;
 }
 
+// The items of a doubly linked list. When a page with a link is not resident, the rest is found from the other end.
+std::vector<uint64_t> wup::detail::HeapLedger::Links(Heap& heap, uint64_t head, const wchar_t* text)
+{
+    std::vector<uint64_t> links;
+    std::unordered_set<uint64_t> seen;
+    for (const auto next : {offsetof(LIST_ENTRY, Flink), offsetof(LIST_ENTRY, Blink)})
+    {
+        auto item = head;
+        for (;;)
+        {
+            const auto link = reader_.Get<uint64_t>(item + next);
+            if (reader_.TakeFailure())
+            {
+                Error(heap, text, item);
+                break;
+            }
+            if (link == head)
+            {
+                return links;
+            }
+            if (!link || links.size() == MaximumListLength || !seen.insert(link).second)
+            {
+                if (next == offsetof(LIST_ENTRY, Flink))
+                {
+                    Error(heap, text, item);
+                }
+                return links;
+            }
+            links.push_back(link);
+            item = link;
+        }
+        if (!reader_.failure_absent())
+        {
+            break;
+        }
+    }
+    return links;
+}
+
 void wup::detail::HeapLedger::DiscoverNt(Heap& heap)
 {
     const auto base = heap.record.address;
@@ -270,14 +371,20 @@ void wup::detail::HeapLedger::DiscoverNt(Heap& heap)
         Error(heap, L"Unreadable heap header", base);
     }
     Claim(heap, base, true);
-    const auto segments = base + layout_.nt_segments;
-    for (auto link = reader_.Get<uint64_t>(segments); link != segments; link = reader_.Get<uint64_t>(link))
+    for (const auto link : Links(heap, base + layout_.nt_segments, L"Invalid heap segment"))
     {
         const auto address = link - layout_.segment_link;
         NtSegment segment{reader_.Get<uint64_t>(address + layout_.segment_base),
             reader_.Get<uint64_t>(address + layout_.segment_first),
             reader_.Get<uint64_t>(address + layout_.segment_last), {}};
-        if (reader_.TakeFailure() || !link || heap.nt.size() == 4096 || segment.first < segment.base ||
+        const bool failed = reader_.TakeFailure();
+        if (failed && reader_.failure_absent())
+        {
+            Error(heap, L"Invalid heap segment", address);
+            Claim(heap, address, false);
+            continue;
+        }
+        if (failed || heap.nt.size() == 4096 || segment.first < segment.base ||
             segment.last < segment.first || !Fits(segment.base, segment.last) || !Claim(heap, segment.base, true))
         {
             Error(heap, L"Invalid heap segment", address);
@@ -299,18 +406,22 @@ void wup::detail::HeapLedger::DiscoverNt(Heap& heap)
         }
         heap.nt.push_back(std::move(segment));
     }
-    const auto large = base + layout_.nt_large;
-    std::unordered_set<uint64_t> seen;
-    for (auto link = reader_.Get<uint64_t>(large); link != large; link = reader_.Get<uint64_t>(link))
+    for (const auto link : Links(heap, base + layout_.nt_large, L"Invalid large block list"))
     {
         const auto start = link - layout_.virtual_link;
         const auto header = static_cast<uint64_t>(layout_.virtual_busy) + layout_.entry_bytes;
         const auto commit = reader_.Get<uint64_t>(start + layout_.virtual_commit);
-        if (reader_.TakeFailure() || !link || seen.size() == MaximumListLength || !seen.insert(link).second ||
-            !Claim(heap, start, false))
+        const bool failed = reader_.TakeFailure();
+        const bool absent = failed && reader_.failure_absent();
+        if ((failed && !absent) || !Claim(heap, start, false))
         {
             Error(heap, L"Invalid large block list", start);
             break;
+        }
+        if (absent)
+        {
+            Error(heap, L"Invalid large block", start);
+            continue;
         }
         // Size holds the committed bytes that were not requested, including the header.
         const auto entry = Decode(heap, start + layout_.virtual_busy);
@@ -351,11 +462,10 @@ void wup::detail::HeapLedger::DiscoverSegment(Heap& heap)
             Error(heap, L"Invalid segment context", address);
             continue;
         }
-        for (auto link = reader_.Get<uint64_t>(list); link != list; link = reader_.Get<uint64_t>(link))
+        for (const auto link : Links(heap, list, L"Invalid page segment"))
         {
             const auto segment = link - layout_.page_segment_link;
-            if (reader_.TakeFailure() || !link || context.segments.size() == MaximumListLength ||
-                !Fits(segment, segment + (static_cast<uint64_t>(layout_.range_count) << context.shift)) ||
+            if (!Fits(segment, segment + (static_cast<uint64_t>(layout_.range_count) << context.shift)) ||
                 !Claim(heap, segment, true))
             {
                 Error(heap, L"Invalid page segment", segment);
@@ -388,7 +498,14 @@ void wup::detail::HeapLedger::DiscoverSegment(Heap& heap)
         const auto address = reader_.Get<uint64_t>(data + layout_.large_address) & ~Mask(layout_.large_unused.width);
         const auto unused = Bits(data, layout_.large_unused);
         const auto bytes = Bits(data, layout_.large_pages) * LedgerPage;
-        if (reader_.TakeFailure() || !seen.insert(node).second || seen.size() == MaximumListLength)
+        const bool failed = reader_.TakeFailure();
+        if (failed && reader_.failure_absent())
+        {
+            // Only this node and what is below it are lost.
+            Error(heap, L"Invalid large block tree", node);
+            continue;
+        }
+        if (failed || !seen.insert(node).second || seen.size() == MaximumListLength)
         {
             Error(heap, L"Invalid large block tree", node);
             break;
@@ -442,6 +559,7 @@ bool wup::detail::HeapLedger::Discover(uint64_t peb)
         Heap unknown;
         unknown.record.address = address;
         Error(unknown, L"Unknown heap format", address);
+        Claim(unknown, address, false); // still heap memory, although nothing describes its layout
         found_.push_back(std::move(unknown));
     }
     // Some heaps are not in the PEB list. Segment heaps can also share one allocation at 1 MB steps.
@@ -568,7 +686,8 @@ void wup::detail::HeapLedger::Cover(Heap& heap, uint64_t start, uint64_t end, ui
 }
 
 void wup::detail::HeapLedger::Block(
-    Heap& heap, uint64_t start, uint64_t header, uint64_t requested, uint64_t end, uint32_t backend)
+    Heap& heap, uint64_t start, uint64_t header, uint64_t requested, uint64_t end, uint32_t backend,
+    bool sizeUnknown)
 {
     // A freed VS block smaller than a page can wait in a list while still marked in use; larger ones cannot.
     const uint32_t split = backend != WupLedgerVs             ? WupLedgerLive :
@@ -583,7 +702,7 @@ void wup::detail::HeapLedger::Block(
     if (blocks.size() < MaximumBlocks)
     {
         blocks.push_back({start + header, requested, heap.record.resident_bytes[split] - before,
-            static_cast<uint32_t>(heaps.size()), backend});
+            static_cast<uint32_t>(heaps.size()), static_cast<uint16_t>(backend), static_cast<uint16_t>(sizeUnknown)});
     }
     Cover(heap, start + header + requested, end, WupLedgerOverhead);
 }
@@ -621,17 +740,20 @@ bool wup::detail::HeapLedger::ParseNtLfh(Heap& heap, uint64_t entry, uint64_t by
             Cover(heap, block + half, block + stride + half, WupLedgerFree);
             continue;
         }
-        uint64_t unused = reader_.Get<uint8_t>(block + layout_.entry_unused) & 0x3f;
+        // A block whose own size is not resident counts as completely used.
+        bool unknown = !reader_.Allowed(block + layout_.entry_unused, 1);
+        uint64_t unused = unknown ? half : reader_.Get<uint8_t>(block + layout_.entry_unused) & 0x3f;
         if (unused == 0x3f)
         {
-            unused = reader_.Get<uint32_t>(block + stride);
+            unknown = !reader_.Allowed(block + stride, 4);
+            unused = unknown ? half : reader_.Get<uint32_t>(block + stride);
         }
         if (reader_.TakeFailure() || unused < half || unused > stride)
         {
             Error(heap, L"Invalid block size", block);
             continue;
         }
-        Block(heap, block + half, half, stride - unused, block + stride + half, WupLedgerNtLfh);
+        Block(heap, block + half, half, stride - unused, block + stride + half, WupLedgerNtLfh, unknown);
     }
     Cover(heap, user + first + count * stride + half, entry + bytes + half, WupLedgerOverhead);
     return true;
@@ -698,6 +820,19 @@ void wup::detail::HeapLedger::ParseNt(Heap& heap)
     }
 }
 
+// The last two bytes of a block with unused space: one unused byte, or a 14-bit count. A block whose last page is not resident
+// counts as completely used.
+uint64_t wup::detail::HeapLedger::Unused(uint64_t end, bool& unknown)
+{
+    unknown = !reader_.Allowed(end - 2, 2);
+    if (unknown)
+    {
+        return 0;
+    }
+    const auto tail = reader_.Get<uint16_t>(end - 2);
+    return tail & 0x8000 ? 1 : tail & 0x3fff;
+}
+
 void wup::detail::HeapLedger::ParseLfh(Heap& heap, uint64_t start, uint64_t end)
 {
     const auto encoded = reader_.Get<uint32_t>(start + layout_.lfh_offsets) ^ static_cast<uint32_t>(lfh_key_) ^
@@ -745,13 +880,14 @@ void wup::detail::HeapLedger::ParseLfh(Heap& heap, uint64_t start, uint64_t end)
             Cover(heap, block, block + size, WupLedgerFree);
             continue;
         }
-        const auto unused = (word >> 32) & 1 ? UnusedTail(reader_.Get<uint16_t>(block + size - 2)) : 0;
+        bool unknown = false;
+        const auto unused = (word >> 32) & 1 ? Unused(block + size, unknown) : 0;
         if (reader_.TakeFailure() || unused > size)
         {
             Error(heap, L"Invalid block size", block);
             continue;
         }
-        Block(heap, block, 0, size - unused, block + size, WupLedgerLfh);
+        Block(heap, block, 0, size - unused, block + size, WupLedgerLfh, unknown);
     }
     Cover(heap, start + first + count * size, end, WupLedgerOverhead);
 }
@@ -786,14 +922,15 @@ void wup::detail::HeapLedger::ParseVs(Heap& heap, uint64_t start, uint64_t end)
         }
         else if (!Bits(chunk, layout_.chunk_skip)) // skipped blocks belong to the allocator and stay unknown
         {
-            const auto unused = Bits(chunk, layout_.chunk_unused) ? UnusedTail(reader_.Get<uint16_t>(next - 2)) : 0;
+            bool unknown = false;
+            const auto unused = Bits(chunk, layout_.chunk_unused) ? Unused(next, unknown) : 0;
             if (reader_.TakeFailure() || unused > size - header)
             {
                 Error(heap, L"Invalid block size", chunk);
             }
             else
             {
-                Block(heap, chunk, header, size - header - unused, next, WupLedgerVs);
+                Block(heap, chunk, header, size - header - unused, next, WupLedgerVs, unknown);
             }
         }
         chunk = next;

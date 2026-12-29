@@ -98,7 +98,13 @@ bool wup::detail::TagTables::Copy()
         {
             end = regions_.items[next].record.address + regions_.items[next].record.bytes;
         }
-        if (const auto table = FindExport(module, end - module))
+        const auto absent = reader_.absent();
+        auto table = FindExport(module, end - module);
+        if (!table && reader_.absent() != absent)
+        {
+            table = FindHeader(module, i);
+        }
+        if (table)
         {
             CopyTable(module, table, end);
         }
@@ -173,22 +179,62 @@ uint64_t wup::detail::TagTables::FindExport(uint64_t module, uint64_t mapped)
     return 0;
 }
 
-bool wup::detail::TagTables::CopyArray(uint64_t address, uint64_t bytes, std::vector<uint8_t>& output)
+// For a module whose export data is not resident. A table in use has been written, so its header is on a private page of the module.
+uint64_t wup::detail::TagTables::FindHeader(uint64_t module, size_t firstRegion)
+{
+    reader_.TakeFailure();
+    bool absent = false;
+    for (auto i = firstRegion; i < regions_.items.size() && regions_.items[i].record.allocation == module; ++i)
+    {
+        const auto& region = regions_.items[i];
+        for (size_t page = 0; page < region.pages.size(); ++page)
+        {
+            // Windows changes an image page from PAGE_WRITECOPY to PAGE_READWRITE when it is first written.
+            absent |= !(region.pages[page] & ResidentPage) && (region.record.protection & PAGE_READWRITE);
+            if (!(region.pages[page] & PrivatePage) || !(region.record.protection & (PAGE_READWRITE | PAGE_WRITECOPY)))
+            {
+                continue;
+            }
+            const auto start = region.record.address + page * LedgerPage;
+            std::array<uint64_t, LedgerPage / sizeof(uint64_t)> data;
+            if (!reader_.Read(start, data.data(), sizeof(data)))
+            {
+                continue;
+            }
+            for (size_t at = 0; at < data.size(); ++at)
+            {
+                const auto address = start + at * sizeof(uint64_t);
+                if (data[at] == Magic && reader_.Get<uint64_t>(address + offsetof(Header, module_base)) == module &&
+                    !reader_.TakeFailure())
+                {
+                    return address;
+                }
+            }
+        }
+    }
+    reader_.TakeFailure();
+    unsearched_ |= absent;
+    return 0;
+}
+
+bool wup::detail::TagTables::CopyArray(
+    uint64_t address, uint64_t bytes, std::vector<uint8_t>& output, uint64_t& absent)
 {
     output.clear();
+    absent = 0;
     const auto region = regions_.Find(address);
     if (!region || bytes > region->record.address + region->record.bytes - address)
     {
         return false;
     }
-    const auto total = bytes + (region->copy.empty() ? region->record.bytes : 0);
+    const auto total = bytes + (region->slots.empty() ? LedgerReader::ResidentBytes(*region) : 0);
     if (total > MaximumCopy - copied_)
     {
         return false;
     }
     copied_ += total;
     output.resize(static_cast<size_t>(bytes));
-    return bytes == 0 || (reader_.Copy(*region) && reader_.Read(address, output.data(), output.size()));
+    return bytes == 0 || (reader_.Copy(*region) && reader_.ReadResident(address, output.data(), output.size(), absent));
 }
 
 void wup::detail::TagTables::CopyTable(uint64_t module, uint64_t address, uint64_t moduleEnd)
@@ -235,6 +281,7 @@ void wup::detail::TagTables::CopyTable(uint64_t module, uint64_t address, uint64
         }
     };
     std::vector<uint8_t> bytes;
+    uint64_t absent = 0;
     const auto firstSite = static_cast<uint32_t>(sites.size());
     uint32_t siteCount = 0;
     if (header.sites && header.site_capacity)
@@ -245,8 +292,13 @@ void wup::detail::TagTables::CopyTable(uint64_t module, uint64_t address, uint64
         {
             problem(L"The process has too many call site records.");
         }
-        else if (CopyArray(header.sites, static_cast<uint64_t>(count) * header.site_size, bytes))
+        else if (CopyArray(header.sites, static_cast<uint64_t>(count) * header.site_size, bytes, absent))
         {
+            // Every record up to the count was written, so a page that is not resident has lost some.
+            if (absent)
+            {
+                problem(L"Part of the table is outside the working set.");
+            }
             siteCount = count;
             sites.reserve(sites.size() + count);
         }
@@ -309,7 +361,7 @@ void wup::detail::TagTables::CopyTable(uint64_t module, uint64_t address, uint64
         {
             continue;
         }
-        if (!CopyArray(active.entries, static_cast<uint64_t>(active.capacity) * header.entry_size, bytes))
+        if (!CopyArray(active.entries, static_cast<uint64_t>(active.capacity) * header.entry_size, bytes, absent))
         {
             problem(L"Part of the table could not be read.");
             continue;
@@ -368,6 +420,11 @@ void wup::detail::TagTables::CopyTable(uint64_t module, uint64_t address, uint64
                 entry.caller = header.module_base + source.site;
             }
             entries.push_back(entry);
+        }
+        // Most pages that are not resident were never used and have no entries.
+        if (absent && seen.size() < shard.live)
+        {
+            problem(L"Part of the table is outside the working set.");
         }
     }
     if (reader_.stopped())

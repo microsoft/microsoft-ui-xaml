@@ -7,8 +7,8 @@ using WinUIProfiler.Engine.Target;
 
 namespace WinUIProfiler.Engine.Storage;
 
-// What one object uses. Own has the bytes that count for it. Shared has the resources it uses; they count once for all users, so their bytes
-// are never added to Own. Complete is false when something can be missing: only the largest objects were stored, or not all were read.
+// What one object uses. Own has the bytes that count for it. Shared has the resources it uses, also those with Use oneUser that nothing else
+// uses now. They count once for all users, so their bytes are never added to Own. Complete is false when something can be missing: only the largest objects were stored, or not all were read.
 public sealed record MemoryObjectUsage(string Id, string? TypeName, string? Name, IReadOnlyList<MemoryObjectItem> Own,
     IReadOnlyList<MemoryObjectItem> Shared, bool Complete);
 
@@ -49,7 +49,7 @@ public static partial class SessionFile
         using (var command = Command(connection, null, """
             SELECT o.ObjectId, Use, Layer, Kind, TypeName, Name, ResidentBytes, Bytes, Blocks, UserCount
             FROM MemoryObjects o JOIN MemoryLedgers USING (LedgerId)
-            WHERE CaptureId = $capture AND (Use = 'shared' OR ObjectId = $id) ORDER BY ResidentBytes DESC, Bytes DESC, ObjectId
+            WHERE CaptureId = $capture AND (Use IN ('oneUser', 'shared') OR ObjectId = $id) ORDER BY ResidentBytes DESC, Bytes DESC, ObjectId
             """, ("$capture", captureId.ToString("D")), ("$id", (long)id)))
         using (var reader = command.ExecuteReader())
         {
@@ -80,7 +80,7 @@ public static partial class SessionFile
         }
 
         // An object can use a part of a shared resource without a link to the resource itself. The part's bytes count for the resource.
-        var shared = items.Where(item => item.Id != id && item.Item.Use == MemoryObjectMap.Shared).ToDictionary(item => item.Id, item => item.Item);
+        var shared = items.Where(item => item.Id != id && item.Item.Use is MemoryObjectMap.OneUser or MemoryObjectMap.Shared).ToDictionary(item => item.Id, item => item.Item);
         var reached = Follow([id], uses, _ => true);
         var used = Follow(reached.Where(item => item != id), ownedBy, item => !shared.ContainsKey(item));
         return new(self.Id, self.TypeName, self.Name, [.. items.Where(item => item.Id == id && item.Item.Use != "none").Select(item => item.Item)],

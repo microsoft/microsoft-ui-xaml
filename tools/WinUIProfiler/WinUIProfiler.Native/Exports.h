@@ -273,8 +273,8 @@ typedef struct WupLedgerSummary {
     uint64_t heap_bytes_copied;
     uint32_t release_failed;
     uint32_t coreclr_loaded;
-    uint32_t tags_read; /* 0: the limits ended the search for allocation tag tables early */
-    uint32_t reserved;
+    uint32_t tags_read; /* 0: the limits ended the search for allocation tag tables early; 2: pages that can hold a table were absent */
+    uint32_t heap_pages_absent; /* pages with heap structures that were outside the working set, so they were not read */
     wchar_t reason[WUP_LEDGER_TEXT];
     wchar_t heap_reason[WUP_LEDGER_TEXT];
 } WupLedgerSummary;
@@ -306,11 +306,12 @@ typedef struct WupLedgerBlock {
     uint64_t requested_bytes;
     uint64_t resident_bytes;
     uint32_t heap_index;
-    uint32_t backend;
+    uint16_t backend;
+    uint16_t size_unknown; /* the page with the size is outside the working set, so requested_bytes is the block's capacity */
 } WupLedgerBlock;
 typedef struct WupLedgerThread {
     uint32_t thread_id;
-    uint32_t reserved;
+    uint32_t teb_absent; /* the TEB is outside the working set, so the stack is not known */
     uint64_t teb;
     uint64_t start_address;
     uint64_t stack_allocation;

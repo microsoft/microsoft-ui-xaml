@@ -635,7 +635,7 @@ internal static class SnapshotStorageTests
             const string Joined = "FROM MemoryBlockList b JOIN MemoryObjectList o ON (o.CaptureId, o.Object, o.Use) = (b.CaptureId, b.Object, b.ObjectUse) WHERE b.RequestedBytes";
             // Each of the two snapshots has one block of 30 bytes.
             Require(Sql.Scalar(connection, $"SELECT COUNT(*) {Joined} = 30") == 2 &&
-                Sql.Scalar(connection, $"SELECT COUNT(*) {Joined} = 30 AND o.Use = 'shared' AND o.Bytes = 30") == 1 &&
+                Sql.Scalar(connection, $"SELECT COUNT(*) {Joined} = 30 AND o.Use = 'oneUser' AND o.Bytes = 30") == 1 &&
                 Sql.Scalar(connection, "SELECT COUNT(DISTINCT Use) FROM MemoryObjectList WHERE Object = (SELECT Object FROM MemoryObjectList WHERE Bytes = 30 AND Blocks = 1)") == 2,
                 "An object with two uses must have each block once.");
         }

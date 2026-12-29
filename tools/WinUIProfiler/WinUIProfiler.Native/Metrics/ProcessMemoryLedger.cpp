@@ -423,11 +423,19 @@ void wup::detail::ProcessMemoryLedger::FindStacks(LedgerReader& reader)
 {
     for (auto& thread : threads_)
     {
+        // The two fields are on different pages, and either one identifies the stack.
+        bool absent = false;
         for (const auto offset : {TebDeallocationStack, TebStackLimit})
         {
             const auto address = reader.Get<uint64_t>(thread.teb + offset);
             const auto region = regions_.Find(address);
-            if (!reader.TakeFailure() && address && region && region->record.type == MEM_PRIVATE)
+            const bool failed = reader.TakeFailure();
+            if (failed && reader.failure_absent())
+            {
+                absent = true;
+                continue;
+            }
+            if (!failed && address && region && region->record.type == MEM_PRIVATE)
             {
                 thread.stack_allocation = region->record.allocation;
                 break;
@@ -439,6 +447,7 @@ void wup::detail::ProcessMemoryLedger::FindStacks(LedgerReader& reader)
                 break;
             }
         }
+        thread.teb_absent = absent && !thread.stack_allocation;
     }
 }
 
@@ -679,6 +688,7 @@ void wup::detail::ProcessMemoryLedger::Capture(const WupLedgerRequest& request, 
                                      L"The private working set counter could not be read.");
     }
     FindStacks(reader);
+    auto otherAbsent = reader.absent(); // pages without heap structures
     const auto peb = api_.peb(target.process);
     std::unique_ptr<HeapLedger> heaps;
     if (haveLayout)
@@ -701,10 +711,11 @@ void wup::detail::ProcessMemoryLedger::Capture(const WupLedgerRequest& request, 
             }
         }
     }
+    const auto beforeTags = reader.absent();
     TagTables tags(regions_, reader);
     try
     {
-        summary.tags_read = sameMachine && tags.Copy();
+        summary.tags_read = !sameMachine || !tags.Copy() ? 0 : tags.unsearched() ? 2 : 1;
     }
     catch (const std::exception&) // out of memory: the ledger is still good without tags
     {
@@ -713,6 +724,7 @@ void wup::detail::ProcessMemoryLedger::Capture(const WupLedgerRequest& request, 
         tags.sites.clear();
         tags.memory.clear();
     }
+    otherAbsent += reader.absent() - beforeTags;
     reader.Seal();
     if (uint64_t after = 0; api_.counter(target.process, &request.process, &after))
     {
@@ -734,7 +746,8 @@ void wup::detail::ProcessMemoryLedger::Capture(const WupLedgerRequest& request, 
     tag_sites_ = std::move(tags.sites);
     tag_memory_ = std::move(tags.memory);
     Classify(heaps.get(), peb, summary);
-    bool complete = heaps && !summary.failed_pages;
+    const bool stacks = std::none_of(threads_.begin(), threads_.end(), [](const auto& thread) { return thread.teb_absent; });
+    bool complete = heaps && !summary.failed_pages && stacks;
     if (heaps)
     {
         summary.heap_detail = 1;
@@ -751,11 +764,16 @@ void wup::detail::ProcessMemoryLedger::Capture(const WupLedgerRequest& request, 
         blocks_ = std::move(heaps->blocks);
     }
     summary.heap_bytes_copied = reader.copied();
+    summary.heap_pages_absent = static_cast<uint32_t>(reader.absent() - otherAbsent);
     SetText(summary.heap_reason, heapReason);
     summary.status = complete ? WupLedgerComplete : WupLedgerPartial;
     if (summary.failed_pages)
     {
         SetText(summary.reason, L"Windows did not report the state of some pages.");
+    }
+    else if (!stacks)
+    {
+        SetText(summary.reason, L"The environment block of a thread is outside the working set, so its stack is not identified.");
     }
 }
 
