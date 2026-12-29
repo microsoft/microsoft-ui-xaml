@@ -13,6 +13,112 @@ internal static class SessionSchema
     internal const int Version = 2;
     internal const int LegacyVersion = 1;
 
+    // The memory ledger tables and views. They take about 33 KB even when empty, which counts in a recording with a small
+    // limit, so the writer adds them with the first ledger.
+    internal const string CreateMemoryLedger = """
+        CREATE TABLE MemoryLedgers (
+            LedgerId INTEGER PRIMARY KEY,
+            CaptureId TEXT NOT NULL UNIQUE, -- the tree snapshot it was saved with
+            StoredDetail TEXT NOT NULL,     -- blocks, regions (no blocks), rows (neither) or summary (only the top rows)
+            Status TEXT NOT NULL,
+            Reason TEXT,
+            HeapDetail TEXT NOT NULL,
+            HeapDetailReason TEXT,
+            Phase TEXT NOT NULL,
+            StartUtc TEXT NOT NULL,
+            StartQpc INTEGER NOT NULL,
+            EndQpc INTEGER NOT NULL,
+            SuspendedMs REAL NOT NULL,
+            CounterBefore INTEGER,
+            CounterAfter INTEGER,
+            VisibleBytes INTEGER NOT NULL,
+            TotalBytes INTEGER NOT NULL,
+            DifferenceBytes INTEGER,
+            NonResidentLiveBytes INTEGER NOT NULL,
+            PagesFaultedByRead INTEGER NOT NULL,
+            RegionCount INTEGER NOT NULL,   -- regions and blocks found; StoredDetail tells whether they were kept
+            BlockCount INTEGER NOT NULL,
+            BlocksStored INTEGER NOT NULL);
+        CREATE TABLE MemoryLedgerRows (
+            LedgerId INTEGER NOT NULL,
+            RowId TEXT NOT NULL,
+            ParentId TEXT,
+            Position INTEGER NOT NULL,
+            Level TEXT NOT NULL,
+            Kind TEXT NOT NULL,
+            Name TEXT NOT NULL,
+            Bytes INTEGER NOT NULL,
+            Heuristic INTEGER NOT NULL,
+            TagId INTEGER,                  -- TagId, StackId and ObjectId are not used yet
+            StackId INTEGER,
+            ObjectId INTEGER,
+            PRIMARY KEY (LedgerId, RowId)) WITHOUT ROWID;
+        CREATE TABLE MemoryRegions (
+            LedgerId INTEGER NOT NULL,
+            Address INTEGER NOT NULL,
+            Bytes INTEGER NOT NULL,
+            Allocation INTEGER NOT NULL,
+            Owner INTEGER NOT NULL,         -- the thread of a stack, the heap of heap memory, otherwise the allocation
+            PrivateResidentBytes INTEGER NOT NULL,
+            ResidentBytes INTEGER NOT NULL,
+            Protection INTEGER NOT NULL,    -- PAGE_ and MEM_ values
+            Type INTEGER NOT NULL,
+            Category TEXT NOT NULL,
+            Path TEXT,
+            PRIMARY KEY (LedgerId, Address)) WITHOUT ROWID;
+        CREATE TABLE MemoryBlocks (
+            LedgerId INTEGER NOT NULL,
+            Address INTEGER NOT NULL,
+            RequestedBytes INTEGER NOT NULL,
+            ResidentBytes INTEGER NOT NULL,
+            Heap INTEGER NOT NULL,
+            Backend TEXT NOT NULL,
+            TagId INTEGER,                  -- NameId in MemoryNames; null for a block outside the working set
+            StackId INTEGER,
+            ObjectId INTEGER,
+            PRIMARY KEY (LedgerId, Address)) WITHOUT ROWID;
+        CREATE TABLE MemoryNames (
+            LedgerId INTEGER NOT NULL,
+            NameId INTEGER NOT NULL,
+            Layer TEXT NOT NULL,            -- app, xaml, compositor and so on; shared or unknown if it has none
+            Kind TEXT NOT NULL,             -- type, function, callSite, category or unnamed
+            Name TEXT NOT NULL,
+            Site TEXT,
+            Source TEXT NOT NULL,           -- tag, heapStack or region
+            Heuristic INTEGER NOT NULL,
+            Bytes INTEGER NOT NULL,
+            Blocks INTEGER NOT NULL,
+            PRIMARY KEY (LedgerId, NameId)) WITHOUT ROWID;
+        CREATE VIEW MemorySummary AS
+        -- One row for each snapshot that measured the private working set. TotalBytes is the sum of the top rows.
+        SELECT CaptureId, Status, Reason, StoredDetail, Phase, StartUtc, StartQpc, EndQpc, SuspendedMs,
+            CounterBefore, CounterAfter, VisibleBytes, TotalBytes, DifferenceBytes,
+            CASE WHEN Status <> 'failed' AND CounterBefore > 0
+                THEN 100.0 * (VisibleBytes - CounterBefore) / CounterBefore END AS VisibleDifferencePercent,
+            NonResidentLiveBytes, PagesFaultedByRead, HeapDetail, HeapDetailReason, RegionCount, BlockCount, BlocksStored
+        FROM MemoryLedgers;
+        CREATE VIEW MemoryRows AS
+        -- Each resident private byte is in one row per level: rows without a ParentId sum to the total, children to their parent.
+        SELECT l.CaptureId, r.RowId, r.ParentId, r.Level, r.Kind, r.Name, r.Bytes, r.Heuristic, r.Position
+        FROM MemoryLedgerRows r JOIN MemoryLedgers l USING (LedgerId);
+        CREATE VIEW MemoryRegionList AS
+        SELECT l.CaptureId, printf('0x%X', r.Address) AS Address, r.Bytes, r.PrivateResidentBytes, r.ResidentBytes, r.Category,
+            printf('0x%X', r.Allocation) AS Allocation,
+            CASE WHEN r.Category = 'stack' THEN CAST(r.Owner AS TEXT) ELSE printf('0x%X', r.Owner) END AS Owner,
+            printf('0x%X', r.Protection) AS Protection, printf('0x%X', r.Type) AS Type, r.Path
+        FROM MemoryRegions r JOIN MemoryLedgers l USING (LedgerId);
+        CREATE VIEW MemoryBlockList AS
+        -- Heap blocks in use, also those outside the working set (ResidentBytes 0). A freed block can still be listed.
+        SELECT l.CaptureId, printf('0x%X', b.Address) AS Address, b.RequestedBytes, b.ResidentBytes,
+            printf('0x%X', b.Heap) AS Heap, b.Backend, n.Layer, n.Kind, n.Name, n.Site
+        FROM MemoryBlocks b JOIN MemoryLedgers l USING (LedgerId)
+            LEFT JOIN MemoryNames n ON n.LedgerId = b.LedgerId AND n.NameId = b.TagId;
+        CREATE VIEW MemoryNameList AS
+        -- Who uses the memory. Each resident private byte is in one row, so Bytes sums to TotalBytes. Kind unnamed is memory without a name.
+        SELECT l.CaptureId, n.NameId, n.Layer, n.Kind, n.Name, n.Site, n.Source, n.Heuristic, n.Bytes, n.Blocks
+        FROM MemoryNames n JOIN MemoryLedgers l USING (LedgerId);
+        """;
+
     internal const string Create = $"""
         CREATE TABLE SessionInfo (
             SessionId TEXT NOT NULL,
@@ -657,7 +763,8 @@ internal static class SessionSchema
         {ActiveStoryboardsView};
         CREATE VIEW QueryCatalog (Name, Shows, RowsAreIdentifiedBy, Example) AS
         -- What each view shows, how its rows are identified, and an example. Start here.
-        VALUES
+        -- The Memory views are created with the first memory ledger, so they are listed only when they exist.
+        SELECT * FROM (VALUES
             ('EventDetails', 'Every event with its fields by name, its tick and bucket, and the objects it mentions', 'Seq',
                 'SELECT Seq, Ms, Name, Bucket, Fields FROM EventDetails WHERE ThreadId = :thread AND Seq BETWEEN :first AND :last ORDER BY Seq'),
             ('TickEvents', 'The events of each tick, fast by TickId', 'TickId, then Seq',
@@ -713,6 +820,16 @@ internal static class SessionSchema
                 'SELECT * FROM SnapshotCorrelations WHERE CaptureId = :capture'),
             ('SnapshotResources', 'Captured graphics counters as exact unsigned decimal text', 'CaptureId, ResourceIndex',
                 'SELECT * FROM SnapshotResources WHERE CaptureId = :capture'),
+            ('MemorySummary', 'Private working set measured with each snapshot, against the Windows counter', 'CaptureId',
+                'SELECT * FROM MemorySummary ORDER BY EndQpc'),
+            ('MemoryRows', 'Where the private working set went; children sum to their parent', 'CaptureId, RowId',
+                'SELECT * FROM MemoryRows WHERE CaptureId = :capture AND ParentId IS NULL ORDER BY Bytes DESC'),
+            ('MemoryRegionList', 'Address ranges with their category and resident private bytes', 'CaptureId, Address',
+                'SELECT * FROM MemoryRegionList WHERE CaptureId = :capture ORDER BY PrivateResidentBytes DESC'),
+            ('MemoryBlockList', 'Heap blocks in use, with requested and resident private bytes', 'CaptureId, Address',
+                'SELECT * FROM MemoryBlockList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC'),
+            ('MemoryNameList', 'Private working set by layer, type or call site', 'CaptureId, NameId',
+             'SELECT * FROM MemoryNameList WHERE CaptureId = :capture ORDER BY Bytes DESC'),
             ('ActiveStoryboards', 'Storyboards whose latest state is Active, longest running first', 'StoryboardId',
                 'SELECT Name, StoryboardId, Run, ActiveForMs, SinceObservedMs FROM ActiveStoryboards ORDER BY ActiveForMs DESC'),
             ('StoryboardStates', 'Each storyboard: latest run and state, when it became Active, its latest observation', 'StoryboardId',
@@ -721,7 +838,8 @@ internal static class SessionSchema
                 'SELECT * FROM AnimationTimelines WHERE RootTimelineId = :storyboard'),
             ('AnimationRecords', 'Each StoryboardActivity and AnimationActivity record, in recording order', 'Seq',
                 'SELECT Ms, Source, Operation, State FROM AnimationRecords WHERE TimelineId = :timeline ORDER BY Seq'),
-            ('QueryCatalog', 'This list', 'Name', 'SELECT * FROM QueryCatalog');
+            ('QueryCatalog', 'This list', 'Name', 'SELECT * FROM QueryCatalog'))
+        WHERE column1 NOT LIKE 'Memory%' OR column1 IN (SELECT name FROM sqlite_master WHERE type = 'view');
         """;
 
     // The views over the runtime's animation bookkeeping (StoryboardActivity and AnimationActivity), in creation order. A

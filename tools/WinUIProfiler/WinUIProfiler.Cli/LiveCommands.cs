@@ -10,6 +10,7 @@ using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Launch;
 using WinUIProfiler.Engine.Metrics;
 using WinUIProfiler.Engine.Storage;
+using WinUIProfiler.Engine.Symbols;
 using WinUIProfiler.Engine.Target;
 
 namespace WinUIProfiler.Cli;
@@ -40,11 +41,14 @@ internal static class LiveCommands
                     "targets processes|apps [--json]\n" +
                     "Target options: --arguments TEXT --working-directory PATH --payload-directory PATH\n" +
                     "  --creation-time FILETIME --endpoint NUMBER --session-directory PATH --markers JSON\n" +
+                    "Memory: --symbol-path PATH names code in the memory breakdown, written as for WPA; without it, addresses are shown.\n" +
+                    "  --heap-stacks (with --exe) also records heap call stacks from the start; the app runs slower.\n" +
                     "Private runtime: --private-runtime PATH --runtime-source PATH --launch-directory PATH\n" +
                     "  [--redirect-controls] [--launcher-directory PATH]\n" +
                     "Live options: --duration SECONDS --snapshot-interval SECONDS --snapshot-directory PATH\n" +
                     "  --interactive (stdin: status, snapshot, stop) --json (NDJSON)\n" +
-                    "Live captures an initial snapshot automatically. Stopping never terminates the target.\n" +
+                    "Live captures an initial snapshot automatically. A snapshot also measures memory, which pauses the app briefly.\n" +
+                    "Stopping never terminates the target.\n" +
                     "Exit codes: 0 complete, 2 usage, 3 failed/incomplete, 4 canceled.").ConfigureAwait(false);
                 return 0;
             }
@@ -143,8 +147,8 @@ internal static class LiveCommands
             ["--pid", "--exe", "--aumid", "--working-directory", "--payload-directory",
                 "--session-directory", "--snapshot-directory", "--markers", "--private-runtime", "--runtime-source",
                 "--launch-directory", "--launcher-directory", "--duration", "--snapshot-interval", "--out",
-                "--creation-time", "--endpoint"],
-            ["--trust-local-binaries", "--json", "--interactive", "--redirect-controls"]);
+                "--creation-time", "--endpoint", "--symbol-path"],
+            ["--trust-local-binaries", "--json", "--interactive", "--redirect-controls", "--heap-stacks"]);
         options.RequirePositionals(0);
         var selected = new[] { "--pid", "--exe", "--aumid" }.Where(options.Has).ToArray();
         if (selected.Length != 1) throw new ArgumentException("Specify exactly one of --pid, --exe or --aumid.");
@@ -191,6 +195,21 @@ internal static class LiveCommands
                 throw new ArgumentException("--creation-time requires a positive process FILETIME and --pid.");
             creation = value;
         }
+        string? symbolPath = null;
+        if (options.Get("--symbol-path") is { } path)
+        {
+            try
+            {
+                symbolPath = SymbolPaths.Normalize(path);
+            }
+            catch (ArgumentException problem)
+            {
+                throw new ArgumentException($"--symbol-path: {problem.Message}");
+            }
+        }
+
+        if (options.Has("--heap-stacks") && (kind != TargetLaunchKind.Unpackaged || commandLine.PrivateRuntime is not null))
+            throw new ArgumentException("--heap-stacks requires --exe and cannot be used with --private-runtime.");
         var connection = new TargetConnectionOptions(kind, target, arguments ?? "",
             FullPath(options.Get("--working-directory")), Path.GetFullPath(options.Get("--payload-directory") ??
                 Path.Combine(AppContext.BaseDirectory, "ConnectionPayloads")), true,
@@ -199,7 +218,7 @@ internal static class LiveCommands
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinUIProfiler", "Sessions"),
             CliApplication.LoadMarkers(options.Get("--markers"), error ?? Console.Error).Providers,
             commandLine.GetPrivateRuntime(Path.GetFullPath(options.Get("--launcher-directory") ??
-                Path.Combine(AppContext.BaseDirectory, "NativeLauncher"))), IsolateLaunchedStandardHandles: true);
+                Path.Combine(AppContext.BaseDirectory, "NativeLauncher"))), IsolateLaunchedStandardHandles: true, HeapStacks: options.Has("--heap-stacks"), SymbolPath: symbolPath);
         if (OperatingSystem.IsWindows()) TargetConnection.ValidateOptions(connection);
         return new(capture, options.Has("--json"), options.Has("--interactive"), duration, interval, outputPath,
             Path.GetFullPath(options.Get("--snapshot-directory") ?? options.Get("--session-directory") ??
@@ -312,6 +331,8 @@ internal static class LiveCommands
                 snapshots++;
                 snapshotPaths.Add(saved.Path);
                 await WriteAsync(output, options.Json, "snapshot", saved, sessionStop.Token).ConfigureAwait(false);
+                if (!options.Json)
+                    await output.WriteLineAsync(SnapshotMemoryCommand.Summary(saved.Memory).AsMemory(), sessionStop.Token).ConfigureAwait(false);
                 await WriteStatusAsync().ConfigureAwait(false);
             }
             Task WriteStatusAsync() => WriteAsync(output, options.Json, "status", new

@@ -524,7 +524,7 @@ that path can have.
 
 Each capture also calls the target's private `IXamlDiagnosticsPrivate::GetResourceSnapShot`
 once, before tree enumeration, and saves the result and its QPC interval in the
-snapshot JSON (schema 4, `resourceSnapshot`). The **Resource allocations** view shows
+snapshot JSON (schema 4 and later, `resourceSnapshot`). The **Resource allocations** view shows
 four collapsible groups: **Allocation statistics**, **Composition objects**,
 **D2D objects**, and **WinUI wrappers**. Each allocator metric or populated graphics
 type occupies one row. Composition and raw D2D objects show only creation totals,
@@ -569,6 +569,142 @@ of that connection. Manual capture is disabled until this initial attempt
 finishes. A failed initial capture is reported without failing the connection;
 **Take tree snapshot** remains available to retry or capture later states.
 Each reconnect takes its own initial snapshot, retaining earlier history.
+
+### Where the memory went
+
+Each snapshot, including the initial one, also measures the target's private working
+set: the physical memory that only this process uses, as Task Manager reports it. The
+result is saved in the snapshot JSON (schema 5, `memoryLedger`) and, with a recording
+database, in the session file. There is no separate button or command. Read it with
+`snapshot memory` in the CLI, or with the views below.
+
+The profiler reads the pages from outside the process and pauses the app briefly while
+it does. It stops the walk after 2 seconds, always resumes the app, and doesn't inject
+anything for this. The walk for the initial snapshot runs before the profiler loads its
+own DLL into the app; later walks run after that. The snapshot records the pause.
+
+Each private resident byte is in exactly one row per level: the top rows sum to the
+total, and children sum to their parent.
+
+| Row | Contents |
+| --- | --- |
+| Heap | Windows heaps, split into blocks in use, headers and rounding, and free space in resident pages |
+| Stacks | Thread stacks and shadow stacks, per thread |
+| Image | Private pages of loaded DLLs and EXEs, per file |
+| Mapped | Private pages of mapped files and sections |
+| Managed heap | Large reservations in a .NET process. An estimate from their size, not read from the runtime |
+| Process and thread data | The PEB and TEBs |
+| Other | Other `VirtualAlloc` memory, per allocation |
+| Profiler | Pages of the profiler's DLLs in the app, and stacks of threads that started in them |
+| Not visible | What Windows charges to the process but no page shows: the counter minus the pages found |
+| Unknown | Heap memory whose layout wasn't understood, with its address ranges |
+
+Know these limits before you compare numbers:
+
+- **Heap detail needs the symbols of the app's `ntdll.dll`,** from the symbol path or the
+  Microsoft symbol server. The profiler waits up to 5 seconds for them while it connects.
+  Without them, the heap split is unavailable, heap memory is part of **Private**, and
+  the snapshot says why.
+- **Blocks in use** are those the heap marks as in use. Some may already be freed but not
+  processed by the heap yet; for segment heaps, blocks of variable size have their own
+  row because of this.
+- **Blocks on pages outside the working set** are reported as `nonResidentLiveBytes`.
+  They aren't part of the private working set and are never added to it.
+- **Reading the heap can bring its pages into the working set.** The pages and the counter
+  are read first, so this doesn't change the snapshot, but it can raise the next one.
+  `pagesFaultedByRead` says by how many pages.
+- **The profiler's heap allocations in the app can't be told apart** from the app's own in
+  these rows. Only the initial snapshot is free of them.
+- **An initial snapshot during startup** can differ more from the Windows counter, because
+  the app is still allocating.
+- **Heap detail is tested on x64 only.** It's unavailable when the app's processor
+  architecture differs from the profiler's.
+
+A failed measurement is stored with its reason and never fails the connection or the
+snapshot. There is one exception: if Windows doesn't confirm that the app was resumed,
+the profiler ends the connection and says so. Snapshots from before schema 5 still open and
+say "Memory was not captured."
+
+#### Which code uses it
+
+The same snapshot also splits the total by layer (app, XAML, compositor, input, DirectX,
+Windows App SDK, .NET, Windows), then by C++ type, function, call site or a named kind of
+memory. This second list sums to the total too. The names come from three sources:
+
+| Source | What it names | When it's available |
+| --- | --- | --- |
+| Allocation tags | Heap blocks and `VirtualAlloc` memory of a DLL that exports `AllocationTagTableV1` | Only in builds of the WinUI and composition DLLs with tags turned on; also when attaching |
+| Heap call stacks | Heap blocks of all other code | `--exe` launches with `--heap-stacks` |
+| The kind of memory | DLL pages, stacks, free heap space, heap headers | Always |
+
+```powershell
+& $cli live --exe 'C:\Apps\MyApp\MyApp.exe' --trust-local-binaries --heap-stacks `
+    --symbol-path 'C:\MyApp\pdbs;srv*C:\Symbols*https://msdl.microsoft.com/download/symbols' `
+    --snapshot-directory C:\Captures --snapshot-interval 20 --duration 60
+& $cli snapshot memory C:\Captures\tree-1234-20260101-120000-....json
+```
+
+- **`--symbol-path`** is written as for WPA. Without it, code is shown as
+  `module.dll+0x1234`. One snapshot opens PDBs for about 15 seconds, for the
+  modules with the most memory first; the next snapshot continues with the rest. This is not a hard
+  limit: a PDB that is already being read is finished, even if you cancel. That usually
+  adds a few seconds, and more if its disk or server is slow. A download that takes longer than that starts over each time, so fill the symbol cache
+  before you compare runs. The snapshot lists the modules without symbols.
+- **`--heap-stacks`** records a call stack for every heap allocation, from the first one
+  until the profiler disconnects. The app runs slower: its startup took 1.5 to 3 times the
+  CPU time in our tests. Don't use timings from the same run. It needs the right to start
+  ETW sessions, but not an elevated prompt. If Windows loses any heap events, the snapshot
+  says so and doesn't use the call stacks, because they could name the wrong code.
+  Windows allows one heap trace at a time: if another program has one, the app still
+  starts, and the snapshot says why it has no call stacks.
+- **When attaching** there are no call stacks, because the allocations have already
+  happened. Heap blocks without a tag are then **unnamed**, and the snapshot says why.
+
+Read the list with these points in mind:
+
+- **Unnamed** memory is a separate row per layer, or in **Unknown** when even the layer
+  isn't known. It's never part of another row. The largest pieces are listed with their address.
+- **Shared by all layers** is free space and headers in heaps that several layers use.
+  There's no honest way to divide it. The coverage line shows the layer share with and
+  without it.
+- **The layer of a block with a call stack** is that of the first DLL on the stack that isn't
+  a general runtime or Windows allocation helper. A thread's stack belongs to the layer of the
+  DLL the thread started in.
+- **A name can be wrong when the linker merged identical functions:** the PDB then has the
+  name of only one of them.
+- **Tags must match a live block** by address and size. Tags that don't match are counted, never
+  added. For `VirtualAlloc` memory only the pages in the working set count, not the size asked for.
+  If a table dropped entries, the snapshot says that its totals are incomplete.
+- **The tag tables use memory too.** They have their own **Allocation tracking** row. DLLs
+  with tags are also larger, so don't compare their DLL pages with a normal build.
+- **The first snapshot of a launch is early,** often before the app has finished loading.
+  Use a later one for the settled app; it includes the profiler's own memory in the app.
+
+`snapshot memory` prints the 15 largest names per layer and `--json` prints all that the snapshot
+has. The snapshot keeps the 100 largest names per layer and sums up the rest as smaller names.
+The session file has every name.
+The binaries list gives the path, version and SHA-256 of the WinUI and composition DLLs
+that the app had loaded, to tell which build was measured.
+
+In a session file, start with `MemorySummary`. The Memory views are added when the first
+measurement is stored, so a recording without one doesn't have them:
+
+```sql
+SELECT * FROM MemorySummary ORDER BY EndQpc;
+SELECT RowId, Name, Bytes FROM MemoryRows
+WHERE CaptureId = :capture AND ParentId IS NULL ORDER BY Bytes DESC;
+SELECT RowId, Name, Bytes FROM MemoryRows
+WHERE CaptureId = :capture AND ParentId = 'heap' ORDER BY Bytes DESC;
+SELECT * FROM MemoryRegionList WHERE CaptureId = :capture ORDER BY PrivateResidentBytes DESC;
+SELECT Layer, Kind, Name, SUM(Bytes) AS Bytes FROM MemoryNameList
+WHERE CaptureId = :capture GROUP BY Layer, Kind, Name ORDER BY Bytes DESC LIMIT 100;
+SELECT * FROM MemoryBlockList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC LIMIT 100;
+```
+
+Regions and heap blocks are only in the session file, not in the JSON. When they don't
+fit its size limit, the blocks are left out first, then the regions, then the rows below
+the top level. `StoredDetail` says what was kept (`blocks`, `regions`, `rows` or
+`summary`), and the top rows still sum to the total.
 
 ### Understand missing capture data
 
@@ -672,8 +808,8 @@ not SQLite REAL or signed integers. Use `->` to preserve large numeric property
 tokens; calculate full-range unsigned counter deltas with decimal arithmetic
 outside SQLite. Signed allocator counters remain integers, with `-1` unavailable.
 The existing session size limit includes snapshot documents: rolling retention
-can delete whole oldest captures as well as events/samples, but never parts of a
-capture. JSON exports are not deleted. Older databases have no stored snapshots.
+can delete whole oldest captures, with their memory measurement, as well as
+events/samples, but never parts of a capture. JSON exports are not deleted. Older databases have no stored snapshots.
 Snapshot insertion and event/snapshot retention share a main-database
 transaction. CPU retention is staged on its own writer connection and commits
 after main: a rejected main write rolls back both, while a later CPU commit
@@ -1894,6 +2030,8 @@ Capture, inspect and compare snapshots without the desktop app:
 & $cli snapshot diff C:\Captures\Before.json C:\Captures\After.json --changes added,removed --json
 & $cli snapshot diff C:\Captures\Before.json C:\Captures\After.json --tree composition --properties changed --json
 & $cli snapshot resources C:\Captures\Before.json C:\Captures\After.json --json
+& $cli snapshot memory C:\Captures\After.json --json
+& $cli snapshot memory C:\Captures\session.sqlite
 & $cli snapshot history C:\Captures\After.json --tree xaml --node 1 --session C:\Captures\session.sqlite --json
 ```
 
@@ -1915,7 +2053,10 @@ flags distinguish a missing property from a captured JSON null.
 
 `resources` accepts one snapshot or a before/after pair. Counter values and
 deltas retain full precision; unsupported lifetimes and unavailable captures
-remain explicit rather than becoming zero. `history` resolves a node using
+remain explicit rather than becoming zero. `memory` shows where the private
+working set went (see Where the memory went); for a session file, it reads the
+latest snapshot, and never an older one that has memory data when the latest has
+none. `history` resolves a node using
 its root's capture-end QPC, validated process identity, and the proper XAML or
 composition address domain. A matching session with no retained correlation
 returns `status: "unavailable"` and a null object ID, not an invented match.

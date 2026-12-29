@@ -92,8 +92,29 @@ if (args is ["--cli-tests", var suite])
     {
         await SnapshotDiffTests.RunAsync();
         await SnapshotStorageTests.RunAsync();
+        await MemoryLedgerTests.RunAsync();
     }
     else throw new ArgumentException("Use --cli-tests live|queries|snapshots.");
+    return;
+}
+
+if (args is ["--memory-ledger-tests"])
+{
+    await MemoryLedgerTests.RunAsync();
+    return;
+}
+
+if (args is ["--memory-ledger-child"])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The memory ledger requires Windows.");
+    MemoryLedgerTests.RunLiveChild();
+    return;
+}
+
+if (args is ["--memory-ledger", var ledgerPid, var ledgerPath])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The memory ledger requires Windows.");
+    await MemoryLedgerIntegration.RunAsync(uint.Parse(ledgerPid, System.Globalization.CultureInfo.InvariantCulture), Path.GetFullPath(ledgerPath));
     return;
 }
 
@@ -175,6 +196,7 @@ LatencyTests.Run();
 AnimationTests.Run();
 await MetricHistoryTests.RunAsync();
 await CaptureLimitationTests.RunAsync();
+await MemoryLedgerTests.RunAsync();
 
 const long element = 0x1234;
 RunComparisonTests.Run();

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
+using WinUIProfiler.Cli;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Snapshots;
@@ -28,13 +29,17 @@ internal static class SnapshotStorageTests
             await EscapedDocumentAsync(Path.Combine(directory, "escaped.sqlite"));
             await ProcessRoutingAsync(directory);
             await StartupFailureAsync(directory);
+            await MemoryLedgerAsync(Path.Combine(directory, "ledger.sqlite"));
+            await MemoryLedgerRetentionAsync(Path.Combine(directory, "ledger-retention.sqlite"));
+            await MemoryLedgerSizeAsync(Path.Combine(directory, "ledger-size.sqlite"));
+            await MemoryLedgerRollbackAsync(Path.Combine(directory, "ledger-rollback.sqlite"));
         }
         finally
         {
             foreach (var file in Directory.GetFiles(directory)) File.Delete(file);
             Directory.Delete(directory);
         }
-        Console.WriteLine("Passed: SQLite snapshots, escaped documents, comparisons, atomic retention and JSON-only startup fallback.");
+        Console.WriteLine("Passed: SQLite snapshots, escaped documents, comparisons, atomic retention, JSON-only startup fallback and memory ledgers.");
     }
 
     private static SessionStart Source(int pid = 42) => new(pid, $"Snapshots{pid}", Created, 1000, 0, SessionCoverage.Connection);
@@ -127,9 +132,15 @@ internal static class SnapshotStorageTests
             connection.Open();
             Sql.Execute(connection, """
                 DROP VIEW SnapshotSummary; DROP VIEW SnapshotRoots; DROP VIEW SnapshotNodes;
-                DROP VIEW SnapshotCorrelations; DROP VIEW SnapshotResources; DROP TABLE TreeSnapshots;
+                DROP VIEW SnapshotCorrelations; DROP VIEW SnapshotResources;
                 """);
+            Require(Sql.Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE name LIKE 'Memory%'") == 0,
+                "A recording without a memory ledger must not carry its tables.");
+            Require(SessionFile.ReadLatestMemoryLedger(path) is { Ledger: null, StoredDetail: null, BlocksStored: 0 } latest &&
+                latest.CaptureId == after.CaptureId, "A recording from before memory was captured must open and say it has none.");
+            Sql.Execute(connection, "DROP TABLE TreeSnapshots");
         }
+        Require(SessionFile.ReadLatestMemoryLedger(path) is null, "A recording without snapshots must have no memory result.");
         Require(SessionFile.ReadTreeSnapshots(path).Count == 0, "Earlier databases must remain readable without snapshots.");
         await ThrowsAsync<InvalidDataException>(() =>
         {
@@ -456,6 +467,200 @@ internal static class SnapshotStorageTests
             Require(SessionFile.ReadTreeSnapshots(group.SnapshotRecordingPath!).Count == 1,
                 "An insertion failure without retention must remain recoverable.");
         }
+    }
+
+    private static async Task MemoryLedgerAsync(string path)
+    {
+        var (ledger, detail) = MemoryLedgerTests.Sample();
+        var capture = TreeSnapshotCodec.WithMemory(Capture(100), ledger);
+        var later = Capture(200);
+        var jsonPath = Path.ChangeExtension(path, ".json");
+        await using (var output = File.Create(jsonPath)) await TreeSnapshotCodec.WriteAsync(output, capture, default);
+        using (var writer = SessionWriter.Create(path, Source()))
+        {
+            Require(await writer.SaveSnapshotAsync(capture, jsonPath, memory: detail) == "blocks", "A ledger that fits must be stored whole.");
+            var stored = SessionFile.ReadLatestMemoryLedger(path)!;
+            Require(stored is { StoredDetail: "blocks", BlocksStored: 3, Ledger: not null } && stored.CaptureId == capture.CaptureId &&
+                JsonSerializer.Serialize(stored.Ledger) == JsonSerializer.Serialize(ledger), "A stored ledger must equal the measured one.");
+            using (var connection = SessionFile.Open(path))
+            {
+                Require(Sql.Scalar(connection, "SELECT SUM(Bytes) FROM MemoryRows WHERE ParentId IS NULL") == ledger.TotalBytes &&
+                    Sql.Scalar(connection, "SELECT TotalBytes FROM MemorySummary") == ledger.TotalBytes &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRows") == ledger.Rows.Count &&
+                    Sql.Scalar(connection, """
+                        SELECT COUNT(*) FROM (SELECT p.RowId FROM MemoryRows p JOIN MemoryRows c ON c.CaptureId = p.CaptureId AND c.ParentId = p.RowId
+                            GROUP BY p.RowId HAVING SUM(c.Bytes) <> MAX(p.Bytes))
+                        """) == 0, "The SQL rows must sum at every level.");
+                Require(Sql.Scalar(connection, "SELECT SUM(PrivateResidentBytes) FROM MemoryRegionList") == ledger.VisibleBytes &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRegionList WHERE Category = $c AND Owner = $o", null,
+                        ("$c", "stack"), ("$o", "7")) == 1 &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryBlockList WHERE Address = $a AND Heap = $h AND Backend = $b", null,
+                        ("$a", "0x10100"), ("$h", "0x10000"), ("$b", "NT")) == 1, "The region and block views must be readable.");
+                Require(Sql.Scalar(connection, "SELECT SUM(Bytes) FROM MemoryNameList") == ledger.TotalBytes &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryBlockList WHERE Kind = 'unnamed' AND Name LIKE 'Heap blocks without a tag%'") == 3,
+                    "The names must sum to the total, and each block must have its name.");
+            }
+
+            foreach (var file in new[] { path, jsonPath })
+            {
+                using var json = JsonDocument.Parse(Cli(["snapshot", "memory", file, "--json"]));
+                var rows = json.RootElement.GetProperty("ledger").GetProperty("rows").EnumerateArray().ToArray();
+                Require(json.RootElement.GetProperty("status").GetString() == ledger.Status && rows.Length == ledger.Rows.Count &&
+                    json.RootElement.GetProperty("ledger").GetProperty("totalBytes").GetInt64() == ledger.TotalBytes,
+                    "The CLI must show the same ledger from the snapshot and from the recording.");
+                Require(json.RootElement.GetProperty("ledger").GetProperty("attribution").GetProperty("rows").GetArrayLength() == ledger.Attribution!.Rows.Count,
+                    "The CLI must show the names from both files.");
+                Require((json.RootElement.GetProperty("storedDetail").ValueKind == JsonValueKind.Null) == (file == jsonPath),
+                    "Only a recording can say which details it stored.");
+                var text = Cli(["snapshot", "memory", file]);
+                Require(text.Contains("app.exe", StringComparison.Ordinal) && text.Contains("(estimated)", StringComparison.Ordinal) &&
+                    text.Contains("0x15000", StringComparison.Ordinal) && text.Contains("Heap headers and rounding", StringComparison.Ordinal) &&
+                    text.Contains(ledger.Attribution!.HeapStacks.Reason!, StringComparison.Ordinal), $"The text must show files, estimates and unknown ranges: {text}");
+            }
+
+            Require(await writer.SaveSnapshotAsync(later, path + ".json") is null, "A snapshot without memory must store no ledger.");
+            writer.Close("Test complete");
+            Require(writer.Failure is null, "Storing a ledger must not stop the recording.");
+        }
+        Require(SessionFile.ReadLatestMemoryLedger(path) is { Ledger: null } latest && latest.CaptureId == later.CaptureId &&
+            Cli(["snapshot", "memory", path]).Contains(MemoryLedger.NotCaptured, StringComparison.Ordinal),
+            "An older ledger must not stand in for a later snapshot without one.");
+
+        // Blocks go first, then regions, then the lower rows. The total always stays.
+        var available = long.MaxValue;
+        foreach (var tier in new[] { "blocks", "regions", "rows", "summary" })
+        {
+            var write = LedgerWrite.Choose(ledger, detail, available, long.MaxValue, 4096);
+            Require(write.StoredDetail == tier && write.Ledger.TotalBytes == ledger.TotalBytes &&
+                write.Ledger.Rows.Where(row => row.ParentId is null).Sum(row => row.Bytes) == ledger.TotalBytes &&
+                (write.Detail?.Blocks.Length ?? 0) == (tier == "blocks" ? 3 : 0) && (write.Detail is null) == (tier is "rows" or "summary"),
+                $"With {available} bytes left the ledger must be reduced to {tier}, not {write.StoredDetail}.");
+            available = write.IncomingBytes - 1;
+        }
+        LedgerWrite Whole(MemoryLedger value, MemoryLedgerDetail with) => LedgerWrite.Choose(value, with, long.MaxValue, long.MaxValue, 4096);
+        Require(Whole(ledger with { BlockCount = ledger.BlockCount + 1 }, detail!).StoredDetail == "regions",
+            "An incomplete block list must not be stored as a complete one.");
+        Require(Whole(ledger, detail! with { Blocks = [detail.Blocks[0], detail.Blocks[1], detail.Blocks[0]] }).StoredDetail == "regions",
+            "A block list with one address twice must not be stored as a complete one.");
+        var wide = detail! with { Paths = detail.Paths.ToDictionary(item => item.Key, item => new string('\u6F22', item.Value.Length)) };
+        Require(Whole(ledger, wide).IncomingBytes > Whole(ledger, detail).IncomingBytes, "The size estimate must count bytes, not characters.");
+    }
+
+    private static async Task MemoryLedgerRetentionAsync(string path)
+    {
+        var (ledger, detail) = MemoryLedgerTests.Sample(20_000);
+        using (var writer = SessionWriter.Create(path, Source(), 1024 * 1024))
+        {
+            TreeSnapshotDocument last = null!;
+            for (var i = 0; i < 12; i++)
+            {
+                last = TreeSnapshotCodec.WithMemory(Capture(i * 100, padding: new string((char)120, 24_000)), ledger);
+                Require(await writer.SaveSnapshotAsync(last, path + ".json", memory: detail) == "regions",
+                    "Blocks that would take most of a small recording must be left out.");
+            }
+            Require(SessionFile.ReadLatestMemoryLedger(path) is { StoredDetail: "regions", BlocksStored: 0, Ledger: { BlockCount: 20_000 } kept } latest &&
+                latest.CaptureId == last.CaptureId && kept.TotalBytes == ledger.TotalBytes, "A reduced recording must keep the ledger and its block count.");
+            Require(Cli(["snapshot", "memory", path]).Contains("Not stored: size limit", StringComparison.Ordinal), "The CLI must say what was not stored.");
+            writer.Close("Test complete");
+            Require(writer.Failure is null && new FileInfo(path).Length <= writer.LimitBytes, "Ledgers must respect the recording limit.");
+        }
+        using var connection = SessionFile.Open(path);
+        var snapshots = Sql.Scalar(connection, "SELECT COUNT(*) FROM TreeSnapshots");
+        Require(snapshots is > 0 and < 12 && Sql.Scalar(connection,
+            "SELECT COUNT(*) FROM MemoryLedgers WHERE CaptureId IN (SELECT CaptureId FROM TreeSnapshots)") == snapshots,
+            "Old ledgers must be removed with their snapshots.");
+        foreach (var table in new[] { "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames" })
+            Require(Sql.Scalar(connection, $"SELECT COUNT(DISTINCT LedgerId) FROM {table}") == snapshots, $"{table} must keep no rows of a removed snapshot.");
+    }
+
+    // Text just over what fits in a page takes a whole second page, far more than its length. The same estimated size in
+    // shorter texts fits, so only the space really taken can explain the smaller form.
+    private static async Task MemoryLedgerSizeAsync(string path)
+    {
+        const int count = 100;
+        const int length = 1100;
+        const int shortLength = (96 + 2 * length) / 8 - 48;
+        const int shortNameLength = (80 + 2 * (length + 20)) / 8 - 40 - 20;
+        var (ledger, detail) = MemoryLedgerTests.Sample();
+        (MemoryLedger, MemoryLedgerDetail?) Regions(int regions, int size) => (ledger with { RegionCount = regions }, detail! with
+        {
+            Blocks = [],
+            Regions = [.. Enumerable.Range(1, regions).Select(i => detail.Regions[0] with { Address = (ulong)i << 20, Allocation = (ulong)i << 20 })],
+            Paths = Enumerable.Range(1, regions).ToDictionary(i => (ulong)i << 20, _ => new string('p', size))
+        });
+        (MemoryLedger, MemoryLedgerDetail?) Rows(int rows, int size) => (ledger with
+        {
+            Rows = [.. ledger.Rows, new("wide000000", null, "region", "other", "Wide", 0, false),
+                .. Enumerable.Range(0, rows).Select(i => new MemoryLedgerRow($"r{i:000000000}", "wide000000", "layer", "other", new string('n', size), 0, false))]
+        }, null);
+
+        using (var empty = SessionWriter.Create(path, Source())) empty.Close("Test complete");
+        using (var connection = SessionFile.Open(path))
+            Require(Sql.Scalar(connection, "SELECT COUNT(*) FROM QueryCatalog") > 20 &&
+                Sql.Scalar(connection, "SELECT COUNT(*) FROM QueryCatalog WHERE Name LIKE 'Memory%'") == 0,
+                "The query list must not name views that the recording doesn't have.");
+        await Smaller("regions", "rows", Regions(count * 4, shortLength), Regions(count, length));
+        await Smaller("rows", "summary", Rows(count * 4, shortNameLength), Rows(count, length));
+
+        async Task Smaller(string whole, string smaller, (MemoryLedger, MemoryLedgerDetail?) fits, (MemoryLedger, MemoryLedgerDetail?) tooLarge)
+        {
+            var padding = 200_000;
+            while (await Save("fits", fits, padding) != whole)
+                Require((padding -= 5_000) > 0, $"No recording could store the {whole} form.");
+            Require(await Save("large", tooLarge, padding) == smaller, $"A {whole} form that turns out too large must be left out.");
+
+            async Task<string?> Save(string name, (MemoryLedger Ledger, MemoryLedgerDetail? Detail) memory, int size)
+            {
+                var file = $"{path}-{whole}-{name}-{size}.sqlite";
+                using var writer = SessionWriter.Create(file, Source(), 1024 * 1024);
+                var capture = TreeSnapshotCodec.WithMemory(Capture(100, padding: new string('x', size)), memory.Ledger);
+                string? stored;
+                try { stored = await writer.SaveSnapshotAsync(capture, file + ".json", memory: memory.Detail); }
+                catch (IOException) { return null; }
+                writer.Close("Test complete");
+                using var connection = SessionFile.Open(file);
+                var saved = SessionFile.ReadLatestMemoryLedger(file);
+                var rows = stored == "summary" ? memory.Ledger.Rows.Count(row => row.ParentId is null) : memory.Ledger.Rows.Count;
+                Require(writer.Failure is null && new FileInfo(file).Length <= writer.LimitBytes && saved?.StoredDetail == stored &&
+                    saved?.Ledger is { } kept && kept.Rows.Count == rows && kept.TotalBytes == memory.Ledger.TotalBytes &&
+                    kept.Detail == (stored == "summary" ? "summary" : "full") &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM QueryCatalog WHERE Name LIKE 'Memory%'") == 5 &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryLedgers") == 1 &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRegions") == (stored == "regions" ? memory.Detail!.Regions.Length : 0) &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRows") == rows, $"The {stored} form must replace the larger one completely.");
+                return stored;
+            }
+        }
+    }
+    private static async Task MemoryLedgerRollbackAsync(string path)
+    {
+        var (ledger, detail) = MemoryLedgerTests.Sample();
+        using var writer = SessionWriter.Create(path, Source());
+        using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
+        connection.Open();
+        await writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(50), ledger), path + ".json", memory: detail);
+        string[] tables = ["TreeSnapshots", "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames"];
+        var counts = tables.Select(table => Sql.Scalar(connection, $"SELECT COUNT(*) FROM {table}")).ToArray();
+        Sql.Execute(connection, """
+            CREATE TRIGGER FailBlocks BEFORE INSERT ON MemoryBlocks
+            BEGIN SELECT RAISE(ABORT, 'injected block failure'); END
+            """);
+        await ThrowsAsync<SqliteException>(() => writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(100), ledger), path + ".json", memory: detail));
+        for (var i = 0; i < tables.Length; i++)
+            Require(Sql.Scalar(connection, $"SELECT COUNT(*) FROM {tables[i]}") == counts[i], $"A failed save must leave nothing in {tables[i]}.");
+        Sql.Execute(connection, "DROP TRIGGER FailBlocks");
+        Require(await writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(200), ledger), path + ".json", memory: detail) == "blocks",
+            "A failed ledger save must not prevent the next one.");
+        writer.Close("Test complete");
+        Require(writer.Failure is null, "A failed ledger save must not stop the recording.");
+    }
+
+    private static string Cli(string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Require(CliApplication.Run(args, output, error, default) == 0, $"CLI {string.Join(" ", args)} failed: {error}");
+        return output.ToString();
     }
 
     private static TreeSnapshotDocument LargeCapture(long endQpc)

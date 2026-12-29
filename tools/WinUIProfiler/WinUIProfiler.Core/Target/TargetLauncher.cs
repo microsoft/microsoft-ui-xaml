@@ -12,7 +12,11 @@ namespace WinUIProfiler.Engine.Target;
 public static class TargetLauncher
 {
     public static Process LaunchUnpackaged(string executable, string arguments, string? workingDirectory,
-        bool isolateStandardHandles = false)
+        bool isolateStandardHandles = false) => LaunchUnpackaged(executable, arguments, workingDirectory, isolateStandardHandles, null);
+
+    // With beforeResume the process starts suspended and without the profiler's standard handles.
+    internal static Process LaunchUnpackaged(string executable, string arguments, string? workingDirectory, bool isolateStandardHandles,
+        Action<int>? beforeResume)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(executable);
         ArgumentNullException.ThrowIfNull(arguments);
@@ -34,7 +38,7 @@ public static class TargetLauncher
             throw new DirectoryNotFoundException(directory);
         }
 
-        if (isolateStandardHandles) return IsolatedProcess.Start(fullPath, arguments, directory);
+        if (isolateStandardHandles || beforeResume is not null) return IsolatedProcess.Start(fullPath, arguments, directory, beforeResume);
         return Process.Start(new ProcessStartInfo(fullPath, arguments)
         {
             UseShellExecute = false,
