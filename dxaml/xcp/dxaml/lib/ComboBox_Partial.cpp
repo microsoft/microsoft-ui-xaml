@@ -1418,9 +1418,20 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
 
                     if (!isOpen)
                     {
+                        if (m_tpSwappedOutComboBoxItem)
+                        {
+                            // Restore any swapped ComboBoxItem before replacing ContentPresenter content.
+                            IFC_RETURN(SetContentPresenter(-1));
+                            IFC_RETURN(checkCustomSelectionUnchanged(&unchanged, &isOpen));
+                            if (!unchanged)
+                            {
+                                return S_OK;
+                            }
+                        }
+
                         // If the text is already this value, it doesn't change below and nothing else would show it.
                         // For an empty string, the placeholder from OnSelectionChanged stays.
-                        if (m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock && itemString.Length() > 0)
+                        if (!isOpen && m_tpContentPresenterPart && m_tpEditableContentPresenterTextBlock && itemString.Length() > 0)
                         {
                             ctl::ComPtr<xaml_controls::ITextBlock> spTextBlock(m_tpEditableContentPresenterTextBlock.Get());
                             IFC_RETURN(spTextBlock->put_Text(itemString.Get()));

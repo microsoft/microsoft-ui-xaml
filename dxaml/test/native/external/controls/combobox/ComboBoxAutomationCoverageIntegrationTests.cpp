@@ -952,6 +952,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VerifySelectedString(comboBox, -1, L"after-open");
         });
+
+        // 3) SelectedIndex callback setting a custom SelectedItem while a UIElement ComboBoxItem is swapped
+        // onto the faceplate must restore the swapped ComboBoxItem before replacing ContentPresenter content.
+        xaml_controls::ComboBox^ elementCombo = nullptr;
+        xaml_controls::ComboBoxItem^ elementItem = nullptr;
+        xaml_controls::TextBlock^ itemContent = nullptr;
+        long long selectedIndexToken = 0;
+        auto indexCallbackCount = std::make_shared<int>(0);
+        RunOnUIThread([&]()
+        {
+            elementCombo = ref new xaml_controls::ComboBox();
+            elementCombo->IsEditable = true;
+            elementCombo->Width = 240;
+            itemContent = ref new xaml_controls::TextBlock();
+            itemContent->Text = L"Element Item";
+            elementItem = ref new xaml_controls::ComboBoxItem();
+            elementItem->Content = itemContent;
+            elementCombo->Items->Append(elementItem);
+            elementCombo->Items->Append(ref new Platform::String(L"Second"));
+            TestServices::WindowHelper->SetWindowContent(elementCombo);
+            elementCombo->SelectedIndex = 0;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            selectedIndexToken = elementCombo->RegisterPropertyChangedCallback(
+                xaml_primitives::Selector::SelectedIndexProperty,
+                ref new xaml::DependencyPropertyChangedCallback([elementCombo, indexCallbackCount](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    if (elementCombo->SelectedIndex == -1 && ++*indexCallbackCount == 1)
+                    {
+                        elementCombo->SelectedItem = ref new Platform::String(L"from-index-callback");
+                    }
+                }));
+            elementCombo->SelectedIndex = -1;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            elementCombo->UnregisterPropertyChangedCallback(xaml_primitives::Selector::SelectedIndexProperty, selectedIndexToken);
+            VERIFY_ARE_EQUAL(1, *indexCallbackCount);
+            VERIFY_IS_TRUE(elementItem->Content == itemContent, L"Swapped ComboBoxItem should have its UIElement content restored.");
+            VerifySelectedString(elementCombo, -1, L"from-index-callback");
+        });
+
+        // 4) Committing text where TextSubmitted selects a list item clears m_customValueRef so a later
+        // SelectedItem = nullptr clears SelectionBoxItem rather than leaving the old custom value.
+        wf::EventRegistrationToken submittedToken{};
+        RunOnUIThread([&]()
+        {
+            submittedToken = elementCombo->TextSubmitted += ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
+                [](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+                {
+                    sender->SelectedIndex = 1;
+                    args->Handled = true;
+                });
+            elementCombo->Focus(xaml::FocusState::Programmatic);
+            elementCombo->Text = L"typed-value";
+        });
+        WaitForIdle();
+        TestServices::KeyboardHelper->Enter();
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            elementCombo->TextSubmitted -= submittedToken;
+            VERIFY_ARE_EQUAL(1, elementCombo->SelectedIndex);
+            elementCombo->SelectedItem = nullptr;
+        });
+        WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_NULL(elementCombo->SelectedItem);
+            VERIFY_IS_NULL(elementCombo->SelectionBoxItem);
+        });
     }
 
     void ComboBoxAutomationCoverageIntegrationTests::EditableMarkupSelectedItemOutsideListIsNotShown()
