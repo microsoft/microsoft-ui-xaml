@@ -53,7 +53,8 @@ Selector::~Selector()
 
     if (m_focusEnagedToken.value)
     {
-        VERIFYHR(this->remove_FocusEngaged(m_focusEnagedToken));
+        // Fails when the Selector is destroyed off its UI thread after XAML shut down there; the handler goes away with it.
+        IGNOREHR(this->remove_FocusEngaged(m_focusEnagedToken));
     }
 
     auto spMonitoredCV = m_tpMonitoredCV.GetSafeReference();
