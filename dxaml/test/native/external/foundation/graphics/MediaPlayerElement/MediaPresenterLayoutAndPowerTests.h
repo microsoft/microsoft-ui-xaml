@@ -63,12 +63,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(DifferentAspectRatioUniformToFillPresentersDoNotFightOverCrop)
-                TEST_METHOD_PROPERTY(L"Description", L"Two live UniformToFill presenters of different aspect ratios attached to the same MediaPlayer do not rewrite NormalizedSourceRect on every frame while another presenter owns the session; detaching the owning presenter lets the remaining presenter reclaim and apply its crop.")
+                TEST_METHOD_PROPERTY(L"Description", L"Two live UniformToFill presenters of different aspect ratios attached to the same MediaPlayer do not rewrite NormalizedSourceRect on every frame while another presenter owns the session; transitioning the live owner to Uniform or full-frame UniformToFill retains uncropped ownership across ticks until it leaves or detaches, at which point the remaining presenter reclaims and applies its crop.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(UniformPresenterResetsCropFromStillAttachedUniformToFillPresenter)
                 TEST_METHOD_PROPERTY(L"Description", L"A Uniform presenter attached to a MediaPlayer still held by an off-tree (cached page) or live UniformToFill presenter resets that presenter's applied crop to full frame while preserving an app-configured NormalizedSourceRect; returning to the cached UniformToFill presenter reapplies its crop.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(ReturningToCachedCroppedPresenterTransfersOwnershipAndReappliesCrop)
+                TEST_METHOD_PROPERTY(L"Description", L"Navigating from a cached UniformToFill presenter A to another cached UniformToFill presenter B (different or equal size) and back to A while keeping both bound off-tree reconciles the foreign owner once on live re-entry: A reapplies its own crop for different sizes, and for equal sizes takes ownership so detaching B does not clear A's crop.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 

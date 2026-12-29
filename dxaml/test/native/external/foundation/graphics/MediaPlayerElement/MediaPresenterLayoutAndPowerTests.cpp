@@ -1092,18 +1092,188 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 probeRect.X, probeRect.Y, probeRect.Width, probeRect.Height,
                 rectAfterProbeTicks.X, rectAfterProbeTicks.Y, rectAfterProbeTicks.Width, rectAfterProbeTicks.Height));
 
-            LOG_OUTPUT(L"Restore widePresenter's crop and detach it: the remaining square presenter reclaims ownership and applies its crop.");
+            LOG_OUTPUT(L"Restore widePresenter's crop and transition it to Uniform while square presenter stays live: full frame must persist across ticks.");
             RunOnUIThread([&]()
             {
                 scene.player->PlaybackSession->NormalizedSourceRect = wideCropRect;
-                widePresenter->MediaPlayer = nullptr;
+                widePresenter->Stretch = xaml_media::Stretch::Uniform;
             });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(fullRect, L"Transitioning owning widePresenter to Uniform restores full frame");
+            TestServices::WindowHelper->SynchronouslyTickUIThread(5);
+
+            wf::Rect rectAfterUniformTicks{};
+            RunOnUIThread([&]() { rectAfterUniformTicks = scene.player->PlaybackSession->NormalizedSourceRect; });
+            VERIFY_IS_TRUE(RectMatches(rectAfterUniformTicks, fullRect), WEX::Common::String().Format(
+                L"Owning presenter transitioned to Uniform retains uncropped ownership across ticks while square presenter stays attached: expected (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                fullRect.X, fullRect.Y, fullRect.Width, fullRect.Height,
+                rectAfterUniformTicks.X, rectAfterUniformTicks.Y, rectAfterUniformTicks.Width, rectAfterUniformTicks.Height));
+
+            LOG_OUTPUT(L"Switch widePresenter back to UniformToFill (96x64) then resize it to 128x64 (full-frame under UniformToFill): full frame must persist across ticks.");
+            RunOnUIThread([&]() { widePresenter->Stretch = xaml_media::Stretch::UniformToFill; });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(wideCropRect, L"widePresenter re-crops to 0.75 width under UniformToFill");
+
+            RunOnUIThread([&]() { widePresenter->Width = static_cast<double>(c_videoWidth); });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(fullRect, L"Resizing owning UniformToFill presenter to 128x64 restores full frame");
+            TestServices::WindowHelper->SynchronouslyTickUIThread(5);
+
+            wf::Rect rectAfterFullResizeTicks{};
+            RunOnUIThread([&]() { rectAfterFullResizeTicks = scene.player->PlaybackSession->NormalizedSourceRect; });
+            VERIFY_IS_TRUE(RectMatches(rectAfterFullResizeTicks, fullRect), WEX::Common::String().Format(
+                L"Owning presenter resized to full-frame UniformToFill retains uncropped ownership across ticks: expected (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                fullRect.X, fullRect.Y, fullRect.Width, fullRect.Height,
+                rectAfterFullResizeTicks.X, rectAfterFullResizeTicks.Y, rectAfterFullResizeTicks.Width, rectAfterFullResizeTicks.Height));
+
+            LOG_OUTPUT(L"Detach widePresenter: the remaining square presenter reclaims ownership and applies its crop.");
+            RunOnUIThread([&]() { widePresenter->MediaPlayer = nullptr; });
             TestServices::WindowHelper->WaitForIdle();
             waitForMainRect(squareCropRect, L"Remaining square UniformToFill presenter reclaims session and applies its crop after widePresenter detaches");
 
             RunOnUIThread([&]() { scene.presenter->MediaPlayer = nullptr; });
             TestServices::WindowHelper->WaitForIdle();
             waitForMainRect(fullRect, L"Detaching final presenter restores full frame");
+        }
+
+        //------------------------------------------------------------------------
+        // Test case: returning to a cached cropped presenter from another cached
+        // cropped presenter reconciles ownership once on live re-entry
+        //------------------------------------------------------------------------
+        void MediaPresenterLayoutAndPowerTests::ReturningToCachedCroppedPresenterTransfersOwnershipAndReappliesCrop()
+        {
+            TestCleanupWrapper cleanup;
+            PresenterScene scene;
+
+            const wf::Rect fullRect(0.0f, 0.0f, 1.0f, 1.0f);
+            const wf::Rect squareCropRect(0.25f, 0.0f, 0.5f, 1.0f);   // 64x64 on 128x64 video
+            const wf::Rect wideCropRect(0.125f, 0.0f, 0.75f, 1.0f);   // 96x64 on 128x64 video
+
+            xaml_controls::MediaPlayerPresenter^ widePresenter = nullptr;
+            xaml_controls::MediaPlayerPresenter^ equalSquarePresenter = nullptr;
+            auto clearExtraPresenters = wil::scope_exit([&]()
+            {
+                try
+                {
+                    RunOnUIThread([&]()
+                    {
+                        if (widePresenter != nullptr)
+                        {
+                            widePresenter->MediaPlayer = nullptr;
+                            widePresenter = nullptr;
+                        }
+                        if (equalSquarePresenter != nullptr)
+                        {
+                            equalSquarePresenter->MediaPlayer = nullptr;
+                            equalSquarePresenter = nullptr;
+                        }
+                    });
+                }
+                catch (...)
+                {
+                    WEX::Logging::Log::Warning(L"Failed to clear extra presenters on teardown");
+                }
+            });
+
+            auto waitForMainRect = [&](const wf::Rect& expected, const wchar_t* what)
+            {
+                WaitForSessionSourceRect([&]() { return scene.player->PlaybackSession; }, expected, what, true /*tickEachPoll*/);
+            };
+
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+            RunOnUIThread([&]()
+            {
+                scene.root = ref new xaml_controls::Grid();
+                scene.player = ref new wmpb::MediaPlayer();
+                scene.player->AutoPlay = false;
+
+                scene.presenter = ref new xaml_controls::MediaPlayerPresenter();
+                scene.presenter->Width = static_cast<double>(c_videoHeight);
+                scene.presenter->Height = static_cast<double>(c_videoHeight);
+                scene.presenter->Stretch = xaml_media::Stretch::UniformToFill;
+                scene.presenter->MediaPlayer = scene.player;
+
+                widePresenter = ref new xaml_controls::MediaPlayerPresenter();
+                widePresenter->Width = 96.0;
+                widePresenter->Height = static_cast<double>(c_videoHeight);
+                widePresenter->Stretch = xaml_media::Stretch::UniformToFill;
+
+                equalSquarePresenter = ref new xaml_controls::MediaPlayerPresenter();
+                equalSquarePresenter->Width = static_cast<double>(c_videoHeight);
+                equalSquarePresenter->Height = static_cast<double>(c_videoHeight);
+                equalSquarePresenter->Stretch = xaml_media::Stretch::UniformToFill;
+
+                scene.root->Children->Append(scene.presenter);
+                TestServices::WindowHelper->WindowContent = scene.root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            OpenAndWait(scene.player, [&]() { scene.player->Source = CreateNv12Item(c_videoWidth, c_videoHeight, 10 * c_hnsPerSecond); });
+            VERIFY_IS_TRUE(WaitForUICondition([&]()
+            {
+                return scene.player->PlaybackSession->PlaybackState == wmpb::MediaPlaybackState::Paused &&
+                    scene.player->PlaybackSession->NaturalVideoWidth == c_videoWidth &&
+                    scene.player->PlaybackSession->NaturalVideoHeight == c_videoHeight;
+            }, c_mediaTimeout), L"Precondition: 128x64 video is paused");
+            waitForMainRect(squareCropRect, L"Cached Page A (64x64 UniformToFill) applies 0.5 width crop");
+
+            LOG_OUTPUT(L"Navigate from cached Page A (64x64) to cached Page B (96x64), keeping A bound off-tree.");
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                widePresenter->MediaPlayer = scene.player;
+                scene.root->Children->Append(widePresenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(wideCropRect, L"Cached Page B (96x64 UniformToFill) applies 0.75 width crop");
+
+            LOG_OUTPUT(L"Navigate back to cached Page A (64x64), keeping B bound off-tree: A must reapply 0.5 width crop.");
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                scene.root->Children->Append(scene.presenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(squareCropRect, L"Returning to cached Page A reconciles foreign owner B and reapplies 0.5 width crop");
+
+            LOG_OUTPUT(L"Navigate from cached Page A (64x64) to cached Page C (equal 64x64) and back to A, then detach C.");
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                equalSquarePresenter->MediaPlayer = scene.player;
+                scene.root->Children->Append(equalSquarePresenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->SynchronouslyTickUIThread(3);
+
+            RunOnUIThread([&]()
+            {
+                scene.root->Children->Clear();
+                scene.root->Children->Append(scene.presenter);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::WindowHelper->SynchronouslyTickUIThread(3);
+
+            wf::Rect rectAfterDetachingC{};
+            RunOnUIThread([&]()
+            {
+                equalSquarePresenter->MediaPlayer = nullptr;
+                rectAfterDetachingC = scene.player->PlaybackSession->NormalizedSourceRect;
+            });
+            VERIFY_IS_TRUE(RectMatches(rectAfterDetachingC, squareCropRect), WEX::Common::String().Format(
+                L"Returning to cached Page A transferred ownership for equal crops so detaching Page C preserves A's crop: expected (%.3f,%.3f,%.3f,%.3f), actual (%.3f,%.3f,%.3f,%.3f)",
+                squareCropRect.X, squareCropRect.Y, squareCropRect.Width, squareCropRect.Height,
+                rectAfterDetachingC.X, rectAfterDetachingC.Y, rectAfterDetachingC.Width, rectAfterDetachingC.Height));
+
+            LOG_OUTPUT(L"Detaching A (current owner) restores full frame.");
+            RunOnUIThread([&]()
+            {
+                widePresenter->MediaPlayer = nullptr;
+                scene.presenter->MediaPlayer = nullptr;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            waitForMainRect(fullRect, L"Detaching owning Page A restores full frame");
         }
 
         //------------------------------------------------------------------------

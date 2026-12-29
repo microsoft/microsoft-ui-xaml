@@ -163,8 +163,10 @@ private:
         _In_ const wf::Rect& sourceRect);
     _Check_return_ HRESULT RestoreForeignNormalizedSourceRectIfOwned(_In_ wmp::IMediaPlaybackSession* pPlaybackSession);
     _Check_return_ HRESULT RestoreForeignNormalizedSourceRectsForPlayer();
-    void RestoreOwnedNormalizedSourceRect(_Inout_ AppliedNormalizedRect& entry);
-    void RestoreOwnedNormalizedSourceRects();
+    void RestoreOwnedNormalizedSourceRect(
+        _Inout_ AppliedNormalizedRect& entry,
+        bool retainUncroppedOwnership = false);
+    void RestoreOwnedNormalizedSourceRects(bool retainUncroppedOwnership = false);
     void ReleaseUncroppedSessionOwnerships();
     void MarkAppliedNormalizedRectsForRevalidation();
 

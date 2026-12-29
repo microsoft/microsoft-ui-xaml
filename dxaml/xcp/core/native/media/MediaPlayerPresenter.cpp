@@ -96,6 +96,54 @@ namespace
         return s_pSessionCropOwners->find(pSessionIdentity) != s_pSessionCropOwners->end();
     }
 
+    bool IsSessionCropOwner(
+        _In_opt_ IUnknown* pSessionIdentity,
+        _In_ const CMediaPlayerPresenter* pPresenter)
+    {
+        if (!pSessionIdentity)
+        {
+            return false;
+        }
+
+        auto lock = s_sessionCropOwnersLock.lock_shared();
+        if (!s_pSessionCropOwners)
+        {
+            return false;
+        }
+
+        auto it = s_pSessionCropOwners->find(pSessionIdentity);
+        return it != s_pSessionCropOwners->end() && it->second.pPresenter == pPresenter;
+    }
+
+    bool TransitionSessionCropOwnershipToUncroppedIfOwned(
+        _In_opt_ IUnknown* pSessionIdentity,
+        _In_ const CMediaPlayerPresenter* pPresenter,
+        _In_ const wf::Rect& defaultRect,
+        _Out_ bool* pWasCropped)
+    {
+        *pWasCropped = false;
+        if (!pSessionIdentity)
+        {
+            return false;
+        }
+
+        auto lock = s_sessionCropOwnersLock.lock_exclusive();
+        if (!s_pSessionCropOwners)
+        {
+            return false;
+        }
+
+        auto it = s_pSessionCropOwners->find(pSessionIdentity);
+        if (it != s_pSessionCropOwners->end() && it->second.pPresenter == pPresenter)
+        {
+            *pWasCropped = it->second.isCropped;
+            it->second = { pPresenter, defaultRect, false /*isCropped*/ };
+            return true;
+        }
+
+        return false;
+    }
+
     bool TryGetForeignSessionCrop(
         _In_opt_ IUnknown* pSessionIdentity,
         _In_ const CMediaPlayerPresenter* pPresenter,
@@ -389,7 +437,7 @@ _Check_return_ HRESULT CMediaPlayerPresenter::UpdateVideoStream(_In_ const XRECT
                 {
                     if (isDefaultSourceRect && m_Stretch != DirectUI::Stretch::UniformToFill)
                     {
-                        RestoreOwnedNormalizedSourceRects();
+                        RestoreOwnedNormalizedSourceRects(/*retainUncroppedOwnership*/ true);
                         if (needsForeignCheck)
                         {
                             IFC_RETURN(RestoreForeignNormalizedSourceRectsForPlayer());
@@ -492,7 +540,7 @@ CMediaPlayerPresenter::ApplyNormalizedSourceRect(
     {
         if (auto* entry = FindNormalizedRectEntry(pPlaybackSession))
         {
-            RestoreOwnedNormalizedSourceRect(*entry);
+            RestoreOwnedNormalizedSourceRect(*entry, /*retainUncroppedOwnership*/ true);
         }
         if (m_needsForeignCropReconciliation)
         {
@@ -504,12 +552,15 @@ CMediaPlayerPresenter::ApplyNormalizedSourceRect(
 
     AppliedNormalizedRect& entry = GetOrCreateNormalizedRectEntry(pPlaybackSession);
 
+    const bool reconcileForeignOwner = m_needsForeignCropReconciliation && !IsSessionCropOwner(entry.sessionIdentity, this);
     bool shouldApply = !entry.hasAppliedCrop || !RectsEqual(sourceRect, entry.requestedRect);
-    if (!shouldApply && (entry.needsRevalidation || sessionChanged || !HasSessionCropOwner(entry.sessionIdentity)))
+    bool needsOwnershipTransfer = false;
+    if (!shouldApply && (reconcileForeignOwner || entry.needsRevalidation || sessionChanged || !HasSessionCropOwner(entry.sessionIdentity)))
     {
         wf::Rect currentRect = {};
         IFC_RETURN(pPlaybackSession->get_NormalizedSourceRect(&currentRect));
         shouldApply = !RectsEqual(currentRect, entry.appliedRect);
+        needsOwnershipTransfer = !shouldApply && reconcileForeignOwner;
     }
 
     if (shouldApply)
@@ -526,6 +577,12 @@ CMediaPlayerPresenter::ApplyNormalizedSourceRect(
         entry.requestedRect = sourceRect;
         entry.appliedRect = appliedRect;
         entry.hasAppliedCrop = true;
+        entry.ownsSession = true;
+    }
+    else if (needsOwnershipTransfer)
+    {
+        entry.spSession = pPlaybackSession;
+        entry.sessionIdentity = ClaimSessionCropOwnership(pPlaybackSession, this, entry.appliedRect, true /*isCropped*/);
         entry.ownsSession = true;
     }
 
@@ -610,12 +667,40 @@ CMediaPlayerPresenter::RestoreForeignNormalizedSourceRectsForPlayer()
     return S_OK;
 }
 
-void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRect(_Inout_ AppliedNormalizedRect& entry)
+void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRect(
+    _Inout_ AppliedNormalizedRect& entry,
+    bool retainUncroppedOwnership)
 {
     if (entry.ownsSession && entry.spSession)
     {
         bool wasCropped = false;
-        if (ReleaseSessionCropOwnershipIfOwned(entry.sessionIdentity, this, &wasCropped) &&
+        if (retainUncroppedOwnership)
+        {
+            if (TransitionSessionCropOwnershipToUncroppedIfOwned(
+                    entry.sessionIdentity,
+                    this,
+                    c_defaultNormalizedSourceRect,
+                    &wasCropped))
+            {
+                if (wasCropped && entry.hasAppliedCrop)
+                {
+                    wf::Rect currentRect = {};
+                    if (SUCCEEDED(entry.spSession->get_NormalizedSourceRect(&currentRect)) &&
+                        RectsEqual(currentRect, entry.appliedRect))
+                    {
+                        IGNOREHR(entry.spSession->put_NormalizedSourceRect(c_defaultNormalizedSourceRect));
+                    }
+                }
+
+                entry.requestedRect = c_defaultNormalizedSourceRect;
+                entry.appliedRect = c_defaultNormalizedSourceRect;
+                entry.hasAppliedCrop = false;
+                entry.ownsSession = true;
+                entry.needsRevalidation = false;
+                return;
+            }
+        }
+        else if (ReleaseSessionCropOwnershipIfOwned(entry.sessionIdentity, this, &wasCropped) &&
             wasCropped &&
             entry.hasAppliedCrop)
         {
@@ -630,13 +715,16 @@ void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRect(_Inout_ AppliedNorm
     entry = {};
 }
 
-void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRects()
+void CMediaPlayerPresenter::RestoreOwnedNormalizedSourceRects(bool retainUncroppedOwnership)
 {
     for (auto& entry : m_appliedNormalizedRects)
     {
-        RestoreOwnedNormalizedSourceRect(entry);
+        RestoreOwnedNormalizedSourceRect(entry, retainUncroppedOwnership);
     }
-    m_spLastActivePlaybackSession.Reset();
+    if (!retainUncroppedOwnership)
+    {
+        m_spLastActivePlaybackSession.Reset();
+    }
 }
 
 void CMediaPlayerPresenter::ReleaseUncroppedSessionOwnerships()
