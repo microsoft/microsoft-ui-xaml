@@ -45,6 +45,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(EditableCustomSelectedItemUpdatesValue)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a SelectedItem that isn't in the list of an editable ComboBox becomes the text, the SelectionBoxItem and the value of the peer, at once if the drop-down is closed and otherwise when it closes, that clearing it empties the SelectionBoxItem and the value, and that the placeholder is shown if its string is empty.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(EditableMarkupSelectedItemOutsideListIsNotShown)

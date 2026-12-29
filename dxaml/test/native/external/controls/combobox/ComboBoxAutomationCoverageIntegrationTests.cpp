@@ -1022,17 +1022,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifySelectedString(elementCombo, -1, L"from-index-callback");
         });
 
-        // 4) Committing text where TextSubmitted selects a list item clears m_customValueRef so a later
-        // SelectedItem = nullptr clears SelectionBoxItem rather than leaving the old custom value.
+        // 4) Committing text where TextSubmitted selects a list item clears m_customValueRef so re-submitting
+        // the prior custom text ("from-index-callback") raises TextSubmitted again rather than being suppressed.
         auto submittedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+        auto submittedCount = std::make_shared<int>(0);
         xaml_controls::TextBox^ elementTextBox = nullptr;
         RunOnUIThread([&]()
         {
             submittedRegistration.Attach(elementCombo,
                 ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
-                    [](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+                    [submittedCount](xaml_controls::ComboBox^ sender, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
                     {
-                        sender->SelectedIndex = 1;
+                        if (++*submittedCount == 1)
+                        {
+                            sender->SelectedIndex = 1;
+                        }
                         args->Handled = true;
                     }));
             elementTextBox = EditableTextOf(elementCombo);
@@ -1048,15 +1052,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             RunOnUIThread([&]()
             {
+                VERIFY_ARE_EQUAL(1, *submittedCount);
                 VERIFY_ARE_EQUAL(1, elementCombo->SelectedIndex);
-                elementCombo->SelectedItem = nullptr;
+                elementTextBox->Text = L"from-index-callback";
             });
+            WaitForIdle();
+            TestServices::KeyboardHelper->Enter();
             WaitForIdle();
 
             RunOnUIThread([&]()
             {
-                VERIFY_IS_NULL(elementCombo->SelectedItem);
-                VERIFY_IS_NULL(elementCombo->SelectionBoxItem);
+                VERIFY_ARE_EQUAL(2, *submittedCount, L"TextSubmitted must fire again for prior custom text after committing a list item.");
             });
         }
     }

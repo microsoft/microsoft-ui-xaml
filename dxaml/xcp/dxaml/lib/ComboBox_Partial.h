@@ -517,7 +517,6 @@ namespace DirectUI
         bool m_isExpanded                           : 1;
         bool m_isOverlayVisible                     : 1;
         bool m_restoreIndexSet                      : 1;
-        bool m_restoreCustomValueOnCancel           : 1;
         bool m_isClosingDueToCancel                 : 1;
         bool m_doKeepInView                         : 1;
 
@@ -527,7 +526,7 @@ namespace DirectUI
 
         bool m_IsPointerOverDropDownOverlay         : 1;
         bool m_hasArrangedOpenPopup                 : 1;
-        // bool m_unused3                           : 1;
+        bool m_restoreCustomValueOnCancel           : 1;
         // bool m_unused4                           : 1;
         // bool m_unused5                           : 1;
         // bool m_unused6                           : 1;
