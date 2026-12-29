@@ -1593,10 +1593,12 @@ IFACEMETHODIMP_(void) DxamlCoreTestHooks::GetAllXamlRoots(_Outptr_ wfc::IVectorV
         if (!skipDummyVisualTree || visualTree != dummyVisualTree)
         {
             IInspectable* xamlRootII = visualTree->GetOrCreateXamlRootNoRef();
-
-            ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
-            IFCFAILFAST(xamlRootII->QueryInterface(IID_PPV_ARGS(xamlRoot.ReleaseAndGetAddressOf())));
-            xamlRootCollection->Append(xamlRoot.Get());
+            if (xamlRootII)
+            {
+                ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
+                IFCFAILFAST(xamlRootII->QueryInterface(IID_PPV_ARGS(xamlRoot.ReleaseAndGetAddressOf())));
+                xamlRootCollection->Append(xamlRoot.Get());
+            }
         }
     }
 
@@ -2109,4 +2111,39 @@ IFACEMETHODIMP_(size_t) DxamlCoreTestHooks::GetAllocationSize()
 IFACEMETHODIMP_(size_t) DxamlCoreTestHooks::GetDeallocationCount()
 {
     return XcpAllocation::GetDeallocationCount();
+}
+
+IFACEMETHODIMP_(void) DxamlCoreTestHooks::SetCoreEventListenerCountingTarget(_In_opt_ xaml::IDependencyObject* target)
+{
+    if (DXamlCore* dxamlCore = DXamlCore::GetCurrentNoCreate())
+    {
+        CDependencyObject* targetCoreDO = nullptr;
+        if (target != nullptr)
+        {
+            ctl::ComPtr<DependencyObject> dependencyObject;
+            if (SUCCEEDED(ctl::do_query_interface(dependencyObject, target)) && dependencyObject != nullptr)
+            {
+                targetCoreDO = dependencyObject->GetHandle();
+            }
+        }
+        dxamlCore->SetCoreEventListenerCountingTarget_TestHook(targetCoreDO);
+    }
+}
+
+IFACEMETHODIMP_(void) DxamlCoreTestHooks::GetCoreEventListenerCounts(_Out_ UINT32* addCount, _Out_ UINT32* removeCount)
+{
+    UINT32 adds = 0;
+    UINT32 removes = 0;
+    if (DXamlCore* dxamlCore = DXamlCore::GetCurrentNoCreate())
+    {
+        dxamlCore->GetCoreEventListenerCounts_TestHook(&adds, &removes);
+    }
+    if (addCount != nullptr)
+    {
+        *addCount = adds;
+    }
+    if (removeCount != nullptr)
+    {
+        *removeCount = removes;
+    }
 }

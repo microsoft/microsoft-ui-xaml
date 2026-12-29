@@ -30,6 +30,13 @@
                 <TextBlock Text="Close requests:" />
                 <TextBlock x:Name="CloseRequestsTextBlock" AutomationProperties.Name="CloseRequestsTextBlock" Text="none" />
             </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <TextBlock Text="Reorder drag:" />
+                <TextBlock x:Name="ReorderDragTextBlock" AutomationProperties.Name="ReorderDragTextBlock" Text="none" />
+            </StackPanel>
+            <Button x:Name="GetReorderTab1DragVisualButton" AutomationProperties.Name="GetReorderTab1DragVisualButton"
+                    Content="Get ReorderTab1 drag visual" Click="GetReorderTab1DragVisualButton_Click" />
+            <TextBlock x:Name="ReorderTab1DragVisualTextBlock" AutomationProperties.Name="ReorderTab1DragVisualTextBlock" />
         </StackPanel>
 
         <StackPanel Grid.Column="1" Spacing="24">
@@ -67,6 +74,15 @@
                 <TextBlock x:Name="NoDropAreaText" AutomationProperties.Name="NoDropAreaText" Text="No drop area"
                            HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
+
+            <!-- CanDragTabs and CanReorderTabs keep their default values: tabs can be reordered, but not dragged out. -->
+            <TabView x:Name="ReorderTabs" AutomationProperties.Name="ReorderTabs" Width="600" HorizontalAlignment="Left"
+                     IsAddTabButtonVisible="False">
+                <TabViewItem x:Name="ReorderTab0" AutomationProperties.Name="ReorderTab0" Header="Reorder 0" IsClosable="False" />
+                <TabViewItem x:Name="ReorderTab1" AutomationProperties.Name="ReorderTab1" Header="Reorder 1" IsClosable="False"
+                             DropCompleted="ReorderTab1_DropCompleted" />
+                <TabViewItem x:Name="ReorderTab2" AutomationProperties.Name="ReorderTab2" Header="Reorder 2" IsClosable="False" />
+            </TabView>
         </StackPanel>
     </Grid>
 </local:TestPage>

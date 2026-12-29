@@ -196,6 +196,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanUseStyleWithThemeResource)
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanUseStyleWithCustomResource)

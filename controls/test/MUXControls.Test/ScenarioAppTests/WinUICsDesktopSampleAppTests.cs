@@ -89,6 +89,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("BVT", "True")]
         [Description("Invoke a Button coming from a separate class library.")]
         public void SimpleLaunchTest()
         {
@@ -580,7 +581,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
             UIObject selectAllButton = null; 
             var selectAllCondition = UICondition.CreateFromName("Select All");
-            topLevelWindow.Descendants.TryFind(selectAllCondition, out selectAllButton);
+
+            // The click returns before the context menu is open, so wait until its entry shows up.
+            Wait.RetryUntilEvalFuncSuccessOrTimeout(
+                () => topLevelWindow.Descendants.TryFind(selectAllCondition, out selectAllButton),
+                retryTimoutByMilliseconds: 5000);
 
             Verify.IsNotNull(selectAllButton);
         }
@@ -698,6 +703,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        [TestProperty("BVT", "True")]
         [Description("Test if you launch an app with custom titlebar, the first element automatically gets focus")]
         public void TestFirstControlHasFocusOnAppLaunch()
         {

@@ -134,6 +134,7 @@ void DesktopWindowImpl::OnCreate() noexcept
     IFCFAILFAST(m_windowChrome->ApplyStyling());
     // Create the DesktopWindowXamlSource instance hosted by this WinUI Desktop DirectUI::Window
     IFCFAILFAST(ctl::make<DirectUI::DesktopWindowXamlSource>(&m_desktopWindowXamlSource));
+    m_desktopWindowXamlSource->SetIsHostedByWindow();
 
     ::ABI::Microsoft::UI::WindowId parentWindowId {};
     IFCFAILFAST(::ABI::Microsoft::UI::GetWindowIdFromWindow(m_hwnd.get(), &parentWindowId));

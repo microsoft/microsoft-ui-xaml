@@ -101,6 +101,10 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(EffectiveViewportWalkWhileReopeningPopup)
+        TEST_METHOD_PROPERTY(L"Description", L"Reopens a popup that was closed while kept visible, and runs layout from GettingFocus while Open still has it marked as unloading. The popup root's viewport walk then finds no open popup for the child.")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
     Microsoft::UI::Xaml::Controls::Primitives::Popup^ MakeRTLPopupInLTRTree();

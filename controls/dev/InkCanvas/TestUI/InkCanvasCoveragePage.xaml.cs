@@ -55,6 +55,8 @@ namespace MUXControlsTestApp
             public string Activation = "none";
             public string Error = "none";
             public long Collected;
+            // StrokesCollected callbacks; a callback can report several strokes when ink collection is delayed.
+            public long Batches;
             public long Dried;
             public long EndDryCalls;
             public long ExtraDryCalls;
@@ -246,6 +248,7 @@ namespace MUXControlsTestApp
         private void HandleCustomDryStrokesCollected(CustomDryCanvas dry, InkStrokesCollectedEventArgs args)
         {
             dry.Collected += args.Strokes.Count;
+            dry.Batches++;
             dry.Dried += BeginAndEndDry(dry, extra: false);
 
             var armed = AfterNextDryFor(dry);
@@ -293,8 +296,12 @@ namespace MUXControlsTestApp
         {
             _canvasA = null;
             Detach(dry);
+            if (dry.Error != "none")
+            {
+                RecordError("Dry of released canvas " + dry.Label, dry.Error);
+            }
             StatusA.Text = "label=A;released=true;collected=" + dry.Collected.ToString(CultureInfo.InvariantCulture)
-                + ";dried=" + dry.Dried.ToString(CultureInfo.InvariantCulture);
+                + ";dried=" + dry.Dried.ToString(CultureInfo.InvariantCulture) + ";error=" + dry.Error;
         }
 
         // Lets layout deliver Unloaded for the removed canvas, then collects so that its native object is destroyed.
@@ -438,8 +445,8 @@ namespace MUXControlsTestApp
         {
             var text = string.Format(
                 CultureInfo.InvariantCulture,
-                "label={0};activation={1};collected={2};dried={3};endDry={4};extraDry={5};error={6};stalled={7}",
-                dry.Label, dry.Activation, dry.Collected, dry.Dried, dry.EndDryCalls, dry.ExtraDryCalls, dry.Error, _stalled);
+                "label={0};activation={1};collected={2};dried={3};endDry={4};extraDry={5};error={6};stalled={7};batches={8}",
+                dry.Label, dry.Activation, dry.Collected, dry.Dried, dry.EndDryCalls, dry.ExtraDryCalls, dry.Error, _stalled, dry.Batches);
             (dry.Label == "A" ? StatusA : StatusB).Text = text;
         }
 

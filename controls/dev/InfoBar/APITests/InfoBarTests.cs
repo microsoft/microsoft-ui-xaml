@@ -4,6 +4,7 @@
 using System.Collections.Generic;
 using Common;
 using MUXControlsTestApp.Utilities;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -153,6 +154,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // Failure means: InfoBar::UpdateIconVisibility no longer picks the right IconStates state from IsIconVisible and
         //     IconSource, so the InfoBar would show the standard icon, a custom icon, or no icon at the wrong times.
         [TestMethod]
+        [TestProperty("BVT", "True")]
         public void VerifyIconVisibilityVisualStates()
         {
             var infoBar = CreateLoadedInfoBar();
@@ -394,6 +396,83 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
             IdleSynchronizer.Wait();
             Verify.IsNull(uiException, "Closing and reopening the InfoBar must not throw: " + uiException);
+        }
+    }
+
+    // Not an ApiTestBase and isolated, because the test shuts XAML down on a thread of its own.
+    [TestClass]
+    public class InfoBarShutdownTests
+    {
+        // Scenario: Shows an open InfoBar on a second UI thread and shuts that thread's DispatcherQueue down while the window
+        //     is still open. The InfoBar's Unloaded handler sets IsOpen=false, which queues the closed notification.
+        // Expected: The InfoBar closes in the handler, and the thread shuts down without a crash.
+        // Failure means: InfoBarAutomationPeer raises a notification that was queued before XAML shut down, although the
+        //     shutdown has disconnected the peer. The test process then ends with an access violation.
+        [TestMethod]
+        [TestProperty("IsolationLevel", "Method")]
+        public void VerifyClosingInUnloadedDuringXamlShutdownDoesNotCrash()
+        {
+            global::System.Exception failure = null;
+            bool wasOpen = false;
+            bool closedInUnloaded = false;
+            bool queuedWorkRanAfterShutdown = false;
+            var appDispatcherQueue = IdleSynchronizer.DispatcherQueue;
+
+            var thread = new global::System.Threading.Thread(() =>
+            {
+                try
+                {
+                    var controller = Microsoft.UI.Dispatching.DispatcherQueueController.CreateOnCurrentThread();
+                    using var xaml = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.InitializeForCurrentThread();
+
+                    var infoBar = new InfoBar { Title = "Title", Message = "Message", IsOpen = true };
+                    infoBar.Loaded += (s, e) =>
+                    {
+                        infoBar.UpdateLayout();
+                        wasOpen = AutomationProperties.GetAccessibilityView(infoBar) == AccessibilityView.Control;
+                        controller.DispatcherQueue.EnqueueEventLoopExit();
+                    };
+                    infoBar.Unloaded += (s, e) =>
+                    {
+                        infoBar.IsOpen = false;
+                        closedInUnloaded = AutomationProperties.GetAccessibilityView(infoBar) == AccessibilityView.Raw;
+
+                        // This runs right after the notification that the InfoBar has just queued.
+                        controller.DispatcherQueue.TryEnqueue(() =>
+                            queuedWorkRanAfterShutdown = Microsoft.UI.Xaml.Hosting.WindowsXamlManager.GetForCurrentThread() == null);
+                    };
+                    var window = new Window { Content = infoBar };
+                    window.Activate();
+                    controller.DispatcherQueue.RunEventLoop();
+
+                    controller.ShutdownQueue();
+                    global::System.GC.KeepAlive(window);
+                }
+                catch (global::System.Exception e)
+                {
+                    failure = e;
+                }
+            });
+            thread.SetApartmentState(global::System.Threading.ApartmentState.STA);
+            thread.Start();
+
+            bool finished = thread.Join(global::System.TimeSpan.FromSeconds(60));
+
+            // Starting XAML on the second thread launched the app again there, which made that thread's queue the one that
+            // the assembly cleanup uses to exit the app. Point it back to the app's own thread.
+            var restored = new global::System.Threading.ManualResetEvent(false);
+            appDispatcherQueue.TryEnqueue(() =>
+            {
+                IdleSynchronizer.Init();
+                restored.Set();
+            });
+            Verify.IsTrue(restored.WaitOne(global::System.TimeSpan.FromSeconds(60)), "The app's UI thread still runs.");
+
+            Verify.IsTrue(finished, "The second UI thread shuts down.");
+            Verify.IsNull(failure, "The second UI thread must not fail: " + failure);
+            Verify.IsTrue(wasOpen, "Precondition: the InfoBar was open and had its template.");
+            Verify.IsTrue(closedInUnloaded, "Precondition: the InfoBar was closed in Unloaded during the shutdown.");
+            Verify.IsTrue(queuedWorkRanAfterShutdown, "Precondition: work queued in Unloaded ran after XAML had shut down.");
         }
     }
 }

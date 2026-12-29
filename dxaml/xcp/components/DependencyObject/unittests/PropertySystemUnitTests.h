@@ -38,6 +38,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             TEST_METHOD(CanResetReferenceFromChildInSparseProperty)
 
+            TEST_METHOD(SparseValueSnapshotSkipsPlainValuesAndKeepsReferencesAlive)
+
             TEST_METHOD(DependencyPropertyStoresWeakReferences)
 
             TEST_METHOD(GetDefaultValue)
@@ -47,6 +49,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD(SetBaseValueSource)
 
             TEST_METHOD(SetEffectiveValue)
+
+            TEST_METHOD(SparseStructReadsReturnIndependentValues)
+
+            TEST_METHOD(StructReadsUseTheNormalGetterForOtherStorage)
+
+            TEST_METHOD(RepeatedSparseStructReadsDoNotAllocate)
 
             TEST_METHOD(SetEffectiveValueInFieldChecksValueEquality)
 

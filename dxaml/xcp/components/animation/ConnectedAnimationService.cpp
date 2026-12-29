@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <XamlProfilerTracing.h>
 #include "ConnectedAnimationService.h"
 #include "ConnectedAnimation.h"
 #include <CDependencyObject.h>
@@ -36,6 +37,51 @@ CConnectedAnimationService::CConnectedAnimationService(_In_ CCoreServices *pCore
 KnownTypeIndex CConnectedAnimationService::GetTypeIndex() const
 {
     return DependencyObjectTraits<CConnectedAnimationService>::Index;
+}
+
+uint64_t CConnectedAnimationService::GetProfilerServiceId()
+{
+    if (m_profilerServiceId == 0 && XamlProfilerTracing::IsProfilerEnabled())
+    {
+        m_profilerServiceId = XamlProfilerTracing::AllocateAnimationServiceId();
+    }
+    return m_profilerServiceId;
+}
+
+void CConnectedAnimationService::TraceActiveAnimations()
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled() || m_animations.empty())
+    {
+        return;
+    }
+    const uint64_t second = GetTickCount64() / 1000;
+    if (m_lastProfilerAnimationObservationSecond == second)
+    {
+        return;
+    }
+    m_lastProfilerAnimationObservationSecond = second;
+    const auto serviceId = GetProfilerServiceId();
+
+    xref_ptr<CConnectedAnimation> observations[64];
+    const size_t count = (std::min)(m_animations.size(), _countof(observations));
+    const size_t offset = m_profilerAnimationObservationOffset % m_animations.size();
+    for (size_t index = 0; index < count; ++index)
+    {
+        observations[index] = m_animations[(offset + index) % m_animations.size()];
+        observations[index]->CacheProfilerContext(serviceId);
+    }
+    m_profilerAnimationObservationOffset = offset + count;
+    for (size_t index = 0; index < count; ++index)
+    {
+        if (observations[index]->GetState() == ConnectedAnimationState::Running)
+        {
+            observations[index]->TraceAnimationActivity(XamlAnimationOperation::ObservedActive);
+        }
+        else
+        {
+            observations[index]->TraceAnimationActivity(XamlAnimationOperation::Observed);
+        }
+    }
 }
 
 _Check_return_ HRESULT CConnectedAnimationService::CreateAnimation(const xstring_ptr_view& key, _Outptr_ CConnectedAnimation** connectedAnimation)
@@ -228,6 +274,7 @@ _Check_return_ HRESULT CConnectedAnimationService::PreCommit()
         IFC_RETURN(GetContext()->RequestMainDCompDeviceCommit(RequestFrameReason::ConnectedAnimation));
      }
 
+    TraceActiveAnimations();
     return S_OK;
 }
 

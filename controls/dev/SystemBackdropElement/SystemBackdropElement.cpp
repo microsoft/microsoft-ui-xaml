@@ -6,6 +6,7 @@
 #include "RuntimeProfiler.h"
 #include "SystemBackdropElement.h"
 #include "SharedHelpers.h"
+#include "winrt/Microsoft.UI.Composition.SystemBackdrops.h"
 
 SystemBackdropElement::SystemBackdropElement()
 {
@@ -31,6 +32,12 @@ SystemBackdropElement::SystemBackdropElement()
                 }
                 ReleaseCompositionResources();
             }
+        }
+    });
+    ActualThemeChanged({
+        [this](auto const&, auto const&)
+        {
+            UpdateSystemBackdropTheme();
         }
     });
 }
@@ -220,7 +227,24 @@ void SystemBackdropElement::TryConnectSystemBackdrop()
         {
             m_systemBackdrop.OnTargetConnected(m_backdropLink.SystemBackdropTarget(), xamlRoot);
             m_registeredWithSystemBackdrop = true;
+            UpdateSystemBackdropTheme();
         }
+    }
+}
+
+// The backdrop's default configuration takes its theme from XamlRoot.Content. Use this element's theme instead, so a
+// SystemBackdropElement under a different RequestedTheme (e.g. a Dark CommandBar in a Light window) matches its content.
+void SystemBackdropElement::UpdateSystemBackdropTheme()
+{
+    auto xamlRoot = XamlRoot();
+    if (!m_registeredWithSystemBackdrop || !m_systemBackdrop || !m_backdropLink || !xamlRoot)
+    {
+        return;
+    }
+
+    if (auto configuration = m_systemBackdrop.GetDefaultSystemBackdropConfiguration(m_backdropLink.SystemBackdropTarget(), xamlRoot))
+    {
+        configuration.Theme(static_cast<winrt::Microsoft::UI::Composition::SystemBackdrops::SystemBackdropTheme>(ActualTheme()));
     }
 }
 
