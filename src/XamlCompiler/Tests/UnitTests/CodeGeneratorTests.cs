@@ -718,9 +718,9 @@ namespace UnitTests
             {
                 string code = GenerateVisualStatePage("", language,
                     "<Border xmlns:widgets='using:LibManagedDll.Widgets' xmlns:themes='using:LibManagedDll.Themes' " +
-                    "x:Name='deferred' x:Load='{x:Bind BoolProperty, Mode=OneWay}' " +
-                    "widgets:StateHints.Mode='{x:Bind StringProperty, Mode=OneWay}' " +
-                    "themes:StateHints.Mode='{x:Bind StringField, Mode=OneWay}'/>");
+                    "x:Name='deferred' x:Load='{x:Bind BoolProperty}' " +
+                    "widgets:StateHints.Mode='{x:Bind StringProperty}' " +
+                    "themes:StateHints.Mode='{x:Bind StringField}'/>");
                 string[] fields = Regex.Matches(code, @"\bobj\d+StateHintsModeDeferredValue_\d+\b")
                     .Cast<Match>().Select(match => match.Value).Distinct(StringComparer.Ordinal).ToArray();
                 Assert.AreEqual(2, fields.Length,
