@@ -11,6 +11,9 @@
 #include <vector_map.h>
 
 class CDependencyObject;
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
 
 //------------------------------------------------------------------------
 //
@@ -27,6 +30,10 @@ typedef void (*ValueStoreTraversalCallback)(const xstring_ptr& strKey, _In_ XHAN
 
 class CValueStore final : public IValueStore
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     CValueStore(bool bObjectBase = false, _In_opt_ CDependencyObject* pOwner = nullptr);
    ~CValueStore();

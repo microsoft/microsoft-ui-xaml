@@ -34,6 +34,10 @@ public:
 #endif
 };
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 // Provides a mixin class for objects requiring a non multi-threaded
 // reference count.
 //
@@ -44,6 +48,10 @@ public:
 //   - Deletion is by Release, not 'delete'
 class CReferenceCount : protected CReferenceCountBase
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 protected:
 #if DBG && i386 && XCP_MONITOR
     mutable IThreadMonitor *m_pThreadMonitor;

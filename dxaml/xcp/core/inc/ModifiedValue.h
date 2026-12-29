@@ -19,9 +19,16 @@ enum FullValueSource
     fvsLocalValueNewerThanAnimatedValue = 0x1000
 };
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 // When a modifier (e.g. animation) is present CModifiedValue holds the modifier value and source and the base value and source.
 class CModifiedValue
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
 
 public:
     CModifiedValue(_In_ const CDependencyProperty *pdp);

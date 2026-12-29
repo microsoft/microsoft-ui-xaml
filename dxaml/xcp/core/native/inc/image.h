@@ -24,6 +24,10 @@
 //------------------------------------------------------------------------
 class CImage final : public CImageBase, public IXcpImageSharingEngineNotify
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 protected:
     CImage(_In_ CCoreServices *pCore);
 

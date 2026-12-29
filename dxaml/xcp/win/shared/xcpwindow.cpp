@@ -3,6 +3,9 @@
 
 #include "precomp.h"
 #include "AllocationTags.h"
+#ifdef ALLOCATION_TAG_TRACKING
+#include "XamlMemoryMap.h"
+#endif
 #include "MetadataAPI.h"
 #include "wrlhelper.h"
 #include <FeatureFlags.h>
@@ -606,6 +609,9 @@ void CXcpDispatcher::ProcessMessage(UINT msg, WPARAM wParam, LPARAM lParam)
         case WM_SCRIPT_SYNC_CALL_BACK:
         case WM_EXECUTE_ON_UI_CALLBACK:
         case WM_EXECUTE_ON_UI_CALLBACK_BLOCK_REENTRANCY:
+#ifdef ALLOCATION_TAG_TRACKING
+        case XamlMemoryMapMessage:
+#endif
         {
             OnReentrancyProtectedWindowMessage(
                             msg, wParam, lParam);
@@ -731,6 +737,19 @@ CXcpDispatcher::OnReentrancyProtectedWindowMessage(
                 }
             }
             break;
+
+#ifdef ALLOCATION_TAG_TRACKING
+        case XamlMemoryMapMessage:
+            {
+                PauseNewDispatch deferReentrancy(this);
+                CCoreServices* core = m_pBH ? m_pBH->GetContextInterface() : nullptr;
+                if (core)
+                {
+                    XamlMemoryMapRunWalk(core, wParam);
+                }
+            }
+            break;
+#endif
 
         case WM_EXECUTE_ON_UI_CALLBACK:
             {

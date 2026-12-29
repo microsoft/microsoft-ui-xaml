@@ -17,6 +17,10 @@ class ParagraphNodeBreak;
 class PageNode;
 class ContainerNode;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 //---------------------------------------------------------------------------
 //
 //  ParagraphNode
@@ -27,6 +31,10 @@ class ContainerNode;
 class ParagraphNode : public BlockNode,
                       private IEmbeddedElementHost
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
 
     ParagraphNode(

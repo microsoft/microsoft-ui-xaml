@@ -144,6 +144,9 @@ public:
 
     XUINT32 GetSize()    const final  { return m_cBuffer; }
     void   *GetAddress() const final { return (void*)m_pBuffer; }
+#ifdef ALLOCATION_TAG_TRACKING
+    const void* GetAllocation() const final { return m_fOwnsBuffer ? m_pBuffer : nullptr; }
+#endif
 
 private:
     XUINT32          m_cBuffer;

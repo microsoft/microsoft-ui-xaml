@@ -12,6 +12,10 @@ class IRawData;
 struct ID2D1DeviceContext5;
 struct IWICBitmapDecoder;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 // TODO: Ideally this is sub-classed so that SVG or WIC derived classes could provide
 //                 information relevant to that type.
 
@@ -19,6 +23,10 @@ struct IWICBitmapDecoder;
 // which can be reused and is used so that tasks are not repeated throughout the pipeline.
 class EncodedImageData
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     // Initialize will cause the EncodedImageData to take sole ownership of the raw data.
     //

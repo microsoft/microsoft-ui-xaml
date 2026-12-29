@@ -685,9 +685,17 @@ private:
 typedef containers::vector_map<CUIElement*, XRECTF> VisibleBoundsMap;
 typedef std::map<xstring_ptr, const CDependencyProperty*> ResolvedDPMap;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 class CCoreServices : public IMediaServices, public IParserCoreServices
 {
     friend class DirectUI::DxamlCoreTestHooks;
+
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
 
 public:
     CCoreServices();

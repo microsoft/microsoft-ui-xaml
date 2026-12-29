@@ -128,6 +128,10 @@ FLOAT ClampOpacity(_In_ FLOAT opacity);
 //------------------------------------------------------------------------
 class CUIElement : public CDependencyObject
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
     friend class HWWalk;
     friend class CPopup;
     friend class CPopupRoot;

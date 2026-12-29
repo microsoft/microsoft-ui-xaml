@@ -44,6 +44,10 @@ namespace DirectUI
 
 class CFrameworkElement : public CUIElement
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
     friend class DirectUI::DxamlCoreTestHooks;
 
 public:

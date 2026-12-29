@@ -21,6 +21,7 @@
     <ItemDefinitionGroup>
         <ClCompile>
             <ExceptionHandling>Sync</ExceptionHandling>
+            <AdditionalIncludeDirectories Condition="'$(AllocationTagTracking)'=='true'">%(AdditionalIncludeDirectories);$(XcpPath)\core\text\BlockLayout;$(XcpPath)\components\graphics\inc</AdditionalIncludeDirectories>
         </ClCompile>
     </ItemDefinitionGroup>
 
@@ -29,6 +30,7 @@
         <ClCompile Include="..\ThemeResourceExtension.cpp"/>
         <ClCompile Include="..\VisualTransition.cpp"/>
         <ClCompile Include="..\XamlPredicate.cpp"/>
+        <ClCompile Condition="'$(AllocationTagTracking)'=='true'" Include="..\MemoryMapWalk.cpp"/>
     </ItemGroup>
 
     <ItemGroup>

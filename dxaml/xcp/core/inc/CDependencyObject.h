@@ -153,8 +153,16 @@ enum class ObjectStrictness : uint8_t
     StrictOnly = 2
 };
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 class CDependencyObject
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
     // Allow unit tests to access everything.
     friend class Microsoft::UI::Xaml::Tests::Framework::DependencyObject::ConversionUnitTests;
     friend class Microsoft::UI::Xaml::Tests::Framework::DependencyObject::PropertySystemUnitTests;

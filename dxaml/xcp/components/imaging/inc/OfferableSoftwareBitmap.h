@@ -11,6 +11,10 @@
 
 enum PixelFormat;
 
+#ifdef ALLOCATION_TAG_TRACKING
+struct MemoryMapWalk; // sends capture-time object data
+#endif
+
 // TODO: Add multi-threading SRWLock on this with read/write requests.
 
 // TODO: Modernize the CXcpObjectBase and NotifyOnDelete when
@@ -26,6 +30,10 @@ class OfferableSoftwareBitmap
     : public CXcpObjectBase<IPALSurface>
     , public CNotifyOnDelete
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
 public:
     OfferableSoftwareBitmap(
         PixelFormat pixelFormat,

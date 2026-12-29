@@ -66,6 +66,10 @@ enum class TextMode : uint32_t
 
 class CTextBlock final : public CFrameworkElement
 {
+#ifdef ALLOCATION_TAG_TRACKING
+    friend struct ::MemoryMapWalk;
+#endif
+
     friend class JupiterTextHelper;
 
 private:
