@@ -892,6 +892,97 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(0.0, border->Padding.Top);
         });
         VERIFY_ARE_EQUAL(1, error->TimesFired());
+
+        LOG_OUTPUT(L"> Beginning a valid storyboard inside UnhandledException does not flush a failed frame's throwing callback.");
+        error->Reset();
+        bool thirdBeginSucceeded = false;
+        bool ringCallbackThrew = false;
+        Storyboard^ third = nullptr;
+        int64 ringCallbackToken = 0;
+        wf::EventRegistrationToken thirdUnhandledToken = {};
+        auto cleanupThird = ReleaseOnUIThreadNoThrow([&]()
+        {
+            if (thirdUnhandledToken.Value != 0)
+            {
+                xaml::Application::Current->UnhandledException -= thirdUnhandledToken;
+            }
+            if (ring && ringCallbackToken != 0)
+            {
+                ring->UnregisterPropertyChangedCallback(xaml_controls::ProgressRing::ValueProperty, ringCallbackToken);
+            }
+            if (third)
+            {
+                third->Stop();
+                third = nullptr;
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            if (refused) { refused->Stop(); }
+            if (other) { other->Stop(); }
+            xaml::Application::Current->UnhandledException -= unhandledToken;
+            unhandledToken = {};
+
+            third = ref new Storyboard();
+            auto heightAnim = MakeDoubleAnimation(55);
+            heightAnim->EnableDependentAnimation = true;
+            AppendAnimation(third, heightAnim, border, L"Height");
+
+            bool startedThird = false;
+            thirdUnhandledToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
+                [&, error](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
+                {
+                    args->Handled = true;
+                    if (!startedThird)
+                    {
+                        startedThird = true;
+                        try
+                        {
+                            third->Begin();
+                            thirdBeginSucceeded = true;
+                        }
+                        catch (Platform::Exception^)
+                        {
+                            thirdBeginSucceeded = false;
+                        }
+                    }
+                    error->Set();
+                });
+
+            ringCallbackToken = ring->RegisterPropertyChangedCallback(
+                xaml_controls::ProgressRing::ValueProperty,
+                ref new xaml::DependencyPropertyChangedCallback([&](xaml::DependencyObject^, xaml::DependencyProperty^)
+                {
+                    if (ring->Value == 63.0 && !ringCallbackThrew)
+                    {
+                        ringCallbackThrew = true;
+                        throw ref new Platform::FailureException(L"Throwing callback on pending ring write");
+                    }
+                }));
+
+            refused = ref new Storyboard();
+            auto padding = ref new xaml_animation::ObjectAnimationUsingKeyFrames();
+            AppendPaddingKeyFrame(padding, 0, -1);
+            AppendAnimation(refused, padding, border, L"Padding");
+
+            other = ref new Storyboard();
+            auto value = MakeDoubleAnimation(63);
+            value->EnableDependentAnimation = true;
+            AppendAnimation(other, value, ring, L"(Value)");
+
+            refused->Begin();
+            other->Begin();
+        });
+        error->WaitForDefault();
+        wh->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(thirdBeginSucceeded, L"Storyboard.Begin inside UnhandledException must not throw from the failed frame's pending write.");
+            VERIFY_IS_TRUE(ringCallbackThrew, L"The failed frame's pending write must still be delivered on the recovery frame.");
+            VERIFY_ARE_EQUAL(63.0, ring->Value, L"Pending ring value must still be applied.");
+            VERIFY_ARE_EQUAL(55.0, border->ActualHeight, L"The third storyboard started in UnhandledException must finish.");
+        });
     }
 
     void CoreServicesAnimationIntegrationTests::WindowGetsIdleAfterErrorInLastAnimatedValue()

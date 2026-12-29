@@ -1621,8 +1621,8 @@ public:
     bool BackButtonSupported() const { return GetInitializationType() != InitializationType::IslandsOnly; }
     bool UseWindowPosChanged() const { return GetInitializationType() != InitializationType::IslandsOnly; }
 
-    // Perform deferred operation for each entry in  m_deferredAnimationOperationQueue
-    _Check_return_ HRESULT FlushDeferredAnimationOperationQueue(bool doDeferredOperation = true);
+    // Perform deferred operation for each entry in m_deferredAnimationOperationQueue (and optionally failed-tick operations)
+    _Check_return_ HRESULT FlushDeferredAnimationOperationQueue(bool doDeferredOperation = true, bool includeFailedTickOperations = false);
     // Queue an animation operation to be performed at a later time
     void EnqueueDeferredAnimationOperation(_In_ std::shared_ptr<CDeferredAnimationOperation> deferredAnimationOperation);
     // Remove from the queue any animation operations that match the set of DO/DP pairs
@@ -1889,6 +1889,7 @@ private:
 #endif
 
     DeferredAnimationQueue      m_deferredAnimationOperationQueue;
+    DeferredAnimationQueue      m_failedTickDeferredAnimationOperationQueue;
 
     bool                        m_isMainTreeLoading;
     bool                        m_fWantsRenderingEvent; // Is anyone listening to the render event
