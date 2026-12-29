@@ -117,6 +117,7 @@ namespace DirectUI
 
         _Check_return_ HRESULT EnsureAssociatedXamlRoot(_In_opt_ xaml::IDependencyObject* placementTarget, bool canMove = true);
         _Check_return_ HRESULT SetSubMenuOverlayInputPassThroughElement(_In_opt_ xaml::IDependencyObject* value);
+        _Check_return_ HRESULT CanShowOnVisualTreeOf(_In_ CDependencyObject* placementTarget, _Out_ bool* canShow);
 
         _Check_return_ xaml_controls::IControl* GetPresenter() const
         {

@@ -643,17 +643,13 @@ AppBarButton::PrepareSubMenuImpl()
         return S_OK;
     }
 
-    // Do not mutate a shared flyout that is already open on another target.
-    BOOLEAN isOpen = FALSE;
-    IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(&isOpen));
-    if (isOpen)
+    // Do not mutate a shared flyout that cannot open in this button's window (for example open on
+    // another target in another window or pinned to another window via XamlRoot).
+    bool canShow = false;
+    IFC_RETURN(flyout.Cast<FlyoutBase>()->CanShowOnVisualTreeOf(GetHandle(), &canShow));
+    if (!canShow)
     {
-        ctl::ComPtr<IFrameworkElement> target;
-        IFC_RETURN(flyout->get_Target(&target));
-        if (target && !ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
-        {
-            return S_OK;
-        }
+        return S_OK;
     }
 
     // The flyout can still belong to another window, where it was open last.

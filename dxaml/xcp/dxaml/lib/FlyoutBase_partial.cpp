@@ -917,10 +917,10 @@ static bool IsFlyoutSetOnElementOrAncestor(_In_ const CDependencyObject* flyout,
     return false;
 }
 
-// Lets a closed flyout go to the window of its new target. Only the flyout itself moves here, because its popup can
-// still be closing in the old window. Open() takes the popup along.
-_Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* placementTarget)
+_Check_return_ HRESULT FlyoutBase::CanShowOnVisualTreeOf(_In_ CDependencyObject* placementTarget, _Out_ bool* canShow)
 {
+    *canShow = true;
+
     CDependencyObject* flyout = GetHandle();
     CDependencyObject* owner = flyout->GetMentor();
     VisualTree* targetTree = VisualTree::GetForElementNoRef(placementTarget);
@@ -930,30 +930,58 @@ _Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* pl
         currentTree = VisualTree::GetForElementNoRef(owner);
     }
 
-    // A target that isn't in a window anymore can't show the flyout, so it doesn't move it either.
-    if (!targetTree || !currentTree || targetTree == currentTree || !placementTarget->IsActive())
+    if (!targetTree || !placementTarget->IsActive())
+    {
+        *canShow = false;
+        return S_OK;
+    }
+
+    if (!currentTree || targetTree == currentTree)
     {
         return S_OK;
     }
 
-    // An open flyout can't be in two windows, and a XamlRoot that the app has set stays as long as its window exists.
     BOOLEAN isOpen = FALSE;
     IFC_RETURN(get_IsOpenImpl(&isOpen));
     if (isOpen || (m_treeChosenByAppWeak.lock_noref() == currentTree && XamlRoot::GetForElementStatic(this)))
     {
+        *canShow = false;
         return S_OK;
     }
 
-    // Until it's shown for the first time, a flyout belongs to the window of the element that it's set on. One flyout
-    // can be set on elements in several windows, and only knows the last one, so the target has to be asked as well.
     const bool wasShown = m_tpPopup && static_cast<CPopup*>(m_tpPopup.Cast<Popup>()->GetHandle())->WasEverOpened();
     if (!wasShown
         && owner && owner->IsActive() && VisualTree::GetForElementNoRef(owner) != targetTree
         && !IsFlyoutSetOnElementOrAncestor(flyout, placementTarget))
     {
+        *canShow = false;
         return S_OK;
     }
 
+    return S_OK;
+}
+
+// Lets a closed flyout go to the window of its new target. Only the flyout itself moves here, because its popup can
+// still be closing in the old window. Open() takes the popup along.
+_Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* placementTarget)
+{
+    CDependencyObject* flyout = GetHandle();
+    VisualTree* targetTree = VisualTree::GetForElementNoRef(placementTarget);
+    VisualTree* currentTree = VisualTree::GetForElementNoRef(flyout);
+    if (!currentTree)
+    {
+        currentTree = VisualTree::GetForElementNoRef(flyout->GetMentor());
+    }
+
+    bool canShow = false;
+    IFC_RETURN(CanShowOnVisualTreeOf(placementTarget, &canShow));
+    if (!canShow)
+    {
+        return S_OK;
+    }
+
+    // Even when the previous window already closed (!currentTree), clear stale submenu state
+    // pointing to another VisualTree before opening in targetTree.
     if (m_ownsSubMenuOverlayInputPassThroughElement)
     {
         ctl::ComPtr<xaml::IDependencyObject> passThroughElement;
@@ -981,7 +1009,10 @@ _Check_return_ HRESULT FlyoutBase::MoveToVisualTreeOf(_In_ CDependencyObject* pl
         }
     }
 
-    flyout->SetVisualTree(targetTree);
+    if (currentTree && targetTree != currentTree)
+    {
+        flyout->SetVisualTree(targetTree);
+    }
     return S_OK;
 }
 
