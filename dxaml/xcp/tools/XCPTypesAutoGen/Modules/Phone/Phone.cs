@@ -441,10 +441,10 @@ namespace Microsoft.UI.Xaml.Controls
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
     [Guids(ClassGuid = "d44de20b-6ea6-450d-a487-fc55ba279531")]
     [Platform(typeof(WinUIContract), 1)]
-    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    [Platform("Feature_ExperimentalApi", typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class TimePickerFlyoutPresenter : Controls.Control
     {
-        [Version(2)]
+        [VelocityFeature("Feature_ExperimentalApi")]
         public TimePickerFlyoutPresenter() { }
 
         [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
