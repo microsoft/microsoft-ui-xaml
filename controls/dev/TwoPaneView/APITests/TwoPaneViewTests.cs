@@ -214,11 +214,6 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 twoPaneView.Template = LoadTemplate(hasRows);
-                if (startFromDefaultTemplate)
-                {
-                    twoPaneView.Pane1 = pane1;
-                    twoPaneView.Pane2 = pane2;
-                }
 
                 if (setWhileUnloaded)
                 {
@@ -227,6 +222,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             IdleSynchronizer.Wait();
+
+            if (startFromDefaultTemplate)
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    twoPaneView.Pane1 = pane1;
+                    twoPaneView.Pane2 = pane2;
+                });
+
+                IdleSynchronizer.Wait();
+            }
 
             RunOnUIThread.Execute(() =>
             {
