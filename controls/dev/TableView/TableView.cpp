@@ -1347,6 +1347,8 @@ void TableView::OnRowsRepeaterLoaded(const winrt::IInspectable& /*sender*/, cons
 
             // Resolve during the next table measure now that the viewport is known (initial layout).
             InvalidateMeasure();
+            // The body's offset can change while ViewChanged isn't connected, so the next scroll must pin again, also one to the last offset.
+            GetTableViewResourceCache(this).hasLastFrozenColumnsHorizontalOffset = false;
             RefreshFrozenColumns();
             QueueTerminalGridLineRefresh();
             StartHeaderScrollAnimation();
