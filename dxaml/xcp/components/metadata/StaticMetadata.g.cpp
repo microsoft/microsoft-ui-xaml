@@ -5394,6 +5394,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum)), // Type flags
     },
+    // Microsoft.UI.Xaml.Controls.DatePickerFieldOrder
+    {
+        KnownTypeIndex::DatePickerFieldOrder, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
+    },
     // Windows.Globalization.DayOfWeek
     {
         KnownTypeIndex::DayOfWeek, // Index name
@@ -6057,6 +6063,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
     // Microsoft.UI.Xaml.Controls.Primitives.TickPlacement
     {
         KnownTypeIndex::TickPlacement, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
+    },
+    // Microsoft.UI.Xaml.Controls.TimePickerFieldOrder
+    {
+        KnownTypeIndex::TimePickerFieldOrder, // Index name
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsEnum) | static_cast<UINT>(MetaDataTypeInfoFlags::IsCompactEnum)), // Type flags
     },
@@ -11429,6 +11441,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Windows.ApplicationModel.DataTransfer.DataPackageOperation"), // Full name
         KnownNamespaceIndex::Windows_ApplicationModel_DataTransfer, // Declaring namespace index
     },
+    // Microsoft.UI.Xaml.Controls.DatePickerFieldOrder
+    {
+        XSTRING_PTR_STORAGE(L"DatePickerFieldOrder"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.DatePickerFieldOrder"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
+    },
     // Windows.Globalization.DayOfWeek
     {
         XSTRING_PTR_STORAGE(L"DayOfWeek"), // Name
@@ -12094,6 +12112,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"TickPlacement"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Primitives.TickPlacement"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml_Controls_Primitives, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.Controls.TimePickerFieldOrder
+    {
+        XSTRING_PTR_STORAGE(L"TimePickerFieldOrder"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.TimePickerFieldOrder"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Automation.ToggleState
     {
@@ -18275,7 +18299,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        176, // Property slot count
+        177, // Property slot count
     },
     // Microsoft.UI.Xaml.DependencyObjectCollection
     {
@@ -18752,7 +18776,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         69, // First enter property = Microsoft.UI.Xaml.Controls.Control.Background
         59, // First render property = Microsoft.UI.Xaml.Controls.Control.Background
         66, // First object property = Microsoft.UI.Xaml.Controls.Control.Background
-        168, // Property slot count
+        169, // Property slot count
     },
     // Microsoft.UI.Xaml.Automation.Peers.ToggleButtonAutomationPeer
     {
@@ -20038,6 +20062,14 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property
         0, // Property slot count
     },
+    // Microsoft.UI.Xaml.Controls.DatePickerFieldOrder
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property
+        0, // First object property
+        0, // Property slot count
+    },
     // Windows.Globalization.DayOfWeek
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -20919,6 +20951,14 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // Property slot count
     },
     // Microsoft.UI.Xaml.Controls.Primitives.TickPlacement
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property
+        0, // First object property
+        0, // Property slot count
+    },
+    // Microsoft.UI.Xaml.Controls.TimePickerFieldOrder
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
         KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
@@ -21944,6 +21984,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::UI::Core::CoreCursorType>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::ApplicationModel::DataTransfer::DataPackageOperation>),
+    __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::Globalization::DayOfWeek>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Media::Imaging::DecodePixelType>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::DisabledFormattingAccelerators>),
@@ -22055,6 +22096,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::TextTrimming>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::TextWrapping>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::Primitives::TickPlacement>),
+    __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Automation::ToggleState>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::UI::Xaml::Interop::TypeKind>),
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Documents::UnderlineStyle>),
@@ -22075,7 +22117,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[949] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22600,6 +22642,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::ContextMenuEventArgs },
     { KnownTypeIndex::DataPackageOperation },
     { KnownTypeIndex::DataTemplateSelector },
+    { KnownTypeIndex::DatePickerFieldOrder },
     { KnownTypeIndex::DragStartedEventArgs },
     { KnownTypeIndex::EasingDoubleKeyFrame },
     { KnownTypeIndex::ElementCompositeMode },
@@ -22634,6 +22677,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::StoryboardCollection },
     { KnownTypeIndex::TextChangedEventArgs },
     { KnownTypeIndex::TextSelectionGripper },
+    { KnownTypeIndex::TimePickerFieldOrder },
     { KnownTypeIndex::ToggleMenuFlyoutItem },
     { KnownTypeIndex::TransitionCollection },
     { KnownTypeIndex::VectorCollectionView },
@@ -33341,6 +33385,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::DatePicker, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.DatePicker.FieldOrder
+    {
+        KnownPropertyIndex::DatePicker_FieldOrder, // Index name
+        KnownTypeIndex::DatePickerFieldOrder, // Property type
+        KnownTypeIndex::DatePicker, // Declaring type
+        KnownTypeIndex::DatePicker, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.DatePicker.Header
     {
         KnownPropertyIndex::DatePicker_Header, // Index name
@@ -35481,6 +35533,14 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
     {
         KnownPropertyIndex::TimePicker_ClockIdentifier, // Index name
         KnownTypeIndex::String, // Property type
+        KnownTypeIndex::TimePicker, // Declaring type
+        KnownTypeIndex::TimePicker, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.TimePicker.FieldOrder
+    {
+        KnownPropertyIndex::TimePicker_FieldOrder, // Index name
+        KnownTypeIndex::TimePickerFieldOrder, // Property type
         KnownTypeIndex::TimePicker, // Declaring type
         KnownTypeIndex::TimePicker, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
@@ -40098,7 +40158,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::DatePicker_Date, // DatePicker_CalendarIdentifier
     KnownPropertyIndex::DatePicker_DayFormat, // DatePicker_Date
     KnownPropertyIndex::DatePicker_DayVisible, // DatePicker_DayFormat
-    KnownPropertyIndex::DatePicker_Header, // DatePicker_DayVisible
+    KnownPropertyIndex::DatePicker_FieldOrder, // DatePicker_DayVisible
+    KnownPropertyIndex::DatePicker_Header, // DatePicker_FieldOrder
     KnownPropertyIndex::DatePicker_HeaderPlacement, // DatePicker_Header
     KnownPropertyIndex::DatePicker_HeaderTemplate, // DatePicker_HeaderPlacement
     KnownPropertyIndex::DatePicker_LightDismissOverlayMode, // DatePicker_HeaderTemplate
@@ -40366,7 +40427,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Control_Background, // TextBox_ValidationErrors
     KnownPropertyIndex::Control_Background, // Thumb_IsDragging
     KnownPropertyIndex::Panel_Background, // TickBar_Fill
-    KnownPropertyIndex::TimePicker_Header, // TimePicker_ClockIdentifier
+    KnownPropertyIndex::TimePicker_FieldOrder, // TimePicker_ClockIdentifier
+    KnownPropertyIndex::TimePicker_Header, // TimePicker_FieldOrder
     KnownPropertyIndex::TimePicker_HeaderPlacement, // TimePicker_Header
     KnownPropertyIndex::TimePicker_HeaderTemplate, // TimePicker_HeaderPlacement
     KnownPropertyIndex::TimePicker_LightDismissOverlayMode, // TimePicker_HeaderTemplate
@@ -42076,18 +42138,19 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     161, // DatePicker_Date
     162, // DatePicker_DayFormat
     163, // DatePicker_DayVisible
-    164, // DatePicker_Header
-    165, // DatePicker_HeaderPlacement
-    166, // DatePicker_HeaderTemplate
-    167, // DatePicker_LightDismissOverlayMode
-    168, // DatePicker_MaxYear
-    169, // DatePicker_MinYear
-    170, // DatePicker_MonthFormat
-    171, // DatePicker_MonthVisible
-    172, // DatePicker_Orientation
-    173, // DatePicker_SelectedDate
-    174, // DatePicker_YearFormat
-    175, // DatePicker_YearVisible
+    164, // DatePicker_FieldOrder
+    165, // DatePicker_Header
+    166, // DatePicker_HeaderPlacement
+    167, // DatePicker_HeaderTemplate
+    168, // DatePicker_LightDismissOverlayMode
+    169, // DatePicker_MaxYear
+    170, // DatePicker_MinYear
+    171, // DatePicker_MonthFormat
+    172, // DatePicker_MonthVisible
+    173, // DatePicker_Orientation
+    174, // DatePicker_SelectedDate
+    175, // DatePicker_YearFormat
+    176, // DatePicker_YearVisible
     9, // DependencyObjectCollection_ContentProperty
     134, // FontIcon_FontFamily
     135, // FontIcon_FontSize
@@ -42344,13 +42407,14 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     160, // Thumb_IsDragging
     142, // TickBar_Fill
     160, // TimePicker_ClockIdentifier
-    161, // TimePicker_Header
-    162, // TimePicker_HeaderPlacement
-    163, // TimePicker_HeaderTemplate
-    164, // TimePicker_LightDismissOverlayMode
-    165, // TimePicker_MinuteIncrement
-    166, // TimePicker_SelectedTime
-    167, // TimePicker_Time
+    161, // TimePicker_FieldOrder
+    162, // TimePicker_Header
+    163, // TimePicker_HeaderPlacement
+    164, // TimePicker_HeaderTemplate
+    165, // TimePicker_LightDismissOverlayMode
+    166, // TimePicker_MinuteIncrement
+    167, // TimePicker_SelectedTime
+    168, // TimePicker_Time
     160, // ToggleSwitch_Header
     161, // ToggleSwitch_HeaderPlacement
     162, // ToggleSwitch_HeaderTemplate
@@ -44053,6 +44117,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Date"),
     XSTRING_PTR_STORAGE(L"DayFormat"),
     XSTRING_PTR_STORAGE(L"DayVisible"),
+    XSTRING_PTR_STORAGE(L"FieldOrder"),
     XSTRING_PTR_STORAGE(L"Header"),
     XSTRING_PTR_STORAGE(L"HeaderPlacement"),
     XSTRING_PTR_STORAGE(L"HeaderTemplate"),
@@ -44321,6 +44386,7 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"IsDragging"),
     XSTRING_PTR_STORAGE(L"Fill"),
     XSTRING_PTR_STORAGE(L"ClockIdentifier"),
+    XSTRING_PTR_STORAGE(L"FieldOrder"),
     XSTRING_PTR_STORAGE(L"Header"),
     XSTRING_PTR_STORAGE(L"HeaderPlacement"),
     XSTRING_PTR_STORAGE(L"HeaderTemplate"),
@@ -44795,83 +44861,83 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 512;
             return 459;
         case 20:
-            *pnEndIndex = 560;
+            *pnEndIndex = 562;
             return 512;
         case 21:
-            *pnEndIndex = 594;
-            return 560;
+            *pnEndIndex = 596;
+            return 562;
         case 22:
-            *pnEndIndex = 645;
-            return 594;
+            *pnEndIndex = 647;
+            return 596;
         case 23:
-            *pnEndIndex = 685;
-            return 645;
+            *pnEndIndex = 687;
+            return 647;
         case 24:
-            *pnEndIndex = 719;
-            return 685;
+            *pnEndIndex = 721;
+            return 687;
         case 25:
-            *pnEndIndex = 754;
-            return 719;
+            *pnEndIndex = 756;
+            return 721;
         case 26:
-            *pnEndIndex = 782;
-            return 754;
+            *pnEndIndex = 784;
+            return 756;
         case 27:
-            *pnEndIndex = 797;
-            return 782;
+            *pnEndIndex = 799;
+            return 784;
         case 28:
-            *pnEndIndex = 818;
-            return 797;
+            *pnEndIndex = 820;
+            return 799;
         case 29:
-            *pnEndIndex = 838;
-            return 818;
+            *pnEndIndex = 840;
+            return 820;
         case 30:
-            *pnEndIndex = 860;
-            return 838;
+            *pnEndIndex = 862;
+            return 840;
         case 31:
-            *pnEndIndex = 872;
-            return 860;
+            *pnEndIndex = 874;
+            return 862;
         case 32:
-            *pnEndIndex = 889;
-            return 872;
+            *pnEndIndex = 891;
+            return 874;
         case 33:
-            *pnEndIndex = 903;
-            return 889;
+            *pnEndIndex = 905;
+            return 891;
         case 34:
-            *pnEndIndex = 916;
-            return 903;
+            *pnEndIndex = 918;
+            return 905;
         case 35:
-            *pnEndIndex = 922;
-            return 916;
+            *pnEndIndex = 924;
+            return 918;
         case 36:
-            *pnEndIndex = 928;
-            return 922;
+            *pnEndIndex = 930;
+            return 924;
         case 37:
-            *pnEndIndex = 933;
-            return 928;
+            *pnEndIndex = 935;
+            return 930;
         case 38:
-            *pnEndIndex = 936;
-            return 933;
+            *pnEndIndex = 938;
+            return 935;
         case 39:
-            *pnEndIndex = 941;
-            return 936;
-        case 40:
-            *pnEndIndex = 942;
-            return 941;
-        case 41:
             *pnEndIndex = 943;
-            return 942;
-        case 42:
+            return 938;
+        case 40:
             *pnEndIndex = 944;
             return 943;
-        case 43:
+        case 41:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 42:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 43:
             *pnEndIndex = 947;
             return 946;
+        case 49:
+            *pnEndIndex = 948;
+            return 947;
+        case 50:
+            *pnEndIndex = 949;
+            return 948;
         default:
             *pnEndIndex = 0;
             return 0;
@@ -45110,6 +45176,10 @@ _Check_return_ HRESULT GetEnumValueTable(_In_ KnownTypeIndex nTypeIndex, _Out_ U
         case KnownTypeIndex::DataPackageOperation:
             *pnCount = ARRAY_SIZE(satDataPackageOperation);
             *ppTable = satDataPackageOperation;
+            return S_OK;
+        case KnownTypeIndex::DatePickerFieldOrder:
+            *pnCount = ARRAY_SIZE(satDatePickerFieldOrder);
+            *ppTable = satDatePickerFieldOrder;
             return S_OK;
         case KnownTypeIndex::DayOfWeek:
             *pnCount = ARRAY_SIZE(satDayOfWeek);
@@ -45554,6 +45624,10 @@ _Check_return_ HRESULT GetEnumValueTable(_In_ KnownTypeIndex nTypeIndex, _Out_ U
         case KnownTypeIndex::TickPlacement:
             *pnCount = ARRAY_SIZE(satTickPlacement);
             *ppTable = satTickPlacement;
+            return S_OK;
+        case KnownTypeIndex::TimePickerFieldOrder:
+            *pnCount = ARRAY_SIZE(satTimePickerFieldOrder);
+            *ppTable = satTimePickerFieldOrder;
             return S_OK;
         case KnownTypeIndex::ToggleState:
             *pnCount = ARRAY_SIZE(satToggleState);

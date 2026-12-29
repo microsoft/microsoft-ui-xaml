@@ -236,11 +236,44 @@ namespace Microsoft.UI.Xaml.Controls
         internal ApplicationBarService() { }
     }
 
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("Controls2")]
+    [FrameworkTypePattern]
+    [EnumFlags(HasTypeConverter = true, IsExcludedFromNative = true)]
+    public enum DatePickerFieldOrder
+    {
+        Default = 0,
+        MonthDayYear = 1,
+        DayMonthYear = 2,
+        YearMonthDay = 3,
+        YearDayMonth = 4,
+        MonthYearDay = 5,
+        DayYearMonth = 6,
+    }
+
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("Controls2")]
+    [FrameworkTypePattern]
+    [EnumFlags(HasTypeConverter = true, IsExcludedFromNative = true)]
+    public enum TimePickerFieldOrder
+    {
+        Default = 0,
+        HourMinutePeriod = 1,
+        PeriodHourMinute = 2,
+        MinuteHourPeriod = 3,
+        PeriodMinuteHour = 4,
+        HourPeriodMinute = 5,
+        MinutePeriodHour = 6,
+    }
+
     [DXamlIdlGroup("Controls2")]
     [CodeGen(partial: true)]
     [FrameworkTypePattern]
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "5f8e05c8-4ea3-4ee1-a5a0-a35719a32671")]
     [ContentProperty("Header")]
     public class DatePicker
@@ -285,6 +318,10 @@ namespace Microsoft.UI.Xaml.Controls
         [VelocityFeature("Feature_HeaderPlacement")]
         [NativeStorageType(ValueType.valueEnum)]
         public Microsoft.UI.Xaml.Controls.ControlHeaderPlacement HeaderPlacement { get; set; }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueEnum)]
+        public Microsoft.UI.Xaml.Controls.DatePickerFieldOrder FieldOrder { get; set; }
 
         #endregion
 
@@ -915,6 +952,7 @@ namespace Microsoft.UI.Xaml.Controls
     [FrameworkTypePattern]
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "a7c4ae46-6dae-4d6e-a957-eb1fa53f3049")]
     [ContentProperty("Header")]
     public class TimePicker
@@ -943,6 +981,10 @@ namespace Microsoft.UI.Xaml.Controls
         [VelocityFeature("Feature_HeaderPlacement")]
         [NativeStorageType(ValueType.valueEnum)]
         public Microsoft.UI.Xaml.Controls.ControlHeaderPlacement HeaderPlacement { get; set; }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueEnum)]
+        public Microsoft.UI.Xaml.Controls.TimePickerFieldOrder FieldOrder { get; set; }
 
         #endregion
 
