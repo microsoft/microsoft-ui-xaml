@@ -1600,6 +1600,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 InputHelper.DragToTarget(dragUIObject, dropTarget);
 
+                WaitForDropResult();
                 Verify.AreEqual("Dropped: Test Item", ReadResult());
             }
         }
@@ -3514,6 +3515,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             var button = new Button(FindElement.ByName(buttonName));
             button.InvokeAndWait();
             Wait.ForIdle();
+        }
+
+        // The Drop event comes after the finger is lifted, and the page then reads the dropped text asynchronously. Waiting for
+        // idle doesn't cover either of them, so wait until the page shows the text.
+        private void WaitForDropResult()
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!ReadResult().StartsWith("Dropped: ") && clock.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                Wait.ForMilliseconds(50);
+            }
+            Log.Comment("Waited {0} ms for the drop.", clock.ElapsedMilliseconds);
         }
 
         private string ReadResult()
