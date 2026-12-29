@@ -523,15 +523,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             }
             catch (WaiterTimedOutException)
             {
-                // The message log shows how far the page came: whether the browser started, and whether the navigation
-                // started and completed.
-                var selection = new ComboBox(FindElement.ById("TestNameComboBox")).Selection;
-                Log.Comment("The page did not load in time. Selected test: '{0}'", selection.Count > 0 ? selection[0].Name : string.Empty);
-                Log.Comment("Status1: '{0}'", new Edit(FindElement.ById("Status1")).Value);
-                Log.Comment("Status2: '{0}'", status2.Value);
-                foreach (string message in new Edit(FindElement.ById("MessageLog")).Value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                try
                 {
-                    Log.Comment("MessageLog: {0}", message);
+                    // The message log shows how far the page came: whether the browser started, and whether the navigation
+                    // started and completed.
+                    var selection = new ComboBox(FindElement.ById("TestNameComboBox")).Selection;
+                    Log.Comment("The page did not load in time. Selected test: '{0}'", selection.Count > 0 ? selection[0].Name : string.Empty);
+                    Log.Comment("Status1: '{0}'", new Edit(FindElement.ById("Status1")).Value);
+                    Log.Comment("Status2: '{0}'", status2.Value);
+                    foreach (string message in new Edit(FindElement.ById("MessageLog")).Value.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+                    {
+                        Log.Comment("MessageLog: {0}", message);
+                    }
+                }
+                catch (Exception e)
+                {
+                    // The app may not answer any more. Do not let that replace the timeout.
+                    Log.Comment("Could not read the state of the page: {0}", e);
                 }
                 throw;
             }
