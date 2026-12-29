@@ -1247,9 +1247,12 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
                         if (span == 1 &&
                             (isColumn ? GetColumnNoRef(child) : GetRowNoRef(child)) == fillDefinition)
                         {
-                            const XSIZEF childSize = child->GetLayoutStorage()->m_desiredSize;
-                            const float childLength = isColumn ? childSize.width : childSize.height;
-                            neededLength = std::max(neededLength, child == fill ? childLength - addedLength : childLength);
+                            if (const auto* layoutStorage = child->GetLayoutStorage())
+                            {
+                                const XSIZEF childSize = layoutStorage->m_desiredSize;
+                                const float childLength = isColumn ? childSize.width : childSize.height;
+                                neededLength = std::max(neededLength, child == fill ? childLength - addedLength : childLength);
+                            }
                         }
                         else if (span > 1)
                         {
@@ -1279,9 +1282,12 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
                             }
                             if (coversFill && !hasStar)
                             {
-                                const XSIZEF childSize = child->GetLayoutStorage()->m_desiredSize;
-                                const float childLength = isColumn ? childSize.width : childSize.height;
-                                neededLength = std::max(neededLength, childLength - otherDefsSize);
+                                if (const auto* layoutStorage = child->GetLayoutStorage())
+                                {
+                                    const XSIZEF childSize = layoutStorage->m_desiredSize;
+                                    const float childLength = isColumn ? childSize.width : childSize.height;
+                                    neededLength = std::max(neededLength, childLength - otherDefsSize);
+                                }
                             }
                         }
                     }

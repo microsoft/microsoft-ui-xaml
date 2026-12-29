@@ -1901,8 +1901,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             });
         }
 
-        // Finite-width container with a star-column child must settle without a layout cycle when fill is at 100%.
-        LOG_OUTPUT(L"Finite-width left-aligned custom Slider at 100% with star-column child settles cleanly.");
+        // Finite-width container with a star-column child must settle without a layout cycle at Maximum.
+        LOG_OUTPUT(L"Finite-width left-aligned custom Slider at Maximum with star-column child settles cleanly.");
         {
             xaml_controls::Slider^ slider;
             RunOnUIThread([&]()
