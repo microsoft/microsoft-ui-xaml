@@ -325,7 +325,7 @@ unsealed runtimeclass VirtualizingLayout : Layout
 [MUX_HAS_CUSTOM_FACTORY]
 unsealed runtimeclass ItemCollectionTransition
 {
-    [MUX_PUBLIC_V12]
+    [MUX_PREVIEW]
     {
         [method_name("CreateInstanceWithOperation")]
         protected ItemCollectionTransition(
