@@ -1307,7 +1307,12 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
 
     case KnownPropertyIndex::ItemsControl_DisplayMemberPath:
         m_spPropertyPathListener.Reset();
+        ResetSearchString();
         ResetItemLayoutHeightCache();
+        break;
+
+    case KnownPropertyIndex::ComboBox_IsFirstLetterCyclingEnabled:
+        ResetSearchString();
         break;
 
     case KnownPropertyIndex::ItemsControl_ItemTemplate:
@@ -3939,6 +3944,14 @@ bool ComboBox::IsTextSearchEnabled()
     return !!isTextSearchEnabled;
 }
 
+bool ComboBox::IsFirstLetterCyclingEnabled()
+{
+    BOOLEAN isFirstLetterCyclingEnabled = FALSE;
+    get_IsFirstLetterCyclingEnabled(&isFirstLetterCyclingEnabled);
+
+    return !!isFirstLetterCyclingEnabled;
+}
+
 bool ComboBox::IsEditable()
 {
     BOOLEAN isEditable = FALSE;
@@ -3949,7 +3962,11 @@ bool ComboBox::IsEditable()
 
 bool ComboBox::HasSearchStringTimedOut()
 {
-    const int timeOutInMilliseconds = 1000;
+    INT timeOutInMilliseconds = 1000;
+    if (FAILED(get_TextSearchTimeout(&timeOutInMilliseconds)) || timeOutInMilliseconds <= 0)
+    {
+        timeOutInMilliseconds = 1000;
+    }
 
     auto now = Jupiter::HighResolutionClock::now();
 
@@ -4287,13 +4304,28 @@ HRESULT ComboBox::AppendCharToSearchString(_In_ WCHAR ch, _Out_ BOOLEAN* created
     IFCPTR_RETURN(createdNewString);
 
     *createdNewString = FALSE;
-    if (HasSearchStringTimedOut())
+    if (m_searchString.IsEmpty() || HasSearchStringTimedOut())
     {
         ResetSearchString();
         *createdNewString = TRUE;
     }
 
     m_timeSinceLastCharacterReceived = Jupiter::HighResolutionClock::now();
+
+    WCHAR toConcat[2] = { ch, L'\0' };
+
+    if (!*createdNewString && IsFirstLetterCyclingEnabled() && m_searchString.Length() == 1)
+    {
+        wrl_wrappers::HString charHString;
+        IFC_RETURN(charHString.Set(toConcat, 1));
+        if (ComboBox::StartsWithIgnoreLinguisticSemantics(m_searchString, charHString))
+        {
+            // Keep the single-character search string and advance search from the next item.
+            *createdNewString = TRUE;
+            m_isInSearchingMode = true;
+            return S_OK;
+        }
+    }
 
     const UINT maxNumCharacters = 256;
 
@@ -4303,9 +4335,6 @@ HRESULT ComboBox::AppendCharToSearchString(_In_ WCHAR ch, _Out_ BOOLEAN* created
         //While we only want to append a single character (ch), we need to create a
         // null-terminated string in order to be able to correctly concatenate onto
         // m_searchString.
-        WCHAR toConcat[2];
-        toConcat[0] = ch;
-        toConcat[1] = '\0';
         IFC_RETURN(m_searchString.Concat(wrl_wrappers::HStringReference(toConcat, 1), m_searchString));
     }
     m_isInSearchingMode = true;

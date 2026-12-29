@@ -1024,4 +1024,316 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         return static_cast<UINT>(numberOfItemsEnum);
     }
 
+    void ComboBoxTypeAheadTests::VerifyTextSearchTimeoutAndFirstLetterCyclingPropertyDefaultsValidationAndClearValue()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->Items->Append(L"Apple");
+            comboBox->Items->Append(L"Apricot");
+            comboBox->Items->Append(L"Avocado");
+            comboBox->Items->Append(L"Banana");
+
+            // Verify defaults via typed getters and DependencyObject::GetValue
+            VERIFY_ARE_EQUAL(1000, comboBox->TextSearchTimeout);
+            VERIFY_ARE_EQUAL(1000, safe_cast<int>(comboBox->GetValue(xaml_controls::ComboBox::TextSearchTimeoutProperty)));
+            VERIFY_IS_FALSE(comboBox->IsFirstLetterCyclingEnabled);
+            VERIFY_IS_FALSE(safe_cast<bool>(comboBox->GetValue(xaml_controls::ComboBox::IsFirstLetterCyclingEnabledProperty)));
+
+            // Valid updates via typed setters
+            comboBox->TextSearchTimeout = 250;
+            comboBox->IsFirstLetterCyclingEnabled = true;
+            VERIFY_ARE_EQUAL(250, comboBox->TextSearchTimeout);
+            VERIFY_IS_TRUE(comboBox->IsFirstLetterCyclingEnabled);
+
+            // Invalid typed setter values (0 and negative) must throw InvalidArgumentException and preserve previous value
+            VERIFY_THROWS_WINRT(comboBox->TextSearchTimeout = 0, Platform::InvalidArgumentException^);
+            VERIFY_ARE_EQUAL(250, comboBox->TextSearchTimeout);
+            VERIFY_THROWS_WINRT(comboBox->TextSearchTimeout = -100, Platform::InvalidArgumentException^);
+            VERIFY_ARE_EQUAL(250, comboBox->TextSearchTimeout);
+
+            // Invalid boxed DependencyObject::SetValue inputs (0 and negative) must also be rejected
+            VERIFY_THROWS_WINRT(
+                comboBox->SetValue(xaml_controls::ComboBox::TextSearchTimeoutProperty, wf::PropertyValue::CreateInt32(0)),
+                Platform::InvalidArgumentException^);
+            VERIFY_ARE_EQUAL(250, comboBox->TextSearchTimeout);
+            VERIFY_THROWS_WINRT(
+                comboBox->SetValue(xaml_controls::ComboBox::TextSearchTimeoutProperty, wf::PropertyValue::CreateInt32(-50)),
+                Platform::InvalidArgumentException^);
+            VERIFY_ARE_EQUAL(250, comboBox->TextSearchTimeout);
+
+            // Valid boxed SetValue works
+            comboBox->SetValue(xaml_controls::ComboBox::TextSearchTimeoutProperty, wf::PropertyValue::CreateInt32(400));
+            VERIFY_ARE_EQUAL(400, comboBox->TextSearchTimeout);
+
+            // ClearValue restores defaults (1000ms and false)
+            comboBox->ClearValue(xaml_controls::ComboBox::TextSearchTimeoutProperty);
+            comboBox->ClearValue(xaml_controls::ComboBox::IsFirstLetterCyclingEnabledProperty);
+            VERIFY_ARE_EQUAL(1000, comboBox->TextSearchTimeout);
+            VERIFY_IS_FALSE(comboBox->IsFirstLetterCyclingEnabled);
+
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            comboBox->Focus(xaml::FocusState::Programmatic);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // With default IsFirstLetterCyclingEnabled == false, repeated 'a' accumulates "aa" and does not cycle to Apricot
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex);
+        });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex);
+        });
+    }
+
+    void ComboBoxTypeAheadTests::VerifyCustomShortTextSearchTimeoutResetsSearchBuffer()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->TextSearchTimeout = 150;
+            comboBox->Items->Append(L"Apple");
+            comboBox->Items->Append(L"Apricot");
+            comboBox->Items->Append(L"Avocado");
+            comboBox->Items->Append(L"Banana");
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            comboBox->Focus(xaml::FocusState::Programmatic);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex);
+        });
+
+        // Wait longer than 150ms custom timeout, but well below the 1000ms default timeout
+        Sleep(350);
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+        });
+    }
+
+    void ComboBoxTypeAheadTests::VerifyFirstLetterCyclingCyclesAndWrapsAround()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->IsFirstLetterCyclingEnabled = true;
+            comboBox->TextSearchTimeout = 5000;
+            comboBox->Items->Append(L"Apple");
+            comboBox->Items->Append(L"Apricot");
+            comboBox->Items->Append(L"Avocado");
+            comboBox->Items->Append(L"Banana");
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            comboBox->Focus(xaml::FocusState::Programmatic);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // First 'a' -> Apple (0)
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        // Second 'A' (uppercase, case-insensitive) -> Apricot (1)
+        TestServices::KeyboardHelper->PressKeySequence(L"A");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex); });
+
+        // Third 'a' -> Avocado (2)
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex); });
+
+        // Fourth 'a' -> wraps around to Apple (0)
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        // Also verify cycling when dropdown is open (open programmatically since Space is consumed during active TextSearch)
+        ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex); });
+
+        ComboBoxHelper::CloseComboBox(comboBox);
+    }
+
+    void ComboBoxTypeAheadTests::VerifyFirstLetterCyclingPreservesMixedLetterPrefixSearch()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->IsFirstLetterCyclingEnabled = true;
+            comboBox->TextSearchTimeout = 5000;
+            comboBox->Items->Append(L"Apple");
+            comboBox->Items->Append(L"Apricot");
+            comboBox->Items->Append(L"Avocado");
+            comboBox->Items->Append(L"Banana");
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            comboBox->Focus(xaml::FocusState::Programmatic);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Mixed-letter prefix search: 'a', 'p', 'r' -> Apricot (1)
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"p");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"r");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex); });
+
+        // Verify doubled non-first letter ('a', 'p', 'p') still matches Apple (0) on a fresh ComboBox
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->IsFirstLetterCyclingEnabled = true;
+            comboBox->TextSearchTimeout = 5000;
+            comboBox->Items->Append(L"Apple");
+            comboBox->Items->Append(L"Apricot");
+            comboBox->Items->Append(L"Avocado");
+            comboBox->Items->Append(L"Banana");
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            comboBox->Focus(xaml::FocusState::Programmatic);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::KeyboardHelper->PressKeySequence(L"p");
+        TestServices::KeyboardHelper->PressKeySequence(L"p");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        // When IsTextSearchEnabled is false, typing does not search or cycle
+        RunOnUIThread([&]()
+        {
+            comboBox->IsTextSearchEnabled = false;
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"b");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+    }
+
+    void ComboBoxTypeAheadTests::VerifyFirstLetterCyclingEdgeCases()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        // 1. Single-match list
+        RunOnUIThread([&]()
+        {
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->IsFirstLetterCyclingEnabled = true;
+            comboBox->TextSearchTimeout = 5000;
+            comboBox->Items->Append(L"Apple");
+            comboBox->Items->Append(L"Banana");
+            TestServices::WindowHelper->WindowContent = comboBox;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { comboBox->Focus(xaml::FocusState::Programmatic); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        // 2. Empty list
+        RunOnUIThread([&]()
+        {
+            comboBox->Items->Clear();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex); });
+
+        // 3. DisplayMemberPath with custom objects
+        RunOnUIThread([&]()
+        {
+            auto people = ref new Platform::Collections::Vector<PetOwnerObject^>();
+            people->Append(ref new PetOwnerObject(L"Alice"));
+            people->Append(ref new PetOwnerObject(L"Adam"));
+            people->Append(ref new PetOwnerObject(L"Bob"));
+            comboBox->DisplayMemberPath = L"FirstName";
+            comboBox->ItemsSource = people;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex); });
+
+        TestServices::KeyboardHelper->PressKeySequence(L"a");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(0, comboBox->SelectedIndex); });
+    }
+
 } } } } } }
