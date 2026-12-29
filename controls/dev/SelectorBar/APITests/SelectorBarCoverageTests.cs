@@ -289,6 +289,228 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             }
         }
 
+        // Scenario: the selected item is removed from Items, first in a SelectorBar that is shown, then in one that is not shown yet.
+        // Expected: both times SelectedItem is null and SelectionChanged is raised as soon as the item is gone. The SelectorBar shows
+        //   the other items, and none of them is selected.
+        // A failure means: a SelectorBar keeps a selected item that it no longer has, and showing that SelectorBar ends the app.
+        [TestMethod]
+        [TestProperty("Description", "Verifies removing the selected item clears the selection, also before the SelectorBar is shown.")]
+        public void VerifyRemovingSelectedItemClearsSelection()
+        {
+            VerifyLosingSelectedItemClearsSelection(expectedItemCount: 2, selectorBar => selectorBar.Items.RemoveAt(0));
+        }
+
+        // The same when another item takes the place of the selected one.
+        [TestMethod]
+        [TestProperty("Description", "Verifies replacing the selected item clears the selection, also before the SelectorBar is shown.")]
+        public void VerifyReplacingSelectedItemClearsSelection()
+        {
+            VerifyLosingSelectedItemClearsSelection(expectedItemCount: 3, selectorBar => selectorBar.Items[0] = new SelectorBarItem() { Text = "Other" });
+        }
+
+        // The same when Items is cleared and gets another item.
+        [TestMethod]
+        [TestProperty("Description", "Verifies clearing Items clears the selection, also before the SelectorBar is shown.")]
+        public void VerifyClearingItemsClearsSelection()
+        {
+            VerifyLosingSelectedItemClearsSelection(expectedItemCount: 1, selectorBar =>
+            {
+                selectorBar.Items.Clear();
+                selectorBar.Items.Add(new SelectorBarItem() { Text = "Other" });
+            });
+        }
+
+        // The same when the selected item moves to another place, which takes it out for a moment.
+        [TestMethod]
+        [TestProperty("Description", "Verifies moving the selected item clears the selection, also before the SelectorBar is shown.")]
+        public void VerifyMovingSelectedItemClearsSelection()
+        {
+            VerifyLosingSelectedItemClearsSelection(expectedItemCount: 3, selectorBar =>
+            {
+                SelectorBarItem item = selectorBar.Items[0];
+                selectorBar.Items.RemoveAt(0);
+                selectorBar.Items.Add(item);
+            });
+        }
+
+        private void VerifyLosingSelectedItemClearsSelection(int expectedItemCount, Action<SelectorBar> changeItems)
+        {
+            foreach (bool isShown in new bool[] { true, false })
+            {
+                string context = isShown ? "SelectorBar that is shown: " : "SelectorBar that is not shown yet: ";
+                SelectorBar selectorBar = null;
+                SelectorBarEventTracker tracker = null;
+
+                Action changeItemsAndVerifySelection = () =>
+                {
+                    changeItems(selectorBar);
+                    Verify.IsNull(selectorBar.SelectedItem, context + "SelectedItem is null right after its item has left Items.");
+                    Verify.AreEqual(2, tracker.SelectionChangedCount, context + "SelectionChanged is raised for selecting the item and for losing it.");
+                };
+
+                try
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        selectorBar = CreateSelectorBar(
+                            new SelectorBarItem() { Text = "First" },
+                            new SelectorBarItem() { Text = "Second" },
+                            new SelectorBarItem() { Text = "Third" });
+                        tracker = new SelectorBarEventTracker(selectorBar);
+                        AssignValidSelectedItem(selectorBar, selectorBar.Items[0]);
+
+                        if (!isShown)
+                        {
+                            changeItemsAndVerifySelection();
+                        }
+
+                        Content = selectorBar;
+                    });
+                    WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                    IdleSynchronizer.Wait();
+
+                    if (isShown)
+                    {
+                        RunOnUIThread.Execute(changeItemsAndVerifySelection);
+                        IdleSynchronizer.Wait();
+                    }
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        VerifyItemsShownAndNotSelected(selectorBar, expectedItemCount);
+                        Verify.IsNull(selectorBar.SelectedItem, context + "SelectedItem stays null.");
+                        Verify.AreEqual(2, tracker.SelectionChangedCount, context + "SelectionChanged is not raised again.");
+                    });
+                }
+                finally
+                {
+                    CleanUp(tracker);
+                }
+            }
+        }
+
+        // Scenario: before a SelectorBar is shown, its SelectedItem is set to an item that is not in Items. The exception is caught.
+        // Expected: SelectionChanged is not raised. The SelectorBar shows its items, and none of them is selected. One of them can be
+        //   selected as usual.
+        // A failure means: an exception that the app has handled ends it when the SelectorBar is shown.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectorBar can be shown after a SelectedItem that is not in Items was rejected.")]
+        public void VerifySelectorBarIsShownAfterRejectedSelectedItem()
+        {
+            VerifySelectorBarIsShownAfterRejectedItem((selectorBar, foreignItem) =>
+            {
+                Verify.Throws<ArgumentException>(() => selectorBar.SelectedItem = foreignItem, "An item that is not in Items is rejected.");
+            });
+        }
+
+        // The same when a binding sets the item. The binding keeps the exception to itself.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a SelectorBar can be shown after a bound SelectedItem that is not in Items was rejected.")]
+        public void VerifySelectorBarIsShownAfterRejectedBoundSelectedItem()
+        {
+            VerifySelectorBarIsShownAfterRejectedItem((selectorBar, foreignItem) =>
+            {
+                selectorBar.SetBinding(SelectorBar.SelectedItemProperty, new Microsoft.UI.Xaml.Data.Binding());
+                selectorBar.DataContext = foreignItem;
+            });
+        }
+
+        private void VerifySelectorBarIsShownAfterRejectedItem(Action<SelectorBar, SelectorBarItem> selectForeignItem)
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    selectorBar = CreateSelectorBar(new SelectorBarItem() { Text = "First" }, new SelectorBarItem() { Text = "Second" });
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    selectForeignItem(selectorBar, new SelectorBarItem() { Text = "Foreign" });
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyItemsShownAndNotSelected(selectorBar, expectedItemCount: 2);
+                    Verify.AreEqual(0, tracker.SelectionChangedCount, "SelectionChanged is raised neither for the rejected item nor when the SelectorBar is shown.");
+                    AssignValidSelectedItem(selectorBar, selectorBar.Items[1]);
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(selectorBar.Items[1].IsSelected, "An item that is in Items can be selected afterwards.");
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
+        private static void VerifyItemsShownAndNotSelected(SelectorBar selectorBar, int expectedItemCount)
+        {
+            Verify.AreEqual(expectedItemCount, selectorBar.Items.Count, "The SelectorBar has all the items that it should show.");
+            foreach (SelectorBarItem item in selectorBar.Items)
+            {
+                Verify.IsTrue(item.ActualWidth > 0, "The item '" + item.Text + "' is shown.");
+                Verify.IsFalse(item.IsSelected, "The item '" + item.Text + "' is not selected.");
+            }
+        }
+
+        // Scenario: SelectedItem is bound, and the binding gets its value before that item is in Items, so the item is rejected. Then
+        //   Items is cleared and filled, and the SelectorBar is shown.
+        // Expected: the bound item is selected.
+        // A failure means: a SelectorBar loses a bound selection when its items come later than the value of the binding.
+        [TestMethod]
+        [TestProperty("Description", "Verifies an item that is bound to SelectedItem before it is in Items is selected when the SelectorBar is shown.")]
+        public void VerifySelectedItemBoundBeforeItemsAreFilledIsSelected()
+        {
+            SelectorBar selectorBar = null;
+            SelectorBarEventTracker tracker = null;
+            SelectorBarItem[] items = null;
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    items = new SelectorBarItem[]
+                    {
+                        new SelectorBarItem() { Text = "First" },
+                        new SelectorBarItem() { Text = "Second" }
+                    };
+                    selectorBar = CreateSelectorBar();
+                    tracker = new SelectorBarEventTracker(selectorBar);
+                    selectorBar.SetBinding(SelectorBar.SelectedItemProperty, new Microsoft.UI.Xaml.Data.Binding());
+                    selectorBar.DataContext = items[1];
+
+                    selectorBar.Items.Clear();
+                    foreach (SelectorBarItem item in items)
+                    {
+                        selectorBar.Items.Add(item);
+                    }
+
+                    Content = selectorBar;
+                });
+                WaitForEvent("Waiting for the SelectorBar Loaded event", tracker.LoadedEvent);
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreSame(items[1], selectorBar.SelectedItem, "The bound item is selected.");
+                    Verify.IsTrue(items[1].IsSelected, "The bound item is shown as selected.");
+                    Verify.IsFalse(items[0].IsSelected, "The other item is not selected.");
+                });
+            }
+            finally
+            {
+                CleanUp(tracker);
+            }
+        }
+
         // Scenario: a SelectorBar whose first item is collapsed before it is loaded, followed by three visible items, the last one
         //   with IsSelected=true (issue 10589).
         // Expected: the three visible items are shown, the SelectorBar is as wide as those items, and the last one is selected.
