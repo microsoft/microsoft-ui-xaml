@@ -78,6 +78,8 @@ namespace UnitTests
                 return string.Format("<{0}>{1}</{0}>", parts[0], parts[1]);
             }));
 
+            // Paths are built from $(MSBuildThisFileDirectory), not written into the XML, so the project stays valid when
+            // the folder name has characters that are special in XML or MSBuild.
             string projectXml =
                 "<Project>" +
                 "  <PropertyGroup>" +
@@ -96,12 +98,12 @@ namespace UnitTests
                 "    <ItemGroup><_CollectedCopyToOutputDirectoryItem Include='@(_ThisProjectItemsToCopyToOutputDirectory)' /></ItemGroup>" +
                 "  </Target>" +
                 "  <Target Name='ReportDesignTimeCopyItems' DependsOnTargets='CollectCopyToOutputDirectoryItemDesignTime'>" +
-                "    <WriteLinesToFile File='" + reportPath + "' Lines=\"@(_CollectedCopyToOutputDirectoryItem->'%(FullPath)|%(TargetPath)|%(CopyToOutputDirectory)')\" Overwrite='true' />" +
+                "    <WriteLinesToFile File='$(MSBuildThisFileDirectory)report.txt' Lines=\"@(_CollectedCopyToOutputDirectoryItem->'%(FullPath)|%(TargetPath)|%(CopyToOutputDirectory)')\" Overwrite='true' />" +
                 "  </Target>" +
                 "  <Target Name='ReportBuildCopyItems' DependsOnTargets='GetCopyToOutputDirectoryItems'>" +
-                "    <WriteLinesToFile File='" + reportPath + "' Lines=\"@(_AllChildProjectItemsWithTargetPath->'%(FullPath)|%(TargetPath)|%(CopyToOutputDirectory)')\" Overwrite='true' />" +
+                "    <WriteLinesToFile File='$(MSBuildThisFileDirectory)report.txt' Lines=\"@(_AllChildProjectItemsWithTargetPath->'%(FullPath)|%(TargetPath)|%(CopyToOutputDirectory)')\" Overwrite='true' />" +
                 "  </Target>" +
-                "  <Import Project='" + targetsPath + "' />" +
+                "  <Import Project='$(MSBuildThisFileDirectory)..\\" + Path.GetFileName(targetsPath) + "' />" +
                 "</Project>";
             File.WriteAllText(projectPath, projectXml);
 
