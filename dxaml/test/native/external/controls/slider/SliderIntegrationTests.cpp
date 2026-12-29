@@ -1900,6 +1900,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_GREATER_THAN_OR_EQUAL(fillOrigin.Y, -0.5);
             });
         }
+
+        // Finite-width container with a star-column child must settle without a layout cycle when fill is at 100%.
+        LOG_OUTPUT(L"Finite-width left-aligned custom Slider at 100% with star-column child settles cleanly.");
+        {
+            xaml_controls::Slider^ slider;
+            RunOnUIThread([&]()
+            {
+                const wchar_t* markup =
+                    LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='200' Height='100'>
+                            <Slider x:Name='slider' Value='100' HorizontalAlignment='Left' VerticalAlignment='Top'>
+                                <Slider.Template>
+                                    <ControlTemplate TargetType='Slider'>
+                                        <Grid x:Name='SliderContainer'>
+                                            <Grid x:Name='HorizontalTemplate'>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width='Auto' />
+                                                    <ColumnDefinition Width='Auto' />
+                                                    <ColumnDefinition Width='*' />
+                                                </Grid.ColumnDefinitions>
+                                                <Rectangle x:Name='HorizontalDecreaseRect' />
+                                                <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />
+                                                <Rectangle Grid.Column='2' Width='150' />
+                                            </Grid>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Slider.Template>
+                            </Slider>
+                        </Grid>)";
+                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
+                slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(160.0, slider->ActualWidth); });
+        }
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

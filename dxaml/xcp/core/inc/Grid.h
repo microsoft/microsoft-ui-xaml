@@ -150,7 +150,8 @@ private:
 
     void ResolveStar(
         _In_ CDefinitionCollectionBase* definitions,
-        XFLOAT availableSize);
+        XFLOAT availableSize,
+        XFLOAT excludedAutoSize = 0.0f);
 
     void EnsureTempDefinitionsStorage(unsigned int minCount);
 
