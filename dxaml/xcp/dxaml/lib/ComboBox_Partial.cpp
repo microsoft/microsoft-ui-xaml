@@ -1566,14 +1566,15 @@ _Check_return_ HRESULT ComboBox::OnSelectionChanged(
 {
     BOOLEAN bIsDropDownOpen = FALSE;
 
-    if (!pNewSelectedItem)
+    IFC_RETURN(get_IsDropDownOpen(&bIsDropDownOpen));
+
+    if (!bIsDropDownOpen && !pNewSelectedItem && pOldSelectedItem && m_customValueRef &&
+        ctl::are_equal(pOldSelectedItem, m_customValueRef.Get()))
     {
         // Keep m_customValueRef to suppress duplicate TextSubmitted on the cleared text,
-        // but do not restore that cleared custom value if the user presses Escape.
+        // but do not restore that explicitly cleared custom value if the user presses Escape.
         m_restoreCustomValueOnCancel = false;
     }
-
-    IFC_RETURN(get_IsDropDownOpen(&bIsDropDownOpen));
 
     if (bIsDropDownOpen)
     {

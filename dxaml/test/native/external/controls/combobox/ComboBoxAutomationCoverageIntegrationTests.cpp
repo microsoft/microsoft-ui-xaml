@@ -792,6 +792,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VerifySelectionBox(comboBox, nullptr);
         });
 
+        // Clearing a list selection while the drop-down is open must still let Escape restore the pre-open custom value.
+        FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
+        RunOnUIThread([&]() { textBox->Text = L"restore-on-open-cancel"; });
+        WaitForIdle();
+        FocusTestHelper::EnsureFocus(button, xaml::FocusState::Keyboard);
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"restore-on-open-cancel"); });
+
+        dd.SetOpenAndWait(true);
+        RunOnUIThread([&]()
+        {
+            comboBox->SelectedIndex = 0;
+            comboBox->SelectedIndex = -1;
+        });
+        WaitForIdle();
+        dd->closed.Reset();
+        TestServices::KeyboardHelper->Escape();
+        VERIFY_IS_TRUE(dd->closed.WaitForNoThrow(std::chrono::milliseconds(5000)), L"DropDownClosed after Escape");
+        WaitForIdle();
+        RunOnUIThread([&]() { VerifySelectedString(comboBox, -1, L"restore-on-open-cancel"); });
+
         // Commit the same text again and clear, then verify moving focus away still suppresses resubmission.
         FocusTestHelper::EnsureFocus(textBox, xaml::FocusState::Keyboard);
         RunOnUIThread([&]() { textBox->Text = L"no such item 2"; });
