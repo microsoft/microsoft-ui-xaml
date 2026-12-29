@@ -307,9 +307,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 session.Start();
                 start = TakeSnapshot(m_tap.Get(), L"start");
 
-                // Shadows of the same elevation and size share their visuals, also with an earlier run in the same process.
+                // Shadows of the same elevation and size share their visuals, also with an earlier run in the same process. All
+                // elevations from 128 on count as the same one, so the steps are small.
                 static unsigned int s_runCount = 0;
-                const float shadowElevation = 27.0f + static_cast<float>(s_runCount++);
+                const float shadowElevation = 27.0f + 0.25f * static_cast<float>(s_runCount++);
 
                 VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
                 {
