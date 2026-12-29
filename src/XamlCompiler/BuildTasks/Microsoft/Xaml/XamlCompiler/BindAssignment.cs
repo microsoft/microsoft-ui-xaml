@@ -4,7 +4,9 @@
 using System;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using System.Xaml;
+using System.Xaml.Schema;
 using System.Collections.Generic;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler
@@ -228,7 +230,44 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         
         public string DisableFlagName
         {
-            get { return $"is{ConnectionIdElement.ObjectCodeName}{MemberName}Disabled"; }
+            get { return $"is{ConnectionIdElement.ObjectCodeName}{UniqueMemberName}Disabled"; }
+        }
+
+        public bool NeedsTwoWayReentrancyGuard
+        {
+            get { return IsTrackingTarget && !NeedsLostFocusForTwoWay; }
+        }
+
+        // The member name, extended where one element can have several members of that name: attached properties of different
+        // types, and the conditional XAML variants of a property.
+        private string UniqueMemberName
+        {
+            get
+            {
+                string suffix = IsAttachable
+                    ? $"{MemberDeclaringType.MemberFriendlyName()}_{MemberName}"
+                    : MemberName;
+                if (ApiInformation != null)
+                {
+                    suffix = $"{suffix}_{ApiInformation.MemberFriendlyName}";
+                }
+                return suffix;
+            }
+        }
+
+        public string TwoWayStateFieldName
+        {
+            get { return $"twoWayState_{ConnectionIdElement.ObjectCodeName}_{UniqueMemberName}"; }
+        }
+
+        public string UpdateTwoWayMethodName
+        {
+            get { return $"UpdateTwoWay_{ConnectionIdElement.ConnectionId}_{UniqueMemberName}"; }
+        }
+
+        public string SetTwoWayMethodName
+        {
+            get { return $"SetTwoWay_{ConnectionIdElement.ConnectionId}_{UniqueMemberName}"; }
         }
 
         public LanguageSpecificString GetConverterExpression(LanguageSpecificString objectExpression, bool convertBack)
@@ -361,6 +400,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 !ValidateMode(issues) ||
                 !ValidateTypeCasting(issues) ||
                 !ValidateBindBackAssignment(issues) ||
+                !ValidateTwoWaySource(issues) ||
                 !ValidateConverter(issues) ||
                 !ValidateApiInformation(issues) ||
                 !ValidateUpdateSourceTrigger(issues) ||
@@ -512,6 +552,60 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 }
             }
             return true;
+        }
+
+        private bool ValidateTwoWaySource(IList<XamlCompileErrorBase> issues)
+        {
+            if (!this.IsTrackingTarget || this.PathStep is FunctionStep)
+            {
+                return true;
+            }
+
+            string readOnlyMemberName = null;
+            if (this.PathStep is AttachedPropertyStep attachedPropertyStep)
+            {
+                if (attachedPropertyStep.IsReadOnly)
+                {
+                    readOnlyMemberName = attachedPropertyStep.PropertyName;
+                }
+            }
+            else if (this.PathStep is FieldStep fieldStep)
+            {
+                FieldInfo fieldInfo = fieldStep.FieldInfo;
+                if (fieldInfo != null && (fieldInfo.IsInitOnly || fieldInfo.IsLiteral))
+                {
+                    readOnlyMemberName = fieldStep.FieldName;
+                }
+            }
+            else if (this.PathStep is PropertyStep propertyStep)
+            {
+                PropertyInfo propertyInfo = propertyStep.PropertyInfo;
+                if (propertyInfo != null)
+                {
+                    // Generated C# bindings are nested in the XAML root type and can legally access
+                    // that type's private setters. Other language-specific accessibility rules, such
+                    // as a private setter on a separate model type, remain enforced by the generated
+                    // code's compiler.
+                    MethodInfo setter = propertyInfo.GetSetMethod(true);
+                    if (setter == null || MemberReflector.IsInitOnly(setter))
+                    {
+                        readOnlyMemberName = propertyStep.PropertyName;
+                    }
+                }
+            }
+
+            if (readOnlyMemberName == null)
+            {
+                return true;
+            }
+
+            issues.Add(new BindAssignmentValidationError(
+                this.bindItem,
+                ResourceUtilities.FormatString(
+                    XamlCompilerResources.BindAssignment_TwoWaySourceNotWritable,
+                    GetBindingPath(this.bindItem),
+                    readOnlyMemberName)));
+            return false;
         }
 
         // This method looks like a hack, but we did it, so we can't take it out now.

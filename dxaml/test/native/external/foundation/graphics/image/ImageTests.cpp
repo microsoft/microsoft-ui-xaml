@@ -248,10 +248,16 @@ void ImageTests::PlateauScaleChange()
     bitmapImageOpenedEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
 
+    // The scale change decodes the image again. WaitForIdle only waits for decodes that are pending when it is called, so wait
+    // until the new surface is updated.
+    ETWWaiterProxy imageEtwWaiter;
+    imageEtwWaiter.Start(WINDOWS_UI_XAML_ETW_PROVIDER, ImageUpdateHardwareResourcesEnd_value);
+
     // Update the plateau scale and tick the UI thread.
     LOG_OUTPUT(L"Set the new plateau scale");
     TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(size, 1.4f);
     TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+    imageEtwWaiter.WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
 
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
@@ -387,6 +393,7 @@ void ImageTests::JxrImage()
     VERIFY_IS_NOT_NULL(pTestImage);
 
     pTestImage->ImagePath = GetResourcesPath() + L"journey.jxr";
+    pTestImage->ImageEventWaitTime = 10000;
     pEngine->AddTestImage(pTestImage);
     pEngine->Execute();
 }
@@ -400,6 +407,7 @@ void ImageTests::JxrImageSDR()
     VERIFY_IS_NOT_NULL(pTestImage);
 
     pTestImage->ImagePath = GetResourcesPath() + L"journey.jxr";
+    pTestImage->ImageEventWaitTime = 10000;
     pEngine->AddTestImage(pTestImage);
     pEngine->Execute();
 }
@@ -415,6 +423,10 @@ void ImageTests::ChangeHDRMode()
     {
         bitmapImage = ref new BitmapImage();
         eventWaitingContext.Attach(bitmapImage);
+        // Without a decode size, Xaml decodes to the size on screen only if the image has one when the decode is requested,
+        // which depends on timing. Otherwise it decodes at full size, and the surface looks different.
+        bitmapImage->DecodePixelWidth = 400;
+        bitmapImage->DecodePixelHeight = 225;
         bitmapImage->UriSource = ref new Uri(GetResourcesPath() + L"journey.jxr");
 
         auto image = ref new xaml_controls::Image();
@@ -436,7 +448,9 @@ void ImageTests::ChangeHDRMode()
 
     HdrOutputOverrideHelper hdrOutputOverrideHelper;
 
-    imageEtwWaiter.WaitForDefault();
+    // Decoding this JXR takes seconds on a busy machine, so use the same time limit as the other test that decodes it.
+    imageEtwWaiter.WaitFor(10000);
+    TestServices::WindowHelper->WaitForIdle();
 
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnlyCRC, "hdr");
 }
@@ -1582,6 +1596,74 @@ void ImageTests::ToggleUriSource()
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, "Back-To-A");
 }
 
+void ImageTests::NewSourceKeepsPreviousImageWhileLoading()
+{
+    WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
+    ImageEventWaitingContext eventWaitingContextA;
+    ImageEventWaitingContext eventWaitingContextB;
+
+    xaml_controls::Image^ image;
+
+    RunOnUIThread([&]
+    {
+        auto bitmapImage = ref new BitmapImage();
+        // Not from an earlier test's decode: the Image must still be loading B on the next frame.
+        bitmapImage->CreateOptions = BitmapCreateOptions::IgnoreImageCache;
+        eventWaitingContextA.Attach(bitmapImage);
+        bitmapImage->UriSource = ref new Uri(GetResourcesPath() + L"barcelona.png"); // A
+
+        image = ref new xaml_controls::Image();
+        TestServices::WindowHelper->WindowContent = image;
+        image->Source = bitmapImage;
+    });
+
+    eventWaitingContextA.WaitOpened();
+    TestServices::WindowHelper->WaitForIdle();
+    TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, "A");
+
+    // Capture the first frame rendered after the change. B's decode is only requested from that frame's render walk,
+    // so B can't be shown yet: the Image must still draw A (same tree and surface as "A") rather than an empty surface.
+    bool sourceChanged = false;
+    bool verified = false;
+    // The callback captures locals; clear it even if a verification below throws.
+    TestCleanupWrapper cleanup([]()
+    {
+        TestServices::WindowHelper->SetPostTickCallback(nullptr);
+        TestServices::WindowHelper->ThrottleImageTaskDispatcher(false, 0);
+    });
+    // Hold back B's download until that frame is captured. If it completes earlier, B's size is already known and the Image is
+    // laid out for B while it still draws A.
+    TestServices::WindowHelper->ThrottleImageTaskDispatcher(true, 0);
+    TestServices::WindowHelper->SetPostTickCallback(ref new PostTickCallback([&]()
+    {
+        if (sourceChanged && !verified)
+        {
+            verified = true;
+            TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, "A");
+        }
+    }));
+
+    RunOnUIThread([&]
+    {
+        // A new BitmapImage, as a string binding to Image.Source creates on every update.
+        auto bitmapImage = ref new BitmapImage();
+        bitmapImage->CreateOptions = BitmapCreateOptions::IgnoreImageCache;
+        eventWaitingContextB.Attach(bitmapImage);
+        bitmapImage->UriSource = ref new Uri(GetResourcesPath() + L"rainier_2048x1536.png"); // B
+        image->Source = bitmapImage;
+        sourceChanged = true;
+    });
+    TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+    TestServices::WindowHelper->SetPostTickCallback(nullptr);
+    VERIFY_IS_TRUE(verified);
+
+    TestServices::WindowHelper->ThrottleImageTaskDispatcher(false, 0);
+    TestServices::WindowHelper->RequestExecuteImageTaskDispatcher();
+    eventWaitingContextB.WaitOpened();
+    TestServices::WindowHelper->WaitForIdle();
+    TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, "B");
+}
+
 void ImageTests::RasterizationScale()
 {
     WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree);
@@ -1732,9 +1814,8 @@ void ImageTests::DecodeToRenderSizeUnderCollapsedSubtree()
 
         wh->WindowContent = rootGrid;
 
-        // Because the subtree is collapsed, the Border/ImageBrush won't render, which then won't go through
-        // CImageSource::ReloadReleasedSoftwareImage -> ImageSurfaceWrapper::SetKeepSystemMemory. We'll decode only a
-        // hardware surface.
+        // Because the subtree is collapsed, the Border/ImageBrush won't render, so the image decodes to a hardware surface
+        // only.
     });
 
     LOG_OUTPUT(L"> Waiting for BitmapImage.Opened.");
@@ -1754,32 +1835,17 @@ void ImageTests::DecodeToRenderSizeUnderCollapsedSubtree()
     {
         LOG_OUTPUT(L"> Making subtree visible.");
         rootGrid->Visibility = xaml::Visibility::Visible;
-
-        //
-        // The BitmapImage now needs a software surface due to BaseContentRenderer::MaskPartEnsureRealizationTexture's
-        // partHasContent check. We won't find one since we never set a software surface. We also won't try to redecode
-        // the encoded image we already have because CImageSource::RedecodeEncodedImage doesn't actually do a decode if
-        // it's decoding to render size. We're stuck with an ImageSource with no software surface that can't render.
-        //
-        // This is a bug that Gallery is hitting. They have a BitmapImage in a collapsed
-        // subtree that decoded without setting a software surface, and when the subtree is made visible again that
-        // ImageBrush/BitmapImage don't render again. For now Gallery can work around it.
-        //
-        // A few options for fixing:
-        //  - Why is a software surface needed in the first place? We don't use it in the Visual tree. Is it to compute
-        //    the stretch matrix in case the ImageBrush doesn't fill the surface? We can use the hardware surface size
-        //    for that.
-        //  - Why not trigger a software decode from RedecodeEncodedImage if we're decoding to render size? Does that
-        //    break something? (rather, is there test coverage for the things that it breaks?)
-        //
     });
-    wh->WaitForIdle();
 
-    // This should have a visual, but doesn't due to the bug.
-    wh->GetElementRenderedVisuals(problematicBorder, visuals);
-    VERIFY_IS_TRUE(visuals->Size == 0);
+    // Wait until the border draws.
+    const auto deadline = std::chrono::steady_clock::now() + Event::GetDefaultTimeout();
+    do
+    {
+        wh->WaitForIdle();
+        wh->GetElementRenderedVisuals(problematicBorder, visuals);
+    } while (visuals->Size == 0 && std::chrono::steady_clock::now() < deadline);
+    VERIFY_IS_TRUE(visuals->Size == 1);
 
-    // This has a visual despite the bug
     wh->GetElementRenderedVisuals(workaroundBorder, visuals2);
     VERIFY_IS_TRUE(visuals2->Size == 1);
 }

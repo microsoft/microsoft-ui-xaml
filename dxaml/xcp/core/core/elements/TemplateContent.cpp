@@ -291,6 +291,18 @@ CTemplateContent::ResolveAndSaveResource(
                 --depth;
             }
             break;
+
+            case XamlNodeType::xntNone:
+            case XamlNodeType::xntText:
+            case XamlNodeType::xntValue:
+            case XamlNodeType::xntNamespace:
+            case XamlNodeType::xntEndOfAttributes:
+            case XamlNodeType::xntEndOfStream:
+            case XamlNodeType::xntLineInfo:
+            case XamlNodeType::xntLineInfoAbsolute:
+            case XamlNodeType::xntStartConditionalScope:
+            case XamlNodeType::xntEndConditionalScope:
+                break;
         }
         ASSERT(hr != S_FALSE);
     }
@@ -374,6 +386,7 @@ CTemplateContent::ResolveReferenceAndAddToLocalDictionary(
             // If we're dealing with a DO that doesn't allow multiple parents then wrap it to hide
             // it's already parented (by the mail ResourceDictionary) and add to this ResourceDictionary
             IFCEXPECT(!pValueNoRef->OfTypeByIndex<KnownTypeIndex::DependencyObjectWrapper>());
+            bool wrappedResource = false;
             if (!pValueNoRef->DoesAllowMultipleAssociation())
             {
                 CREATEPARAMETERS cp(pCore);
@@ -382,6 +395,7 @@ CTemplateContent::ResolveReferenceAndAddToLocalDictionary(
                 IFC(pDOWrapper->SetWrappedDO(pValueNoRef));
                 vValue.SetObjectNoRef(pDOWrapper);
                 pDOWrapper = nullptr;
+                wrappedResource = true;
             }
             else
             {
@@ -391,7 +405,7 @@ CTemplateContent::ResolveReferenceAndAddToLocalDictionary(
 
             // [Bug fix: #95299]
             // The DO wrapper prevents the DO resource from being correctly parented to ResourceDictionary so fix that here
-            if (pDOWrapper != NULL)
+            if (wrappedResource)
             {
                 IFC(spResourceDictionary->AddPeerReferenceToItem(pValueNoRef));
             }
@@ -1069,6 +1083,8 @@ CTemplateContent::WriteToMatchingEnd(
                 --nodeDepth;
                 break;
             }
+            default:
+                break;
         }
 
         IFC(spWriter->WriteNode(currentNode));

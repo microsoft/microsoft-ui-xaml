@@ -2,14 +2,13 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
+#include "XamlTelemetry.h"
 #include "MetadataAPI.h"
 #include "Triggers.h"
 #include "XamlLocalTransformBuilder.h"
 #include "XamlTraceLogging.h"
-#ifdef XAMLPROFILER_ENABLED
-#include "XamlProfilerTracing.h"
-#include "WucVisualTreeProfiler.h"
-#endif // XAMLPROFILER_ENABLED
 #include <RuntimeEnabledFeatures.h>
 #include <DependencyLocator.h>
 #include <FrameworkTheming.h>
@@ -64,22 +63,11 @@
 #include <CValueBoxer.h>
 #include <rendertargetbitmapmgr.h>
 
-#ifdef XAMLPROFILER_ENABLED
-#include <XcpAllocation.h>
-#endif
-
 using namespace DirectUI;
 using namespace DCompHelpers;
 using namespace Focus;
 using namespace Theming;
 
-#ifdef XAMLPROFILER_ENABLED
-#if XCP_MONITOR && DBG && !defined(NO_XCP_NEW_AND_DELETE) && !defined(_PREFAST_)
-// Recovers the concrete core object's requested allocation size from the debug allocator's
-// validation header. Defined in the allocation library (XcpAllocationDebug.cpp); forward-declared
-// here to avoid pulling the allocator's private headers into the core.
-_Check_return_ UINT64 XcpDebugGetAllocationSize(_In_opt_ const void *pAddress) noexcept;
-#endif
 // Computes the DXaml-peer InstanceHandle for a core object so the XAML Profiler can bridge a
 // tree node back to the live element (e.g. to highlight it in the target app). This is the same
 // value XAML Diagnostics / the WinUISnoop tap use as an InstanceHandle (see HandleMap::GetHandle):
@@ -111,21 +99,28 @@ uint64_t XamlProfilerGetPeerHandle(_In_opt_ const CDependencyObject* obj) noexce
     return 0;
 }
 
-uint64_t XamlProfilerGetCoreSize(_In_opt_ const CDependencyObject* obj) noexcept
+XamlTelemetry::Identity XamlTelemetry::GetIdentity(
+    _In_opt_ CDependencyObject* object,
+    _In_opt_ CDependencyObject* relatedUIElement)
 {
-    if (obj == nullptr)
+    Identity identity;
+    if (object == nullptr)
     {
-        return 0;
+        return identity;
     }
-#if XCP_MONITOR && DBG && !defined(NO_XCP_NEW_AND_DELETE) && !defined(_PREFAST_)
-    return XcpDebugGetAllocationSize(obj);
-#elif !defined(NO_XCP_NEW_AND_DELETE)
-    return static_cast<uint64_t>(XcpAllocation::OSMemoryGetBlockSize(obj));
-#else
-    return 0;
-#endif
+
+    if (auto uiElement = do_pointer_cast<CUIElement>(object))
+    {
+        identity.uiElement = reinterpret_cast<uint64_t>(uiElement);
+    }
+    else
+    {
+        identity.objectPointer = reinterpret_cast<uint64_t>(object);
+        auto owner = do_pointer_cast<CUIElement>(relatedUIElement);
+        identity.uiElement = reinterpret_cast<uint64_t>(owner);
+    }
+    return identity;
 }
-#endif // XAMLPROFILER_ENABLED
 
 // Uncomment to get generic UIElement debug traces
 // #define UIE_DBG
@@ -212,6 +207,12 @@ void PrimitiveCompositionPropertyData::ClearRenderDataList(_In_ PCRenderDataList
                 IFCFAILFAST(spChildren->Remove(visual));
             }
 
+            if (XamlProfilerTracing::IsProfilerEnabled())
+            {
+                const auto visualId = reinterpret_cast<uint64_t>(visual);
+                XamlProfilerTracing::VisualSurfaceChanged(visualId, 0, 0, 0);
+                XamlProfilerTracing::VisualSurfaceChanged(visualId, 0, 1, 0);
+            }
             ReleaseInterface(visual);
         }
 
@@ -292,7 +293,7 @@ D2DPrecomputeParams::GetCacheSize(
     XFLOAT rWidth = m_cacheSize.right - m_cacheSize.left + 2;
     XFLOAT rHeight = m_cacheSize.bottom - m_cacheSize.top + 2;
 
-    if (rWidth < XINT32_MAX)
+    if (rWidth < static_cast<XFLOAT>(XINT32_MAX))
     {
         width = static_cast<XINT32>(floorf(rWidth));
     }
@@ -301,7 +302,7 @@ D2DPrecomputeParams::GetCacheSize(
         width = XINT32_MAX;
     }
 
-    if (rHeight < XINT32_MAX)
+    if (rHeight < static_cast<XFLOAT>(XINT32_MAX))
     {
         height = static_cast<XINT32>(floorf(rHeight));
     }
@@ -551,6 +552,8 @@ _Check_return_ HRESULT CUIElement::GetValue(_In_ const CDependencyProperty* dp, 
                 }
             }
             break;
+        default:
+            break;
     }
 
    IFC_RETURN(CDependencyObject::GetValue(dp, value));
@@ -631,6 +634,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
                 case valueEnum:
                     newPropertyValue = std::to_wstring(args.m_value.AsEnum());
                     break;
+                default:
+                    break;
                 }
                 if (!newPropertyValue.empty())
                 {
@@ -655,7 +660,7 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
         {
             case KnownPropertyIndex::UIElement_ManipulationMode:
             {
-                DirectUI::ManipulationModes manipulationMode;
+                DirectUI::ManipulationModes manipulationMode = DirectUI::ManipulationModes::None;
                 if (args.m_value.IsEnum())
                 {
                     manipulationMode = static_cast<DirectUI::ManipulationModes>(args.m_value.AsEnum());
@@ -811,6 +816,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
                 wasOpacityImplicitAnimationStarted = BeforeSetLocalOpacity(static_cast<float>(args.m_value.As<valueDouble>()));
                 break;
             }
+            default:
+                break;
         }
 
         DirectUI::Visibility oldVisibility = GetVisibility();
@@ -936,6 +943,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
 
                 break;
             }
+        default:
+            break;
         }
         IFC(hr);
     }
@@ -1068,6 +1077,8 @@ _Check_return_ HRESULT CUIElement::OnPropertyChanged(_In_ const PropertyChangedP
             }
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1245,6 +1256,8 @@ bool CUIElement::ShouldRaiseEvent(_In_ EventHandle hEvent, _In_ bool fInputEvent
         case KnownEventIndex::UIElement_Drop:
             // Do not raise drag events for non allowed element.
             return false;
+        default:
+            break;
         }
     }
 
@@ -1302,45 +1315,15 @@ _Check_return_ HRESULT CUIElement::EnterImpl(_In_ CDependencyObject *pNamescopeO
     const bool isParentEnabled = params.fCoercedIsEnabled;
     static auto runtimeEnabledFeatureDetector = RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector();
 
-#ifdef XAMLPROFILER_ENABLED
     if (XamlProfilerTracing::IsEnabled())
     {
-        // Best-effort XAML source location for this element. Populated only when source-info
-        // storage is enabled in the process (e.g. the profiler enables the XAML-Diagnostics
-        // provider) and this element has a peer carrying stored source info; otherwise the
-        // values remain empty/0 and the profiler simply shows no location.
-        UINT32 sourceLine = 0;
-        UINT32 sourceColumn = 0;
-        xstring_ptr sourceUri;
-        xstring_ptr sourceHash;
-        TryGetSourceInfoFromPeer(&sourceLine, &sourceColumn, &sourceUri, &sourceHash);
-
         XamlProfilerTracing::ElementEnteredTree(
             reinterpret_cast<uint64_t>(this),
             reinterpret_cast<uint64_t>(GetUIElementParentInternal()),
             static_cast<bool>(params.fIsLive),
-            GetDebugLabel().GetBuffer(),
             GetTemplatedParent() != nullptr,
-            XamlProfilerGetPeerHandle(this),
-            // Core block size (bytes) of the concrete object. It's a fixed per-type struct size —
-            // timing- and live-state-independent — so we always measure it here, for both live and
-            // non-live enters. (Elements frequently first enter as non-live, e.g. during parse, so
-            // gating on fIsLive would leave most nodes reporting 0.)
-            XamlProfilerGetCoreSize(this),
-            sourceUri.GetBuffer(),
-            sourceLine,
-            sourceColumn);
-
-        XamlProfilerTracing::XamlHeapSnapshot(
-            XcpAllocation::GetHeapHandle(),
-            XcpAllocation::IsUsingPrivateHeap(),
-            XcpAllocation::GetOutstandingAllocationSize(),
-            XcpAllocation::GetOutstandingAllocationCount(),
-            XcpAllocation::GetAllocationSize(),
-            XcpAllocation::GetAllocationCount(),
-            XcpAllocation::GetDeallocationCount());
+            XamlProfilerGetPeerHandle(this));
     }
-#endif // XAMLPROFILER_ENABLED
 
     // When Xaml Diagnostics is enabled we need to peg the peer to make sure that it enters the tree so that
     // Xaml Diagnostics can take a reference to it.
@@ -1944,24 +1927,13 @@ _Check_return_ HRESULT CUIElement::LeaveImpl(_In_ CDependencyObject *pNamescopeO
         TraceElementRemovedInfo(reinterpret_cast<XUINT64>(this), reinterpret_cast<XUINT64>(pParent));
     }
 
-#ifdef XAMLPROFILER_ENABLED
     if (XamlProfilerTracing::IsEnabled())
     {
         XamlProfilerTracing::ElementLeftTree(
             reinterpret_cast<uint64_t>(this),
             reinterpret_cast<uint64_t>(GetUIElementParentInternal()),
             static_cast<bool>(params.fIsLive));
-
-        XamlProfilerTracing::XamlHeapSnapshot(
-            XcpAllocation::GetHeapHandle(),
-            XcpAllocation::IsUsingPrivateHeap(),
-            XcpAllocation::GetOutstandingAllocationSize(),
-            XcpAllocation::GetOutstandingAllocationCount(),
-            XcpAllocation::GetAllocationSize(),
-            XcpAllocation::GetAllocationCount(),
-            XcpAllocation::GetDeallocationCount());
     }
-#endif // XAMLPROFILER_ENABLED
 
     // Work on the children
     if (m_pChildren)
@@ -3616,7 +3588,7 @@ CUIElementCollection::OnChildrenChanged(_In_opt_ CDependencyObject *pChildSender
     // It won't cause checking/sorting and won't be cleared until we have added a second
     // child.
     //
-    if (   child && child->GetZIndex() != 0
+    if ((child && child->GetZIndex() != 0)
         || HasSortedChildren())
     {
         SetSortedCollectionDirty(TRUE);
@@ -4497,6 +4469,7 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
     HRESULT hr = S_OK;
     HRESULT hr2 = S_OK;
     XUINT32 fEnteredArrange = FALSE;
+    bool layoutOffsetChanged = false;
 
     CLayoutManager* pLayoutManager = VisualTree::GetLayoutManagerForElement(this);
 
@@ -4586,15 +4559,18 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
             }
         }
 
+        const XPOINTF previousOffset = { GetActualOffsetX(), GetActualOffsetY() };
         IFC(ArrangeCore(finalRect));
+        layoutOffsetChanged = (GetActualOffsetX() != previousOffset.x || GetActualOffsetY() != previousOffset.y);
 
         TraceArrangeElementEnd((XUINT64)this, VisualOffset.x, VisualOffset.y, RenderSize.width, RenderSize.height);
     }
 
-    if (IsTransformDirty() && CanUseHandOffVisualTransformGroupForLocalTransform())
+    if (layoutOffsetChanged && CanUseHandOffVisualTransformGroupForLocalTransform())
     {
         // If layout computed a new VisualOffset, and the HandOff visual is in use,
         // forcefully update the HandOff visual transform information to reflect the new VisualOffset.
+        // Skip this when the offset is unchanged: the RenderWalk won't push it either, so an Offset the app set on the HandOff visual stays in effect.
         // Not doing this will cause GetLocalTransform to return a stale value until after the RenderWalk
         // has pushed this value into the HandOff visual, and a callback is received from the DWM,
         // which can affect apps that use TransformToVisual just after layout.
@@ -6994,18 +6970,15 @@ CUIElement::AddChild(_In_ CUIElement *pChild)
         IFC_RETURN(m_pChildren->Append(pChild));
         IFC_RETURN(m_pChildren->OnAddToCollection(pChild));
 
-#ifdef XAMLPROFILER_ENABLED
         if (XamlProfilerTracing::IsEnabled())
         {
             XamlProfilerTracing::ChildAdded(
                 reinterpret_cast<uint64_t>(this),
                 reinterpret_cast<uint64_t>(pChild),
                 m_pChildren->GetCount() - 1,
-                pChild->GetDebugLabel().GetBuffer(),
                 pChild->GetTemplatedParent() != nullptr,
                 XamlProfilerGetPeerHandle(pChild));
         }
-#endif // XAMLPROFILER_ENABLED
     }
     else
     {
@@ -7054,18 +7027,15 @@ CUIElement::InsertChild(_In_ XUINT32 nIndex, _In_ CUIElement *pChild)
         IFC_RETURN(m_pChildren->Insert(nIndex, pChild));
         IFC_RETURN(m_pChildren->OnAddToCollection(pChild));
 
-#ifdef XAMLPROFILER_ENABLED
         if (XamlProfilerTracing::IsEnabled())
         {
             XamlProfilerTracing::ChildInserted(
                 reinterpret_cast<uint64_t>(this),
                 reinterpret_cast<uint64_t>(pChild),
                 nIndex,
-                pChild->GetDebugLabel().GetBuffer(),
                 pChild->GetTemplatedParent() != nullptr,
                 XamlProfilerGetPeerHandle(pChild));
         }
-#endif // XAMLPROFILER_ENABLED
     }
     else
     {
@@ -7116,14 +7086,12 @@ CUIElement::RemoveChild(_In_ CUIElement *pChild)
         // peer resurrection.
         pChild->TryPegPeer(&peggedPeer, &peerIsPendingDelete);
 
-#ifdef XAMLPROFILER_ENABLED
         if (XamlProfilerTracing::IsEnabled())
         {
             XamlProfilerTracing::ChildRemoved(
                 reinterpret_cast<uint64_t>(this),
                 reinterpret_cast<uint64_t>(pChild));
         }
-#endif // XAMLPROFILER_ENABLED
 
         ptrItem = (CUIElement *)pCollection->RemoveAt(iIndex);
 
@@ -7341,6 +7309,7 @@ void CUIElement::StartHandOffVisualCaching(_In_ WUComp::IVisual* pHandOffVisual)
     data.dcompPropertyChangedListener = listener;
     auto emplaceResult = handOffVisualDataMap.emplace(this, data);
     ASSERT(emplaceResult.second == true);
+    UNREFERENCED_PARAMETER(emplaceResult);
 
     m_hasEverStoredHandoffOrHandinVisual = true;
 }
@@ -7406,6 +7375,7 @@ void CUIElement::SetStoredHandInVisual(_In_opt_ WUComp::IVisual* pChildVisual)
         handInVisualsMap.erase(this);
         auto retryEmplaceResult = handInVisualsMap.emplace(this, handInVisual);
         ASSERT(retryEmplaceResult.second == true);
+        UNREFERENCED_PARAMETER(retryEmplaceResult);
     }
 
     m_hasEverStoredHandoffOrHandinVisual = true;
@@ -7454,12 +7424,20 @@ _Check_return_ HRESULT CUIElement::EnsureHandOffVisual(
         {
             ctl::ComPtr<WUComp::ILayerVisual> layerHandOffVisual;
             IFC_RETURN(GetDCompTreeHost()->GetCompositor2()->CreateLayerVisual(&layerHandOffVisual));
+            if (XamlProfilerTracing::IsProfilerEnabled())
+            {
+                RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::LayerVisual);
+            }
             IFCFAILFAST(layerHandOffVisual.As(&spHandOffVisual));
         }
         else
         {
             ctl::ComPtr<ixp::IContainerVisual> handOffVisual;
             IFC_RETURN(GetDCompTreeHost()->GetCompositor()->CreateContainerVisual(handOffVisual.ReleaseAndGetAddressOf()));
+            if (XamlProfilerTracing::IsProfilerEnabled())
+            {
+                RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+            }
             IFCFAILFAST(handOffVisual.As(&spHandOffVisual));
 
         }
@@ -10404,6 +10382,11 @@ IUnknown* CUIElement::GetSharedPrimaryContentTransform() const
     return m_pCompositionPeer ? m_pCompositionPeer->GetSharedPrimaryContentTransform() : nullptr;
 }
 
+IUnknown* CUIElement::GetSharedSecondaryContentTransform() const
+{
+    return m_pCompositionPeer ? m_pCompositionPeer->GetSharedSecondaryContentTransform() : nullptr;
+}
+
 float CUIElement::GetDirectManipulationContentOffsetX() const
 {
     return m_pCompositionPeer ? m_pCompositionPeer->GetDirectManipulationContentOffsetX() : 0;
@@ -11113,38 +11096,6 @@ CUIElement::EnsureCompositionPeer(
         }
     }
 
-    // XAML Profiler: detect the profiler pick-mode capture overlay (a Popup/Border the tap
-    // injects, identified by the Name it stamped) BEFORE inserting its comp peer, so none of
-    // the overlay's comp-node-tree or WUC-visual events are ever emitted. Suppression must be
-    // set before InsertChildSynchronous below (which fires those events) and propagates down:
-    // any comp node whose parent is a suppressed overlay node is itself suppressed. Without
-    // this the profiler's own pick overlay surfaces as phantom nodes in the trees it inspects.
-    // Gated on IsEnabled(): with no session attached nothing is emitted, so the suppression
-    // bookkeeping (and its GetDebugLabel() allocation) is pointless. The overlay is only ever
-    // created while a profiler session is attached, so this always runs when it matters.
-#ifdef XAMLPROFILER_ENABLED
-    if (WucVisualTreeProfiler::IsEnabled())
-    {
-        const uint64_t thisCompNodeId = reinterpret_cast<uint64_t>(pCompositionPeer);
-        bool suppress = WucVisualTreeProfiler::IsCompNodeSuppressed(reinterpret_cast<uint64_t>(pParentNode));
-        if (!suppress && pElement != nullptr)
-        {
-            const xstring_ptr label = pElement->GetDebugLabel();
-            const WCHAR* labelBuffer = label.GetBuffer();
-            if (labelBuffer != nullptr &&
-                wcsncmp(labelBuffer, WucVisualTreeProfiler::c_overlayNamePrefix,
-                        wcslen(WucVisualTreeProfiler::c_overlayNamePrefix)) == 0)
-            {
-                suppress = true;
-            }
-        }
-        if (suppress)
-        {
-            WucVisualTreeProfiler::SuppressCompNode(thisCompNodeId);
-        }
-    }
-#endif // XAMLPROFILER_ENABLED
-
     // Insert the composition peer into the tree.
     if (pTargetCompositionPeer == nullptr)
     {
@@ -11210,19 +11161,14 @@ CUIElement::EnsureCompositionPeer(
             reinterpret_cast<XUINT64>(pCompositionPeer)
             );
 
-        // Suppressed pick-overlay comp nodes are never advertised to the profiler.
-#ifdef XAMLPROFILER_ENABLED
-        if (XamlProfilerTracing::IsEnabled() &&
-            !WucVisualTreeProfiler::IsCompNodeSuppressed(reinterpret_cast<uint64_t>(pCompositionPeer)))
+        if (XamlProfilerTracing::IsEnabled())
         {
             XamlProfilerTracing::CompPeerLinked(
                 reinterpret_cast<uint64_t>(pElement),
                 reinterpret_cast<uint64_t>(pCompositionPeer),
                 reinterpret_cast<uint64_t>(pParentNode),
-                pElement->GetDebugLabel().GetBuffer(),
                 XamlProfilerGetPeerHandle(pElement));
         }
-#endif // XAMLPROFILER_ENABLED
 
         SetInterface(*ppTargetCompositionPeer, pCompositionPeer);
     }
@@ -11249,6 +11195,7 @@ CUIElement::CreateTemporaryCompositionPeer(
 
     CompositorTreeHost *pCompTreeHostNoRef = pParentNode->GetCompositorTreeHost();
     HWCompTreeNode *pTemporaryCompNode = NULL;
+    DCompTreeHost* dcompTreeHost = nullptr;
 
     // If there's already a real composition peer, we should have found it and used it for the LTE.
     ASSERT(m_pCompositionPeer == NULL);
@@ -11283,7 +11230,7 @@ CUIElement::CreateTemporaryCompositionPeer(
     XRECTF prependClip;
     SetInfiniteClip(&prependClip);
 
-    DCompTreeHost* dcompTreeHost = GetDCompTreeHost();
+    dcompTreeHost = GetDCompTreeHost();
 
     IFC(pTemporaryCompNode->SetPrependProperties(
         pPrependMatrix,
@@ -11355,16 +11302,12 @@ CUIElement::RemoveCompositionPeer()
                 reinterpret_cast<XUINT64>(m_pCompositionPeer)
                 );
 
-            // Suppressed pick-overlay comp nodes were never advertised, so don't emit unlink.
-#ifdef XAMLPROFILER_ENABLED
-            if (XamlProfilerTracing::IsEnabled() &&
-                !WucVisualTreeProfiler::IsCompNodeSuppressed(reinterpret_cast<uint64_t>(m_pCompositionPeer)))
+            if (XamlProfilerTracing::IsEnabled())
             {
                 XamlProfilerTracing::CompPeerUnlinked(
                     reinterpret_cast<uint64_t>(this),
                     reinterpret_cast<uint64_t>(m_pCompositionPeer));
             }
-#endif // XAMLPROFILER_ENABLED
 
             static_cast<HWCompTreeNodeWinRT*>(m_pCompositionPeer)->UntargetFromLights(GetDCompTreeHost());
 
@@ -11382,13 +11325,6 @@ CUIElement::RemoveCompositionPeer()
                 // GetDCompTreeHost()->GetProjectedShadowManager()->SetReceiversDirty(true);
             }
         }
-
-        // Clear any pick-overlay suppression so the (now freed) comp-node pointer address can
-        // be reused later without wrongly suppressing an unrelated comp node. Cheap no-op when
-        // this node was never suppressed.
-#ifdef XAMLPROFILER_ENABLED
-        WucVisualTreeProfiler::UnsuppressCompNode(reinterpret_cast<uint64_t>(m_pCompositionPeer));
-#endif // XAMLPROFILER_ENABLED
 
         ReleaseInterface(m_pCompositionPeer);
     }
@@ -12107,11 +12043,19 @@ CUIElement::GetIndependentlyAnimatedBrushes(
     *ppStrokeBrush = nullptr;
 }
 
-// Determine if pixel snapping should be disabled, to prevent jittering during transform animation
+// Determine if pixel snapping should be disabled for this element's subtree
 bool CUIElement::ShouldDisablePixelSnapping()
 {
     // Enable pixel snapping by default
     bool disablePixelSnapping = false;
+
+    // RenderTargetBitmap captures this subtree with the rasterization scale applied above it, so snapping inside
+    // the capture rounds to whole DIPs rather than whole pixels and leaves content at a sub-pixel offset. At scale 1
+    // DIPs are pixels, so snapping is left on.
+    if (IsRenderTargetSource() && RootScale::GetRasterizationScaleForElement(this) != 1.0f)
+    {
+        return true;
+    }
 
     if (IsTransformOrOffsetAffectingPropertyIndependentlyAnimating())
     {
@@ -13059,6 +13003,9 @@ _Check_return_ HRESULT CUIElement::EnsureContentInnerBounds(_In_opt_ HitTestPara
     return S_OK;
 }
 
+template HRESULT CUIElement::HitTestLocal<XPOINTF>(const XPOINTF&, bool*);
+template HRESULT CUIElement::HitTestLocal<HitTestPolygon>(const HitTestPolygon&, bool*);
+
 //------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -13373,7 +13320,7 @@ CUIElement::BoundsTestEntry(
 {
     HitTestParams myParams(hitTestParams);
 
-    TraceHitTestBegin();
+    XamlTelemetry::HitTestBegin(this);
 
     // TODO: HitTest: Consider leaving layout stale and only updating layout during Tick
     IFC_RETURN(UpdateLayout());
@@ -13383,13 +13330,16 @@ CUIElement::BoundsTestEntry(
 
     IFC_RETURN(BoundsTestInternal(target, pCallback, &hitTestParams, canHitDisabledElements, canHitInvisibleElements, nullptr /* pResult */));
 
-    TraceHitTestEnd();
+    XamlTelemetry::HitTestEnd(this);
 
     // TODO: HitTest: put the stats on CCoreServices or something
-    TraceOuterBoundsStatsInfo(hitTestParams.m_hitTestPerfData->m_outerBoundsRecalc, hitTestParams.m_hitTestPerfData->m_outerBoundsReuse);
-    TraceInnerBoundsStatsInfo(hitTestParams.m_hitTestPerfData->m_innerBoundsRecalc, hitTestParams.m_hitTestPerfData->m_innerBoundsReuse);
-    TraceContentBoundsStatsInfo(hitTestParams.m_hitTestPerfData->m_contentBoundsRecalc, hitTestParams.m_hitTestPerfData->m_contentBoundsReuse);
-    TraceChildBoundsStatsInfo(hitTestParams.m_hitTestPerfData->m_childBoundsRecalc, hitTestParams.m_hitTestPerfData->m_childBoundsReuse);
+    if (XamlTelemetry::IsEnabled(WINEVENT_LEVEL_INFO, XamlTelemetry::InputKeyword))
+    {
+        XamlTelemetry::OuterBoundsStats(this, hitTestParams.m_hitTestPerfData->m_outerBoundsRecalc, hitTestParams.m_hitTestPerfData->m_outerBoundsReuse);
+        XamlTelemetry::InnerBoundsStats(this, hitTestParams.m_hitTestPerfData->m_innerBoundsRecalc, hitTestParams.m_hitTestPerfData->m_innerBoundsReuse);
+        XamlTelemetry::ContentBoundsStats(this, hitTestParams.m_hitTestPerfData->m_contentBoundsRecalc, hitTestParams.m_hitTestPerfData->m_contentBoundsReuse);
+        XamlTelemetry::ChildBoundsStats(this, hitTestParams.m_hitTestPerfData->m_childBoundsRecalc, hitTestParams.m_hitTestPerfData->m_childBoundsReuse);
+    }
 
     return S_OK;
 }
@@ -14170,6 +14120,48 @@ _Check_return_ HRESULT CUIElement::GetGlobalBoundsIn3DDescendants(
     }
 
     *pBounds = combinedGlobalBounds;
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_RB* pBounds)
+{
+    IFC_RETURN(GetInnerBounds(pBounds));
+
+    if (Has3DDepthInSubtree() && IsVisible() && m_pChildren != nullptr)
+    {
+        for (CDependencyObject* childDO : *m_pChildren)
+        {
+            CUIElement* child = static_cast<CUIElement*>(childDO);
+
+            // Skip the same children as GenerateChildOuterBounds.
+            if (child->Has3DDepthOnSelfOrSubtree()
+                && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
+                && !child->IsHiddenForLayoutTransition())
+            {
+                // Z translation and Z scale keep the bounds flat. With another 3D transform or a projection, the Z of a
+                // descendant also changes its X and Y, so leave out the branch like GetInnerBounds does.
+                CMILMatrix4x4 localTransform4x4 = child->GetLocalTransform4x4();
+                localTransform4x4.SetM33(1);
+                localTransform4x4.SetM43(0);
+
+                // Before the first frame, the matrix of a Transform3D can be out of date. HasDepth is not.
+                const xref_ptr<CTransform3D> transform3D = child->GetTransform3D();
+                if (!localTransform4x4.Is2D() || (transform3D != nullptr && transform3D->HasDepth()))
+                {
+                    continue;
+                }
+
+                XRECTF_RB childBounds = { };
+                IFC_RETURN(child->GetInnerBoundsWith3DDescendants(&childBounds));
+
+                if (child->TransformToOuter2D(nullptr /* hitTestParams */, childBounds))
+                {
+                    UnionRectF(pBounds, &childBounds);
+                }
+            }
+        }
+    }
 
     return S_OK;
 }
@@ -15062,7 +15054,6 @@ _Check_return_ HRESULT CBoundedHitTestVisitor::OnElementHitImpl(
     )
 {
     bool hitTestResult = false;
-    bool continueWalk = false;
     BoundsWalkHitResult result = BoundsWalkHitResult::Stop;
 
     if (hitPostChildren)
@@ -15077,12 +15068,6 @@ _Check_return_ HRESULT CBoundedHitTestVisitor::OnElementHitImpl(
     if (hitTestResult)
     {
         IFC_RETURN(m_pHitElements->Add(pElement));
-
-        continueWalk = !!m_hitMultiple;
-    }
-    else
-    {
-        continueWalk = true;
     }
 
     //

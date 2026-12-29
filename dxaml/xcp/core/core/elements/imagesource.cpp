@@ -607,7 +607,8 @@ CImageSource::DecodeStream(
         GetDecodeWidth(),
         GetDecodeHeight(),
         &decodeWidthInPhysicalPixels,
-        &decodeHeightInPhysicalPixels);
+        &decodeHeightInPhysicalPixels,
+        &m_logicalDecodeScale);
 
     IFC_RETURN(DecodeStreamWithSize(
         spImageAvailableCallback,
@@ -928,14 +929,17 @@ CImageSource::GetDecodePixelWidthAndHeightInPhysicalPixels(
     _In_  const XUINT32         decodePixelWidth,
     _In_  const XUINT32         decodePixelHeight,
     _Out_       XUINT32 * const pDecodePixelWidthInPhysicalPixels,
-    _Out_       XUINT32 * const pDecodePixelHeightInPhysicalPixels)
+    _Out_       XUINT32 * const pDecodePixelHeightInPhysicalPixels,
+    _Out_opt_   float * const pScaleFactor)
 {
+    float scaleFactor = 1.0f;
+
     if (DirectUI::DecodePixelType::Logical == decodePixelType)
     {
         // Warning: This may not work correctly with AppWindows
         //     Task 19490172: CImageSource::RegisterWithReloadManager must be AppWindow aware
         const auto root = VisualTree::GetContentRootForElement(this);
-        const auto scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
+        scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
 
         *pDecodePixelWidthInPhysicalPixels  = XcpRound(decodePixelWidth  * scaleFactor);
         *pDecodePixelHeightInPhysicalPixels = XcpRound(decodePixelHeight * scaleFactor);
@@ -945,6 +949,11 @@ CImageSource::GetDecodePixelWidthAndHeightInPhysicalPixels(
         ASSERT(DirectUI::DecodePixelType::Physical == decodePixelType);
         *pDecodePixelWidthInPhysicalPixels  = decodePixelWidth;
         *pDecodePixelHeightInPhysicalPixels = decodePixelHeight;
+    }
+
+    if (pScaleFactor)
+    {
+        *pScaleFactor = scaleFactor;
     }
 }
 
@@ -1134,6 +1143,9 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
             IFC_RETURN(GetAbsoluteUri(*this, strSource, absoluteUriValidated.ReleaseAndGetAddressOf()));
         }
 
+        // An image that was loaded from a stream has no URI, but setting the property to null clears it as well.
+        const bool isSourceChanging = !strSource.IsNull() || !m_strSource.IsNull() || m_imageCache != nullptr;
+
         m_strSource = std::move(strSource);
         m_absoluteUri = std::move(absoluteUriValidated); // it's ok to be nullptr - we'll refresh on demand
 
@@ -1146,6 +1158,12 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
 
         // TODO: MERGE: EXISTING: why not setvalue? is this an "optimization?"
         IFC_RETURN(SetPropertyIsLocal(args.m_pDP));
+
+        // Tell listeners, as the base class does for the other properties. No event reports that an image was cleared.
+        if (isSourceChanging)
+        {
+            IFC_RETURN(NotifyPropertyChanged(PropertyChangedParams(args.m_pDP, CValue::Empty(), args.m_value)));
+        }
     }
     else if (args.m_pDP->GetIndex() == KnownPropertyIndex::BitmapImage_CreateOptions)
     {
@@ -1165,7 +1183,7 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
     }
     else if ((args.m_pDP->GetIndex() == KnownPropertyIndex::BitmapImage_DecodePixelWidth))
     {
-        XUINT32 originalDPW = m_decodePixelWidth;
+        XINT32 originalDPW = m_decodePixelWidth;
 
         IFC_RETURN(__super::SetValue(args));
 
@@ -1177,8 +1195,8 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool dpwAuto = (m_decodePixelWidth == 0);
 
         bool dpwMatch =
-            (m_decodePixelWidth == GetWidth()) &&
-            (m_decodePixelHeight == GetHeight());
+            (static_cast<XUINT32>(m_decodePixelWidth) == GetWidth()) &&
+            (static_cast<XUINT32>(m_decodePixelHeight) == GetHeight());
 
         XUINT32 inferredWidth = 0;
 
@@ -1192,9 +1210,9 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool inferredMatch =
             ((originalDPW == 0) &&
             IsMetadataAvailable() &&
-            (m_decodePixelWidth == inferredWidth)) ||
+            (static_cast<XUINT32>(m_decodePixelWidth) == inferredWidth)) ||
             (dpwAuto &&
-            (originalDPW != inferredWidth));
+            (static_cast<XUINT32>(originalDPW) != inferredWidth));
 
         if (dpwChanged &&
             (!dpwMatch ||
@@ -1206,7 +1224,7 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
     }
     else if ((args.m_pDP->GetIndex() == KnownPropertyIndex::BitmapImage_DecodePixelHeight))
     {
-        XUINT32 originalDPH = m_decodePixelHeight;
+        XINT32 originalDPH = m_decodePixelHeight;
 
         IFC_RETURN(__super::SetValue(args));
 
@@ -1218,8 +1236,8 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool dpwAuto = (m_decodePixelHeight == 0);
 
         bool dpwMatch =
-            (m_decodePixelWidth == GetWidth()) &&
-            (m_decodePixelHeight == GetHeight());
+            (static_cast<XUINT32>(m_decodePixelWidth) == GetWidth()) &&
+            (static_cast<XUINT32>(m_decodePixelHeight) == GetHeight());
 
         XUINT32 inferredHeight = 0;
 
@@ -1233,9 +1251,9 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
         bool inferredMatch =
             ((originalDPH == 0) &&
             IsMetadataAvailable() &&
-            (m_decodePixelHeight == inferredHeight)) ||
+            (static_cast<XUINT32>(m_decodePixelHeight) == inferredHeight)) ||
             (dpwAuto &&
-            (originalDPH != inferredHeight));
+            (static_cast<XUINT32>(originalDPH) != inferredHeight));
 
         if (dpwChanged &&
             (!dpwMatch ||
@@ -1527,6 +1545,11 @@ CImageSource::GetPixelHeight() const
     }
 }
 
+bool CImageSource::HasIntrinsicSize() const
+{
+    return IsMetadataAvailable() && m_imageMetadataView->GetImageMetadata()->hasIntrinsicSize;
+}
+
 //------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -1568,7 +1591,7 @@ CImageSource::ReloadImage(bool uriChanged, bool retainPlaybackState)
         {
             HRESULT errorToRaise = AG_E_NETWORK_ERROR;
 
-            if (hr == E_INVALID_CHARS_IN_URI)
+            if (hr == static_cast<HRESULT>(E_INVALID_CHARS_IN_URI))
             {
                 errorToRaise = AG_E_INVALID_SOURCE_URI;
             }
@@ -1739,6 +1762,13 @@ CImageSource::ReloadReleasedSoftwareImage()
         //ASSERT(!m_pImageSurfaceWrapper->MustKeepSystemMemory() || (m_spAbortableImageOperation != NULL));
 
         IFC_RETURN(RedecodeEncodedImage(TRUE));
+
+        // RedecodeEncodedImage leaves a DecodeToRenderSize image for the render walk to request, but the caller may not
+        // be rendered. Track the image so the decode is requested after this frame.
+        if (m_fDecodeToRenderSize)
+        {
+            IFC_RETURN(GetContext()->StartTrackingImageForRenderWalk(this));
+        }
     }
 
     return S_OK;
@@ -1795,12 +1825,12 @@ CImageSource::FireImageFailed(_In_ XUINT32 iErrorCode)
                 switch(iErrorCode)
                 {
                     case AG_E_NETWORK_ERROR:
-                    case INET_E_RESOURCE_NOT_FOUND:
+                    case static_cast<XUINT32>(INET_E_RESOURCE_NOT_FOUND):
                     {
                         status = DirectUI::SvgImageSourceLoadStatus::NetworkError;
                         break;
                     }
-                    case E_INVALIDARG:
+                    case static_cast<XUINT32>(E_INVALIDARG):
                     {
                         status = DirectUI::SvgImageSourceLoadStatus::InvalidFormat;
                         break;
@@ -2268,7 +2298,7 @@ XUINT32 CImageSource::GetHeight() const
 //------------------------------------------------------------------------
 XUINT32
 CImageSource::GetDecodeWidth(
-    )
+    ) const
 {
     return MAX(m_decodePixelWidth, 0);
 }
@@ -2281,7 +2311,7 @@ CImageSource::GetDecodeWidth(
 //------------------------------------------------------------------------
 XUINT32
 CImageSource::GetDecodeHeight(
-    )
+    ) const
 {
     return MAX(m_decodePixelHeight, 0);
 }
@@ -2370,14 +2400,8 @@ CImageSource::GetLogicalSize(XUINT32 physicalSize) const
     XUINT32 logicalSize;
     if (HasLogicalDecodeSize())
     {
-        // Warning: This may not work correctly with AppWindows
-        //     Task 19490172: CImageSource::RegisterWithReloadManager must be AppWindow aware
-        const auto contentRootCoordinator = GetContext()->GetContentRootCoordinator();
-        const auto root = contentRootCoordinator->Unsafe_IslandsIncompatible_CoreWindowContentRoot();
-        const auto scaleFactor = RootScale::GetRasterizationScaleForContentRoot(root);
-
-        // Return the logical size at plateau 1.0 if the image has a logical decode size.
-        logicalSize = XcpRound(static_cast<XFLOAT>(physicalSize) / scaleFactor);
+        // Return the logical size at plateau 1.0 by undoing the scale DecodeStream applied.
+        logicalSize = XcpRound(static_cast<XFLOAT>(physicalSize) / m_logicalDecodeScale);
     }
     else if (IsMetadataAvailable() && m_imageMetadataView->GetImageMetadata()->scalePercentage != 0)
     {
@@ -2408,7 +2432,7 @@ CImageSource::HasLogicalDecodeSize() const
     // the optical scale would enlarge the image a second time and cause it to appear too large, relative to other
     // UIElements.
     return DirectUI::DecodePixelType::Logical == m_decodePixelType
-        && (m_decodePixelHeight || m_decodePixelWidth);
+        && (GetDecodeWidth() || GetDecodeHeight());
 }
 
 //------------------------------------------------------------------------
@@ -2638,11 +2662,13 @@ CImageSource::DecodeToRenderSize(
     ASSERT(IsMetadataAvailable() && m_fDecodeToRenderSize);
     auto imageMetadata = m_imageMetadataView->GetImageMetadata();
 
-    // Clamp to the layout size which is the original size of the image.
+    // Clamp to the layout size which is the original size of the image. An SVG with an intrinsic size stays sharp
+    // above that size, so it isn't clamped.
     // Width/Height == 0 indicates full width/height from the render walk, so adjust it to the natural width/height
     if ((width == 0) ||
         ((width > imageMetadata->width) &&
-        (imageMetadata->width != 0)))
+        (imageMetadata->width != 0) &&
+        !imageMetadata->hasIntrinsicSize))
     {
         width = imageMetadata->width;
         height = imageMetadata->height;
@@ -2650,7 +2676,8 @@ CImageSource::DecodeToRenderSize(
 
     if ((height == 0) ||
         ((height > imageMetadata->height) &&
-        (imageMetadata->height != 0)))
+        (imageMetadata->height != 0) &&
+        !imageMetadata->hasIntrinsicSize))
     {
         width = imageMetadata->width;
         height = imageMetadata->height;
@@ -2979,6 +3006,20 @@ CImageSource::DecodeStreamWithSize(
 
         xref_ptr<IAbortableImageOperation> spAbortableImageOperation;
 
+        if (decodeToRenderSize)
+        {
+            // Same recovery as RS5 Bug #18515061 below: a request that lost its decoder to another BitmapImage
+            // with the same URI can't decode.
+            if (m_spAbortableImageOperation != nullptr && !m_spAbortableImageOperation->HasDecoder())
+            {
+                m_spAbortableImageOperation.reset();
+            }
+
+            // Don't look up the hardware surface cache with the previous decode's size; upload from the new
+            // software surface instead.
+            m_spPendingDecodeParams = nullptr;
+        }
+
         // For printing purpose we need to do synchronousDecode and it should not affect the
         // already existing long running operation. However for SetSource we may also need to
         // perform it synchronously but in this case we'll keep the operation because SetSource
@@ -3184,6 +3225,10 @@ CImageSource::SetBitmapState(BitmapImageState newState)
             ASSERT(m_imageCache != nullptr && m_imageCache->GetEncodedImageData() != nullptr);
             ASSERT(!m_pImageSurfaceWrapper->HasHardwareSurfaces());
             ASSERT(m_pImageSurfaceWrapper->GetSoftwareSurface() == NULL);
+            break;
+
+        case BitmapImageState::Downloading:
+        case BitmapImageState::Decoding:
             break;
     }
 

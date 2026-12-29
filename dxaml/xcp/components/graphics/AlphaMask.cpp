@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 #include <DCompTreeHost.h>
 #include <core.h> // Remove in the future when possible
 #include <corep.h> // Remove in the future when possible
@@ -72,7 +74,6 @@ private:
     void ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNoRef);
 
     static _Ret_notnull_ DCompTreeHost* GetDCompTreeHostNoRef(_In_ CDependencyObject* pDO);
-    static _Ret_notnull_ CD2DFactory* GetSharedD2DFactoryNoRef(_In_ CDependencyObject* pDO);
 
     // Indicates whether the backing surface is connected to the composition brush
     bool m_connected = false;
@@ -130,6 +131,10 @@ _Check_return_ HRESULT AlphaMask::Impl::Ensure(_In_ CUIElement* pUIElement)
     {
         wrl::ComPtr<WUComp::ICompositor> spCompositor = GetDCompTreeHostNoRef(pUIElement)->GetCompositor();
         IFCFAILFAST(spCompositor->CreateSurfaceBrush(m_spCompositionSurfaceBrush.ReleaseAndGetAddressOf()));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::SurfaceBrush);
+        }
 
         // It is not safe to assume we can create a DComp surface at this time as it's possible the D3D device
         // and main SurfaceFactory were released.  This can happen if the app is using the ReleaseGraphicsDeviceOnSuspend
@@ -242,8 +247,14 @@ _Check_return_ HRESULT AlphaMask::Impl::EnsureBackingSurface(
 
     *adjustedScaleFactor = 1.0f;
 
+    // A surface created on a device that has since been replaced (e.g. after device lost recovery) can't be drawn
+    // into with the current device's D2D context, so recreate it.
+    const bool deviceMismatch = (m_spBackingSurface != nullptr) &&
+        (m_spBackingSurface->GetDevice() != pDCompTreeHostNoRef->GetGraphicsDevice());
+
     if ((m_spBackingSurface == nullptr) ||
         m_spBackingSurface->IsDiscarded() ||
+        deviceMismatch ||
         (width != m_spBackingSurface->GetWidthWithoutGutters()) ||
         (height != m_spBackingSurface->GetHeightWithoutGutters()))
     {
@@ -344,11 +355,24 @@ void AlphaMask::Impl::ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNo
     {
         0,
         0,
-        surface->GetWidthWithoutGutters(),
-        surface->GetHeightWithoutGutters(),
+        static_cast<XINT32>(surface->GetWidthWithoutGutters()),
+        static_cast<XINT32>(surface->GetHeightWithoutGutters()),
     };
 
     XPOINT beginDrawOffset = {};
+
+    CWindowRenderTarget* pRenderTargetNoRef = pUIElement->GetContext()->NWGetWindowRenderTarget();
+    FAIL_FAST_ASSERT(pRenderTargetNoRef != nullptr);
+
+    CD3D11Device *pDeviceNoRef = pRenderTargetNoRef->GetGraphicsDeviceManager()->GetGraphicsDevice();
+    FAIL_FAST_ASSERT(pDeviceNoRef != nullptr);
+
+    // Create the D2D resources before starting the draw, so that a device lost error here returns without
+    // leaving a draw open on the composition surface.
+    IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(pDeviceNoRef->EnsureD2DResources());
+
+    CD2DFactory* pD2DFactory = pDeviceNoRef->GetD2DFactory();
+    FAIL_FAST_ASSERT(pD2DFactory != nullptr);
 
     wrl::ComPtr<IUnknown> spUnknown;
     IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(surface->BeginDraw(
@@ -361,20 +385,10 @@ void AlphaMask::Impl::ConnectBackingSurface(_In_ DCompTreeHost* pDCompTreeHostNo
     IFCFAILFAST(spUnknown.As(&spDXGISurface));
 
     // D2D rasterization code
-    CD2DFactory* pD2DFactory;
-
     xref_ptr<CD2DRenderTarget<IPALAcceleratedRenderTarget>> spD2DRenderTarget;
     {
-        CWindowRenderTarget* pRenderTargetNoRef = pUIElement->GetContext()->NWGetWindowRenderTarget();
-        FAIL_FAST_ASSERT(pRenderTargetNoRef != nullptr);
-
-        CD3D11Device *pDeviceNoRef = pRenderTargetNoRef->GetGraphicsDeviceManager()->GetGraphicsDevice();
-        FAIL_FAST_ASSERT(pDeviceNoRef != nullptr);
-
         CD3D11SharedDeviceGuard guard;
         IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(pDeviceNoRef->TakeLockAndCheckDeviceLost(&guard));
-
-        pD2DFactory = GetSharedD2DFactoryNoRef(pUIElement);
 
         ID2D1DeviceContext* pSharedD2DDeviceContextNoRef = pDeviceNoRef->GetD2DDeviceContext(&guard);
         FAIL_FAST_ASSERT(pSharedD2DDeviceContextNoRef != nullptr);
@@ -498,22 +512,4 @@ _Ret_notnull_ DCompTreeHost* AlphaMask::Impl::GetDCompTreeHostNoRef(
     FAIL_FAST_ASSERT(pDCompTreeHostNoRef != nullptr);
 
     return pDCompTreeHostNoRef;
-}
-
-_Ret_notnull_ CD2DFactory* AlphaMask::Impl::GetSharedD2DFactoryNoRef(
-    _In_ CDependencyObject* pDO
-    )
-{
-    CWindowRenderTarget* pRenderTargetNoRef = pDO->GetContext()->NWGetWindowRenderTarget();
-    FAIL_FAST_ASSERT(pRenderTargetNoRef != nullptr);
-
-    CD3D11Device *pDeviceNoRef = pRenderTargetNoRef->GetGraphicsDeviceManager()->GetGraphicsDevice();
-    FAIL_FAST_ASSERT(pDeviceNoRef != nullptr);
-
-    IFCFAILFAST(pDeviceNoRef->EnsureD2DResources());
-
-    CD2DFactory *pSharedD2DFactoryNoRef = pDeviceNoRef->GetD2DFactory();
-    FAIL_FAST_ASSERT(pSharedD2DFactoryNoRef != nullptr);
-
-    return pSharedD2DFactoryNoRef;
 }

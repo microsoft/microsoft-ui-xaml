@@ -73,7 +73,7 @@ winrt::Rect ScrollPresenter::GetRelativeViewport(
         (minPosition.y - m_contentLayoutOffsetY + static_cast<float>(m_zoomedVerticalOffset) - elementOffset.Y) / m_zoomFactor,
         viewportWidth, viewportHeight };
 
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, child, TypeLogging::RectToString(result).c_str());
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(child), TypeLogging::RectToString(result).c_str());
 
     return result;
 }
@@ -96,7 +96,7 @@ winrt::UIElement ScrollPresenter::AnchorElement()
     }
 
     auto value = m_anchorElement.get();
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
 
     return value;
 }
@@ -109,7 +109,7 @@ void ScrollPresenter::RegisterAnchorCandidate(winrt::UIElement const& element)
 
     if (!element)
     {
-        throw winrt::hresult_error(E_INVALIDARG);
+        throw winrt::hresult_invalid_argument(L"Anchor candidate cannot be null.");
     }
 
     if (!isnan(HorizontalAnchorRatio()) || !isnan(VerticalAnchorRatio()))
@@ -140,7 +140,7 @@ void ScrollPresenter::UnregisterAnchorCandidate(winrt::UIElement const& element)
 
     if (!element)
     {
-        throw winrt::hresult_error(E_INVALIDARG);
+        throw winrt::hresult_invalid_argument(L"Anchor candidate cannot be null.");
     }
 
     const winrt::UIElement anchorCandidate = element;

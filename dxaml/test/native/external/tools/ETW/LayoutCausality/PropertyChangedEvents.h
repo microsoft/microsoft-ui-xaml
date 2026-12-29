@@ -32,7 +32,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description",
                 L"Ensure update that only affects render reports correctly")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(UpdateDoesntAffectLayout)
@@ -41,10 +41,23 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CountingScopeExcludesForeignAndBufferedEvents)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies that scoped event counting excludes foreign processes and buffered setup events without changing legacy capture")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(DirtyElementFiresEvent)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Verify that event if the element is already dirty that we still fire the event that affects layout")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UpdateRenderTransformOriginTracesPropertyChanged)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Changing the Point-valued RenderTransformOrigin of a live Rectangle traces exactly one PropertyChanged event and no measure or arrange invalidation, and the new origin is stored")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
     };

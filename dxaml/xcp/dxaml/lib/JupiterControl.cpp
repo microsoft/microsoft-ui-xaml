@@ -491,7 +491,9 @@ _Check_return_ HRESULT CJupiterControl::UpdateHdr() const
             if (device != nullptr)
             {
                 HRESULT hr = device->IsHdrOutput(monitor, &newHdr);
-                if (GraphicsUtility::IsDeviceLostError(hr))
+                // DXGI_ERROR_NOT_FOUND means DXGI has no adapter to enumerate, which can happen briefly while
+                // displays or drivers change.
+                if (GraphicsUtility::IsDeviceLostError(hr) || hr == DXGI_ERROR_NOT_FOUND)
                 {
                     // Keep cached values unchanged so we may check them next time
                     return S_OK;
@@ -640,11 +642,23 @@ Cleanup:
 
 HRESULT CJupiterControl::CreateUIAHostWindowForHwnd(_In_ HWND hwnd)
 {
+    wrl::ComPtr<CUIAHostWindow> uiaWindow;
     RETURN_IF_FAILED(CUIAHostWindow::Create(
                         UIAHostEnvironmentInfo(hwnd, hwnd),
                         this,
                         nullptr,  // pRootVisual
-                        &m_pUIAWindow));
+                        &uiaWindow));
+
+    // Initializing the UIA window can pump messages. Don't adopt it if this control was deinitialized meanwhile,
+    // or if a reentrant request already created a UIA window.
+    if (!IsInit() || m_pUIAWindow)
+    {
+        uiaWindow->Deinit();
+    }
+    else
+    {
+        m_pUIAWindow = std::move(uiaWindow);
+    }
     return S_OK;
 }
 

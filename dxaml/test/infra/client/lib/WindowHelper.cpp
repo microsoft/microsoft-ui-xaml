@@ -1521,12 +1521,21 @@ HRESULT WindowHelper::ResetDeviceAndVisuals()
 {
     COM_START_GROUP(L"WindowHelper::ResetDeviceAndVisuals")
     {
+        LogThrow_IfFailed(ResetDeviceAndVisualsWithoutUIThreadTick());
+
+        TickUIThreadAfterDeviceLostIfNeeded();
+    }
+    COM_END
+}
+
+HRESULT WindowHelper::ResetDeviceAndVisualsWithoutUIThreadTick()
+{
+    COM_START_GROUP(L"WindowHelper::ResetDeviceAndVisualsWithoutUIThreadTick")
+    {
         RunOnUIThread([&]() {
             ResetDeviceAndVisualsHelper();
             LogThrow_IfFailed(OnSimulatedDeviceLost());
         });
-
-        TickUIThreadAfterDeviceLostIfNeeded();
     }
     COM_END
 }
@@ -2108,6 +2117,18 @@ std::vector<std::pair<xaml_settings::XamlChangeId, bool>> GetXamlOptionalChanges
             {
                 changeId = xaml_settings::XamlChangeId_DeferContextFlyoutInit;
             }
+            else if (_wcsicmp(name.c_str(), L"GamepadKeyRouting") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_GamepadKeyRouting;
+            }
+            else if (_wcsicmp(name.c_str(), L"CollectionMoveNotifications") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_CollectionMoveNotifications;
+            }
+            else if (_wcsicmp(name.c_str(), L"SymbolIconNoGridOptimization") == 0)
+            {
+                changeId = xaml_settings::XamlChangeId_SymbolIconNoGridOptimization;
+            }
 
             if (changeId == xaml_settings::XamlChangeId__Reserved)
             {
@@ -2188,6 +2209,9 @@ void WindowHelper::InitializeXamlCore(_In_ xaml_markup::IXamlMetadataProvider* c
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_OptimizeApplyStyles, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_DefaultStyleOptimizations, &mutated);
         optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_DeferContextFlyoutInit, &mutated);
+        optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_GamepadKeyRouting, &mutated);
+        optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_CollectionMoveNotifications, &mutated);
+        optionalChangesStatics->EnableChange(xaml_settings::XamlChangeId_SymbolIconNoGridOptimization, &mutated);
 
         // Apply per-test overrides from XamlOptionalChanges test data.
         for (const auto& [changeId, enabled] : changeOverrides)
@@ -2642,14 +2666,23 @@ HRESULT WindowHelper::ShutdownXaml()
         BOOLEAN isOneCore = FALSE;
         LogThrow_IfFailed(Utilities::IsOneCoreStatic(&isOneCore));
 
-        RunOnUIThread([&] () {
-            // Make sure we cleanup the release queue on every platform, this will be the last thing we do in case any of the following
-            // shutdown code puts something in the release queue (probably super unlikely, but doesn't hurt).
-            auto cleanupReleaseQueueOnExit = wil::scope_exit([&]{
-                RunOnUIThread([&testHooks]() {
-                    testHooks->CleanupReleaseQueue();
-                });
+        auto cleanupReleaseQueue = [&]() {
+            LogThrow_IfFailed(GCCollect());
+            RunOnUIThread([&testHooks]() {
+                testHooks->CleanupReleaseQueue();
             });
+        };
+
+        // Preserve cleanup on early exits without allowing a scope-guard destructor to throw.
+        auto cleanupReleaseQueueOnExit = wil::scope_exit([&]() noexcept {
+            try
+            {
+                cleanupReleaseQueue();
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"WindowHelper::ShutdownXaml fallback release-queue cleanup failed.");
+            }
         });
 
         if (!!isOneCore)
@@ -2678,6 +2711,8 @@ HRESULT WindowHelper::ShutdownXaml()
                 testHooks->SetRuntimeEnabledFeatureOverride(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableCoreShutdown, false, nullptr);
             });
 
+            cleanupReleaseQueue();
+            cleanupReleaseQueueOnExit.release();
             return S_OK;
         }
 
@@ -2741,6 +2776,19 @@ HRESULT WindowHelper::ShutdownXaml()
             LogThrow_IfFailed(testHooks->ShutdownXaml());
         });
 
+        if (hostingMode == Hosting::HostingMode::UAP)
+        {
+            // Rendering was enabled again above, so the render thread may have queued a tick that the UI thread has not
+            // processed yet. XAML's dispatcher outlives the shutdown, but the frame scheduler that queued the tick does
+            // not. The tick is dispatched at input priority, so the next InitializeXaml, which runs at normal priority,
+            // can overtake it. The tick then reaches the new frame scheduler, which never queued one, and asserts.
+            // Low priority work runs only after everything that is already queued, so wait for that.
+            RunOnDispatcherThread(
+                HostingDispatcher::Get()->GetDispatcher(),
+                []() {},
+                msy::DispatcherQueuePriority::DispatcherQueuePriority_Low);
+        }
+
         LOG_OUTPUT(L"Shutdown complete");
 
         LOG_OUTPUT(L"Resetting Host");
@@ -2757,6 +2805,11 @@ HRESULT WindowHelper::ShutdownXaml()
             RpcClientEnsureConnected();
             LogThrow_IfFailed(RpcResetInputInjection());
         }
+
+        // Host replacement can create managed Xaml wrappers. Finalize them before draining the replacement core's
+        // release queue so they cannot enqueue native objects after the final cleanup.
+        cleanupReleaseQueue();
+        cleanupReleaseQueueOnExit.release();
     }
     COM_END
 }
@@ -2774,6 +2827,20 @@ HRESULT WindowHelper::InjectWindowMessage(_In_ UINT msg, _In_ UINT wParam, _In_ 
         RunOnUIThread([&] () {
             GetTestHooks()->InjectWindowMessage(msg, wParam, lParam, xamlRoot);
         });
+    }
+    COM_END
+}
+
+HRESULT WindowHelper::InjectWindowMessageAndGetHandled(_In_ UINT msg, _In_ UINT wParam, _In_ UINT lParam, _In_ xaml::IXamlRoot* xamlRoot, _Out_ boolean* handled)
+{
+    COM_START_GROUP(L"WindowHelper::InjectWindowMessageAndGetHandled")
+    {
+        *handled = false;
+        boolean result = false;
+        RunOnUIThread([&] () {
+            result = GetTestHooks()->InjectWindowMessage(msg, wParam, lParam, xamlRoot);
+        });
+        *handled = result;
     }
     COM_END
 }
@@ -3499,6 +3566,30 @@ HRESULT WindowHelper::SetXamlVisibilityOverride(_In_ BOOLEAN isVisible)
         {
             wrl::ComPtr<IXamlTestHooks> windowTestHooks = WindowHelper::GetTestHooks();
             windowTestHooks->SetXamlVisibilityOverride(isVisible);
+        });
+    }
+    COM_END
+}
+
+HRESULT WindowHelper::SimulateDisplayStatusChanged(_In_ BOOLEAN isDisplayOn)
+{
+    COM_START
+    {
+        RunOnUIThread([&]()
+        {
+            LogThrow_IfFailed(GetTestHooks()->SimulateDisplayStatusChanged(isDisplayOn));
+        });
+    }
+    COM_END
+}
+
+HRESULT WindowHelper::SimulateXamlVisibilityChanged(_In_ BOOLEAN isVisible)
+{
+    COM_START
+    {
+        RunOnUIThread([&]()
+        {
+            LogThrow_IfFailed(GetTestHooks()->SimulateXamlVisibilityChanged(isVisible));
         });
     }
     COM_END

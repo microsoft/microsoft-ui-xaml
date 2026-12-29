@@ -53,11 +53,6 @@ winrt::FrameworkElement TableViewCellsPanel::CellForColumn(const winrt::Panel& h
     return nullptr;
 }
 
-void TableViewCellsPanel::SetOwningRowInternal(winrt::TableViewRow const& row)
-{
-    m_owningRow = row;
-}
-
 double TableViewCellsPanel::MeasuredWidthForColumn(winrt::TableViewColumn const& column) const
 {
     if (!column)
@@ -105,8 +100,16 @@ bool TableViewCellsPanel::RecordAndDetectMeasuredWidthChange(
     return hadPrevious && std::abs(measuredWidth - previous) > c_columnMeasureChangeThreshold;
 }
 
+void TableViewCellsPanel::InvalidateMeasuredWidths()
+{
+    m_measuredWidthsByColumn.clear();
+    m_lastMeasuredWidthsByColumn.clear();
+    InvalidateMeasure();
+}
+
 winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSize)
 {
+    TableView::ElementLayoutScope const layoutScope;
     const float infinity = std::numeric_limits<float>::infinity();
     float width = 0.0f;
     float height = 0.0f;
@@ -123,19 +126,6 @@ winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSiz
     // after the loop -- the body ScrollViewer otherwise absorbs the cell's measure invalidation, so
     // TableView::MeasureOverride (and ResolveColumnWidths) would never re-run for live content changes.
     winrt::TableView ownerNeedingResolve{ nullptr };
-
-    // The cell currently hosting an editor, if any. An editor is a different control from the display
-    // element it replaced - a TextBox carries border, padding and a default MinWidth a TextBlock does
-    // not - so letting it feed the Auto-width pass makes the column visibly jump wider the instant the
-    // user starts editing, and jump back on commit. The column's width is a property of the DATA, not
-    // of which control happens to be showing it, so the editing cell is measured at the width the
-    // column already has and contributes nothing to the Auto calculation. WPF's DataGrid behaves the
-    // same way: entering edit mode does not resize the column.
-    winrt::UIElement editingCell{ nullptr };
-    if (auto const row = m_owningRow.get())
-    {
-        editingCell = winrt::get_self<TableViewRow>(row)->GetEditingCellWrapper();
-    }
 
     for (winrt::UIElement const& child : Children())
     {
@@ -163,32 +153,6 @@ winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSiz
 
         if (column.Width().GridUnitType == winrt::GridUnitType::Auto)
         {
-            // The editing cell is pinned to the column's current width and excluded from the Auto
-            // calculation entirely - no cached contribution, and no change signal, so it cannot ask
-            // the owner to re-resolve either. Normal measurement resumes for this cell as soon as the
-            // edit closes and the display element is back.
-            if (editingCell && child == editingCell)
-            {
-                child.Measure({ columnWidth > 0.0f ? columnWidth : infinity, availableSize.Height });
-                height = std::max(height, child.DesiredSize().Height);
-
-                // Carry a width forward so the column does not collapse while the edit is open.
-                // Contributing nothing would let an Auto column resolve from the header and other
-                // rows alone - and with a single realized row that means resolving to near zero,
-                // which churns layout and can rebuild the row out from under the live editor.
-                // Prefer this cell's previous measured width; fall back to the column's resolved
-                // width when the editor opened before this panel ever measured the cell.
-                auto const key = winrt::get_self<TableViewColumn>(column);
-                auto const previous = m_lastMeasuredWidthsByColumn.find(key);
-                const double carried = (previous != m_lastMeasuredWidthsByColumn.end())
-                    ? previous->second
-                    : static_cast<double>(columnWidth);
-
-                newLastMeasured[key] = carried;
-                CacheMeasuredWidthForColumn(column, carried);
-                continue;
-            }
-
             // Only Auto columns depend on content width. Measure unconstrained to discover the cell's
             // natural width and cache it; TableView pulls the max across header + realized rows once per
             // pass to resolve the Auto column width.
@@ -255,6 +219,7 @@ winrt::Size TableViewCellsPanel::MeasureOverride(winrt::Size const& availableSiz
 
 winrt::Size TableViewCellsPanel::ArrangeOverride(winrt::Size const& finalSize)
 {
+    TableView::ElementLayoutScope const layoutScope;
     float x = 0.0f;
 
     for (winrt::UIElement const& child : Children())
@@ -279,23 +244,12 @@ void TableViewCellsPanel::ApplyFrozenColumnLayout(const winrt::Panel& host, doub
         return;
     }
 
-    if (host.FlowDirection() == winrt::FlowDirection::RightToLeft)
-    {
-        // Frozen-column pin math is LTR-only; under RTL it would pin/clip the wrong
-        // edge. Skip pinning in RTL so scrolling remains plain and uncorrupted.
-        auto children = host.Children();
-        const uint32_t count = children.Size();
-        for (uint32_t i = 0; i < count; ++i)
-        {
-            if (auto el = children.GetAt(i).try_as<winrt::FrameworkElement>())
-            {
-                el.Translation({ 0.0f, 0.0f, 0.0f });
-                winrt::Canvas::SetZIndex(el, 0);
-                el.Clip(nullptr);
-            }
-        }
-        return;
-    }
+    // The pin math below runs entirely in logical (pre-mirror) LTR coordinates: children arrange
+    // left-to-right regardless of FlowDirection, and XAML applies RTL as a single mirror transform
+    // at the FlowDirection boundary above this panel. That mirror flips the counter-translation and
+    // the clip geometry uniformly, so a Leading-frozen prefix pinned at logical-left lands on the
+    // visual right under RTL - exactly where FrozenEdge.Leading must pin. No RTL special-casing is
+    // needed here; the same code pins the correct edge in both flow directions.
 
     // Accumulate each cell's panel-space left edge from column ActualWidth.
     double panelX = 0.0;
@@ -330,7 +284,7 @@ void TableViewCellsPanel::ApplyFrozenColumnLayout(const winrt::Panel& host, doub
             // Translation X/Y has no visual effect unless enabled on the element first.
             winrt::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
             element.Translation({ static_cast<float>(horizontalOffset), 0.0f, 0.0f });
-            winrt::Canvas::SetZIndex(element, 1);
+            winrt::Canvas::SetZIndex(element, c_frozenZIndex);
             element.Clip(nullptr);
         }
         else

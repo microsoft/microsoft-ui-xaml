@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "PasswordBox.h"
 #include "Indexes.g.h"
 #include <RuntimeEnabledFeatures.h>
@@ -180,6 +181,8 @@ _Check_return_ HRESULT CPasswordBox::SetValue(_In_ const SetValueParams& args)
             IFC(OnInputScopeChanged(m_pInputScope));
             break;
 
+        default:
+            break;
     }
 
 Cleanup:
@@ -499,6 +502,7 @@ _Check_return_ HRESULT CPasswordBox::ValidateSetValueArguments(
             break;
 
         case KnownPropertyIndex::PasswordBox_PasswordChar:
+        {
             xstring_ptr strPasswordChar;
             if (value.GetType() == valueString)
             {
@@ -518,6 +522,10 @@ _Check_return_ HRESULT CPasswordBox::ValidateSetValueArguments(
             {
                 IFC_RETURN(E_INVALIDARG);
             }
+            break;
+        }
+
+        default:
             break;
     }
 
@@ -726,7 +734,7 @@ _Check_return_ HRESULT CPasswordBox::OnInputScopeChanged(_In_ CInputScope *pInpu
             m_fNumericPinInputScope = FALSE;
             inputScopeList[0] = IS_PASSWORD;
         }
-        TraceSendInputScopeToRichEditInfo(static_cast<UINT32>(inputScopeList[0])); // in reality, only first input scope in the list is used
+        XamlTelemetry::SendInputScopeToRichEdit(this, static_cast<UINT32>(inputScopeList[0]));
         IFC_RETURN(GetTextServices()->TxSendMessage(EM_SETCTFINPUTSCOPES, inputScopeCount, reinterpret_cast<LPARAM>(inputScopeList), nullptr));
         IFC_RETURN(UpdateIhmSkinToBitLocker(!!m_fNumericPinInputScope));
     }
@@ -744,12 +752,12 @@ _Check_return_ HRESULT CPasswordBox::UpdateIhmSkinToBitLocker(bool skinBitLocker
             if (skinBitLocker)
             {
                 IFC_RETURN(::TextInput_SetKeyboardSkin(::TextInput_KeyboardSkins::Bitlocker, inputHwnd));
-                TraceSetIhmKeyboardSkinInfo(static_cast<UINT32>(::TextInput_KeyboardSkins::Bitlocker));
+                XamlTelemetry::SetIhmKeyboardSkin(this, static_cast<UINT32>(::TextInput_KeyboardSkins::Bitlocker));
             }
             else
             {
                 IFC_RETURN(::TextInput_SetKeyboardSkin(::TextInput_KeyboardSkins::Default, inputHwnd));
-                TraceSetIhmKeyboardSkinInfo(static_cast<UINT32>(::TextInput_KeyboardSkins::Default));
+                XamlTelemetry::SetIhmKeyboardSkin(this, static_cast<UINT32>(::TextInput_KeyboardSkins::Default));
             }
         }
     }

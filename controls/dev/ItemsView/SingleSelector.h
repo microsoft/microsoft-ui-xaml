@@ -9,11 +9,11 @@ class SingleSelector : public SelectorBase
 {
 public:
     SingleSelector();
-    ~SingleSelector();
+    ~SingleSelector() override;
 
     void FollowFocus(bool followFocus);
 
-    void OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift) override;
+    void OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift, winrt::ItemContainerInteractionTrigger const& interactionTrigger) override;
     void OnFocusedAction(winrt::IndexPath const& index, bool ctrl, bool shift) override;
 
 private:

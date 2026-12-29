@@ -65,6 +65,18 @@ $($xmldoc.packages.package | ? {$_.id.EndsWith("WebView2")}).version = $sdkVersi
 $xmldoc.Save($filename)
 write-host "Updated $filename"
 
+$filename = "$rootPath\controls\tools\CustomTasksTool\Program.cs"
+CheckFile $filename
+$pattern = "packages\\Microsoft\.Web\.WebView2\.[^\\]+\\"
+$fileContents = [System.IO.File]::ReadAllText($filename)
+if ($fileContents -notmatch $pattern)
+{
+    write-host "WebView2 package path not found in $filename"
+    exit 1
+}
+[System.IO.File]::WriteAllText($filename, ($fileContents -replace $pattern, "packages\Microsoft.Web.WebView2.$sdkVersion\"), [System.Text.Encoding]::UTF8)
+write-host "Updated $filename"
+
 #
 # Update Browser Version
 #
@@ -98,11 +110,12 @@ write-host ""
 # Next steps
 #
 
+$installerUrl = "https://go.microsoft.com/fwlink/?linkid=2124701"
 $installerPath = "$x64Path\MicrosoftEdgeWebView2RuntimeInstallerX64.exe"
 write-host "Next steps:"
-write-host "1. Download the official x64 Evergreen Standalone Installer to $installerPath"
+write-host "1. Download the official x64 Evergreen Standalone Installer from $installerUrl to $installerPath"
 write-host "2. Verify its Microsoft signature, SHA-256, and size as documented in controls\dev\WebView2\WebView2-update.md"
 write-host "3. Run `"nuget pack $nuspecPath -OutputDirectory $rootPath\packages`""
 write-host "4. Set `$packagePath to the exact .nupkg path printed by nuget pack; NuGet may normalize a trailing .0 from the filename"
-write-host "5. Obtain the internal and shine-oss feed URLs from Key Vault as documented in controls\dev\WebView2\WebView2-update.md"
-write-host "6. After approval, push the same package to both feeds using those Key Vault values"
+write-host "5. Review docs\publishing\internal-pipeline-resources.md in the internal WinUI source repository for the current feed locations and commands"
+write-host "6. After approval, push the same package to both the private WinUI.Dependencies and public shine-oss WinUI-Dependencies feeds"

@@ -29,6 +29,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public string XamlFeatureControlFlags { get; set; }
         public string EnabledXamlOptionalChanges { get; set; }
         public string DisabledXamlOptionalChanges { get; set; }
+        public bool? XamlTypeInfoHasMetadataProvider { get; set; }
         public HashSet<String> ReferenceAssemblyList { get; private set; }
         public Dictionary<String, Guid> ReferenceAssemblyGuids { get; private set; }
         public Dictionary<String, SaveStatePerXamlFile> XamlPerFileInfo { get; private set; }
@@ -196,6 +197,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private const string XMLNAME_XamlFeatureControlFlags = "XamlFeatureControlFlags";
         private const string XMLNAME_EnabledXamlOptionalChanges = "EnabledXamlOptionalChanges";
         private const string XMLNAME_DisabledXamlOptionalChanges = "DisabledXamlOptionalChanges";
+        private const string XMLNAME_XamlTypeInfoHasMetadataProvider = "XamlTypeInfoHasMetadataProvider";
 
         // ------  private -------------
 
@@ -233,6 +235,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
                                         case XMLNAME_DisabledXamlOptionalChanges:
                                             DisabledXamlOptionalChanges = child.InnerText;
+                                            break;
+
+                                        case XMLNAME_XamlTypeInfoHasMetadataProvider:
+                                            bool hasMetadataProvider;
+                                            if (Boolean.TryParse(child.InnerText, out hasMetadataProvider))
+                                            {
+                                                XamlTypeInfoHasMetadataProvider = hasMetadataProvider;
+                                            }
                                             break;
 
                                         case XMLNAME_ReferenceAssemblyList:
@@ -313,52 +323,63 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         private void SaveFile(string fileName)
         {
-            XmlWriter writer = XmlWriter.Create(fileName);
-            using (writer)
+            AtomicFile.Write(fileName, stream =>
             {
-                writer.WriteStartElement(XMLNAME_XamlCompilerSaveState);
-
-                writer.WriteElementString(XMLNAME_XamlFeatureControlFlags, XamlFeatureControlFlags);
-                writer.WriteElementString(XMLNAME_EnabledXamlOptionalChanges, EnabledXamlOptionalChanges);
-                writer.WriteElementString(XMLNAME_DisabledXamlOptionalChanges, DisabledXamlOptionalChanges);
-
-                // Write: ReferenceAssemblyList
-                writer.WriteStartElement(XMLNAME_ReferenceAssemblyList);
-                if (!String.IsNullOrEmpty(LocalAssemblyName))
+                using (XmlWriter writer = XmlWriter.Create(stream))
                 {
-                    Guid guid;
-                    if (ReferenceAssemblyGuids.TryGetValue(LocalAssemblyName, out guid))
-                    {
-                        writer.WriteStartElement(XMLNAME_LocalAssembly);
-                        writer.WriteAttributeString(XMLNAME_PathName, LocalAssemblyName);
-                        writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
-                        writer.WriteEndElement();
-                    }
+                    WriteState(writer);
                 }
-                foreach (string pathname in ReferenceAssemblyList)
-                {
-                    Guid guid;
-                    if (ReferenceAssemblyGuids.TryGetValue(pathname, out guid))
-                    {
-                        writer.WriteStartElement(XMLNAME_ReferenceAssembly);
-                        writer.WriteAttributeString(XMLNAME_PathName, pathname);
-                        writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
-                        writer.WriteEndElement();
-                    }
-                }
-                writer.WriteEndElement();
+            });
+        }
 
-                // Write: XamlSourceFileDataList
-                writer.WriteStartElement(XMLNAME_XamlSourceFileDataList);
-                foreach (string filename in this.XamlPerFileInfo.Keys)
-                {
-                    SaveStatePerXamlFile perFile = XamlPerFileInfo[filename];
-                    perFile.WriteXmlElement(writer, XMLNAME_XamlSourceFileData);
-                }
-                writer.WriteEndElement();
+        private void WriteState(XmlWriter writer)
+        {
+            writer.WriteStartElement(XMLNAME_XamlCompilerSaveState);
 
-                writer.WriteEndElement();                
+            writer.WriteElementString(XMLNAME_XamlFeatureControlFlags, XamlFeatureControlFlags);
+            writer.WriteElementString(XMLNAME_EnabledXamlOptionalChanges, EnabledXamlOptionalChanges);
+            writer.WriteElementString(XMLNAME_DisabledXamlOptionalChanges, DisabledXamlOptionalChanges);
+            if (XamlTypeInfoHasMetadataProvider.HasValue)
+            {
+                writer.WriteElementString(XMLNAME_XamlTypeInfoHasMetadataProvider, XamlTypeInfoHasMetadataProvider.Value.ToString());
             }
+
+            // Write: ReferenceAssemblyList
+            writer.WriteStartElement(XMLNAME_ReferenceAssemblyList);
+            if (!String.IsNullOrEmpty(LocalAssemblyName))
+            {
+                Guid guid;
+                if (ReferenceAssemblyGuids.TryGetValue(LocalAssemblyName, out guid))
+                {
+                    writer.WriteStartElement(XMLNAME_LocalAssembly);
+                    writer.WriteAttributeString(XMLNAME_PathName, LocalAssemblyName);
+                    writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
+                    writer.WriteEndElement();
+                }
+            }
+            foreach (string pathname in ReferenceAssemblyList)
+            {
+                Guid guid;
+                if (ReferenceAssemblyGuids.TryGetValue(pathname, out guid))
+                {
+                    writer.WriteStartElement(XMLNAME_ReferenceAssembly);
+                    writer.WriteAttributeString(XMLNAME_PathName, pathname);
+                    writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
+                    writer.WriteEndElement();
+                }
+            }
+            writer.WriteEndElement();
+
+            // Write: XamlSourceFileDataList
+            writer.WriteStartElement(XMLNAME_XamlSourceFileDataList);
+            foreach (string filename in this.XamlPerFileInfo.Keys)
+            {
+                SaveStatePerXamlFile perFile = XamlPerFileInfo[filename];
+                perFile.WriteXmlElement(writer, XMLNAME_XamlSourceFileData);
+            }
+            writer.WriteEndElement();
+
+            writer.WriteEndElement();                
         }
     }
 }

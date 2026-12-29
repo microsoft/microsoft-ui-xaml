@@ -138,7 +138,7 @@ namespace Diagnostics {
 //
 //------------------------------------------------------------------------
 
-enum ValueOperation
+enum ValueOperation : int
 {
     ValueOperationDefault = 0x0,
     ValueOperationReevaluate = 0x1,
@@ -601,7 +601,7 @@ public:
     #pragma warning( suppress : 6101 ) // pppReturnAP doesn't get set, but this copy of the function should never be called.
     virtual _Check_return_ XUINT32 GetAPChildren(_Outptr_result_buffer_(return) CAutomationPeer ***pppReturnAP)
     {
-        (pppReturnAP); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pppReturnAP);
         return 0;
     }
 
@@ -787,8 +787,8 @@ public:
 
     virtual _Check_return_ HRESULT SetIsSetByStyle(_In_ const CDependencyProperty* pdp, bool fSet = true)
     {
-        (pdp);  // Ignore the parameter.
-        (fSet); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pdp);
+        UNREFERENCED_PARAMETER(fSet);
         RRETURN(S_OK);
     } // Takes effect only in override
 
@@ -892,6 +892,9 @@ public:
 
     static const std::size_t DefaultSparseArenaSize = 26 * sizeof(SparseValueEntry);
 
+    // Snapshot property indices and reference-holding values for reentrant walks. Plain values are
+    // not read by these walks; leaving them unset avoids deep copies of out-of-line structs and arrays.
+    //
     // ignoreRawIInspectables - Due to a hack in lifetime management of external objects
     // (see CDependencyObject::SetEffectiveValueInSparseStorage), where core drops strong reference and wraps
     // IInspectable and framework is responsible for keeping framework DO and object alive,
@@ -913,18 +916,30 @@ public:
             {
                 EffectiveValue temp;
 
-                // Only known properties should be stored in sparse storage, and known properties should never fail any of the checks in CopyConverted().
-
-                if constexpr (ignoreRawIInspectables)
+                switch (entry.second.value.GetType())
                 {
-                    if (!entry.second.IsRawIInspectable())
+                case valueString:
+                case valueObject:
+                case valueIUnknown:
+                case valueIInspectable:
+                case valueThemeResource:
+                case valueVO:
+                    // Preserve the existing lifetime protection and unboxing of reference-holding values.
+                    if constexpr (ignoreRawIInspectables)
                     {
+                        if (!entry.second.IsRawIInspectable())
+                        {
+                            IFCFAILFAST(temp.CopyFrom(entry.second));
+                        }
+                    }
+                    else
+                    {
+                        // Only known properties are stored here, so CopyConverted cannot fail.
                         IFCFAILFAST(temp.CopyFrom(entry.second));
                     }
-                }
-                else
-                {
-                    IFCFAILFAST(temp.CopyFrom(entry.second));
+                    break;
+                default:
+                    break;
                 }
 
                 result.emplace_back(entry.first, std::move(temp));

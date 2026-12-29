@@ -17,7 +17,6 @@ public:
     winrt::hstring GetClassNameCore();
     winrt::hstring GetNameCore();
     winrt::AutomationControlType GetAutomationControlTypeCore();
-    winrt::hstring GetLocalizedControlTypeCore();
 
     // IRangeValueProvider
     bool IsReadOnly() { return true; }

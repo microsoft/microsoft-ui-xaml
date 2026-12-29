@@ -20,6 +20,7 @@ using Windows.UI;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common;
+using static Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common.RepeaterApiTestGuard;
 
 using Task = System.Threading.Tasks.Task;
 
@@ -304,6 +305,162 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                     visibleRects.Last());
                 visibleRects.Clear();
             });
+        }
+
+        // Scenario: host a 100px-wide ItemsRepeater aligned Left, Center or Right in a 400x300 ScrollPresenter (content
+        //           narrower than the viewport) and call ScrollTo(0, 1000); lay out while ScrollStarting is being raised.
+        // Expected: before the view moves, the layout already gets the destination window (1000 down), shifted left by 0,
+        //           150 or 300px to match the repeater's alignment - the same window the layout gets once scrolling ends.
+        // A failure means: centered or right-aligned lists show blank or wrong items while a scroll to a far offset starts.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ScrollPresenter scroll anticipation adjusts the layout window for a horizontally aligned repeater narrower than the viewport.")]
+        public void ValidateScrollStartingAnticipationForHorizontallyAlignedRepeater()
+        {
+            ValidateScrollStartingAnticipation(isVerticalScroll: true, alignment: (int)HorizontalAlignment.Left, expectedAlignmentShift: 0.0);
+            ValidateScrollStartingAnticipation(isVerticalScroll: true, alignment: (int)HorizontalAlignment.Center, expectedAlignmentShift: 150.0);
+            ValidateScrollStartingAnticipation(isVerticalScroll: true, alignment: (int)HorizontalAlignment.Right, expectedAlignmentShift: 300.0);
+        }
+
+        // Scenario: host a 100px-tall ItemsRepeater aligned Top, Center or Bottom in a 400x300 ScrollPresenter (content
+        //           shorter than the viewport) and call ScrollTo(1000, 0); lay out while ScrollStarting is being raised.
+        // Expected: before the view moves, the layout already gets the destination window (1000 across), shifted up by 0,
+        //           100 or 200px to match the repeater's alignment - the same window the layout gets once scrolling ends.
+        // A failure means: vertically centered or bottom-aligned horizontal lists show blank or wrong items when scrolled.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ScrollPresenter scroll anticipation adjusts the layout window for a vertically aligned repeater shorter than the viewport.")]
+        public void ValidateScrollStartingAnticipationForVerticallyAlignedRepeater()
+        {
+            ValidateScrollStartingAnticipation(isVerticalScroll: false, alignment: (int)VerticalAlignment.Top, expectedAlignmentShift: 0.0);
+            ValidateScrollStartingAnticipation(isVerticalScroll: false, alignment: (int)VerticalAlignment.Center, expectedAlignmentShift: 100.0);
+            ValidateScrollStartingAnticipation(isVerticalScroll: false, alignment: (int)VerticalAlignment.Bottom, expectedAlignmentShift: 200.0);
+        }
+
+        private void ValidateScrollStartingAnticipation(bool isVerticalScroll, int alignment, double expectedAlignmentShift)
+        {
+            const double viewportWidth = 400.0;
+            const double viewportHeight = 300.0;
+            const double targetOffset = 1000.0;
+            var visibleRects = new List<Rect>();
+            var realizationRects = new List<Rect>();
+            ScrollPresenter scrollPresenter = null;
+            ItemsRepeater repeater = null;
+            Rect? anticipatedVisibleRect = null;
+            Rect? anticipatedRealizationRect = null;
+            double offsetWhenStarting = double.NaN;
+            int scrollStartingCount = 0;
+            var scrollCompletedEvent = new AutoResetEvent(false);
+            string context = (isVerticalScroll ? "HorizontalAlignment " + (HorizontalAlignment)alignment : "VerticalAlignment " + (VerticalAlignment)alignment) + ": ";
+            Log.Comment(context);
+
+            // The window expected while scrolling starts and after it ends: the destination offset along the scrolling
+            // axis, and the alignment shift (the repeater is offset inside the wider viewport) along the other axis.
+            var expectedWindow = isVerticalScroll ?
+                new Rect(-expectedAlignmentShift, targetOffset, viewportWidth, viewportHeight) :
+                new Rect(targetOffset, -expectedAlignmentShift, viewportWidth, viewportHeight);
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater() {
+                    Layout = GetMonitoringLayout(isVerticalScroll ? new Size(100, 3000) : new Size(3000, 100), realizationRects, visibleRects),
+                    HorizontalCacheLength = 0.0,
+                    VerticalCacheLength = 0.0
+                };
+
+                if (isVerticalScroll)
+                {
+                    repeater.HorizontalAlignment = (HorizontalAlignment)alignment;
+                }
+                else
+                {
+                    repeater.VerticalAlignment = (VerticalAlignment)alignment;
+                }
+
+                scrollPresenter = new ScrollPresenter {
+                    Content = repeater,
+                    ContentOrientation = ScrollingContentOrientation.None,
+                    Width = viewportWidth,
+                    Height = viewportHeight
+                };
+
+                Content = scrollPresenter;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(isVerticalScroll ? 100.0 : 3000.0, scrollPresenter.ExtentWidth, context + "ExtentWidth");
+                Verify.AreEqual(isVerticalScroll ? 3000.0 : 100.0, scrollPresenter.ExtentHeight, context + "ExtentHeight");
+
+                scrollPresenter.ScrollStarting += (ScrollPresenter sender, ScrollingScrollStartingEventArgs args) =>
+                {
+                    scrollStartingCount++;
+                    offsetWhenStarting = isVerticalScroll ? sender.VerticalOffset : sender.HorizontalOffset;
+                    visibleRects.Clear();
+                    realizationRects.Clear();
+                    // The repeater handled ScrollStarting first (it subscribed during its first measure pass) and
+                    // invalidated its measure with the anticipated window; run that layout pass now.
+                    repeater.UpdateLayout();
+                    if (visibleRects.Count > 0)
+                    {
+                        anticipatedVisibleRect = visibleRects.Last();
+                        anticipatedRealizationRect = realizationRects.Last();
+                    }
+                    // Start from empty lists so the post-scroll check below only sees later layout passes.
+                    visibleRects.Clear();
+                    realizationRects.Clear();
+                };
+                scrollPresenter.ScrollCompleted += (ScrollPresenter sender, ScrollingScrollCompletedEventArgs args) =>
+                {
+                    scrollCompletedEvent.Set();
+                };
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var options = new ScrollingScrollOptions(ScrollingAnimationMode.Disabled, ScrollingSnapPointsMode.Ignore);
+                if (isVerticalScroll)
+                {
+                    scrollPresenter.ScrollTo(0.0, targetOffset, options);
+                }
+                else
+                {
+                    scrollPresenter.ScrollTo(targetOffset, 0.0, options);
+                }
+            });
+            Verify.IsTrue(scrollCompletedEvent.WaitOne(DefaultWaitTimeInMS), context + "Waiting for ScrollCompleted.");
+            CompositionPropertySpy.SynchronouslyTickUIThread(1);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1, scrollStartingCount, context + "ScrollStarting raised once.");
+                Verify.AreEqual(0.0, offsetWhenStarting, context + "The view had not moved yet when ScrollStarting was raised.");
+                Verify.IsTrue(anticipatedVisibleRect.HasValue, context + "A layout pass ran for the anticipated view while ScrollStarting was raised.");
+                VerifyRectsAreClose(expectedWindow, anticipatedVisibleRect.Value, context + "anticipated visible window");
+                VerifyRectsAreClose(expectedWindow, anticipatedRealizationRect.Value, context + "anticipated realization window");
+
+                Verify.AreEqual(targetOffset, isVerticalScroll ? scrollPresenter.VerticalOffset : scrollPresenter.HorizontalOffset, context + "final offset");
+
+                // Independent oracle for the expected window: once the scroll completed, a fresh layout pass gets the
+                // repeater's actual effective viewport, which must equal the window that was anticipated.
+                Log.Comment(context + "layout passes between ScrollStarting and the end of the scroll: " + visibleRects.Count);
+                visibleRects.Clear();
+                repeater.InvalidateMeasure();
+                repeater.UpdateLayout();
+                Verify.IsTrue(visibleRects.Count > 0, context + "A layout pass ran after the scroll.");
+                VerifyRectsAreClose(expectedWindow, visibleRects.Last(), context + "visible window after the scroll");
+
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+        }
+
+        private static void VerifyRectsAreClose(Rect expected, Rect actual, string message)
+        {
+            const double tolerance = 1.0;
+            bool areClose =
+                Math.Abs(expected.X - actual.X) <= tolerance &&
+                Math.Abs(expected.Y - actual.Y) <= tolerance &&
+                Math.Abs(expected.Width - actual.Width) <= tolerance &&
+                Math.Abs(expected.Height - actual.Height) <= tolerance;
+            Verify.IsTrue(areClose, string.Format("{0}: expected {1}, actual {2}", message, expected, actual));
         }
 
         [TestMethod]
@@ -996,6 +1153,126 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
                 testRoutine(data, scrollers, rootRepeater);
             });
+        }
+
+        // Scenario: an ItemsRepeater without any scroller whose virtualizing layout moves its LayoutOrigin by -50px in a
+        //           measure pass. No scroller can perform the matching viewport shift, so the repeater waits for LayoutUpdated
+        //           to give it up. The app replaces the layout with a non-virtualizing one from SizeChanged, i.e. after that
+        //           measure pass and before LayoutUpdated.
+        // Expected: the repeater lays out with the new layout, and once it has settled the abandoned viewport shift of the old
+        //           layout requests no further measure pass of the non-virtualizing layout.
+        // A failure means: a layout switch in the middle of a layout pass would make the repeater track (and keep re-measuring
+        //           for) a viewport shift that only applies to virtualizing layouts.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a pending viewport shift of a virtualizing layout is dropped when the layout is replaced by a non-virtualizing one before LayoutUpdated.")]
+        public void ValidatePendingViewportShiftIsDroppedAfterSwitchToNonVirtualizingLayout()
+        {
+            ItemsRepeater repeater = null;
+            bool shiftOrigin = false;
+            bool switched = false;
+            int virtualizingMeasureCount = 0;
+            int nonVirtualizingMeasureCount = 0;
+            Exception handlerFailure = null;
+            SizeChangedEventHandler sizeChangedHandler = null;
+
+            MockVirtualizingLayout virtualizingLayout = null;
+            MockNonVirtualizingLayout nonVirtualizingLayout = null;
+
+            try
+            {
+                RunGuarded("Create", () =>
+                {
+                    virtualizingLayout = new MockVirtualizingLayout {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            virtualizingMeasureCount++;
+                            if (shiftOrigin)
+                            {
+                                context.LayoutOrigin = new Point(0, -50);
+                                return new Size(100, 150);
+                            }
+                            return new Size(100, 100);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize
+                    };
+
+                    nonVirtualizingLayout = new MockNonVirtualizingLayout {
+                        MeasureLayoutFunc = (availableSize, context) =>
+                        {
+                            nonVirtualizingMeasureCount++;
+                            return new Size(100, 100);
+                        },
+                        ArrangeLayoutFunc = (finalSize, context) => finalSize
+                    };
+
+                    repeater = new ItemsRepeater() {
+                        Layout = virtualizingLayout,
+                        HorizontalAlignment = HorizontalAlignment.Left,
+                        VerticalAlignment = VerticalAlignment.Top
+                    };
+                    Content = repeater;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunGuarded("Shift the layout origin", () =>
+                {
+                    Verify.IsGreaterThan(virtualizingMeasureCount, 0, "The virtualizing layout was measured.");
+                    sizeChangedHandler = (sender, args) =>
+                    {
+                        try
+                        {
+                            if (!switched && shiftOrigin)
+                            {
+                                switched = true;
+                                repeater.Layout = nonVirtualizingLayout;
+                            }
+                        }
+                        catch (Exception e)
+                        {
+                            handlerFailure = handlerFailure ?? e;
+                        }
+                    };
+                    repeater.SizeChanged += sizeChangedHandler;
+                    shiftOrigin = true;
+                    virtualizingLayout.InvalidateMeasure();
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                int settledMeasureCount = -1;
+                RunGuarded("Switched", () =>
+                {
+                    Verify.IsNull(handlerFailure, "The SizeChanged handler switched the layout without an exception: " + handlerFailure);
+                    Verify.IsTrue(switched, "The repeater's size change raised SizeChanged after the shifted measure pass.");
+                    Verify.AreSame(nonVirtualizingLayout, repeater.Layout, "The non-virtualizing layout is in use.");
+                    Log.Comment($"Measure passes: virtualizing {virtualizingMeasureCount}, non-virtualizing {nonVirtualizingMeasureCount}");
+                    Verify.IsGreaterThan(nonVirtualizingMeasureCount, 0, "The repeater was measured with the non-virtualizing layout.");
+                    Verify.AreEqual(100.0, repeater.ActualHeight, "The repeater has the size the non-virtualizing layout asked for.");
+                    settledMeasureCount = nonVirtualizingMeasureCount;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunGuarded("Settled", () =>
+                {
+                    Content.UpdateLayout();
+                    Verify.AreEqual(settledMeasureCount, nonVirtualizingMeasureCount, "No further measure pass is requested once the repeater has settled.");
+                    Verify.AreEqual(1, nonVirtualizingMeasureCount, "The layout switch caused exactly one measure pass of the non-virtualizing layout.");
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (repeater != null && sizeChangedHandler != null)
+                    {
+                        repeater.SizeChanged -= sizeChangedHandler;
+                    }
+                    Content = null;
+                });
+                IdleSynchronizer.Wait();
+            }
         }
 
         private static VirtualizingLayout GetMonitoringLayout(Size desiredSize, List<Rect> realizationRects, List<Rect> visibleRects)

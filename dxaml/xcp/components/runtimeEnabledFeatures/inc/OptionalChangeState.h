@@ -28,6 +28,9 @@ namespace OptionalChangeState
     constexpr int BitIndex_OptimizeApplyStyles = 1;
     constexpr int BitIndex_DefaultStyleOptimizations = 2;
     constexpr int BitIndex_DeferContextFlyoutInit = 3;
+    constexpr int BitIndex_GamepadKeyRouting = 4;
+    constexpr int BitIndex_CollectionMoveNotifications = 5;
+    constexpr int BitIndex_SymbolIconNoGridOptimization = 6;
 
     inline bool IsOptionalChangeEnabled(int bitIndex)
     {
@@ -53,5 +56,20 @@ namespace OptionalChangeState
     inline bool IsDeferContextFlyoutInitEnabled()
     {
         return IsOptionalChangeEnabled(BitIndex_DeferContextFlyoutInit) || IsPerfOptInEnabled();
+    }
+
+    inline bool IsGamepadKeyRoutingEnabled()
+    {
+        return IsOptionalChangeEnabled(BitIndex_GamepadKeyRouting);
+    }
+
+    inline bool IsCollectionMoveNotificationsEnabled()
+    {
+        return IsOptionalChangeEnabled(BitIndex_CollectionMoveNotifications);
+    }
+
+    inline bool IsSymbolIconNoGridOptimizationEnabled()
+    {
+        return IsOptionalChangeEnabled(BitIndex_SymbolIconNoGridOptimization) || IsPerfOptInEnabled();
     }
 }

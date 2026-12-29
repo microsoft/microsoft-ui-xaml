@@ -10,7 +10,7 @@ using System.Linq;
 using System.Reflection.Adds;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
-using Debug = Microsoft.UI.Xaml.Markup.Compiler.Lmr.Internal.Debug;
+using Debug = System.Diagnostics.Debug;
 
 using System.Reflection;
 using Type = System.Type;
@@ -61,17 +61,17 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
 
         #region ISZArrayTypeProvider<Type>
 
-        public Type GetSZArrayType(Type elementType) => elementType.MakeArrayType();
+        public Type GetSZArrayType(Type elementType) => elementType.MakeArrayTypeLmr();
 
         #endregion
 
         #region IConstructedTypeProvider<Type>
 
         public Type GetGenericInstantiation(Type genericType, ImmutableArray<Type> typeArguments)
-            => genericType.MakeGenericType(typeArguments.ToArray());
+            => genericType.MakeGenericTypeLmr(typeArguments.ToArray());
 
         public Type GetArrayType(Type elementType, ArrayShape shape)
-            => elementType.MakeArrayType(shape.Rank);
+            => elementType.MakeArrayTypeLmr(shape.Rank);
 
         public Type GetByReferenceType(Type elementType) => elementType.MakeByRefType();
 

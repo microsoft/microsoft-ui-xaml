@@ -68,7 +68,7 @@ namespace DirectUI
     enum class ApplicationHighContrastAdjustment 
     {
         None = 0x0,
-        Auto = 0xFFFFFFFF,
+        Auto = -1,
     };
     DEFINE_ENUM_FLAG_OPERATORS(ApplicationHighContrastAdjustment);
 
@@ -610,6 +610,24 @@ namespace DirectUI
     };
     DEFINE_ENUM_FLAG_OPERATORS(CollectionChangeType);
 
+    enum class CollectionViewSortDirection : uint8_t
+    {
+        Ascending = 0,
+        Descending = 1,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(CollectionViewSortDirection);
+
+    enum class CollectionViewStringComparison : uint8_t
+    {
+        CurrentCulture = 0,
+        CurrentCultureIgnoreCase = 1,
+        InvariantCulture = 2,
+        InvariantCultureIgnoreCase = 3,
+        Ordinal = 4,
+        OrdinalIgnoreCase = 5,
+    };
+    DEFINE_ENUM_FLAG_OPERATORS(CollectionViewStringComparison);
+
     enum class ColorInterpolationMode : uint8_t
     {
         ScRgbLinearInterpolation = 0,
@@ -722,7 +740,7 @@ namespace DirectUI
         Bold = 0x1,
         Italic = 0x2,
         Underline = 0x4,
-        All = 0xFFFFFFFF,
+        All = -1,
     };
     DEFINE_ENUM_FLAG_OPERATORS(DisabledFormattingAccelerators);
 
@@ -790,8 +808,8 @@ namespace DirectUI
     enum class ElementHighContrastAdjustment 
     {
         None = 0x0,
-        Application = 0x80000000,
-        Auto = 0xFFFFFFFF,
+        Application = (-2147483647 - 1),
+        Auto = -1,
     };
     DEFINE_ENUM_FLAG_OPERATORS(ElementHighContrastAdjustment);
 
@@ -2212,6 +2230,9 @@ namespace DirectUI
         OptimizeApplyStyles = 61697456,
         DefaultStyleOptimizations = 60995620,
         DeferContextFlyoutInit = 61098986,
+        GamepadKeyRouting = 63117108,
+        CollectionMoveNotifications = 1503,
+        SymbolIconNoGridOptimization = 66119899,
     };
     DEFINE_ENUM_FLAG_OPERATORS(XamlChangeId);
 

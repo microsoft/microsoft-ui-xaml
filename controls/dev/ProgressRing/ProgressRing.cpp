@@ -41,6 +41,7 @@ winrt::AutomationPeer ProgressRing::OnCreateAutomationPeer()
 
 void ProgressRing::OnApplyTemplate()
 {
+    m_defaultSource = {};
     winrt::IControlProtected controlProtected{ *this };
 
     m_layoutRoot.set(GetTemplateChildT<winrt::Grid>(s_LayoutRootName, controlProtected));
@@ -218,8 +219,14 @@ void ProgressRing::SetAnimatedVisualPlayerSource()
             // Check if custom indeterminate animation source is set.
             if (!IndeterminateSource())
             {
-                // Set default indeterminate animation source.
-                player.Source(winrt::make<AnimatedVisuals::ProgressRingIndeterminate>());
+                const auto defaultSource = m_defaultSource.get();
+                if (!defaultSource || !m_defaultSourceIsIndeterminate || defaultSource != player.Source())
+                {
+                    const auto source = winrt::make<AnimatedVisuals::ProgressRingIndeterminate>();
+                    m_defaultSource = winrt::make_weak(source);
+                    m_defaultSourceIsIndeterminate = true;
+                    player.Source(source);
+                }
 
                 if (const auto progressRingAnimation = player.Source())
                 {
@@ -230,6 +237,7 @@ void ProgressRing::SetAnimatedVisualPlayerSource()
             else
             {
                 // Set custom indeterminate animation source.
+                m_defaultSource = {};
                 player.Source(IndeterminateSource());
             }
         }
@@ -238,8 +246,14 @@ void ProgressRing::SetAnimatedVisualPlayerSource()
             // Check if custom determinate animation source is set.
             if (!DeterminateSource())
             {
-                // Set default determinate animation source.
-                player.Source(winrt::make<AnimatedVisuals::ProgressRingDeterminate>());
+                const auto defaultSource = m_defaultSource.get();
+                if (!defaultSource || m_defaultSourceIsIndeterminate || defaultSource != player.Source())
+                {
+                    const auto source = winrt::make<AnimatedVisuals::ProgressRingDeterminate>();
+                    m_defaultSource = winrt::make_weak(source);
+                    m_defaultSourceIsIndeterminate = false;
+                    player.Source(source);
+                }
 
                 if (const auto progressRingAnimation = player.Source())
                 {
@@ -250,6 +264,7 @@ void ProgressRing::SetAnimatedVisualPlayerSource()
             else
             {
                 // Set custom determinate animation source.
+                m_defaultSource = {};
                 player.Source(DeterminateSource());
             }
         }      
@@ -273,10 +288,9 @@ void ProgressRing::SetLottieForegroundColor(const winrt::IAnimatedVisualSource a
         }
     }();
 
-    if (const auto progressRingAnimation = animatedVisualSource.try_as<AnimatedVisuals::ProgressRingIndeterminate>())
-    {
-        progressRingAnimation->GetThemeProperties(compositor).InsertVector4(s_ForegroundName, SharedHelpers::RgbaColor(foregroundColor));
-    }
+    GetLottieThemeProperties(animatedVisualSource, compositor).InsertVector4(
+        s_ForegroundName,
+        SharedHelpers::RgbaColor(foregroundColor));
 }
 
 void ProgressRing::SetLottieBackgroundColor(const winrt::IAnimatedVisualSource animatedVisualSource)
@@ -296,10 +310,21 @@ void ProgressRing::SetLottieBackgroundColor(const winrt::IAnimatedVisualSource a
         }
     }();
 
-    if (const auto progressRingAnimation = animatedVisualSource.try_as<AnimatedVisuals::ProgressRingIndeterminate>())
+    GetLottieThemeProperties(animatedVisualSource, compositor).InsertVector4(
+        s_BackgroundName,
+        SharedHelpers::RgbaColor(backgroundColor));
+}
+
+winrt::CompositionPropertySet ProgressRing::GetLottieThemeProperties(
+    const winrt::IAnimatedVisualSource& animatedVisualSource,
+    const winrt::Compositor& compositor)
+{
+    if (IsIndeterminate())
     {
-        progressRingAnimation->GetThemeProperties(compositor).InsertVector4(s_BackgroundName, SharedHelpers::RgbaColor(backgroundColor));
+        return winrt::get_self<AnimatedVisuals::ProgressRingIndeterminate>(animatedVisualSource)->GetThemeProperties(compositor);
     }
+
+    return winrt::get_self<AnimatedVisuals::ProgressRingDeterminate>(animatedVisualSource)->GetThemeProperties(compositor);
 }
 
 void ProgressRing::UpdateLottieProgress()

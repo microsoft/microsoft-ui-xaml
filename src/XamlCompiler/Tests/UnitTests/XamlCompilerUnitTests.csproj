@@ -1,140 +1,236 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <!-- Copyright (c) Microsoft Corporation.
  Licensed under the MIT License. -->
-<Project ToolsVersion="12.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
-  <PropertyGroup Condition="'$(Configuration)' == 'Debug'" />
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'" />
+<!--
+  The XAML compiler unit tests, run on CoreCLR against the IL build of the compiler executable (XamlCompiler.dll, from
+  Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj): the code the Native AOT compiler (XamlCompiler.exe) is compiled from, so
+  these tests cover it without having to run the test framework itself on Native AOT. The Native AOT binary itself is validated end
+  to end by ..\RunNativeCompilerTests.ps1. Run with src\XamlCompiler\runtests.cmd; see README.md.
+-->
+<Project Sdk="Microsoft.NET.Sdk" InitialTargets="InvalidateXamlCompilerUnitTestPayload">
   <PropertyGroup>
-    <DebugSymbols>true</DebugSymbols>
-    <PlatformTarget>AnyCPU</PlatformTarget>
-    <ProjectGuid>{6AC93711-0481-4941-A6B8-5C456D24A31F}</ProjectGuid>
-    <OutputType>Library</OutputType>
-    <UseVSVersion>true</UseVSVersion>
-    <RootNamespace>UnitTests</RootNamespace>
+    <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>UnitTests</AssemblyName>
-    <SccProjectName>SAK</SccProjectName>
-    <SccLocalPath>SAK</SccLocalPath>
-    <SccAuxPath>SAK</SccAuxPath>
-    <SccProvider>SAK</SccProvider>
-    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
-    <TargetFrameworkProfile />
+    <RootNamespace>UnitTests</RootNamespace>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <!-- The Native AOT compiler runs with invariant globalization (see Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj), so do the tests -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- FixMasters.cs (the masters tool, compiled in for FixMastersTests) has its own Main -->
+    <GenerateProgramFile>false</GenerateProgramFile>
+    <NoWarn>$(NoWarn);MSTEST0053</NoWarn>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Platform)' == 'x64'">
-    <DefineConstants>DO_NOT_USE_GENXBF</DefineConstants>
+    <DefineConstants>$(DefineConstants);DO_NOT_USE_GENXBF</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="Microsoft.Build.Framework" />
-    <Reference Include="Microsoft.VisualStudio.QualityTools.UnitTestFramework" />
-    <Reference Include="System" />
-    <Reference Include="System.Windows" />
-    <Reference Include="System.Xml" />
+    <Compile Include="*.cs" />
+    <Compile Include="..\..\Tools\FixMasters\FixMasters.cs">
+      <Link>FixMasters.cs</Link>
+    </Compile>
+    <!-- The codegen-to-masters mapping CodegenTests reads, staged next to the test assembly so the codegen tests also work from a test payload -->
+    <None Include="CodegenTargets.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\Targets\Microsoft.UI.Xaml.Markup.Compiler.interop.targets">
+      <Link>Targets\Microsoft.UI.Xaml.Markup.Compiler.interop.targets</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Include="..\..\..\..\packaging\build\Microsoft.WinUI.targets">
+      <Link>Targets\Microsoft.WinUI.targets</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
-    <CodeAnalysisDependentAssemblyPaths Condition=" '$(VS100COMNTOOLS)' != '' " Include="$(VS100COMNTOOLS)..\IDE\PrivateAssemblies">
-      <Visible>False</Visible>
-    </CodeAnalysisDependentAssemblyPaths>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="MSTest.TestAdapter" Version="3.11.1" />
+    <PackageReference Include="MSTest.TestFramework" Version="3.11.1" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.11.0" />
+    <PackageReference Include="Microsoft.Build.Framework" Version="15.8.166" />
+    <PackageReference Include="Microsoft.Build.Utilities.Core" Version="15.8.166" />
+    <!-- EnableWin32CodegenTests evaluates the XAML compiler targets -->
+    <PackageReference Include="Microsoft.Build" Version="15.8.166" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="XbfGeneratorTests.cs" />
-    <Compile Include="CodegenTests.cs" />
-    <Compile Include="ConditionalsTests.cs" />
-    <Compile Include="BindPathParserTests.cs" />
-    <Compile Include="CodeCoverage.cs" />
-    <Compile Include="CodeGeneratorProjectContext.cs" />
-    <Compile Include="CodeGeneratorTests.cs" />
-    <Compile Include="HarvesterTests.cs" />
-    <Compile Include="KnownBugs.cs" />
-    <Compile Include="MultipleViewTests.cs" />
-    <Compile Include="StaticResourceTests.cs" />
-    <Compile Include="TestHelper.cs" />
-    <Compile Include="SchemaTests.cs" />
-    <Compile Include="TypeCollectorTests.cs" />
-    <Compile Include="UnitTests.cs" />
-    <Compile Include="NameTests.cs" />
-    <Compile Include="ValidatorTests.cs" />
+    <!--
+      The CompileXaml task under test (TaskTests.cs), as packaged by Tasks\Microsoft.UI.Xaml.Markup.Compiler.Tasks.csproj (built by
+      XamlCompiler.sln, like the compiler): not a ProjectReference, which would build the Native AOT compiler as part of the tests.
+    -->
+    <Reference Include="Microsoft.UI.Xaml.Markup.Compiler.Tasks">
+      <HintPath>$(ToolsPackageLocation)\Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <!-- The free-threaded IDE host object interface the tests implement, embedded like in the task (see IdeHostFileManager) -->
+    <PackageDownload Include="Microsoft.VisualStudio.ProjectSystem" Version="[$(MicrosoftVisualStudioProjectSystemVersion)]" />
+    <Reference Include="Microsoft.VisualStudio.ProjectSystem.Interop">
+      <HintPath>$(NugetPackageDirectory)\Microsoft.VisualStudio.ProjectSystem\$(MicrosoftVisualStudioProjectSystemVersion)\lib\net46\Microsoft.VisualStudio.ProjectSystem.Interop.dll</HintPath>
+      <EmbedInteropTypes>true</EmbedInteropTypes>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="XamlCompilerProxies\XamlCompilerProxies.csproj">
+      <!-- Tests/Directory.Build.props defaults ProjectReference Private=false for non-exe projects, but the tests load it at runtime -->
+      <Private>true</Private>
+    </ProjectReference>
+    <!-- Build dependencies only, consumed as files by PrepareXamlCompilerUnitTestPayload -->
+    <ProjectReference Include="$(ProjectRoot)eng\BuildGenXbfForMSBuild\BuildGenXbfForMSBuild.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <ExcludeAssets>all</ExcludeAssets>
+      <Private>false</Private>
+      <Properties>CurrentSolutionConfigurationContents=;ShouldUnsetParentConfigurationAndPlatform=false</Properties>
+    </ProjectReference>
     <ProjectReference Include="LibManagedDll\LibManagedDll.csproj">
-      <Project>{5D3B1E5D-9995-4FBE-88E9-2A36B2970307}</Project>
-      <Name>LibManagedDll</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <ExcludeAssets>all</ExcludeAssets>
+      <Private>false</Private>
     </ProjectReference>
     <ProjectReference Include="LibManagedDllSatellite\LibManagedDllSatellite.csproj">
-      <Project>{0CA38FA1-0403-4576-9EDF-7B1E81F60857}</Project>
-      <Name>LibManagedDllSatellite</Name>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <ExcludeAssets>all</ExcludeAssets>
+      <Private>false</Private>
+    </ProjectReference>
+    <ProjectReference Include="FakeXamlCompiler\FakeXamlCompiler.csproj">
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <ExcludeAssets>all</ExcludeAssets>
+      <Private>false</Private>
     </ProjectReference>
     <ProjectReference Include="LibManagedWinmd\LibManagedWinmd.csproj">
-      <Project>{9E20EC9E-B908-4245-87EA-C642ECDF843C}</Project>
-      <Name>LibManagedWinmd</Name>
-    </ProjectReference>
-    <!-- TODO: mult-targeting mismatch causing build error:
-    MSB4057: The target "GetTargetPathWithTargetPlatformMoniker" does not exist in the project.
-    <ProjectReference Include="..\..\BuildTasks\Microsoft.UI.Xaml.Markup.Compiler.csproj">
-      <Project>{fedfeea3-0e03-4798-bc77-a70ba8659a09}</Project>
-      <Name>Microsoft.UI.Xaml.Markup.Compiler</Name>
-    </ProjectReference> -->
-    <ProjectReference Include="..\XamlCompilerProxies\XamlCompilerProxies.csproj">
-      <Project>{f292fa71-2b98-4ccf-9f2e-5f21936d3715}</Project>
-      <Name>XamlCompilerProxies</Name>
-    </ProjectReference>
-    <ProjectReference Include="..\..\..\..\MergedWinMD\MergedWinMD.vcxproj">
-      <Project>{52b2ed64-1cfc-401b-8c5b-6d1e1deadf98}</Project>
-      <Name>MergedWinMD</Name>
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-      <OutputItemType>Content</OutputItemType>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <ExcludeAssets>all</ExcludeAssets>
+      <Private>false</Private>
     </ProjectReference>
-    <ProjectReference Include="..\..\..\..\dxaml\xcp\tools\GenXbfDLL\GenXbf.vcxproj">
-      <Project>{42577057-854d-443d-ab59-f4e44c8f5207}</Project>
-      <Name>GenXbf</Name>
+    <ProjectReference Include="$(ProjectRoot)MergedWinMD\MergedWinMD.vcxproj">
       <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-      <OutputItemType>Content</OutputItemType>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+      <ExcludeAssets>all</ExcludeAssets>
+      <Private>false</Private>
     </ProjectReference>
   </ItemGroup>
-  <ItemGroup>
-    <Service Include="{82A7F48D-3B50-4B1E-B82E-3ADA8210C358}" />
-  </ItemGroup>
-  <!--Note: these must be imported after the OutputPath is set-->
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <ItemGroup>
     <TestMasters Include="..\..\TestMasters\**\*" InProject="false" />
   </ItemGroup>
-  <Target Name="BeforeBuild" BeforeTargets="Build">
+  <Target Name="StageXamlCompilerTestMasters" AfterTargets="Build">
     <ItemGroup>
       <FileWrites Include="@(TestMasters->'$(OutDir)TestMasters\%(RecursiveDir)%(Filename)%(Extension)')" />
     </ItemGroup>
-  </Target>
-  <Target Name="AfterBuild" AfterTargets="Build" Inputs="@(TestMasters)" Outputs="@(TestMasters->'$(OutDir)TestMasters\%(RecursiveDir)%(Filename)%(Extension)')">
+    <!-- Always restage: deleted or moved masters must disappear from the test payload. -->
+    <RemoveDir Directories="$(OutDir)TestMasters\RegressionProjects" />
     <Copy SourceFiles="@(TestMasters)" DestinationFolder="$(OutDir)TestMasters\%(RecursiveDir)" ContinueOnError="false" />
   </Target>
-  <!-- Copy pre-built native artifacts (GenXbf.dll, compiler DLL) to the test output directory.
-       These are produced by the main repo build (build.cmd) and must exist before running tests. -->
-  <Target Name="CopyPrebuiltArtifacts" AfterTargets="Build">
+  <!-- Inside the targets: $(OutDir) only gets the project name appended (GenerateProjectSpecificOutputFolder) after this file -->
+  <Target Name="InvalidateXamlCompilerUnitTestPayload" BeforeTargets="PrepareForBuild">
     <PropertyGroup>
-      <GenXbfSourceDir>$(ProjectRoot)BuildOutput\bin\GenXBF\x64\</GenXbfSourceDir>
-      <!-- Use ArtifactsBinDir from the repo build system, or derive platform/config from MSBuild properties -->
-      <CompilerSourceDir Condition="'$(ArtifactsBinDir)' != ''">$(ArtifactsBinDir)Product\Microsoft.UI.Xaml.Markup.Compiler\net472\</CompilerSourceDir>
-
-      <!-- When building standalone, derive platform/config from MSBuild properties (mirrors eng/configuration.props) -->
-      <_FallbackPlatform Condition="'$(Platform)' == 'x64'">amd64</_FallbackPlatform>
-      <_FallbackPlatform Condition="'$(Platform)' == 'Win32'">x86</_FallbackPlatform>
-      <_FallbackPlatform Condition="'$(Platform)' == 'ARM64'">arm64</_FallbackPlatform>
-      <_FallbackPlatform Condition="'$(Platform)' == 'AnyCPU'">amd64</_FallbackPlatform>
-      <_FallbackPlatform Condition="'$(_FallbackPlatform)' == ''">amd64</_FallbackPlatform>
-
-      <_FallbackConfig Condition="'$(Configuration)' == 'Release'">fre</_FallbackConfig>
-      <_FallbackConfig Condition="'$(_FallbackConfig)' == ''">chk</_FallbackConfig>
-
-      <CompilerSourceDir Condition="'$(CompilerSourceDir)' == '' or !Exists('$(CompilerSourceDir)')">$(ProjectRoot)BuildOutput\bin\$(_FallbackPlatform)$(_FallbackConfig)\Product\Microsoft.UI.Xaml.Markup.Compiler\net472\</CompilerSourceDir>
-      <ProductDir Condition="'$(ArtifactsBinDir)' != ''">$(ArtifactsBinDir)Product\</ProductDir>
-      <ProductDir Condition="'$(ProductDir)' == '' or !Exists('$(ProductDir)')">$(ProjectRoot)BuildOutput\bin\$(_FallbackPlatform)$(_FallbackConfig)\Product\</ProductDir>
+      <XamlCompilerUnitTestPayloadMarker>$(OutDir)XamlCompilerUnitTests.payload.complete</XamlCompilerUnitTestPayloadMarker>
     </PropertyGroup>
-    <Copy SourceFiles="$(GenXbfSourceDir)GenXbf.dll" DestinationFolder="$(OutDir)" ContinueOnError="true" Condition="Exists('$(GenXbfSourceDir)GenXbf.dll')" />
-    <Copy SourceFiles="$(CompilerSourceDir)Microsoft.UI.Xaml.Markup.Compiler.dll" DestinationFolder="$(OutDir)" ContinueOnError="true" Condition="Exists('$(CompilerSourceDir)Microsoft.UI.Xaml.Markup.Compiler.dll')" />
-    <Copy SourceFiles="$(ProductDir)Microsoft.UI.Xaml.winmd" DestinationFolder="$(OutDir)" ContinueOnError="true" Condition="Exists('$(ProductDir)Microsoft.UI.Xaml.winmd')" />
-    <Copy SourceFiles="$(ProductDir)Microsoft.UI.winmd" DestinationFolder="$(OutDir)" ContinueOnError="true" Condition="Exists('$(ProductDir)Microsoft.UI.winmd')" />
-    <Copy SourceFiles="$(ProductDir)Microsoft.UI.dll" DestinationFolder="$(OutDir)" ContinueOnError="true" Condition="Exists('$(ProductDir)Microsoft.UI.dll')" />
-    <Copy SourceFiles="$(ProductDir)Microsoft.ui.xaml.dll" DestinationFolder="$(OutDir)" ContinueOnError="true" Condition="Exists('$(ProductDir)Microsoft.ui.xaml.dll')" />
+    <Delete Files="$(XamlCompilerUnitTestPayloadMarker)" />
+  </Target>
+  <!--
+    Assemble a complete, runnable payload after the project references have finished building: the compiler under test and its
+    dependency closure (the IL output folder of Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj, built by XamlCompiler.sln),
+    the product metadata, the user assemblies the tests compile against, GenXbf and the reference assembly closures (see TestHelper).
+  -->
+  <Target Name="PrepareXamlCompilerUnitTestPayload" AfterTargets="StageXamlCompilerTestMasters">
+    <PropertyGroup>
+      <XamlCompilerUnitTestPayloadMarker>$(OutDir)XamlCompilerUnitTests.payload.complete</XamlCompilerUnitTestPayloadMarker>
+      <_GenXbfPlatform Condition="'$(Platform)' == 'Win32' or '$(Platform)' == 'x86'">x86</_GenXbfPlatform>
+      <_GenXbfPlatform Condition="'$(Platform)' == 'ARM64'">ARM64</_GenXbfPlatform>
+      <_GenXbfPlatform Condition="'$(Platform)' == 'ARM64EC'">x64</_GenXbfPlatform>
+      <_GenXbfPlatform Condition="'$(_GenXbfPlatform)' == ''">x64</_GenXbfPlatform>
+      <_RequiresGenXbf Condition="'$(Platform)' != 'x64'">true</_RequiresGenXbf>
+      <GenXbfSourceDir>$(ToolsPackageLocation)\$(_GenXbfPlatform)\</GenXbfSourceDir>
+      <LibManagedOutputRoot>$(ArtifactsObjDir)src\XamlCompiler\Tests\UnitTests\</LibManagedOutputRoot>
+      <!-- The IL output folder of Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable.csproj (see its OutDir) -->
+      <CompilerSourceDir>$(ArtifactsObjDir)src\XamlCompiler\Exe\Microsoft.UI.Xaml.Markup.Compiler.Executable\</CompilerSourceDir>
+      <ProductDir Condition="'$(ArtifactsBinDir)' != ''">$(ArtifactsBinDir)Product\</ProductDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_RequiredTopLevelPayloadInput Include="$(CompilerSourceDir)XamlCompiler.dll" />
+      <_RequiredTopLevelPayloadInput Include="$(ProductDir)Microsoft.UI.Xaml.winmd" />
+      <_RequiredTopLevelPayloadInput Include="$(ProductDir)Microsoft.UI.winmd" />
+      <_RequiredTopLevelPayloadInput Include="$(LibManagedOutputRoot)LibManagedDll\LibManagedDll\LibManagedDll.dll" />
+      <_RequiredTopLevelPayloadInput Include="$(LibManagedOutputRoot)LibManagedDllSatellite\LibManagedDllSatellite\LibManagedDllSatellite.dll" />
+      <_RequiredTopLevelPayloadInput Include="$(LibManagedOutputRoot)LibManagedWinmd\LibManagedWinmd\LibManagedWinmd.winmd" />
+      <_OptionalTopLevelPayloadInput Include="$(GenXbfSourceDir)GenXbf.dll" Condition="Exists('$(GenXbfSourceDir)GenXbf.dll')" />
+      <_OptionalTopLevelPayloadInput Include="$(ProductDir)Microsoft.UI.dll" Condition="Exists('$(ProductDir)Microsoft.UI.dll')" />
+      <_OptionalTopLevelPayloadInput Include="$(ProductDir)Microsoft.ui.xaml.dll" Condition="Exists('$(ProductDir)Microsoft.ui.xaml.dll')" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_RequiredTopLevelPayloadInput.Identity)')"
+           Text="Required XamlCompiler unit-test payload input not found: %(_RequiredTopLevelPayloadInput.Identity). Build XamlCompiler.sln, then build XamlCompilerTests.sln." />
+    <Error Condition="'$(_RequiresGenXbf)' == 'true' and !Exists('$(GenXbfSourceDir)GenXbf.dll')"
+           Text="Required GenXbf.dll not found at '$(GenXbfSourceDir)GenXbf.dll'." />
+    <Copy SourceFiles="@(_RequiredTopLevelPayloadInput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_OptionalTopLevelPayloadInput)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <!-- The dependency closure of the compiler (System.CodeDom, ...). The compiler is loaded with
+         Assembly.LoadFrom (see ProxyHelper), which resolves dependencies that aren't in the test's deps.json from its own folder. -->
+    <ItemGroup>
+      <_XamlCompilerToolDependencies Include="$(CompilerSourceDir)*.dll" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_XamlCompilerToolDependencies)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    <!-- The stand-in compiler the CompileXaml task tests run (see TaskTests) -->
+    <ItemGroup>
+      <_FakeXamlCompilerFile Include="$(LibManagedOutputRoot)FakeXamlCompiler\FakeXamlCompiler\FakeXamlCompiler.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_FakeXamlCompilerFile)" DestinationFolder="$(OutDir)FakeXamlCompiler\" SkipUnchangedFiles="true" />
+    <!-- Also where the task looks for the compiler when it isn't given one: next to the task assembly, like in the package -->
+    <Copy SourceFiles="@(_FakeXamlCompilerFile)" DestinationFiles="@(_FakeXamlCompilerFile->'$(OutDir)win-x64\%(Filename)%(Extension)'->Replace('\FakeXamlCompiler.exe', '\XamlCompiler.exe'))" SkipUnchangedFiles="true" />
+
+    <!-- The reference closures of the user assemblies the tests compile against (see TestHelper) -->
+    <PropertyGroup>
+      <ProjectionReferencesDir>$(OutDir)ProjectionReferences\</ProjectionReferencesDir>
+      <FrameworkReferencesDir>$(OutDir)FrameworkReferences\</FrameworkReferencesDir>
+      <_SdkNetRefPackVersion>$(WindowsTargetPlatformVersion.TrimEnd('0'))$(MicrosoftWindowsSDKNetRefPackVersionSuffixOverride)</_SdkNetRefPackVersion>
+      <_SdkNetRefPackDir>$(NugetPackageDirectory)\microsoft.windows.sdk.net.ref\$(_SdkNetRefPackVersion)\lib\net6.0\</_SdkNetRefPackDir>
+      <_IxpProjectionDir>$(LiftedIXPPackagePath)\lib\net6.0-windows$(CurrentLiftedIXPTargetPlatformVersion)\</_IxpProjectionDir>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ManagedProjectionReference Include="$(ProductDir)Microsoft.WinUI.dll" />
+      <_ManagedProjectionReference Include="$(_SdkNetRefPackDir)Microsoft.Windows.SDK.NET.dll" />
+      <_ManagedProjectionReference Include="$(_SdkNetRefPackDir)WinRT.Runtime.dll" />
+      <_ManagedProjectionReference Include="$(_IxpProjectionDir)Microsoft.InteractiveExperiences.Projection.dll" />
+    </ItemGroup>
+    <MSBuild Projects="$(MSBuildProjectDirectory)\LibManagedDll\LibManagedDll.csproj"
+             Targets="GetNetCoreFrameworkReferences"
+             Properties="Configuration=$(Configuration);Platform=$(Platform)">
+      <Output TaskParameter="TargetOutputs" ItemName="_NetCoreFrameworkReference" />
+    </MSBuild>
+    <Error Condition="!Exists('%(_ManagedProjectionReference.FullPath)')"
+           Text="Managed projection reference not found: %(_ManagedProjectionReference.FullPath). The unit tests cannot resolve LibManagedDll's type closure without it." />
+    <Error Condition="'@(_NetCoreFrameworkReference)' == ''"
+           Text="No .NET reference assemblies were resolved by LibManagedDll. Restore LibManagedDll before staging the unit-test payload." />
+    <Copy SourceFiles="@(_ManagedProjectionReference)" DestinationFolder="$(ProjectionReferencesDir)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(_NetCoreFrameworkReference)" DestinationFolder="$(FrameworkReferencesDir)" SkipUnchangedFiles="true" />
+    <ItemGroup>
+      <_RequiredPayloadOutput Include="$(OutDir)UnitTests.dll" />
+      <_RequiredPayloadOutput Include="$(OutDir)Win8Xaml.CompilerProxies.dll" />
+      <_RequiredPayloadOutput Include="$(OutDir)XamlCompiler.dll" />
+      <_RequiredPayloadOutput Include="$(OutDir)Microsoft.UI.Xaml.Markup.Compiler.Tasks.dll" />
+      <_RequiredPayloadOutput Include="$(OutDir)FakeXamlCompiler\FakeXamlCompiler.exe" />
+      <_RequiredPayloadOutput Include="$(OutDir)win-x64\XamlCompiler.exe" />
+      <_RequiredPayloadOutput Include="$(OutDir)Microsoft.UI.Xaml.winmd" />
+      <_RequiredPayloadOutput Include="$(OutDir)Microsoft.UI.winmd" />
+      <_RequiredPayloadOutput Include="$(OutDir)LibManagedDll.dll" />
+      <_RequiredPayloadOutput Include="$(OutDir)LibManagedDllSatellite.dll" />
+      <_RequiredPayloadOutput Include="$(OutDir)LibManagedWinmd.winmd" />
+      <_RequiredPayloadOutput Include="$(ProjectionReferencesDir)Microsoft.WinUI.dll" />
+      <_RequiredPayloadOutput Include="$(FrameworkReferencesDir)System.Runtime.dll" />
+      <_RequiredPayloadOutput Include="$(OutDir)GenXbf.dll" Condition="'$(_RequiresGenXbf)' == 'true'" />
+    </ItemGroup>
+    <Error Condition="!Exists('%(_RequiredPayloadOutput.Identity)')"
+           Text="XamlCompiler unit-test payload output not found after staging: %(_RequiredPayloadOutput.Identity)." />
+    <Touch Files="$(XamlCompilerUnitTestPayloadMarker)" AlwaysCreate="true" />
+    <ItemGroup>
+      <FileWrites Include="$(XamlCompilerUnitTestPayloadMarker)" />
+    </ItemGroup>
   </Target>
 </Project>

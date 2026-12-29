@@ -18,7 +18,7 @@ using namespace Instrumentation;
 using namespace xaml_hosting;
 
 ReferenceTrackerManager* ReferenceTrackerManager::This = NULL;
-SRWLOCK ReferenceTrackerManager::s_lock {SRWLOCK_INIT};
+SRWLOCK ReferenceTrackerManager::s_lock = SRWLOCK_INIT;
 
 #if XCP_MONITOR
 int ReferenceTrackerManager::s_cPeerStressIteration = 0;
@@ -1068,7 +1068,6 @@ ReferenceTrackerManager::UnregisterTrackerPtr( _In_ TrackerTargetReference *pTra
         CStaticLock lock;
 
         This->m_allTrackerPtrs.erase(pTrackerPtr);
-        This->m_allTrackerPtrs.shrink_to_fit();
     }
 }
 #endif

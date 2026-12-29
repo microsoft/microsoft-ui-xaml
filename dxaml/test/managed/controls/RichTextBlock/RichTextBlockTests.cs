@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Tests.Common;
 using XamlMedia = Microsoft.UI.Xaml.Media;
 
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Documents;
 using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
@@ -41,8 +42,11 @@ namespace Microsoft.UI.Xaml.Tests.Controls
 
         [TestMethod]
         [TestProperty("Description", "Validates textblock selection highlight on touch input")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("HasAssociatedMasterFile", "True")]
+        // All text controls share the default selection flyout, and it can't open again in the same process after this
+        // test.
+        [TestProperty("IsolationLevel", "Method")]
         public void RichTextBlockHighlightGripperSelectionFlyoutOnTouch()
         {
 
@@ -52,6 +56,8 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                 injectMockDComp: true,
                 resetDevice: true))
             {
+                TestServices.WindowHelper.SetWindowSizeOverride(new Size(800, 600));
+
                 const string rootPageXaml =
                     @"<Page xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
                             <RichTextBlock x:Name = 'richTextBlock'>
@@ -93,22 +99,39 @@ namespace Microsoft.UI.Xaml.Tests.Controls
                 });
                 TestServices.WindowHelper.WaitForIdle();
 
+                FlyoutBase selectionFlyout = null;
+                UIExecutor.Execute(() =>
+                {
+                    selectionFlyout = richTextBlock.SelectionFlyout;
+                });
+
+                // WaitForIdle does not wait for injected input. Without waiting for the events that the tap causes, the
+                // capture can come before the selection flyout is shown, or while the flyout and grippers still fade in.
+                void TapAndWaitForSelectionFlyout(string flyoutEvent)
+                {
+                    using (var selectionChanged = new EventTester<RichTextBlock, RoutedEventArgs>(richTextBlock, "SelectionChanged"))
+                    using (var flyoutChanged = new EventTester<FlyoutBase, object>(selectionFlyout, flyoutEvent))
+                    {
+                        TestServices.InputHelper.Tap(screenPoint);
+                        selectionChanged.Wait();
+                        flyoutChanged.Wait();
+                    }
+                    TestServices.WindowHelper.WaitForIdle();
+                }
+
                 // Touch at some text in RichTextBlock
                 screenPoint.Y+=50;
                 screenPoint.X+=100;
-                TestServices.InputHelper.Tap(screenPoint);
-                TestServices.WindowHelper.WaitForIdle();
+                TapAndWaitForSelectionFlyout("Opened");
                 TestServices.Utilities.VerifyMockDCompOutput(MockDComp.SurfaceComparison.NoComparison);
                 
                 // Dismiss the selection
                 screenPoint.X+=100;
-                TestServices.InputHelper.Tap(screenPoint);
-                TestServices.WindowHelper.WaitForIdle();
+                TapAndWaitForSelectionFlyout("Closed");
                 
                 // Touch at some text in RichTextBlock
                 screenPoint.X+=100;
-                TestServices.InputHelper.Tap(screenPoint);
-                TestServices.WindowHelper.WaitForIdle();
+                TapAndWaitForSelectionFlyout("Opened");
                 TestServices.Utilities.VerifyMockDCompOutput(MockDComp.SurfaceComparison.NoComparison, "touch_again");
             }
 
@@ -116,4 +139,3 @@ namespace Microsoft.UI.Xaml.Tests.Controls
 
     }
 }
-

@@ -325,9 +325,6 @@ void TitleBar::UpdateIcon()
         templateSettings->IconElement(nullptr);
         GoToState(s_iconCollapsedVisualStateName, false);
     }
-
-    UpdateDragRegion();
-    UpdateIconRegion();
 }
 
 void TitleBar::OnIconLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable& args)
@@ -375,7 +372,7 @@ void TitleBar::OnIsDragRegionPropertyChanged(
     {
         if (auto titleBar = current.try_as<winrt::TitleBar>())
         {
-            if (auto titleBarImpl = winrt::get_self<TitleBar>(titleBar))
+            if (auto titleBarImpl = TryGetSelf<TitleBar>(titleBar))
             {
                 titleBarImpl->UpdateInteractableElementsList();
                 titleBarImpl->UpdateDragRegion();

@@ -313,7 +313,7 @@ void NumberBox::ValidateNumberFormatter(winrt::INumberFormatter2 value)
     // NumberFormatter also needs to be an INumberParser
     if (!value.try_as<winrt::INumberParser>())
     {
-        throw winrt::hresult_error(E_INVALIDARG);
+        throw winrt::hresult_invalid_argument(L"NumberFormatter must implement both INumberFormatter2 and INumberParser.");
     }
 }
 
@@ -554,6 +554,9 @@ void NumberBox::OnNumberBoxKeyDown(winrt::IInspectable const& sender, winrt::Key
             StepValue(-LargeChange());
             args.Handled(true);
             break;
+
+        default:
+            break;
     }
 }
 
@@ -571,6 +574,9 @@ void NumberBox::OnNumberBoxKeyUp(winrt::IInspectable const& sender, winrt::KeyRo
     case winrt::VirtualKey::GamepadB:
         UpdateTextToValue();
         args.Handled(true);
+        break;
+
+    default:
         break;
     }
 }

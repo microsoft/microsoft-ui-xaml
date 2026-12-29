@@ -50,12 +50,19 @@ _Check_return_ HRESULT GridView::GetCurrentTransitionContext(
         *returnValue = ThemeTransitionContext::MultipleDeleteGrid;
         break;
 
+    case ThemeTransitionContext::MixedOperationsList:
+        *returnValue = ThemeTransitionContext::MixedOperationsGrid;
+        break;
+
     case ThemeTransitionContext::SingleReorderList:
         *returnValue = ThemeTransitionContext::SingleReorderGrid;
         break;
 
     case ThemeTransitionContext::MultipleReorderList:
         *returnValue = ThemeTransitionContext::MultipleReorderGrid;
+        break;
+
+    default:
         break;
     }
 

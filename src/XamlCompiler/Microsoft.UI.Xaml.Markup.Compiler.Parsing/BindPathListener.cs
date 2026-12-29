@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Xaml;
+using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
 {
@@ -129,17 +130,28 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
             BindPathStep step;
             if (null != attachableProperty && attachableProperty.IsNameValid)
             {
-                step = new AttachedPropertyStep(propertyName, attachableProperty.Type, type, parent, apiInformation);
+                step = new AttachedPropertyStep(
+                    propertyName,
+                    attachableProperty.Type,
+                    type,
+                    parent,
+                    apiInformation,
+                    attachableProperty.IsReadOnly);
             }
             else
             {
-                XamlType valueType = GetDirectPropertyOrFieldType(type, propertyName);
+                XamlType valueType = GetDirectPropertyOrFieldType(type, propertyName, out MemberInfo memberInfo);
                 if (valueType != null)
                 {
                     BindPathStep castStep = bindUniverse.EnsureUniquePathStep(new CastStep(type, parent, apiInformation));
-                    PropertyStep propStep = new PropertyStep(propertyName, valueType, castStep, apiInformation);
-
-                    step = propStep;
+                    if (memberInfo is PropertyInfo propertyInfo)
+                    {
+                        step = new PropertyStep(propertyName, valueType, castStep, apiInformation, propertyInfo);
+                    }
+                    else
+                    {
+                        step = new FieldStep(propertyName, valueType, castStep, apiInformation, (FieldInfo)memberInfo);
+                    }
                 }
                 else
                 {
@@ -354,23 +366,27 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
             return bindUniverse.EnsureUniquePathStep(new FunctionStep(method, parameters, apiInformation));
         }
 
-        private XamlType GetDirectPropertyOrFieldType(XamlType sourceType, string propertyName)
+        private XamlType GetDirectPropertyOrFieldType(XamlType sourceType, string propertyName, out MemberInfo memberInfo)
         {
+            memberInfo = null;
             XamlMember property = sourceType.GetMember(propertyName);
             if (property != null && property.IsNameValid && property.UnderlyingMember.MemberType == System.Reflection.MemberTypes.Property)
             {
+                memberInfo = property.UnderlyingMember;
                 return property.Type;
             }
 
-            PropertyInfo propertyInfo = sourceType.UnderlyingType.GetProperty(propertyName);
+            PropertyInfo propertyInfo = sourceType.UnderlyingType.GetPropertyLmr(propertyName);
             if (propertyInfo != null)
             {
+                memberInfo = propertyInfo;
                 return sourceType.SchemaContext.GetXamlType(propertyInfo.PropertyType);
             }
 
-            FieldInfo fieldInfo = sourceType.UnderlyingType.GetField(propertyName);
+            FieldInfo fieldInfo = sourceType.UnderlyingType.GetFieldLmr(propertyName);
             if (fieldInfo != null)
             {
+                memberInfo = fieldInfo;
                 return sourceType.SchemaContext.GetXamlType(fieldInfo.FieldType);
             }
 
@@ -488,7 +504,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
 
                         if (isDP)
                         {
-                            return new DependencyPropertyStep(name, valueType, parentStep, apiInformation);
+                            return new DependencyPropertyStep(name, valueType, parentStep, apiInformation, propertyInfo);
                         }
                         else
                         {
@@ -501,13 +517,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
                             {
                                 throw new ParseException(ErrorMessages.ExpectingStaticProperty, name, type.Name);
                             }
-                            return new PropertyStep(name, valueType, parentStep, apiInformation);
+                            return new PropertyStep(name, valueType, parentStep, apiInformation, propertyInfo);
                         }
                     }
                 case MemberTypes.Field:
                     {
                         XamlType valueType = type.SchemaContext.GetXamlType(((FieldInfo)memberInfos[0]).FieldType);
-                        return new FieldStep(name, valueType, parentStep, apiInformation);
+                        return new FieldStep(name, valueType, parentStep, apiInformation, (FieldInfo)memberInfos[0]);
                     }
                 case MemberTypes.Method:
                     {
@@ -529,14 +545,14 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
             const BindingFlags memberFlags = dpFlags |
                                          BindingFlags.NonPublic | BindingFlags.Instance;
 
-            MemberInfo[] memberInfos = type.GetMember(name, memberFlags);
+            MemberInfo[] memberInfos = type.GetMemberLmr(name, memberFlags);
             if (memberInfos.Length == 0)
             {
                 // We also need to look at the list of interfaces, as that's how certain language specific types
                 // like IList<T> or IVector<T> are projected.
-                foreach (Type interfaceType in type.GetInterfaces())
+                foreach (Type interfaceType in type.GetInterfacesLmr())
                 {
-                    memberInfos = interfaceType.GetMember(name, memberFlags);
+                    memberInfos = interfaceType.GetMemberLmr(name, memberFlags);
                     if (memberInfos.Length > 0)
                     {
                         return memberInfos;

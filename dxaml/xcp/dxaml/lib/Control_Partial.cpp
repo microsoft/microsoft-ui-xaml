@@ -104,7 +104,10 @@ _Check_return_ HRESULT Control::GetTemplateChildImpl(
 
     if (auto child = static_cast<CControl*>(GetHandle())->GetTemplateChild(XSTRING_PTR_EPHEMERAL_FROM_HSTRING(childName)))
     {
-        IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(child.get(), returnValue));
+        if (child->GetTypeIndex() != KnownTypeIndex::String)
+        {
+            IFC_RETURN(DXamlCore::GetCurrent()->GetPeer(child.get(), returnValue));
+        }
     }
 
     return S_OK;
@@ -471,6 +474,8 @@ Control::FireEvent(_In_ KnownEventIndex nDelegate, _In_ DependencyObject* pSende
                     IFC(pSenderAsControl->OnInheritedPropertyChanged(pArgs));
                     break;
                 }
+            default:
+                break;
         }
     }
 
@@ -566,6 +571,8 @@ _Check_return_ HRESULT Control::OnPointerCaptured()
 
     switch (ToolTipService::s_lastEnterInputMode)
     {
+    case AutomaticToolTipInputMode::None:
+        break;
     case AutomaticToolTipInputMode::Mouse:
     case AutomaticToolTipInputMode::Keyboard:
         IFC(ToolTipService::CancelAutomaticToolTip());

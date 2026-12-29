@@ -150,6 +150,39 @@ public:
 
     // IXamlDiagnostics Interface
 
+    STDMETHOD(TryGetExistingElementVisual)(
+        _In_ InstanceHandle element,
+        _Outptr_result_maybenull_ IInspectable** visual) override
+    {
+        wrl::ComPtr<IXamlDiagnosticsPrivate> diagnostics;
+        RETURN_IF_FAILED(m_xamlDiagnostics.As(&diagnostics));
+        RETURN_IF_FAILED(diagnostics->TryGetExistingElementVisual(element, visual));
+        return S_OK;
+    }
+
+    STDMETHOD(GetResourceSnapShot)(
+        _Out_ XamlResourceSnapshot* snapshot) override
+    {
+        wrl::ComPtr<IXamlDiagnosticsPrivate> diagnostics;
+        RETURN_IF_FAILED(m_xamlDiagnostics.As(&diagnostics));
+        RETURN_IF_FAILED(diagnostics->GetResourceSnapShot(snapshot));
+        return S_OK;
+    }
+
+    STDMETHOD(TryGetDispatcherQueueForObject)(
+        _In_ InstanceHandle object,
+        _Outptr_result_maybenull_ IInspectable** dispatcherQueue) override
+    {
+        wrl::ComPtr<IXamlDiagnosticsTestHooks> testHooks;
+        RETURN_IF_FAILED(m_xamlDiagnostics.As(&testHooks));
+        RETURN_IF_FAILED(testHooks->TryGetDispatcherQueueForObject(object, dispatcherQueue));
+        return S_OK;
+    }
+
+    STDMETHOD(GetUiLayerForXamlRoot)(
+        _In_ InstanceHandle xamlRootHandle,
+        _Outptr_ IInspectable** ppLayer) override;
+
     STDMETHOD(GetDispatcher)(
         _Outptr_ IInspectable** ppDispatcher) override;
 
@@ -168,6 +201,12 @@ public:
         _Out_ InstanceHandle* pHandle) override;
 
     STDMETHOD(HitTest)(
+        _In_ RECT rect,
+        _Out_ unsigned int* pCount,
+        _Deref_post_opt_count_(*pCount) InstanceHandle** ppInstanceHandles) override;
+
+    STDMETHOD(HitTestForXamlRoot)(
+        _In_ InstanceHandle xamlRootHandle,
         _In_ RECT rect,
         _Out_ unsigned int* pCount,
         _Deref_post_opt_count_(*pCount) InstanceHandle** ppInstanceHandles) override;
@@ -829,6 +868,38 @@ XamlDiagnosticsTap::HitTest(
 }
 
 STDMETHODIMP
+XamlDiagnosticsTap::HitTestForXamlRoot(
+    _In_ InstanceHandle xamlRootHandle,
+    _In_ RECT rect,
+    _Out_ unsigned int* pCount,
+    _Deref_post_opt_count_(*pCount) InstanceHandle** ppInstanceHandles)
+{
+    wrl::ComPtr<IXamlDiagnostics2> xamlDiagnostics2;
+    RETURN_IF_FAILED(m_xamlDiagnostics.As(&xamlDiagnostics2));
+
+    return RunOnUIThread(m_mainDispatcherQueue.Get(), [&]() {
+        return xamlDiagnostics2->HitTestForXamlRoot(
+            xamlRootHandle,
+            rect,
+            pCount,
+            ppInstanceHandles);
+    });
+}
+
+STDMETHODIMP
+XamlDiagnosticsTap::GetUiLayerForXamlRoot(
+    _In_ InstanceHandle xamlRootHandle,
+    _Outptr_ IInspectable** ppLayer)
+{
+    wrl::ComPtr<IXamlDiagnostics2> xamlDiagnostics2;
+    RETURN_IF_FAILED(m_xamlDiagnostics.As(&xamlDiagnostics2));
+
+    return RunOnUIThread(m_mainDispatcherQueue.Get(), [&]() {
+        return xamlDiagnostics2->GetUiLayerForXamlRoot(xamlRootHandle, ppLayer);
+    });
+}
+
+STDMETHODIMP
 XamlDiagnosticsTap::RegisterInstance(
     _In_ IInspectable* pInstance,
     _Out_ InstanceHandle* pInstanceHandle)
@@ -1035,4 +1106,3 @@ XamlDiagnosticsTap::RemoveDictionaryItem(
     }), WEX::Common::String().Format(L"Failed to remove implicit style resource"));
 }
 #pragma endregion
-

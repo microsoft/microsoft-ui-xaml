@@ -26,6 +26,7 @@ public:
 
     BEGIN_TEST_METHOD(RenderingEvent1)
         TEST_METHOD_PROPERTY(L"Description", L"Basic CompositionTarget.Rendering event tests, variation #1")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(RenderingEvent2)
@@ -38,11 +39,12 @@ public:
 
     BEGIN_TEST_METHOD(RenderedEventShouldNotRequestFrame)
         TEST_METHOD_PROPERTY(L"Description", L"Verify registering for CompositionTarget.Rendered event will not force rendering a frame.")
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Passes first iteration but fails the rest - completedEvent was set and shouldn't be
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(RenderedEvent1)
         TEST_METHOD_PROPERTY(L"Description", L"Basic CompositionTarget.Rendered event tests, variation #1")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(RenderedEvent2)
@@ -54,6 +56,14 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(RenderingDoesNotStarveInput)
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RenderingHandlerNestedPumpDoesNotCrashOrStall)
+        TEST_METHOD_PROPERTY(L"Description", L"A Rendering handler that pumps messages (e.g. an STA lock wait) must not reenter XAML, and the deferred XAML work must run after the handler returns.")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(RenderingNeedsVisibleWindowAndDisplayOn)
+        TEST_METHOD_PROPERTY(L"Description", L"Verify frames render only while the window is visible and the display is on, whichever notification arrives last.")
     END_TEST_METHOD()
 };
 

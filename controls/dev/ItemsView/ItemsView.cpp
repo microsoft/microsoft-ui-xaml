@@ -20,6 +20,7 @@
 #include "ItemContainer.h"
 #include "ItemContainerRevokers.h"
 #include "ScrollView.h"
+#include "ScrollPresenter.h"
 #include "SelectionNode.h"
 #include "SelectionModel.h"
 #include "SharedHelpers.h"
@@ -37,7 +38,7 @@ ItemsView::ItemsView()
 
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_ItemsView);
 
-    static const auto s_ItemsViewItemContainerRevokersPropertyInit = []()
+    [[maybe_unused]] static const auto s_ItemsViewItemContainerRevokersPropertyInit = []()
     {
         s_ItemsViewItemContainerRevokersProperty =
             InitializeDependencyProperty(
@@ -124,6 +125,7 @@ void ItemsView::StartBringItemIntoView(
 
     bool success = StartBringItemIntoViewInternal(true /*throwOutOfBounds*/, true /* throwOnAnyFailure */, index, options);
     MUX_ASSERT(success);
+    UNREFERENCED_PARAMETER(success);
 }
 
 winrt::IVectorView<winrt::IInspectable> ItemsView::SelectedItems()
@@ -343,6 +345,8 @@ void ItemsView::UpdateItemsRepeater(
 
     m_itemsRepeater.set(itemsRepeater);
 
+    m_isSelectionModelListeningBeforeItemsRepeater = (m_selectionModel.Source() != nullptr);
+
     HookItemsRepeaterEvents();
     HookItemsSourceViewEvents();
 }
@@ -441,7 +445,7 @@ void ItemsView::RaiseItemInvoked(
 
         auto const& itemInvoked = GetElementItem(element, &itemInvokedFound);
 
-        ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, itemInvoked, itemInvokedFound);
+        ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(itemInvoked), itemInvokedFound);
 
         if (itemInvokedFound)
         {
@@ -594,7 +598,7 @@ void ItemsView::CacheOriginalVerticalScrollControllerAndVisibility()
         m_originalVerticalScrollBarVisibility = scrollView.VerticalScrollBarVisibility();
     }
 
-    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_originalVerticalScrollController, L"m_originalVerticalScrollController");
+    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_originalVerticalScrollController.get()), L"m_originalVerticalScrollController");
     ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_originalVerticalScrollBarVisibility", m_originalVerticalScrollBarVisibility);
 }
 
@@ -602,7 +606,7 @@ void ItemsView::CacheOriginalVerticalScrollControllerAndVisibility()
 // the ItemsView gets re-templated.
 void ItemsView::RestoreOriginalVerticalScrollControllerAndVisibility()
 {
-    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_originalVerticalScrollController, L"m_originalVerticalScrollController");
+    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_originalVerticalScrollController.get()), L"m_originalVerticalScrollController");
     ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_originalVerticalScrollBarVisibility", m_originalVerticalScrollBarVisibility);
 
     if (auto scrollView = m_scrollView.get())
@@ -644,7 +648,7 @@ void ItemsView::SetVerticalScrollControllerOnLoaded()
 // Else, the original visibility is restored.
 void ItemsView::ApplyVerticalScrollController()
 {
-    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, VerticalScrollController(), L"VerticalScrollController");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(VerticalScrollController()), L"VerticalScrollController");
 
     if (auto scrollView = m_scrollView.get())
     {
@@ -672,7 +676,7 @@ void ItemsView::ApplyVerticalScrollController()
 // operation completed, giving time for the new layout to settle and scroll anchoring to do its job of freezing its target element.
 void ItemsView::CompleteStartBringItemIntoView()
 {
-    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_bringIntoViewElement.get(), L"m_bringIntoViewElement reset.");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement reset.");
     ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_bringIntoViewCorrelationId reset", m_bringIntoViewCorrelationId);
     ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_bringIntoViewElementRetentionCountdown reset", m_bringIntoViewElementRetentionCountdown);
 
@@ -759,7 +763,7 @@ void ItemsView::OnItemsRepeaterElementPrepared(
                 itemContainer.CanUserSelect(canUserSelect);
             }
 #else
-            if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+            if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
             {
                 if (static_cast<int>(itemContainerImpl->CanUserInvokeInternal() & winrt::ItemContainerUserInvokeMode::Auto))
                 {
@@ -875,7 +879,7 @@ void ItemsView::OnItemsRepeaterElementClearing(
                 itemContainer.CanUserSelect(winrt::ItemContainerUserSelectMode::Auto);
             }
 #else
-            if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+            if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
             {
                 if (static_cast<int>(itemContainerImpl->CanUserInvokeInternal() & winrt::ItemContainerUserInvokeMode::Auto))
                 {
@@ -929,7 +933,13 @@ void ItemsView::OnItemsRepeaterItemsSourceChanged(
     // Updating the selection model's ItemsSource here rather than earlier in ItemsView::OnPropertyChanged/ItemsView::OnItemsSourceChanged so that
     // Layout::OnItemsChangedCore is executed before ItemsView::OnSelectionModelSelectionChanged. Otherwise OnSelectionModelSelectionChanged
     // would operate on out-of-date ItemsRepeater children.
-    m_selectionModel.Source(itemsSource);
+    if (m_selectionModel.Source() != itemsSource)
+    {
+        // ItemsRepeater and ItemsView::OnSourceListChanged are already subscribed to the new
+        // ItemsSourceView, so SelectionModel will receive CollectionChanged after OnSourceListChanged.
+        m_isSelectionModelListeningBeforeItemsRepeater = false;
+        m_selectionModel.Source(itemsSource);
+    }
 
     m_currentElementSelectionModel.Source(itemsSource);
 }
@@ -964,14 +974,26 @@ void ItemsView::OnScrollViewAnchorRequested(
 {
     ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"ScrollingAnchorRequestedEventArgs.AnchorCandidates.Size", args.AnchorCandidates().Size());
 
-    if (m_bringIntoViewElement != nullptr)
+    if (const auto bringIntoViewElement = m_bringIntoViewElement.get())
     {
-        // During a StartBringItemIntoView operation, its target element is used as the scroll anchor so that any potential shuffling of the Layout does not disturb the final visual.
-        // This anchor is used until the new layout has a chance to settle.
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_bringIntoViewElement.get(), L"ScrollingAnchorRequestedEventArgs.AnchorElement set to m_bringIntoViewElement.");
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"at index", GetElementIndex(m_bringIntoViewElement.get()));
+        // The retained target may no longer be a valid anchor (collapsed, or recycled and detached).
+        // Submitting it would make ScrollingAnchorRequestedEventArgs.AnchorElement throw E_INVALIDARG
+        // during layout, so the anchor is left unset for ScrollPresenter to pick from the candidates.
+        if (IsValidScrollAnchor(scrollView, bringIntoViewElement))
+        {
+            // During a StartBringItemIntoView operation, its target element is used as the scroll anchor so that any potential shuffling of the Layout does not disturb the final visual.
+            // This anchor is used until the new layout has a chance to settle.
+            ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(bringIntoViewElement), L"ScrollingAnchorRequestedEventArgs.AnchorElement set to m_bringIntoViewElement.");
+            ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"at index", GetElementIndex(bringIntoViewElement));
 
-        args.AnchorElement(m_bringIntoViewElement.get());
+            args.AnchorElement(bringIntoViewElement);
+        }
+#ifdef DBG
+        else
+        {
+            ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(bringIntoViewElement), L"ScrollingAnchorRequestedEventArgs.AnchorElement unset. m_bringIntoViewElement is no longer a valid anchor.");
+        }
+#endif
     }
 #ifdef DBG
     else
@@ -979,6 +1001,29 @@ void ItemsView::OnScrollViewAnchorRequested(
         ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"ScrollingAnchorRequestedEventArgs.AnchorElement unset. m_bringIntoViewElement null.");
     }
 #endif
+}
+
+// Returns True when the element would be accepted by ScrollingAnchorRequestedEventArgs.AnchorElement,
+// i.e. when it is still visible and still belongs to the ScrollPresenter's content.
+bool ItemsView::IsValidScrollAnchor(
+    const winrt::ScrollView& scrollView,
+    const winrt::UIElement& element) const
+{
+    MUX_ASSERT(element != nullptr);
+
+    if (scrollView == nullptr)
+    {
+        return false;
+    }
+
+    const auto scrollPresenter = winrt::get_self<::ScrollView>(scrollView)->ScrollPresenter();
+
+    if (scrollPresenter == nullptr)
+    {
+        return false;
+    }
+
+    return winrt::get_self<::ScrollPresenter>(scrollPresenter)->IsElementValidAnchor(element);
 }
 
 void ItemsView::OnScrollViewBringingIntoView(
@@ -1001,7 +1046,7 @@ void ItemsView::OnScrollViewBringingIntoView(
             requestEventArgs.HorizontalAlignmentRatio(), requestEventArgs.VerticalAlignmentRatio(),
             requestEventArgs.HorizontalOffset(), requestEventArgs.VerticalOffset(),
             TypeLogging::RectToString(requestEventArgs.TargetRect()).c_str(),
-            requestEventArgs.TargetElement());
+            winrt::get_abi(requestEventArgs.TargetElement()));
 
         if (requestEventArgs.AnimationDesired())
         {
@@ -1011,7 +1056,7 @@ void ItemsView::OnScrollViewBringingIntoView(
     }
 
     ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this,
-        m_bringIntoViewElement.get(), L"m_bringIntoViewElement");
+        winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement");
 #endif
 
     if (m_bringIntoViewCorrelationId == -1 &&
@@ -1232,12 +1277,13 @@ void ItemsView::OnItemsSourceChanged()
 
         m_selectionModel.Source(itemsSource);
         m_currentElementSelectionModel.Source(itemsSource);
+        m_isSelectionModelListeningBeforeItemsRepeater = (itemsSource != nullptr);
     }
 }
 
 void ItemsView::OnVerticalScrollControllerChanged()
 {
-    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, VerticalScrollController(), L"VerticalScrollController");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(VerticalScrollController()), L"VerticalScrollController");
 
     ApplyVerticalScrollController();
 }
@@ -1283,7 +1329,7 @@ void ItemsView::OnIsItemInvokedEnabledChanged()
                     itemContainer.CanUserInvoke(canUserInvoke);
                 }
 #else
-                if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+                if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
                 {
                     if (static_cast<int>(itemContainerImpl->CanUserInvokeInternal() & winrt::ItemContainerUserInvokeMode::Auto))
                     {
@@ -1353,7 +1399,7 @@ void ItemsView::OnSelectionModeChanged()
                     itemContainer.CanUserSelect(canUserSelect);
                 }
 #else
-                if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+                if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
                 {
                     if (static_cast<int>(itemContainerImpl->MultiSelectModeInternal() & winrt::ItemContainerMultiSelectMode::Auto))
                     {
@@ -1383,37 +1429,39 @@ void ItemsView::OnSelectionModelSelectionChanged(
 
     if (selectionInvalidatedDueToCollectionChange)
     {
-        // Delay the SelectionModel's selection changes in ApplySelectionModelSelectionChange until the upcoming ItemsView::OnSourceListChanged
-        // call or asynchronous ApplyDelayedSelectionModelSelectionChange call because neither m_itemsRepeater's Children nor m_itemsRepeater's
-        // ItemsSourceView may have been updated yet.
-        // In some scenarios, ItemsView::OnSourceListChanged is called before ItemsView::OnSelectionModelSelectionChanged - in those cases
-        // the asynchronous ApplyDelayedSelectionModelSelectionChange call is needed.
-        // In other scenarios, ItemsView::OnSourceListChanged is called after ItemsView::OnSelectionModelSelectionChanged - in those cases
-        // the asynchronous ApplyDelayedSelectionModelSelectionChange call is a no-op (because m_applySelectionChangeOnSourceListChanged is reset in ItemsView::OnSourceListChanged).
-        if (!m_applySelectionChangeOnSourceListChanged)
+        // Delay applying SelectionModel's collection-driven selection changes until the upcoming
+        // ItemsView::OnSourceListChanged call (when SelectionModel subscribed before ItemsRepeater)
+        // or a Normal-priority DispatcherQueue callback (when ItemsRepeater subscribed before SelectionModel)
+        // so both ItemsRepeater and SelectionModel have processed the collection change before
+        // SelectedItem/containers are updated.
+        if (!m_applySelectionChangePending)
         {
-            ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangeOnSourceListChanged set. ApplySelectionModelSelectionChange execution delayed.");
+            if (auto dispatcherQueue = DispatcherQueue())
+            {
+                auto weakThis{ winrt::make_weak(static_cast<winrt::ItemsView>(*this)) };
 
-            m_applySelectionChangeOnSourceListChanged = true;
+                if (dispatcherQueue.TryEnqueue(
+                    winrt::DispatcherQueuePriority::Normal,
+                    winrt::DispatcherQueueHandler([weakThis]()
+                    {
+                        if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
+                        {
+                            // Exit early if Xaml core has already shut down.
+                            return;
+                        }
 
-            auto weakThis{ winrt::make_weak(static_cast<winrt::ItemsView>(*this)) };
-
-            DispatcherQueue().TryEnqueue(
-                winrt::DispatcherQueuePriority::Low,
-                winrt::DispatcherQueueHandler([weakThis]()
+                        if (auto strongThis = weakThis.get())
+                        {
+                            ItemsView* rawThis = winrt::get_self<ItemsView>(strongThis);
+                            rawThis->ApplyDelayedSelectionModelSelectionChange();
+                        }
+                    })))
                 {
-                    if (winrt::WindowsXamlManager::GetForCurrentThread() == nullptr)
-                    {
-                        // Exit early if Xaml core has already shut down.
-                        return;
-                    }
+                    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangePending set. ApplySelectionModelSelectionChange execution delayed.");
 
-                    if (auto strongThis = weakThis.get())
-                    {
-                        ItemsView* rawThis = winrt::get_self<ItemsView>(strongThis);
-                        rawThis->ApplyDelayedSelectionModelSelectionChange();
-                    }
-                }));
+                    m_applySelectionChangePending = true;
+                }
+            }
         }
     }
     else
@@ -1424,11 +1472,11 @@ void ItemsView::OnSelectionModelSelectionChanged(
 
 void ItemsView::ApplyDelayedSelectionModelSelectionChange()
 {
-    if (m_applySelectionChangeOnSourceListChanged)
+    if (m_applySelectionChangePending)
     {
-        ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangeOnSourceListChanged reset. ApplySelectionModelSelectionChange invoked.");
+        ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"m_applySelectionChangePending reset. ApplySelectionModelSelectionChange invoked.");
 
-        m_applySelectionChangeOnSourceListChanged = false;
+        m_applySelectionChangePending = false;
 
         // Finally apply the SelectionModel's changes notified in ItemsView::OnSelectionModelSelectionChanged
         // now that both m_itemsRepeater's Children & m_itemsRepeater's ItemsSourceView are up-to-date.
@@ -1439,6 +1487,15 @@ void ItemsView::ApplyDelayedSelectionModelSelectionChange()
 void ItemsView::ApplySelectionModelSelectionChange()
 {
     ITEMSVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    // Only clear a pending deferred update when ItemsRepeater has already processed the collection
+    // change (or no repeater is templated yet). When SelectionModel subscribed before ItemsRepeater,
+    // an app's CollectionChanged handler can call Select() before ItemsRepeater shifts element
+    // indices, so the post-repeater OnSourceListChanged update must still run.
+    if (!m_isSelectionModelListeningBeforeItemsRepeater || !m_itemsRepeater.get())
+    {
+        m_applySelectionChangePending = false;
+    }
 
     // Update ItemsView properties
     SelectedItem(m_selectionModel.SelectedItem());
@@ -1512,10 +1569,15 @@ void ItemsView::OnSourceListChanged(
     const winrt::IInspectable& dataSource,
     const winrt::NotifyCollectionChangedEventArgs& args)
 {
-    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_applySelectionChangeOnSourceListChanged", m_applySelectionChangeOnSourceListChanged);
+    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_applySelectionChangePending", m_applySelectionChangePending);
 
-    // Apply any potential selection changes that were delayed in the prior ItemsView::OnSelectionModelSelectionChanged call.
-    ApplyDelayedSelectionModelSelectionChange();
+    // Only apply a pending collection-driven selection change synchronously here when SelectionModel
+    // subscribed before ItemsRepeater (so SelectionModel has already updated for this mutation).
+    // Otherwise SelectionModel still holds pre-mutation indices and will update after OnSourceListChanged.
+    if (m_isSelectionModelListeningBeforeItemsRepeater)
+    {
+        ApplyDelayedSelectionModelSelectionChange();
+    }
 
     // When the item count goes from 0 to strictly positive, the ItemTemplate property may
     // have to be set to a default template which includes an ItemContainer.
@@ -1642,7 +1704,8 @@ int ItemsView::GetElementIndex(
 
                 if (index == -1)
                 {
-                    itemContainer = SharedHelpers::GetAncestorOfType<winrt::ItemContainer>(itemContainer);
+                    itemContainer = SharedHelpers::GetAncestorOfType<winrt::ItemContainer>(
+                        winrt::VisualTreeHelper::GetParent(itemContainer));
                 }
             }
             while (index == -1 && itemContainer != nullptr);
@@ -2081,13 +2144,13 @@ bool ItemsView::StartBringItemIntoViewInternal(
     // Trigger the actual bring-into-view scroll - it'll cause ItemsView::OnScrollViewBringingIntoView and ItemsView::OnScrollViewScrollCompleted calls.
     if (options == nullptr)
     {
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_bringIntoViewElement.get(), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView without options.");
+        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView without options.");
 
         element.StartBringIntoView();
     }
     else
     {
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_bringIntoViewElement.get(), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView with options.");
+        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView with options.");
 
         element.StartBringIntoView(options);
     }
@@ -2175,7 +2238,7 @@ void ItemsView::RevokeItemsViewItemContainerRevokers(
 {
     if (auto const revokers = itemContainer.GetValue(s_ItemsViewItemContainerRevokersProperty))
     {
-        if (auto const itemContainerRevokers = revokers.try_as<ItemContainerRevokers>())
+        if (auto const itemContainerRevokers = TryGetSelf<ItemContainerRevokers>(revokers))
         {
             itemContainerRevokers->RevokeAll(itemContainer);
         }

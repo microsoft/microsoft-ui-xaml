@@ -18,6 +18,7 @@
 #include "Window.g.h"
 #include "DragDropInternal.h"
 #include "focusmgr.h"
+#include <FocusProperties.h>
 #include "VisualTreeHelper.h"
 #include "IncrementalLoadingAdapter.h"
 #include "ConnectedAnimation.g.h"
@@ -45,6 +46,7 @@ ListViewBase::ListViewBase()
     , m_isDraggingOverSelf(FALSE)
     , m_scrollHostOffsetChangeAction(ScrollHostOffsetChangeAction_None)
     , m_isLoadAsyncInProgress(FALSE)
+    , m_isIncrementalLoadingCheckPending(FALSE)
     , m_maxContentWidth(0)
     , m_maxContentHeight(0)
     , m_semanticZoomCompletedFocusState(xaml::FocusState_Programmatic)
@@ -188,6 +190,7 @@ _Check_return_ HRESULT ListViewBase::OnPropertyChanged2(_In_ const PropertyChang
         // so that when tabbing into the control we dont jump to the remembered index. It
         // is likely not representing the same data item
         SetLastFocusedIndex(0);
+        m_isReorderBlockedByViewValid = false;
     case KnownPropertyIndex::ListViewBase_IncrementalLoadingTrigger:
     case KnownPropertyIndex::ItemsControl_ItemsHost:
         {
@@ -222,6 +225,8 @@ _Check_return_ HRESULT ListViewBase::OnPropertyChanged2(_In_ const PropertyChang
             IFC(CancelDrag());
             break;
         }
+    default:
+        break;
     }
 
 Cleanup:
@@ -751,9 +756,8 @@ IFACEMETHODIMP ListViewBase::MeasureOverride(
 {
     HRESULT hr = S_OK; // WARNING_IGNORES_FAILURES
 
-    // ETW Trace, we want to raise an ETW event here if we can determine that the configuration
-    // does not allow virtualization to happen
-    if (EventEnabledVirtualizationIsEnabledByLayoutInfo())
+    // Trace whether the layout configuration allows virtualization.
+    if (XamlTelemetry::IsEnabled(WINEVENT_LEVEL_INFO, XamlTelemetry::ControlsKeyword))
     {
         BOOLEAN isVirtualizationActive = TRUE;
         ctl::ComPtr<IPanel> spItemsPanel;
@@ -785,13 +789,13 @@ IFACEMETHODIMP ListViewBase::MeasureOverride(
             }
             ctl::ComPtr<xaml::IDependencyObject> spParent;
             IFC(static_cast<ListViewBase*>(this)->get_Parent(&spParent));
-            TraceVirtualizationIsEnabledByLayoutInfo1(
-                isVirtualizationActive,
-                reinterpret_cast<UINT64>(GetHandle()),
+
+            XamlTelemetry::VirtualizationIsEnabledByLayout(
+                GetHandle(),
+                !!isVirtualizationActive,
                 GetHandle()->m_strName.GetBuffer(),
                 GetHandle()->GetClassName().GetBuffer(),
-                (spParent) ? static_cast<DependencyObject*>(spParent.Get())->GetHandle()->GetClassName().GetBuffer() : L"NULL"
-            );
+                (spParent) ? static_cast<DependencyObject*>(spParent.Get())->GetHandle()->GetClassName().GetBuffer() : L"NULL");
         } // else if not modern panel, we shouldn't trace it here.
     }
 
@@ -987,6 +991,13 @@ _Check_return_ HRESULT ListViewBase::NotifyStateChange(
         case DMManipulationStarted:
             IFC(ClearHoldingState());
             break;
+        case DMManipulationStarting:
+        case DMManipulationDelta:
+        case DMManipulationLastDelta:
+        case DirectUI::DMManipulationCompleted:
+        case ConstantVelocityScrollStarted:
+        case ConstantVelocityScrollStopped:
+            break;
     }
 
 Cleanup:
@@ -1028,6 +1039,13 @@ _Check_return_ HRESULT ListViewBase::GetFocusableElement(
     xaml_input::KeyboardNavigationMode navigationMode;
     ctl::ComPtr<xaml_controls::IGroupItem> spGroupItem;
     ctl::ComPtr<IDependencyObject> spFirstFocusableResult;
+    bool isUsingTabNavigationOnce = false;
+    bool isUsingTabNavigationCycle = false;
+    bool scrollIntoViewAndPrepareContainer = false;
+    BOOLEAN isGrouping = FALSE;
+    BOOLEAN hasFocus = FALSE;
+    INT targetFocusedIndex = -1;
+    INT targetGroupFocusedIndex = -1;
 
     *ppFocusable = nullptr;
 
@@ -1043,13 +1061,8 @@ _Check_return_ HRESULT ListViewBase::GetFocusableElement(
     // - ListViewBaseItem instances have nested focusable elements and the 2 overrides above are not invoked for this ListViewBase.
     // - irrespective of the TabNavigation mode, the last focused index (returned by GetLastFocusedIndex()) may not be realized
     //   anymore and may require item realization, scrolling and preparation.
-    const bool isUsingTabNavigationOnce = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Once;
-    const bool isUsingTabNavigationCycle = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Cycle;
-    bool scrollIntoViewAndPrepareContainer = false;
-    BOOLEAN isGrouping = FALSE;
-    BOOLEAN hasFocus = FALSE;
-    INT targetFocusedIndex = -1;
-    INT targetGroupFocusedIndex = -1;
+    isUsingTabNavigationOnce = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Once;
+    isUsingTabNavigationCycle = navigationMode == xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Cycle;
 
     IFC(get_IsGrouping(&isGrouping));
     IFC(HasFocus(&hasFocus));
@@ -1104,15 +1117,17 @@ _Check_return_ HRESULT ListViewBase::GetFocusableElement(
 
                 if (itemCount > 0)
                 {
+                    const INT lastItemIndex = static_cast<INT>(itemCount - 1);
+
                     ASSERT(!(isUsingTabNavigationCycle && isBackward && GetFocusedIndex() == 0 && !hasFocus));
-                    ASSERT(!(isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == itemCount - 1 && !hasFocus));
+                    ASSERT(!(isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == lastItemIndex && !hasFocus));
 
                     if (!isUsingTabNavigationCycle ||                                                     // TabNavigation is Local, tabbing into the first item or shift-tabbing into the last one.
                         (isUsingTabNavigationCycle && !hasFocus) ||                                       // TabNavigation is Cycle, hasFocus is False, tabbing into the first item or shift-tabbing into the last one.
                         (isUsingTabNavigationCycle && isBackward && GetFocusedIndex() == 0) ||            // TabNavigation is Cycle, hasFocus is True, alter the default behavior when shift-tabbing from the first to the last item.
-                        (isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == itemCount - 1)) // TabNavigation is Cycle, hasFocus is True, alter the default behavior when tabbing from the last to the first item.
+                        (isUsingTabNavigationCycle && !isBackward && GetFocusedIndex() == lastItemIndex)) // TabNavigation is Cycle, hasFocus is True, alter the default behavior when tabbing from the last to the first item.
                     {
-                        targetFocusedIndex = (!isBackward) ? 0 : itemCount - 1;
+                        targetFocusedIndex = (!isBackward) ? 0 : lastItemIndex;
                     }
                 }
             }
@@ -1136,10 +1151,24 @@ _Check_return_ HRESULT ListViewBase::GetFocusableElement(
         {
             ctl::ComPtr<IDependencyObject> itemContainerCandidate = spFirstFocusableResult;
 
+            // Realize the target directly at the padded position keyboard focus brings it to, in a single scroll.
+            DOUBLE focusPaddingOffset = 0.0;
+            IFC(GetFocusPaddingScrollOffset(targetFocusedIndex, &focusPaddingOffset));
+
             // Make sure the target index is realized and prepared so it can be declared focusable and tabbed into.
             // Since this method brings the target index into view, it is only invoked when the FocusManager is processing
             // the Tab key to actually navigate to an element (as opposed to only accessing a tab stop).
-            IFC(GetScrolledIntoViewAndPreparedContainer(targetFocusedIndex, itemContainerCandidate.Detach(), &spFirstFocusableResult));
+            IFC(GetScrolledIntoViewAndPreparedContainer(targetFocusedIndex, itemContainerCandidate.Detach(), &spFirstFocusableResult, focusPaddingOffset));
+
+            // With Local or Cycle, focus is not redirected (see OnGettingFocus), so this target gets focus. Bring it to its
+            // exact padded position, normally a no-op after the offset scroll above, so the focus change does not scroll again.
+            if (!isUsingTabNavigationOnce)
+            {
+                if (auto targetElement = spFirstFocusableResult.AsOrNull<IUIElement>())
+                {
+                    IFC(ScrollIntoViewWithFocusPadding(targetElement.Cast<UIElement>(), targetFocusedIndex));
+                }
+            }
         }
     }
 
@@ -1934,6 +1963,10 @@ _Check_return_ HRESULT ListViewBase::TryNextElementType(
 
     switch(candidateElementType)
     {
+    case Item:
+    case GroupHeader:
+        break;
+
     case Header:
     case Footer:
         {
@@ -2104,6 +2137,15 @@ _Check_return_ HRESULT ListViewBase::TryNextElementType(
                             isGroupHeader = supportsGroupHeadersAsTabStops;
                             newFocusIndex = (isGroupHeader ? m_firstAvailableGroupHeaderForFocus : m_firstAvailableItemForFocus);
                         }
+
+                        // Use the eventual focus-entry target so no other item is scrolled into view first.
+                        int tabEntryTargetIndex = -1;
+                        IFC_RETURN(GetTabEntryTargetIndex(isBackward, &tabEntryTargetIndex));
+                        if (tabEntryTargetIndex >= 0)
+                        {
+                            isGroupHeader = false;
+                            newFocusIndex = tabEntryTargetIndex;
+                        }
                     }
                 }
                 else
@@ -2173,6 +2215,14 @@ _Check_return_ HRESULT ListViewBase::TryNextElementType(
 
                 if (newFocusIndex >= 0 && newFocusIndex < (isGroupHeader ? groupCount : static_cast<int>(itemCount)))
                 {
+                    // Place the item directly at its padded focus position, so neither the padding below (Local and Cycle)
+                    // nor the one OnGettingFocus applies (Once) scrolls again.
+                    DOUBLE focusPaddingOffset = 0.0;
+                    if (!isGroupHeader)
+                    {
+                        IFC_RETURN(GetFocusPaddingScrollOffset(newFocusIndex, &focusPaddingOffset));
+                    }
+
                     IFC_RETURN(Selector::ScrollIntoView(
                         newFocusIndex,
                         isGroupHeader ? TRUE : FALSE /*isGroupItemIndex*/,
@@ -2181,7 +2231,8 @@ _Check_return_ HRESULT ListViewBase::TryNextElementType(
                         FALSE /*isFromPublicAPI*/,
                         TRUE  /*ensureContainerRealized*/,
                         FALSE /*animateIfBringIntoView*/,
-                        xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default));
+                        xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default,
+                        focusPaddingOffset));
 
                     if (isGroupHeader)
                     {
@@ -2236,6 +2287,16 @@ _Check_return_ HRESULT ListViewBase::TryNextElementType(
                             {
                                 IFC_RETURN(HeaderFromIndex(currentIndex, &spNextElement));
                                 break;
+                            }
+                        }
+
+                        // With Local or Cycle, focus is not redirected (see OnGettingFocus), so this target gets focus: scroll it once,
+                        // directly to the padded position the focus change would otherwise correct to.
+                        if (spNextElement && !isGroupHeader && navigationMode != xaml_input::KeyboardNavigationMode::KeyboardNavigationMode_Once)
+                        {
+                            if (auto targetElement = spNextElement.AsOrNull<IUIElement>())
+                            {
+                                IFC_RETURN(ScrollIntoViewWithFocusPadding(targetElement.Cast<UIElement>(), currentIndex));
                             }
                         }
                     }
@@ -2889,7 +2950,17 @@ ListViewBase::OnGettingFocus(_In_ xaml::IUIElement* sender, _In_ xaml_input::IGe
     else if (focusNavigationDirection == xaml_input::FocusNavigationDirection_Next ||
              focusNavigationDirection == xaml_input::FocusNavigationDirection_Previous)
     {
-        focusIndex = GetLastFocusedIndex();
+        if (m_lastFocusedElementType == ElementType::Item)
+        {
+            focusIndex = GetLastFocusedIndex();
+        }
+        else if (m_lastFocusedElementType == ElementType::Other &&
+                 selectionMode != xaml_controls::ListViewSelectionMode_None)
+        {
+            // Selection can establish an item target before any item receives focus.
+            // Otherwise, preserve the initial or restored group-header target.
+            IFC_RETURN(get_SelectedIndex(&focusIndex));
+        }
     }
 
     if (focusIndex != -1)
@@ -2930,6 +3001,17 @@ ListViewBase::OnGettingFocus(_In_ xaml::IUIElement* sender, _In_ xaml_input::IGe
 
             if (isFocusable)
             {
+                // Measure visibility before ScrollIntoView, which would align a partially visible item to the viewport edge.
+                bool isTargetFullyVisible = false;
+                {
+                    ctl::ComPtr<IDependencyObject> visibleContainer;
+                    IFC_RETURN(ContainerFromIndex(focusIndex, &visibleContainer));
+                    if (auto visibleElement = visibleContainer.AsOrNull<IUIElement>())
+                    {
+                        IFC_RETURN(IsElementFullyVisibleInViewport(visibleElement.Cast<UIElement>(), focusIndex, &isTargetFullyVisible));
+                    }
+                }
+
                 // Make sure the focused index is clear so that when we scroll to the focused item
                 // and end up realizing items we won't try to set focus to any of them because setting
                 // focus on an element within a GettingFocus handler is not allowed and would return an
@@ -2938,29 +3020,103 @@ ListViewBase::OnGettingFocus(_In_ xaml::IUIElement* sender, _In_ xaml_input::IGe
                 // of this GettingFocus handler, in SelectorItem::ItemFocused.
                 SetFocusedIndex(-1);
 
-                IFC_RETURN(Selector::ScrollIntoView(
-                    focusIndex,
-                    FALSE /*isGroupItemIndex*/,
-                    FALSE /*isHeader*/,
-                    FALSE /*isFooter*/,
-                    FALSE /*isFromPublicAPI*/,
-                    TRUE  /*ensureContainerRealized*/,
-                    FALSE /*animateIfBringIntoView*/,
-                    xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default));
+                // A fully visible target is realized and needs no scrolling. Skipping ScrollIntoView also keeps a
+                // just-applied padded position: the panel may not have caught up with it and would realign the item.
+                if (!isTargetFullyVisible)
+                {
+                    // Realize the target directly at its padded focus position, so the padding below does not scroll again.
+                    DOUBLE focusPaddingOffset = 0.0;
+                    IFC_RETURN(GetFocusPaddingScrollOffset(focusIndex, &focusPaddingOffset));
+
+                    IFC_RETURN(Selector::ScrollIntoView(
+                        focusIndex,
+                        FALSE /*isGroupItemIndex*/,
+                        FALSE /*isHeader*/,
+                        FALSE /*isFooter*/,
+                        FALSE /*isFromPublicAPI*/,
+                        TRUE  /*ensureContainerRealized*/,
+                        FALSE /*animateIfBringIntoView*/,
+                        xaml_controls::ScrollIntoViewAlignment::ScrollIntoViewAlignment_Default,
+                        focusPaddingOffset));
+                }
 
                 ctl::ComPtr<IDependencyObject> focusIndexContainer;
 
                 IFC_RETURN(ContainerFromIndex(focusIndex, &focusIndexContainer));
+                if (!focusIndexContainer)
+                {
+                    // A ViewChanging or layout callback removed the target during ScrollIntoView.
+                    return S_OK;
+                }
                 IFC_RETURN(focusIndexContainer.Cast<DependencyObject>()->IsAncestorOf(newFocusedElement.Cast<DependencyObject>(), &isAncestor));
 
                 // When isAncestor is True, focus is about to move to a child of focusIndexContainer. No need to alter this imminent focus change.
                 // In particular, setting focus to the container instead of its child would break the tab order when Shift-Tabbing into the ListViewBase.
+                BOOLEAN focusMoved = isAncestor;
                 if (!isAncestor)
                 {
-                    BOOLEAN focusMoved = false;
-
                     IFC_RETURN(static_cast<GettingFocusEventArgs*>(args)->TrySetNewFocusedElement(focusIndexContainer.Get(), &focusMoved));
                     IFC_RETURN(args->put_Handled(focusMoved));
+                }
+
+                // Scroll once, directly to the padded position the focus change would otherwise correct to, unless focus is
+                // not moving to the container (or its preserved child) after all (a handler canceled the change or focus
+                // cannot be redirected).
+                BOOLEAN isCanceled = FALSE;
+                IFC_RETURN(args->get_Cancel(&isCanceled));
+                if (focusMoved && !isCanceled)
+                {
+                    ctl::ComPtr<IDependencyObject> targetBeforeLayout;
+                    IFC_RETURN(args->get_NewFocusedElement(&targetBeforeLayout));
+
+                    ctl::ComPtr<IUIElement> focusTarget;
+                    if (isAncestor)
+                    {
+                        focusTarget = newFocusedElement.AsOrNull<IUIElement>();
+                    }
+                    if (!focusTarget)
+                    {
+                        focusTarget = focusIndexContainer.AsOrNull<IUIElement>();
+                    }
+                    if (focusTarget)
+                    {
+                        IFC_RETURN(ScrollIntoViewWithFocusPadding(focusTarget.Cast<UIElement>(), focusIndex));
+                    }
+
+                    // ScrollIntoViewWithFocusPadding can flush layout synchronously (running LayoutUpdated/ViewChanged
+                    // handlers) before UpdateFocus commits. Recheck the final target if no callback canceled or
+                    // redirected focus, so UpdateFocus never receives an unfocusable target.
+                    IFC_RETURN(args->get_Cancel(&isCanceled));
+                    if (!isCanceled)
+                    {
+                        ctl::ComPtr<IDependencyObject> finalTarget;
+                        IFC_RETURN(args->get_NewFocusedElement(&finalTarget));
+                        if (finalTarget && ctl::are_equal(finalTarget.Get(), targetBeforeLayout.Get()))
+                        {
+                            CDependencyObject* finalTargetCore = finalTarget.Cast<DependencyObject>()->GetHandle();
+                            if (!FocusProperties::IsFocusable(finalTargetCore, true /*ignoreOffScreenPosition*/))
+                            {
+                                BOOLEAN recovered = FALSE;
+                                if (isAncestor && !ctl::are_equal(finalTarget.Get(), focusIndexContainer.Get()))
+                                {
+                                    CDependencyObject* containerCore = focusIndexContainer.Cast<DependencyObject>()->GetHandle();
+                                    if (FocusProperties::IsFocusable(containerCore, true /*ignoreOffScreenPosition*/))
+                                    {
+                                        IFC_RETURN(static_cast<GettingFocusEventArgs*>(args)->TrySetNewFocusedElement(focusIndexContainer.Get(), &recovered));
+                                        if (recovered)
+                                        {
+                                            IFC_RETURN(args->put_Handled(TRUE));
+                                        }
+                                    }
+                                }
+                                if (!recovered)
+                                {
+                                    BOOLEAN canceled = FALSE;
+                                    IFC_RETURN(static_cast<GettingFocusEventArgs*>(args)->TryCancel(&canceled));
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

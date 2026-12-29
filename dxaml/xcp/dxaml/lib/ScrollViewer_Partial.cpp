@@ -180,6 +180,7 @@ ScrollViewer::ScrollViewer()
     , m_isCanManipulateElementsInvalid(FALSE)
     , m_isScrollBarIgnoringUserInputInvalid(FALSE)
     , m_isPointerLeftButtonPressed(FALSE)
+    , m_pointerPressedCount(0)
     , m_shouldFocusOnRightTapUnhandled(FALSE)
     , m_showingMouseIndicators(FALSE)
     , m_preferMouseIndicators(FALSE)
@@ -308,6 +309,8 @@ _Check_return_ HRESULT ScrollViewer::Initialize()
     ctl::ComPtr<wf::ITypedEventHandler<xaml::UIElement*, xaml::BringIntoViewRequestedEventArgs*>> spBringIntoViewRequestedEventHandler;
     ctl::ComPtr<xaml::IRoutedEventHandler> spLoadedEventHandler;
     ctl::ComPtr<xaml::IRoutedEventHandler> spUnloadedEventHandler;
+    ctl::ComPtr<xaml_input::IPointerEventHandler> spPointerPressedEventHandler;
+    ctl::ComPtr<xaml_input::IPointerEventHandler> spPointerReleasedEventHandler;
     EventRegistrationToken token1;
     EventRegistrationToken token2;
 
@@ -337,6 +340,28 @@ _Check_return_ HRESULT ScrollViewer::Initialize()
         IInspectable,
         xaml::IRoutedEventArgs >(this, &ScrollViewer::OnUnloaded, true /* subscribingToSelf */));
     IFC_RETURN(add_Unloaded(spUnloadedEventHandler.Get(), &token2));
+
+    spPointerPressedEventHandler.Attach(
+        new ClassMemberEventHandler<
+        ScrollViewer,
+        xaml_controls::IScrollViewer,
+        xaml_input::IPointerEventHandler,
+        IInspectable,
+        xaml_input::IPointerRoutedEventArgs>(this, &ScrollViewer::OnPointerPressedHandledEventsToo, true /* subscribingToSelf */));
+    PointerPressedEventSourceType* pointerPressedEventSource = nullptr;
+    IFC_RETURN(GetPointerPressedEventSourceNoRef(&pointerPressedEventSource));
+    IFC_RETURN(pointerPressedEventSource->AddHandler(spPointerPressedEventHandler.Get(), true /* handledEventsToo */));
+
+    spPointerReleasedEventHandler.Attach(
+        new ClassMemberEventHandler<
+        ScrollViewer,
+        xaml_controls::IScrollViewer,
+        xaml_input::IPointerEventHandler,
+        IInspectable,
+        xaml_input::IPointerRoutedEventArgs>(this, &ScrollViewer::OnPointerReleasedHandledEventsToo, true /* subscribingToSelf */));
+    PointerReleasedEventSourceType* pointerReleasedEventSource = nullptr;
+    IFC_RETURN(GetPointerReleasedEventSourceNoRef(&pointerReleasedEventSource));
+    IFC_RETURN(pointerReleasedEventSource->AddHandler(spPointerReleasedEventHandler.Get(), true /* handledEventsToo */));
 
     if (!IsRootScrollViewer())
     {
@@ -498,6 +523,8 @@ _Check_return_ HRESULT ScrollViewer::OnPropertyChanged2(_In_ const PropertyChang
         IFC(CValueBoxer::UnboxObjectValue(args.m_pOldValue, /* pTargetType */ nullptr, &spOldValue));
         IFC(CValueBoxer::UnboxObjectValue(args.m_pNewValue, /* pTargetType */ nullptr, &spNewValue));
         IFC(OnHeaderPropertyChanged(TRUE /*isTopHeader*/, FALSE /*isLeftHeader*/, spOldValue.Get(), spNewValue.Get()));
+        break;
+    default:
         break;
     }
 
@@ -2491,7 +2518,6 @@ IFACEMETHODIMP ScrollViewer::OnPointerPressed(
     IFCPTR(spPointerProperties);
     IFC(spPointerProperties->get_IsLeftButtonPressed(&m_isPointerLeftButtonPressed));
 
-
     // Don't handle PointerPressed event to raise up
 
 Cleanup:
@@ -2584,16 +2610,40 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT ScrollViewer::OnPointerPressedHandledEventsToo(
+    _In_ IInspectable*,
+    _In_ xaml_input::IPointerRoutedEventArgs*)
+{
+    ++m_pointerPressedCount;
+    return S_OK;
+}
+
+_Check_return_ HRESULT ScrollViewer::OnPointerReleasedHandledEventsToo(
+    _In_ IInspectable*,
+    _In_ xaml_input::IPointerRoutedEventArgs*)
+{
+    if (m_pointerPressedCount > 0)
+    {
+        --m_pointerPressedCount;
+    }
+    // A handled release skips OnPointerReleased, but must not leave stale focus state.
+    if (m_pointerPressedCount == 0)
+    {
+        m_isPointerLeftButtonPressed = FALSE;
+    }
+    return S_OK;
+}
+
 // RightTappedUnhandled event handler.
 // Private event.
 _Check_return_ HRESULT ScrollViewer::OnRightTappedUnhandled(
     _In_ IRightTappedRoutedEventArgs* pArgs)
 {
     HRESULT hr = S_OK;
+    BOOLEAN isHandled = FALSE;
 
     IFC(ScrollViewerGenerated::OnRightTappedUnhandled(pArgs));
 
-    BOOLEAN isHandled = FALSE;
     IFC(pArgs->get_Handled(&isHandled));
 
     // New code.
@@ -3450,7 +3500,6 @@ _Check_return_ HRESULT ScrollViewer::ChangeViewInternal(
     ctl::ComPtr<IManipulationDataProvider> spProvider = NULL;
     ctl::ComPtr<IScrollInfo> spScrollInfo = NULL;
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Horizontal;
-    wf::Size sizeFirstVisibleItem = { 0, 0 };
 
     ASSERT(!transformIsInertiaEnd || (forceChangeToCurrentView && disableAnimation));
 
@@ -5532,6 +5581,12 @@ ScrollViewer::OnVerticalScrollbarPointerExited(
 {
     m_isPointerOverVerticalScrollbar = FALSE;
 
+    // The indicator storyboard may have completed while the pointer was over the scrollbar.
+    if (!m_keepIndicatorsShowing && !m_isPointerOverHorizontalScrollbar)
+    {
+        IFC_RETURN(UpdateVisualState());
+    }
+
     return S_OK;
 }
 
@@ -5553,6 +5608,11 @@ ScrollViewer::OnHorizontalScrollbarPointerExited(
     _In_ xaml_input::IPointerRoutedEventArgs* /*pArgs unused*/)
 {
     m_isPointerOverHorizontalScrollbar = FALSE;
+
+    if (!m_keepIndicatorsShowing && !m_isPointerOverVerticalScrollbar)
+    {
+        IFC_RETURN(UpdateVisualState());
+    }
 
     return S_OK;
 }
@@ -5917,6 +5977,8 @@ _Check_return_ HRESULT ScrollViewer::ComputeHorizontalAlignment(
                 case xaml::HorizontalAlignment_Left:
                     alignment = DMAlignmentNear;
                     break;
+                case xaml::HorizontalAlignment_Center:
+                    break;
                 case xaml::HorizontalAlignment_Right:
                     alignment = DMAlignmentFar;
                     break;
@@ -6052,6 +6114,8 @@ _Check_return_ HRESULT ScrollViewer::ComputeVerticalAlignment(
                 {
                 case xaml::VerticalAlignment_Top:
                     alignment = DMAlignmentNear;
+                    break;
+                case xaml::VerticalAlignment_Center:
                     break;
                 case xaml::VerticalAlignment_Bottom:
                     alignment = DMAlignmentFar;
@@ -9066,6 +9130,11 @@ _Check_return_ HRESULT ScrollViewer::CanScrollForFocusNavigation(_In_ wsy::Virtu
         case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Right:
             IFC_RETURN(get_HorizontalScrollMode(&scrollMode));
             break;
+
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
+            break;
         }
 
         // if scroll mode is disabled, we cannot scroll
@@ -9192,7 +9261,7 @@ _Check_return_ HRESULT ScrollViewer::GetGamepadNavigationCandidate(
 
     if (isPageNavigation)
     {
-        xaml_input::FocusNavigationDirection oppositeDirection;
+        xaml_input::FocusNavigationDirection oppositeDirection = direction;
         wf::Rect unobstructedViewportGlobalBounds = { 0.0f, 0.0f, 0.0f, 0.0f };
 
         IFC_RETURN(GetUnobstructedScrollViewerGlobalBounds(&unobstructedViewportGlobalBounds));
@@ -9218,6 +9287,10 @@ _Check_return_ HRESULT ScrollViewer::GetGamepadNavigationCandidate(
         case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Right:
             hintRect.X += static_cast<float>(viewportWidth * numPagesLookAhead);
             oppositeDirection = xaml_input::FocusNavigationDirection::FocusNavigationDirection_Left;
+            break;
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
             break;
         }
 
@@ -9324,6 +9397,11 @@ _Check_return_ HRESULT ScrollViewer::ScrollForFocusNavigation(
         case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Right:
             IFC_RETURN(PropertyValue::CreateFromDouble(horizontalOffset + viewportWidth*viewportScrollPercent, &spHorizontalOffset));
             IFC_RETURN(spHorizontalOffset.As(&spHorizontalOffsetReference));
+            break;
+
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+        case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
             break;
         }
 
@@ -9630,6 +9708,10 @@ _Check_return_ HRESULT ScrollViewer::ProcessGamepadNavigation(
             case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Left:
                 viewportTopLeft.X += unobstructedViewportOffsetFromScrollViewer.X;
                 viewportTopLeft.X -= static_cast<float>(unobstructedViewportWidth*viewportLookaheadPercent);
+                break;
+            case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Next:
+            case xaml_input::FocusNavigationDirection::FocusNavigationDirection_Previous:
+            case xaml_input::FocusNavigationDirection::FocusNavigationDirection_None:
                 break;
             }
 
@@ -9940,6 +10022,10 @@ _Check_return_ HRESULT ScrollViewer::OnSnapPointsAffectingPropertyChanged(
 
     case DMMotionTypeZoom:
         IFC(OnSnapPointsChanged(DMMotionTypeZoom));
+        break;
+    case DMMotionTypeNone:
+    case DMMotionTypeCenterX:
+    case DMMotionTypeCenterY:
         break;
     }
 
@@ -11267,7 +11353,6 @@ _Check_return_ HRESULT ScrollViewer::GetManipulationPrimaryContent(
     DOUBLE boundsW = 0;
     DOUBLE boundsH = 0;
     FLOAT zoomFactor = 1.0f;
-    XSIZEF offsets = {};
     xaml_controls::ZoomMode zoomMode;
 
     IFCPTR(pManipulatedElement);
@@ -14204,6 +14289,9 @@ _Check_return_ HRESULT ScrollViewer::GetDManipElementAndProperty(
             case KnownPropertyIndex::ScrollViewer_ZoomFactor:
                 *pDManipProperty = static_cast<XUINT32>(XcpDMPropertyZoom);
                 break;
+
+            default:
+                break;
         }
     }
 
@@ -15053,6 +15141,8 @@ _In_ IInspectable* pSender,
 _In_ xaml::IRoutedEventArgs* pArgs)
 {
     m_isLoaded = FALSE;
+    m_isPointerLeftButtonPressed = FALSE;
+    m_pointerPressedCount = 0;
 
     m_showingMouseIndicators = FALSE;
     m_keepIndicatorsShowing = FALSE;
@@ -15122,6 +15212,9 @@ _Out_ BOOLEAN& continueRouting)
         }
         IFC(get_IsHorizontalScrollChainingEnabled(&chainingEnabled));
         IFC(get_HorizontalScrollMode(&scrollMode));
+        break;
+
+    default:
         break;
     }
 
@@ -16058,8 +16151,13 @@ ScrollViewer::GetEffectiveDMOverpanMode(
     _In_ BOOLEAN isForHorizontal,
     _Out_ DMOverpanMode* pDMOverpanMode)
 {
+    // Overpan bounces the content past its edge and springs it back, so it is suppressed when OS animations are turned off.
+    if (!IsAnimationEnabled())
+    {
+        *pDMOverpanMode = DMOverpanModeNone;
+    }
     // for DMOverpanModeNone, the effective overpan mode is always DMOverpanModeNone
-    if (isForHorizontal && m_horizontalOverpanMode == DMOverpanModeNone)
+    else if (isForHorizontal && m_horizontalOverpanMode == DMOverpanModeNone)
     {
         *pDMOverpanMode = DMOverpanModeNone;
     }

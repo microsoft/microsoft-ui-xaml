@@ -1,0 +1,11 @@
+<!-- Salary is formatted by a converter yet sorts by number: SortMemberPath names the raw Salary value. -->
+<tv:TableView
+    x:Name="PerfTable"
+    AutomationProperties.Name="Performance run dataset"
+    SelectionMode="Single">
+    <tv:TableViewColumn x:Name="IdColumn" Header="#" Width="80" DisplayMemberBinding="{Binding EmployeeId}"/>
+    <tv:TableViewColumn x:Name="NameColumn" Header="Name" Width="*" MinWidth="140" DisplayMemberBinding="{Binding FullName}"/>
+    <tv:TableViewColumn x:Name="DepartmentTextColumn" Header="Department" Width="140" DisplayMemberBinding="{Binding Department}"/>
+    <tv:TableViewColumn x:Name="OfficeColumn" Header="Office" Width="140" DisplayMemberBinding="{Binding Office}"/>
+    <tv:TableViewColumn x:Name="SalaryColumn" Header="Salary" Width="100" DisplayMemberBinding="{Binding Salary, Converter={StaticResource SalaryTextConverter}}"/>
+</tv:TableView>

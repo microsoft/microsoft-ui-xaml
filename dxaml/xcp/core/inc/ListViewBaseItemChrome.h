@@ -15,7 +15,7 @@ class IContentRenderer;
 // the layers present in the Grid/ListViewItem and in the secondary chrome.
 // So we can let the chrome know which layer to render, we have this enum
 // (in order of lowest layer to highest layer).
-enum ListViewBaseItemChromeLayerPosition
+enum ListViewBaseItemChromeLayerPosition : int
 {
     ListViewBaseItemChromeLayerPosition_Base_Pre,
     ListViewBaseItemChromeLayerPosition_PrimaryChrome_Pre,
@@ -451,6 +451,9 @@ public:
 
     // Removes the selection indicator from the tree.
     _Check_return_ HRESULT RemoveSelectionIndicator();
+
+    // Removes the selection indicator from the tree when present and the chrome should no longer show it.
+    _Check_return_ HRESULT RemoveSelectionIndicatorIfHidden();
 
     // Removes the inner selection border from the tree.
     _Check_return_ HRESULT RemoveInnerSelectionBorder();

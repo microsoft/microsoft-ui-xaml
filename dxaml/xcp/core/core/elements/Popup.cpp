@@ -2,11 +2,9 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 #include <DependencyLocator.h>
-#ifdef XAMLPROFILER_ENABLED
-#include "XamlProfilerTracing.h"
-#include <WucVisualTreeProfiler.h>
-#endif // XAMLPROFILER_ENABLED
 #include <D2DUtils.h>
 #include <FrameworkTheming.h>
 #include <AutoReentrantReferenceLock.h>
@@ -347,6 +345,8 @@ CPopup::OnPropertyChanged(_In_ const PropertyChangedParams& args)
             IFC_RETURN(ReevaluateIsOverlayVisible());
         }
         break;
+        default:
+            break;
     }
 
     return S_OK;
@@ -397,6 +397,19 @@ void CPopup::CleanupDeviceRelatedResourcesRecursive(_In_ bool cleanupDComp)
     if (cleanupDComp)
     {
         ReleaseDCompResourcesForWindowedPopup();
+
+        // The old compositor closes the ContentIsland. Keep the bridge/HWND, but reconnect a new island when rendering resumes.
+        if (m_contentIsland)
+        {
+            if (m_automationProviderRequestedToken.value != 0)
+            {
+                IFCFAILFAST(m_contentIsland->remove_AutomationProviderRequested(m_automationProviderRequestedToken));
+                m_automationProviderRequestedToken = {};
+            }
+
+            m_inputSiteAdapter.reset();
+            m_contentIsland.Reset();
+        }
     }
 }
 
@@ -536,17 +549,13 @@ _Check_return_ HRESULT CPopup::Open()
         }
         IFC_RETURN(hr);
 
-#ifdef XAMLPROFILER_ENABLED
-        if (XamlProfilerTracing::IsEnabled())
+        if (XamlProfilerTracing::IsProfilerEnabled())
         {
             XamlProfilerTracing::PopupOpened(
                 reinterpret_cast<uint64_t>(this),
                 reinterpret_cast<uint64_t>(m_pChild),
-                GetDebugLabel().GetBuffer(),
-                m_pChild ? m_pChild->GetDebugLabel().GetBuffer() : L"",
                 XamlProfilerGetPeerHandle(m_pChild));
         }
-#endif // XAMLPROFILER_ENABLED
 
         if (m_isOverlayVisible)
         {
@@ -730,6 +739,19 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
 
     bool keepVisible = !forceCloseforTreeReset && ComputeKeepVisible();
 
+    const bool restoresFocusAfterClose = m_fIsLightDismiss || IsFlyout();
+
+    // Captured before the popup closes below, since a closed popup may no longer be in a content root.
+    xref_ptr<CContentRoot> focusRestoreContentRoot;
+    HWND popupWin32FocusRoot = nullptr;
+    if (restoresFocusAfterClose && IsLightDismissFocusRestoreFeatureEnabled())
+    {
+        focusRestoreContentRoot = VisualTree::GetContentRootForElement(this);
+        // Must be checked before the child is removed below (which clears XAML focus from it) and before the windowed
+        // popup's window is hidden (which moves Win32 focus away).
+        popupWin32FocusRoot = GetPopupWin32FocusRoot(focusRestoreContentRoot.get(), this);
+    }
+
     // Can't close an unloading popup. The pending close should be completed first, then the popup should be opened again.
     ASSERT(!m_isUnloading);
 
@@ -771,14 +793,12 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
         // If the child has KeepVisible requirements, then this will keep it visible via CUIElementCollection.
         IFC_RETURN(pPopupRoot->RemoveChild(m_pChild));
 
-#ifdef XAMLPROFILER_ENABLED
-        if (XamlProfilerTracing::IsEnabled())
+        if (XamlProfilerTracing::IsProfilerEnabled())
         {
             XamlProfilerTracing::PopupClosed(
                 reinterpret_cast<uint64_t>(this),
                 reinterpret_cast<uint64_t>(m_pChild));
         }
-#endif // XAMLPROFILER_ENABLED
 
         // set the association flag, visual link is no longer present
         m_pChild->SetAssociated(true, nullptr /* Association owner needed only for shareable, non-parent aware DOs */);
@@ -861,7 +881,7 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
 
     pFocusManager = VisualTree::GetFocusManagerForElement(this);
 
-    if (m_fIsLightDismiss || IsFlyout())
+    if (restoresFocusAfterClose)
     {
         // If this popup still contains focus, or if nothing now has focus, try to return focus to the item
         // that was focused before opening the light-dismiss-enabled popup. If that fails, try to clear FocusManager's focus.
@@ -870,6 +890,10 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
              pFocusManager->GetFocusedElementNoRef() == this ||
              HasFocusedElementAsChild()))
         {
+            // Checked here rather than earlier because hiding a windowed popup above can pump messages that move focus.
+            const bool focusRestoreRequestsInputActivation =
+                !focusRestoreContentRoot ||
+                ShouldRestoreFocusRequestInputActivation(focusRestoreContentRoot.get(), popupWin32FocusRoot);
             // Determine the FocusState we should use.
             DirectUI::FocusState focusState = m_focusStateAfterClosing;
             if (focusState == DirectUI::FocusState::Unfocused)
@@ -900,6 +924,7 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
 
                         FocusMovement movement{pPreviousFocus, DirectUI::FocusNavigationDirection::None, focusState};
                         movement.isForLightDismiss = true;
+                        movement.requestInputActivation = focusRestoreRequestsInputActivation;
                         const FocusMovementResult result = pFocusManager->SetFocusedElement(movement);
                         IFC_RETURN(result.GetHResult());
                         wasFocused = result.WasMoved();
@@ -908,6 +933,7 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
                     {
                         FocusMovement movement{pPreviousFocus, DirectUI::FocusNavigationDirection::None, focusState};
                         movement.isForLightDismiss = true;
+                        movement.requestInputActivation = focusRestoreRequestsInputActivation;
                         const FocusMovementResult result = pFocusManager->SetFocusedElement(movement);
                         IFC_RETURN(result.GetHResult());
                         wasFocused = result.WasMoved();
@@ -925,6 +951,7 @@ _Check_return_ HRESULT CPopup::Close(bool forceCloseforTreeReset)
 
                     FocusMovement movement{pFirstFocusableElement, DirectUI::FocusNavigationDirection::None, focusState};
                     movement.isForLightDismiss = true;
+                    movement.requestInputActivation = focusRestoreRequestsInputActivation;
                     const FocusMovementResult result = pFocusManager->SetFocusedElement(movement);
                     IFC_RETURN(result.GetHResult());
                     wasFocused = result.WasMoved();
@@ -980,6 +1007,124 @@ bool CPopup::WindowedPopupHasFocus() const
 {
     FAIL_FAST_IF(!IsWindowed());
     return (nullptr != m_inputSiteAdapter) ? m_inputSiteAdapter->HasFocus() : false;
+}
+
+bool CPopup::IsLightDismissFocusRestoreFeatureEnabled()
+{
+    return RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(
+        RuntimeFeatureBehavior::RuntimeEnabledFeature::LightDismissFocusRestoreKeepsIslandWin32Focus);
+}
+
+// Returns whether any windowed popup in the given XAML island currently has Win32 focus.
+bool CPopup::IslandWindowedPopupHasFocus(_In_opt_ CContentRoot* contentRoot)
+{
+    if (!contentRoot || contentRoot->GetType() != CContentRoot::Type::XamlIslandRoot)
+    {
+        return false;
+    }
+
+    CXamlIslandRoot* xamlIslandRoot = contentRoot->GetXamlIslandRootNoRef();
+    CPopupRoot* popupRoot = xamlIslandRoot ? xamlIslandRoot->GetPopupRootNoRef() : nullptr;
+    // A closing popup is still in the open popup list until it's removed in Close, so this covers it too.
+    return popupRoot && popupRoot->HasWindowedPopupWithFocus();
+}
+
+// Returns the HWND that contains Win32 focus if that focus is in the given closing popup, otherwise nullptr. When a
+// windowed popup in the island has Win32 focus, that's the focused HWND. When an HWND-based component (e.g. WebView2)
+// hosted by the XAML-focused element in the popup has it, or one of its child windows does, that's the component's
+// HWND, so that focus moving between the component's own windows while it's disconnected is still recognized.
+// Must be called before the popup's child is removed (which clears XAML focus from it) and before a windowed popup's
+// window is hidden (which moves Win32 focus). A hosted component may hide its HWND only later (WebView2 hides it when
+// it's unloaded), so at restore time the HWND can still be visible and enabled with Win32 focus in it.
+HWND CPopup::GetPopupWin32FocusRoot(_In_opt_ CContentRoot* contentRoot, _In_ CPopup* popup)
+{
+    const HWND focusedHwnd = ::GetFocus();
+    if (!focusedHwnd)
+    {
+        return nullptr;
+    }
+
+    if (IslandWindowedPopupHasFocus(contentRoot))
+    {
+        return focusedHwnd;
+    }
+
+    if (!contentRoot || contentRoot->GetType() != CContentRoot::Type::XamlIslandRoot || !popup->HasFocusedElementAsChild())
+    {
+        return nullptr;
+    }
+
+    CFocusManager* focusManager = contentRoot->GetFocusManagerNoRef();
+    return (focusManager && focusManager->FocusedElementHostsWin32Focus(focusedHwnd))
+        ? focusManager->GetFocusedElementComponentHwnd()
+        : nullptr;
+}
+
+// Returns whether keyboard input can't reach the HWND with Win32 focus because it, or one of its ancestors below the
+// top-level window, is hidden or disabled.
+static bool IsWin32FocusStranded(HWND focusedHwnd)
+{
+    if (!::IsWindowVisible(focusedHwnd))
+    {
+        return true;
+    }
+
+    const HWND rootHwnd = ::GetAncestor(focusedHwnd, GA_ROOT);
+    for (HWND hwnd = focusedHwnd; hwnd; hwnd = (hwnd == rootHwnd) ? nullptr : ::GetAncestor(hwnd, GA_PARENT))
+    {
+        if (!::IsWindowEnabled(hwnd))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Returns whether restoring XAML focus after a popup in contentRoot closes should also take Win32 focus.
+// A light-dismiss popup in a XAML island can close after Win32 focus has already moved to another HWND in the same
+// top-level window (e.g. a sibling Win32 control), either synchronously from the island's focus loss or later after
+// a close animation. The top-level window is still active in that case, so the restore must not pull Win32 focus
+// back into the island. Win32 focus is still requested when the island has it, when keyboard input can't reach the
+// HWND that has it (nowhere, on a hidden or disabled HWND, or on the top-level window itself), or when it's still in
+// the closing popup's HWND or one of its child windows (popupWin32FocusRoot, see GetPopupWin32FocusRoot), so that
+// keyboard input keeps working. Where focus is now is checked first: if it moved from the popup to another visible HWND
+// while the popup closed (e.g. the host moved it while a windowed popup was being hidden), it's left there.
+// Note that Microsoft.UI.Xaml.Window content is also hosted in a XAML island, so this applies to all desktop apps.
+bool CPopup::ShouldRestoreFocusRequestInputActivation(_In_opt_ CContentRoot* contentRoot, _In_opt_ HWND popupWin32FocusRoot)
+{
+    if (!IsLightDismissFocusRestoreFeatureEnabled())
+    {
+        return true;
+    }
+
+    if (!contentRoot || contentRoot->GetType() != CContentRoot::Type::XamlIslandRoot)
+    {
+        return true;
+    }
+
+    CXamlIslandRoot* xamlIslandRoot = contentRoot->GetXamlIslandRootNoRef();
+    if (!xamlIslandRoot || xamlIslandRoot->HasFocus())
+    {
+        return true;
+    }
+
+    const HWND focusedHwnd = ::GetFocus();
+    if (!focusedHwnd || IsWin32FocusStranded(focusedHwnd) ||
+        (popupWin32FocusRoot && (focusedHwnd == popupWin32FocusRoot || ::IsChild(popupWin32FocusRoot, focusedHwnd))))
+    {
+        return true;
+    }
+
+    // Some island hosts have no bridge HWND; then treat focus on any top-level window frame as being on our frame.
+    const HWND hostingHwnd = contentRoot->GetHostingHWND();
+    const HWND topLevelHwnd = hostingHwnd ? hostingHwnd : focusedHwnd;
+    if (focusedHwnd == ::GetAncestor(topLevelHwnd, GA_ROOT))
+    {
+        return true;
+    }
+
+    return IslandWindowedPopupHasFocus(contentRoot);
 }
 
 bool CPopup::SkipRenderForLayoutTransition()
@@ -1315,6 +1460,10 @@ _Check_return_ HRESULT CPopup::EnsureDCompResourcesForWindowedPopup()
 
         wrl::ComPtr<ixp::IContainerVisual> containerVisual;
         IFC_RETURN(compositorNoRef->CreateContainerVisual(&containerVisual));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+        }
         wrl::ComPtr<ixp::IVisual> visual;
         IFC_RETURN(containerVisual.As(&visual));
 
@@ -1461,12 +1610,10 @@ void CPopup::ReleaseDCompResourcesForWindowedPopup()
         wrl::ComPtr<ixp::IContentIslandExperimental> contentIslandExperimental;
         IFCFAILFAST(m_contentIsland.As(&contentIslandExperimental));
         contentIslandExperimental->put_Root(nullptr);
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyRootCleared(reinterpret_cast<uint64_t>(m_contentIsland.Get()));
+            XamlProfilerTracing::NotifyRootCleared(reinterpret_cast<uint64_t>(m_contentIsland.Get()));
         }
-#endif // XAMLPROFILER_ENABLED
     }
 
     m_contentIslandRootVisual.Reset();
@@ -2264,12 +2411,10 @@ _Check_return_ HRESULT CPopup::SetRootVisualForWindowedPopupWindow(_In_ ixp::IVi
         wrl::ComPtr<ixp::IVisualCollection> visualChildren;
         IFCFAILFAST(containerVisual->get_Children(&visualChildren))
         IFCFAILFAST(visualChildren->InsertAtTop(m_publicRootVisual.Get()));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildInserted(m_animationRootVisual.Get(), m_publicRootVisual.Get(), 0 /* ownerCompNodeId */, -1 /* index */);
+            XamlProfilerTracing::NotifyChildInserted(m_animationRootVisual.Get(), m_publicRootVisual.Get());
         }
-#endif // XAMLPROFILER_ENABLED
 
         // Position & size window
         IFC_RETURN(PositionAndSizeWindowForWindowedPopup());
@@ -2301,12 +2446,10 @@ void CPopup::AddAdditionalVisualForWindowedPopupWindow(_In_ ixp::IVisual* popupV
     wrl::ComPtr<ixp::IVisualCollection> visualChildren;
     IFCFAILFAST(containerVisual->get_Children(&visualChildren));
     IFCFAILFAST(visualChildren->InsertAtTop(popupVisual));
-#ifdef XAMLPROFILER_ENABLED
-    if (WucVisualTreeProfiler::IsEnabled())
+    if (XamlProfilerTracing::IsEnabled())
     {
-        WucVisualTreeProfiler::NotifyChildInserted(m_animationRootVisual.Get(), popupVisual, 0 /* ownerCompNodeId */, -1 /* index */);
+        XamlProfilerTracing::NotifyChildInserted(m_animationRootVisual.Get(), popupVisual);
     }
-#endif // XAMLPROFILER_ENABLED
 }
 
 // Used for inline popups nested inside windowed popups
@@ -2320,12 +2463,10 @@ void CPopup::RemoveAdditionalVisualForWindowedPopupWindow(_In_ ixp::IVisual* pop
         wrl::ComPtr<ixp::IVisualCollection> visualChildren;
         IFCFAILFAST(containerVisual->get_Children(&visualChildren));
         IFCFAILFAST(visualChildren->Remove(popupVisual));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildRemoved(m_animationRootVisual.Get(), popupVisual);
+            XamlProfilerTracing::NotifyChildRemoved(m_animationRootVisual.Get(), popupVisual);
         }
-#endif // XAMLPROFILER_ENABLED
     }
 }
 
@@ -2374,6 +2515,10 @@ void CPopup::EnsureWindowedPopupRootVisualTree()
         wrl::ComPtr<ixp::IContainerVisual> windowCV;
         wrl::ComPtr<ixp::IVisual> windowV;
         IFCFAILFAST(compositorNoRef->CreateContainerVisual(windowCV.ReleaseAndGetAddressOf()));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+        }
         IFCFAILFAST(windowCV.As(&windowV));
         m_contentIslandRootVisual = windowV;
         DCompTreeHost::SetTagIfEnabled(m_contentIslandRootVisual.Get(), VisualDebugTags::WindowedPopup_ContentIslandRootVisual);
@@ -2381,6 +2526,10 @@ void CPopup::EnsureWindowedPopupRootVisualTree()
         wrl::ComPtr<ixp::IContainerVisual> animationCV;
         wrl::ComPtr<ixp::IVisual> animationV;
         IFCFAILFAST(compositorNoRef->CreateContainerVisual(animationCV.ReleaseAndGetAddressOf()));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+        }
         IFCFAILFAST(animationCV.As(&animationV));
         m_animationRootVisual = animationV;
         DCompTreeHost::SetTagIfEnabled(m_animationRootVisual.Get(), VisualDebugTags::WindowedPopup_AnimationRootVisual);
@@ -2393,23 +2542,19 @@ void CPopup::EnsureWindowedPopupRootVisualTree()
             wrl::ComPtr<ixp::IVisualCollection> animationVisualChildren;
             IFCFAILFAST(animationCV->get_Children(&animationVisualChildren))
             IFCFAILFAST(animationVisualChildren->InsertAtBottom(m_systemBackdropPlacementVisual.Get()));
-#ifdef XAMLPROFILER_ENABLED
-            if (WucVisualTreeProfiler::IsEnabled())
+            if (XamlProfilerTracing::IsEnabled())
             {
-                WucVisualTreeProfiler::NotifyChildInserted(m_animationRootVisual.Get(), m_systemBackdropPlacementVisual.Get(), 0 /* ownerCompNodeId */, -1 /* index */);
+                XamlProfilerTracing::NotifyChildInserted(m_animationRootVisual.Get(), m_systemBackdropPlacementVisual.Get());
             }
-#endif // XAMLPROFILER_ENABLED
         }
 
         wrl::ComPtr<ixp::IVisualCollection> visualChildren;
         IFCFAILFAST(windowCV->get_Children(visualChildren.ReleaseAndGetAddressOf()));
         IFCFAILFAST(visualChildren->InsertAtTop(animationV.Get()));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildInserted(m_contentIslandRootVisual.Get(), animationV.Get(), 0 /* ownerCompNodeId */, -1 /* index */);
+            XamlProfilerTracing::NotifyChildInserted(m_contentIslandRootVisual.Get(), animationV.Get());
         }
-#endif // XAMLPROFILER_ENABLED
 
         if (RuntimeFeatureBehavior::GetRuntimeEnabledFeatureDetector()->IsFeatureEnabled(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableWindowedPopupDebugVisual))
         {
@@ -2419,6 +2564,10 @@ void CPopup::EnsureWindowedPopupRootVisualTree()
             // either the island bounds or the "undo transform" was not computed correctly.
             wrl::ComPtr<ixp::ICompositionColorBrush> debugColor_cb;
             IFCFAILFAST(compositorNoRef->CreateColorBrush(&debugColor_cb));
+            if (XamlProfilerTracing::IsProfilerEnabled())
+            {
+                RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ColorBrush);
+            }
             IFCFAILFAST(debugColor_cb->put_Color(ColorUtils::GetWUColor(0x8800ff00)));
 
             wrl::ComPtr<ixp::ICompositionBrush> debugColor_b;
@@ -2426,6 +2575,10 @@ void CPopup::EnsureWindowedPopupRootVisualTree()
 
             wrl::ComPtr<ixp::ISpriteVisual> debugVisual;
             IFCFAILFAST(compositorNoRef->CreateSpriteVisual(&debugVisual));
+            if (XamlProfilerTracing::IsProfilerEnabled())
+            {
+                RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::SpriteVisual);
+            }
             IFCFAILFAST(debugVisual->put_Brush(debugColor_b.Get()));
             m_windowedPopupDebugVisual.Reset();
             IFCFAILFAST(debugVisual.As(&m_windowedPopupDebugVisual));
@@ -2438,12 +2591,10 @@ void CPopup::EnsureWindowedPopupRootVisualTree()
         wrl::ComPtr<ixp::IContentIslandExperimental> contentIslandExperimental;
         IFCFAILFAST(m_contentIsland.As(&contentIslandExperimental));
         contentIslandExperimental->put_Root(m_contentIslandRootVisual.Get());
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyRootSet(m_contentIslandRootVisual.Get(), reinterpret_cast<uint64_t>(m_contentIsland.Get()), 0 /* ownerCompNodeId */);
+            XamlProfilerTracing::NotifyRootSet(m_contentIslandRootVisual.Get(), reinterpret_cast<uint64_t>(m_contentIsland.Get()));
         }
-#endif // XAMLPROFILER_ENABLED
     }
 }
 
@@ -2458,11 +2609,23 @@ void CPopup::EnsureUIAWindow()
         ASSERT(island);
         uiaInfo = UIAHostEnvironmentInfo(island);
 
+        xref_ptr<CUIAHostWindow> uiaWindow;
         IFCFAILFAST(CUIAHostWindow::Create(
             uiaInfo,
             core->GetHostSite(),
             this,
-            m_spUIAWindow.ReleaseAndGetAddressOf()));
+            uiaWindow.ReleaseAndGetAddressOf()));
+
+        // Initializing the UIA window can pump messages. Don't adopt it if the windowed popup's resources were
+        // released meanwhile, or if a reentrant request already created a UIA window.
+        if (m_spUIAWindow || (!m_desktopPopupSiteBridge && !m_popupWindowBridge))
+        {
+            uiaWindow->Deinit();
+        }
+        else
+        {
+            m_spUIAWindow = std::move(uiaWindow);
+        }
     }
 }
 
@@ -5102,6 +5265,23 @@ std::vector<CPopup*> CPopupRoot::GetOpenPopupList(bool includeUnloadingPopups)
     return openPopups;
 }
 
+bool CPopupRoot::HasWindowedPopupWithFocus()
+{
+    if (m_pOpenPopups)
+    {
+        for (auto it = m_pOpenPopups->NewestBegin(); it != m_pOpenPopups->NewestEnd(); ++it)
+        {
+            CPopup* popup = *it;
+            if (popup->IsWindowed() && popup->WindowedPopupHasFocus())
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
 //------------------------------------------------------------------------
 //
 //  Method: GetTransitionForChildElementNoAddRef
@@ -5593,7 +5773,7 @@ _Check_return_ HRESULT CPopupRoot::EffectiveViewportWalkToChild(
     //
     xref_ptr<CPopup> popup;
     IFC_RETURN(GetOpenPopupForElement(child, popup.ReleaseAndGetAddressOf()));
-    if (popup & popup->IsWindowed())
+    if (popup && popup->IsWindowed())
     {
         if (horizontalViewports.size() == 1)
         {

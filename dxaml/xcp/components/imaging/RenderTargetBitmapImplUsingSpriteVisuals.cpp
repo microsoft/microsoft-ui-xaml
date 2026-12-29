@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 #include <wincodec.h>
 #include <NamespaceAliases.h>
 #include <uielement.h>
@@ -140,6 +142,10 @@ RenderTargetBitmapImplUsingSpriteVisuals::PreCommit(
     // visual for scaling quality and so it is oriented at 0,0 in the texture.
     ctl::ComPtr<WUComp::IContainerVisual> propertyContainerVisual;
     IFC_RETURN_DEVICE_LOST_OTHERWISE_FAIL_FAST(compositor->CreateContainerVisual(propertyContainerVisual.ReleaseAndGetAddressOf()));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+    }
 
     ctl::ComPtr<WUComp::IVisual> propertyVisual;
     IFCFAILFAST(propertyContainerVisual.As(&propertyVisual));
@@ -332,8 +338,8 @@ RenderTargetBitmapImplUsingSpriteVisuals::ProcessCaptureThreaded(
     {
         0,
         0,
-        outputHwTexture->GetWidth(),
-        outputHwTexture->GetHeight(),
+        static_cast<XINT32>(outputHwTexture->GetWidth()),
+        static_cast<XINT32>(outputHwTexture->GetHeight()),
     };
     void* destAddress = nullptr;
     auto destStride = int32_t{ 0 };

@@ -19,7 +19,16 @@
 #include <WebView2Interop.h>
 #include "WebView2Utility.h"
 #include "Windows.Globalization.h"
+#include <wrl\client.h>
+#ifdef __clang__
+#pragma push_macro("GetActivationFactory")
+#undef GetActivationFactory
+#define GetActivationFactory ::ABI::Windows::Foundation::GetActivationFactory
+#endif
 #include <wrl\event.h>
+#ifdef __clang__
+#pragma pop_macro("GetActivationFactory")
+#endif
 #include "MuxcTraceLogging.h"
 #include <shellapi.h>  // For DragQueryFile, CF_HDROP
 #include <appmodel.h>
@@ -53,7 +62,7 @@ bool WebView2::CoreWebView2HasInvalidState()
 {
     if (m_coreWebViewController)
     {
-        try { bool isVisible = m_coreWebViewController.IsVisible(); }
+        try { (void)m_coreWebViewController.IsVisible(); }
         catch (winrt::hresult_error e)
         {
             if (e.code().value == HRESULT_FROM_WIN32(ERROR_INVALID_STATE))
@@ -1349,11 +1358,28 @@ void WebView2::MoveFocusIntoCoreWebView2(winrt::CoreWebView2MoveFocusReason reas
 {
     if (m_coreWebView && m_coreWebViewController)
     {
-        CoreWebView2RunIgnoreInvalidStateSync(
-            [&]()
+        try
+        {
+            CoreWebView2RunIgnoreInvalidStateSync(
+                [&]()
+                {
+                    m_coreWebViewController.MoveFocus(reason);
+                });
+        }
+        catch (const winrt::hresult_error& error)
+        {
+            TraceLoggingProviderWrite(
+                XamlTelemetryLogging,
+                "WebView2_MoveFocus_Failed",
+                TraceLoggingHResult(error.code().value, "HRESULT"),
+                TraceLoggingInt32(static_cast<int32_t>(reason), "Reason"),
+                TraceLoggingLevel(WINEVENT_LEVEL_WARNING));
+
+            if (error.code().value != E_INVALIDARG)
             {
-                m_coreWebViewController.MoveFocus(reason);
-            });
+                throw;
+            }
+        }
     }
 }
 
@@ -1467,8 +1493,8 @@ winrt::IUnknown WebView2::GetProviderForHwnd(HWND hwnd)
             [&]()
             {
                 auto coreWebView2EnvironmentInterop = m_coreWebViewEnvironment.as<ICoreWebView2EnvironmentInterop>();
-                winrt::hresult hr = coreWebView2EnvironmentInterop->GetAutomationProviderForWindow(hwnd, provider.put());
-                if (hr != UIA_E_ELEMENTNOTAVAILABLE)
+                const HRESULT hr = coreWebView2EnvironmentInterop->GetAutomationProviderForWindow(hwnd, provider.put());
+                if (hr != static_cast<HRESULT>(UIA_E_ELEMENTNOTAVAILABLE))
                 {
                     winrt::check_hresult(hr);
                 }
@@ -1631,7 +1657,6 @@ void WebView2::TryCompleteInitialization()
     winrt::CoreWindow coreWindow = winrt::CoreWindow::GetForCurrentThread();
     if (!coreWindow)
     {
-        HWND prevParentWindow = m_xamlHostHwnd;
         m_xamlHostHwnd = nullptr;
         HWND newParentWindow = GetHostHwnd();
         UpdateParentWindow(newParentWindow);
@@ -1673,21 +1698,18 @@ void WebView2::TryCompleteInitialization()
     if (!m_textScaleChangedRevoker)
     {
         m_textScaleChangedRevoker = GetUISettings().TextScaleFactorChanged(winrt::auto_revoke,
-            [weakThis](auto&&, auto&&)
+            [weakThis, dispatcherHelper = m_dispatcherHelper](auto&&, auto&&)
             {
-                if (auto strongThis = weakThis.get())
-                {
-                    WebView2* rawThis = winrt::get_self<WebView2>(strongThis);
-                    // OnTextScaleFactorChanged happens in non-UI thread, use dispatcher to call UpdateCoreWebViewScale in UI thread.
-                    rawThis->m_dispatcherHelper.RunAsync([weakThis]()
+                // Resolve the control only on the UI thread so the background
+                // notification cannot own its final release during shutdown.
+                dispatcherHelper.RunAsync([weakThis]()
+                    {
+                        if (auto strongThis = weakThis.get())
                         {
-                            if (auto strongThis = weakThis.get())
-                            {
-                                WebView2* rawThis = winrt::get_self<WebView2>(strongThis);
-                                rawThis->UpdateCoreWebViewScale();
-                            }
-                        });
-                }
+                            WebView2* rawThis = winrt::get_self<WebView2>(strongThis);
+                            rawThis->UpdateCoreWebViewScale();
+                        }
+                    });
             });
     }
 
@@ -1748,7 +1770,7 @@ winrt::DataPackageOperation WebView2::DataPackageOperationFromDropEffect(DWORD d
 void WebView2::ConvertXamlArgsToOle32Args(const winrt::DragEventArgs& args, DWORD& keyState, POINT& cursorPosition, DWORD& dropEffect, IDataObject** dataObject)
 {
     keyState = 0;
-    cursorPosition = {0};
+    cursorPosition = {};
     dropEffect = DROPEFFECT_NONE;
 
     // Get the drag drop modifiers and convert to key state
@@ -2206,23 +2228,29 @@ void WebView2::CheckAndUpdateVisibility(bool force)
 // To resolve this, we delay the call to hide CoreWV if the WebView is being hidden.
 void WebView2::UpdateCoreWebViewVisibility()
 {
-    auto strongThis = get_strong(); // ensure object lifetime during coroutines
-    auto updateCoreWebViewVisibilityAction = [&, strongThis]()
+    // The delayed action can outlive the UI dispatcher during window shutdown.
+    // Do not keep the control alive until the thread-pool timer releases it.
+    auto weakThis{ winrt::make_weak(static_cast<winrt::WebView2>(*this)) };
+    auto updateCoreWebViewVisibilityAction = [weakThis]()
     {
-        if (strongThis->m_coreWebViewController)
+        if (auto strongControl = weakThis.get())
         {
-            CoreWebView2RunIgnoreInvalidStateSync(
-                [&]()
-                {
-                    strongThis->m_coreWebViewController.IsVisible(strongThis->m_isVisible);
-                    
-                    // If controller is now visible and focus was pending, move focus now
-                    if (strongThis->m_isVisible && strongThis->m_xamlFocusChangeInfo.m_isPending)
+            auto rawThis = winrt::get_self<WebView2>(strongControl);
+            if (rawThis->m_coreWebViewController)
+            {
+                rawThis->CoreWebView2RunIgnoreInvalidStateSync(
+                    [&]()
                     {
-                        strongThis->MoveFocusIntoCoreWebView2(strongThis->m_xamlFocusChangeInfo.m_storedMoveFocusReason);
-                        strongThis->m_xamlFocusChangeInfo.m_isPending = false;
-                    }
-                });
+                        rawThis->m_coreWebViewController.IsVisible(rawThis->m_isVisible);
+
+                        // If controller is now visible and focus was pending, move focus now
+                        if (rawThis->m_isVisible && rawThis->m_xamlFocusChangeInfo.m_isPending)
+                        {
+                            rawThis->MoveFocusIntoCoreWebView2(rawThis->m_xamlFocusChangeInfo.m_storedMoveFocusReason);
+                            rawThis->m_xamlFocusChangeInfo.m_isPending = false;
+                        }
+                    });
+            }
         }
     };
 
@@ -2234,6 +2262,7 @@ void WebView2::UpdateCoreWebViewVisibility()
     {
         if (m_coreWebViewController)
         {
+            auto strongThis = get_strong();
             CoreWebView2RunIgnoreInvalidStateSync(
                 [&]()
                 {

@@ -1,16 +1,18 @@
-﻿// Copyright (c) Microsoft Corporation. All rights reserved.
+// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #pragma once
 
 #include "pch.h"
 
+#include <memory>
 #include <optional>
 #include <string_view>
+#include <vector>
 
 #include "TableViewRowInfo.h"
 #include "GroupedEntry.h"
-#include "GroupedSourceAdapter.h"
+#include "TableViewRowFlattener.h"
 
 namespace winrt::Microsoft::UI::Xaml::Controls::Tabular::Primitives::implementation
 {
@@ -19,6 +21,7 @@ class RowMetadataProvider : public ITableViewRowMetadataProvider
 {
 public:
     using ItemKeySelector = TableViewRowItemKeySelector;
+    using FlattenerPtr = std::shared_ptr<TableViewRowFlattener>;
 
     ~RowMetadataProvider();
 
@@ -26,29 +29,41 @@ public:
     // - Flat rows preserve ItemsSourceView/IKeyIndexMapping keys when the source supplies them.
     // - Otherwise m_itemKeySelector supplies item keys. Rows without either identity source
     //   report no stable identity; item string/display representations are never identity.
-    // - Group expansion keys are "group:" + canonical stable group identity.
-    // - Duplicate canonical group identities fail resolution rather than choosing an arbitrary group.
+    // - Group expansion keys are "group:" + the group's stable identity.
     static TableViewRowMetadataProvider CreateForFlatRows(
         winrt::ItemsSourceView const& rows,
         ItemKeySelector const& itemKeySelector = {});
     static TableViewRowMetadataProvider CreateForGroupedRows(
-        winrt::ItemsSourceView const& rows,
-        GroupedSourceAdapterPtr const& adapter = nullptr,
-        ItemKeySelector const& itemKeySelector = {});
-    static TableViewRowMetadataProvider CreateForGroupedRows(
-        GroupedSourceAdapterPtr const& adapter,
+        FlattenerPtr const& flattener,
         ItemKeySelector const& itemKeySelector = {});
 
     TableViewRowInfo GetRowInfo(int32_t index) override;
     winrt::hstring GetIdentity(int32_t index) override;
     bool TryGetIndexForIdentity(winrt::hstring const& identity, int32_t& index) override;
-    void Expand(winrt::hstring const& key) override;
-    void Collapse(winrt::hstring const& key) override;
+    bool Expand(winrt::hstring const& key) override;
+    bool Collapse(winrt::hstring const& key) override;
     bool Toggle(winrt::hstring const& key) override;
+    bool WouldChangeExpansion(winrt::hstring const& key, std::optional<bool> desired) noexcept override;
 
     // Bulk group commands. No-ops when the source is not grouped.
     void ExpandAllGroups() override;
     void CollapseAllGroups() override;
+
+    std::vector<TableViewGroupExpansionInfo> GetGroupExpansionInfos() override;
+    winrt::hstring GetGroupExpansionIdentity(winrt::hstring const& groupIdentity) override;
+    bool TryGetGroupExpansionInfo(winrt::hstring const& identity, TableViewGroupExpansionInfo& info) override;
+
+    bool TryGetGroupMembership(
+        winrt::IInspectable const& rows,
+        int32_t index,
+        int32_t& positionInGroup,
+        int32_t& groupSize) override;
+
+    bool TryGetGroupHeaderSet(
+        winrt::IInspectable const& rows,
+        int32_t index,
+        int32_t& position,
+        int32_t& size) override;
 
     enum class SourceKind
     {
@@ -58,60 +73,60 @@ public:
 
     RowMetadataProvider(
         SourceKind sourceKind,
-        winrt::ItemsSourceView const& flatRows,
-        winrt::ItemsSourceView const& groupedRows,
-        GroupedSourceAdapterPtr const& groupedAdapter,
+        winrt::ItemsSourceView const& rows,
+        FlattenerPtr const& flattener,
         ItemKeySelector const& itemKeySelector);
 
 private:
-    // Single implementation behind all six expand/collapse/toggle entry points. They differ only
-    // in how the caller names the group (row key vs. the app's GroupBy key), so resolution stays
-    // in the wrappers and the state change lives here exactly once. `desired` empty means toggle.
-    // Returns the resulting expansion state; false when there is no group or no adapter.
-    bool SetGroupExpandedCore(winrt::IInspectable const& group, std::optional<bool> desired);
+    bool HasGroups() const noexcept
+    {
+        return m_flattener && m_sourceKind == SourceKind::Grouped;
+    }
 
-    winrt::IInspectable GetGroupedRow(int32_t index) const;
+    // Single implementation behind the group expand/collapse/toggle entry points. `desired` empty means
+    // toggle. Returns true when the expansion state changed.
+    bool SetGroupExpandedCore(winrt::hstring const& groupIdentity, std::optional<bool> desired);
+
+    winrt::IInspectable GetRow(int32_t index) const;
     winrt::com_ptr<GroupedEntry> TryGetGroupHeaderEntry(int32_t index) const;
-    winrt::IInspectable GetFlatItem(int32_t index) const;
+    int32_t DataRowGroupLevel(int32_t index);
 
     winrt::hstring GetItemKey(winrt::IInspectable const& item) const;
-    winrt::hstring GetGroupKey(winrt::IInspectable const& group) const;
-    winrt::hstring GetGroupExpansionKey(winrt::IInspectable const& group) const;
-    winrt::IInspectable ResolveGroupFromKey(winrt::hstring const& key) const;
-    winrt::IInspectable ResolveGroupFromGroupKey(winrt::hstring const& groupKey) const;
+    // The identity of the live group a "group:" key names; empty when none.
+    winrt::hstring ResolveGroupFromKey(winrt::hstring const& key) const;
 
     static bool IsGroupExpansionKey(winrt::hstring const& key);
     static winrt::hstring AppendPrefix(std::wstring_view prefix, winrt::hstring const& key);
-    static winrt::hstring GetCanonicalGroupKey(winrt::IInspectable const& key);
     static bool SameObject(winrt::IInspectable const& a, winrt::IInspectable const& b);
 
     SourceKind m_sourceKind{ SourceKind::Flat };
+    // Grouped rows are read from the flattener, which holds them through a tracker reference the GC sees: a strong
+    // reference here would make the rows, and what they refer to, reachable from native code.
+    winrt::ItemsSourceView Rows() const;
     winrt::ItemsSourceView m_flatRows{ nullptr };
-    winrt::ItemsSourceView m_groupedRows{ nullptr };
-    GroupedSourceAdapterPtr m_groupedAdapter{};
+    winrt::weak_ref<winrt::ItemsSourceView> m_subscribedRows{ nullptr };
+    // Strong: a handler of an expansion change may drop the flattener's other owner mid-call.
+    FlattenerPtr m_flattener{};
     ItemKeySelector m_itemKeySelector{};
 
-    // Lazily built identity -> row index over the rows this provider wraps. Rebuilt wholesale
-    // rather than maintained incrementally: the sources it indexes signal change but not enough
-    // of it to patch a map (a grouped expand/collapse splices a range, a re-sort permutes every
-    // row), and a map that is wrong is worse than one that is rebuilt.
+    // Lazily built identity -> row index, rebuilt wholesale: a grouped expand/collapse splices a range and a
+    // re-sort permutes every row, so a map that is patched would be wrong.
     void InvalidateIdentityIndex();
     void EnsureIdentityIndex();
     std::unordered_map<winrt::hstring, int32_t> m_identityToIndex;
     bool m_identityIndexValid{ false };
 
-    // Subscriptions to XAML's ItemsSourceView are held as raw tokens, not auto-revokers.
-    //
-    // Teardown is guaranteed on the owning UI thread: every strong owner of this provider is a
-    // ReferenceTracker (TableViewSource, TableView) whose final_release marshals destruction to the
-    // captured DispatcherQueue. So the destructor revokes the subscription directly, with no thread
-    // guard. (Before TableViewSource became a ReferenceTracker a GC could destroy this on the
-    // finalizer thread, which is why a guard used to be needed.)
-    //
-    // The weak alive-flag is still held: the destructor resets it first, so a notification that
-    // races teardown becomes a no-op under the weak lock -- GC / re-entrancy safety, not threading.
-    winrt::event_token m_groupedRowsChangedToken{};
-    winrt::event_token m_flatRowsChangedToken{};
+    // Sorted header-band indexes; invalidated on CollectionChanged and keyed to row count. Built by
+    // a plain scan: mid-expand a header's count can lead its inserted rows, so striding skips groups.
+    void InvalidateGroupHeaderIndices();
+    void EnsureGroupHeaderIndices(int32_t rowCount);
+    std::vector<int32_t> m_groupHeaderIndices;
+    int32_t m_groupHeaderIndicesRowCount{ -1 };
+
+    // Raw token, revoked in the destructor: every strong owner (TableView) is a ReferenceTracker whose
+    // final_release runs on the UI thread. The weak alive-flag turns a notification racing teardown into
+    // a no-op.
+    winrt::event_token m_rowsChangedToken{};
     std::shared_ptr<bool> m_alive{ std::make_shared<bool>(true) };
 };
 

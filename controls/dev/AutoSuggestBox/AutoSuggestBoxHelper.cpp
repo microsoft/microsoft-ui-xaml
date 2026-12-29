@@ -12,7 +12,6 @@ static constexpr auto c_popupName = L"SuggestionsPopup"sv;
 static constexpr auto c_upwardTransformName = L"UpwardTransform"sv;
 static constexpr auto c_popupBorderName = L"SuggestionsContainer"sv;
 static constexpr auto c_textBoxName = L"TextBox"sv;
-static constexpr auto c_textBoxBorderName = L"BorderElement"sv;
 static constexpr auto c_overlayCornerRadiusKey = L"OverlayCornerRadius"sv;
 GlobalDependencyProperty AutoSuggestBoxHelper::s_AutoSuggestEventRevokersProperty{ nullptr };
 
@@ -74,7 +73,8 @@ void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sen
 {
     auto autoSuggestBox = sender.as<winrt::AutoSuggestBox>();
     auto revokers = autoSuggestBox.GetValue(AutoSuggestEventRevokersProperty()).try_as<AutoSuggestEventRevokers>();
-    auto popup = GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox);
+    const auto controlProtected = autoSuggestBox.as<winrt::IControlProtected>();
+    auto popup = GetTemplateChildT<winrt::Popup>(c_popupName, controlProtected);
     if (!revokers || (popup && revokers->m_popup.get() == popup))
     {
         return;
@@ -105,7 +105,7 @@ void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sen
                 auto popup = popupWeakRef.get();
                 if (autoSuggestBox && autoSuggestBox.IsLoaded() && popup && popup.IsOpen() &&
                     GetKeepInteriorCornersSquare(autoSuggestBox) &&
-                    popup == GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox))
+                    popup == GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox.as<winrt::IControlProtected>()))
                 {
                     UpdateCornerRadius(autoSuggestBox, /*isPopupOpen=*/true);
                 }
@@ -139,7 +139,7 @@ void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sen
         };
 
     // The placement code writes to the transform when that template part is present.
-    if (auto transform = GetTemplateChildT<winrt::TranslateTransform>(c_upwardTransformName, autoSuggestBox))
+    if (auto transform = GetTemplateChildT<winrt::TranslateTransform>(c_upwardTransformName, controlProtected))
     {
         revokers->m_popupOffsetChangedRevoker = RegisterPropertyChanged(transform, winrt::TranslateTransform::YProperty(), onOffsetChanged);
     }
@@ -175,7 +175,8 @@ void AutoSuggestBoxHelper::UpdateCornerRadius(const winrt::AutoSuggestBox& autoS
                c1.BottomLeft == c2.BottomLeft;
     };
 
-    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, autoSuggestBox))
+    const auto controlProtected = autoSuggestBox.as<winrt::IControlProtected>();
+    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
     {
         if (!areCornerRadiusEqual(popupBorder.CornerRadius(), popupRadius))
         {
@@ -183,7 +184,7 @@ void AutoSuggestBoxHelper::UpdateCornerRadius(const winrt::AutoSuggestBox& autoS
         }
     }
 
-    if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, autoSuggestBox))
+    if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, controlProtected))
     {
         if (!areCornerRadiusEqual(textBox.CornerRadius(), textBoxRadius))
         {
@@ -195,9 +196,10 @@ void AutoSuggestBoxHelper::UpdateCornerRadius(const winrt::AutoSuggestBox& autoS
 bool AutoSuggestBoxHelper::IsPopupOpenDown(const winrt::AutoSuggestBox& autoSuggestBox)
 {
     double verticalOffset = 0;
-    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, autoSuggestBox))
+    const auto controlProtected = autoSuggestBox.as<winrt::IControlProtected>();
+    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
     {
-        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, autoSuggestBox))
+        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, controlProtected))
         {
             const auto transform = popupBorder.TransformToVisual(textBox);
             const auto popupTop = transform.TransformPoint(winrt::Point(0, 0));

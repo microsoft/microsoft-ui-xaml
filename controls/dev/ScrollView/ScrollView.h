@@ -8,11 +8,7 @@
 #include "ScrollView.g.h"
 #include "ScrollView.properties.h"
 #include "ScrollViewBringIntoViewOperation.h"
-
-namespace winrt::Windows::UI::ViewManagement
-{
-    struct UISettingsAutoHideScrollBarsChangedEventArgs;
-};
+#include "UISettingsAutoHideScrollBars.h"
 
 class ScrollView :
     public ReferenceTracker<ScrollView, winrt::implementation::ScrollViewT>,
@@ -40,6 +36,7 @@ public:
     static const winrt::ScrollingZoomMode s_defaultZoomMode{ winrt::ScrollingZoomMode::Disabled };
     static const winrt::ScrollingInputKinds s_defaultIgnoredInputKinds{ winrt::ScrollingInputKinds::None };
     static const winrt::ScrollingContentOrientation s_defaultContentOrientation{ winrt::ScrollingContentOrientation::Vertical };
+    static constexpr bool s_defaultCanContentRenderOutsideBounds{ false };
     static constexpr double s_defaultMinZoomFactor{ 0.1 };
     static constexpr double s_defaultMaxZoomFactor{ 10.0 };
     static constexpr bool s_defaultAnchorAtExtent{ true };
@@ -160,9 +157,7 @@ private:
     void OnHideIndicatorsTimerTick(
         const winrt::IInspectable& sender,
         const winrt::IInspectable& args);
-    void OnAutoHideScrollBarsChanged(
-        winrt::UISettings const& uiSettings,
-        winrt::UISettingsAutoHideScrollBarsChangedEventArgs const& args);
+    void OnAutoHideScrollBarsChanged();
     // Internal event handlers
     void OnScrollPresenterExtentChanged(
         const winrt::IInspectable& sender,
@@ -246,9 +241,13 @@ private:
         bool scrollControllersAutoHidingChanged = false,
         bool updateScrollControllersAutoHiding = false,
         bool onlyForAutoHidingScrollControllers = false);
+    void UpdateContentClippingVisualState(bool useTransitions = true);
     void UpdateScrollControllersVisualState(bool useTransitions = true, bool showIndicators = false, bool hideIndicators = false);
     void UpdateScrollControllersSeparatorVisualState(bool useTransitions = true, bool scrollControllersAutoHidingChanged = false);
     void GoToState(std::wstring_view const& stateName, bool useTransitions = true);
+    void OnCornerRadiusChanged(
+        const winrt::DependencyObject& sender,
+        const winrt::DependencyProperty& dependencyProperty);
 
     void HandleKeyDownForStandardScroll(winrt::KeyRoutedEventArgs);
     void HandleKeyDownForXYNavigation(winrt::KeyRoutedEventArgs);
@@ -333,9 +332,7 @@ private:
     winrt::FocusInputDeviceKind m_focusInputDeviceKind{ winrt::FocusInputDeviceKind::None };
 
     // Used to detect changes for UISettings.AutoHideScrollBars
-    struct AutoHideScrollBarsState; // type erasure for lightup compilation
-    static std::unique_ptr<AutoHideScrollBarsState> MakeAutoHideScrollBarsState();
-    std::unique_ptr<AutoHideScrollBarsState> m_autoHideScrollBarsState = MakeAutoHideScrollBarsState();
+    UISettingsAutoHideScrollBars m_autoHideScrollBarsState;
 
     bool m_autoHideScrollControllersValid{ false };
     bool m_autoHideScrollControllers{ false };
@@ -379,6 +376,8 @@ private:
     static constexpr std::wstring_view s_noIndicatorStateName{ L"NoIndicator"sv };
     static constexpr std::wstring_view s_touchIndicatorStateName{ L"TouchIndicator"sv };
     static constexpr std::wstring_view s_mouseIndicatorStateName{ L"MouseIndicator"sv };
+    static constexpr std::wstring_view s_contentClippedStateName{ L"ContentClipped"sv };
+    static constexpr std::wstring_view s_contentNotClippedStateName{ L"ContentNotClipped"sv };
 
     static constexpr std::wstring_view s_scrollBarsSeparatorExpanded{ L"ScrollBarsSeparatorExpanded"sv };
     static constexpr std::wstring_view s_scrollBarsSeparatorCollapsed{ L"ScrollBarsSeparatorCollapsed"sv };
@@ -387,6 +386,3 @@ private:
     static constexpr std::wstring_view s_scrollBarsSeparatorDisplayedWithoutAnimation{ L"ScrollBarsSeparatorDisplayedWithoutAnimation"sv };
     static constexpr std::wstring_view s_scrollBarsSeparatorExpandedWithoutAnimation{ L"ScrollBarsSeparatorExpandedWithoutAnimation"sv };
 };
-
-extern template void std::default_delete<ScrollView::AutoHideScrollBarsState>::operator()(ScrollView::AutoHideScrollBarsState*) const noexcept;
-extern template void std::default_delete<const ScrollView::AutoHideScrollBarsState>::operator()(const ScrollView::AutoHideScrollBarsState*) const noexcept;

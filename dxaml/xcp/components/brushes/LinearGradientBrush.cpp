@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 #include "LinearGradientBrush.h"
 #include "ColorUtil.h"
 #include <DependencyObjectDCompRegistry.h>
@@ -79,6 +81,10 @@ _Check_return_ HRESULT CLinearGradientBrush::EnsurePrimaryWUCBrush(_In_ WUComp::
 
     wrl::ComPtr<WUComp::ICompositionLinearGradientBrush> linearGradientBrush;
     IFC_RETURN(compositor->CreateLinearGradientBrush(linearGradientBrush.ReleaseAndGetAddressOf()));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::LinearGradientBrush);
+    }
     IFC_RETURN(linearGradientBrush.As(&m_wucBrush));
 
     if (GetDCompObjectRegistry() != nullptr)
@@ -149,6 +155,10 @@ wrl::ComPtr<WUComp::ICompositionBrush> CLinearGradientBrush::GetWUCBrush(
         wrl::ComPtr<WUComp::ICompositionLinearGradientBrush> linearGradientBrush;
         wrl::ComPtr<WUComp::ICompositionBrush> brush;
         IFCFAILFAST(compositor->CreateLinearGradientBrush(linearGradientBrush.ReleaseAndGetAddressOf()));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::LinearGradientBrush);
+        }
         IFCFAILFAST(linearGradientBrush.As(&brush));
         ApplyWUCBrushProperties(compositor, brush.Get(), brushBounds, brushTransform);
         return brush;
@@ -269,7 +279,7 @@ void CLinearGradientBrush::ApplyWUCBrushProperties(
             transformMatrix.Prepend(*brushTransform);
         }
 
-        C_ASSERT(sizeof(wfn::Matrix3x2) == sizeof(transformMatrix));
+        static_assert(sizeof(wfn::Matrix3x2) == sizeof(transformMatrix));
         IFCFAILFAST(gradientBrush->put_TransformMatrix(*reinterpret_cast<wfn::Matrix3x2*>(&transformMatrix)));
         return;
     }
@@ -564,6 +574,8 @@ _Check_return_ HRESULT CLinearGradientBrush::PullFacadePropertyValueFromComposit
         SimpleProperty::Property::id<KnownPropertyIndex::LinearGradientBrush_CenterPoint>::Set(this, centerPoint);
         CDependencyObject::NWSetRenderDirty(this, DirtyFlags::Render);
         break;
+    default:
+        break;
     }
 
     return S_OK;
@@ -626,6 +638,8 @@ void CLinearGradientBrush::PopulateBackingCompositionObjectWithFacade(_In_ WUCom
         break;
     case KnownPropertyIndex::LinearGradientBrush_CenterPoint:
         IFCFAILFAST(backingPS->put_CenterPoint(GetCenterPoint()));
+        break;
+    default:
         break;
     }
 }

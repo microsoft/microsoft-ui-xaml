@@ -2231,6 +2231,9 @@ CListViewBaseItemChrome::ComputeReorderHintOffset(_In_ ReorderHintStates state, 
 
     switch(state)
     {
+        case ReorderHintStates_NoReorderHint:
+            break;
+
         case ReorderHintStates_BottomReorderHint:
             pOffset->y = reorderHintOffset;
             break;
@@ -2259,6 +2262,9 @@ CListViewBaseItemChrome::ComputeSwipeHintOffset(_In_ SelectionHintStates state, 
 
     switch(state)
     {
+        case SelectionHintStates_NoSelectionHint:
+            break;
+
         case SelectionHintStates_VerticalSelectionHint:
             pOffset->y = s_swipeHintOffset.y;
             break;
@@ -2454,6 +2460,17 @@ _Check_return_ HRESULT CListViewBaseItemChrome::MeasureNewStyle(
     if (GetSelectionCheckMarkVisualEnabled() && m_multiSelectCheckBoxRectangle)
     {
         IFC_RETURN(m_multiSelectCheckBoxRectangle->Measure(totalSize));
+    }
+
+    const bool selected =
+        m_visualStates.HasState(CommonStates2_Selected) ||
+        m_visualStates.HasState(CommonStates2_PressedSelected) ||
+        m_visualStates.HasState(CommonStates2_PointerOverSelected);
+
+    // Selection can survive a popup disconnect even when its indicator does not.
+    if (!m_selectionIndicatorRectangle && selected && IsInSelectionIndicatorMode())
+    {
+        IFC_RETURN(EnsureSelectionIndicator());
     }
 
     if (IsSelectionIndicatorVisualEnabled() && m_selectionIndicatorRectangle)
@@ -2887,7 +2904,14 @@ _Check_return_ HRESULT CListViewBaseItemChrome::GoToChromedStateNewStyle(
 
                 if (updateSelectionIndicatorBackground)
                 {
-                    IFC_RETURN(SetSelectionIndicatorBackground());
+                    if (!m_selectionIndicatorRectangle)
+                    {
+                        IFC_RETURN(EnsureSelectionIndicator());
+                    }
+                    else
+                    {
+                        IFC_RETURN(SetSelectionIndicatorBackground());
+                    }
                 }
             }
 
@@ -3739,6 +3763,23 @@ _Check_return_ HRESULT CListViewBaseItemChrome::RemoveSelectionIndicator()
     IFC_RETURN(RemoveChild(m_selectionIndicatorRectangle));
 
     m_selectionIndicatorRectangle.reset();
+
+    return S_OK;
+}
+
+// Removes the selection indicator from the tree when present and the chrome should no longer show it.
+// Used when the hide animation, which normally removes the indicator on completion, cannot run or is interrupted.
+_Check_return_ HRESULT CListViewBaseItemChrome::RemoveSelectionIndicatorIfHidden()
+{
+    const bool selected =
+        m_visualStates.HasState(CommonStates2_Selected) ||
+        m_visualStates.HasState(CommonStates2_PressedSelected) ||
+        m_visualStates.HasState(CommonStates2_PointerOverSelected);
+
+    if (m_selectionIndicatorRectangle && !(selected && IsInSelectionIndicatorMode()))
+    {
+        IFC_RETURN(RemoveSelectionIndicator());
+    }
 
     return S_OK;
 }
@@ -4943,6 +4984,9 @@ _Check_return_ HRESULT CListViewBaseItemChrome::GetValue(
             return GetValue(DirectUI::MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ContentPresenter_Padding), pValue);
         }
         break;
+
+        default:
+            break;
     }
 
     return(__super::GetValue(pdp, pValue));
@@ -4990,6 +5034,9 @@ _Check_return_ HRESULT CListViewBaseItemChrome::SetValue(_In_ const SetValuePara
                 args.m_pValueOuterNoRef));
         }
         break;
+
+        default:
+            break;
     }
 
     return(__super::SetValue(args));

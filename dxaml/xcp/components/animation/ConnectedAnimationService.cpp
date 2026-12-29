@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <XamlProfilerTracing.h>
 #include "ConnectedAnimationService.h"
 #include "ConnectedAnimation.h"
 #include <CDependencyObject.h>
@@ -36,6 +37,51 @@ CConnectedAnimationService::CConnectedAnimationService(_In_ CCoreServices *pCore
 KnownTypeIndex CConnectedAnimationService::GetTypeIndex() const
 {
     return DependencyObjectTraits<CConnectedAnimationService>::Index;
+}
+
+uint64_t CConnectedAnimationService::GetProfilerServiceId()
+{
+    if (m_profilerServiceId == 0 && XamlProfilerTracing::IsProfilerEnabled())
+    {
+        m_profilerServiceId = XamlProfilerTracing::AllocateAnimationServiceId();
+    }
+    return m_profilerServiceId;
+}
+
+void CConnectedAnimationService::TraceActiveAnimations()
+{
+    if (!XamlProfilerTracing::IsProfilerEnabled() || m_animations.empty())
+    {
+        return;
+    }
+    const uint64_t second = GetTickCount64() / 1000;
+    if (m_lastProfilerAnimationObservationSecond == second)
+    {
+        return;
+    }
+    m_lastProfilerAnimationObservationSecond = second;
+    const auto serviceId = GetProfilerServiceId();
+
+    xref_ptr<CConnectedAnimation> observations[64];
+    const size_t count = (std::min)(m_animations.size(), _countof(observations));
+    const size_t offset = m_profilerAnimationObservationOffset % m_animations.size();
+    for (size_t index = 0; index < count; ++index)
+    {
+        observations[index] = m_animations[(offset + index) % m_animations.size()];
+        observations[index]->CacheProfilerContext(serviceId);
+    }
+    m_profilerAnimationObservationOffset = offset + count;
+    for (size_t index = 0; index < count; ++index)
+    {
+        if (observations[index]->GetState() == ConnectedAnimationState::Running)
+        {
+            observations[index]->TraceAnimationActivity(XamlAnimationOperation::ObservedActive);
+        }
+        else
+        {
+            observations[index]->TraceAnimationActivity(XamlAnimationOperation::Observed);
+        }
+    }
 }
 
 _Check_return_ HRESULT CConnectedAnimationService::CreateAnimation(const xstring_ptr_view& key, _Outptr_ CConnectedAnimation** connectedAnimation)
@@ -112,10 +158,15 @@ _Check_return_ HRESULT CConnectedAnimationService::OnUnloadingElement(_In_ CUIEl
         {
             // Add detained element to the unloading storage.
             xref_ptr<CUIElement> element(unloadingElement);
+            auto visualTree = VisualTree::GetForElementNoRef(element);
+            CConnectedAnimationRoot* connectedAnimationRoot =
+                visualTree != nullptr ? visualTree->GetConnectedAnimationRoot() : GetContext()->GetConnectedAnimationRoot();
+            ASSERT(connectedAnimationRoot != nullptr);
+
             m_retainedElements.push_back(element);
-            auto core = GetContext();
-            core->GetConnectedAnimationRoot()->SetNeedsUnloadingHWWalk(true);
-            CUIElement::NWSetContentDirty(core->GetConnectedAnimationRoot(), DirtyFlags::Render);
+            m_retainedElementRoots.emplace_back(connectedAnimationRoot);
+            connectedAnimationRoot->SetNeedsUnloadingHWWalk(true);
+            CUIElement::NWSetContentDirty(connectedAnimationRoot, DirtyFlags::Render);
             // We need to render walk the rataining element in order to create the comp node for the source element.
             // However we need to hide the retaining element for the next frame.
             if (!element->HasActiveConnectedAnimation())
@@ -132,10 +183,13 @@ _Check_return_ HRESULT CConnectedAnimationService::OnUnloadingElement(_In_ CUIEl
 _Check_return_ HRESULT CConnectedAnimationService::CleanupRetainedElements()
 {
     // Remove all the detained element from unloading storage.
-    for (auto& element : m_retainedElements)
+    for (size_t i = 0; i < m_retainedElements.size(); ++i)
     {
+        auto& element = m_retainedElements[i];
         CUIElement* pParent = nullptr;
         bool bWasUnloading = false;
+
+        m_retainedElementRoots[i]->SetNeedsUnloadingHWWalk(false);
 
         // unload target
         pParent = do_pointer_cast<CUIElement>(element->GetParentInternal());
@@ -147,13 +201,7 @@ _Check_return_ HRESULT CConnectedAnimationService::CleanupRetainedElements()
     }
 
     m_retainedElements.clear();
-
-    auto core = GetContext();
-
-    if (core->GetConnectedAnimationRoot())
-    {
-        core->GetConnectedAnimationRoot()->SetNeedsUnloadingHWWalk(false);
-    }
+    m_retainedElementRoots.clear();
     return S_OK;
 }
 
@@ -226,6 +274,7 @@ _Check_return_ HRESULT CConnectedAnimationService::PreCommit()
         IFC_RETURN(GetContext()->RequestMainDCompDeviceCommit(RequestFrameReason::ConnectedAnimation));
      }
 
+    TraceActiveAnimations();
     return S_OK;
 }
 
@@ -330,3 +379,17 @@ const std::vector<xref_ptr<CUIElement>>& CConnectedAnimationService::GetUnloadin
     return m_retainedElements;
 }
 
+bool CConnectedAnimationService::IsUnloadingElementForRoot(
+    _In_ CUIElement* element,
+    _In_ CConnectedAnimationRoot* root) const
+{
+    for (size_t i = 0; i < m_retainedElements.size(); ++i)
+    {
+        if (m_retainedElements[i].get() == element)
+        {
+            return m_retainedElementRoots[i].get() == root;
+        }
+    }
+
+    return false;
+}

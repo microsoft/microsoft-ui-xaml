@@ -1,0 +1,12 @@
+Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
+InitializeComponent();
+
+public ObservableCollection<Person> People { get; } = PersonData.Take(40);
+
+public CollectionViewSource Source { get; }
+
+private void OnDensityChanged(object sender, SelectionChangedEventArgs e)
+{
+    var density = Enum.Parse<TableViewDensity>((string)((ComboBoxItem)((ComboBox)sender).SelectedItem).Tag);
+    PeopleTable.Density = density;
+}

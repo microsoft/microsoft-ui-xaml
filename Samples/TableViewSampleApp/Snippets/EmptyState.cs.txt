@@ -1,0 +1,57 @@
+Source = new CollectionViewSource { Source = People };     // created once; TableView shows its View
+Source.Filter += OnSourceFilter;                            // attached once; it reads _filteredToZero
+InitializeComponent();
+
+public ObservableCollection<Person> People { get; } = PersonData.Take(RowCount);
+
+public CollectionViewSource Source { get; }
+
+private void ApplyDataSource(string tag)
+{
+    switch (tag)
+    {
+        case "Null":
+            // A null ItemsSource resolves to zero rows, so the control shows EmptyTemplate.
+            _sourceAttached = false;
+            PeopleTable.ItemsSource = null;
+            break;
+
+        case "ZeroRows":
+            // The other way of being empty: a live, shaped source that holds no items.
+            AttachSource();
+            ClearPeople();
+            break;
+
+        default:
+            AttachSource();
+            ClearFilter();
+            if (People.Count == 0)
+            {
+                RefillPeople();
+            }
+
+            break;
+    }
+}
+
+private void AttachSource()
+{
+    if (!_sourceAttached)
+    {
+        // Grouping and filtering live on the source, so they come back with it.
+        PeopleTable.ItemsSource = Source.View;
+        _sourceAttached = true;
+    }
+}
+
+private void OnFilterToZeroClick(object sender, RoutedEventArgs e)
+{
+    // Nobody joins in the future, so the filter matches nothing while the collection keeps
+    // every row. The Filter handler reads _filteredToZero; Refresh filters again in place and
+    // keeps the view's sort, such as a header click's.
+    _filteredToZero = true;
+    ((ICollectionViewShaping)Source.View).Refresh();
+}
+
+private void OnSourceFilter(object sender, FilterEventArgs e) =>
+    e.Accepted = !_filteredToZero || (e.Item is Person p && p.JoinDate > DateTimeOffset.Now);

@@ -545,6 +545,8 @@ CShape::SetValue(_In_ const SetValueParams& args)
         case KnownPropertyIndex::FrameworkElement_MaxHeight:
             m_fIsDefaultHeight = false;
             break;
+        default:
+            break;
         }
     }
 
@@ -559,6 +561,8 @@ CShape::SetValue(_In_ const SetValueParams& args)
             // will be pointing to the freed geometry data and bad things will happen.
         case KnownPropertyIndex::Path_Data:
             ReplaceRenderGeometry(do_pointer_cast<CGeometry>(args.m_value.AsObject()));
+            break;
+        default:
             break;
         }
     }
@@ -742,13 +746,21 @@ CShape::ShouldRender(
 {
     bool areBothDimensionsSet = !m_fIsDefaultWidth && !m_fIsDefaultHeight;
     bool isNeitherDimensionSet = m_fIsDefaultWidth && m_fIsDefaultHeight;
+    bool hasLayoutSize = HasLayoutStorage();
+
+    // A derived Path is a layout element itself, so unlike a Path it has a layout size even in a Canvas. With no explicit
+    // size and no stretch, that size leaves out negative coordinates and later Transform changes, so don't draw with it.
+    if (isNeitherDimensionSet && m_Stretch == DirectUI::Stretch::None && GetIsLayoutElement() && !GetIsParentLayoutElement())
+    {
+        hasLayoutSize = false;
+    }
 
     //
     // The element bounds are used for stretching and clipping. If the bounds aren't available
     // (i.e. the parent is a Canvas that doesn't do layout and there's no explicit size set),
     // then we fall back to the natural bounds of the geometry.
     //
-    bool hasElementBounds = areBothDimensionsSet || HasLayoutStorage();
+    bool hasElementBounds = areBothDimensionsSet || hasLayoutSize;
     XRECTF elementBounds = {};
     bool areDimensionsNonZero = true;
     if (hasElementBounds)
@@ -774,9 +786,9 @@ CShape::ShouldRender(
     //      non-zero width and an explicit non-zero height set.
     //    - Or, if the parent is a Canvas that doesn't do layout, has neither an explicit
     //      width nor an explicit height set.
-    return (HasLayoutStorage() && areDimensionsNonZero)     // Has non-zero layout size
+    return (hasLayoutSize && areDimensionsNonZero)          // Has non-zero layout size
         || (areBothDimensionsSet && areDimensionsNonZero)   // Has non-zero explicit size
-        || (!HasLayoutStorage() && isNeitherDimensionSet);  // Has no layout size and no explicit size
+        || (!hasLayoutSize && isNeitherDimensionSet);       // Has no layout size and no explicit size
 }
 
 //------------------------------------------------------------------------
@@ -1606,6 +1618,17 @@ void CShape::ClearPCRenderData()
     m_alphaMask.Hide();
 }
 
+// Shape.GetAlphaMask prints the Fill and Stroke, which draws an ImageBrush from its image's software surface.
+static _Check_return_ HRESULT ReloadImageBrushSoftwareSurface(_In_opt_ CBrush* brush)
+{
+    if (brush != nullptr && brush->GetTypeIndex() == KnownTypeIndex::ImageBrush)
+    {
+        IFC_RETURN(static_cast<CImageBrush*>(brush)->ReloadSoftwareSurfaceIfReleased());
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT CShape::NotifyRenderContent(
     HWRenderVisibility visibility
     )
@@ -1616,6 +1639,12 @@ _Check_return_ HRESULT CShape::NotifyRenderContent(
     }
     else
     {
+        if (m_alphaMask.IsPresent())
+        {
+            IFC_RETURN(ReloadImageBrushSoftwareSurface(m_pFill));
+            IFC_RETURN(ReloadImageBrushSoftwareSurface(GetStroke().get()));
+        }
+
         // Update the alpha mask.  This will check if there is one created and only update it if necessary.
         IFC_RETURN(m_alphaMask.UpdateIfAvailable(this));
     }
@@ -1626,6 +1655,13 @@ _Check_return_ HRESULT CShape::NotifyRenderContent(
 _Check_return_ HRESULT CShape::GetAlphaMask(
     _Outptr_ WUComp::ICompositionBrush** ppReturnValue)
 {
+    // Off-tree the ImageBrush hasn't registered its image callbacks and the mask isn't drawn; NotifyRenderContent
+    // requests the surface once the shape is live.
+    if (IsActive())
+    {
+        IFC_RETURN(ReloadImageBrushSoftwareSurface(m_pFill));
+        IFC_RETURN(ReloadImageBrushSoftwareSurface(GetStroke().get()));
+    }
     IFC_RETURN(m_alphaMask.Ensure(this));
     *ppReturnValue = m_alphaMask.GetCompositionBrush().Detach();
 

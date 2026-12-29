@@ -10,7 +10,7 @@
 
 ScrollingAnchorRequestedEventArgs::ScrollingAnchorRequestedEventArgs(const winrt::ScrollPresenter& scrollPresenter)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, scrollPresenter);
+    SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(scrollPresenter));
 
     m_scrollPresenter.set(scrollPresenter);
 }
@@ -29,7 +29,7 @@ winrt::UIElement ScrollingAnchorRequestedEventArgs::AnchorElement()
 
 void ScrollingAnchorRequestedEventArgs::AnchorElement(winrt::UIElement const& value)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
 
     const winrt::UIElement& anchorElement{ value };
     com_ptr<ScrollPresenter> scrollPresenter = winrt::get_self<ScrollPresenter>(m_scrollPresenter.get())->get_strong();
@@ -40,7 +40,10 @@ void ScrollingAnchorRequestedEventArgs::AnchorElement(winrt::UIElement const& va
     }
     else
     {
-        throw winrt::hresult_error(E_INVALIDARG);
+        throw winrt::hresult_invalid_argument(
+            StringUtil::FormatString(
+                L"AnchorElement must be a descendant of the ScrollPresenter content; element '%1!s!' is not a valid anchor candidate.",
+                winrt::get_class_name(anchorElement).c_str()));
     }
 }
 

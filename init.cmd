@@ -58,6 +58,11 @@ goto :DoneSettingPath
 set PATH=%_OriginalPathBeforeInit%
 :DoneSettingPath
 
+if defined _WinUISdkIncludePrefix call set "INCLUDE=%%INCLUDE:%_WinUISdkIncludePrefix%=%%"
+if defined _WinUISdkLibPrefix call set "LIB=%%LIB:%_WinUISdkLibPrefix%=%%"
+set _WinUISdkIncludePrefix=
+set _WinUISdkLibPrefix=
+
 set x86=
 set amd64=
 set ARM64=
@@ -66,7 +71,7 @@ set fre=
 set chk=
 set _BuildArch=
 set _BuildType=
-set _DotNetMoniker=net8.0
+set _DotNetMoniker=net10.0
 set _archIsSet=
 set _noPgo=
 
@@ -131,6 +136,8 @@ if /i "%1"=="" (
     set _DotNetMoniker=net7.0
 ) else if /i "%1"=="net8" (
     set _DotNetMoniker=net8.0
+) else if /i "%1"=="net10" (
+    set _DotNetMoniker=net10.0
 ) else if /i "%1"=="/nopgo" (
     set _noPgo=1
 )  else (
@@ -151,6 +158,10 @@ shift
 goto:parseArgs
 
 :doneParsingArgs
+
+rem NUGET_PACKAGES overrides the repository's globalPackagesFolder setting and can cause
+rem fixed-version development packages to be reused from a shared cache.
+call :SetEnviromentVariable NUGET_PACKAGES ""
 
 rem Determine whether this is an internal (ADO) or OSS (public GitHub) build and expose it
 rem to the build scripts (e.g. PostInit.ps1). The .azuredevops folder exists only in the
@@ -235,6 +246,25 @@ if "%fre%"=="1" if not "%_noPgo%"=="1" if not "%ARM64EC%"=="1" (
 )
 set _noPgo=
 
+rem Replace a blank Git setting with the word false. Both mean "off," but false
+rem survives being passed between build processes.
+rem Agent hosts can turn Git's file monitoring off using a blank value. When
+rem MSBuild starts extra workers, that blank value can disappear. The setting's
+rem name remains, but its value is missing, so Git refuses to run and breaks the
+rem build even if the code is fine.
+rem Find that specific setting (core.fsmonitor) and replace a blank or missing
+rem value with false. The loops find the right entry because its number can vary.
+rem This only repairs the environment passed to build processes. It does not
+rem change WinUI behavior or edit saved Git settings. Leave other settings and
+rem any nonblank value alone.
+if defined GIT_CONFIG_COUNT for /f "tokens=1,* delims==" %%A in ('set GIT_CONFIG_KEY_ 2^>nul') do (
+    if /i "%%B"=="core.fsmonitor" (
+        for /f "tokens=4 delims=_" %%I in ("%%A") do (
+            if not defined GIT_CONFIG_VALUE_%%I call :SetEnviromentVariable GIT_CONFIG_VALUE_%%I false
+        )
+    )
+)
+
 if "%DevEnvDir%" == "" goto :NeedDevCmd
 where msbuild >nul 2>&1
 if errorlevel 1 goto :NeedDevCmd
@@ -251,7 +281,27 @@ goto :SkipDevCmd
     if errorlevel 1 (echo Could not set up a developer command prompt && exit /b %ERRORLEVEL%)
 :SkipDevCmd
 
-if "%VisualStudioVersion%" == "16.0" (echo Visual Studio 2019 is not supported. && exit /b /1)
+rem Prefer the restored SDK package for native header and library lookup while
+rem retaining the initialized VS environment as the fallback.
+set _SdkPackageConfig=%RepoRoot%\packages.%Platform%.config
+if not exist "%_SdkPackageConfig%" set _SdkPackageConfig=%RepoRoot%\packages.x86.config
+set _WindowsSdkArch=%Platform%
+if /i "%Platform%"=="Win32" set _WindowsSdkArch=x86
+if /i "%Platform%"=="ARM64" set _WindowsSdkArch=arm64
+if /i "%Platform%"=="ARM64EC" set _WindowsSdkArch=arm64
+if /i "%Platform%"=="x64" set _WindowsSdkArch=x64
+set _WindowsSdkCppVersion=
+for /f "usebackq delims=" %%A in (`powershell -NoProfile -Command "$c=[IO.File]::ReadAllText($env:_SdkPackageConfig); [regex]::Match($c,'id='+[char]34+'Microsoft\.Windows\.SDK\.cpp\.'+$env:_WindowsSdkArch+[char]34+'\s+version='+[char]34+'(.*?)'+[char]34).Groups[1].Value"`) do set _WindowsSdkCppVersion=%%A
+if "%_WindowsSdkCppVersion%"=="" (echo Could not determine Microsoft.Windows.SDK.cpp version && exit /b 1)
+for /f "tokens=1-3 delims=." %%A in ("%_WindowsSdkCppVersion%") do set _WindowsSdkTargetVersion=%%A.%%B.%%C.0
+set _WindowsSdkRoot=%RepoRoot%\packages\Microsoft.Windows.SDK.cpp.%_WindowsSdkCppVersion%\c
+set _WindowsSdkArchRoot=%RepoRoot%\packages\Microsoft.Windows.SDK.cpp.%_WindowsSdkArch%.%_WindowsSdkCppVersion%\c
+set "_WinUISdkIncludePrefix=%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\ucrt;%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\shared;%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\um;%_WindowsSdkRoot%\Include\%_WindowsSdkTargetVersion%\winrt;"
+set "_WinUISdkLibPrefix=%_WindowsSdkArchRoot%\ucrt\%_WindowsSdkArch%;%_WindowsSdkArchRoot%\um\%_WindowsSdkArch%;"
+call :SetEnviromentVariable INCLUDE "%_WinUISdkIncludePrefix%%INCLUDE%"
+call :SetEnviromentVariable LIB "%_WinUISdkLibPrefix%%LIB%"
+
+if "%VisualStudioVersion%" LSS "18.0" (echo Visual Studio 2026 or later is required for the .NET 10 SDK. && exit /b 1)
 
 set PATH=%RepoRoot%\.buildtools\MSBuild\Current\Bin\amd64;%RepoRoot%\.tools;%RepoRoot%\.tools\VSS.NuGet.AuthHelper;%RepoRoot%\tools;%RepoRoot%\dxaml\scripts;%PATH%
 

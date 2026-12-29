@@ -5,6 +5,7 @@
 #include "common.h"
 #include "NavigationViewItemPresenter.h"
 #include "NavigationViewItem.h"
+#include "NavigationView.h"
 #include "SharedHelpers.h"
 
 static constexpr auto c_contentGrid = L"PresenterContentRootGrid"sv;
@@ -41,6 +42,7 @@ void NavigationViewItemPresenter::OnApplyTemplate()
     winrt::IControlProtected controlProtected = *this;
 
     // Retrieve pointers to stable controls 
+    const auto oldSelectionIndicator = m_helper.GetSelectionIndicator();
     m_helper.Init(*this);
 
     UnhookEventsAndClearFields();
@@ -67,6 +69,11 @@ void NavigationViewItemPresenter::OnApplyTemplate()
             {
                 UpdateCompactPaneLength(m_compactPaneLengthValue, true);
             }
+
+            if (oldSelectionIndicator && (navigationViewItem->IsSelected() || navigationViewItem->IsChildSelected()))
+            {
+                winrt::get_self<NavigationView>(navigationView)->OnSelectionIndicatorReplaced(oldSelectionIndicator, m_helper.GetSelectionIndicator());
+            }
         }
     }
 
@@ -80,7 +87,7 @@ void NavigationViewItemPresenter::LoadChevron()
 {
     if (!m_expandCollapseChevron)
     {
-        if (auto navigationViewItem = GetNavigationViewItem())
+        if (GetNavigationViewItem())
         {
             if (auto const expandCollapseChevron = GetTemplateChildT<winrt::Grid>(c_expandCollapseChevron, *this))
             {

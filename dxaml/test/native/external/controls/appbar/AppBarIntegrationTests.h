@@ -105,7 +105,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(CanOpenAndCloseUsingKeyboard)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that Top and Bottom (and not Inline) AppBars open/close in response to ContextMenu key.")
-            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // Not working in WPF-hosting: ContextMenu key doesn't trigger this.
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            // In UAP hosting, the ContextMenu key produces an EdgeGesture that toggles the AppBars (ApplicationBarService::OnEdgeGestureCompleted()).
+            // Desktop XAML islands do not produce that EdgeGesture or otherwise route the key to ApplicationBarService.
+            // Re-enable after the WPF hosting path handles the key and toggles the top and bottom AppBars.
+            TEST_METHOD_PROPERTY(L"Ignore", L"TRUE")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanCloseNonStickyAppBarUsingEscapeKey)
@@ -202,6 +206,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that AutomationPeer.IsOffScreen returns false for items in an open appbar")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(CanToggleAppBarsByRightClickingOpenAppBar)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a mouse right-click on an open top AppBar toggles the page AppBars: it opens all of them while any is closed, and closes all of them once all are open.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateClosingHandlerRemovalAndPropertyIdentifiers)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates the AppBar IsSticky, ClosedDisplayMode and LightDismissOverlayMode dependency property identifiers and that a removed Closing handler is no longer raised.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CanCloseNonStickyAppBarsByBackButton)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates the AppBar back-button listener: a back press closes an open, non-sticky page AppBar together with the other non-sticky page AppBars, closes only the AppBar itself when it is inline, and is not handled by a sticky or closed AppBar.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CanCloseInlineAppBarsByClickingOverlay)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking the visible light-dismiss overlay of an open inline AppBar closes it without the click reaching the content below, and that an inline AppBar hosted in a non-light-dismiss Popup also opens with its overlay and closes.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
     private:
         xaml_controls::Page^ SetupClosedDisplayModeTestEnvironment(bool setClosedDisplayModeValues);
         xaml_controls::Page^ SetupFocusShiftTestPage();
@@ -228,4 +250,3 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     };
 
 } } } } } }
-

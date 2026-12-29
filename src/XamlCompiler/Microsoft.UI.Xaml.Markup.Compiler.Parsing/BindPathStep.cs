@@ -60,7 +60,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         {
             get
             {
-                string apiInformationHash = ApiInformation == null ? "" : "_" + ((uint)ApiInformation.UniqueName.GetHashCode()).ToString();
+                string apiInformationHash = ApiInformation == null ? "" : "_" + ((uint)StableStringHash.Compute(ApiInformation.UniqueName)).ToString();
                 if (string.IsNullOrEmpty(Parent?.CodeName))
                 {
                     return UniqueName + apiInformationHash;
@@ -211,6 +211,19 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public bool ImplementsIObservableMap => ValueType.ImplementsIObservableMap();
 
         public virtual bool IsIncludedInUpdate => BindStatus.HasFlag(BindStatus.HasBinding);
+
+        /// <summary>
+        /// The element root stands in for the namescope owning the named elements a path can start
+        /// from, rather than for a value of its own, so it is never retrieved or walked through.
+        /// </summary>
+        public virtual bool IsElementRoot => false;
+
+        /// <summary>
+        /// Whether this step's value has to be obtained by first obtaining its parent's. Roots hold
+        /// their own value, and so do named elements, which are reached through the bindings class
+        /// rather than through the element root.
+        /// </summary>
+        public bool IsRetrievedThroughParent => Parent != null && Parent.IsIncludedInUpdate && !Parent.IsElementRoot;
 
         public string PhaseList => string.Join(":", DistinctPhases);
 

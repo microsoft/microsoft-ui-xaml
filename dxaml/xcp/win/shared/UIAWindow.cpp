@@ -16,6 +16,7 @@
 #include <DependencyObject.h>
 #include <RootScale.h>
 #include <xcpwindow.h>
+#include <algorithm>
 
 HRESULT GetCurrentDisplayName(_Out_ BSTR *outString);
 
@@ -318,11 +319,26 @@ HRESULT CUIAWindow::Init()
     }
 
     m_fInitialized = true;
+    if (auto browserHost = m_pHost->GetBrowserHost())
+    {
+        if (auto core = browserHost->GetContextInterface())
+        {
+            auto registry = core->GetUIAWindowRegistry();
+            registry->push_back(this);
+            m_uiaWindowRegistry = registry;
+        }
+    }
     return S_OK;
 }
 
 void CUIAWindow::Deinit()
 {
+    if (auto registry = m_uiaWindowRegistry.lock())
+    {
+        registry->erase(std::remove(registry->begin(), registry->end(), this), registry->end());
+    }
+    m_uiaWindowRegistry.reset();
+
     // Flush the existing events provider to avoid the memory leak
     FlushUiaBridgeEventTable();
 
@@ -650,7 +666,7 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::GetRuntimeId(_Out_ SAFEARRAY ** pRetVal)
 
         unique_safearray safeArray(SafeArrayCreateVector(VT_I4, 0, _countof(rId)));
         IFCOOMFAILFAST(safeArray.get());
-        for (LONG i = 0; i < _countof(rId); i++)
+        for (LONG i = 0; i < static_cast<LONG>(_countof(rId)); i++)
         {
             IFC_RETURN(SafeArrayPutElement(safeArray.get(), &i, &(rId[i])));
         }
@@ -775,6 +791,10 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::NavigateImpl(_In_ NavigateDirection direct
                 case NavigateDirection_PreviousSibling:
                     IFCFAILFAST(contentIslandAutomation->get_PreviousSiblingAutomationProvider(&nextProvider));
                     break;
+
+                case NavigateDirection_FirstChild:
+                case NavigateDirection_LastChild:
+                    break;
             }
 
             if (nextProvider)
@@ -812,6 +832,11 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::NavigateImpl(_In_ NavigateDirection direct
                         IFC(wrapper->QueryInterface(__uuidof(IRawElementProviderFragment), reinterpret_cast<void**>(&pFrag)));
                     }
                 }
+                break;
+
+            case NavigateDirection_Parent:
+            case NavigateDirection_NextSibling:
+            case NavigateDirection_PreviousSibling:
                 break;
         }
     }
@@ -975,13 +1000,12 @@ HRESULT STDMETHODCALLTYPE CUIAWindow::ElementProviderFromPointImpl(_In_ double x
             xref_ptr<CAutomationPeer> spAPParent;
 
             CAutomationPeer* pAPEventsSourceNoRef = spAP->GetAPEventsSource();
-            XINT32 cChildren = 0;
             if (pAPEventsSourceNoRef)
             {
                 spAP = pAPEventsSourceNoRef;
             }
 
-            cChildren = spAP->GetChildren(&pAPChildren);
+            static_cast<void>(spAP->GetChildren(&pAPChildren));
             delete[] pAPChildren;
             pAPChildren = nullptr;
 
@@ -1677,10 +1701,19 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseAutomationEvent(
     _In_ CAutomationPeer *pAP,
     _In_ UIAXcp::APAutomationEvents eAutomationEvent)
 {
+    xref_ptr<CUIAWindow> keepAlive(this);
+    xref_ptr<IUIAWindowValidator> validator(m_pUIAWindowValidator);
+    if (!validator || !validator->IsValid())
+    {
+        return E_FAIL;
+    }
+
     xref_ptr<CUIAWrapper> wrapper;
     xref_ptr<IRawElementProviderSimple> provider;
 
-    if (S_FALSE == UIAClientsAreListening(eAutomationEvent))
+    // The provider factory can select a popup host with listeners of its own.
+    if (S_FALSE == UIAClientsAreListening(eAutomationEvent) &&
+        (!pAP || !pAP->ListenerExists(eAutomationEvent)))
     {
         return S_OK;
     }
@@ -1693,6 +1726,10 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseAutomationEvent(
     else
     {
         IFC_RETURN(E_FAIL);
+    }
+    if (!validator->IsValid())
+    {
+        return E_FAIL;
     }
     IFC_RETURN(UiaRaiseAutomationEvent(provider, ConvertEnumToId(eAutomationEvent)));
 
@@ -1712,6 +1749,13 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseAutomationPropertyChangedEvent(
    _In_ const CValue& oldValue,
    _In_ const CValue& newValue)
 {
+    xref_ptr<CUIAWindow> keepAlive(this);
+    xref_ptr<IUIAWindowValidator> validator(m_pUIAWindowValidator);
+    if (!validator || !validator->IsValid())
+    {
+        return E_FAIL;
+    }
+
     HRESULT hr = S_OK;
     VARIANT oldVariant;
     VARIANT newVariant;
@@ -1722,6 +1766,7 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseAutomationPropertyChangedEvent(
     xref_ptr<IRawElementProviderSimple> provider;
 
     pAPEventsSource = pAP->GetAPEventsSource();
+    IFC(validator->IsValid() ? S_OK : E_FAIL);
     if (pAPEventsSource)
     {
         pAP = pAPEventsSource;
@@ -1736,6 +1781,7 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseAutomationPropertyChangedEvent(
     {
         IFC(E_FAIL);
     }
+    IFC(validator->IsValid() ? S_OK : E_FAIL);
     switch (eAutomationProperty)
     {
         case UIAXcp::APStructureChangeType_ChildrenBulkRemovedProperty:
@@ -1778,9 +1824,11 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseAutomationPropertyChangedEvent(
                 IFC(AutomationPeerAnnotationCollectionToVariant(pOldAnnotations, m_pUIAIds->AnnotationTypes_Property, &newVariant));
             }
             IFC(UiaRaiseAutomationPropertyChangedEvent(provider, m_pUIAIds->AnnotationTypes_Property, oldVariant, newVariant));
+            IFC(validator->IsValid() ? S_OK : E_FAIL);
 
             VariantClear(&oldVariant);
             VariantClear(&newVariant);
+            IFC(validator->IsValid() ? S_OK : E_FAIL);
             if (pOldAnnotations)
             {
                 IFC(AutomationPeerAnnotationCollectionToVariant(pOldAnnotations, m_pUIAIds->AnnotationObjects_Property, &oldVariant));
@@ -1789,6 +1837,7 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseAutomationPropertyChangedEvent(
             {
                 IFC(AutomationPeerAnnotationCollectionToVariant(pOldAnnotations, m_pUIAIds->AnnotationObjects_Property, &oldVariant));
             }
+            IFC(validator->IsValid() ? S_OK : E_FAIL);
             IFC(UiaRaiseAutomationPropertyChangedEvent(provider, m_pUIAIds->AnnotationObjects_Property, oldVariant, newVariant));
 
             break;
@@ -1844,12 +1893,20 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseTextEditTextChangedEvent(
     _In_ CValue *pChangedData
     )
 {
+    xref_ptr<CUIAWindow> keepAlive(this);
+    xref_ptr<IUIAWindowValidator> validator(m_pUIAWindowValidator);
+    if (!validator || !validator->IsValid())
+    {
+        return E_FAIL;
+    }
+
     xref_ptr<CUIAWrapper> spWrapper;
     xref_ptr<CAutomationPeer> spAPEventsSource;
     xref_ptr<IRawElementProviderSimple> spProvider;
     UINT size = 0;
 
     spAPEventsSource = pAP->GetAPEventsSource();
+    IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
     if (spAPEventsSource)
     {
         pAP = spAPEventsSource;
@@ -1864,6 +1921,7 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseTextEditTextChangedEvent(
     {
         IFC_RETURN(E_FAIL);
     }
+    IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
 
     xref_ptr<wfc::IVectorView<HSTRING>> spChangedData;
     xref_ptr<IInspectable> spChangedDataAsInspectable(pChangedData->AsIInspectable());
@@ -1883,6 +1941,7 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseTextEditTextChangedEvent(
         IFC_RETURN(SafeArrayPutElement(safeArray.get(), &i, static_cast<void*>(bstr)));
     }
 
+    IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
     switch (eAutomationProperty)
     {
     case UIAXcp::AutomationTextEditChangeType::AutomationTextEditChangeType_None:
@@ -1906,7 +1965,15 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseNotificationEvent(
     const xstring_ptr& displayString,
     const xstring_ptr& activityId)
 {
+    xref_ptr<CUIAWindow> keepAlive(this);
+    xref_ptr<IUIAWindowValidator> validator(m_pUIAWindowValidator);
+    if (!validator || !validator->IsValid())
+    {
+        return E_FAIL;
+    }
+
     CAutomationPeer* const eventSource = ap->GetAPEventsSource();
+    IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
     if (eventSource)
     {
         ap = eventSource;
@@ -1923,6 +1990,7 @@ _Check_return_ HRESULT CUIAWindow::UIARaiseNotificationEvent(
     {
         IFC_RETURN(E_FAIL);
     }
+    IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
 
     wil::unique_bstr bstrDisplayString;
     if (!displayString.IsNullOrEmpty())
@@ -2007,6 +2075,8 @@ EVENTID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationEvents eEvent)
             return m_pUIAIds->TextEdit_ConversionTargetChanged_Event;
         case UIAXcp::AELayoutInvalidated:
             return m_pUIAIds->LayoutInvalidated_Event;
+        case UIAXcp::AENotification:
+            return (EVENTID)0;
     };
 
     return (EVENTID)0;
@@ -2033,6 +2103,8 @@ CONTROLTYPEID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationControlType e
             return m_pUIAIds->ListItem_ControlType;
         case UIAXcp::ACTList:
             return m_pUIAIds->List_ControlType;
+        case UIAXcp::ACTFlipView:
+            return (CONTROLTYPEID)0;
         case UIAXcp::ACTMenu:
             return m_pUIAIds->Menu_ControlType;
         case UIAXcp::ACTMenuBar:
@@ -2135,9 +2207,9 @@ PROPERTYID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationProperties eProp
         case UIAXcp::APHasKeyboardFocusProperty:
             return m_pUIAIds->HasKeyboardFocus_Property;
         case UIAXcp::APIsContentElementProperty:
-            return m_pUIAIds->IsControlElement_Property;
-        case UIAXcp::APIsControlElementProperty:
             return m_pUIAIds->IsContentElement_Property;
+        case UIAXcp::APIsControlElementProperty:
+            return m_pUIAIds->IsControlElement_Property;
         case UIAXcp::APIsEnabledProperty:
             return m_pUIAIds->IsEnabled_Property;
         case UIAXcp::APIsKeyboardFocusableProperty:
@@ -2148,6 +2220,20 @@ PROPERTYID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationProperties eProp
             return m_pUIAIds->IsPassword_Property;
         case UIAXcp::APIsRequiredForFormProperty:
             return m_pUIAIds->IsRequiredForForm_Property;
+        case UIAXcp::APStructureChangeType_ChildrenBulkRemovedProperty:
+        case UIAXcp::APStructureChangeType_ChildrenBulkAddedProperty:
+        case UIAXcp::APStructureChangeType_ChildrenInvalidatedProperty:
+        case UIAXcp::APStructureChangeType_ChildAddedProperty:
+        case UIAXcp::APStructureChangeType_ChildRemovedProperty:
+        case UIAXcp::APStructureChangeType_ChildernReorderedProperty:
+        case UIAXcp::APParentProperty:
+        case UIAXcp::APAccessibilityViewProperty:
+        case UIAXcp::APAnnotationsProperty:
+        case UIAXcp::APEmptyProperty:
+        case UIAXcp::APLandmarkTypeProperty:
+        case UIAXcp::APLocalizedLandmarkTypeProperty:
+        case UIAXcp::APHeadingLevelProperty:
+            return (PROPERTYID)0;
         case UIAXcp::APAnnotationTypeIdProperty:
             return m_pUIAIds->Annotation_AnnotationTypeId_Property;
         case UIAXcp::APAnnotationTypeNameProperty:
@@ -2676,6 +2762,13 @@ HRESULT CUIAWindow::AutomationPeerAnnotationCollectionToVariant(
     _In_ PROPERTYID propertyId,
     _Out_ VARIANT* pResult)
 {
+    xref_ptr<CUIAWindow> keepAlive(this);
+    xref_ptr<IUIAWindowValidator> validator(m_pUIAWindowValidator);
+    if (!validator || !validator->IsValid())
+    {
+        return E_FAIL;
+    }
+
     HRESULT hr = S_OK;
     CDependencyObject* pDO = nullptr;
     CAutomationPeerAnnotation* pAutomationAnnotation = nullptr;
@@ -2697,6 +2790,7 @@ HRESULT CUIAWindow::AutomationPeerAnnotationCollectionToVariant(
 
     for (LONG i = 0; i < count; i++)
     {
+        IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
         bool good = false;
         pDO = pAnnotations->GetItemImpl(i);
         hr = DoPointerCast(pAutomationAnnotation, pDO);
@@ -2733,6 +2827,7 @@ HRESULT CUIAWindow::AutomationPeerAnnotationCollectionToVariant(
                         {
                             Microsoft::WRL::ComPtr<CUIAWrapper> spWrapper;
                             hr = CreateProviderForAP(pPeer, spWrapper.GetAddressOf());
+                            IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
                             if (hr == S_OK && spWrapper)
                             {
                                 Microsoft::WRL::ComPtr<IUnknown> spUnk;
@@ -2763,6 +2858,7 @@ HRESULT CUIAWindow::AutomationPeerAnnotationCollectionToVariant(
     }
 
     // If we only have NULLs in annotation objects array, return nothing
+    IFC_RETURN(validator->IsValid() ? S_OK : E_FAIL);
     if (!(propertyId == m_pUIAIds->AnnotationObjects_Property && !fHaveNonNullsInObjects))
     {
         pResult->vt = VT_ARRAY | vt;
@@ -2953,11 +3049,46 @@ Cleanup:
 //------------------------------------------------------------------------
 HRESULT CUIAWindow::CreateProviderForAP(CAutomationPeer* pAP, CUIAWrapper** ppRet)
 {
+    xref_ptr<CUIAWindow> keepAlive(this);
+    xref_ptr<IUIAWindowValidator> validator(m_pUIAWindowValidator);
+    if (!validator || !validator->IsValid())
+    {
+        return E_FAIL;
+    }
     xref_ptr<CUIAWrapper> wrapper;
 
     IFCPTR_RETURN(pAP);
 
-    IFC_RETURN(CUIAWrapper::Create(m_uiaHostEnvironmentInfo, m_pHost, this, pAP, m_pUIAIds, wrapper.ReleaseAndGetAddressOf()));
+    xref_ptr<CUIAWindow> providerWindow(this);
+    // Data peers reach their element owner through their parent automation peers.
+    // Preserve the supplied host only when no element owner can be resolved.
+    xref_ptr<CDependencyObject> owner(pAP->GetElementOwnerNoRef());
+    if (owner)
+    {
+        if (auto ownerWindow = pAP->GetContext()->GetUIAWindowForElementNoRef(owner))
+        {
+            providerWindow = ownerWindow;
+        }
+    }
+
+    xref_ptr<IUIAWindowValidator> providerValidator(providerWindow->m_pUIAWindowValidator);
+    if (!validator->IsValid() || !providerValidator || !providerValidator->IsValid())
+    {
+        return E_FAIL;
+    }
+
+    IFC_RETURN(CUIAWrapper::Create(
+        providerWindow->m_uiaHostEnvironmentInfo,
+        providerWindow->m_pHost,
+        providerWindow.get(),
+        pAP,
+        providerWindow->m_pUIAIds,
+        wrapper.ReleaseAndGetAddressOf()));
+
+    if (!validator->IsValid() || !providerValidator->IsValid())
+    {
+        return E_FAIL;
+    }
 
     *ppRet = wrapper.detach();
 
@@ -3139,8 +3270,22 @@ HRESULT CUIAHostWindow::Create(
     _In_opt_ CDependencyObject *pPopup,
     _Outptr_ CUIAHostWindow** ppUIAWindow)
 {
-    *ppUIAWindow = new CUIAHostWindow(uiaHostEnvironmentInfo, pHost, pPopup);
-    IFC_RETURN((*ppUIAWindow)->Init());
+    *ppUIAWindow = nullptr;
+
+    // Don't hand the window to the caller until it's initialized. Init can pump messages (UIAutomationCore
+    // initialization makes COM calls), and an owner that already held the window could release it during a
+    // reentrant teardown while Init is still running.
+    xref_ptr<CUIAHostWindow> uiaWindow;
+    uiaWindow.attach(new CUIAHostWindow(uiaHostEnvironmentInfo, pHost, pPopup));
+
+    const HRESULT hr = uiaWindow->Init();
+    if (FAILED(hr))
+    {
+        uiaWindow->Deinit();
+        IFC_RETURN(hr);
+    }
+
+    *ppUIAWindow = uiaWindow.detach();
     return S_OK;
 }
 

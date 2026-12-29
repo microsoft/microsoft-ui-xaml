@@ -26,7 +26,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             : this(method, apiInformation)
         {
             Parameters.AddRange(parameters);
-            paramsHashCode = ((uint)string.Concat(Parameters.Select(p => p.CodeName).ToArray()).GetHashCode()).ToString();
+            paramsHashCode = ((uint)StableStringHash.Compute(string.Concat(Parameters.Select(p => p.CodeName).ToArray()))).ToString();
 
             foreach (var pathParam in Parameters.OfType<FunctionPathParam>())
             {
@@ -37,6 +37,33 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public override string UniqueName => string.Format("{0}_{1}", Method.UniqueName, paramsHashCode);
 
         public bool RequiresSafeParameterRetrieval => true;
+
+        /// <summary>
+        /// The step producing the instance the method is invoked on, or null when that instance is
+        /// already known to be non null wherever this function can be scheduled from.
+        /// A function binding is scheduled either as a child of that step, which is only updated
+        /// while its own value is non null, or as a dependent of one of its path parameters. So the
+        /// instance only needs to be retrieved safely when a parameter sits outside of its path.
+        /// </summary>
+        public BindPathStep InstanceStep
+        {
+            get
+            {
+                if (Parent is StaticRootStep)
+                {
+                    return null;
+                }
+
+                // Compared by identity rather than by code name: a path starting at a named element
+                // is rooted at the element root, which shares the empty code name of the data root
+                // and would otherwise look like the same step.
+                bool isScheduledOutsideInstancePath = Parameters
+                    .OfType<FunctionPathParam>()
+                    .Any(param => !param.Path.Parents.Contains(Parent));
+
+                return isScheduledOutsideInstancePath ? Parent : null;
+            }
+        }
 
         /// <summary>
         /// ValueTypeIsConditional indicates if a step if of a conditional type. It is different than

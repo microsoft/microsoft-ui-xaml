@@ -55,6 +55,8 @@ private:
     winrt::CheckBox::Checked_revoker m_checkedEventRevoker{};
     winrt::CheckBox::Unchecked_revoker m_uncheckedEventRevoker{};
     bool m_expansionCycled{ false };
+    // True while UpdateSelectionVisual sets the CheckBox from the selection.
+    bool m_isUpdatingSelectionBox{ false };
     tracker_ref<winrt::UIElement> m_expandCollapseChevron{ this };
     winrt::event_token m_expandCollapseChevronPointerPressedToken{};
 
@@ -71,7 +73,7 @@ private:
     void HandleReorder(winrt::VirtualKey key);
     bool HandleExpandCollapse(winrt::VirtualKey key);
     void HandleGamepadAInMultiselectMode(const winrt::TreeViewNode& node);
-    bool TreeViewItem::ToggleSelection();
+    bool ToggleSelection();
     void OnExpandCollapseChevronPointerPressed(
         const winrt::IInspectable& /*sender*/,
         const winrt::PointerRoutedEventArgs& args);

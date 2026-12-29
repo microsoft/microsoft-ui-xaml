@@ -39,6 +39,11 @@ public:
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HandOffVisualRoundedCornerClipNotLeaked)
+        TEST_METHOD_PROPERTY(L"Description", L"Recreating the comp node of a rounded-corner element with a hand off visual doesn't leave stale clip visuals under the hand off visual.")
+        TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+    END_TEST_METHOD()
+
     // TODO: This can't be enabled now, since focing Close fails with a FailFast. Instead we should raise an exception
     //       containg the reason that calling IClosable::Close() is blocked for handoff visuals.
     //       Need to work with COMP to change this behavior, then enable this test.
@@ -213,6 +218,12 @@ public:
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(HitTestHandOffVisualTranslateWithTranslationZWUCFull)
+        TEST_METHOD_PROPERTY(L"Description", L"Verifies XAML hit-testing when using the Translation property on an element away from the origin with a 3D Translation facade")
+        TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(Projection1WUC)
         TEST_METHOD_PROPERTY(L"Description", L"Requests the HandOff visual from a XAML element with Projection set and verifies TransformToVisual.")
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
@@ -283,7 +294,7 @@ public:
     BEGIN_TEST_METHOD(CompositorTest)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies the app has access to the Compositor")
         TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP") // Test requires Window::Current that is not available in Win32
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(Translation1WUCFull)
@@ -378,4 +389,3 @@ private:
     void ElementCulling_Transform();
 };
 } } } } } }
-

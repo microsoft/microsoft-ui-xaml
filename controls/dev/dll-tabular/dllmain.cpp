@@ -3,6 +3,7 @@
 
 #include "pch.h"
 #include "common.h"
+#include "MUXControlsFactory.h"
 #include "RuntimeProfiler.h"
 #include "WinUIrc.ver"
 #include <winstring.h>
@@ -10,6 +11,7 @@
 #include <wrl\module.h>
 #include <roapi.h>
 #include <atomic>
+#include <bit>
 #include <algorithm>
 #include <array>
 #include <string_view>
@@ -115,7 +117,7 @@ DllGetActivationFactory_t GetMuxActivationFactoryFn()
                     }
                     else
                     {
-                        auto fn = reinterpret_cast<DllGetActivationFactory_t>(
+                        auto fn = std::bit_cast<DllGetActivationFactory_t>(
                             GetProcAddress(mod, "DllGetActivationFactory"));
                         if (!fn)
                         {
@@ -227,7 +229,7 @@ int32_t __stdcall MuxcActivationHandler(
     {
         path.resize(dotPos);
         path += L".dll";
-        HMODULE hModule = LoadLibraryW(path.c_str());
+        HMODULE hModule = LoadLibraryExW(path.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         path.resize(path.size() - 4);
 
         if (!hModule)
@@ -235,7 +237,7 @@ int32_t __stdcall MuxcActivationHandler(
             continue;
         }
 
-        auto getFactoryMethod = reinterpret_cast<HRESULT(WINAPI*)(HSTRING, IActivationFactory**)>(
+        auto getFactoryMethod = std::bit_cast<DllGetActivationFactory_t>(
             GetProcAddress(hModule, "DllGetActivationFactory"));
 
         if (!getFactoryMethod)

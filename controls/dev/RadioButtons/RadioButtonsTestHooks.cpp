@@ -8,7 +8,7 @@ com_ptr<RadioButtonsTestHooks> RadioButtonsTestHooks::s_testHooks{};
 
 com_ptr<RadioButtonsTestHooks> RadioButtonsTestHooks::EnsureGlobalTestHooks()
 {
-    static bool s_initialized = []() {
+    [[maybe_unused]] static bool s_initialized = []() {
         s_testHooks = winrt::make_self<RadioButtonsTestHooks>();
         return true;
     }();

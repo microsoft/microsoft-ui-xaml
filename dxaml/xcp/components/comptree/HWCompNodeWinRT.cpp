@@ -2,6 +2,8 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <RenderingResourceDiagnostics.h>
+#include <XamlProfilerTracing.h>
 #include "HWCompNodeWinRT.h"
 #include <HWRedirectedCompTreeNodeWinRT.h>
 #include <HWWindowedPopupCompTreeNodeWinRT.h>
@@ -31,10 +33,6 @@
 #include <TimeMgr.h>
 #include <FloatUtil.h>
 #include <RuntimeEnabledFeatures.h>
-#ifdef XAMLPROFILER_ENABLED
-#include "XamlProfilerTracing.h"
-#include "WucVisualTreeProfiler.h"
-#endif // XAMLPROFILER_ENABLED
 #include <DependencyLocator.h>
 #include <XamlLightTargetMap.h>
 #include <XamlLightCollection.h>
@@ -43,6 +41,7 @@
 #include <FrameworkTheming.h>
 #include "hwwalk.h"
 #include <RootVisual.h>
+#include <XamlIslandRoot.h>
 #include <ProjectedShadowManager.h>
 #include <ThemeShadow.h>
 #include <WindowRenderTarget.h>
@@ -201,6 +200,17 @@ HWCompTreeNodeWinRT::~HWCompTreeNodeWinRT()
         CleanupDManipHitTestVisual();
         CleanupChildLinks();
         CleanupContentVisual();
+
+        // A hand off primary visual outlives this comp node. Unwind the clip visual chain from it, otherwise the
+        // next comp node will reparent the stale chain under its own clip visuals. Any remaining children of the
+        // bottom clip visual (e.g. visuals the app added to the hand off visual) move back to the primary visual
+        // in the clip chain's stacking position. Skip it if the chain is no longer under the primary visual (e.g.
+        // another comp node sharing the hand off visual already took it) or the tree is being torn down.
+        auto pUIElementPeer = m_pUIElementPeerWeakRef.lock();
+        if (pUIElementPeer && IsUsingHandOffVisual(*pUIElementPeer) && !GetContext()->IsTearingDownTree())
+        {
+            UnwindBottomClipVisualsFromHandOffVisual();
+        }
     }
 }
 
@@ -376,6 +386,10 @@ void HWCompTreeNodeWinRT::CreateWUCSpineVisual(_In_ DCompTreeHost* dcompTreeHost
 {
     wrl::ComPtr<ixp::IContainerVisual> containerVisual;
     IFCFAILFAST(dcompTreeHost->GetCompositor()->CreateContainerVisual(containerVisual.ReleaseAndGetAddressOf()));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+    }
     IFCFAILFAST(containerVisual->QueryInterface(IID_PPV_ARGS(visual)));
 
     SetDebugTag(*visual, debugTag);
@@ -421,16 +435,15 @@ void HWCompTreeNodeWinRT::InsertWUCSpineVisual(_In_ WUComp::IVisual* parentVisua
     GetVisualCollectionFromWUCSpineVisual(parentVisual, childCollection.ReleaseAndGetAddressOf());
     // LTEs can render one UIElement in multiple places, which causes us to insert the same WUC hand off visual in multiple
     // places in the tree. DComp will return E_INVALIDARG in this case, which we'll ignore. The subsequent inserts will no-op.
-    IFCFAILFAST_ALLOW_INVALIDARG(childCollection->InsertAtBottom(childVisual));
+    const HRESULT insertHR = childCollection->InsertAtBottom(childVisual);
+    IFCFAILFAST_ALLOW_INVALIDARG(insertHR);
 
     // Notify the XAML Profiler of this intra-comp-node spine edge so an out-of-process
     // consumer can reconstruct the full WUC visual tree (prepend -> primary -> content, etc).
-#ifdef XAMLPROFILER_ENABLED
-    if (WucVisualTreeProfiler::IsEnabled())
+    if (SUCCEEDED(insertHR) && XamlProfilerTracing::IsEnabled())
     {
-        WucVisualTreeProfiler::NotifyChildInserted(parentVisual, childVisual, reinterpret_cast<uint64_t>(this), -1 /* index */);
+        XamlProfilerTracing::NotifyChildInserted(parentVisual, childVisual);
     }
-#endif // XAMLPROFILER_ENABLED
 }
 
 void HWCompTreeNodeWinRT::RemoveWUCSpineVisual(_In_ WUComp::IVisual* parentVisual, _In_ WUComp::IVisual* childVisual)
@@ -441,12 +454,10 @@ void HWCompTreeNodeWinRT::RemoveWUCSpineVisual(_In_ WUComp::IVisual* parentVisua
     if (childCollection != nullptr)
     {
         IFCFAILFAST(childCollection->Remove(childVisual));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildRemoved(parentVisual, childVisual);
+            XamlProfilerTracing::NotifyChildRemoved(parentVisual, childVisual);
         }
-#endif // XAMLPROFILER_ENABLED
     }
 }
 
@@ -599,20 +610,92 @@ void HWCompTreeNodeWinRT::ReparentVisualChildrenHelper(
 
         // Transfer the current visual over to the end of the new container's children
         IFCFAILFAST(originalChildrenCollection->Remove(visual));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildRemoved(oldParent, visual.get());
+            XamlProfilerTracing::NotifyChildRemoved(oldParent, visual.get());
         }
-#endif // XAMLPROFILER_ENABLED
         IFCFAILFAST(newChildrenCollection->InsertAtTop(visual));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildInserted(newParent, visual.get(), reinterpret_cast<uint64_t>(this), -1 /* index */);
+            XamlProfilerTracing::NotifyChildInserted(newParent, visual.get());
         }
-#endif // XAMLPROFILER_ENABLED
     }
+}
+
+void HWCompTreeNodeWinRT::UnwindBottomClipVisualsFromHandOffVisual()
+{
+    WUComp::IVisual* topClipVisual = nullptr;
+    WUComp::IVisual* bottomClipVisual = nullptr;
+    for (int i = 0; i < BOTTOMCLIP_Capacity; i++)
+    {
+        if (m_bottomClipVisuals[i] != nullptr)
+        {
+            if (topClipVisual == nullptr)
+            {
+                topClipVisual = m_bottomClipVisuals[i].Get();
+            }
+            bottomClipVisual = m_bottomClipVisuals[i].Get();
+        }
+    }
+
+    if (topClipVisual == nullptr)
+    {
+        return;
+    }
+
+    Microsoft::WRL::ComPtr<ixp::IContainerVisual> clipParent;
+    Microsoft::WRL::ComPtr<IUnknown> clipParentIdentity;
+    Microsoft::WRL::ComPtr<IUnknown> primaryIdentity;
+    if (FAILED(topClipVisual->get_Parent(&clipParent)) ||
+        clipParent == nullptr ||
+        FAILED(clipParent.As(&clipParentIdentity)) ||
+        FAILED(m_primaryVisual.As(&primaryIdentity)) ||
+        clipParentIdentity != primaryIdentity)
+    {
+        return;
+    }
+
+    xref_ptr<WUComp::IVisualCollection> primaryChildren;
+    GetVisualCollectionFromWUCSpineVisual(m_primaryVisual.Get(), primaryChildren.ReleaseAndGetAddressOf());
+    xref_ptr<WUComp::IVisualCollection> bottomClipChildren;
+    GetVisualCollectionFromWUCSpineVisual(bottomClipVisual, bottomClipChildren.ReleaseAndGetAddressOf());
+    if (primaryChildren == nullptr || bottomClipChildren == nullptr)
+    {
+        return;
+    }
+
+    // Move the children in bottom-to-top order, each directly above the previous one, starting above the top clip
+    // visual. This keeps their order among themselves and below any visuals that were above the clip chain.
+    xref_ptr<wfc::IIterable<WUComp::Visual*>> iterable;
+    IFCFAILFAST(bottomClipChildren->QueryInterface(IID_PPV_ARGS(iterable.ReleaseAndGetAddressOf())));
+    xref_ptr<wfc::IIterator<WUComp::Visual*>> iterator;
+    IFCFAILFAST(iterable->First(iterator.ReleaseAndGetAddressOf()));
+    boolean hasCurrent = false;
+    IFCFAILFAST(iterator->get_HasCurrent(&hasCurrent));
+
+    xref_ptr<WUComp::IVisual> sibling(topClipVisual);
+    while (hasCurrent)
+    {
+        xref_ptr<WUComp::IVisual> visual;
+        IFCFAILFAST(iterator->get_Current(visual.ReleaseAndGetAddressOf()));
+
+        // Must move the iterator past the current item before removing it.
+        IFCFAILFAST(iterator->MoveNext(&hasCurrent));
+
+        IFCFAILFAST(bottomClipChildren->Remove(visual));
+        if (XamlProfilerTracing::IsEnabled())
+        {
+            XamlProfilerTracing::NotifyChildRemoved(bottomClipVisual, visual.get());
+        }
+        IFCFAILFAST(primaryChildren->InsertAbove(visual, sibling));
+        if (XamlProfilerTracing::IsEnabled())
+        {
+            XamlProfilerTracing::NotifyChildInserted(m_primaryVisual.Get(), visual.get());
+        }
+        sibling = visual;
+    }
+
+    RemoveWUCSpineVisual(m_primaryVisual.Get(), topClipVisual);
 }
 
 bool HWCompTreeNodeWinRT::HasHandOffVisual() const
@@ -1180,7 +1263,6 @@ void HWCompTreeNodeWinRT::SetPrependClipRect(_In_ DCompTreeHost *dcompTreeHost, 
 
         // Update the Size as InsetClip is dependent on Size.
         // Note that Size is really only necessary when we have a non-empty prepend clip.
-        // REVIEW:  Would it make more sense to always set Size?
         wfn::Vector2 size;
         size.X = m_pUIElementNoRef->GetActualWidth();
         size.Y = m_pUIElementNoRef->GetActualHeight();
@@ -1208,8 +1290,10 @@ void HWCompTreeNodeWinRT::SetPrependClipRect(_In_ DCompTreeHost *dcompTreeHost, 
     }
     else
     {
-        // We have an empty clip.  Clear out any InsetClip we might have set.
+        // Clear the clip before resetting the size it depends on.
         IFCFAILFAST(m_prependVisual->put_Clip(nullptr));
+        wfn::Vector2 size{};
+        IFCFAILFAST(m_prependVisual->put_Size(size));
     }
 }
 
@@ -1473,6 +1557,10 @@ void HWCompTreeNodeWinRT::UpdateDropShadowVisualBrush(_In_ DCompTreeHost *dcompT
         wrl::ComPtr<ixp::ICompositorWithVisualSurface> compositorVisualSurface;
         IFCFAILFAST(dcompTreeHost->GetCompositor()->QueryInterface(IID_PPV_ARGS(&compositorVisualSurface)));
         IFCFAILFAST(compositorVisualSurface->CreateVisualSurface(&dropShadowVS));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::VisualSurface);
+        }
         dropShadowVS->put_SourceVisual(dropShadowVisual.Get());
 
         wfn::Vector2 shadowVisualSize;
@@ -1486,6 +1574,10 @@ void HWCompTreeNodeWinRT::UpdateDropShadowVisualBrush(_In_ DCompTreeHost *dcompT
         wrl::ComPtr<ixp::ICompositionSurface> dropShadowSurface;
         IFCFAILFAST(dropShadowVS.As(&dropShadowSurface));
         IFCFAILFAST(dcompTreeHost->GetCompositor()->CreateSurfaceBrushWithSurface(dropShadowSurface.Get(), &dropShadowSurfaceBrush));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::SurfaceBrush);
+        }
         dropShadowSurfaceBrush->put_Stretch(ixp::CompositionStretch_Fill); // required for use as CompositionNineGridBrush source
         wrl::ComPtr<ixp::ICompositionBrush> dropShadowBrush;
         IFCFAILFAST(dropShadowSurfaceBrush.As(&dropShadowBrush));
@@ -1674,6 +1766,10 @@ void HWCompTreeNodeWinRT::CreateDropShadowVisual(_In_ DCompTreeHost *dcompTreeHo
     // since the DropShadow will inherit from the rectangle's opacity.
     wrl::ComPtr<ixp::ICompositionColorBrush> rectFillColor;
     IFCFAILFAST(dcompTreeHost->GetCompositor()->CreateColorBrushWithColor({ 255, 0, 0, 0 }, &rectFillColor));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ColorBrush);
+    }
     wrl::ComPtr<ixp::ICompositionBrush> fillBrush;
     IFCFAILFAST(rectFillColor.As(&fillBrush));
     roundedRectangleSS->put_FillBrush(fillBrush.Get());
@@ -1712,6 +1808,10 @@ void HWCompTreeNodeWinRT::CreateDropShadowVisual(_In_ DCompTreeHost *dcompTreeHo
     // Now to combine the Ambient and Directional visuals, we'll put them in a container visual.
     wrl::ComPtr<ixp::IContainerVisual> shadowVisualContainer;
     IFCFAILFAST(dcompTreeHost->GetCompositor()->CreateContainerVisual(&shadowVisualContainer));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ContainerVisual);
+    }
     wrl::ComPtr<ixp::IVisualCollection> shadowVisualCollection;
     shadowVisualContainer->get_Children(&shadowVisualCollection);
     if (ambientLayerVisual)
@@ -1789,6 +1889,10 @@ wrl::ComPtr<ixp::IVisual> HWCompTreeNodeWinRT::MakeShapeVisual(_In_ DCompTreeHos
 {
     wrl::ComPtr<ixp::IShapeVisual> shapeVisual;
     IFCFAILFAST(dcompTreeHost->GetCompositor5()->CreateShapeVisual(&shapeVisual));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ShapeVisual);
+    }
 
     wrl::ComPtr<wfc::IVector<ixp::CompositionShape*>> shapeCollection;
     IFCFAILFAST(shapeVisual->get_Shapes(&shapeCollection));
@@ -1805,6 +1909,10 @@ wrl::ComPtr<ixp::IVisual> HWCompTreeNodeWinRT::MakeLayerVisual(_In_ DCompTreeHos
 {
     wrl::ComPtr<ixp::ILayerVisual> layerVisual;
     IFCFAILFAST(dcompTreeHost->GetCompositor2()->CreateLayerVisual(&layerVisual));
+    if (XamlProfilerTracing::IsProfilerEnabled())
+    {
+        RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::LayerVisual);
+    }
 
     wrl::ComPtr<ixp::ILayerVisual2> layerVisual2;
     VERIFYHR(layerVisual.As(&layerVisual2));
@@ -2658,6 +2766,10 @@ void HWCompTreeNodeWinRT::EnsureDManipHitTestVisual(_In_ DCompTreeHost *dcompTre
         WUComp::ICompositor* compositor = dcompTreeHost->GetCompositor();
         wrl::ComPtr<WUComp::ISpriteVisual> spriteVisual;
         IFCFAILFAST(compositor->CreateSpriteVisual(&spriteVisual));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::SpriteVisual);
+        }
         VERIFYHR(spriteVisual.As(&m_dmanipHitTestVisual));
 
         if (runtimeEnabledFeatureDetector->IsFeatureEnabled(RuntimeFeatureBehavior::RuntimeEnabledFeature::DumpMockDManipHitTestVisual))
@@ -2689,6 +2801,10 @@ void HWCompTreeNodeWinRT::EnsureDManipHitTestVisual(_In_ DCompTreeHost *dcompTre
 
         wrl::ComPtr<WUComp::ICompositionColorBrush> transparentBrush;
         IFCFAILFAST(compositor->CreateColorBrush(&transparentBrush));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::ColorBrush);
+        }
         IFCFAILFAST(transparentBrush->put_Color(ColorUtils::GetWUColor(0x00000000)));
         wrl::ComPtr<WUComp::ICompositionBrush> brush;
         VERIFYHR(transparentBrush.As(&brush));
@@ -2703,12 +2819,10 @@ void HWCompTreeNodeWinRT::EnsureDManipHitTestVisual(_In_ DCompTreeHost *dcompTre
         xref_ptr<WUComp::IVisualCollection> childCollection;
         GetVisualCollectionFromWUCSpineVisual(GetBottomMostNonContentVisual(), childCollection.ReleaseAndGetAddressOf());
         IFCFAILFAST(childCollection->InsertAtBottom(m_dmanipHitTestVisual.Get()));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildInserted(GetBottomMostNonContentVisual(), m_dmanipHitTestVisual.Get(), reinterpret_cast<uint64_t>(this), -1 /* index */);
+            XamlProfilerTracing::NotifyChildInserted(GetBottomMostNonContentVisual(), m_dmanipHitTestVisual.Get());
         }
-#endif // XAMLPROFILER_ENABLED
     }
 }
 
@@ -2719,12 +2833,10 @@ void HWCompTreeNodeWinRT::CleanupDManipHitTestVisual()
         xref_ptr<WUComp::IVisualCollection> childCollection;
         GetVisualCollectionFromWUCSpineVisual(GetBottomMostNonContentVisual(), childCollection.ReleaseAndGetAddressOf());
         IFCFAILFAST(childCollection->Remove(m_dmanipHitTestVisual.Get()));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildRemoved(GetBottomMostNonContentVisual(), m_dmanipHitTestVisual.Get());
+            XamlProfilerTracing::NotifyChildRemoved(GetBottomMostNonContentVisual(), m_dmanipHitTestVisual.Get());
         }
-#endif // XAMLPROFILER_ENABLED
         m_dmanipHitTestVisual = nullptr;
     }
 }
@@ -2819,9 +2931,11 @@ void HWCompTreeNodeWinRT::UpdatePrimaryVisualLights(_In_ DCompTreeHost* dcompTre
     if (m_shouldUpdateLightsAttachedToElement)
     {
         CUIElement* uiElementWithLightsNoRef = m_pUIElementNoRef;
-        const bool liftLights = m_pUIElementNoRef->OfTypeByIndex<KnownTypeIndex::RootVisual>();
+        const bool liftLightsFromRootVisual = m_pUIElementNoRef->OfTypeByIndex<KnownTypeIndex::RootVisual>();
+        const bool liftLightsFromXamlIslandRoot = m_pUIElementNoRef->OfTypeByIndex<KnownTypeIndex::XamlIslandRoot>();
+        const bool liftLights = liftLightsFromRootVisual || liftLightsFromXamlIslandRoot;
 
-        if (liftLights)
+        if (liftLightsFromRootVisual)
         {
             // If there are lights set on the root scroll viewer, we assume that the app put them there with the intention of
             // applying them to the entire tree, and only placed them there because that's as high as the app can reach in the
@@ -2829,6 +2943,15 @@ void HWCompTreeNodeWinRT::UpdatePrimaryVisualLights(_In_ DCompTreeHost* dcompTre
             // that if Window.Content is a canvas, then there is no root scroll viewer, so we get them from the canvas instead.
             CRootVisual* rootVisualNoRef = static_cast<CRootVisual*>(m_pUIElementNoRef);
             uiElementWithLightsNoRef = rootVisualNoRef->GetRootScrollViewerOrCanvas();
+        }
+        else if (liftLightsFromXamlIslandRoot)
+        {
+            // If there are lights set on the root scroll viewer, we assume that the app put them there with the intention of
+            // applying them to the entire tree, and only placed them there because that's as high as the app can reach in the
+            // public UIElement tree. So when attaching lights to the root visual, get them from the root scroll viewer. Note
+            // that if island .Content is a canvas, then there is no root scroll viewer, so we get them from the canvas instead.
+            CXamlIslandRoot* xamlIslandRootNoRef = static_cast<CXamlIslandRoot*>(m_pUIElementNoRef);
+            uiElementWithLightsNoRef = xamlIslandRootNoRef->GetRootScrollViewerOrPublicRoot();
         }
 
         if (uiElementWithLightsNoRef != nullptr)
@@ -3288,17 +3411,16 @@ void HWCompTreeNodeWinRT::UpdateHandInVisual()
             // hand in visual from multiple places in the tree when it's actually in only one place. Ignore the E_INVALIDARGs that
             // we get from DComp.
             IFCFAILFAST_ALLOW_INVALIDARG(hr);
-#ifdef XAMLPROFILER_ENABLED
-            if (WucVisualTreeProfiler::IsEnabled())
+            if (XamlProfilerTracing::IsEnabled())
             {
-                WucVisualTreeProfiler::NotifyChildRemoved(GetBottomMostNonContentVisual(), m_handInVisual.Get());
+                XamlProfilerTracing::NotifyChildRemoved(GetBottomMostNonContentVisual(), m_handInVisual.Get());
             }
-#endif // XAMLPROFILER_ENABLED
         }
         if (currentHandInVisual != nullptr)
         {
             // Note: This will put the hand in visual on top of all the children as well.
-            hr = childCollection->InsertAtTop(currentHandInVisual);
+            const HRESULT insertHR = childCollection->InsertAtTop(currentHandInVisual);
+            hr = insertHR;
 
             // It's possible the new hand-in has been disposed by the app, and we're finding out now when the app is using it to replace the previous one.
             // For simplicity, ignore RO_E_CLOSED and allow UIElement + compnode to manage it as a valid hand-in. The overhead here is minimal since disposal released the DComp resources.
@@ -3312,12 +3434,10 @@ void HWCompTreeNodeWinRT::UpdateHandInVisual()
             // LTEs can render one UIElement in multiple places, which causes us to insert the same WUC hand in visual in multiple
             // places in the tree. DComp will return E_INVALIDARG in this case, which we'll ignore.
             IFCFAILFAST_ALLOW_INVALIDARG(hr);
-#ifdef XAMLPROFILER_ENABLED
-            if (WucVisualTreeProfiler::IsEnabled())
+            if (SUCCEEDED(insertHR) && XamlProfilerTracing::IsEnabled())
             {
-                WucVisualTreeProfiler::NotifyChildInserted(GetBottomMostNonContentVisual(), currentHandInVisual.get(), reinterpret_cast<uint64_t>(this), -1 /* index */);
+                XamlProfilerTracing::NotifyChildInserted(GetBottomMostNonContentVisual(), currentHandInVisual.get());
             }
-#endif // XAMLPROFILER_ENABLED
         }
         m_handInVisual = currentHandInVisual;
     }
@@ -3352,12 +3472,10 @@ void HWCompTreeNodeWinRT::CleanupHandInVisual()
         // hand in visual from multiple places in the tree when it's actually in only one place. Ignore the E_INVALIDARGs that
         // we get from DComp.
         IFCFAILFAST_ALLOW_INVALIDARG(hr);
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildRemoved(GetBottomMostNonContentVisual(), m_handInVisual.Get());
+            XamlProfilerTracing::NotifyChildRemoved(GetBottomMostNonContentVisual(), m_handInVisual.Get());
         }
-#endif // XAMLPROFILER_ENABLED
     }
 }
 
@@ -3488,17 +3606,12 @@ void HWCompTreeNodeWinRT::InsertChildSynchronous(
     // so it must emit the same event - otherwise an out-of-process profiler that
     // reconstructs the comp tree from these events would miss synchronously-inserted
     // nodes and become inconsistent with the real m_children structure.
-    // Skip comp-node-tree edges touching a suppressed pick-overlay node.
-#ifdef XAMLPROFILER_ENABLED
-    if (XamlProfilerTracing::IsEnabled() &&
-        !WucVisualTreeProfiler::IsCompNodeSuppressed(reinterpret_cast<uint64_t>(this)) &&
-        !WucVisualTreeProfiler::IsCompNodeSuppressed(reinterpret_cast<uint64_t>(child)))
+    if (XamlProfilerTracing::IsProfilerEnabled())
     {
         XamlProfilerTracing::CompNodeChildInserted(
             reinterpret_cast<uint64_t>(this),
             reinterpret_cast<uint64_t>(child));
     }
-#endif // XAMLPROFILER_ENABLED
 }
 
 void HWCompTreeNodeWinRT::InsertChildSynchronousInternal(
@@ -3572,9 +3685,10 @@ void HWCompTreeNodeWinRT::InsertChildSynchronousInternal(
     xref_ptr<WUComp::IVisualCollection> childCollection;
     GetVisualCollectionFromWUCSpineVisual(GetBottomMostVisual(), childCollection.ReleaseAndGetAddressOf());
 
+    HRESULT insertHR = S_OK;
     if (wucPreviousSibling == nullptr)
     {
-        HRESULT insertHR = childCollection->InsertAtBottom(wucChild.Get());
+        insertHR = childCollection->InsertAtBottom(wucChild.Get());
 
         //
         // LTEs target elements and render their target elements at another place in the tree. Multiple LTEs can target
@@ -3606,17 +3720,15 @@ void HWCompTreeNodeWinRT::InsertChildSynchronousInternal(
     }
     else
     {
-        IFCFAILFAST(childCollection->InsertAbove(wucChild.Get(), wucPreviousSibling));
+        insertHR = childCollection->InsertAbove(wucChild.Get(), wucPreviousSibling);
+        IFCFAILFAST(insertHR);
     }
 
-    // Notify the XAML Profiler of this inter-comp-node edge. The child WUC visual is owned by the
-    // child comp node, so pass the child comp node's pointer as the owner id.
-#ifdef XAMLPROFILER_ENABLED
-    if (WucVisualTreeProfiler::IsEnabled())
+    // Notify the XAML Profiler of this inter-comp-node edge.
+    if (SUCCEEDED(insertHR) && XamlProfilerTracing::IsEnabled())
     {
-        WucVisualTreeProfiler::NotifyChildInserted(GetBottomMostVisual(), wucChild.Get(), reinterpret_cast<uint64_t>(child), -1 /* index */);
+        XamlProfilerTracing::NotifyChildInserted(GetBottomMostVisual(), wucChild.Get());
     }
-#endif // XAMLPROFILER_ENABLED
 }
 
 _Check_return_ HRESULT HWCompTreeNodeWinRT::InsertChildAtBeginningInternal(
@@ -3634,12 +3746,10 @@ _Check_return_ HRESULT HWCompTreeNodeWinRT::InsertChildAtBeginningInternal(
     GetVisualCollectionFromWUCSpineVisual(GetBottomMostVisual(), childCollection.ReleaseAndGetAddressOf());
 
     IFCFAILFAST(childCollection->InsertAtBottom(wucChild));
-#ifdef XAMLPROFILER_ENABLED
-    if (WucVisualTreeProfiler::IsEnabled())
+    if (XamlProfilerTracing::IsEnabled())
     {
-        WucVisualTreeProfiler::NotifyChildInserted(GetBottomMostVisual(), wucChild.get(), reinterpret_cast<uint64_t>(child), -1 /* index */);
+        XamlProfilerTracing::NotifyChildInserted(GetBottomMostVisual(), wucChild.get());
     }
-#endif // XAMLPROFILER_ENABLED
 
     return S_OK;
 }
@@ -3657,12 +3767,10 @@ _Check_return_ HRESULT HWCompTreeNodeWinRT::RemoveChildInternal(_In_ HWCompNode 
         xref_ptr<WUComp::IVisual> visualToRemove = child->GetWUCVisualInMainTree();
 
         IFCFAILFAST(childCollection->Remove(visualToRemove));
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildRemoved(GetBottomMostVisual(), visualToRemove.get());
+            XamlProfilerTracing::NotifyChildRemoved(GetBottomMostVisual(), visualToRemove.get());
         }
-#endif // XAMLPROFILER_ENABLED
 
         // If this is an inline popup nested inside a windowed popup, we just removed the inline popup's placeholder
         // visual from the main tree. We also need to remove the inline popup real visual from the windowed popup's
@@ -3767,17 +3875,12 @@ void HWCompTreeNodeWinRT::RemoveSynchronous()
         // (which emits this event for the async path), so emit it here - otherwise an
         // out-of-process profiler reconstructing the comp tree would never learn that
         // this node left the tree and would keep it forever.
-        // Skip comp-node-tree edges touching a suppressed pick-overlay node.
-#ifdef XAMLPROFILER_ENABLED
-        if (XamlProfilerTracing::IsEnabled() &&
-            !WucVisualTreeProfiler::IsCompNodeSuppressed(reinterpret_cast<uint64_t>(parentCompNode)) &&
-            !WucVisualTreeProfiler::IsCompNodeSuppressed(reinterpret_cast<uint64_t>(this)))
+        if (XamlProfilerTracing::IsProfilerEnabled())
         {
             XamlProfilerTracing::CompNodeChildRemoved(
                 reinterpret_cast<uint64_t>(parentCompNode),
                 reinterpret_cast<uint64_t>(this));
         }
-#endif // XAMLPROFILER_ENABLED
     }
 
     // 2. After reparenting the comp node children, reset the children collection.
@@ -3791,12 +3894,10 @@ void HWCompTreeNodeWinRT::RemoveSynchronous()
     if (SUCCEEDED(hr))
     {
         IFCFAILFAST(childrenCollection->RemoveAll());
-#ifdef XAMLPROFILER_ENABLED
-        if (WucVisualTreeProfiler::IsEnabled())
+        if (XamlProfilerTracing::IsEnabled())
         {
-            WucVisualTreeProfiler::NotifyChildrenCleared(GetContainerVisualForChildren());
+            XamlProfilerTracing::NotifyChildrenCleared(GetContainerVisualForChildren());
         }
-#endif // XAMLPROFILER_ENABLED
     }
     else if (hr != RO_E_CLOSED || !GetContext()->IsTearingDownTree())
     {
@@ -4129,6 +4230,10 @@ void HWCompTreeNodeWinRT::EnsureDropShadowVisual(_In_ DCompTreeHost* dcompTreeHo
         // Create a SpriteVisual to hold most properties and draw the drop shadow.
         wrl::ComPtr<ixp::ISpriteVisual> dropShadowSpriteVisual;
         IFCFAILFAST(dcompTreeHost->GetCompositor()->CreateSpriteVisual(dropShadowSpriteVisual.ReleaseAndGetAddressOf()));
+        if (XamlProfilerTracing::IsProfilerEnabled())
+        {
+            RenderingResourceDiagnostics::LogResourceCreated(RenderingResourceDiagnostics::ResourceKind::SpriteVisual);
+        }
         dropShadowSpriteVisual.As(&m_dropShadowSpriteVisual);
         InsertWUCSpineVisual(m_dropShadowParentVisual.Get(), m_dropShadowSpriteVisual.Get());
     }

@@ -11,6 +11,10 @@
 #include "InkToolbarToolButton.h"
 #include "InkToolbarToolButtonAutomationPeer.h"
 #include "InkToolbar.h"
+#include "InkToolbarEraserButton.h"
+#include "InkToolbarCustomToolButton.h"
+#include "InkToolbarCustomPenButton.h"
+#include "InkToolbarFlyoutHelper.h"
 #include "InkToolbarTrace.h"
 
 InkToolbarToolButton::InkToolbarToolButton()
@@ -23,16 +27,9 @@ InkToolbarToolButton::InkToolbarToolButton()
     auto flyout = winrt::Flyout{};
     flyout.ShouldConstrainToRootBounds(false);
 
-    if (auto resources = Resources())
-    {
-        if (resources.HasKey(winrt::box_value(L"InkToolbarFlyoutStyle")))
-        {
-            if (auto style = resources.Lookup(winrt::box_value(L"InkToolbarFlyoutStyle")).try_as<winrt::Style>())
-            {
-                flyout.FlyoutPresenterStyle(style);
-            }
-        }
-    }
+    // The keyed InkToolbarFlyoutStyle in generic.xaml is not reachable from the button's resources, so
+    // apply the equivalent (zero-padding) presenter style in code to match WinUI 2 flyout padding.
+    ApplyInkToolbarFlyoutStyle(flyout);
 
     winrt::FlyoutBase::SetAttachedFlyout(*this, flyout);
 }
@@ -42,7 +39,8 @@ void InkToolbarToolButton::OnApplyTemplate()
     // Push initial visual states now that the template parts (extension glyph, etc.) exist.
     UpdateStates(false);
 
-    // UWP OnApplyTemplateImpl: set the tooltip + automation name from the leaf's localized tool name.
+    // UWP OnApplyTemplateImpl: set the tooltip from the leaf's localized tool name. UWP also wrote it into
+    // AutomationProperties.Name, over a name from the app. Here the automation peer gives it when the app gives none.
     // UWP used the non-throwing LOG_IF_FAILED; guard the resource lookup so a failure to load the
     // localized string degrades gracefully (empty name) instead of propagating out of OnApplyTemplate.
     winrt::hstring localizedToolName;
@@ -57,7 +55,27 @@ void InkToolbarToolButton::OnApplyTemplate()
     if (!localizedToolName.empty())
     {
         winrt::ToolTipService::SetToolTip(*this, winrt::box_value(localizedToolName));
-        winrt::AutomationProperties::SetName(*this, localizedToolName);
+    }
+
+    // UWP InkToolbarToolButton also names the attached flyout; without it Narrator announces the
+    // flyout as "popup". Guarded like the tool name above.
+    winrt::hstring flyoutName;
+    try
+    {
+        flyoutName = GetFlyoutName();
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        InkToolbarLogHResult(e.code(), L"tool button flyout name lookup");
+    }
+    if (!flyoutName.empty())
+    {
+        if (auto flyout = winrt::FlyoutBase::GetAttachedFlyout(*this))
+        {
+            winrt::AutomationProperties::SetName(flyout, flyoutName);
+            // A tool's options flyout is not a dialog; as one, Narrator reads its whole content on open.
+            winrt::AutomationProperties::SetIsDialog(flyout, false);
+        }
     }
 
     // Run derived-class template work (pen palette, eraser flyout, etc.). See OnApplyTemplateCore.
@@ -128,9 +146,27 @@ winrt::InkToolbar InkToolbarToolButton::GetParentInkToolbar()
 }
 
 // L3 = the tool's config flyout (the attached Flyout created above / assigned by the pen buttons).
+// True when this tool opens a dropdown: the eraser only when it has items to show, custom tools/pens only
+// when they supply configuration content, and the built-in pens always. Matches the extension-glyph rule.
 bool InkToolbarToolButton::HasL3()
 {
-    return winrt::FlyoutBase::GetAttachedFlyout(*this) != nullptr;
+    if (!winrt::FlyoutBase::GetAttachedFlyout(*this))
+    {
+        return false;
+    }
+    // ToolKind is set by each concrete button's constructor, so it identifies the concrete type. (A
+    // try_as on this implementation would query the composed XAML base, not the derived interfaces.)
+    switch (ToolKind())
+    {
+    case winrt::InkToolbarTool::Eraser:
+        return static_cast<InkToolbarEraserButton*>(this)->ShouldShowL3();
+    case winrt::InkToolbarTool::CustomTool:
+        return static_cast<InkToolbarCustomToolButton*>(this)->ConfigurationContent() != nullptr;
+    case winrt::InkToolbarTool::CustomPen:
+        return static_cast<InkToolbarCustomPenButton*>(this)->ConfigurationContent() != nullptr;
+    default:
+        return true;
+    }
 }
 
 bool InkToolbarToolButton::IsL3Open()

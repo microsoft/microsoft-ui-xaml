@@ -9,6 +9,7 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
+#include <InputRoutingHelper.h>
 #include <TestCleanupWrapper.h>
 #include <AutomationClient\AutomationClientManager.h>
 #include <AutomationClient\AutomationClientInitializer.h>
@@ -17,7 +18,6 @@
 #include <ControlHelper.h>
 #include <CommonInputHelper.h>
 #include <WUCRenderingScopeGuard.h>
-#include <HolographicOverride.h>
 #include <WindowsNumerics.h>
 #include "ChangeDPI.h"
 #include <PopupHelper.h>
@@ -296,6 +296,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto popupAOpenedReg = CreateSafeEventRegistration(xaml_primitives::Popup, Opened);
         auto popupBOpenedReg = CreateSafeEventRegistration(xaml_primitives::Popup, Opened);
         auto popupAClosedReg = CreateSafeEventRegistration(xaml_primitives::Popup, Closed);
+        auto buttonAPointerEnteredEvent = std::make_shared<Event>();
+        auto buttonAPointerEnteredReg = CreateSafeEventRegistration(xaml_controls::Button, PointerEntered);
         auto buttonBPointerEnteredReg = CreateSafeEventRegistration(xaml_controls::Button, PointerEntered);
 
         RunOnUIThread([&]()
@@ -353,6 +355,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 [popupBOpenedEvent](Platform::Object^, Platform::Object^) { popupBOpenedEvent->Set(); }));
             popupAClosedReg.Attach(popupA, ref new wf::EventHandler<Platform::Object^>(
                 [popupAClosedEvent](Platform::Object^, Platform::Object^) { popupAClosedEvent->Set(); }));
+            buttonAPointerEnteredReg.Attach(buttonA, ref new xaml_input::PointerEventHandler(
+                [buttonAPointerEnteredEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { buttonAPointerEnteredEvent->Set(); }));
 
             TestServices::WindowHelper->WindowContent = root;
 
@@ -378,11 +382,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         popupAOpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         // Move the mouse over popupA's button so the input system caches a "previous pointer"
-        // state that the subsequent layout-driven replay will use.
+        // state that the subsequent layout-driven replay will use.  WaitForIdle doesn't wait for
+        // injected input to reach Xaml, so wait for buttonA to see the pointer: without a cached
+        // pointer position there is nothing to replay when popupB opens.
         TestServices::InputHelper->MoveMouse(buttonA);
+        buttonAPointerEnteredEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         // Arm the reentrancy bomb on buttonB.  When buttonB receives PointerEntered during
@@ -660,12 +667,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     // Verify windowed popup's open and close
     void PopupIntegrationTests::WindowedPopupOpenAndClose()
     {
-        WindowedPopupOpenAndCloseHelper();
-    }
-
-    void PopupIntegrationTests::PopupInHolographicModeOpenAndClose()
-    {
-        HolographicOverride holographicOverride;
         WindowedPopupOpenAndCloseHelper();
     }
 
@@ -1963,6 +1964,85 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, L"5");
     }
 
+    void PopupIntegrationTests::WindowedPopupWithProjectedChildIsNotWindowed()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_primitives::Popup^ popup = nullptr;
+        xaml_shapes::Rectangle^ rectangle = nullptr;
+        UINT64 windowWhileClosed = 1;
+        // Closes the popup (if a failed step left it open) and releases the elements on the UI thread on every path.
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    try
+                    {
+                        if (popup)
+                        {
+                            popup->IsOpen = false;
+                        }
+                    }
+                    catch (...) {}
+                    popup = nullptr;
+                    rectangle = nullptr;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+            catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='400' HorizontalAlignment='Left' VerticalAlignment='Top'>"
+                L"  <Popup x:Name='myPopup' HorizontalOffset='10' VerticalOffset='10' ShouldConstrainToRootBounds='False'>"
+                L"    <Rectangle x:Name='myRectangle' Width='100' Height='100' Fill='Red'/>"
+                L"  </Popup>"
+                L"</StackPanel>"));
+            popup = safe_cast<xaml_primitives::Popup^>(rootPanel->FindName(L"myPopup"));
+            rectangle = safe_cast<xaml_shapes::Rectangle^>(rootPanel->FindName(L"myRectangle"));
+            auto projection = ref new PlaneProjection();
+            projection->RotationY = 5;
+            rectangle->Projection = projection;
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // A popup that is closed (or open but not windowed) has no window of its own: the test hook reports 0.
+        RunOnUIThread([&]() { windowWhileClosed = TestServices::WindowHelper->Popup_GetWindow(popup); });
+        VERIFY_ARE_EQUAL(0ull, windowWhileClosed);
+
+        // Opens the popup and returns its own window (0 if it is not windowed), then closes the popup again.
+        auto openAndGetWindow = [&]()
+        {
+            UINT64 window = 0;
+            bool isOpen = false;
+            RunOnUIThread([&]() { popup->IsOpen = true; });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                isOpen = popup->IsOpen;
+                window = TestServices::WindowHelper->Popup_GetWindow(popup);
+                popup->IsOpen = false;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            LOG_OUTPUT(L"Open popup window: 0x%llx.", window);
+            VERIFY_IS_TRUE(isOpen);
+            return window;
+        };
+
+        LOG_OUTPUT(L"With a projected Popup.Child, the open popup gets no window of its own.");
+        VERIFY_ARE_EQUAL(0ull, openAndGetWindow());
+
+        LOG_OUTPUT(L"Without the projection, the same popup gets its own window.");
+        RunOnUIThread([&]() { rectangle->Projection = nullptr; });
+        const UINT64 windowedWindow = openAndGetWindow();
+        VERIFY_ARE_NOT_EQUAL(0ull, windowedWindow);
+    }
+
     void PopupIntegrationTests::WindowedPopupHighDPI()
     {
         // We're setting the DPI awareness context in the TestData via a TEST_METHOD_PROPERTY. We pick it up when
@@ -2290,9 +2370,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void PopupIntegrationTests::DoesOverlaySizeWithWindow()
     {
-        TestCleanupWrapper cleanup;
+        TestCleanupWrapper cleanup([&]()
+        {
+            TestServices::WindowHelper->MaximizeDesktopWindow();
+            TestServices::WindowHelper->WaitForIdle();
+        });
 
         xaml_primitives::Popup^ popup = nullptr;
+        xaml_controls::Grid^ rootGrid = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            rootGrid = ref new xaml_controls::Grid();
+            TestServices::WindowHelper->WindowContent = rootGrid;
+        });
+        TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
@@ -2300,30 +2392,37 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             popup->Child = ref new xaml_controls::Grid();
             popup->IsLightDismissEnabled = true;
             popup->LightDismissOverlayMode = xaml_controls::LightDismissOverlayMode::On;
-
+            popup->XamlRoot = rootGrid->XamlRoot;
             popup->IsOpen = true;
-
-            // Set some content to let the test activate successfully.
-            xaml_controls::Grid^ rootGrid = ref new xaml_controls::Grid();
-            TestServices::WindowHelper->WindowContent = rootGrid;
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        wf::Rect windowBounds = {};
+        wf::Size originalXamlRootSize = {};
         RunOnUIThread([&]()
         {
             auto overlayElement = TestServices::Utilities->GetPopupOverlayElement(popup);
             THROW_IF_NULL_WITH_MSG(overlayElement, L"An overlay element should exist for the popup.");
 
             // The overlay element should be sized to the window.
-            windowBounds = xaml::Window::Current->Bounds;
-            VERIFY_ARE_EQUAL(overlayElement->ActualWidth, windowBounds.Width);
-            VERIFY_ARE_EQUAL(overlayElement->ActualHeight, windowBounds.Height);
+            originalXamlRootSize = rootGrid->XamlRoot->Size;
+            VERIFY_ARE_EQUAL(overlayElement->ActualWidth, originalXamlRootSize.Width);
+            VERIFY_ARE_EQUAL(overlayElement->ActualHeight, originalXamlRootSize.Height);
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        // Re-size the window so that we can re-check the overlay element's size.
-        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(windowBounds.Width * 0.5f, windowBounds.Height * 0.5f));
+        // Resize the real desktop window so the WPF host propagates the size change to the island.
+        TestServices::WindowHelper->SetDesktopWindowSize(600, 500);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The popup is light-dismiss, so it will close when the window size changes
+            // (see Popup::OnXamlRootChanged). Reopen the popup.
+            if (!popup->IsOpen)
+            {
+                popup->IsOpen = true;
+            }
+        });
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -2331,10 +2430,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto overlayElement = TestServices::Utilities->GetPopupOverlayElement(popup);
             THROW_IF_NULL_WITH_MSG(overlayElement, L"An overlay element should exist for the popup.");
 
-            // The overlay element should be sized to the window.
-            windowBounds = xaml::Window::Current->Bounds;
-            VERIFY_ARE_EQUAL(overlayElement->ActualWidth, windowBounds.Width);
-            VERIFY_ARE_EQUAL(overlayElement->ActualHeight, windowBounds.Height);
+            auto xamlRootSize = rootGrid->XamlRoot->Size;
+            VERIFY_ARE_NOT_EQUAL(xamlRootSize.Width, originalXamlRootSize.Width);
+            VERIFY_ARE_NOT_EQUAL(xamlRootSize.Height, originalXamlRootSize.Height);
+            VERIFY_ARE_EQUAL(overlayElement->ActualWidth, xamlRootSize.Width);
+            VERIFY_ARE_EQUAL(overlayElement->ActualHeight, xamlRootSize.Height);
         });
     }
 
@@ -2446,12 +2546,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
                         LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                             Background="{ThemeResource SystemControlBackgroundAltHighBrush}" >
-                           <Popup IsOpen="True" IsLightDismissEnabled="True" LightDismissOverlayMode="On">
+                           <Popup IsLightDismissEnabled="True" LightDismissOverlayMode="On">
                                 <Grid/>
                             </Popup>
                         </Grid>)"));
 
                     TestServices::WindowHelper->WindowContent = root;
+                    auto popup = safe_cast<xaml_primitives::Popup^>(root->Children->GetAt(0));
+                    popup->IsOpen = true;
                 });
                 TestServices::WindowHelper->WaitForIdle();
 

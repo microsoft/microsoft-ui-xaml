@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 
 #include "ConnectedAnimationRoot.h"
 #include <ContentRoot.h>
@@ -434,7 +435,7 @@ _Check_return_ HRESULT VisualTree::SetPublicRootVisual(
         goto Cleanup;
     }
 
-    TracePutRootVisualBegin();
+    XamlTelemetry::PutRootVisualBegin(pRoot);
 
     // If the public root visual changes, we need to remove and re-add the existing roots so that
     // they use the new public visual as namescope owner if needed, but we don't want to release them.
@@ -520,7 +521,7 @@ Cleanup:
         RECORDFAILURE(ResetRoots(nullptr));
     }
 
-    TracePutRootVisualEnd();
+    XamlTelemetry::PutRootVisualEnd(pRoot);
 
     return hr;
 }
@@ -1594,7 +1595,7 @@ xref_ptr<CLayoutTransitionElement> VisualTree::AddTestLTE(
     return lte;
 }
 
-void VisualTree::RemoveTestLTE(_In_ CUIElement *lte)
+bool VisualTree::RemoveTestLTE(_In_ CUIElement *lte)
 {
     CLayoutTransitionElement* lteNoRef = static_cast<CLayoutTransitionElement*>(lte);
     for (unsigned int i = 0; i < m_testLTEs.size(); i++)
@@ -1603,9 +1604,11 @@ void VisualTree::RemoveTestLTE(_In_ CUIElement *lte)
         {
             lteNoRef->DetachTransition();
             m_testLTEs.erase(m_testLTEs.begin() + i);
-            break;
+            return true;
         }
     }
+
+    return false;
 }
 
 void VisualTree::ClearTestLTEs()
@@ -1632,7 +1635,7 @@ void VisualTree::CloseAllPopupsForTreeReset()
 
 IInspectable* VisualTree::GetOrCreateXamlRootNoRef()
 {
-    if (m_xamlRoot == nullptr)
+    if (m_xamlRoot == nullptr && !(m_isShutdown || m_shutdownInProgress))
     {
         m_xamlRoot.Attach(FxCallbacks::XamlRoot_Create(this));
         // Although we hold a reference to the xamlroot here, the object is not being pegged like we expect

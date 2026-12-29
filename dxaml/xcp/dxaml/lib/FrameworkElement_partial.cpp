@@ -49,6 +49,14 @@ FrameworkElement::FindNameImpl(
     auto namedObject = pCore->GetHandle()->TryGetElementByName(xephemeral_string_ptr(name), GetHandle());
     if (!namedObject) return S_OK;
 
+    if (namedObject->GetTypeIndex() == KnownTypeIndex::String)
+    {
+        // Return the string value rather than trying to create a DependencyObject peer.
+        CValue value;
+        value.WrapObjectNoRef(namedObject.get());
+        return CValueBoxer::UnboxObjectValue(&value, nullptr, ppReturnValue);
+    }
+
     ctl::ComPtr<DependencyObject> dxamlLayerObject;
     IFC_RETURN(pCore->GetPeer(namedObject.get(), &dxamlLayerObject));
     CValueBoxer::UnwrapExternalObjectReferenceIfPresent(ctl::as_iinspectable(dxamlLayerObject.Get()), ppReturnValue);
@@ -542,6 +550,7 @@ void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedPa
     DataContextChangedParams tempArgs(args.m_pOriginalSourceNoRef, args.m_dataContextChangedReason);
     const DataContextChangedParams* pArgsToForward = &args;
     BOOLEAN bPropagationHandled = FALSE;
+    BOOLEAN fIsRelevant;
 
     // Raise the internal DataContextChanged event, notifying the expressions interested in the local DC.
     // If this FrameworkElement has a DataContext with a {Binding}, the following call will
@@ -550,7 +559,7 @@ void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedPa
 
     // Avoid walking children twice when an element has a DataContext with a live {Binding}. We make an exception
     // when entering the tree, because we need all DataContexts to get re-evaluated.
-    BOOLEAN fIsRelevant = (!m_pDataContextChangedSource || !IsDataContextBound() || args.m_pOriginalSourceNoRef == this || args.m_dataContextChangedReason == EnteringLiveTree);
+    fIsRelevant = (!m_pDataContextChangedSource || !IsDataContextBound() || args.m_pOriginalSourceNoRef == this || args.m_dataContextChangedReason == EnteringLiveTree);
     if (fIsRelevant)
     {
         // If the DataContext property has a {Binding}, pick up the new value of our DataContext, instead of
@@ -673,6 +682,8 @@ _Check_return_ HRESULT FrameworkElement::OnPropertyChanged2(_In_ const PropertyC
             // the ItemsControl or the end user.  ItemsControl::ApplyItemContainerStyle will
             // explicitly set this to TRUE after setting the ItemContainerStyle on a container.
             SetIsStyleSetFromItemsControl(FALSE);
+            break;
+        default:
             break;
     }
 
@@ -1247,6 +1258,33 @@ _Check_return_ HRESULT FrameworkElement::GetInheritanceParent(_Outptr_ Dependenc
     return S_OK;
 }
 
+namespace
+{
+    // IID of Microsoft.UI.Xaml.Controls.IItemsRepeater, the default interface of the MUXC ItemsRepeater runtime class.
+    // MUX does not reference Microsoft.UI.Xaml.Controls, so the IID is declared here. It is part of the public ABI.
+    constexpr GUID IID_MUXC_IItemsRepeater = { 0x9dabac84, 0xfe81, 0x53d1, { 0xa0, 0x41, 0x7a, 0x3b, 0xef, 0xea, 0x50, 0x5f } };
+
+    // Returns true if the panel is a MUXC ItemsRepeater or an instance of a type deriving from it.
+    // GetClassName() returns the most-derived type name for a subclass (or a built-in base type name when the app's
+    // metadata does not know the subclass), so it only identifies ItemsRepeater itself. A subclass is a composed object
+    // whose aggregated ItemsRepeater still answers QueryInterface for IItemsRepeater.
+    bool IsItemsRepeaterOrDerived(_In_ DependencyObject* panel)
+    {
+        if (static_cast<CFrameworkElement*>(panel->GetHandle())->GetClassName().Equals(XSTRING_PTR_EPHEMERAL(L"Microsoft.UI.Xaml.Controls.ItemsRepeater")))
+        {
+            return true;
+        }
+
+        if (!panel->IsComposed())
+        {
+            return false;
+        }
+
+        ctl::ComPtr<IInspectable> itemsRepeater;
+        return SUCCEEDED(ctl::as_iinspectable(panel)->QueryInterface(IID_MUXC_IItemsRepeater, reinterpret_cast<void**>(itemsRepeater.ReleaseAndGetAddressOf())));
+    }
+}
+
 _Check_return_ HRESULT FrameworkElement::FindNameInPage(
     _In_ HSTRING strElementName,
     _In_ bool fIsCalledFromUserControl,
@@ -1295,13 +1333,12 @@ _Check_return_ HRESULT FrameworkElement::FindNameInPage(
             {
                 // Two kinds of panels get special treatment:
                 // - items host for an ItemsControl,
-                // - MUXC ItemsRepeater
+                // - MUXC ItemsRepeater, including types deriving from it
                 // In both cases, ElementName-based bindings need to be able to successfully find elements outside the ItemsControl or ItemsRepeater respectively.
                 BOOLEAN fIsItemsHost = false;
 
                 IFC_RETURN(panel->get_IsItemsHost(&fIsItemsHost));
-                if (fIsItemsHost ||
-                    static_cast<CFrameworkElement*>(inheritanceParentAsDO->GetHandle())->GetClassName().Equals(XSTRING_PTR_EPHEMERAL(L"Microsoft.UI.Xaml.Controls.ItemsRepeater")))
+                if (fIsItemsHost || IsItemsRepeaterOrDerived(inheritanceParentAsDO.Get()))
                 {
                     current = inheritanceParentAsDO.Cast<FrameworkElement>();
                 }
@@ -1309,7 +1346,7 @@ _Check_return_ HRESULT FrameworkElement::FindNameInPage(
 
             if (current == nullptr)
             {
-                // Check if there is a parent MUXC ItemsRepeater and use it as the next step in the chain.
+                // Check if there is a parent MUXC ItemsRepeater (or subclass) and use it as the next step in the chain.
                 // This is to ensure ElementName bindings used in nested ItemsRepeater.ItemTemplate elements work.
                 do
                 {
@@ -1331,8 +1368,7 @@ _Check_return_ HRESULT FrameworkElement::FindNameInPage(
 
                     inheritanceParentAsDO.As(&panel);
 
-                    if (panel &&
-                        static_cast<CFrameworkElement*>(inheritanceParentAsDO->GetHandle())->GetClassName().Equals(XSTRING_PTR_EPHEMERAL(L"Microsoft.UI.Xaml.Controls.ItemsRepeater")))
+                    if (panel && IsItemsRepeaterOrDerived(inheritanceParentAsDO.Get()))
                     {
                         current = inheritanceParentAsDO.Cast<FrameworkElement>();
                     }

@@ -53,6 +53,7 @@ namespace Private { namespace Infrastructure {
             ) override;
         IFACEMETHOD(SimulateDeviceLost)() override;
         IFACEMETHOD(ResetDeviceAndVisuals)() override;
+        IFACEMETHOD(ResetDeviceAndVisualsWithoutUIThreadTick)() override;
         IFACEMETHOD(ResetDeviceOnly)() override;
         IFACEMETHOD(ConvertToPhysicalPixels)(wf::Point pointIn, wf::Point* pointOut) override;
         IFACEMETHOD(ConvertToPhysicalDisplayLocation)(wf::Point pointIn, wf::Point* pointOut) override;
@@ -119,6 +120,7 @@ namespace Private { namespace Infrastructure {
         IFACEMETHOD(InitializeXamlWithProvider)(_In_ xaml_markup::IXamlMetadataProvider* customProvider) override;
 
         IFACEMETHOD(InjectWindowMessage)(_In_ UINT msg, _In_ UINT wParam, _In_ UINT lParam, _In_ xaml::IXamlRoot* xamlRoot) override;
+        IFACEMETHOD(InjectWindowMessageAndGetHandled)(_In_ UINT msg, _In_ UINT wParam, _In_ UINT lParam, _In_ xaml::IXamlRoot* xamlRoot, _Out_ boolean* handled) override;
 
         // PointerDownThemeAnimation uses the location of the pointer to tilt the target element. These override provide a
         // consistent value for PointerDownThemeAnimation to use without having to inject input.
@@ -209,6 +211,8 @@ namespace Private { namespace Infrastructure {
         IFACEMETHOD(ClearShadowPolicyOverrides)() override;
 
         IFACEMETHOD(SetXamlVisibilityOverride)(_In_ BOOLEAN isVisible) override;
+        IFACEMETHOD(SimulateDisplayStatusChanged)(_In_ BOOLEAN isDisplayOn) override;
+        IFACEMETHOD(SimulateXamlVisibilityChanged)(_In_ BOOLEAN isVisible) override;
 
         IFACEMETHOD(SetBrushForXamlRoot)(
             _In_ xaml_media::IXamlCompositionBrushBase* xcbb,

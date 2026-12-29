@@ -5,6 +5,7 @@
 #include "AppBarButtonAutomationPeer.g.h"
 #include "AppBarButton.g.h"
 #include "AppBarButtonHelpers.h"
+#include "AutomationProperties.h"
 #include "CommandBar.g.h"
 #include "localizedResource.h"
 
@@ -96,18 +97,35 @@ Cleanup:
 
 IFACEMETHODIMP AppBarButtonAutomationPeer::GetNameCore(_Out_ HSTRING* returnValue)
 {
-    // Note: We are calling FrameworkElementAutomationPeer::GetNameCore here, rather than going through
-    // any of our own immediate superclasses, to avoid the logic in ButtonBaseAutomationPeer that will
-    // substitute Content for the automation name if the latter is unset -- we want to either get back
-    // the actual value of AutomationProperties.Name if it has been set, or null if it hasn't.
-    IFC_RETURN(FrameworkElementAutomationPeer::GetNameCore(returnValue));
+    *returnValue = nullptr;
+
+    ctl::ComPtr<AppBarButton> owner;
+    IFC_RETURN(GetOwningAppBarButton(&owner));
+
+    // Note: We look for the name ourselves here, because FrameworkElementAutomationPeer::GetNameCore already takes
+    // the text of Content when there is no AutomationProperties.Name and no LabeledBy. If Content has a text, our
+    // Label would never be asked.
+    IFC_RETURN(AutomationProperties::GetNameStatic(owner.Get(), returnValue));
 
     if (*returnValue == NULL)
     {
-        // If AutomationProperties.Name hasn't been set, then return the value of our Label property.
-        ctl::ComPtr<AppBarButton> owner;
-        IFC_RETURN(GetOwningAppBarButton(&owner));
+        ctl::ComPtr<xaml_automation_peers::IAutomationPeer> labeledByPeer;
+        IFC_RETURN(GetLabeledBy(&labeledByPeer));
+
+        if (labeledByPeer)
+        {
+            IFC_RETURN(labeledByPeer->GetName(returnValue));
+        }
+    }
+
+    if (*returnValue == NULL)
+    {
         IFC_RETURN(owner->get_Label(returnValue));
+    }
+
+    if (*returnValue == NULL)
+    {
+        IFC_RETURN(owner->GetPlainText(returnValue));
     }
 
     return S_OK;

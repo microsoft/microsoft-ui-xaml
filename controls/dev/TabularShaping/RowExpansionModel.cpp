@@ -45,6 +45,11 @@ namespace ShapingHelpers
             return defaultExpanded;
         }
 
+        if (m_nonDefault.empty())
+        {
+            return defaultExpanded;
+        }
+
         return m_nonDefault.find(key) != m_nonDefault.end() ? !defaultExpanded : defaultExpanded;
     }
 
@@ -73,6 +78,23 @@ namespace ShapingHelpers
         RaiseChanged(std::move(change));
     }
 
+    void RowExpansionModel::SetExpandedSilently(winrt::hstring const& key, bool isExpanded)
+    {
+        if (key.empty())
+        {
+            return;
+        }
+
+        if (isExpanded == m_defaultExpanded)
+        {
+            m_nonDefault.erase(key);
+        }
+        else
+        {
+            m_nonDefault.insert(key);
+        }
+    }
+
     void RowExpansionModel::SetAllExpanded(bool isExpanded)
     {
         SetDefaultExpanded(isExpanded);
@@ -84,21 +106,6 @@ namespace ShapingHelpers
         {
             it = liveKeys.find(*it) == liveKeys.end() ? m_nonDefault.erase(it) : std::next(it);
         }
-    }
-
-    void RowExpansionModel::Clear()
-    {
-        if (m_nonDefault.empty())
-        {
-            return;
-        }
-
-        m_nonDefault.clear();
-
-        Change change;
-        change.AffectsAllKeys = true;
-        change.IsExpanded = m_defaultExpanded;
-        RaiseChanged(std::move(change));
     }
 
     void RowExpansionModel::RaiseChanged(Change change) const

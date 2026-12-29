@@ -48,6 +48,8 @@ void ItemsView::OnKeyDown(
         }
         break;
     }
+    default:
+        break;
     }
 }
 
@@ -399,6 +401,10 @@ void ItemsView::GetDistanceToKeyboardNavigationReferenceOffset(
     case winrt::FocusNavigationDirection::Right:
         *noneNavigationDirectionDistance = elementRect.X - currentElementRect.X - currentElementRect.Width;
         break;
+    case winrt::FocusNavigationDirection::Next:
+    case winrt::FocusNavigationDirection::Previous:
+    case winrt::FocusNavigationDirection::None:
+        break;
     }
 
     MUX_ASSERT(*noneNavigationDirectionDistance >= -roundingMargin);
@@ -607,6 +613,8 @@ bool ItemsView::IsNavigationKey(
     case winrt::VirtualKey::PageUp:
     case winrt::VirtualKey::PageDown:
         return true;
+    default:
+        break;
     }
 
     return false;
@@ -716,6 +724,7 @@ void ItemsView::OnItemsViewElementGettingFocus(
                     bool success = args.TrySetNewFocusedElement(currentElement);
 
                     ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"TrySetNewFocusedElement result", success);
+                    UNREFERENCED_PARAMETER(success);
 
                     return;
                 }
@@ -830,14 +839,14 @@ void ItemsView::OnItemsViewItemContainerItemInvoked(
     {
         case winrt::ItemContainerInteractionTrigger::PointerReleased:
         {
-            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Pointer);
+            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Pointer, interactionTrigger);
             break;
         }
 
         case winrt::ItemContainerInteractionTrigger::EnterKey:
         case winrt::ItemContainerInteractionTrigger::SpaceKey:
         {
-            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Keyboard);
+            handled |= ProcessInteraction(itemContainer, winrt::FocusState::Keyboard, interactionTrigger);
             break;
         }
 
@@ -881,7 +890,8 @@ void ItemsView::OnItemsViewItemContainerSizeChangedDbg(
 
 bool ItemsView::ProcessInteraction(
     const winrt::UIElement& element,
-    const winrt::FocusState& focusState)
+    const winrt::FocusState& focusState,
+    const winrt::ItemContainerInteractionTrigger& interactionTrigger)
 {
     MUX_ASSERT(element != nullptr);
 
@@ -911,7 +921,7 @@ bool ItemsView::ProcessInteraction(
 
         if (isIndexPathValid)
         {
-            m_selector->OnInteractedAction(indexPath, isCtrlDown, isShiftDown);
+            m_selector->OnInteractedAction(indexPath, isCtrlDown, isShiftDown, interactionTrigger);
         }
     }
 
@@ -979,6 +989,8 @@ bool ItemsView::ProcessNavigationKeys()
             ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"End key dequeued.");
             break;
         }
+        default:
+            break;
         }
 #endif
 
@@ -1068,7 +1080,7 @@ bool ItemsView::ProcessNavigationKeys()
             else
             {
                 const bool hasIndexBasedLayoutOrientation = GetLayoutIndexBasedLayoutOrientation() != winrt::IndexBasedLayoutOrientation::None;
-                winrt::FocusNavigationDirection focusNavigationDirection;
+                winrt::FocusNavigationDirection focusNavigationDirection = winrt::FocusNavigationDirection::None;
 
                 switch (navigationKey)
                 {
@@ -1083,6 +1095,8 @@ bool ItemsView::ProcessNavigationKeys()
                     break;
                 case winrt::VirtualKey::Down:
                     focusNavigationDirection = winrt::FocusNavigationDirection::Down;
+                    break;
+                default:
                     break;
                 }
 
@@ -1240,6 +1254,8 @@ bool ItemsView::ProcessNavigationKeys()
             }
             break;
         }
+        default:
+            break;
         }
 
         if (newCurrentElementIndexToFocus != -1)
@@ -1305,6 +1321,8 @@ void ItemsView::QueueNavigationKey(
         ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"PageDown key queued.");
         break;
     }
+    default:
+        break;
     }
 #endif
 
@@ -1360,7 +1378,9 @@ void ItemsView::UpdateKeyboardNavigationReference()
 
     ITEMSVIEW_TRACE_VERBOSE(*this, TRACE_MSG_METH_INT, METH_NAME, this, currentElementIndex);
 
+#ifdef DBG
     const winrt::Point oldKeyboardNavigationReferenceOffset = GetKeyboardNavigationReferenceOffset();
+#endif
 
     m_keyboardNavigationReferenceIndex = currentElementIndex;
 

@@ -2,8 +2,10 @@
 // Licensed under the MIT License.
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Reflection.Adds;
 using Microsoft.UI.Xaml.Markup.Compiler.Lmr;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
@@ -57,7 +59,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             // our ResolveAssembly call, but can still be used to resolve types via the FindType method.
             while (_asmNameCache.TryGetValue(asmName, out loadedAsm))
             {
-                if (loadedAsm.Location.Equals(asm.Location))
+                if (loadedAsm.GetLocationLmr().Equals(asm.GetLocationLmr()))
                 {
                     return loadedAsm;
                 }
@@ -96,25 +98,38 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             // Is there a way of caching this result somehow?
             string fullName = name.FullName;
 
-            if (!_asmNameCache.TryGetValue(fullName, out asm))
+            if (_asmNameCache.TryGetValue(fullName, out asm))
             {
-                asm = base.ResolveAssembly(name, throwOnError);
+                // A previous ResolveAssembly(name, throwOnError: false) is allowed to cache a null,
+                // and that negative entry is worth keeping - it stops us re-probing an assembly we
+                // already know is absent. But the cache must not be a way around throwOnError:
+                // without this, a caller that asked us to throw silently gets a null instead, and
+                // ResolveTypeRef ends up reporting "Resolver must resolve to a valid assembly"
+                // rather than naming the assembly that is actually missing.
+                if (asm == null && throwOnError)
+                {
+                    throw new UnresolvedAssemblyException(string.Format(
+                        CultureInfo.InvariantCulture, Resources.UniverseCannotResolveAssembly, name));
+                }
+                return asm;
+            }
 
-                //   base.ResolveAssembly() then went and did something that loaded the assembly.
-                // It either went through LoadAssemblyFromFile() and added to the cache,
-                // or some other path that didn't add it to the cache.
-                //   Check if it is in the cache and add it if it needs to be added.
-                // It is NOT EXPECTED that the new asm in the cache be different
-                // than the return value from base.
-                Assembly asm2;
-                if (!_asmNameCache.TryGetValue(fullName, out asm2))
-                {
-                    _asmNameCache.Add(fullName, asm);
-                }
-                else
-                {
-                    System.Diagnostics.Debug.Assert(asm == asm2);
-                }
+            asm = base.ResolveAssembly(name, throwOnError);
+
+            //   base.ResolveAssembly() then went and did something that loaded the assembly.
+            // It either went through LoadAssemblyFromFile() and added to the cache,
+            // or some other path that didn't add it to the cache.
+            //   Check if it is in the cache and add it if it needs to be added.
+            // It is NOT EXPECTED that the new asm in the cache be different
+            // than the return value from base.
+            Assembly asm2;
+            if (!_asmNameCache.TryGetValue(fullName, out asm2))
+            {
+                _asmNameCache.Add(fullName, asm);
+            }
+            else
+            {
+                System.Diagnostics.Debug.Assert(asm == asm2);
             }
             return asm;
         }
@@ -137,13 +152,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
                 }
                 else
                 {
-                    // In the C++ case there is no Reference Assembly Path
-                    // So use the .NetFramework mscorlib we are running on.
+                    // In the C++ case there is no Reference Assembly Path, so use the mscorlib of the .NET Framework that is
+                    // installed with Windows. It is only read as metadata, the same way the reference assemblies are in the managed case.
+                    // It must not be the runtime the compiler runs on: that has no mscorlib (.NET), or no file at all (Native AOT).
                     // In the managed case don't fall back on this because this mscorlib is not
                     // right for a managed app.
                     // It isn't exactly right in the C++ case either but the differences are mitigated.
-                    Assembly runtimeAssembly = typeof(int).Assembly;
-                    path = runtimeAssembly.Location;
+                    path = GetNetFrameworkMscorlibPath();
                 }
                 try
                 {
@@ -159,12 +174,62 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             return base.GetSystemAssembly();
         }
 
+        private static string GetNetFrameworkMscorlibPath()
+        {
+            string windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            foreach (string frameworkDirectory in new[] { "Framework64", "Framework" })
+            {
+                string path = Path.Combine(windowsDirectory, "Microsoft.NET", frameworkDirectory, "v4.0.30319", "mscorlib.dll");
+                if (File.Exists(path))
+                {
+                    return path;
+                }
+            }
+
+            // The in-box .NET Framework 4.x can be turned off as a Windows feature. A .NET Framework targeting pack
+            // (installed by Visual Studio or the .NET SDK) has a reference mscorlib, which is equally good as metadata.
+            string referenceAssemblies = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+                "Reference Assemblies", "Microsoft", "Framework", ".NETFramework");
+            if (Directory.Exists(referenceAssemblies))
+            {
+                string bestPath = null;
+                Version bestVersion = null;
+                foreach (string versionDirectory in Directory.GetDirectories(referenceAssemblies, "v4.*"))
+                {
+                    string path = Path.Combine(versionDirectory, "mscorlib.dll");
+                    if (File.Exists(path) &&
+                        Version.TryParse(Path.GetFileName(versionDirectory).Substring(1), out Version version) &&
+                        (bestVersion == null || version > bestVersion))
+                    {
+                        bestPath = path;
+                        bestVersion = version;
+                    }
+                }
+
+                if (bestPath != null)
+                {
+                    return bestPath;
+                }
+            }
+
+            throw new FileNotFoundException(
+                "The mscorlib.dll of the .NET Framework 4 was not found in the Windows directory, " +
+                "nor in a .NET Framework 4.x targeting pack under 'Reference Assemblies'.");
+        }
+
+        // The metadata-only assembly that has the types the XAML compiler uses to stand in for markup extensions that don't exist
+        // anywhere (see DirectUI\TypeProxyMetadata.cs). It is embedded in the compiler as a resource.
+        private const string XamlProxyTypesResourceName = "Microsoft.UI.Xaml.Markup.Compiler.ProxyTypes.dll";
+
         public Assembly GetXamlProxyAssembly()
         {
             if (_xamlProxyAssembly == null)
             {
-                string path = Assembly.GetCallingAssembly().Location;
-                _xamlProxyAssembly = LoadAssemblyFromFile(path);
+                byte[] data = typeof(XamlTypeUniverse).Assembly.GetManifestResourceBytes(XamlProxyTypesResourceName);
+                Assembly asm = Loader.LoadAssemblyFromByteArray(data);
+                _asmNameCache[asm.GetName().FullName] = asm;
+                _xamlProxyAssembly = asm;
             }
             return _xamlProxyAssembly;
         }
@@ -174,12 +239,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
             Type type;
             if (!_resolvedTypes.TryGetValue(typeName, out type))
             {
-                type = GetSystemAssembly().GetType(typeName);
+                type = GetSystemAssembly().GetTypeLmr(typeName);
                 if (type == null)
                 {
                     foreach (Assembly asm in Assemblies)
                     {
-                        type = asm.GetType(typeName);
+                        type = asm.GetTypeLmr(typeName);
                         if (type != null)
                         {
                             break;

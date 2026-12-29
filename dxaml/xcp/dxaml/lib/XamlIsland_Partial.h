@@ -46,8 +46,22 @@ namespace DirectUI
         _Check_return_ xaml_hosting::IXamlIslandRoot *GetXamlIslandRootNoRef();
         void PrepareToClose();
 
+        // Captures the diagnostics identity used for the Remove signal. Call only while this object
+        // (and a composing outer, if any) is alive.
+        void EnsureDiagnosticsRootHandle();
+
+        // Called in test scenarios when the ContentIsland is being disposed or recreated
+        _Check_return_ HRESULT UpdateContentIsland(bool initialize);
+
     private:
+        _Check_return_ HRESULT InitializeContentIsland();
+        void ReleaseContentIslandResources();
+        _Check_return_ HRESULT UpdateSystemBackdrop(bool connected);
+        
         bool m_bClosed = false;
+        bool m_isDestroying = false;
+        // Diagnostics identity, captured while the (possibly composed) object can still be queried.
+        UINT64 m_diagnosticsRootHandle = 0; // InstanceHandle
 
         ctl::ComPtr<WindowsXamlManager> m_spXamlCore;
         ctl::ComPtr<xaml_hosting::IXamlIslandRoot> m_spXamlIsland;
@@ -61,4 +75,3 @@ namespace DirectUI
         ctl::ComPtr<xaml::Media::ISystemBackdrop> m_systemBackdrop;
     };
 }
-

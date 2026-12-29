@@ -164,6 +164,10 @@ FocusObserver::CalculateNewOrigin(_In_ FocusNavigationDirection direction, _In_ 
             newOrigin->Y = windowBounds.Y;
             newOrigin->Height = windowBounds.Height;
             break;
+        case FocusNavigationDirection::Next:
+        case FocusNavigationDirection::Previous:
+        case FocusNavigationDirection::None:
+            break;
     }
 
     return S_OK;

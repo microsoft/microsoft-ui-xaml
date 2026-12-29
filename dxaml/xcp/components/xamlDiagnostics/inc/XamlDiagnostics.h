@@ -43,6 +43,7 @@ class
         wrl::RuntimeClassFlags<wrl::ClassicCom>,
         IXamlDiagnostics,
         IXamlDiagnostics2,
+        IXamlDiagnosticsPrivate,
         // ChainInterfaces is a swell little helper that makes our lives better when dealing with COM
         // interfaces that derive from base interfaces. The class only implements the first one, so this
         // should always be the most derived, but will still be able to QI for the other classes in the list.
@@ -75,6 +76,12 @@ public:
     void SignalRootMutation(
         _In_opt_ IInspectable* root,
         _In_ VisualMutationType type);
+
+    void SignalRootRemoved(
+        _In_ InstanceHandle rootHandle);
+
+    static InstanceHandle GetRootHandle(
+        _In_ IInspectable* root);
 
     void OnWindowActivated(
         _In_ const wrl::ComPtr<xaml::IWindow>& window);
@@ -232,6 +239,14 @@ public:
         _Out_ unsigned int* pCount,
         _Deref_post_opt_count_(*pCount) InstanceHandle** ppInstanceHandles) override;
 
+    // IXamlDiagnosticsPrivate Interface
+    IFACEMETHOD(GetResourceSnapShot)(
+        _Out_ XamlResourceSnapshot* snapshot) override;
+
+    IFACEMETHOD(TryGetExistingElementVisual)(
+        _In_ InstanceHandle element,
+        _Outptr_result_maybenull_ IInspectable** visual) override;
+
     // IXamlDiagnosticsTestHooks Interface
     IFACEMETHOD(UnregisterInstance)(\
         _In_ InstanceHandle handle) override;
@@ -277,7 +292,7 @@ private:
         _In_ const wrl::ComPtr<IVisualTreeServiceCallback>& callback
     );
 
-    void RemoveRootObjectFromLVT(_In_ IInspectable* root);
+    void RemoveRootObjectFromLVT(_In_ InstanceHandle rootHandle);
     void RemoveElementFromLVT(const std::shared_ptr<Diagnostics::RuntimeElement>& removedElement);
     void AddElementToLVT(const std::shared_ptr<Diagnostics::RuntimeElement>& addedElement, const std::shared_ptr<Diagnostics::RuntimeElement>& parentElement);
 
@@ -327,7 +342,9 @@ private:
         auto vecSize = vec.size();
         T* pResult = reinterpret_cast<T*>(CoTaskMemAlloc(sizeof(T) * vecSize));
         IFCOOMFAILFAST(pResult);
-        ZeroMemory(pResult, sizeof(T) * vecSize);
+        // Reinterpret as raw storage: this is an intentional byte-zero of a fresh
+        // allocation, not a typed object lifecycle operation.
+        ZeroMemory(static_cast<void*>(pResult), sizeof(T) * vecSize);
         auto guard = wil::scope_exit([&]()
         {
             CoTaskMemFree(pResult);

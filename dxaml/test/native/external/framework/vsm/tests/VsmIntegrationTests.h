@@ -92,6 +92,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(GoToStateWithRunningTransitionStoryboard)
+                TEST_METHOD_PROPERTY(L"BVT", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(CannotTargetNonControlInOverridenVsm)
@@ -106,24 +107,49 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     L"applied.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(AnimationsDisabledEndlessAnimationTransitionReachesDestinationState)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose animation repeats forever "
+                    L"is skipped: GoToState succeeds, the destination state applies and its events are raised once (GitHub issue #8675).")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AnimationsDisabledEndlessStoryboardTransitionReachesDestinationState)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose Storyboard has a Duration "
+                    L"and repeats forever is skipped: GoToState succeeds and the destination state applies.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AnimationsDisabledLimitedRepeatTransitionAppliesFirstAndLastFrame)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose Storyboard limits an animation "
+                    L"that repeats forever is not skipped: its first and last frame apply and its Storyboard completes.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AnimationsDisabledBoundDurationTransitionAppliesFirstAndLastFrame)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose Storyboard ends an animation "
+                    L"that repeats forever with a bound Duration is not skipped: its first and last frame apply.")
+            END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(AnimationsDisabledBoundRepeatBehaviorTransitionReachesDestinationState)
+                TEST_METHOD_PROPERTY(L"Description", L"When system animations are disabled, a VisualTransition whose animation repeats forever "
+                    L"because of a bound RepeatBehavior is skipped: GoToState succeeds and the destination state applies.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyGeneratedTransitionBetweenEmptyAndSetter)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that VisualTransition animations are generated for properties interpolating "
                     L"back and forth between an empty VisualState and a VisualState that uses Setters to set those properties.")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 
             BEGIN_TEST_METHOD(VerifyGeneratedTransitionBetweenSetterAndSetter)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that VisualTransition animations are generated for properties interpolating "
                     L"back and forth between VisualStates that use Setters to set those properties.")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
                   
             BEGIN_TEST_METHOD(VerifyGeneratedTransitionBetweenSetterAndStoryboard)
                 TEST_METHOD_PROPERTY(L"Description", L"Verifies that VisualTransition animations are generated for properties interpolating "
                     L"back and forth between a VisualState that uses Storyboards to set those properties and a VisualState that uses Setters instead.")
-                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
                 TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
             END_TEST_METHOD()
 

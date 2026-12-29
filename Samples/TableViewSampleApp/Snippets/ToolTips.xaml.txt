@@ -1,0 +1,31 @@
+<!-- A cell whose OWN content carries an app-set tooltip (the e-mail address). The control
+     never replaces or clears it: hovering the envelope shows the app's tooltip. -->
+<DataTemplate x:Key="EmailIconCellTemplate" x:DataType="models:Person">
+    <Grid Background="Transparent"
+          ToolTipService.ToolTip="{x:Bind Email, Mode=OneWay}"
+          AutomationProperties.Name="{x:Bind Email, Mode=OneWay}">
+        <FontIcon Glyph="&#xE715;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"
+                  AutomationProperties.AccessibilityView="Raw"/>
+    </Grid>
+</DataTemplate>
+
+<tv:TableView
+    x:Name="PeopleTable"
+    AutomationProperties.Name="People with tooltips"
+    ItemsSource="{x:Bind Source.View}"
+    SelectionMode="Single">
+    <!-- CellToolTipBinding is set in code (AttachCellToolTips) so it can be detached. -->
+    <tv:TableViewTemplateColumn x:Name="PhotoColumn" Header="Photo" Width="56"
+                                 CellTemplate="{StaticResource AvatarTemplate}" CanUserSort="False"/>
+    <tv:TableViewColumn x:Name="NameColumn" Header="Name" Width="160"
+                             HeaderToolTip="Full name, as entered" DisplayMemberBinding="{Binding FullName}"/>
+    <tv:TableViewColumn x:Name="BioColumn" Header="Bio" Width="*" MinWidth="140" CanUserSort="False" DisplayMemberBinding="{Binding Bio}"/>
+    <tv:TableViewTemplateColumn x:Name="DepartmentColumn" Header="Department" Width="130"
+                                 CellTemplate="{StaticResource DepartmentChipTemplate}" SortMemberPath="Department"
+                                 HeaderToolTip="Team the person reports into"/>
+    <!-- No CellToolTipBinding at all: nothing appears over these cells. -->
+    <tv:TableViewColumn x:Name="SalaryColumn" Header="Salary" Width="100"
+                             HeaderToolTip="Salary" DisplayMemberBinding="{Binding Salary, Converter={StaticResource SalaryTextConverter}}"/>
+    <tv:TableViewTemplateColumn x:Name="EmailColumn" Header="Email" Width="74"
+                                 CellTemplate="{StaticResource EmailIconCellTemplate}" CanUserSort="False"/>
+</tv:TableView>

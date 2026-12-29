@@ -5,11 +5,9 @@
 #include "common.h"
 #include "RowMetadataProvider.h"
 #include "TableViewRowInfo.h"
-#include "GroupedSourceAdapter.h"
 #include "GroupedEntry.h"
-#include "GroupContract.h"
-#include "ShapingHelpers.h"
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 
@@ -28,24 +26,14 @@ namespace
 
 RowMetadataProvider::~RowMetadataProvider()
 {
-    // Order matters: kill the subscription's effect first, so it is already inert no matter what
-    // happens below (the handler checks this flag under a weak lock).
+    // First, so the subscription is inert no matter what happens below.
     m_alive.reset();
 
-    // Teardown runs on the owning UI thread: every strong owner of this provider is a
-    // ReferenceTracker (TableViewSource, TableView) whose final_release marshals destruction to the
-    // captured DispatcherQueue, so the shared_ptr that drops this object drops it on that thread.
-    // Revoking the XAML subscription below is therefore safe without a thread guard.
     try
     {
-        if (m_groupedRows && m_groupedRowsChangedToken)
+        if (auto const rows = m_subscribedRows.get(); rows && m_rowsChangedToken)
         {
-            m_groupedRows.CollectionChanged(m_groupedRowsChangedToken);
-        }
-
-        if (m_flatRows && m_flatRowsChangedToken)
-        {
-            m_flatRows.CollectionChanged(m_flatRowsChangedToken);
+            rows.CollectionChanged(m_rowsChangedToken);
         }
     }
     catch (...)
@@ -57,67 +45,41 @@ TableViewRowMetadataProvider RowMetadataProvider::CreateForFlatRows(
     winrt::ItemsSourceView const& rows,
     ItemKeySelector const& itemKeySelector)
 {
-    return std::make_shared<RowMetadataProvider>(
-        SourceKind::Flat,
-        rows,
-        nullptr,
-        nullptr,
-        itemKeySelector);
+    return std::make_shared<RowMetadataProvider>(SourceKind::Flat, rows, nullptr, itemKeySelector);
 }
 
 TableViewRowMetadataProvider RowMetadataProvider::CreateForGroupedRows(
-    winrt::ItemsSourceView const& rows,
-    GroupedSourceAdapterPtr const& adapter,
+    FlattenerPtr const& flattener,
     ItemKeySelector const& itemKeySelector)
 {
     return std::make_shared<RowMetadataProvider>(
-        SourceKind::Grouped,
-        nullptr,
-        rows,
-        adapter,
-        itemKeySelector);
-}
-
-TableViewRowMetadataProvider RowMetadataProvider::CreateForGroupedRows(
-    GroupedSourceAdapterPtr const& adapter,
-    ItemKeySelector const& itemKeySelector)
-{
-    return CreateForGroupedRows(adapter ? adapter->Entries() : nullptr, adapter, itemKeySelector);
+        SourceKind::Grouped, flattener ? flattener->GroupedRows() : nullptr, flattener, itemKeySelector);
 }
 
 RowMetadataProvider::RowMetadataProvider(
     SourceKind sourceKind,
-    winrt::ItemsSourceView const& flatRows,
-    winrt::ItemsSourceView const& groupedRows,
-    GroupedSourceAdapterPtr const& groupedAdapter,
+    winrt::ItemsSourceView const& rows,
+    FlattenerPtr const& flattener,
     ItemKeySelector const& itemKeySelector) :
     m_sourceKind(sourceKind),
-    m_flatRows(flatRows),
-    m_groupedRows(groupedRows),
-    m_groupedAdapter(groupedAdapter),
+    m_flatRows(flattener ? nullptr : rows),
+    m_flattener(flattener),
     m_itemKeySelector(itemKeySelector)
 {
-    // Subscribe to whichever source this provider indexes so the reverse map cannot outlive the
-    // rows it describes. Without this a stale identity would resolve to a moved or deleted row.
-    //
-    // The handler captures a weak alive-flag so a notification that races teardown becomes a no-op
-    // once the destructor resets the flag -- GC / re-entrancy safety, independent of threading.
+    // So the reverse map cannot outlive the rows it describes: a stale identity would resolve to a moved
+    // or deleted row.
     std::weak_ptr<bool> weakAlive = m_alive;
-    auto onChanged = [this, weakAlive](auto&&, auto&&)
+    if (rows)
     {
-        if (weakAlive.lock())
+        m_subscribedRows = winrt::make_weak(rows);
+        m_rowsChangedToken = rows.CollectionChanged([this, weakAlive](auto&&, auto&&)
         {
-            InvalidateIdentityIndex();
-        }
-    };
-
-    if (m_groupedRows)
-    {
-        m_groupedRowsChangedToken = m_groupedRows.CollectionChanged(onChanged);
-    }
-    else if (m_flatRows)
-    {
-        m_flatRowsChangedToken = m_flatRows.CollectionChanged(onChanged);
+            if (weakAlive.lock())
+            {
+                InvalidateIdentityIndex();
+                InvalidateGroupHeaderIndices();
+            }
+        });
     }
 }
 
@@ -137,17 +99,8 @@ void RowMetadataProvider::EnsureIdentityIndex()
     m_identityToIndex.clear();
     m_identityIndexValid = true;
 
-    int32_t rowCount = 0;
-    switch (m_sourceKind)
-    {
-    case SourceKind::Flat:
-        rowCount = m_flatRows ? m_flatRows.Count() : 0;
-        break;
-    case SourceKind::Grouped:
-        rowCount = m_groupedRows ? m_groupedRows.Count() : 0;
-        break;
-    }
-
+    auto const rows = Rows();
+    const int32_t rowCount = rows ? rows.Count() : 0;
     if (rowCount <= 0)
     {
         return;
@@ -168,10 +121,7 @@ void RowMetadataProvider::EnsureIdentityIndex()
 
         if (!identity.empty())
         {
-            // First writer wins, matching the scans this replaces. Identities are validated
-            // unique upstream (an ambiguous one throws rather than projecting), so the tie
-            // cannot legitimately occur; resolving it consistently just keeps the replacement
-            // behaviour-identical if it ever does.
+            // First writer wins; identities are unique, so this only keeps a tie deterministic.
             m_identityToIndex.emplace(identity, index);
         }
     }
@@ -196,6 +146,140 @@ bool RowMetadataProvider::TryGetIndexForIdentity(winrt::hstring const& identity,
     return true;
 }
 
+void RowMetadataProvider::InvalidateGroupHeaderIndices()
+{
+    m_groupHeaderIndicesRowCount = -1;
+    m_groupHeaderIndices.clear();
+}
+
+void RowMetadataProvider::EnsureGroupHeaderIndices(int32_t rowCount)
+{
+    if (m_groupHeaderIndicesRowCount == rowCount)
+    {
+        return;
+    }
+
+    m_groupHeaderIndices.clear();
+    auto const rows = Rows();
+    for (int32_t i = 0; i < rowCount; ++i)
+    {
+        if (TryGetGroupedEntry(rows.GetAt(i)))
+        {
+            m_groupHeaderIndices.push_back(i);
+        }
+    }
+    m_groupHeaderIndicesRowCount = rowCount;
+}
+
+bool RowMetadataProvider::TryGetGroupMembership(
+    winrt::IInspectable const& rows,
+    int32_t index,
+    int32_t& positionInGroup,
+    int32_t& groupSize)
+{
+    positionInGroup = 0;
+    groupSize = 0;
+
+    // Only answer for our own rows, so the index can't resolve against stale ones.
+    if (m_sourceKind != SourceKind::Grouped || !Rows() || !rows || !SameObject(rows, Rows()))
+    {
+        return false;
+    }
+
+    const auto rowCount = Rows().Count();
+    if (index < 0 || index >= rowCount)
+    {
+        return false;
+    }
+
+    EnsureGroupHeaderIndices(rowCount);
+
+    // First band after the row; the one before it (if any) opens the row's group.
+    const auto next = std::upper_bound(m_groupHeaderIndices.begin(), m_groupHeaderIndices.end(), index);
+    const int32_t previousHeader = next == m_groupHeaderIndices.begin() ? -1 : *(next - 1);
+    if (previousHeader == index)
+    {
+        // A header band is not a member of any group's data set.
+        return false;
+    }
+    const int32_t nextHeader = next == m_groupHeaderIndices.end() ? rowCount : *next;
+
+    positionInGroup = index - previousHeader;
+    groupSize = nextHeader - previousHeader - 1;
+    return true;
+}
+
+bool RowMetadataProvider::TryGetGroupHeaderSet(
+    winrt::IInspectable const& rows,
+    int32_t index,
+    int32_t& position,
+    int32_t& size)
+{
+    position = 0;
+    size = 0;
+    if (m_sourceKind != SourceKind::Grouped || !Rows() || !rows || !SameObject(rows, Rows()))
+    {
+        return false;
+    }
+
+    const auto rowCount = Rows().Count();
+    if (index < 0 || index >= rowCount)
+    {
+        return false;
+    }
+
+    EnsureGroupHeaderIndices(rowCount);
+    const auto begin = m_groupHeaderIndices.begin();
+    const auto end = m_groupHeaderIndices.end();
+    const auto self = std::lower_bound(begin, end, index);
+    if (self == end || *self != index)
+    {
+        return false;
+    }
+    const auto selfEntry = TryGetGroupHeaderEntry(index);
+    if (!selfEntry)
+    {
+        return false;
+    }
+
+    // A lower Level is the parent (before) or the parent's next sibling (after): the set ends there.
+    const int32_t level = selfEntry->Level();
+    auto const sameLevel = [&](int32_t headerIndex, bool& stop)
+    {
+        const auto entry = TryGetGroupHeaderEntry(headerIndex);
+        const int32_t other = entry ? entry->Level() : level;
+        stop = other < level;
+        return other == level;
+    };
+
+    int32_t before = 0;
+    for (auto it = self; it != begin;)
+    {
+        bool stop = false;
+        const bool sibling = sameLevel(*--it, stop);
+        if (stop)
+        {
+            break;
+        }
+        before += sibling ? 1 : 0;
+    }
+    int32_t after = 0;
+    for (auto it = self + 1; it != end; ++it)
+    {
+        bool stop = false;
+        const bool sibling = sameLevel(*it, stop);
+        if (stop)
+        {
+            break;
+        }
+        after += sibling ? 1 : 0;
+    }
+
+    position = before + 1;
+    size = position + after;
+    return true;
+}
+
 TableViewRowInfo RowMetadataProvider::GetRowInfo(int32_t index)
 {
     auto kind = TableViewRowKind::Data;
@@ -207,27 +291,23 @@ TableViewRowInfo RowMetadataProvider::GetRowInfo(int32_t index)
     switch (m_sourceKind)
     {
     case SourceKind::Flat:
-        (void)GetFlatItem(index);
+        (void)GetRow(index);
         break;
 
     case SourceKind::Grouped:
-    {
-        const auto entry = TryGetGroupHeaderEntry(index);
-        if (entry)
+        if (const auto entry = TryGetGroupHeaderEntry(index))
         {
             kind = TableViewRowKind::GroupHeader;
+            groupLevel = entry->Level();
             childCount = entry->GroupItemCount();
-            // An empty group has nothing to expand into, so it presents as a leaf. Callers that
-            // previously derived this from GroupItemCount() themselves now read it from here.
-            isExpandable = childCount > 0;
+            // An empty group has nothing to expand into, so it presents as a leaf.
+            isExpandable = entry->IsExpandable();
             isExpanded = entry->IsExpanded();
+            break;
         }
-        else
-        {
-            groupLevel = 1;
-        }
+
+        groupLevel = DataRowGroupLevel(index);
         break;
-    }
     }
 
     return TableViewRowInfo{ kind, groupLevel, isExpandable, isExpanded, childCount };
@@ -238,50 +318,48 @@ winrt::hstring RowMetadataProvider::GetIdentity(int32_t index)
     switch (m_sourceKind)
     {
     case SourceKind::Flat:
-        if (!m_flatRows)
+        if (!Rows())
         {
             throw winrt::hresult_out_of_bounds();
         }
-        if (m_flatRows.HasKeyIndexMapping())
+        if (Rows().HasKeyIndexMapping())
         {
-            return m_flatRows.KeyFromIndex(index);
+            return Rows().KeyFromIndex(index);
         }
-        return GetItemKey(GetFlatItem(index));
+        return GetItemKey(GetRow(index));
 
     case SourceKind::Grouped:
-    {
-        const auto entry = TryGetGroupHeaderEntry(index);
-        if (entry)
+        if (const auto entry = TryGetGroupHeaderEntry(index))
         {
-            return GetGroupExpansionKey(entry->Group());
+            return GetGroupExpansionIdentity(entry->Identity());
         }
-        return GetItemKey(GetGroupedRow(index));
-    }
+        return GetItemKey(GetRow(index));
     }
 
     throw winrt::hresult_out_of_bounds();
 }
 
-bool RowMetadataProvider::SetGroupExpandedCore(winrt::IInspectable const& group, std::optional<bool> desired)
+bool RowMetadataProvider::SetGroupExpandedCore(winrt::hstring const& groupIdentity, std::optional<bool> desired)
 {
-    if (!group || !m_groupedAdapter)
+    if (groupIdentity.empty() || !HasGroups())
     {
         return false;
     }
 
-    const bool isExpanded = desired.value_or(!m_groupedAdapter->IsGroupExpanded(group));
-    m_groupedAdapter->SetGroupExpanded(group, isExpanded);
-    return isExpanded;
+    auto const flattener = m_flattener;
+    const bool before = flattener->IsGroupExpanded(groupIdentity);
+    flattener->SetGroupExpanded(groupIdentity, desired.value_or(!before));
+    return flattener->IsGroupExpanded(groupIdentity) != before;
 }
 
-void RowMetadataProvider::Expand(winrt::hstring const& key)
+bool RowMetadataProvider::Expand(winrt::hstring const& key)
 {
-    SetGroupExpandedCore(ResolveGroupFromKey(key), true);
+    return SetGroupExpandedCore(ResolveGroupFromKey(key), true);
 }
 
-void RowMetadataProvider::Collapse(winrt::hstring const& key)
+bool RowMetadataProvider::Collapse(winrt::hstring const& key)
 {
-    SetGroupExpandedCore(ResolveGroupFromKey(key), false);
+    return SetGroupExpandedCore(ResolveGroupFromKey(key), false);
 }
 
 bool RowMetadataProvider::Toggle(winrt::hstring const& key)
@@ -289,143 +367,141 @@ bool RowMetadataProvider::Toggle(winrt::hstring const& key)
     return SetGroupExpandedCore(ResolveGroupFromKey(key), std::nullopt);
 }
 
-winrt::IInspectable RowMetadataProvider::GetGroupedRow(int32_t index) const
+// The guard of SetGroupExpandedCore: a group that resolves, in another state than the one requested.
+bool RowMetadataProvider::WouldChangeExpansion(winrt::hstring const& key, std::optional<bool> desired) noexcept
 {
-    if (!m_groupedRows || index < 0 || index >= m_groupedRows.Count())
+    try
+    {
+        auto const groupIdentity = ResolveGroupFromKey(key);
+        return !groupIdentity.empty() && HasGroups() &&
+            (!desired || m_flattener->IsGroupExpanded(groupIdentity) != *desired);
+    }
+    catch (...)
+    {
+        return true;
+    }
+}
+
+winrt::ItemsSourceView RowMetadataProvider::Rows() const
+{
+    return m_flattener ? m_flattener->GroupedRows() : m_flatRows;
+}
+
+winrt::IInspectable RowMetadataProvider::GetRow(int32_t index) const
+{
+    auto const rows = Rows();
+    if (!rows || index < 0 || index >= rows.Count())
     {
         throw winrt::hresult_out_of_bounds();
     }
 
-    return m_groupedRows.GetAt(index);
+    return rows.GetAt(index);
+}
+
+// One deeper than the header the row is under: 1, or more under a multi-level view's subgroup headers.
+int32_t RowMetadataProvider::DataRowGroupLevel(int32_t index)
+{
+    if (!Rows())
+    {
+        return 1;
+    }
+
+    const auto rowCount = Rows().Count();
+    EnsureGroupHeaderIndices(rowCount);
+    const auto next = std::upper_bound(m_groupHeaderIndices.begin(), m_groupHeaderIndices.end(), index);
+    if (next == m_groupHeaderIndices.begin())
+    {
+        return 1;
+    }
+
+    const auto header = TryGetGroupHeaderEntry(*(next - 1));
+    return header ? header->Level() + 1 : 1;
 }
 
 winrt::com_ptr<GroupedEntry> RowMetadataProvider::TryGetGroupHeaderEntry(int32_t index) const
 {
-    // A grouped row is either a header, for which the projection mints a GroupedEntry, or an app
-    // item exposed as-is. So this is a genuine test, not an assertion: null means "data row".
-    // The IGroupedEntryTag probe is what makes it safe against an arbitrary app object, since a
-    // bare try_as<GroupedEntry> succeeds on every WinRT object and then dereferences garbage.
-    return TryGetGroupedEntry(GetGroupedRow(index));
+    // Null means "data row": a grouped row is either a GroupedEntry header or the app item itself.
+    return TryGetGroupedEntry(GetRow(index));
 }
 
 void RowMetadataProvider::ExpandAllGroups()
 {
-    if (!m_groupedAdapter)
+    if (HasGroups())
     {
-        return;
+        auto const flattener = m_flattener;
+        flattener->ExpandAllGroups();
     }
-
-    m_groupedAdapter->ExpandAll();
 }
 
 void RowMetadataProvider::CollapseAllGroups()
 {
-    if (!m_groupedAdapter)
+    if (HasGroups())
     {
-        return;
+        auto const flattener = m_flattener;
+        flattener->CollapseAllGroups();
     }
-
-    m_groupedAdapter->CollapseAll();
 }
 
-winrt::IInspectable RowMetadataProvider::GetFlatItem(int32_t index) const
+std::vector<TableViewGroupExpansionInfo> RowMetadataProvider::GetGroupExpansionInfos()
 {
-    if (!m_flatRows || index < 0 || index >= m_flatRows.Count())
+    std::vector<TableViewGroupExpansionInfo> infos;
+    if (!HasGroups())
     {
-        throw winrt::hresult_out_of_bounds();
+        return infos;
     }
 
-    return m_flatRows.GetAt(index);
+    for (auto const& group : m_flattener->LiveGroups())
+    {
+        infos.push_back({ GetGroupExpansionIdentity(group.Identity), group.Key, m_flattener->IsGroupExpanded(group.Identity), group.Group });
+    }
+    return infos;
+}
+
+winrt::hstring RowMetadataProvider::GetGroupExpansionIdentity(winrt::hstring const& groupIdentity)
+{
+    return groupIdentity.empty() ? winrt::hstring{} : AppendPrefix(c_groupExpansionPrefix, groupIdentity);
+}
+
+bool RowMetadataProvider::TryGetGroupExpansionInfo(winrt::hstring const& identity, TableViewGroupExpansionInfo& info)
+{
+    if (!HasGroups())
+    {
+        return false;
+    }
+
+    auto const group = m_flattener->TryGetLiveGroup(ResolveGroupFromKey(identity));
+    if (!group)
+    {
+        return false;
+    }
+
+    info.Identity = identity;
+    info.Key = group->Key;
+    info.IsExpanded = m_flattener->IsGroupExpanded(group->Identity);
+    info.Group = group->Group;
+    return true;
 }
 
 winrt::hstring RowMetadataProvider::GetItemKey(winrt::IInspectable const& item) const
 {
-    if (!item)
+    if (!item || !m_itemKeySelector)
     {
         return L"";
     }
 
-    if (m_itemKeySelector)
-    {
-        auto key = m_itemKeySelector(item);
-        if (!key.empty())
-        {
-            return key;
-        }
-    }
-
-    return L"";
+    return m_itemKeySelector(item);
 }
 
-winrt::hstring RowMetadataProvider::GetGroupKey(winrt::IInspectable const& group) const
+winrt::hstring RowMetadataProvider::ResolveGroupFromKey(winrt::hstring const& key) const
 {
-    // Read through the declared ICollectionViewGroup contract, using the same derivation the
-    // grouped adapter uses. The two MUST agree: an expansion key produced here is handed back to
-    // the adapter's identity lookup, and a mismatch would silently degrade every expand/collapse
-    // to the O(rows) scan below.
-    const auto identity = ShapingHelpers::GetGroupKeyIdentity(group);
-    if (!identity.empty())
+    if (!IsGroupExpansionKey(key) || !HasGroups())
     {
-        return identity;
-    }
-
-    return GetCanonicalGroupKey(ShapingHelpers::GetGroupKeyObject(group));
-}
-
-winrt::hstring RowMetadataProvider::GetGroupExpansionKey(winrt::IInspectable const& group) const
-{
-    const auto groupKey = GetGroupKey(group);
-    return groupKey.empty() ? winrt::hstring{} : AppendPrefix(c_groupExpansionPrefix, groupKey);
-}
-
-winrt::IInspectable RowMetadataProvider::ResolveGroupFromKey(winrt::hstring const& key) const
-{
-    if (!IsGroupExpansionKey(key) || !m_groupedRows)
-    {
-        return nullptr;
+        return {};
     }
 
     const std::wstring_view keyView{ key.c_str(), key.size() };
-    return ResolveGroupFromGroupKey(winrt::hstring{ keyView.substr(c_groupExpansionPrefix.size()) });
-}
-
-winrt::IInspectable RowMetadataProvider::ResolveGroupFromGroupKey(winrt::hstring const& groupKey) const
-{
-    if (groupKey.empty() || !m_groupedRows)
-    {
-        return nullptr;
-    }
-
-    if (m_groupedAdapter)
-    {
-        if (auto group = m_groupedAdapter->ResolveLiveGroupByIdentity(groupKey))
-        {
-            return group;
-        }
-    }
-
-    winrt::IInspectable resolved{ nullptr };
-    // Only header rows are GroupedEntry; data rows are the app items themselves and fail the probe.
-    for (int32_t i = 0; i < m_groupedRows.Count(); ++i)
-    {
-        if (auto entry = TryGetGroupedEntry(m_groupedRows.GetAt(i)))
-        {
-            auto group = entry->Group();
-            if (group && GetGroupKey(group) == groupKey)
-            {
-                if (!resolved)
-                {
-                    resolved = group;
-                }
-                else if (!SameObject(resolved, group))
-                {
-                    return nullptr;
-                }
-            }
-        }
-    }
-
-    return resolved;
+    winrt::hstring const groupIdentity{ keyView.substr(c_groupExpansionPrefix.size()) };
+    return m_flattener->TryGetLiveGroup(groupIdentity) ? groupIdentity : winrt::hstring{};
 }
 
 bool RowMetadataProvider::IsGroupExpansionKey(winrt::hstring const& key)
@@ -438,26 +514,6 @@ winrt::hstring RowMetadataProvider::AppendPrefix(std::wstring_view prefix, winrt
     std::wstring value{ prefix };
     value.append(key.c_str(), key.size());
     return winrt::hstring{ value };
-}
-
-winrt::hstring RowMetadataProvider::GetCanonicalGroupKey(winrt::IInspectable const& key)
-{
-    // Delegate to the shaping layer's canonicalizer rather than formatting here. A group key
-    // string minted on this side is compared against one minted by the shaping engine, so the
-    // two must be produced by the same code: a second implementation drifts silently. It did --
-    // this used to format floats in decimal while the engine formats their exact bit pattern,
-    // so no float-keyed group could ever match by string and every lookup fell through to the
-    // slower object comparison.
-    //
-    // rejectEmptyString keeps the existing contract that an empty key string means "no usable
-    // canonical key", which the caller reads as "fall back to comparing the key objects".
-    winrt::hstring canonicalKey;
-    if (!ShapingHelpers::ValueKey::TryGetStablePropertyKey(key, canonicalKey, true))
-    {
-        return L"";
-    }
-
-    return canonicalKey;
 }
 
 bool RowMetadataProvider::SameObject(winrt::IInspectable const& a, winrt::IInspectable const& b)

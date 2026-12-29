@@ -141,8 +141,9 @@ namespace MUXControlsTestApp
             MouseXButton1ClickTest,
             MouseXButton2ClickTest,
             MouseWheelScrollTest,
-            NavigationErrorTest,
+            NavigationHttpErrorTest,
             Focus_BasicTabTest,
+            Focus_DisabledParentTest,
             Focus_ReverseTabTest,
             Focus_BackAndForthTabTest,
             Focus_MouseActivateTest,
@@ -219,8 +220,9 @@ namespace MUXControlsTestApp
             { TestList.MouseXButton1ClickTest, 1 },
             { TestList.MouseXButton2ClickTest, 1 },
             { TestList.MouseWheelScrollTest, 2 },
-            { TestList.NavigationErrorTest, 0 },
+            { TestList.NavigationHttpErrorTest, 0 },
             { TestList.Focus_BasicTabTest, 3 },
+            { TestList.Focus_DisabledParentTest, 3 },
             { TestList.Focus_ReverseTabTest, 3 },
             { TestList.Focus_BackAndForthTabTest, 3 },
             { TestList.Focus_MouseActivateTest, 3 },
@@ -635,6 +637,11 @@ namespace MUXControlsTestApp
                         // Defer 1st source set to CompleteCurrentTest to listen to event during CoreWV initialization
                     }
                     break;
+                case TestList.Focus_DisabledParentTest:
+                    {
+                        // Defer CoreWebView2 creation until CompleteCurrentTest.
+                    }
+                    break;
                 case TestList.WindowlessPopupTest:
                     {
                         // Remove existing WebView so it doesn't get confused with the one in the popup
@@ -865,8 +872,8 @@ namespace MUXControlsTestApp
             }
 
             // Do not process message if webview is not enabled or source is not validated. 
-            Status1.Text = string.Empty;
-            Status2.Text = string.Empty;
+            // Only messages that are shown in Status1 and Status2 may change them: a test that waits for the navigation reads
+            // Status2, and a page can still send focus or position messages after the navigation has completed.
             string webMessageAsString = string.Empty;
             string webMessageAsJson = string.Empty;
 
@@ -1361,6 +1368,76 @@ namespace MUXControlsTestApp
             }
         }
 
+        // Navigation completes before the page is on screen. This waits until XAML has submitted a frame with the WebView2 in its
+        // current place, and Chromium has produced a frame of the page. All waits share a deadline that is shorter than MITA's
+        // 10s waiter, and any failure goes to the logger, so the test never gets "Passed []" without a frame.
+        private static async Task WaitForWebViewFrame(WebView2 webview, TestList selectedTest, ResultsLogger logger)
+        {
+            using (var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(6)))
+            {
+                try
+                {
+                    await WaitForXamlFrame(cts.Token);
+
+                    var coreWebView2 = webview.CoreWebView2;
+                    logger.Verify(coreWebView2 != null, $"Test {selectedTest}: CoreWebView2 was null.");
+                    if (coreWebView2 != null)
+                    {
+                        string evalResult = await coreWebView2.CallDevToolsProtocolMethodAsync(
+                            "Runtime.evaluate",
+                            "{\"expression\":\"new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))\",\"awaitPromise\":true,\"returnByValue\":true}")
+                            .AsTask(cts.Token);
+                        logger.Verify(
+                            !evalResult.Contains("exceptionDetails"),
+                            $"Test {selectedTest}: Runtime.evaluate failed: {evalResult}");
+
+                        using (var previewStream = new Windows.Storage.Streams.InMemoryRandomAccessStream())
+                        {
+                            await coreWebView2.CapturePreviewAsync(
+                                CoreWebView2CapturePreviewImageFormat.Png,
+                                previewStream).AsTask(cts.Token);
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    logger.LogError($"Test {selectedTest}: Timed out waiting for a WebView2 frame.");
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError($"Test {selectedTest}: Unexpected exception while waiting for a WebView2 frame: {ex}");
+                }
+            }
+        }
+
+        // Rendering is raised at the start of every frame, also when nothing changed. So when it is raised the second time, the
+        // frame that followed the first one has been submitted.
+        private static async Task WaitForXamlFrame(System.Threading.CancellationToken cancellationToken)
+        {
+            var frameSubmitted = new TaskCompletionSource<bool>();
+            int renderingCount = 0;
+            EventHandler<object> renderingHandler = (s, e) =>
+            {
+                if (++renderingCount == 2)
+                {
+                    frameSubmitted.TrySetResult(true);
+                }
+            };
+
+            CompositionTarget.Rendering += renderingHandler;
+            try
+            {
+                using (cancellationToken.Register(() => frameSubmitted.TrySetCanceled(cancellationToken)))
+                {
+                    await frameSubmitted.Task;
+                }
+            }
+            finally
+            {
+                CompositionTarget.Rendering -= renderingHandler;
+            }
+        }
+
         // Apply appropriate verification based on test ID 
         async public void CompleteCurrentTest(object sender, RoutedEventArgs args)
         {
@@ -1372,17 +1449,85 @@ namespace MUXControlsTestApp
                 switch (selectedTest)
                 {
 
-                    case TestList.NavigationErrorTest:
+                    case TestList.BasicRenderingTest:
                         {
-                            var task = MyWebView2.GetNavigationCompletedTask();
-                            MyWebView2.Source = new Uri("http://www.test.invalid");
-                            await task;
+                            // The test checks the pixels of the page next.
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
+                        }
+                        break;
 
-                            var testStatus = Status2.Text;
-                            bool result = testStatus.Equals("HostNameNotResolved");
-                            logger.Verify(result,
-                                          string.Format("Test {0}: Expected web error status {1} did not match with received error status {2}",
-                                                        selectedTest, "HostNameNotResolved", testStatus));
+                    case TestList.DragDropIntoWebView2Test:
+                        {
+                            // The page reports the center of w2 when it loads, which can be before the WebView2 has its final size.
+                            // Let it report again when it is rendered at that size.
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
+                            MiscTextBox.Text = string.Empty;
+                            await MyWebView2.ExecuteScriptAsync("onLoad();");
+                        }
+                        break;
+
+                    case TestList.NavigationHttpErrorTest:
+                        {
+                            const string errorUri = "https://www.test.invalid/navigation-http-error";
+                            await MyWebView2.EnsureCoreWebView2Async();
+                            var coreWebView2 = MyWebView2.CoreWebView2;
+                            var navigationCompleted = new TaskCompletionSource<CoreWebView2NavigationCompletedEventArgs>();
+                            ulong? navigationId = null;
+                            bool responseSupplied = false;
+
+                            void OnWebResourceRequested(CoreWebView2 webview, CoreWebView2WebResourceRequestedEventArgs e)
+                            {
+                                if (e.Request.Uri == errorUri)
+                                {
+                                    // Supply an empty HTTP error response without depending on DNS or the CI proxy.
+                                    e.Response = coreWebView2.Environment.CreateWebResourceResponse(
+                                        null, 502, "Bad Gateway", "Content-Type: text/html\r\nCache-Control: no-store\r\n");
+                                    responseSupplied = true;
+                                }
+                            }
+
+                            void OnErrorNavigationStarting(WebView2 webview, CoreWebView2NavigationStartingEventArgs e)
+                            {
+                                if (e.Uri == errorUri)
+                                {
+                                    navigationId = e.NavigationId;
+                                }
+                            }
+
+                            void OnErrorNavigationCompleted(WebView2 webview, CoreWebView2NavigationCompletedEventArgs e)
+                            {
+                                if (e.NavigationId == navigationId)
+                                {
+                                    navigationCompleted.TrySetResult(e);
+                                }
+                            }
+
+                            coreWebView2.AddWebResourceRequestedFilter(errorUri, CoreWebView2WebResourceContext.Document);
+                            try
+                            {
+                                coreWebView2.WebResourceRequested += OnWebResourceRequested;
+                                MyWebView2.NavigationStarting += OnErrorNavigationStarting;
+                                MyWebView2.NavigationCompleted += OnErrorNavigationCompleted;
+                                Status2.Text = string.Empty;
+                                MyWebView2.Source = new Uri(errorUri);
+                                var result = await navigationCompleted.Task;
+
+                                logger.Verify(responseSupplied, "The test must supply the HTTP error response.");
+                                logger.Verify(!result.IsSuccess, "Navigation to the HTTP error response must fail.");
+                                logger.Verify(result.HttpStatusCode == 502,
+                                    string.Format("Expected HTTP status 502, received {0}.", result.HttpStatusCode));
+                                logger.Verify(result.WebErrorStatus == CoreWebView2WebErrorStatus.Unknown,
+                                    string.Format("Expected web error status Unknown, received {0}.", result.WebErrorStatus));
+                                logger.Verify(Status2.Text == "Unknown",
+                                    string.Format("Expected displayed web error status Unknown, received {0}.", Status2.Text));
+                            }
+                            finally
+                            {
+                                MyWebView2.NavigationStarting -= OnErrorNavigationStarting;
+                                MyWebView2.NavigationCompleted -= OnErrorNavigationCompleted;
+                                coreWebView2.WebResourceRequested -= OnWebResourceRequested;
+                                coreWebView2.RemoveWebResourceRequestedFilter(errorUri, CoreWebView2WebResourceContext.Document);
+                            }
                         }
                         break;
 
@@ -1393,6 +1538,52 @@ namespace MUXControlsTestApp
                             logger.Verify(result == expectedResult,
                                           string.Format("Test {0}: Expected result {1} did not match with returned result {2}",
                                                         selectedTest, expectedResult.ToString(), result));
+                        }
+                        break;
+
+                    case TestList.Focus_DisabledParentTest:
+                        {
+                            IntPtr hostHwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.CurrentWindow);
+                            var tabStopButton1 = FindName("TabStopButton1") as Button;
+                            bool parentDisabledAfterControllerCreation = false;
+                            TypedEventHandler<WebView2, CoreWebView2InitializedEventArgs> disableParentOnInitialized =
+                                (sender, args) =>
+                                {
+                                    if (args.Exception == null)
+                                    {
+                                        WindowNativeMethods.EnableWindow(hostHwnd, false);
+                                        parentDisabledAfterControllerCreation = !WindowNativeMethods.IsWindowEnabled(hostHwnd);
+                                    }
+                                };
+
+                            logger.Verify(
+                                tabStopButton1.Focus(FocusState.Programmatic),
+                                string.Format("Test {0}: Failed to focus the XAML tab stop.", selectedTest));
+
+                            MyWebView2.CoreWebView2Initialized += disableParentOnInitialized;
+                            try
+                            {
+                                var initializationTask = MyWebView2.EnsureCoreWebView2Async();
+
+                                logger.Verify(
+                                    MyWebView2.Focus(FocusState.Programmatic),
+                                    string.Format("Test {0}: Failed to focus WebView2 while initialization was pending.", selectedTest));
+
+                                await initializationTask;
+
+                                logger.Verify(
+                                    MyWebView2.CoreWebView2 != null,
+                                    string.Format("Test {0}: CoreWebView2 initialization did not complete.", selectedTest));
+
+                                logger.Verify(
+                                    parentDisabledAfterControllerCreation,
+                                    string.Format("Test {0}: The parent HWND was not disabled after controller creation.", selectedTest));
+                            }
+                            finally
+                            {
+                                MyWebView2.CoreWebView2Initialized -= disableParentOnInitialized;
+                                WindowNativeMethods.EnableWindow(hostHwnd, true);
+                            }
                         }
                         break;
 
@@ -1710,6 +1901,10 @@ namespace MUXControlsTestApp
 
                             // Put the Webview inside a new border in WebView2Collection
                             MoveWebViewControl("MyWebView2", MyWebView2);
+
+                            // The test checks the pixels at the new position next.
+                            MyWebView2.UpdateLayout();
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
                         }
                         break;
 
@@ -1904,6 +2099,10 @@ namespace MUXControlsTestApp
                             TransformGroup transformGroup = new TransformGroup();
                             transformGroup.Children.Add(scaleTransform);
                             MyWebView2.RenderTransform = transformGroup;
+                            MyWebView2.UpdateLayout();
+
+                            // The test injects a single scaled touch tap next, so the scaled WebView2 must be presented first.
+                            await WaitForWebViewFrame(MyWebView2, selectedTest, logger);
                         }
                         break;
 

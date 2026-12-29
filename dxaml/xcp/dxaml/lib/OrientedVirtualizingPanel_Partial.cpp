@@ -14,6 +14,7 @@
 //      - Implements IOrientedPanel interface for logical and physical Orientation
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "OrientedVirtualizingPanel.g.h"
 #include "ScrollViewer.g.h"
 #include "ScrollContentPresenter.g.h"
@@ -756,6 +757,9 @@ OrientedVirtualizingPanel::OnItemsChanged(
         case wfc::CollectionChange_ItemChanged:
             IFC_RETURN(OnItemsReplace(args));
             break;
+
+        case wfc::CollectionChange_Reset:
+            break;
     }
 
     IFC_RETURN(get_IsScrolling(&isScrolling));
@@ -1149,11 +1153,11 @@ OrientedVirtualizingPanel::UpdateLogicalScrollData(
     wf::Size viewport = constraint;
     ScrollVector offset = m_ScrollData.get_Offset();
 
-    TraceUpdateLogicalScrollDataBegin();
+    XamlTelemetry::UpdateLogicalScrollDataBegin(GetHandle());
 
-    auto guard = wil::scope_exit([]()
+    auto guard = wil::scope_exit([&]()
     {
-        TraceUpdateLogicalScrollDataEnd();
+        XamlTelemetry::UpdateLogicalScrollDataEnd(GetHandle());
     });
 
     IFC_RETURN(get_RealizedChildren(&spRealizedChildren));
@@ -1474,7 +1478,7 @@ OrientedVirtualizingPanel::AddContainerFromGenerator(
     _In_ BOOLEAN newlyRealized,
     _Inout_ BOOLEAN& visualOrderChanged)
 {
-    TraceVirtualizationAddBegin();
+    XamlTelemetry::VirtualizationAddBegin(pChild ? static_cast<UIElement*>(pChild)->GetHandle() : nullptr);
     HRESULT hr = S_OK;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
     ctl::ComPtr<xaml::IUIElement> spChildAtPosition;
@@ -1552,7 +1556,7 @@ OrientedVirtualizingPanel::AddContainerFromGenerator(
     }
 
 Cleanup:
-    TraceVirtualizationAddEnd();
+    XamlTelemetry::VirtualizationAddEnd(pChild ? static_cast<UIElement*>(pChild)->GetHandle() : nullptr);
     RRETURN(hr);
 }
 
@@ -1972,11 +1976,11 @@ OrientedVirtualizingPanel::CleanupContainers(
     _In_ xaml_controls::IItemsControl* pItemsControl,
     _In_ wf::Size constraint)
 {
-    TraceVirtualizationCleanupBegin();
+    XamlTelemetry::VirtualizationCleanupBegin(GetHandle());
 
-    auto guard = wil::scope_exit([]()
+    auto guard = wil::scope_exit([&]()
     {
-        TraceVirtualizationCleanupEnd();
+        XamlTelemetry::VirtualizationCleanupEnd(GetHandle());
     });
 
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
@@ -2081,7 +2085,7 @@ OrientedVirtualizingPanel::CleanupContainers(
         performCleanup = TRUE;
 
         if (IsOutsideCacheWindow(itemIndex) &&
-            childIndex != focusedChild)
+            (focusedChild < 0 || childIndex != static_cast<UINT>(focusedChild)))
         {
             BOOLEAN isInsideViewWindow = FALSE;
             ctl::ComPtr<xaml::IUIElement> spChild = nullptr;
@@ -2666,7 +2670,8 @@ OrientedVirtualizingPanel::MeasureChild(
     _In_ wf::Size layoutSlotSize,
     _Out_opt_ wf::Size* returnValue)
 {
-    TraceMeasureChildBegin();
+    XamlTelemetry::MeasureChildBegin(pChild ? static_cast<UIElement*>(pChild)->GetHandle() : nullptr);
+
     HRESULT hr = S_OK;
     wf::Size childDesiredSize = {};
     wf::Size updatedDesiredSize = {};
@@ -2692,7 +2697,7 @@ OrientedVirtualizingPanel::MeasureChild(
     }
 
 Cleanup:
-    TraceMeasureChildEnd();
+    XamlTelemetry::MeasureChildEnd(pChild ? static_cast<UIElement*>(pChild)->GetHandle() : nullptr);
     RRETURN(hr);
 }
 
@@ -4614,7 +4619,7 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::ArrangeExtraContainers(
     wf::Size childDesiredSize = {};
     wf::Rect extraChild = {0,0,0,0};
 
-#if DBG
+#if OVP_DEBUG
     UINT extraContainerCount = 0;
 #endif
 
@@ -4671,7 +4676,7 @@ _Check_return_ HRESULT OrientedVirtualizingPanel::ArrangeExtraContainers(
                     IFC(CoreImports::UIElement_SetIsEntering(pCUIElementNoRef, FALSE));
                     IFC(CoreImports::UIElement_SetCurrentTransitionLocation(pCUIElementNoRef, extraChild.X, extraChild.Y, extraChild.Width, extraChild.Height));
                     IFC(spVisualChild->Arrange(extraChild));
-    #if DBG
+    #if OVP_DEBUG
                     extraContainerCount++;
     #endif
                 }

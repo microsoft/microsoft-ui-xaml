@@ -53,7 +53,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
         }
 
         [TestMethod]
-        [TestProperty("Hosting:Mode", "UAP")]   // DCPP: Test Controls.ItemsPresenterTests.ItemsPresenterTests fails on WPF
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyHeaderGetsMaxDesiredSizeOrAvailableSize()
         {
             ListView list = PrepareListView();
@@ -69,7 +69,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
         }
 
         [TestMethod]
-        [TestProperty("Hosting:Mode", "UAP")]   // DCPP: Test Controls.ItemsPresenterTests.ItemsPresenterTests fails on WPF
+        [TestProperty("Hosting:Mode", "WPF")]
         public void CanNavigateByLineOrPage()
         {
             ListView list = PrepareListView();
@@ -141,7 +141,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void CanUseMouseWheelToNavigate()
         {
             ListView list = PrepareListView();
@@ -155,8 +155,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelDown()");
-            TestServices.InputHelper.ScrollMouseWheel(list, -10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, -10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsGreaterThan(scrollViewer.VerticalOffset, lastOffset); // logical offsets
@@ -164,8 +163,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelUp()");
-            TestServices.InputHelper.ScrollMouseWheel(list, 10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, 10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsLessThan(scrollViewer.VerticalOffset, lastOffset);
@@ -180,8 +178,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelRight()");
-            TestServices.InputHelper.ScrollMouseWheel(list, -10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, -10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsGreaterThan(scrollViewer.HorizontalOffset, lastOffset); // logical offsets
@@ -189,17 +186,27 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
             });
 
             Log.Comment("Invoke ItemsPresenter.MouseWheelLeft()");
-            TestServices.InputHelper.ScrollMouseWheel(list, 10);
-            TestServices.WindowHelper.WaitForIdle();
+            ScrollMouseWheelAndWaitForViewChanged(list, scrollViewer, 10);
             UIExecutor.Execute(() =>
             {
                 Verify.IsLessThan(scrollViewer.HorizontalOffset, lastOffset);
             });
         }
 
+        private void ScrollMouseWheelAndWaitForViewChanged(ListView list, ScrollViewer scrollViewer, int numberOfWheelClicks)
+        {
+            // WaitForIdle does not wait for injected input, so wait for the event that the new offset raises.
+            using (var viewChanged = new EventTester<ScrollViewer, ScrollViewerViewChangedEventArgs>(scrollViewer, "ViewChanged"))
+            {
+                TestServices.InputHelper.ScrollMouseWheel(list, numberOfWheelClicks);
+                viewChanged.Wait(TimeSpan.FromSeconds(10));
+            }
+            TestServices.WindowHelper.WaitForIdle();
+        }
+
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void CanUseMouseWheelToZoomOut()
         {
             CanUseMouseWheelToZoom(zoomIn: false);
@@ -207,7 +214,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void CanUseMouseWheelToZoomIn()
         {
             CanUseMouseWheelToZoom(zoomIn: true);
@@ -258,7 +265,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ItemsPresenterTests
         }
 
         [TestMethod]
-        [TestProperty("Hosting:Mode", "UAP")]   // DCPP: Test Controls.ItemsPresenterTests.ItemsPresenterTests fails on WPF
+        [TestProperty("Hosting:Mode", "WPF")]
         public void CanProcessScrollIntoViewAfterCollectionChange()
         {
             ListView list = PrepareListView();

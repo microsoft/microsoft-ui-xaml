@@ -30,7 +30,17 @@ XamlIsland::XamlIsland()
 
 XamlIsland::~XamlIsland()
 {
+    // A composing outer object is already gone here, so Close() must not AddRef this object.
+    m_isDestroying = true;
     VERIFYHR(Close());
+}
+
+void XamlIsland::EnsureDiagnosticsRootHandle()
+{
+    if (m_diagnosticsRootHandle == 0)
+    {
+        m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
+    }
 }
 
 _Check_return_ HRESULT XamlIsland::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
@@ -42,7 +52,9 @@ _Check_return_ HRESULT XamlIsland::Initialize()
 {
     IFC_RETURN(WeakReferenceSourceNoThreadId::Initialize());
 
-    ctl::ComPtr<IActivationFactory> activationFactory(CreateActivationFactory_WindowsXamlManager());
+    ctl::ComPtr<IActivationFactory> activationFactory;
+    activationFactory.Attach(CreateActivationFactory_WindowsXamlManager());
+    IFCPTR_RETURN(activationFactory.Get());
     ctl::ComPtr<xaml_hosting::IWindowsXamlManagerStatics> coreFactory;
     IFC_RETURN(activationFactory.As(&coreFactory));
     ctl::ComPtr<xaml_hosting::IWindowsXamlManager> core;
@@ -79,9 +91,15 @@ _Check_return_ HRESULT XamlIsland::Initialize()
 
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
+        EnsureDiagnosticsRootHandle();
         interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Add);
     }
 
+    return InitializeContentIsland();
+}
+
+_Check_return_ HRESULT XamlIsland::InitializeContentIsland()
+{
     // Configure the XamlIsland will take focus when requested
     // Get a FocusControllerStatics and get current FocusController for ContentIsland
     ctl::ComPtr<ixp::IInputFocusController> inputFocusController;
@@ -226,6 +244,19 @@ _Check_return_ HRESULT XamlIsland::Initialize()
     return S_OK;
 }
 
+_Check_return_ HRESULT XamlIsland::UpdateContentIsland(bool initialize)
+{
+    if (!initialize)
+    {
+        IFC_RETURN(UpdateSystemBackdrop(false));
+        ReleaseContentIslandResources();
+        return S_OK;
+    }
+
+    IFC_RETURN(InitializeContentIsland());
+    return UpdateSystemBackdrop(true);
+}
+
 _Check_return_ HRESULT XamlIsland::get_ContentImpl(_Outptr_ xaml::IUIElement** ppValue)
 {
     *ppValue = nullptr;
@@ -339,24 +370,36 @@ _Check_return_ HRESULT XamlIsland::put_SystemBackdropImpl(_In_opt_ xaml::Media::
     // back-to-back on the same SystemBackdrop.
     if (m_systemBackdrop.Get() != iSystemBackdrop)
     {
-        if (m_systemBackdrop.Get() != nullptr)
-        {
-            ctl::ComPtr<DirectUI::SystemBackdrop> systemBackdrop;
-            IFC_RETURN(m_systemBackdrop.As(&systemBackdrop));
-            IFC_RETURN(systemBackdrop->InvokeOnTargetDisconnected(this));
-        }
+        IFC_RETURN(UpdateSystemBackdrop(false));
 
         m_systemBackdrop = iSystemBackdrop;
-        if (iSystemBackdrop != nullptr)
-        {
-            ctl::ComPtr<xaml::IUIElement> content;
-            IFC_RETURN(get_ContentImpl(&content));
-            ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
-            IFC_RETURN(content->get_XamlRoot(&xamlRoot));
+        IFC_RETURN(UpdateSystemBackdrop(true));
+    }
 
-            ctl::ComPtr<DirectUI::SystemBackdrop> systemBackdrop;
-            IFC_RETURN(m_systemBackdrop.As(&systemBackdrop));
-            IFC_RETURN(systemBackdrop->InvokeOnTargetConnected(this, xamlRoot.Get()));
+    return S_OK;
+}
+
+_Check_return_ HRESULT XamlIsland::UpdateSystemBackdrop(bool connected)
+{
+    if (m_systemBackdrop)
+    {
+        ctl::ComPtr<DirectUI::SystemBackdrop> systemBackdrop;
+        IFC_RETURN(m_systemBackdrop.As(&systemBackdrop));
+        if (connected)
+        {
+            // Directly get the XamlRoot, creating it if necessary, so this works even if
+            // no Content has yet been set on this XamlIsland.
+            ctl::ComPtr<IInspectable> root = m_pXamlIslandCore->GetContentRootNoRef()->GetOrCreateXamlRootNoRef();
+            if (root)
+            {
+                ctl::ComPtr<xaml::IXamlRoot> xamlRoot;
+                IFC_RETURN(root.As(&xamlRoot));
+                IFC_RETURN(systemBackdrop->InvokeOnTargetConnected(this, xamlRoot.Get()));
+            }
+        }
+        else
+        {
+            IFC_RETURN(systemBackdrop->InvokeOnTargetDisconnected(this));
         }
     }
 
@@ -389,41 +432,11 @@ IFACEMETHODIMP XamlIsland::Close()
 
     if (m_systemBackdrop.Get() != nullptr)
     {
-        ctl::ComPtr<DirectUI::SystemBackdrop> systemBackdrop;
-        IFC_RETURN(m_systemBackdrop.As(&systemBackdrop));
-        IFC_RETURN(systemBackdrop->InvokeOnTargetDisconnected(this));
-        systemBackdrop = nullptr;
+        IFC_RETURN(UpdateSystemBackdrop(false));
         m_systemBackdrop = nullptr;
     }
 
-    if (m_inputFocusController2 != nullptr)
-    {
-        m_inputFocusController2->remove_NavigateFocusRequested(m_focusNavigationRequestedToken);
-        m_inputFocusController2 = nullptr;
-        m_focusNavigationRequestedToken.value = 0;
-    }
-
-    // http://task.ms/48681310: Once velocity key 45720437 has been flipped on, we will no longer
-    // have to set the InputSite on connection and this can be removed.
-    if (m_islandConnectedToken.value != 0)
-    {
-        wrl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore->GetContentIsland();
-        wrl::ComPtr<ixp::IContentIslandExperimental> contentIslandExperimental;
-        IFCFAILFAST(contentIsland.As(&contentIslandExperimental));
-
-        IFCFAILFAST(contentIslandExperimental->remove_Connected(m_islandConnectedToken));
-        m_islandConnectedToken.value = 0;
-    }
-
-    if (m_islandDisconnectedToken.value != 0)
-    {
-        wrl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore->GetContentIsland();
-        wrl::ComPtr<ixp::IContentIslandExperimental> contentIslandExperimental;
-        IFCFAILFAST(contentIsland.As(&contentIslandExperimental));
-
-        IFCFAILFAST(contentIslandExperimental->remove_Disconnected(m_islandDisconnectedToken));
-        m_islandDisconnectedToken.value = 0;
-    }
+    ReleaseContentIslandResources();
 
     if (m_spXamlIsland.Get() != nullptr)
     {
@@ -441,10 +454,11 @@ IFACEMETHODIMP XamlIsland::Close()
     }
 
     // Signal to the interop tool of the closure after the XamlIslandRoot has been removed. This way
-    // the RuntimeObjectCache stays connected.
+    // the RuntimeObjectCache stays connected. Remove by the handle captured at Add: this can run from
+    // the destructor, where a composed outer object is already gone and can't be queried.
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
-        interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Remove);
+        interop->SignalRootRemoved(m_diagnosticsRootHandle);
     }
 
     if (m_spXamlIsland.Get() != nullptr)
@@ -455,7 +469,13 @@ IFACEMETHODIMP XamlIsland::Close()
 
     if (m_spXamlCore.Get() != nullptr)
     {
-        ctl::ComPtr<XamlIsland> spThis(this); // Avoid deleting this
+        // Avoid deleting this. Skipped during destruction: AddRef would reach a destroyed composing
+        // outer, and no references remain that closing the manager could drop.
+        ctl::ComPtr<XamlIsland> spThis;
+        if (!m_isDestroying)
+        {
+            spThis = this;
+        }
         ctl::ComPtr<wf::IClosable> spClosable;
 
         IFC_RETURN(m_spXamlCore.As(&spClosable));
@@ -465,6 +485,34 @@ IFACEMETHODIMP XamlIsland::Close()
     }
 
     return S_OK;
+}
+
+void XamlIsland::ReleaseContentIslandResources()
+{
+    if (m_inputFocusController2 != nullptr)
+    {
+        m_inputFocusController2->remove_NavigateFocusRequested(m_focusNavigationRequestedToken);
+        m_inputFocusController2 = nullptr;
+        m_focusNavigationRequestedToken.value = 0;
+    }
+
+    if (m_islandConnectedToken.value != 0 || m_islandDisconnectedToken.value != 0)
+    {
+        wrl::ComPtr<ixp::IContentIsland> contentIsland = m_pXamlIslandCore->GetContentIsland();
+        wrl::ComPtr<ixp::IContentIslandExperimental> contentIslandExperimental;
+        IFCFAILFAST(contentIsland.As(&contentIslandExperimental));
+
+        if (m_islandConnectedToken.value != 0)
+        {
+            IFCFAILFAST(contentIslandExperimental->remove_Connected(m_islandConnectedToken));
+            m_islandConnectedToken.value = 0;
+        }
+        if (m_islandDisconnectedToken.value != 0)
+        {
+            IFCFAILFAST(contentIslandExperimental->remove_Disconnected(m_islandDisconnectedToken));
+            m_islandDisconnectedToken.value = 0;
+        }
+    }
 }
 
 void XamlIsland::PrepareToClose()

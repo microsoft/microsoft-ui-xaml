@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <Windows.h>
+#include <WerApi.h>
 #include <vector>
 #include <string>
 #include <sstream>
@@ -17,6 +18,10 @@
 #include <Versioning.h>
 
 #define LOG_OUTPUT(fmt, ...) WEX::Logging::Log::Comment(WEX::Common::String().Format(fmt, __VA_ARGS__))
+
+#if DBG
+#define _DEBUG
+#endif
 
 // These methods will be called from the out-of-proc loaded instance of
 // this DLL. They will register our RPC server.
@@ -61,13 +66,13 @@ namespace StringHelpers
     }
 }
 
-// In debug builds, suppress CRT dialog boxes that hang automated test
-// runs, and crash immediately on CRT asserts/errors.  TAEF spawns
-// multiple Te.ProcessHost.exe processes; ModuleSetup only runs in one
-// of them.  A static constructor runs in ALL processes that load this
-// DLL, so the suppression is always active.
-#ifdef _DEBUG
+// Suppress Windows crash/GP-fault error boxes and CRT dialog boxes that hang
+// automated test runs or leave modal "Application Error" dialogs over the
+// desktop.  TAEF spawns multiple Te.ProcessHost.exe processes; ModuleSetup
+// only runs in one of them.  A static constructor runs in ALL processes that
+// load this DLL, so the suppression is always active.
 namespace {
+#ifdef _DEBUG
     int __cdecl CrashOnCrtFailure(int reportType, wchar_t* filename, int linenumber, wchar_t*, wchar_t* message)
     {
         if (reportType == _CRT_ASSERT || reportType == _CRT_ERROR)
@@ -87,31 +92,66 @@ namespace {
         }
         return -1;  // _CRT_WARN: suppress dialog, keep running
     }
+#endif
 
-    void ApplyCrtSuppression()
+#ifndef _DEBUG
+    void EnableWerNoUi()
     {
+        // Suppress WER UI without setting SEM_NOGPFAULTERRORBOX, which skips WER
+        // (and therefore LocalDumps crash dump collection) on unhandled exceptions.
+        if (HMODULE kernel32 = GetModuleHandleW(L"kernel32.dll"))
+        {
+            using WerGetFlagsFn = HRESULT (WINAPI*)(HANDLE, PDWORD);
+            using WerSetFlagsFn = HRESULT (WINAPI*)(DWORD);
+            auto werGetFlags = reinterpret_cast<WerGetFlagsFn>(GetProcAddress(kernel32, "WerGetFlags"));
+            auto werSetFlags = reinterpret_cast<WerSetFlagsFn>(GetProcAddress(kernel32, "WerSetFlags"));
+            if (werSetFlags)
+            {
+                DWORD flags = 0;
+                if (!werGetFlags || FAILED(werGetFlags(GetCurrentProcess(), &flags)))
+                {
+                    flags = 0;
+                }
+                (void)werSetFlags(flags | WER_FAULT_REPORTING_NO_UI);
+            }
+        }
+    }
+#endif
+
+    void ApplyErrorDialogSuppression()
+    {
+#ifdef _DEBUG
         _set_error_mode(_OUT_TO_STDERR);
         _CrtSetReportMode(_CRT_ASSERT, _CRTDBG_MODE_DEBUG);
         _CrtSetReportMode(_CRT_ERROR,  _CRTDBG_MODE_DEBUG);
         _CrtSetReportMode(_CRT_WARN,   _CRTDBG_MODE_DEBUG);
         _CrtSetReportHookW2(_CRT_RPTHOOK_INSTALL, CrashOnCrtFailure);
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
-        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        const UINT prevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+        SetErrorMode(prevErrorMode | SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+#else
+        // In Release builds, keep suppression UI-only so WER/LocalDumps still collects
+        // crash dumps on unhandled exceptions and abort():
+        // - Clear only _WRITE_ABORT_MSG (preserving _CALL_REPORTFAULT).
+        // - Set only SEM_FAILCRITICALERRORS (not SEM_NOGPFAULTERRORBOX, which bypasses WER).
+        // - Set WER_FAULT_REPORTING_NO_UI via WerSetFlags.
+        _set_abort_behavior(0, _WRITE_ABORT_MSG);
+        const UINT prevErrorMode = SetErrorMode(SEM_FAILCRITICALERRORS);
+        SetErrorMode(prevErrorMode | SEM_FAILCRITICALERRORS);
+        EnableWerNoUi();
+#endif
     }
 
-    struct CrtSuppressor {
-        CrtSuppressor() { ApplyCrtSuppression(); }
-    } g_crtSuppressor;
+    struct ErrorDialogSuppressor {
+        ErrorDialogSuppressor() { ApplyErrorDialogSuppression(); }
+    } g_errorDialogSuppressor;
 }
-#endif
 
 bool ModuleSetup()
 {
-#ifdef _DEBUG
     // Re-apply: other DLLs loaded since the static constructor may
-    // have overridden our CRT report settings.
-    ApplyCrtSuppression();
-#endif
+    // have overridden our error mode or CRT report settings.
+    ApplyErrorDialogSuppression();
 
     VERIFY_SUCCEEDED(ConfigureResourcesPri(false /* configureManaged */));
     VERIFY_SUCCEEDED(RpcServerStart());

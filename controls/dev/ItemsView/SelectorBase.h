@@ -9,14 +9,14 @@ class SelectorBase
 {
 public:
     SelectorBase();
-    ~SelectorBase();
+    virtual ~SelectorBase();
 
     void SetSelectionModel(winrt::SelectionModel const& selectionModel);
     void DeselectWithAnchorPreservation(int index);
     virtual void SelectAll();
     virtual void Clear();
 
-    virtual void OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift) { };
+    virtual void OnInteractedAction(winrt::IndexPath const& index, bool ctrl, bool shift, winrt::ItemContainerInteractionTrigger const& interactionTrigger) { };
     virtual void OnFocusedAction(winrt::IndexPath const& index, bool ctrl, bool shift) { };
 
 protected:

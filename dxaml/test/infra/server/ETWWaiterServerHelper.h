@@ -60,6 +60,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         public:
             static void Start(GUID providerGuid, unsigned long eventId);
             static void StartWithTaskName(GUID providerGuid, const wchar_t* taskName);
+            static void StartWithTaskNameAndPayload(GUID providerGuid, const wchar_t* taskName, const wchar_t* payloadCriteria);
             static void StartWithPayloadMatch(GUID providerGuid, unsigned long eventId, const wchar_t* payloadCriteria);
             static void Wait(GUID providerGuid, unsigned long eventId, unsigned int timeoutMs);
             static void WaitForTaskName(GUID providerGuid, const wchar_t* taskName, unsigned int timeoutMs);
@@ -68,9 +69,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             static void GetActiveWaiterCount(unsigned int *waiterCount);
 
         private:
-            static std::map<ETWWaiterKey, std::unique_ptr<Etw::Processor::EtwWaiter>> s_WaiterMap;
+            static std::map<ETWWaiterKey, std::unique_ptr<Etw::Processor::Waiter>> s_WaiterMap;
 
-            static bool AddKeyValue(ETWWaiterKey* key, Etw::Processor::EtwWaiter* waiter);
+            static bool AddKeyValue(ETWWaiterKey* key, Etw::Processor::Waiter* waiter);
             static void WaitForKey(ETWWaiterKey* key, unsigned int timeoutMs);
             static bool StopForKey(ETWWaiterKey* key);
         };

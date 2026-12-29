@@ -2500,6 +2500,103 @@ void XamlWinRTCompInteropUnrestrictedTests::HitTestHandOffVisualTranslateWUCFull
     pointerPressedEvent->Reset();
 }
 
+void XamlWinRTCompInteropUnrestrictedTests::HitTestHandOffVisualTranslateWithTranslationZWUCFull()
+{
+    WUCRenderingScopeGuard wuc(DCompRendering::WUCCompleteSynchronousCompTree);
+    const auto& wh = TestServices::WindowHelper;
+
+    Canvas^ rootCanvas;
+    Border^ border;
+    Visual^ handOffVisual;
+
+    auto pointerPressedRegistration = CreateSafeEventRegistration(xaml::UIElement, PointerPressed);
+    std::shared_ptr<Event> pointerPressedEvent = std::make_shared<Event>();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Creating a Border at (120, 120) with Translation = (0, 0, 56)");
+        rootCanvas = ref new Canvas();
+        wh->WindowContent = rootCanvas;
+
+        border = ref new Border();
+        border->Width = 80;
+        border->Height = 80;
+        border->Background = ref new SolidColorBrush(mu::Colors::Green);
+        border->Translation = {0, 0, 56};
+        Canvas::SetLeft(border, 120);
+        Canvas::SetTop(border, 120);
+        rootCanvas->Children->Append(border);
+
+        pointerPressedRegistration.Attach(
+            border,
+            ref new xaml_input::PointerEventHandler(
+            [&](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+        {
+            LOG_OUTPUT(L"  > Hit Test succeeded. PointerPressed event received.");
+            pointerPressedEvent->Set();
+        }));
+
+        LOG_OUTPUT(L"Requesting HandOff visual and applying Translation = (20, 20, 0)");
+        handOffVisual = ElementCompositionPreview::GetElementVisual(border);
+        ElementCompositionPreview::SetIsTranslationEnabled(border, true);
+        handOffVisual->Properties->InsertVector3(L"Translation", {20, 20, 0});
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);   // DComp property change callbacks are async
+
+    LOG_OUTPUT(L"Tapping the rendered Border (140..220) - expect hit");
+    TestServices::InputHelper->Tap(wf::Point(180, 180));
+    pointerPressedEvent->WaitForDefault();
+    pointerPressedEvent->Reset();
+
+    LOG_OUTPUT(L"Tapping where the layout offset would be counted twice (260..340) - expect miss");
+    TestServices::InputHelper->Tap(wf::Point(300, 300));
+    pointerPressedEvent->WaitForNoThrow(std::chrono::milliseconds(1000));
+    VERIFY_IS_FALSE(pointerPressedEvent->HasFired());
+    pointerPressedEvent->Reset();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Changing Translation facade to (30, 30, 56)");
+        border->Translation = {30, 30, 56};
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);
+
+    LOG_OUTPUT(L"Tapping the rendered Border (170..250), outside 140..220 - expect hit");
+    TestServices::InputHelper->Tap(wf::Point(235, 235));
+    pointerPressedEvent->WaitForDefault();
+    pointerPressedEvent->Reset();
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Setting the HandOff visual's Offset to (250, 40)");
+        handOffVisual->Offset = {250, 40, 0};
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);
+
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"Changing Translation facade to (40, 40, 56) and re-arranging in place");
+        border->Translation = {40, 40, 56};
+        border->InvalidateArrange();
+    });
+    wh->WaitForIdle();
+    wh->SynchronouslyTickUIThread(2);
+
+    LOG_OUTPUT(L"Tapping the rendered Border (310..390, 100..180) - expect hit");
+    TestServices::InputHelper->Tap(wf::Point(350, 140));
+    pointerPressedEvent->WaitForDefault();
+    pointerPressedEvent->Reset();
+
+    LOG_OUTPUT(L"Tapping where the layout offset would replace the app's Offset (180..260) - expect miss");
+    TestServices::InputHelper->Tap(wf::Point(220, 220));
+    pointerPressedEvent->WaitForNoThrow(std::chrono::milliseconds(1000));
+    VERIFY_IS_FALSE(pointerPressedEvent->HasFired());
+    pointerPressedEvent->Reset();
+}
+
 // Verifies TransformToVisual works properly on element with Projection and HandOff visual
 // This is a regression test
 void XamlWinRTCompInteropUnrestrictedTests::Projection1Internal()
@@ -3368,6 +3465,133 @@ void XamlWinRTCompInteropUnrestrictedTests::HandoffVisualLTEWUC()
 {
     WUCRenderingScopeGuard wucGuard(DCompRendering::WUCCompleteSynchronousCompTree);
     HandoffVisualLTEInternal();
+}
+
+void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLeaked()
+{
+    WUCRenderingScopeGuard wucGuard(DCompRendering::WUCCompleteSynchronousCompTree);
+    const auto& wh = TestServices::WindowHelper;
+
+    std::function<unsigned int(Visual^)> countDescendants = [&](Visual^ visual) -> unsigned int
+    {
+        unsigned int count = 0;
+        ContainerVisual^ container = dynamic_cast<ContainerVisual^>(visual);
+        if (container != nullptr)
+        {
+            auto iterator = container->Children->First();
+            while (iterator->HasCurrent)
+            {
+                count += 1 + countDescendants(iterator->Current);
+                iterator->MoveNext();
+            }
+        }
+        return count;
+    };
+
+    Grid^ grid = nullptr;
+    Visual^ handOffVisual = nullptr;
+    SpriteVisual^ appVisualBelow = nullptr;
+    SpriteVisual^ appVisualAbove = nullptr;
+    unsigned int initialCount = 0;
+
+    // Returns the position of the target in the descendants of the visual in drawing order, or -1 if not found.
+    std::function<int(Visual^, Visual^, int&)> findInDrawOrder = [&](Visual^ visual, Visual^ target, int& index) -> int
+    {
+        ContainerVisual^ container = dynamic_cast<ContainerVisual^>(visual);
+        if (container != nullptr)
+        {
+            auto iterator = container->Children->First();
+            while (iterator->HasCurrent)
+            {
+                if (iterator->Current == target)
+                {
+                    return index;
+                }
+                index++;
+                const int found = findInDrawOrder(iterator->Current, target, index);
+                if (found >= 0)
+                {
+                    return found;
+                }
+                iterator->MoveNext();
+            }
+        }
+        return -1;
+    };
+
+    auto verifyAppVisualOrder = [&]()
+    {
+        int index = 0;
+        const int belowIndex = findInDrawOrder(handOffVisual, appVisualBelow, index);
+        index = 0;
+        const int aboveIndex = findInDrawOrder(handOffVisual, appVisualAbove, index);
+        LOG_OUTPUT(L"App visuals in drawing order: below=%d above=%d.", belowIndex, aboveIndex);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(belowIndex, 0);
+        VERIFY_IS_GREATER_THAN(aboveIndex, belowIndex);
+    };
+
+    RunOnUIThread([&]()
+    {
+        grid = ref new Grid();
+        grid->Width = 100;
+        grid->Height = 100;
+        grid->CornerRadius = CornerRadiusHelper::FromUniformRadius(8);
+        grid->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
+
+        xaml_shapes::Rectangle^ child = ref new xaml_shapes::Rectangle();
+        child->Fill = ref new xaml_media::SolidColorBrush(mu::Colors::Blue);
+        grid->Children->Append(child);
+
+        Canvas^ root = ref new Canvas();
+        root->Children->Append(grid);
+        wh->WindowContent = root;
+
+        handOffVisual = ElementCompositionPreview::GetElementVisual(grid);
+        VERIFY_IS_NOT_NULL(handOffVisual);
+
+        // The app can add its own visuals to the hand off visual. This one is added before the rounded corner clip
+        // visual is created, so it ends up under the clip visual.
+        appVisualBelow = handOffVisual->Compositor->CreateSpriteVisual();
+        appVisualBelow->Size = wfn_::float2{ 10.0f, 10.0f };
+        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisualBelow);
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        // Added after the clip visual is created, so it's above the clip visual.
+        appVisualAbove = handOffVisual->Compositor->CreateSpriteVisual();
+        appVisualAbove->Size = wfn_::float2{ 10.0f, 10.0f };
+        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisualAbove);
+
+        initialCount = countDescendants(handOffVisual);
+        LOG_OUTPUT(L"Hand off visual has %u descendant visuals.", initialCount);
+        VERIFY_IS_GREATER_THAN(initialCount, 0u);
+        verifyAppVisualOrder();
+    });
+
+    for (int i = 0; i < 5; i++)
+    {
+        RunOnUIThread([&]() { grid->Visibility = Visibility::Collapsed; });
+        wh->WaitForIdle();
+        RunOnUIThread([&]() { grid->Visibility = Visibility::Visible; });
+        wh->WaitForIdle();
+    }
+
+    RunOnUIThread([&]()
+    {
+        const unsigned int finalCount = countDescendants(handOffVisual);
+        LOG_OUTPUT(L"Hand off visual has %u descendant visuals after toggling Visibility.", finalCount);
+        VERIFY_ARE_EQUAL(initialCount, finalCount);
+        verifyAppVisualOrder();
+
+        appVisualBelow = nullptr;
+        appVisualAbove = nullptr;
+        handOffVisual = nullptr;
+        grid = nullptr;
+        wh->WindowContent = nullptr;
+    });
+    wh->WaitForIdle();
 }
 
 void XamlWinRTCompInteropUnrestrictedTests::HandInClosedByXamlWUC()
@@ -4311,11 +4535,21 @@ void XamlWinRTCompInteropUnrestrictedTests::ElementCulling_Transform()
 void XamlWinRTCompInteropUnrestrictedTests::CompositorTest()
 {
     Window^ window = nullptr;
+    auto windowCleanup = wil::scope_exit([&]()
+    {
+        if (window != nullptr)
+        {
+            RunOnUIThread([&]()
+            {
+                window->Close();
+            });
+        }
+    });
 
     RunOnUIThread([&]()
     {
         LOG_OUTPUT(L"Getting Compositor from UI thread");
-        window = Microsoft::UI::Xaml::Window::Current;
+        window = ref new Window();
         auto compositor = window->Compositor;
         VERIFY_IS_NOT_NULL(compositor);
 

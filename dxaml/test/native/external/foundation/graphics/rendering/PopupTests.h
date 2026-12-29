@@ -25,8 +25,7 @@ public:
     TEST_METHOD_CLEANUP(TestCleanup)
 
     BEGIN_TEST_METHOD(WindowedPopupHasForcedBackground)
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")   // Crash
-        TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // TODO: Move windowed popups to lifted input
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
@@ -35,17 +34,17 @@ public:
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ParentedPopup_RTLSubtreeInLTRTreeWUC)
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // MockDComp shows an extra RTL transform
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ParentedPopup_RTLSubtreeInLTRTreeWUC_AnimatedOffset)
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // MockDComp shows an extra RTL transform
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(ParentedPopup_RTLSubtreeInLTRTreeWUC_HandoffVisual)
-        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"UAP")   // MockDComp shows an extra RTL transform
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
     END_TEST_METHOD()
 
@@ -88,6 +87,11 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(WindowedPopupInputScaleAtOrigin)
+        TEST_METHOD_PROPERTY(L"Ignore", L"TRUE") // The popup input adapter misses scale compensation when its offset remains (0, 0) on first open.
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(NoXamlRoot)
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
@@ -95,6 +99,10 @@ public:
     BEGIN_TEST_METHOD(CloseWindowWithPopupOpen)
         TEST_METHOD_PROPERTY(L"Description", L"Closes the window when it has a popup open to confirm it doesn't crash.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(EffectiveViewportWalkWhileReopeningPopup)
+        TEST_METHOD_PROPERTY(L"Description", L"Reopens a popup that was closed while kept visible, and runs layout from GettingFocus while Open still has it marked as unloading. The popup root's viewport walk then finds no open popup for the child.")
     END_TEST_METHOD()
 
 private:
@@ -106,4 +114,3 @@ private:
 };
 
 } } } } } }
-

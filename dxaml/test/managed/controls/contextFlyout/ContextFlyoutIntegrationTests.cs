@@ -49,7 +49,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyCorrectFlyoutOpensOnParentAndChild0()
         {
             // No flyouts
@@ -62,7 +62,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyCorrectFlyoutOpensOnParentAndChild1()
         {
             // Both child & parent have flyout, NO drag
@@ -75,7 +75,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyCorrectFlyoutOpensOnParentAndChild2()
         {
             // Both child & parent have flyout, WITH drag
@@ -88,7 +88,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyCorrectFlyoutOpensOnParentAndChild3()
         {
             // Only child has flyout, NO drag
@@ -101,7 +101,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyCorrectFlyoutOpensOnParentAndChild4()
         {
             // Only child has flyout, WITH drag
@@ -114,7 +114,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyCorrectFlyoutOpensOnParentAndChild5()
         {
             // Only parent has flyout, NO drag
@@ -127,7 +127,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:ExcludeOn", "WindowsCore")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyCorrectFlyoutOpensOnParentAndChild6()
         {
             // Only parent has flyout, WITH drag
@@ -358,7 +358,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
 
         [TestMethod]
         [TestProperty("TestPass:IncludeOnlyOn", "Desktop")]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyContextRequestedCanBeFiredWithPen()
         {
             Grid root = null;
@@ -399,7 +399,7 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
         }
 
         [TestMethod]
-        [TestProperty("Hosting:Mode", "UAP")]
+        [TestProperty("Hosting:Mode", "WPF")]
         public void VerifyContextRequestedEventCanBeSeenWhenHandled()
         {
             Grid root = null;
@@ -424,14 +424,42 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ContextFlyout
             });
             TestServices.WindowHelper.WaitForIdle();
 
+            // Let the mouse arrive before pressing the button. If it hasn't, for example because the pen of the previous test
+            // is still active, the move and the press are merged into one update. Xaml then raises no PointerPressed, and
+            // without that there is no right-tap to request the context menu. That pen can enter the border too, so only the
+            // mouse counts.
+            using (var mouseEnteredEvent = new AutoResetEvent(false))
+            {
+                PointerEventHandler onPointerEntered = (s, e) =>
+                {
+                    if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse)
+                    {
+                        mouseEnteredEvent.Set();
+                    }
+                };
+
+                UIExecutor.Execute(() => { border.PointerEntered += onPointerEntered; });
+                try
+                {
+                    TestServices.InputHelper.MoveMouse(border);
+                    Verify.IsTrue(mouseEnteredEvent.WaitOne(TimeSpan.FromSeconds(10)), "The mouse should enter the border.");
+                }
+                finally
+                {
+                    UIExecutor.Execute(() => { border.PointerEntered -= onPointerEntered; });
+                }
+            }
+
             using (var borderContextRequested = new EventTester<Border, ContextRequestedEventArgs>(border, "ContextRequested", contextRequestedHandler))
             using (var rootContextRequested = EventTester<Grid, ContextRequestedEventArgs>.FromRoutedEvent(root, "ContextRequested", (t, u) => { } /*No action required*/))
             {
-                TestServices.InputHelper.ClickMouseButton(MouseButton.Right, border);
+                TestServices.InputHelper.MouseButtonDown(border, 0, 0, MouseButton.Right);
                 TestServices.WindowHelper.WaitForIdle();
+                TestServices.InputHelper.MouseButtonUp(border, 0, 0, MouseButton.Right);
 
                 borderContextRequested.Wait();
                 rootContextRequested.Wait();
+                TestServices.WindowHelper.WaitForIdle();
                 UIExecutor.Execute(() =>
                 {
                     Verify.IsTrue(rootContextRequested.HasFired);

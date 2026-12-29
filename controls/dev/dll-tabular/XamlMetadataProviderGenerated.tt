@@ -21,11 +21,14 @@
 namespace {
 
 template <typename Factory>
+Factory GetFactory(_In_ PCWSTR typeName);
+
+template <typename Factory>
 winrt::IInspectable ActivateInstanceWithFactory(_In_ PCWSTR typeName)
 {
     auto factory = GetFactory<Factory>(typeName);
     winrt::IInspectable inner;
-    return factory.as<Factory>().CreateInstance(nullptr, inner);
+    return factory.template as<Factory>().CreateInstance(nullptr, inner);
 }
 
 template <typename Factory>
@@ -198,6 +201,7 @@ struct Entry
         typesToClearDependencyProperties
             .Where(x => File.Exists(Path.Combine(propertiesHeadersDirectory, x.Name + ".properties.h")))
             .OrderBy(x => x.Name);
+    bool tableViewIncluded = RegisteredTypes.Keys.Contains("Microsoft.UI.Xaml.Controls.Tabular.TableView");
     
     WriteLine("");
     
@@ -206,8 +210,13 @@ struct Entry
         WriteLine("#include \"" + type.Name + ".properties.h\"");
     }
 
-    // A non-generated file defines its own ClearProperties method that we'll need to manually include.
-    WriteLine("#include \"TableViewToolTipHelpers.h\"");
+    if (tableViewIncluded)
+    {
+        // A non-generated file defines its own ClearProperties method that we'll need to manually include.
+        WriteLine("#include \"TableView.h\"");
+        WriteLine("#include \"TableViewToolTipHelpers.h\"");
+        WriteLine("#include \"TableViewColumn.h\"");
+    }
 
     // The Tabular controls DLL hosts only TableView + its primitives; the MUXC-only helpers
     // (AutoSuggestBoxHelper / ComboBoxHelper / RecyclePool / RevealBrush) that the full MUXC
@@ -228,8 +237,13 @@ namespace {
         // The Tabular controls DLL hosts only TableView + its primitives; the MUXC-only helpers
         // (AutoSuggestBoxHelper / ComboBoxHelper / RecyclePool / RevealBrush) are intentionally omitted.
         //
-        // A non-generated file defines its own ClearProperties method that we'll need to manually call.
-        WriteLine("TableViewDetails::ClearCellToolTipProperties();");
+        if (tableViewIncluded)
+        {
+            // A non-generated file defines its own ClearProperties method that we'll need to manually call.
+            WriteLine("TableViewDetails::ClearCellToolTipProperties();");
+            WriteLine("TableView::ClearResourceProperties();");
+            WriteLine("TableViewColumn::ClearDisplayMemberProperties();");
+        }
     });
     WriteLine("");
 #>

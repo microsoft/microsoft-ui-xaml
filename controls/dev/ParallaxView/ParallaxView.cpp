@@ -116,6 +116,8 @@ winrt::Size ParallaxView::ArrangeOverride(winrt::Size const& finalSize)
 
             switch (childAsFE.HorizontalAlignment())
             {
+            case winrt::HorizontalAlignment::Left:
+                break;
             case winrt::HorizontalAlignment::Center:
                 offset = (finalSize.Width - finalRect.Width) / 2.0f;
                 break;
@@ -135,6 +137,8 @@ winrt::Size ParallaxView::ArrangeOverride(winrt::Size const& finalSize)
 
             switch (childAsFE.VerticalAlignment())
             {
+            case winrt::VerticalAlignment::Top:
+                break;
             case winrt::VerticalAlignment::Center:
                 offset = (finalSize.Height - finalRect.Height) / 2.0f;
                 break;
@@ -547,7 +551,8 @@ void ParallaxView::UpdateEndOffsetExpression(winrt::Orientation orientation)
 // Updates the parallaxing composition animation.
 void ParallaxView::UpdateExpressionAnimation(winrt::Orientation orientation)
 {
-    if (m_scrollInputHelper && m_scrollInputHelper->TargetElement() && m_scrollInputHelper->SourcePropertySet())
+    if (m_scrollInputHelper && m_scrollInputHelper->TargetElement() && m_scrollInputHelper->SourcePropertySet() &&
+        (HorizontalShift() != 0.0 || VerticalShift() != 0.0))
     {
         winrt::Visual targetVisual = winrt::ElementCompositionPreview::GetElementVisual(m_scrollInputHelper->TargetElement());
         if (m_targetVisual != targetVisual)

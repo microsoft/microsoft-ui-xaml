@@ -180,10 +180,18 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="$(WinUIVersion)" />
     <!-- Keep component package build targets (needed for SelfContained/adhocappreg pipeline).
-         The previous ExcludeAssets="build;buildTransitive" approach broke activatable class registration. -->
-    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="$(FoundationPackageVersion)" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="$(IXPPackageVersion)" />
-    <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="$(BasePackageVersion)" />
+         The previous ExcludeAssets="build;buildTransitive" approach broke activatable class registration.
+         Non-Official mono-build component packages in local packagestore are test-signed; scope NU3018
+         suppression strictly to those packages and only when AllowTestSignedMonoBuildPackages=true. -->
+    <PackageReference Include="Microsoft.WindowsAppSDK.Foundation" Version="$(FoundationPackageVersion)">
+      <NoWarn Condition="'$(AllowTestSignedMonoBuildPackages)' == 'true'">NU3018</NoWarn>
+    </PackageReference>
+    <PackageReference Include="Microsoft.WindowsAppSDK.InteractiveExperiences" Version="$(IXPPackageVersion)">
+      <NoWarn Condition="'$(AllowTestSignedMonoBuildPackages)' == 'true'">NU3018</NoWarn>
+    </PackageReference>
+    <PackageReference Include="Microsoft.WindowsAppSDK.Base" Version="$(BasePackageVersion)">
+      <NoWarn Condition="'$(AllowTestSignedMonoBuildPackages)' == 'true'">NU3018</NoWarn>
+    </PackageReference>
     <!-- <PackageReference Include="Microsoft.Web.WebView2" Version="$(WebView2PackageVersion)" >
        <ExcludeAssets>all</ExcludeAssets>
     </PackageReference> -->

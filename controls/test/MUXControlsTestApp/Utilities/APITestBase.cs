@@ -64,6 +64,9 @@ namespace MUXControlsTestApp.Utilities
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.OptimizeApplyStyles));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.DefaultStyleOptimizations));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.DeferContextFlyoutInit));
+            Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.GamepadKeyRouting));
+            Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.CollectionMoveNotifications));
+            Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.SymbolIconNoGridOptimization));
         }
 
         public void UpdateXamlOptionalChanges()
@@ -170,8 +173,30 @@ namespace MUXControlsTestApp.Utilities
                         {
                             changeId = XamlChangeId.DeferContextFlyoutInit;
                         }
+                        else if (string.Equals(name, "GamepadKeyRouting", StringComparison.OrdinalIgnoreCase))
+                        {
+                            changeId = XamlChangeId.GamepadKeyRouting;
+                        }
+                        else if (string.Equals(name, "CollectionMoveNotifications", StringComparison.OrdinalIgnoreCase))
+                        {
+                            changeId = XamlChangeId.CollectionMoveNotifications;
+                        }
+                        else if (string.Equals(name, "SymbolIconNoGridOptimization", StringComparison.OrdinalIgnoreCase))
+                        {
+                            changeId = XamlChangeId.SymbolIconNoGridOptimization;
+                        }
 
                         Verify.AreNotEqual(changeId, XamlChangeId._Reserved, "Unknown XamlChangeId: " + name);
+
+                        if (changeId == XamlChangeId.GamepadKeyRouting && !enabled)
+                        {
+                            // Gamepad key routing is applied to the process by Application.Start(), which has
+                            // already run by the time test setup reads this property. Clearing the optional
+                            // change here only updates the bit, leaving the process still routing gamepad input
+                            // as keys, so the test would silently run against the wrong configuration.
+                            Verify.Fail("XamlOptionalChanges test override cannot disable GamepadKeyRouting: the " +
+                                "process-wide routing setting is already applied by Application.Start().");
+                        }
 
                         xamlOptionalChanges.Add(changeId, enabled);
                         pos = sepPos + 1;

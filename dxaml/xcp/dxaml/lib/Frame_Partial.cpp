@@ -10,6 +10,7 @@
 //      cache size is 10.
 
 #include "precomp.h"
+#include "XamlTelemetry.h"
 #include "Frame.g.h"
 #include "Page.g.h"
 #include "NavigationFailedEventArgs.g.h"
@@ -144,6 +145,9 @@ Frame::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         case KnownPropertyIndex::Frame_CacheSize:
             transientCacheSize = static_cast<UINT>(args.m_pNewValue->AsSigned());    // We use AsEnum for all unsigned integers
             IFC(m_upNavigationCache->ChangeTransientCacheSize(transientCacheSize));
+            break;
+
+        default:
             break;
     }
 
@@ -827,7 +831,7 @@ Frame::RaiseNavigated(
     IFC(GetNavigatedEventSourceNoRef(&pEventSource));
     IFC(pEventSource->Raise(ctl::as_iinspectable(this), spINavigationEventArgs.Get()));
 
-    TraceFrameNavigatedInfo(WindowsGetStringRawBuffer(descriptor, NULL), static_cast<const unsigned char>(navigationMode));
+    XamlTelemetry::FrameNavigated(GetHandle(), WindowsGetStringRawBuffer(descriptor, NULL), static_cast<uint8_t>(navigationMode));
 
 Cleanup:
     RRETURN(hr);
@@ -858,7 +862,7 @@ Frame::RaiseNavigating(
 
     IFC(spINavigatingCancelEventArgs->get_Cancel(pIsCanceled));
 
-    TraceFrameNavigatingInfo(WindowsGetStringRawBuffer(descriptor, NULL), static_cast<const unsigned char>(navigationMode));
+    XamlTelemetry::FrameNavigating(GetHandle(), WindowsGetStringRawBuffer(descriptor, NULL), static_cast<uint8_t>(navigationMode));
 
 Cleanup:
     RRETURN(hr);

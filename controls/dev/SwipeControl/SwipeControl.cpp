@@ -776,7 +776,7 @@ void SwipeControl::DismissSwipeOnAnExternalTap(winrt::Point const& tapPoint)
     const auto transformedElementOrigin = transform.TransformPoint(p);
 
     // If point is not within the item's bounds, close it.
-    if (*this && tapPoint.X < transformedElementOrigin.X || tapPoint.Y < transformedElementOrigin.Y ||
+    if ((*this && tapPoint.X < transformedElementOrigin.X) || tapPoint.Y < transformedElementOrigin.Y ||
         (static_cast<double>(tapPoint.X) - transformedElementOrigin.X) > ActualWidth() ||
         (static_cast<double>(tapPoint.Y) - transformedElementOrigin.Y) > ActualHeight())
     {
@@ -828,7 +828,7 @@ void SwipeControl::InitializeInteractionTracker()
 
     if (!m_compositor)
     {
-        m_compositor.set(winrt::ElementCompositionPreview::GetElementVisual(m_rootGrid.get()).Compositor());
+        m_compositor.set(winrt::CompositionTarget::GetCompositorForCurrentThread());
     }
 
     const auto element = FindVisualInteractionSourceElement();

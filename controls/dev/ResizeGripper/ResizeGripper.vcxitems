@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="$(MSBuildThisFileDirectory)..\Generated\ResizeGripper.properties.h" />
+    <ClInclude Include="$(MSBuildThisFileDirectory)DragEscapeHook.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ResizeGripper.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ResizeGripperAutomationPeer.h" />
     <ClInclude Include="$(MSBuildThisFileDirectory)ResizeGripperDragCompletedEventArgs.h" />
@@ -37,6 +38,10 @@
     <Page Include="$(MSBuildThisFileDirectory)ResizeGripper.xaml">
       <Version>RS1</Version>
       <Type>StylePerf2026</Type>
+    </Page>
+    <!-- Must be a ThemeResources page, or its keys never reach the generated themeresources.xaml. -->
+    <Page Include="$(MSBuildThisFileDirectory)ResizeGripper_themeresources.xaml">
+      <Type>ThemeResources</Type>
     </Page>
   </ItemGroup>
   <ItemGroup>

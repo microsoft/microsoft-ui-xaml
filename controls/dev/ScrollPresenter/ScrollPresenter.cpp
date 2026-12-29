@@ -277,7 +277,7 @@ winrt::IScrollController ScrollPresenter::HorizontalScrollController() const
 
 void ScrollPresenter::HorizontalScrollController(winrt::IScrollController const& value)
 {
-    SCROLLPRESENTER_TRACE_INFO(*this, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    SCROLLPRESENTER_TRACE_INFO(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
 
     if (m_horizontalScrollController)
     {
@@ -346,7 +346,7 @@ winrt::IScrollController ScrollPresenter::VerticalScrollController() const
 
 void ScrollPresenter::VerticalScrollController(winrt::IScrollController const& value)
 {
-    SCROLLPRESENTER_TRACE_INFO(*this, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    SCROLLPRESENTER_TRACE_INFO(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
 
     if (m_verticalScrollController)
     {
@@ -649,8 +649,6 @@ winrt::Size ScrollPresenter::MeasureOverride(winrt::Size const& availableSize)
 
             if (contentAsFE)
             {
-                const winrt::Thickness contentMargin = contentAsFE.Margin();
-
                 if (m_contentOrientation == winrt::ScrollingContentOrientation::Vertical || m_contentOrientation == winrt::ScrollingContentOrientation::None)
                 {
                     // Even though the content's Width is constrained, take into account the MinWidth, Width and MaxWidth values
@@ -716,7 +714,7 @@ winrt::Size ScrollPresenter::ArrangeOverride(winrt::Size const& finalSize)
 
         const winrt::Thickness contentMargin = [contentAsFE]()
             {
-                return contentAsFE ? contentAsFE.Margin() : winrt::Thickness{ 0 };
+                return contentAsFE ? contentAsFE.Margin() : winrt::Thickness{};
             }();
 
         const bool wasContentArrangeWidthStretched = [contentAsFE, contentArrangeSize, viewport]()
@@ -940,21 +938,7 @@ winrt::Size ScrollPresenter::ArrangeOverride(winrt::Size const& finalSize)
         renderSizeChanged = content.RenderSize() != oldRenderSize;
     }
 
-    // Set a rectangular clip on this ScrollPresenter the same size as the arrange
-    // rectangle so the content does not render beyond it.
-    auto rectangleGeometry = Clip().as<winrt::RectangleGeometry>();
-
-    if (!rectangleGeometry)
-    {
-        // Ensure that this ScrollPresenter has a rectangular clip.
-        winrt::RectangleGeometry newRectangleGeometry;
-        Clip(newRectangleGeometry);
-
-        rectangleGeometry = newRectangleGeometry;
-    }
-
-    const winrt::Rect newClipRect{ 0.0f, 0.0f, viewport.Width, viewport.Height };
-    rectangleGeometry.Rect(newClipRect);
+    UpdateViewportClip(viewport);
 
     if (layoutRoundFactorChanged)
     {
@@ -1172,9 +1156,9 @@ void ScrollPresenter::RequestIgnored(
 void ScrollPresenter::ValuesChanged(
     const winrt::InteractionTrackerValuesChangedArgs& args)
 {
+#ifdef DBG
     const bool isScrollPresenterTracingEnabled = IsScrollPresenterTracingEnabled();
 
-#ifdef DBG
     if (isScrollPresenterTracingEnabled || ScrollPresenterTrace::s_IsDebugOutputEnabled || ScrollPresenterTrace::s_IsVerboseDebugOutputEnabled)
     {
         SCROLLPRESENTER_TRACE_INFO_ENABLED(isScrollPresenterTracingEnabled /*includeTraceLogging*/, *this, L"%s[0x%p](RequestId: %d, View: %f, %f, %f)\n",
@@ -1600,7 +1584,7 @@ void ScrollPresenter::ComputeBringIntoViewTargetOffsetsFromRequestEventArgs(
         METH_NAME, this,
         requestEventArgs.HorizontalAlignmentRatio(), requestEventArgs.VerticalAlignmentRatio(),
         requestEventArgs.HorizontalOffset(), requestEventArgs.VerticalOffset(),
-        TypeLogging::RectToString(requestEventArgs.TargetRect()).c_str(), requestEventArgs.TargetElement());
+        TypeLogging::RectToString(requestEventArgs.TargetRect()).c_str(), winrt::get_abi(requestEventArgs.TargetElement()));
 
     ComputeBringIntoViewTargetOffsets(
         content,
@@ -1636,7 +1620,7 @@ void ScrollPresenter::ComputeBringIntoViewUpdatedTargetOffsets(
         METH_NAME, this,
         horizontalAlignmentRatio, verticalAlignmentRatio,
         horizontalOffset, verticalOffset,
-        TypeLogging::RectToString(elementRect).c_str(), element);
+        TypeLogging::RectToString(elementRect).c_str(), winrt::get_abi(element));
 
     ComputeBringIntoViewTargetOffsets(
         content,
@@ -1895,7 +1879,7 @@ void ScrollPresenter::EnsureScrollControllerVisualInteractionSource(
     const winrt::Visual& panningElementAncestorVisual,
     ScrollPresenterDimension dimension)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, panningElementAncestorVisual, dimension);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(panningElementAncestorVisual), dimension);
 
     MUX_ASSERT(dimension == ScrollPresenterDimension::HorizontalScroll || dimension == ScrollPresenterDimension::VerticalScroll);
     MUX_ASSERT(m_interactionTracker);
@@ -2233,6 +2217,10 @@ void ScrollPresenter::UpdateSnapPointsIgnoredValue(
         case ScrollPresenterDimension::ZoomFactor:
             m_interactionTracker.ConfigureScaleInertiaModifiers(modifiers);
             break;
+        case ScrollPresenterDimension::HorizontalZoomFactor:
+        case ScrollPresenterDimension::VerticalZoomFactor:
+        case ScrollPresenterDimension::Scroll:
+            break;
         }
     }
 }
@@ -2309,9 +2297,6 @@ void ScrollPresenter::SetupInteractionTrackerZoomFactorBoundaries(
 {
     MUX_ASSERT(m_interactionTracker);
 
-#ifdef DBG
-    const float oldMinZoomFactorDbg = m_interactionTracker.MinScale();
-#endif //DBG
     const float oldMaxZoomFactor = m_interactionTracker.MaxScale();
 
     minZoomFactor = std::max(0.0, minZoomFactor);
@@ -3280,7 +3265,7 @@ winrt::CompositionAnimation ScrollPresenter::GetPositionAnimation(
     const winrt::float2 endPosition = ComputePositionFromOffsets(zoomedHorizontalOffset, zoomedVerticalOffset);
 
     positionAnimation.InsertKeyFrame(1.0f, winrt::float3(endPosition, 0.0f));
-    positionAnimation.Duration(winrt::TimeSpan::duration(std::clamp(distance * unitDuration, minDuration, maxDuration) * 10000));
+    positionAnimation.Duration(winrt::TimeSpan(std::clamp(distance * unitDuration, minDuration, maxDuration) * 10000));
 
     const winrt::float2 startPosition{ m_interactionTracker.Position().x, m_interactionTracker.Position().y };
 
@@ -3337,7 +3322,7 @@ winrt::CompositionAnimation ScrollPresenter::GetZoomFactorAnimation(
 #endif
 
     zoomFactorAnimation.InsertKeyFrame(1.0f, zoomFactor);
-    zoomFactorAnimation.Duration(winrt::TimeSpan::duration(std::clamp(distance * unitDuration, minDuration, maxDuration) * 10000));
+    zoomFactorAnimation.Duration(winrt::TimeSpan(std::clamp(distance * unitDuration, minDuration, maxDuration) * 10000));
 
     return RaiseZoomAnimationStarting(zoomFactorAnimation, zoomFactor, centerPoint, zoomFactorChangeCorrelationId);
 }
@@ -3732,7 +3717,10 @@ void ScrollPresenter::ValidateZoomFactoryBoundary(double value)
 {
     if (!IsZoomFactorBoundaryValid(value))
     {
-        throw winrt::hresult_error(E_INVALIDARG);
+        throw winrt::hresult_invalid_argument(
+            StringUtil::FormatString(
+                L"Zoom-factor boundary must be finite; received %1!s!.",
+                winrt::to_hstring(value).c_str()));
     }
 }
 
@@ -3761,7 +3749,10 @@ void ScrollPresenter::ValidateAnchorRatio(double value)
 {
     if (!IsAnchorRatioValid(value))
     {
-        throw winrt::hresult_error(E_INVALIDARG);
+        throw winrt::hresult_invalid_argument(
+            StringUtil::FormatString(
+                L"Anchor ratio must be NaN or between 0 and 1 inclusive; received %1!s!.",
+                winrt::to_hstring(value).c_str()));
     }
 }
 
@@ -4053,6 +4044,10 @@ void ScrollPresenter::OnPropertyChanged(
         m_contentOrientation = ContentOrientation();
 
         InvalidateMeasure();
+    }
+    else if (dependencyProperty == s_CanContentRenderOutsideBoundsProperty)
+    {
+        InvalidateArrange();
     }
     else if (dependencyProperty == s_HorizontalAnchorRatioProperty ||
         dependencyProperty == s_VerticalAnchorRatioProperty)
@@ -4412,7 +4407,7 @@ void ScrollPresenter::OnBringIntoViewRequestedHandler(
         args.AnimationDesired(), args.Handled(),
         args.HorizontalAlignmentRatio(), args.VerticalAlignmentRatio(),
         args.HorizontalOffset(), args.VerticalOffset(),
-        TypeLogging::RectToString(args.TargetRect()).c_str(), args.TargetElement());
+        TypeLogging::RectToString(args.TargetRect()).c_str(), winrt::get_abi(args.TargetElement()));
 
     winrt::UIElement content = Content();
 
@@ -4653,7 +4648,7 @@ void ScrollPresenter::OnScrollControllerPanningInfoPanRequested(
     const winrt::IScrollControllerPanningInfo& sender,
     const winrt::ScrollControllerPanRequestedEventArgs& args)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, sender);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(sender));
 
     MUX_ASSERT(sender == m_horizontalScrollControllerPanningInfo.get() || sender == m_verticalScrollControllerPanningInfo.get());
 
@@ -4704,7 +4699,7 @@ void ScrollPresenter::OnScrollControllerPanningInfoChanged(
     const winrt::IScrollControllerPanningInfo& sender,
     const winrt::IInspectable& /*args*/)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, sender);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(sender));
 
     MUX_ASSERT(sender == m_horizontalScrollControllerPanningInfo.get() || sender == m_verticalScrollControllerPanningInfo.get());
 
@@ -4756,7 +4751,7 @@ void ScrollPresenter::OnScrollControllerScrollToRequested(
     const winrt::IScrollController& sender,
     const winrt::ScrollControllerScrollToRequestedEventArgs& args)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, sender);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(sender));
     MUX_ASSERT(sender == m_horizontalScrollController.get() || sender == m_verticalScrollController.get());
 
     const bool isFromHorizontalScrollController = sender == m_horizontalScrollController.get();
@@ -4815,7 +4810,7 @@ void ScrollPresenter::OnScrollControllerScrollByRequested(
     const winrt::IScrollController& sender,
     const winrt::ScrollControllerScrollByRequestedEventArgs& args)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, sender);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(sender));
     MUX_ASSERT(sender == m_horizontalScrollController.get() || sender == m_verticalScrollController.get());
 
     const bool isFromHorizontalScrollController = sender == m_horizontalScrollController.get();
@@ -4874,7 +4869,7 @@ void ScrollPresenter::OnScrollControllerAddScrollVelocityRequested(
     const winrt::IScrollController& sender,
     const winrt::ScrollControllerAddScrollVelocityRequestedEventArgs& args)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, sender);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(sender));
     MUX_ASSERT(sender == m_horizontalScrollController.get() || sender == m_verticalScrollController.get());
 
     const bool isFromHorizontalScrollController = sender == m_horizontalScrollController.get();
@@ -5062,7 +5057,7 @@ bool ScrollPresenter::SnapPointsViewportChangedHelper(
 
     for (T snapPoint : snapPoints)
     {
-        winrt::SnapPointBase winrtSnapPointBase = snapPoint.as<winrt::SnapPointBase>();
+        winrt::SnapPointBase winrtSnapPointBase = snapPoint.template as<winrt::SnapPointBase>();
         SnapPointBase* snapPointBase = winrt::get_self<SnapPointBase>(winrtSnapPointBase);
 
         snapPointsNeedViewportUpdates |= snapPointBase->OnUpdateViewport(viewport);
@@ -5092,7 +5087,7 @@ void ScrollPresenter::SnapPointsVectorChangedHelper(
         {
             insertedItem = snapPoints.GetAt(args.Index());
 
-            winrt::SnapPointBase winrtSnapPointBase = insertedItem.as<winrt::SnapPointBase>();
+            winrt::SnapPointBase winrtSnapPointBase = insertedItem.template as<winrt::SnapPointBase>();
             SnapPointBase* snapPointBase = winrt::get_self<SnapPointBase>(winrtSnapPointBase);
 
             // Newly inserted scroll snap point is provided the viewport size, for the case it's not near-aligned.
@@ -5168,12 +5163,12 @@ void ScrollPresenter::SnapPointsVectorItemInsertedHelper(
         return;
     }
 
-    winrt::SnapPointBase winrtInsertedItem = insertedItem->SnapPoint().as<winrt::SnapPointBase>();
+    winrt::SnapPointBase winrtInsertedItem = insertedItem->SnapPoint().template as<winrt::SnapPointBase>();
     auto lowerBound = snapPointsSet->lower_bound(insertedItem);
 
     if (lowerBound != snapPointsSet->end())
     {
-        winrt::SnapPointBase winrtSnapPointBase = (*lowerBound)->SnapPoint().as<winrt::SnapPointBase>();
+        winrt::SnapPointBase winrtSnapPointBase = (*lowerBound)->SnapPoint().template as<winrt::SnapPointBase>();
         SnapPointBase* lowerSnapPoint = winrt::get_self<SnapPointBase>(winrtSnapPointBase);
 
         if (*lowerSnapPoint == winrt::get_self<SnapPointBase>(winrtInsertedItem))
@@ -5185,7 +5180,7 @@ void ScrollPresenter::SnapPointsVectorItemInsertedHelper(
     }
     if (lowerBound != snapPointsSet->end())
     {
-        winrt::SnapPointBase winrtSnapPointBase = (*lowerBound)->SnapPoint().as<winrt::SnapPointBase>();
+        winrt::SnapPointBase winrtSnapPointBase = (*lowerBound)->SnapPoint().template as<winrt::SnapPointBase>();
         SnapPointBase* upperSnapPoint = winrt::get_self<SnapPointBase>(winrtSnapPointBase);
 
         if (*upperSnapPoint == winrt::get_self<SnapPointBase>(winrtInsertedItem))
@@ -5469,6 +5464,7 @@ void ScrollPresenter::UpdateUnzoomedExtentAndViewport(
             horizontalSnapPoints,
             m_viewportWidth);
         MUX_ASSERT(horizontalSnapPointsNeedViewportUpdates);
+        UNREFERENCED_PARAMETER(horizontalSnapPointsNeedViewportUpdates);
 
         RegenerateSnapPointsSet(horizontalSnapPoints, &m_sortedConsolidatedHorizontalSnapPoints);
         SetupSnapPoints(&m_sortedConsolidatedHorizontalSnapPoints, ScrollPresenterDimension::HorizontalScroll);
@@ -5483,6 +5479,7 @@ void ScrollPresenter::UpdateUnzoomedExtentAndViewport(
             verticalSnapPoints,
             m_viewportHeight);
         MUX_ASSERT(verticalSnapPointsNeedViewportUpdates);
+        UNREFERENCED_PARAMETER(verticalSnapPointsNeedViewportUpdates);
 
         RegenerateSnapPointsSet(verticalSnapPoints, &m_sortedConsolidatedVerticalSnapPoints);
         SetupSnapPoints(&m_sortedConsolidatedVerticalSnapPoints, ScrollPresenterDimension::VerticalScroll);
@@ -5659,6 +5656,44 @@ void ScrollPresenter::UpdateManipulationRedirectionMode()
     }
 }
 
+void ScrollPresenter::UpdateViewportClip(const winrt::Size& viewport)
+{
+    const winrt::Rect viewportRect{ 0.0f, 0.0f, viewport.Width, viewport.Height };
+
+    if (m_viewportClip)
+    {
+        m_viewportClip.get().Rect(viewportRect);
+    }
+
+    const auto currentClip = Clip();
+
+    if (currentClip && (!m_viewportClip || currentClip != m_viewportClip.get()))
+    {
+        return;
+    }
+
+    if (CanContentRenderOutsideBounds())
+    {
+        if (m_viewportClip && currentClip == m_viewportClip.get())
+        {
+            Clip(nullptr);
+        }
+
+        return;
+    }
+
+    if (!m_viewportClip)
+    {
+        m_viewportClip.set(winrt::RectangleGeometry());
+        m_viewportClip.get().Rect(viewportRect);
+    }
+
+    if (!currentClip)
+    {
+        Clip(m_viewportClip.get());
+    }
+}
+
 void ScrollPresenter::OnContentSizeChanged(const winrt::UIElement& content)
 {
     SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
@@ -5777,7 +5812,7 @@ void ScrollPresenter::ChangeOffsetsPrivate(
             bringIntoViewRequestedEventArgs.HorizontalAlignmentRatio(), bringIntoViewRequestedEventArgs.VerticalAlignmentRatio(),
             bringIntoViewRequestedEventArgs.HorizontalOffset(), bringIntoViewRequestedEventArgs.VerticalOffset(),
             TypeLogging::RectToString(bringIntoViewRequestedEventArgs.TargetRect()).c_str(),
-            bringIntoViewRequestedEventArgs.TargetElement());
+            winrt::get_abi(bringIntoViewRequestedEventArgs.TargetElement()));
     }
 #endif
 
@@ -5830,6 +5865,9 @@ void ScrollPresenter::ChangeOffsetsPrivate(
         }
         break;
     }
+    case winrt::ScrollingAnimationMode::Auto:
+        MUX_ASSERT(false);
+        break;
     }
 
     if (!Content())
@@ -6068,15 +6106,14 @@ void ScrollPresenter::ChangeZoomFactorPrivate(
         }
         break;
     }
+    case winrt::ScrollingAnimationMode::Auto:
+        MUX_ASSERT(false);
+        break;
     }
 
     // When the ScrollPresenter is not loaded or not set up yet (delayOperation==True), delay the zoomFactor change request until it gets loaded.
     // OnCompositionTargetRendering will launch the delayed changes at that point.
     bool delayOperation = !IsLoadedAndSetUp();
-
-    // Set to True when workaround for RS5 InteractionTracker bug 18827625 was applied (i.e. on-going TryUpdateScaleWithAnimation operation
-    // is interrupted with TryUpdateScale operation).
-    bool scaleChangeWithAnimationInterrupted = false;
 
     com_ptr<ScrollingZoomOptions> optionsClone{ nullptr };
 
@@ -6201,7 +6238,7 @@ void ScrollPresenter::ChangeZoomFactorWithAdditionalVelocityPrivate(
 
 void ScrollPresenter::ProcessDequeuedViewChange(std::shared_ptr<InteractionTrackerAsyncOperation> interactionTrackerAsyncOperation)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, interactionTrackerAsyncOperation);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, interactionTrackerAsyncOperation.get());
 
     MUX_ASSERT(IsLoadedAndSetUp());
     MUX_ASSERT(!interactionTrackerAsyncOperation->IsQueued());
@@ -6284,6 +6321,7 @@ void ScrollPresenter::ProcessOffsetsChange(
     double zoomedHorizontalOffset = offsetsChange->ZoomedHorizontalOffset();
     double zoomedVerticalOffset = offsetsChange->ZoomedVerticalOffset();
     winrt::ScrollingScrollOptions options = offsetsChange->Options().try_as<winrt::ScrollingScrollOptions>();
+    const bool isBringIntoViewRequest = (static_cast<char>(operationTrigger) & static_cast<char>(InteractionTrackerAsyncOperationTrigger::BringIntoViewRequest)) != 0;
 
     SCROLLPRESENTER_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_DBL, METH_NAME, this,
         L"zoomedHorizontalOffset",
@@ -6300,7 +6338,7 @@ void ScrollPresenter::ProcessOffsetsChange(
 
     animationMode = GetComputedAnimationMode(animationMode);
 
-    if (static_cast<char>(operationTrigger) & static_cast<char>(InteractionTrackerAsyncOperationTrigger::BringIntoViewRequest))
+    if (isBringIntoViewRequest)
     {
         if (winrt::UIElement content = Content())
         {
@@ -6331,6 +6369,8 @@ void ScrollPresenter::ProcessOffsetsChange(
 
     switch (offsetsChange->ViewKind())
     {
+    case ScrollPresenterViewKind::Absolute:
+        break;
 #ifdef ScrollPresenterViewKind_RelativeToEndOfInertiaView
     case ScrollPresenterViewKind::RelativeToEndOfInertiaView:
     {
@@ -6412,6 +6452,17 @@ void ScrollPresenter::ProcessOffsetsChange(
         }
         else
         {
+            if (isBringIntoViewRequest)
+            {
+                // The InteractionTracker clamps TryUpdatePosition against its MinPosition/MaxPosition expression
+                // animations, which are evaluated on the compositor thread and may still reflect the previous layout
+                // after a content resize. Clamp to the UI thread's up-to-date extent instead, and disable the tracker's
+                // clamping below so it cannot re-apply the stale bounds.
+                // These bounds must stay in sync with ComputeMinMaxPositions / ComputePositionFromOffsets.
+                zoomedHorizontalOffset = std::clamp(zoomedHorizontalOffset, 0.0, ScrollableWidth());
+                zoomedVerticalOffset = std::clamp(zoomedVerticalOffset, 0.0, ScrollableHeight());
+            }
+
             const winrt::float2 targetPosition = ComputePositionFromOffsets(zoomedHorizontalOffset, zoomedVerticalOffset);
 
             SCROLLPRESENTER_TRACE_INFO_DBG(*this, TRACE_MSG_METH_METH_STR, METH_NAME, this,
@@ -6424,7 +6475,8 @@ void ScrollPresenter::ProcessOffsetsChange(
                 TraceLoggingLevel(WINEVENT_LEVEL_VERBOSE));
 
             m_latestInteractionTrackerRequest = m_interactionTracker.TryUpdatePosition(
-                winrt::float3(targetPosition, 0.0f));
+                winrt::float3(targetPosition, 0.0f),
+                isBringIntoViewRequest ? winrt::InteractionTrackerClampingOption::Disabled : winrt::InteractionTrackerClampingOption::Auto);
             m_lastInteractionTrackerAsyncOperationType = InteractionTrackerAsyncOperationType::TryUpdatePosition;
 
             double newAnticipatedZoomedHorizontalOffset = std::max(0.0, zoomedHorizontalOffset);
@@ -6469,6 +6521,9 @@ void ScrollPresenter::ProcessOffsetsChange(
         ResetAnticipatedView();
         break;
     }
+    case winrt::ScrollingAnimationMode::Auto:
+        MUX_ASSERT(false);
+        break;
     }
 }
 
@@ -6550,7 +6605,7 @@ void ScrollPresenter::ProcessOffsetsChange(
 void ScrollPresenter::PostProcessOffsetsChange(
     std::shared_ptr<InteractionTrackerAsyncOperation> interactionTrackerAsyncOperation)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, interactionTrackerAsyncOperation);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, interactionTrackerAsyncOperation.get());
 
     MUX_ASSERT(m_interactionTracker);
 
@@ -6596,6 +6651,8 @@ void ScrollPresenter::ProcessZoomFactorChange(
 
     switch (viewKind)
     {
+    case ScrollPresenterViewKind::Absolute:
+        break;
 #ifdef ScrollPresenterViewKind_RelativeToEndOfInertiaView
     case ScrollPresenterViewKind::RelativeToEndOfInertiaView:
     {
@@ -6679,6 +6736,9 @@ void ScrollPresenter::ProcessZoomFactorChange(
         ResetAnticipatedView();
         break;
     }
+    case winrt::ScrollingAnimationMode::Auto:
+        MUX_ASSERT(false);
+        break;
     }
 }
 
@@ -6739,7 +6799,7 @@ void ScrollPresenter::ProcessZoomFactorChange(
 void ScrollPresenter::PostProcessZoomFactorChange(
     std::shared_ptr<InteractionTrackerAsyncOperation> interactionTrackerAsyncOperation)
 {
-    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, interactionTrackerAsyncOperation);
+    SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH_PTR, METH_NAME, this, interactionTrackerAsyncOperation.get());
 
     MUX_ASSERT(m_interactionTracker);
 
@@ -6928,6 +6988,13 @@ void ScrollPresenter::CompleteInteractionTrackerOperations(
                     break;
                 case InteractionTrackerAsyncOperationType::TryUpdateScaleWithAdditionalVelocity:
                     PostProcessZoomFactorChange(interactionTrackerAsyncOperationRemoved);
+                    break;
+                case InteractionTrackerAsyncOperationType::None:
+                case InteractionTrackerAsyncOperationType::TryUpdatePosition:
+                case InteractionTrackerAsyncOperationType::TryUpdatePositionBy:
+                case InteractionTrackerAsyncOperationType::TryUpdatePositionWithAnimation:
+                case InteractionTrackerAsyncOperationType::TryUpdateScale:
+                case InteractionTrackerAsyncOperationType::TryUpdateScaleWithAnimation:
                     break;
                 }
             }
@@ -7172,6 +7239,10 @@ std::shared_ptr<InteractionTrackerAsyncOperation> ScrollPresenter::GetInteractio
             }
             break;
         }
+        case InteractionTrackerAsyncOperationType::None:
+        case InteractionTrackerAsyncOperationType::TryUpdatePositionWithAdditionalVelocity:
+        case InteractionTrackerAsyncOperationType::TryUpdateScaleWithAdditionalVelocity:
+            continue;
         }
 
         return interactionTrackerAsyncOperation;
@@ -7215,6 +7286,13 @@ std::shared_ptr<InteractionTrackerAsyncOperation> ScrollPresenter::GetInteractio
             }
             return interactionTrackerAsyncOperation;
         }
+        case InteractionTrackerAsyncOperationType::None:
+        case InteractionTrackerAsyncOperationType::TryUpdatePosition:
+        case InteractionTrackerAsyncOperationType::TryUpdatePositionBy:
+        case InteractionTrackerAsyncOperationType::TryUpdatePositionWithAnimation:
+        case InteractionTrackerAsyncOperationType::TryUpdateScale:
+        case InteractionTrackerAsyncOperationType::TryUpdateScaleWithAnimation:
+            break;
         }
     }
 
@@ -7760,8 +7838,8 @@ void ScrollPresenter::DumpMinMaxPositions()
 
     const winrt::Visual scrollPresenterVisual = winrt::ElementCompositionPreview::GetElementVisual(*this);
     const winrt::FrameworkElement contentAsFE = content.try_as<winrt::FrameworkElement>();
-    float minPosX = 0.0f;
-    float minPosY = 0.0f;
+    [[maybe_unused]] float minPosX = 0.0f;
+    [[maybe_unused]] float minPosY = 0.0f;
     const float extentWidth = static_cast<float>(m_unzoomedExtentWidth);
     const float extentHeight = static_cast<float>(m_unzoomedExtentHeight);
 
@@ -7788,8 +7866,8 @@ void ScrollPresenter::DumpMinMaxPositions()
         }
     }
 
-    float maxPosX = std::max(0.0f, extentWidth * m_interactionTracker.Scale() - scrollPresenterVisual.Size().x);
-    float maxPosY = std::max(0.0f, extentHeight * m_interactionTracker.Scale() - scrollPresenterVisual.Size().y);
+    [[maybe_unused]] float maxPosX = std::max(0.0f, extentWidth * m_interactionTracker.Scale() - scrollPresenterVisual.Size().x);
+    [[maybe_unused]] float maxPosY = std::max(0.0f, extentHeight * m_interactionTracker.Scale() - scrollPresenterVisual.Size().y);
 
     if (contentAsFE)
     {
@@ -7829,6 +7907,10 @@ winrt::hstring ScrollPresenter::DependencyPropertyToString(const winrt::IDepende
     else if (dependencyProperty == s_BackgroundProperty)
     {
         return L"Background";
+    }
+    else if (dependencyProperty == s_CanContentRenderOutsideBoundsProperty)
+    {
+        return L"CanContentRenderOutsideBounds";
     }
     else if (dependencyProperty == s_ContentOrientationProperty)
     {

@@ -42,6 +42,9 @@ private:
     void SetAnimatedVisualPlayerSource();
     void SetLottieForegroundColor(const winrt::IAnimatedVisualSource);
     void SetLottieBackgroundColor(const winrt::IAnimatedVisualSource);
+    winrt::CompositionPropertySet GetLottieThemeProperties(
+        const winrt::IAnimatedVisualSource& animatedVisualSource,
+        const winrt::Compositor& compositor);
     void OnSizeChanged(const winrt::IInspectable&, const winrt::IInspectable&);
     void OnLoaded(const winrt::IInspectable&, const winrt::IInspectable&);
     void UpdateStates();
@@ -55,6 +58,9 @@ private:
 
     tracker_ref<winrt::Grid> m_layoutRoot{ this };
     tracker_ref<winrt::AnimatedVisualPlayer> m_player{ this };
+    // Both generated defaults expose the same interface; track our source's identity and creation mode.
+    winrt::weak_ref<winrt::IAnimatedVisualSource> m_defaultSource{};
+    bool m_defaultSourceIsIndeterminate{ true };
 
     PropertyChanged_revoker m_foregroundColorPropertyChangedRevoker{};
     PropertyChanged_revoker m_backgroundColorPropertyChangedRevoker{};

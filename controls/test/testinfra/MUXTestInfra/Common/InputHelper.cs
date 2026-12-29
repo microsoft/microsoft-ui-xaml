@@ -3,6 +3,7 @@
 
 using Common;
 using System;
+using System.Threading;
 
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -62,6 +63,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             {
                 Wait.ForIdle();
             }
+        }
+
+        // Clicks a fixed point, for an element whose bounding rectangle changes while it is clicked.
+        public static void LeftClick(Point point)
+        {
+            Log.Comment("Left-click at ({0}, {1}).", point.X, point.Y);
+            PointerInput.Move(point);
+            PointerInput.Click(PointerButtons.Primary, 1);
+            Wait.ForIdle();
         }
 
         public static void Click(UIObject obj, PointerButtons pointerButton, bool skipWait = false)
@@ -216,7 +226,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Log.Comment("Tap and hold on {0} at ({1}, {2}) for {3} ms.", obj.GetIdentifier(), offsetX, offsetY, durationMs);
             using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Tap))
             {
-                obj.TapAndHold(offsetX, offsetY, durationMs);
+                TouchInjection.Run("TapAndHold", () => obj.TapAndHold(offsetX, offsetY, durationMs));
             }
             Wait.ForIdle();
         }
@@ -232,7 +242,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                     Log.Comment("Tap on {0}.", obj.GetIdentifier());
                     using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Tap))
                     {
-                        obj.Tap();
+                        TouchInjection.Run("Tap", () => obj.Tap());
                     }
 
                     retries = 0;
@@ -276,7 +286,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                     using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Tap))
                     {
-                        obj.Tap(offsetX, offsetY);
+                        TouchInjection.Run("Tap", () => obj.Tap(offsetX, offsetY));
 
                         waiter?.Wait();
                     }
@@ -298,7 +308,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Log.Comment("Tap and hold on {0} for {1} ms.", obj.GetIdentifier(), durationMs);
             using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Tap))
             {
-                obj.TapAndHold(durationMs);
+                TouchInjection.Run("TapAndHold", () => obj.TapAndHold(durationMs));
             }
             Wait.ForIdle();
         }
@@ -310,7 +320,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 Log.Comment("Double-tap on {0}.", obj.GetIdentifier());
                 using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Tap))
                 {
-                    obj.DoubleTap();
+                    TouchInjection.Run("DoubleTap", () => obj.DoubleTap());
                 }
             }
             catch (Exception e)
@@ -328,7 +338,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 Log.Comment("Double-tap on {0} at ({1}, {2}).", obj.GetIdentifier(), offsetX, offsetY);
                 using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Tap))
                 {
-                    obj.DoubleTap(offsetX, offsetY);
+                    TouchInjection.Run("DoubleTap", () => obj.DoubleTap(offsetX, offsetY));
                 }
             }
             catch (Exception e)
@@ -373,7 +383,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Drag))
                 {
                     SinglePointGesture.Current.Move(start);
-                    SinglePointGesture.Current.PressAndDrag(end, dragDuration, holdDuration);
+                    TouchInjection.Run("Pan", () => SinglePointGesture.Current.PressAndDrag(end, dragDuration, holdDuration));
                 }
             }
             else
@@ -381,7 +391,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Pan))
                 {
                     SinglePointGesture.Current.Move(start);
-                    SinglePointGesture.Current.Pan(end, holdDuration, panAcceleration);
+                    TouchInjection.Run("Pan", () => SinglePointGesture.Current.Pan(end, holdDuration, panAcceleration));
                 }
             }
 
@@ -391,14 +401,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             }
         }
 
+        // Kept until the test process ends. When each drag created and destroyed its own device, Windows 10 1809 sometimes lost
+        // all pen and touch input after a few drags, until it was restarted.
+        private static SyntheticTouch _dragTouch;
+
+        // Drags an element to another one with touch, and drops it there.
+        // Touch starts a drag only if the finger moves after the app has raised Holding. A press with a fixed length
+        // doesn't ensure that: when the app handles the press late, the finger moves too early and no drag starts.
         public static void DragToTarget(UIObject obj, UIObject obj2, int xOffset = 0, int yOffset = 0)
         {
-            DragToTargetHelper(obj, obj2, xOffset, yOffset, useMouse: false);
+            if (TryFindElement.ById("__TouchHoldCount") == null)
+            {
+                DragToTargetHelper(obj, obj2, xOffset, yOffset, useMouse: false);
+                return;
+            }
+
+            Point end = obj2.GetClickablePoint();
+            end.Offset(xOffset, yOffset);
+            TouchDrag(obj, end, (touch, start) =>
+            {
+                const int steps = 100;
+                for (int step = 1; step <= steps; step++)
+                {
+                    touch.Move(0, new Point(start.X + (end.X - start.X) * step / steps, start.Y + (end.Y - start.Y) * step / steps));
+                    Thread.Sleep(20);
+                }
+            });
+        }
+
+        // Drags an element to another one with touch, without touching what is between them, and drops it there when canDrop is
+        // true. Use this when a drop on the way isn't harmless: Windows lifts a contact that isn't reported for about half a
+        // second, for example because the test process didn't get to run, and that drops the element where the finger is.
+        // canDrop tells when the app has accepted a drop on the target, in DragOver. A drop before that does nothing.
+        public static void DragDirectlyToTarget(UIObject obj, UIObject target, Func<bool> canDrop)
+        {
+            Point end = target.GetClickablePoint();
+            TouchDrag(obj, end, (touch, start) =>
+            {
+                // The app raises DragOver only while the finger moves, and it can start the drag late. So go to the target at
+                // once, and keep moving there until the app accepts the drop.
+                touch.Move(0, end);
+                touch.MoveUntil(0, new Point(end.X + 2, end.Y), end, canDrop, "the app to accept a drop on the target");
+            });
+        }
+
+        // Holds the element until the app has raised Holding, runs the move, and lifts the finger.
+        private static void TouchDrag(UIObject obj, Point end, Action<SyntheticTouch, Point> move)
+        {
+            UIObject holdCount = FindElement.ById("__TouchHoldCount");
+            Point start = obj.GetClickablePoint();
+            Log.Comment("Hold {0} at ({1}, {2}), then drag it to ({3}, {4}).", obj.GetIdentifier(), start.X, start.Y, end.X, end.Y);
+
+            TouchInjection.Run("Drag", () =>
+            {
+                string before = holdCount.GetText();
+                SyntheticTouch touch = _dragTouch ??= new SyntheticTouch(maxContacts: 1);
+                try
+                {
+                    touch.Press(0, start, waitForIdle: false);
+                    touch.HoldUntil(() => holdCount.GetText() != before, "the app to raise Holding");
+                    move(touch, start);
+                }
+                finally
+                {
+                    touch.Release(0);
+                }
+            });
+            Wait.ForIdle();
         }
 
         public static void MouseDragToTarget(UIObject obj, UIObject obj2, int xOffset = 0, int yOffset = 0)
         {
             DragToTargetHelper(obj, obj2, xOffset, yOffset, useMouse: true);
+        }
+
+        public static void RunPointerGesture(string gesture, Action inject)
+        {
+            RunPointerGesture(gesture, inject, InputController.ActiveInputType);
+        }
+
+        public static void RunPointerGesture(string gesture, Action inject, PointerInputType activeInputType)
+        {
+            if (activeInputType == PointerInputType.Pen)
+            {
+                // MITA injects pen ClickDrag via RIMPointerInput, which can hit transient Windows error 87 rejections.
+                TouchInjection.Run(gesture, inject);
+            }
+            else
+            {
+                inject();
+            }
         }
 
         public static void DragToTargetHelper(UIObject obj, UIObject obj2, int xOffset, int yOffset, bool useMouse)
@@ -419,22 +511,19 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    PointerInput.Move(startPoint);
+                    // Retry transient Windows error 87 rejections only when callers have activated pen input.
+                    RunPointerGesture("PenDrag", () =>
+                    {
+                        PointerInput.Move(startPoint);
+                        Log.Comment("Begin Drag.");
+                        PointerInput.ClickDrag(end, PointerButtons.Primary, dragDuration);
+                    });
                 }
                 else
                 {
                     SinglePointGesture.Current.Move(startPoint);
-                }
-
-                Log.Comment("Begin Drag.");
-
-                if (useMouse)
-                {
-                    PointerInput.ClickDrag(end, PointerButtons.Primary, dragDuration);
-                }
-                else
-                {
-                    SinglePointGesture.Current.PressAndDrag(end, dragDuration, 500);
+                    Log.Comment("Begin Drag.");
+                    TouchInjection.Run("Drag", () => SinglePointGesture.Current.PressAndDrag(end, dragDuration, 500));
                 }
 
                 Log.Comment("Drag Complete.");
@@ -473,22 +562,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
                 if (useMouse)
                 {
-                    PointerInput.Move(startPoint);
+                    RunPointerGesture("PenDrag", () =>
+                    {
+                        PointerInput.Move(startPoint);
+                        Log.Comment("Begin Drag.");
+                        PointerInput.ClickDrag(end, PointerButtons.Primary, duration);
+                    });
                 }
                 else
                 {
                     SinglePointGesture.Current.Move(startPoint);
-                }
-
-                Log.Comment("Begin Drag.");
-
-                if (useMouse)
-                {
-                    PointerInput.ClickDrag(end, PointerButtons.Primary, duration);
-                }
-                else
-                {
-                    SinglePointGesture.Current.ClickDrag(end, PointerButtons.Primary, duration);
+                    Log.Comment("Begin Drag.");
+                    TouchInjection.Run("Drag", () => SinglePointGesture.Current.ClickDrag(end, PointerButtons.Primary, duration));
                 }
 
                 Log.Comment("Drag Complete.");
@@ -501,7 +586,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Log.Comment("Flick on {0} over {1} pixels in the {2} direction.", obj.GetIdentifier(), distance, direction);
             using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Flick))
             {
-                obj.Flick(distance, DirectionToAngle(direction));
+                TouchInjection.Run("Flick", () => obj.Flick(distance, DirectionToAngle(direction)));
             }
             Wait.ForIdle();
         }
@@ -514,7 +599,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Log.Comment("Flick on {0} over {1} pixels in the {2} direction.", obj.GetIdentifier(), distance, direction);
             using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Flick))
             {
-                obj.Flick(startPoint, distance, DirectionToAngle(direction));
+                TouchInjection.Run("Flick", () => obj.Flick(startPoint, distance, DirectionToAngle(direction)));
             }
             Wait.ForIdle();
         }
@@ -524,7 +609,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             Log.Comment("Pinch on {0}.", obj.GetIdentifier());
             using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Pinch))
             {
-                MultiPointGesture.Pinch(obj);
+                TouchInjection.Run("Pinch", () => MultiPointGesture.Pinch(obj));
             }
             Wait.ForIdle();
         }
@@ -546,7 +631,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
 
             using (var waiter = GetWaiterForInputEvent(obj, InputEvent.Pinch))
             {
-                MultiPointGesture.Pinch(obj, distance, DirectionToAngle(direction), pivot);
+                TouchInjection.Run("Pinch", () => MultiPointGesture.Pinch(obj, distance, DirectionToAngle(direction), pivot));
             }
             Wait.ForIdle();
         }
@@ -558,7 +643,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             {
                 try
                 {
-                    MultiPointGesture.Stretch(obj);
+                    TouchInjection.Run("Stretch", () => MultiPointGesture.Stretch(obj));
                 }
                 catch (Exception e)
                 {
@@ -587,7 +672,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             {
                 try
                 {
-                    MultiPointGesture.Stretch(obj, distance, DirectionToAngle(direction), pivot);
+                    TouchInjection.Run("Stretch", () => MultiPointGesture.Stretch(obj, distance, DirectionToAngle(direction), pivot));
                 } 
                 catch (Exception e)
                 {

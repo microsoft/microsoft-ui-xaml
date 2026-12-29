@@ -16,9 +16,16 @@ BreadcrumbBar::BreadcrumbBar()
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_BreadcrumbBar);
 
     SetDefaultStyleKey(this);
-    m_itemsRepeaterElementFactory = winrt::make_self<BreadcrumbElementFactory>();
+    auto const itemsRepeaterElementFactory = winrt::make_self<BreadcrumbElementFactory>(true /* recycleItems */);
+    m_itemsRepeaterElementFactory.set(itemsRepeaterElementFactory);
     m_itemsRepeaterLayout = winrt::make_self<BreadcrumbLayout>(*this);
     m_itemsIterable = winrt::make_self<BreadcrumbIterable>();
+    Unloaded({ this, &BreadcrumbBar::OnUnloaded });
+}
+
+void BreadcrumbBar::OnUnloaded(const winrt::IInspectable&, const winrt::RoutedEventArgs&)
+{
+    m_itemsRepeaterElementFactory.get()->ClearRecyclePool();
 }
 
 void BreadcrumbBar::RevokeListeners()
@@ -36,6 +43,12 @@ void BreadcrumbBar::OnApplyTemplate()
     __super::OnApplyTemplate();
 
     RevokeListeners();
+    ResetLastBreadcrumbBarItem();
+    m_ellipsisBreadcrumbBarItem.set(nullptr);
+    m_itemsRepeaterElementFactory.get()->ClearRecyclePool();
+    auto const itemsRepeaterElementFactory = winrt::make_self<BreadcrumbElementFactory>(true /* recycleItems */);
+    itemsRepeaterElementFactory->UserElementFactory(ItemTemplate());
+    m_itemsRepeaterElementFactory.set(itemsRepeaterElementFactory);
 
     winrt::IControlProtected controlProtected{ *this };
 
@@ -45,13 +58,11 @@ void BreadcrumbBar::OnApplyTemplate()
     AccessKeyInvoked({ this, &BreadcrumbBar::OnAccessKeyInvoked });
     GettingFocus({ this, &BreadcrumbBar::OnGettingFocus });
 
-    RegisterPropertyChangedCallback(winrt::FrameworkElement::FlowDirectionProperty(), { this, &BreadcrumbBar::OnFlowDirectionChanged });
-
     if (const auto& itemsRepeater = m_itemsRepeater.get())
     {
         itemsRepeater.Layout(*m_itemsRepeaterLayout);
         itemsRepeater.ItemsSource(winrt::make<Vector<IInspectable>>());
-        itemsRepeater.ItemTemplate(*m_itemsRepeaterElementFactory);
+        itemsRepeater.ItemTemplate(*m_itemsRepeaterElementFactory.get());
 
         m_itemsRepeaterElementPreparedRevoker = itemsRepeater.ElementPrepared(winrt::auto_revoke, { this, &BreadcrumbBar::OnElementPreparedEvent });
         m_itemsRepeaterElementIndexChangedRevoker = itemsRepeater.ElementIndexChanged(winrt::auto_revoke, { this, &BreadcrumbBar::OnElementIndexChangedEvent });
@@ -78,11 +89,6 @@ void BreadcrumbBar::OnPropertyChanged(const winrt::DependencyPropertyChangedEven
     }
 }
 
-void BreadcrumbBar::OnFlowDirectionChanged(winrt::DependencyObject const& o, winrt::DependencyProperty const& p)
-{
-    UpdateBreadcrumbBarItemsFlowDirection();
-}
-
 void BreadcrumbBar::OnBreadcrumbBarItemsRepeaterLoaded(const winrt::IInspectable&, const winrt::RoutedEventArgs&)
 {
     if (const auto& breadcrumbItemsRepeater = m_itemsRepeater.get())
@@ -94,7 +100,9 @@ void BreadcrumbBar::OnBreadcrumbBarItemsRepeaterLoaded(const winrt::IInspectable
 void BreadcrumbBar::UpdateItemTemplate()
 {
     const winrt::IInspectable& newItemTemplate = ItemTemplate();
-    m_itemsRepeaterElementFactory->UserElementFactory(newItemTemplate);
+    auto const factory = m_itemsRepeaterElementFactory.get();
+    factory->ClearRecyclePool();
+    factory->UserElementFactory(newItemTemplate);
 }
 
 void BreadcrumbBar::UpdateEllipsisBreadcrumbBarItemDropDownItemTemplate()
@@ -104,27 +112,9 @@ void BreadcrumbBar::UpdateEllipsisBreadcrumbBarItemDropDownItemTemplate()
     // Copy the item template to the ellipsis item too
     if (const auto& ellipsisBreadcrumbBarItem = m_ellipsisBreadcrumbBarItem.get())
     {
-        if (const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(ellipsisBreadcrumbBarItem))
+        if (const auto itemImpl = TryGetSelf<BreadcrumbBarItem>(ellipsisBreadcrumbBarItem))
         {
             itemImpl->SetEllipsisDropDownItemDataTemplate(newItemTemplate);
-        }
-    }
-}
-
-void BreadcrumbBar::UpdateBreadcrumbBarItemsFlowDirection()
-{
-    // Only if some ItemsSource has been defined then we change the BreadcrumbBarItems flow direction
-    if (ItemsSource())
-    {
-        if (const auto& itemsRepeater = m_itemsRepeater.get())
-        {
-            // Add 1 to account for the leading null
-            const int32_t elementCount = m_breadcrumbItemsSourceView.Count() + 1;
-            for (int32_t i{}; i < elementCount; ++i)
-            {
-                const auto& element = itemsRepeater.TryGetElement(i).try_as<winrt::BreadcrumbBarItem>();
-                element.FlowDirection(FlowDirection());
-            }
         }
     }
 }
@@ -166,8 +156,9 @@ void BreadcrumbBar::OnBreadcrumbBarItemsSourceCollectionChanged(const winrt::IIn
 
 void BreadcrumbBar::ResetLastBreadcrumbBarItem()
 {
-    if (const auto& lastItem = m_lastBreadcrumbBarItem.get())
+    if (auto const lastItem = m_lastBreadcrumbBarItem.get())
     {
+        m_lastBreadcrumbBarItem.set(nullptr);
         auto lastItemImpl = winrt::get_self<BreadcrumbBarItem>(lastItem);
         lastItemImpl->ResetVisualProperties();
     }
@@ -205,7 +196,7 @@ void BreadcrumbBar::UpdateLastElement(const winrt::BreadcrumbBarItem& newLastBre
     // last element
     ResetLastBreadcrumbBarItem();
 
-    if (const auto& newLastItemImpl = winrt::get_self<BreadcrumbBarItem>(newLastBreadcrumbBarItem))
+    if (const auto newLastItemImpl = TryGetSelf<BreadcrumbBarItem>(newLastBreadcrumbBarItem))
     {
         newLastItemImpl->SetPropertiesForLastItem();
         m_lastBreadcrumbBarItem.set(newLastBreadcrumbBarItem);
@@ -216,7 +207,7 @@ void BreadcrumbBar::OnElementPreparedEvent(const winrt::ItemsRepeater&, const wi
 {
     if (const auto& item = args.Element().try_as<winrt::BreadcrumbBarItem>())
     {
-        if (const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(item))
+        if (const auto itemImpl = TryGetSelf<BreadcrumbBarItem>(item))
         {
             itemImpl->SetIsEllipsisDropDownItem(false /*isEllipsisDropDownItem*/);
 
@@ -265,7 +256,7 @@ void BreadcrumbBar::OnElementIndexChangedEvent(const winrt::ItemsRepeater& sende
 
         if (const auto& item = args.Element().try_as<winrt::BreadcrumbBarItem>())
         {
-            if (const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(item))
+            if (const auto itemImpl = TryGetSelf<BreadcrumbBarItem>(item))
             {
                 itemImpl->SetIndex(newIndex);
             }
@@ -279,8 +270,15 @@ void BreadcrumbBar::OnElementClearingEvent(const winrt::ItemsRepeater&, const wi
 {
     if (const auto& item = args.Element().try_as<winrt::BreadcrumbBarItem>())
     {
-        const auto& itemImpl = winrt::get_self<BreadcrumbBarItem>(item);
-        itemImpl->ResetVisualProperties();
+        // The factory resets visual properties after it has checked the item's role.
+        if (item == m_lastBreadcrumbBarItem.get())
+        {
+            m_lastBreadcrumbBarItem.set(nullptr);
+        }
+        if (item == m_ellipsisBreadcrumbBarItem.get())
+        {
+            m_ellipsisBreadcrumbBarItem.set(nullptr);
+        }
     }
 }
 

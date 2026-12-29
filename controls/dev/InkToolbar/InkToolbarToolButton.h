@@ -40,8 +40,13 @@ public:
     winrt::InkToolbarTool ToolKind() { return m_toolKind; }
 
     // UWP IToolButtonDerived::GetLocalizedToolName: leaf buttons supply their localized tool name;
-    // InkToolbarToolButton::OnApplyTemplate applies it as the tooltip + AutomationProperties.Name.
+    // InkToolbarToolButton::OnApplyTemplate applies it as the tooltip, the automation peer as the built-in name.
     virtual winrt::hstring GetLocalizedToolName() { return {}; }
+
+    // UWP IToolButtonDerived::GetFlyoutName: leaf buttons supply the accessible name of their
+    // attached flyout; InkToolbarToolButton::OnApplyTemplate applies it via AutomationProperties.Name
+    // so Narrator announces e.g. "Ballpoint pen flyout" instead of "popup".
+    virtual winrt::hstring GetFlyoutName() { return {}; }
 
 protected:
     void SetToolKind(winrt::InkToolbarTool kind) { m_toolKind = kind; }

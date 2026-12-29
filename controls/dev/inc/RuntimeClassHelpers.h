@@ -12,7 +12,7 @@ template <typename D, typename WinRTClassType, template <typename, typename ...>
 struct reference_tracker_implements : 
     public ImplT<D, WinRTClassType, I ..., winrt::composable, winrt::composing>
 {
-    using class_type = typename WinRTClassType;
+    using class_type = WinRTClassType;
 
     reference_tracker_implements()
     {
@@ -33,10 +33,28 @@ struct reference_tracker_custom_implements_t
     using type = reference_tracker_implements<D, WinRTClassType, ImplT, I ...>;
 };
 
+template <typename D, typename I>
+D* TryGetSelf(I const& value) noexcept
+{
+    return value ? winrt::get_self<D>(value) : nullptr;
+}
+
+// Query the projected runtime class first so a failed query remains null.
+template <typename D, typename I>
+winrt::com_ptr<D> TryGetImplementation(I const& value) noexcept
+{
+    if (auto projected = value.template try_as<typename D::class_type>())
+    {
+        return winrt::get_self<D>(projected)->get_strong();
+    }
+
+    return nullptr;
+}
+
 template <typename D, template <typename, typename ...> class ImplT, typename ... I>
 struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, public ITrackerHandleManager
 {
-    using impl_type = typename ImplT<D, I ..., ::IReferenceTrackerExtension>;
+    using impl_type = ImplT<D, I ..., ::IReferenceTrackerExtension>;
 
     template <typename... Args>
     ReferenceTracker(Args&&... args) : impl_type(std::forward<Args>(args) ...)
@@ -69,7 +87,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     template <typename BaseType>
     auto GetBase()
     {
-        return this->m_inner.as<BaseType>();
+        return this->m_inner.template as<BaseType>();
     }
 
     // Generally callers should use This(), but inner is a non-delegating inspectable so
@@ -128,24 +146,11 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
     
     static void final_release(std::unique_ptr<D>&& self)
     {
-        // Add an extra ref to prevent a crash due to double deletion.  There can be multiple reasons why it's good to
-        // add an extra "safety ref" during destruction, but here's one such example:
-        // C++/WinRT calls final_release when the ref-count goes to zero, and we call DeleteInstanceOnUIThread so that
-        // if we're not on the UIThread, we dispatch a task to the UI thread to do the final delete there.  The problem
-        // is that it's possible that while this final delete is happening on the UI thread, the same object is being
-        // processed during the ReferenceTracker walk, which does an AddRef/Release to get the current ref count of the
-        // object (see ComposingTrackerExtensionWrapper::GetActualRefCount).  If the refcount is zero, the AddRef/Release
-        // will trigger another deletion (another call to this function), and we'll be in a bad state because the object
-        // gets deleted twice.  The fix is to just add an extra ref, so it won't go to zero again.
-        // C++/WinRT actually does this trick as well in root_implements<>::NonDelegatingRelease, which calls this function.
-        // But the dtor for root_implements<> does one extra release, taking the refcount back down to zero again, so this
-        // doesn't fix our problem.
-        self->AddRef();
         DeleteInstanceOnUIThread(std::move(self));
     }
 
-    // Post a call to DeleteInstance() to the UI thread.  If we're already on the UI thread, then just
-    // return false.  If we're off the UI thread but can't get to it, then do the DeleteInstance() here (asynchronously).
+    // Post final release to the UI thread when invoked off-thread. If we're already on the UI thread
+    // (or have no DispatcherQueue), add a non-delegating safety ref and destroy synchronously.
     static void DeleteInstanceOnUIThread(std::unique_ptr<D>&& self) noexcept
     {
         bool queued = false;
@@ -156,11 +161,20 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
             // We're not on the UI thread
             if(auto dispatcherQueue = static_cast<ReferenceTracker<D, ImplT, I...>*>(self.get())->m_dispatcherQueue)
             {
-                dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
-                    [instance = self.release()]()
+                // Transfer the single non-delegating ref restored by root_implements::subtract_reference()
+                // to the UI-thread callback instead of adding a safety ref and deleting unconditionally.
+                // If a native caller resolves a projected weak reference (backed by m_inner) before the
+                // callback runs, NonDelegatingRelease() drops only this queued ref and keeps the reacquired
+                // owner alive. Otherwise it drops the refcount to 0 on the UI thread and re-enters
+                // final_release() on-thread, where the non-delegating safety ref is added before delete.
+                D* const rawInstance = self.get();
+                auto handler = winrt::DispatcherQueueHandler(
+                    [instance = rawInstance]()
                 {
-                    delete instance;                    
-                }));
+                    static_cast<ReferenceTracker*>(instance)->NonDelegatingRelease();
+                });
+                self.release();
+                dispatcherQueue.TryEnqueue(std::move(handler));
 
                 queued = true;
             }
@@ -175,6 +189,15 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
 
         if (!queued)
         {
+            // Add an extra non-delegating ref to prevent double deletion during destruction:
+            // while final delete runs on the UI thread, a ReferenceTracker walk may call
+            // AddRef/Release (see ComposingTrackerExtensionWrapper::GetActualRefCount).
+            // C++/WinRT's root_implements::subtract_reference() restores m_references to 1,
+            // but ~root_implements() decrements it back to 0, so we need one extra ref here.
+            // Use NonDelegatingAddRef() rather than AddRef(): when this ReferenceTracker is the
+            // inner of a composed (e.g. C#-derived) object, this->outer() is already being torn
+            // down and calling AddRef() would delegate to the dying outer CCW.
+            static_cast<ReferenceTracker*>(self.get())->NonDelegatingAddRef();
             self.reset();
         }
     }
@@ -196,7 +219,7 @@ struct ReferenceTracker : public ImplT<D, I ..., ::IReferenceTrackerExtension>, 
         }
         if (this->m_inner)
         {
-            if (auto trackerOwnerInner = this->m_inner.try_as<::ITrackerOwner>()) // Only exists on RS2+
+            if (auto trackerOwnerInner = this->m_inner.template try_as<::ITrackerOwner>()) // Only exists on RS2+
             {
                 m_trackerOwnerInnerNoRef = static_cast<::ITrackerOwner*>(winrt::get_abi(trackerOwnerInner));
             }
@@ -241,5 +264,5 @@ private:
 #define ForwardRefToBaseReferenceTracker(baseClass) \
     HRESULT __stdcall QueryInterface(GUID const& id, void** object) noexcept override \
     { \
-        return baseClass##::QueryInterface(id, object); \
+        return baseClass::QueryInterface(id, object); \
     } \

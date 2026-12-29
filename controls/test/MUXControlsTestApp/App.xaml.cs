@@ -30,23 +30,15 @@ namespace MUXControlsTestApp
     {
         public static readonly string SetupWinRTDetoursParameter = "-SetupWinRTDetours";
 
-        [DllImport("AppTestAutomationHelpers.dll")]
-        private static extern void SetAsUnpackaged();
-
-        [DllImport("Microsoft.WindowsAppRuntime.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        internal static extern int WindowsAppRuntime_EnsureIsLoaded();
-
         [STAThread]
         [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0060:Remove unused parameter", Justification = "Required parameter.")]
         public static void Main(string[] args)
         {
-            // In 19H1 and above, WinRT activation is set up for us.  Below 19H1, we need to manually set up detours.
-            if (PlatformConfiguration.IsOSVersionLessThan(OSVersion.NineteenH1))
-            {
-                SetAsUnpackaged();
-                _ = WindowsAppRuntime_EnsureIsLoaded();
-            }
-
+            // Do not detour GetCurrentPackageFullName (SetAsUnpackaged) here: the Windows App SDK module initializer
+            // has already loaded Microsoft.WindowsAppRuntime.dll before Main runs, so flipping IsPackagedProcess()
+            // afterwards causes DetoursShutdown to detach unattached detours and failfast (0xC0000409) on process exit.
+            // Pre-19H1 WinRT activation is already handled by AppxManifest registrations when packaged and by the
+            // module initializer when unpackaged.
             WinRT.ComWrappersSupport.InitializeComWrappers();
             Microsoft.UI.Xaml.Application.Start((p) => {
                 var context = new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
@@ -129,6 +121,8 @@ namespace MUXControlsTestApp
                 return appLaunchedEvent;
             }
         }
+
+        private static int s_isLaunched = 0;
 
         public Frame RootFrame
         {
@@ -262,6 +256,14 @@ namespace MUXControlsTestApp
         /// <param name="e">Details about the launch request and process.</param>
         protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs e)
         {
+            // XAML also calls this on every other thread that a test starts XAML on (WindowsXamlManager.InitializeForCurrentThread).
+            // The app is launched only once, on its own thread: a second start page would be created in the middle of such a test, or
+            // while its thread is shutting down, and IdleSynchronizer has to keep using the app's own thread.
+            if (Interlocked.Exchange(ref s_isLaunched, 1) != 0)
+            {
+                return;
+            }
+
             MUXControlsTestApp.Utilities.IdleSynchronizer.Init();
 
             _isRootCreated = false;

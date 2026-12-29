@@ -119,19 +119,24 @@ steps:
       arguments: 'restore build\packages.webview2.config -ConfigFile nuget.config -Source WinUI.Dependencies -PackagesDirectory $(Build.SourcesDirectory)\packages'
       includeNuGetOrg: false
 
-  - task: VSBuild@1
-    displayName: 'Restore Maestro dependencies'
-    condition: and(succeeded(), ne(variables['Build.Repository.Provider'], 'GitHub'), ne(variables['Build.Repository.Provider'], 'GitHubEnterprise'))
+  - task: MSBuild@1
+    displayName: 'Restore component dependencies'
     inputs:
-      solution: '$(Build.SourcesDirectory)\eng\Microsoft.MaestroRestore.csproj'
-      msBuildArgs: '/t:restore'
+      msbuildLocationMethod: 'location'
+      msbuildLocation: $(_buildToolsDirectory)\MSBuild\Current\Bin\amd64\MSBuild.exe
+      solution: '$(Build.SourcesDirectory)\eng\RestoreComponentDependencies.csproj'
+      msbuildArguments: '/t:restore'
 
-  - task: VSBuild@1
-    displayName: 'Restore OSS Maestro dependencies'
-    condition: and(succeeded(), or(eq(variables['Build.Repository.Provider'], 'GitHub'), eq(variables['Build.Repository.Provider'], 'GitHubEnterprise')))
+  # Same project as above; IsInternalWinUIBuild=false selects its public-package ItemGroup.
+  # Skipped for the mono-build, which consumes the transport packages restored above.
+  - task: MSBuild@1
+    displayName: 'Restore OSS component dependencies'
+    condition: and(succeeded(), ne(variables['IsInternalWinUIBuild'], 'true'), or(eq(variables['Build.Repository.Provider'], 'GitHub'), eq(variables['Build.Repository.Provider'], 'GitHubEnterprise')))
     inputs:
-      solution: '$(Build.SourcesDirectory)\eng\Microsoft.MaestroRestore.csproj'
-      msBuildArgs: '/t:restore /p:IsInternalWinUIBuild=false'
+      msbuildLocationMethod: 'location'
+      msbuildLocation: $(_buildToolsDirectory)\MSBuild\Current\Bin\amd64\MSBuild.exe
+      solution: '$(Build.SourcesDirectory)\eng\RestoreComponentDependencies.csproj'
+      msbuildArguments: '/t:restore /p:IsInternalWinUIBuild=false'
 
   - task: PowerShell@2
     displayName: SetupMockArm64EC

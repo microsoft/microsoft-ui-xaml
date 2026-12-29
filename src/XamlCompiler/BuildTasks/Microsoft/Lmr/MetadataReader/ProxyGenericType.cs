@@ -1,7 +1,7 @@
 ﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
 
-using Debug = Microsoft.UI.Xaml.Markup.Compiler.Lmr.Internal.Debug;
+using Debug = System.Diagnostics.Debug;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System;
@@ -38,7 +38,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Lmr
 
         protected override Type GetResolvedTypeWorker()
         {
-            return this.m_rawType.GetResolvedType().MakeGenericType(m_args);
+            return this.m_rawType.GetResolvedType().MakeGenericTypeLmr(m_args);
         }
 
         // Everything forwards except algebra operations that we can safely do.

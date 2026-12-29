@@ -5,9 +5,9 @@
 
 #include "DOCollection.h"
 #include "DependencyObjectTraits.h"
+#include "UIElementStructs.h"
 #include "uielement.h"
 
-enum UnloadCleanup;
 class CTransitionRoot;
 class UIElementCollectionUnloadingStorage;
 struct ICollectionChangeCallback;
@@ -97,7 +97,7 @@ public:
     // Special callback used by XamlDiagnosics for repositioning the in-app toolbar when it's added
     void SetToolbarAddedCallback(_In_ std::function<HRESULT(CUIElement*)> toolbarHandleCallback)
     {
-        m_toolbarAddedCallback = toolbarHandleCallback;
+        m_toolbarAddedCallback = std::move(toolbarHandleCallback);
     }
 
 protected:

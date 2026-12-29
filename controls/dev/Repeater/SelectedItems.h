@@ -8,8 +8,8 @@ struct SelectedItemInfo;
 template <typename T>
 class SelectedItems:
     public ReferenceTracker<SelectedItems<T>,
-        typename reference_tracker_implements_t<typename winrt::IVectorView<T>>::type,
-        typename winrt::IIterable<T>>
+        reference_tracker_implements_t<winrt::IVectorView<T>>::template type,
+        winrt::IIterable<T>>
 {
 public:
     SelectedItems(const std::vector<SelectedItemInfo>& infos, 
@@ -67,7 +67,7 @@ public:
 
 private:
     class Iterator :
-        public ReferenceTracker<Iterator, typename reference_tracker_implements_t<winrt::IIterator<T>>::type>
+        public ReferenceTracker<Iterator, reference_tracker_implements_t<winrt::IIterator<T>>::template type>
     {
     public:
         Iterator(const winrt::IVectorView<T>& selectedItems)
