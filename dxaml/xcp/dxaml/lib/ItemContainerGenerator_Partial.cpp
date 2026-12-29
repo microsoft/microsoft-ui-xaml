@@ -836,21 +836,25 @@ ItemContainerGenerator::DoLinearSearch(
     _Out_opt_ INT* pItemIndex,
     _Out_opt_ bool* found)
 {
-    if (pItemIndex)
+    if (found)
     {
-        *pItemIndex = 0;
+        *found = false;
     }
 
     if (!m_pItemMap)
     {
         // _itemMap can be null if we re-enter the generator.  Scenario:  user calls RemoveAll(), we Unlink every container, fire
         // ClearContainerForItem for each, and someone overriding ClearContainerForItem decides to look up the container.
+        if (pItemIndex)
+        {
+            *pItemIndex = -1;
+        }
         return S_OK;
     }
 
-    if (found)
+    if (pItemIndex)
     {
-        *found = false;
+        *pItemIndex = 0;
     }
 
     // Move to the starting point of the search

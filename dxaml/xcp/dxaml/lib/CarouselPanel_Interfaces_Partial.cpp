@@ -1697,7 +1697,7 @@ CarouselPanel::OnItemsAdd(
         BOOLEAN newlyRealized = FALSE;
         BOOLEAN visualOrderChanged = FALSE;
         ctl::ComPtr<xaml::IDependencyObject> spExistingContainer;
-        IFC(spGenerator->ContainerFromIndex(itemIndex, &spExistingContainer));
+        IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spExistingContainer));
         const bool wasAlreadyRealized = spExistingContainer != nullptr;
 
         IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
@@ -1733,10 +1733,15 @@ CarouselPanel::OnItemsAdd(
             // The generator already had a prepared container at this index (for example from the selection box).
             IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
         }
+        else if (!newlyRealized && !InRecyclingMode())
+        {
+            // A recycled container popped in Standard mode: place safely and ensure it is prepared.
+            IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
+            IFC(spGenerator->PrepareItemContainer(spChildAsDO.Get()));
+        }
         else
         {
-            // Newly generated or recycled for this index: insert and prepare in both Recycling and Standard modes.
-            IFC(AddContainerFromGenerator(realizedIndex, spUIChild.Get(), newlyRealized || !InRecyclingMode(), visualOrderChanged));
+            IFC(AddContainerFromGenerator(realizedIndex, spUIChild.Get(), newlyRealized, visualOrderChanged));
         }
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 
