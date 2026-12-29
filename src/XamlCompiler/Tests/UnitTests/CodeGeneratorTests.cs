@@ -183,7 +183,12 @@ namespace UnitTests
             CultureInfo savedCulture = CultureInfo.CurrentCulture;
             try
             {
-                CultureInfo.CurrentCulture = new CultureInfo("de-DE");
+                // The tests run with invariant globalization (like the Native AOT compiler), so named cultures such as
+                // de-DE are unavailable; build one with the same separators from the invariant culture.
+                var commaDecimalCulture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                commaDecimalCulture.NumberFormat.NumberDecimalSeparator = ",";
+                commaDecimalCulture.NumberFormat.NumberGroupSeparator = ".";
+                CultureInfo.CurrentCulture = commaDecimalCulture;
                 Action<string, decimal> assertDecimal = (input, expected) =>
                 {
                     object value = method.DynamicInvoke(input);
