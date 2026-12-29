@@ -1359,6 +1359,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             expandCollapseA->Expand();
             VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Collapsed, expandCollapseA->ExpandCollapseState,
                 L"Expanding commandA while the shared menu is open on commandB must be a no-op.");
+            expandCollapseA->Collapse();
+            VERIFY_IS_TRUE(menu->IsOpen, L"Collapsing commandA must not hide the shared menu while it is open on commandB.");
             barA->IsOpen = false;
         });
         TestServices::WindowHelper->WaitForIdle();

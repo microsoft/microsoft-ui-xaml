@@ -233,10 +233,18 @@ _Check_return_ HRESULT CascadingMenuHelper::OnPointerExited(
 
         if (mui::PointerDeviceType_Mouse == pointerDeviceType && !parentIsSubMenu)
         {
+            ctl::ComPtr<ISubMenuOwner> ownerAsSubMenuOwner;
+            IFC_RETURN(m_wpOwner.As(&ownerAsSubMenuOwner));
+            BOOLEAN isSubMenuOpen = FALSE;
+            if (ownerAsSubMenuOwner)
+            {
+                IFC_RETURN(ownerAsSubMenuOwner->get_IsSubMenuOpen(&isSubMenuOpen));
+            }
+
             ctl::ComPtr<IUIElement> subMenuPresenterAsUIE;
             IFC_RETURN(m_wpSubMenuPresenter.As(&subMenuPresenterAsUIE));
 
-            if (subMenuPresenterAsUIE && subMenuPresenterAsUIE.Cast<UIElement>()->IsInLiveTree())
+            if (isSubMenuOpen && subMenuPresenterAsUIE && subMenuPresenterAsUIE.Cast<UIElement>()->IsInLiveTree())
             {
                 bool isOwnerOrSubMenuHit = false;
                 BOOLEAN hasCurrent = FALSE;
@@ -477,9 +485,7 @@ _Check_return_ HRESULT CascadingMenuHelper::DelayOpenMenuTimerTickHandler(
         return S_OK;
     }
 
-    IFC_RETURN(EnsureCloseExistingSubItems());
-
-    // Open the current sub menu
+    // OpenSubMenu closes existing peer submenus only after checking that this flyout can open here.
     IFC_RETURN(OpenSubMenu());
 
     return S_OK;
@@ -723,7 +729,7 @@ _Check_return_ HRESULT CascadingMenuHelper::OpenSubMenu()
                     }
                 }
 
-                IFC_RETURN(ownerAsSubMenuOwner->OpenSubMenu(subMenuPosition));
+                IFC_RETURN(ownerAsSubMenuOwner->OpenSubMenu(subMenuPosition));                
                 IFC_RETURN(ownerAsSubMenuOwner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
                 IFC_RETURN(ElementSoundPlayerService::RequestInteractionSoundForElementStatic(xaml::ElementSoundKind_Invoke, ownerAsControl.Get()));
             }
@@ -739,8 +745,6 @@ _Check_return_ HRESULT CascadingMenuHelper::CloseSubMenu()
     IGNOREHR(gps->DebugTrace(XCP_TRACE_OUTPUT_MSG /*traceType*/, L"CMH[0x%p]: CloseSubMenu.", this));
 #endif // CMH_DEBUG
 
-    IFC_RETURN(CloseChildSubMenus());
-
     ctl::ComPtr<ISubMenuOwner> owner;
     IFC_RETURN(m_wpOwner.As(&owner));
 
@@ -750,6 +754,14 @@ _Check_return_ HRESULT CascadingMenuHelper::CloseSubMenu()
 
     if (owner)
     {
+        BOOLEAN isSubMenuOpen = FALSE;
+        IFC_RETURN(owner->get_IsSubMenuOpen(&isSubMenuOpen));
+        if (!isSubMenuOpen)
+        {
+            return S_OK;
+        }
+
+        IFC_RETURN(CloseChildSubMenus());
         IFC_RETURN(owner->CloseSubMenu());
         IFC_RETURN(owner->RaiseAutomationPeerExpandCollapse(FALSE /* isOpen */));
 
@@ -766,6 +778,18 @@ _Check_return_ HRESULT CascadingMenuHelper::CloseSubMenu()
 
 _Check_return_ HRESULT CascadingMenuHelper::CloseChildSubMenus()
 {
+    ctl::ComPtr<ISubMenuOwner> owner;
+    IFC_RETURN(m_wpOwner.As(&owner));
+    if (owner)
+    {
+        BOOLEAN isSubMenuOpen = FALSE;
+        IFC_RETURN(owner->get_IsSubMenuOpen(&isSubMenuOpen));
+        if (!isSubMenuOpen)
+        {
+            return S_OK;
+        }
+    }
+
     // WeakRefPtr fails an assert if we attempt to AsOrNull() to a type
     // that we aren't sure if the contents of the weak reference
     // implement that type.  To avoid that assert, we first As() the

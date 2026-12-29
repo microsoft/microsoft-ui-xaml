@@ -72,8 +72,8 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
             }
 
             TryConnectSystemBackdrop();
-            // If we have a SystemBackdrop and remain in a XamlRoot, it should be connected by now.
-            MUX_ASSERT(m_registeredWithSystemBackdrop || !m_systemBackdrop || !XamlRoot());
+            // If we have a live SystemBackdrop and remain in a XamlRoot, it should be connected by now.
+            MUX_ASSERT(m_registeredWithSystemBackdrop || !m_systemBackdrop.get() || !XamlRoot());
         }
     });
 
@@ -1705,6 +1705,10 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
             {
                 m_overflowBackdropTargetConnected = true;
                 systemBackdropOverrides.OnTargetConnected(overflowBackdropTarget, xamlRoot);
+                if (m_systemBackdrop.get() == systemBackdrop && m_registeredWithSystemBackdrop && XamlRoot() != xamlRoot)
+                {
+                    TryDisconnectSystemBackdrop(systemBackdrop);
+                }
             }
         }
     }

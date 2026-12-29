@@ -1173,6 +1173,8 @@ void CPopup::FlushPendingKeepVisibleOperations()
             IFCFAILFAST(StopComposition());
         }
 
+        // HideWindowForWindowedPopup can pump messages via ShowWindow, causing reentrancy.
+        PauseNewDispatch deferReentrancy(GetContext());
         IFCFAILFAST(HideWindowForWindowedPopup());
     }
 }
