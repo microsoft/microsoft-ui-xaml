@@ -8,6 +8,7 @@ using System.Linq;
 using System.Security;
 using System.Text;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace UnitTests
 {
@@ -145,6 +146,8 @@ namespace UnitTests
             }
         }
 
+        private const int MSBuildTimeoutMilliseconds = 120000;
+
         // Builds the targets in one out-of-process MSBuild run and returns the BuildOutputInPackage items it produced.
         private static PackItem[] RunMSBuild(string projectPath, string[] targets)
         {
@@ -163,10 +166,25 @@ namespace UnitTests
             using (Process process = Process.Start(psi))
             {
                 Assert.IsNotNull(process, "Failed to start " + psi.FileName);
-                var stderr = process.StandardError.ReadToEndAsync();
-                string stdout = process.StandardOutput.ReadToEnd();
-                Assert.IsTrue(process.WaitForExit(120000), "MSBuild timed out.");
-                Assert.AreEqual(0, process.ExitCode, "MSBuild failed:" + Environment.NewLine + stdout + stderr.Result);
+                // Read both streams asynchronously so a stalled MSBuild can't block the test before the timeout applies.
+                Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+                Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+                var timer = Stopwatch.StartNew();
+                bool exited = process.WaitForExit(MSBuildTimeoutMilliseconds);
+                int remaining = Math.Max(0, MSBuildTimeoutMilliseconds - (int)timer.ElapsedMilliseconds);
+                if (!exited || !Task.WaitAll(new Task[] { stdoutTask, stderrTask }, remaining))
+                {
+                    try
+                    {
+                        process.Kill(entireProcessTree: true);
+                    }
+                    catch (Exception e) when (e is InvalidOperationException || e is System.ComponentModel.Win32Exception)
+                    {
+                    }
+                    Assert.Fail("MSBuild didn't finish within " + MSBuildTimeoutMilliseconds / 1000 + " seconds.");
+                }
+                string stdout = stdoutTask.Result;
+                Assert.AreEqual(0, process.ExitCode, "MSBuild failed:" + Environment.NewLine + stdout + stderrTask.Result);
 
                 using (JsonDocument json = JsonDocument.Parse(stdout))
                 {
@@ -300,6 +318,40 @@ namespace UnitTests
 
             AssertXamlPagePacked(items);
             Assert.AreEqual(1, PriItems(items).Length, "Items: " + string.Join("; ", items.Select(i => i.TargetPath)));
+        }
+
+        // Same when the library adds its .pri to one of the output groups that NuGet's _GetBuildOutputFilesWithTfm reads. NuGet's
+        // package path for build output is TargetPath, or the file name when TargetPath isn't set.
+        [DataTestMethod]
+        [DataRow("BuiltProjectOutputGroup", "")]
+        [DataRow("BuiltProjectOutputGroup", "TargetPath='$(ProjectPriFileName)'")]
+        [DataRow("DocumentationProjectOutputGroup", "")]
+        [DataRow("SatelliteDllsProjectOutputGroup", "")]
+        public void PackNoBuild_LibraryAddsItsOwnPriToOutputGroup_PacksPriOnce(string group, string metadata)
+        {
+            string ownPri =
+                "<Target Name='AddOwnPri' AfterTargets='" + group + "'><ItemGroup><" + group + "Output Include='$(ProjectPriFullPath)' " +
+                metadata + " /></ItemGroup></Target>";
+            PackItem[] items = PackWithProjectXml(new[] { "_GetBuildOutputFilesWithTfm" }, writePri: true, ownPri);
+
+            AssertXamlPagePacked(items);
+            Assert.AreEqual(1, PriItems(items).Length, "The project already packs the .pri through " + group + "Output. Items: " +
+                string.Join("; ", items.Select(i => i.TargetPath)));
+        }
+
+        // An output-group .pri at another package path (a subfolder) leaves lib/<tfm>/TestLib.pri free, so the library's .pri
+        // is still packed there.
+        [TestMethod]
+        public void PackNoBuild_OutputGroupPriAtOtherTargetPath_StillPacksPri()
+        {
+            const string ownPri =
+                "<Target Name='AddOwnPri' AfterTargets='BuiltProjectOutputGroup'><ItemGroup><BuiltProjectOutputGroupOutput " +
+                "Include='$(ProjectPriFullPath)' TargetPath='sub\\$(ProjectPriFileName)' /></ItemGroup></Target>";
+            PackItem[] items = PackWithProjectXml(new[] { "_GetBuildOutputFilesWithTfm" }, writePri: true, ownPri);
+
+            AssertXamlPagePacked(items);
+            Assert.AreEqual(1, items.Count(i => i.TargetPath == "TestLib.pri"), "Items: " + string.Join("; ", items.Select(i => i.TargetPath)));
+            Assert.AreEqual(1, items.Count(i => i.TargetPath == @"sub\TestLib.pri"), "Items: " + string.Join("; ", items.Select(i => i.TargetPath)));
         }
 
         // With loose .xbf files (DisableEmbeddedXbf=true) the .pri points at .xbf files the package doesn't have, and an app
