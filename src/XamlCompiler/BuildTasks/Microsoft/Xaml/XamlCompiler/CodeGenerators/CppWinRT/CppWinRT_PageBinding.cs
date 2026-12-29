@@ -79,7 +79,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                }
                else
                {
-      Output_ConnectionId_Case(element); 
+      Output_ConnectionId_Case(element, bindUniverse); 
                }
             this.Write("                }\r\n                break;\r\n");
  } 
@@ -760,7 +760,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             this.Write("\r\n");
             return this.GenerationEnvironment.ToString();
         }
- private void Output_ConnectionId_Case(ConnectionIdElement element)
+ private void Output_ConnectionId_Case(ConnectionIdElement element, BindUniverse bindUniverse)
  {
      if (element.BindUniverse.BoundElements.Contains(element)) { 
      Output_ApiInformationCall_Push(element.ApiInformation, Indent.ThreeTabs); 
@@ -779,7 +779,7 @@ this.Write(" = targetElement;\r\n");
          Output_NullCheckedEventAssignment(evt); 
          Output_ApiInformationCall_Pop(evt.ApiInformation, Indent.ThreeTabs); 
      }
-     if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
+     if (element.CanBeInstantiatedLater && (element.IsLoadDeferred || element.BindUniverse == bindUniverse) && (element.HasBindAssignments || element.HasBoundEventAssignments))
      {
          // In Connect() we update non-load assignments first, 
          // Visual state content can connect before the initial update; its kept value is applied only after it.
