@@ -682,6 +682,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void MoCoIntegrationTests::ValidateGridViewVisualTree()
     {
         TestCleanupWrapper cleanup;
+
+        // An earlier test can leave the mouse pointer where the item is about to appear, and the item is then drawn in its
+        // PointerOver state. Move it next to the 400px wide content before there is any content to hover.
+        TestServices::InputHelper->MoveMouse(wf::Point(500, 300));
+
         TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 666.67f));
         xaml_controls::Grid^ rootPanel = nullptr;
 
@@ -712,6 +717,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
     void MoCoIntegrationTests::ValidateListViewVisualTree()
     {
         TestCleanupWrapper cleanup;
+
+        // An earlier test can leave the mouse pointer where the item is about to appear, and the item is then drawn in its
+        // PointerOver state. Move it next to the 400px wide content before there is any content to hover.
+        TestServices::InputHelper->MoveMouse(wf::Point(500, 300));
+
         TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(400, 666.67f));
         xaml_controls::Grid^ rootPanel = nullptr;
 
