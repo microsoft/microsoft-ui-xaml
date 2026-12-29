@@ -27,7 +27,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IValidationError, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IValidationError, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_BindingInError)(_Outptr_result_maybenull_ IInspectable** ppValue) override { return This()->get_BindingInError(ppValue); }
         IFACEMETHOD(get_ErrorContent)(_Outptr_result_maybenull_ IInspectable** ppValue) override { return This()->get_ErrorContent(ppValue); }
         IFACEMETHOD(get_Exception)(_Out_ HRESULT* pValue) override { return This()->get_Exception(pValue); }

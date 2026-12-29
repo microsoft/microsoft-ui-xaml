@@ -42,6 +42,8 @@ _Check_return_ HRESULT Binding::OnPropertyChanged2(_In_ const PropertyChangedPar
     case KnownPropertyIndex::Binding_NotifyOnValidationError:
         m_notifyOnValidationError = !!args.m_pNewValue->AsBool();
         break;
+    default:
+        break;
     }
 
     return S_OK;

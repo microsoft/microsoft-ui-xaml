@@ -353,6 +353,12 @@ public:
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(DoesSpaceInvokeFocusedCommandButton)
+        TEST_METHOD_PROPERTY(L"Description", L"Validates that SPACE invokes the command button that has focus.")
+        TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+    END_TEST_METHOD()
+
     BEGIN_TEST_METHOD(ValidateDefaultButtonStyleAppliedCorrectly)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that the default button style is applied correct depending on where focus currently resides within the ContentDialog.")
         TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

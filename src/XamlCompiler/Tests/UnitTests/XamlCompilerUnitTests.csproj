@@ -41,6 +41,10 @@
       <Link>Targets\Microsoft.UI.Xaml.Markup.Compiler.interop.targets</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\..\..\..\packaging\build\Microsoft.WinUI.targets">
+      <Link>Targets\Microsoft.WinUI.targets</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

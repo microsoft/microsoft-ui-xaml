@@ -50,6 +50,8 @@ _Check_return_ HRESULT CRowDefinition::OnPropertyChanged(_In_ const PropertyChan
             }
             break;
         }
+        default:
+            break;
     }
 
     RRETURN(S_OK);
@@ -72,6 +74,8 @@ _Check_return_ HRESULT CColumnDefinition::OnPropertyChanged(_In_ const PropertyC
             }
             break;
         }
+        default:
+            break;
     }
 
     RRETURN(S_OK);

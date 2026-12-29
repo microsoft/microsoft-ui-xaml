@@ -550,6 +550,7 @@ void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedPa
     DataContextChangedParams tempArgs(args.m_pOriginalSourceNoRef, args.m_dataContextChangedReason);
     const DataContextChangedParams* pArgsToForward = &args;
     BOOLEAN bPropagationHandled = FALSE;
+    BOOLEAN fIsRelevant;
 
     // Raise the internal DataContextChanged event, notifying the expressions interested in the local DC.
     // If this FrameworkElement has a DataContext with a {Binding}, the following call will
@@ -558,7 +559,7 @@ void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedPa
 
     // Avoid walking children twice when an element has a DataContext with a live {Binding}. We make an exception
     // when entering the tree, because we need all DataContexts to get re-evaluated.
-    BOOLEAN fIsRelevant = (!m_pDataContextChangedSource || !IsDataContextBound() || args.m_pOriginalSourceNoRef == this || args.m_dataContextChangedReason == EnteringLiveTree);
+    fIsRelevant = (!m_pDataContextChangedSource || !IsDataContextBound() || args.m_pOriginalSourceNoRef == this || args.m_dataContextChangedReason == EnteringLiveTree);
     if (fIsRelevant)
     {
         // If the DataContext property has a {Binding}, pick up the new value of our DataContext, instead of
@@ -681,6 +682,8 @@ _Check_return_ HRESULT FrameworkElement::OnPropertyChanged2(_In_ const PropertyC
             // the ItemsControl or the end user.  ItemsControl::ApplyItemContainerStyle will
             // explicitly set this to TRUE after setting the ItemContainerStyle on a container.
             SetIsStyleSetFromItemsControl(FALSE);
+            break;
+        default:
             break;
     }
 
