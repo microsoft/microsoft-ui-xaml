@@ -56,6 +56,7 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::InteractionTracker
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
     ValidateAndStoreParameters(refreshVisualizer, infoProvider, interactionTracker);
+    m_refreshRequestedScopedBatch = nullptr;
 
     if (!interactionTracker)
     {
@@ -141,7 +142,7 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::InteractionTracker
                 HoldPosition(m_refreshVisualizerVisual, executionRatio - 1.0f);
                 if (ownsInfoProvider)
                 {
-                    HoldPosition(m_infoProviderVisual, executionRatio);
+                    HoldContentPosition(executionRatio);
                 }
                 return;
             }
@@ -172,7 +173,7 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshRequestedAn
         {
         case winrt::RefreshPullDirection::TopToBottom:
             m_refreshVisualizerRefreshRequestedAnimation.InsertKeyFrame(1.0f, -(m_refreshVisualizerVisual.Size().y * (1 - (float)executionRatio)));
-            m_infoProviderRefreshRequestedAnimation.InsertKeyFrame(1.0f, m_refreshVisualizerVisual.Size().y * (float)executionRatio);
+            m_infoProviderRefreshRequestedAnimation.InsertExpressionKeyFrame(1.0f, SetContentShiftParameters(m_infoProviderRefreshRequestedAnimation, static_cast<float>(executionRatio)));
             break;
         case winrt::RefreshPullDirection::BottomToTop:
             m_refreshVisualizerRefreshRequestedAnimation.InsertKeyFrame(1.0f, m_refreshVisualizerVisual.Size().y * (1 - (float)executionRatio));
@@ -199,7 +200,19 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshRequestedAn
         m_refreshVisualizerVisual.StartAnimation(animatedProperty, m_refreshVisualizerRefreshRequestedAnimation);
         if (OwnsInfoProvider())
         {
+            // The key frame animation stops following the scroll offset when it ends, so an expression takes over, unless
+            // another animation has replaced it.
+            m_refreshRequestedScopedBatch = m_compositor.CreateScopedBatch(winrt::CompositionBatchTypes::Animation);
+            m_refreshRequestedScopedBatch.Completed([weakThis = get_weak(), ratio = static_cast<float>(executionRatio)](const auto& sender, const auto&)
+            {
+                const auto strongThis = weakThis.get();
+                if (strongThis && sender == strongThis->m_refreshRequestedScopedBatch && strongThis->OwnsInfoProvider())
+                {
+                    strongThis->HoldContentPosition(ratio);
+                }
+            });
             m_infoProviderVisual.StartAnimation(animatedProperty, m_infoProviderRefreshRequestedAnimation);
+            m_refreshRequestedScopedBatch.End();
         }
     }
 }
@@ -208,6 +221,7 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::RefreshCompletedAn
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
     ValidateAndStoreParameters(refreshVisualizer, infoProvider, nullptr);
+    m_refreshRequestedScopedBatch = nullptr;
 
     if ((!m_refreshVisualizerRefreshCompletedAnimation || !m_infoProviderRefreshCompletedAnimation || m_refreshCompletedAnimationNeedsUpdating) && m_compositor)
     {
@@ -329,6 +343,49 @@ void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::HoldPosition(const
     animation.SetReferenceParameter(L"refreshVisualizerVisual", m_refreshVisualizerVisual);
     animation.SetScalarParameter(L"ratio", isFar ? -sizeRatio : sizeRatio);
     visual.StartAnimation(getAnimatedPropertyName(), animation);
+}
+
+// Keeps the content shifted to make room for the visualizer above it.
+void ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::HoldContentPosition(float sizeRatio)
+{
+    if (m_refreshPullDirection != winrt::RefreshPullDirection::TopToBottom)
+    {
+        HoldPosition(m_infoProviderVisual, sizeRatio);
+        return;
+    }
+
+    const auto animation = m_compositor.CreateExpressionAnimation();
+    animation.Expression(SetContentShiftParameters(animation, sizeRatio));
+    m_infoProviderVisual.StartAnimation(getAnimatedPropertyName(), animation);
+}
+
+// Returns the expression for how far the content is shifted down, and sets its parameters on the animation. The scroll range
+// does not include this shift, so the shift shrinks to zero at the maximum scroll offset. Otherwise the end of the content
+// could not be scrolled into view.
+winrt::hstring ScrollViewerIRefreshInfoProviderDefaultAnimationHandler::SetContentShiftParameters(const winrt::CompositionAnimation& animation, float sizeRatio)
+{
+    animation.SetReferenceParameter(L"refreshVisualizerVisual", m_refreshVisualizerVisual);
+    animation.SetScalarParameter(L"ratio", sizeRatio);
+    const std::wstring shift = L"(refreshVisualizerVisual.Size.Y * ratio)";
+
+    const auto content = m_infoProvider.get();
+    const auto viewport = content ? winrt::VisualTreeHelper::GetParent(content).try_as<winrt::UIElement>() : nullptr;
+    const auto scrollViewer = SharedHelpers::GetAncestorOfType<winrt::FxScrollViewer>(viewport);
+    if (!scrollViewer)
+    {
+        return winrt::hstring{ shift };
+    }
+
+    animation.SetReferenceParameter(L"viewport", winrt::ElementCompositionPreview::GetElementVisual(viewport));
+    animation.SetReferenceParameter(L"scroll", winrt::ElementCompositionPreview::GetScrollViewerManipulationPropertySet(scrollViewer));
+    const auto contentAsFE = content.try_as<winrt::FrameworkElement>();
+    const auto margin = contentAsFE ? contentAsFE.Margin() : winrt::Thickness{};
+    animation.SetScalarParameter(L"margin", static_cast<float>(margin.Top + margin.Bottom));
+
+    // If the scroll range is shorter than the shift, the shift shrinks over the whole range, so that the content doesn't jump.
+    // A range below 1 comes from rounding the size of content that doesn't scroll.
+    const std::wstring range = L"(this.Target.Size.Y + margin - viewport.Size.Y / scroll.Scale.Y)";
+    return winrt::hstring{ range + L" >= 1 ? " + shift + L" * Clamp((" + range + L" + scroll.Translation.Y / scroll.Scale.Y) / Max(Min(" + range + L", " + shift + L"), 1), 0, 1) : " + shift };
 }
 
 // Puts the content back in place, so that it is not left shifted when it is no longer animated by this handler.
