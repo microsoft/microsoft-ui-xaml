@@ -41,6 +41,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(UserControlNamescopeTest)
             TEST_METHOD_PROPERTY(L"Description", L"Check that named elements within a UserControl are accessible through FindName.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(UserControlUsageNamescopeTest)
@@ -66,6 +67,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         BEGIN_TEST_METHOD(AddingElementsToPanelTest)
             TEST_METHOD_PROPERTY(L"Description", L"Check that the names of elements added dynamically to a stack panel are registered.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanActivateBuiltinEnum)
@@ -133,6 +135,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(CanDefineNamespaceOnMergedDictionary)
             TEST_METHOD_PROPERTY(L"Description", L"Verify that merged dictionaries can have custom XML namespace mappings.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ResourceAliasesInTemplates)

@@ -2421,12 +2421,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto opened = std::make_shared<Event>();
         auto closed = std::make_shared<Event>();
         auto clicks = std::make_shared<int>(0);
+        auto clicked = std::make_shared<Event>();
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownOpened);
         auto closedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, DropDownClosed);
         auto clickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
         openedRegistration.Attach(combo, [opened]() { opened->Set(); });
         closedRegistration.Attach(combo, [closed]() { closed->Set(); });
-        clickRegistration.Attach(inner, [clicks]() { ++(*clicks); });
+        clickRegistration.Attach(inner, [clicks, clicked]() { ++(*clicks); clicked->Set(); });
         auto closeOnExit = wil::scope_exit([combo]()
         {
             try
@@ -2445,6 +2446,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"A click on a Button inside an item is handled by the Button: the item is not selected and the drop-down stays open.");
         TestServices::InputHelper->LeftMouseClick(inner);
+        VERIFY_IS_TRUE(clicked->WaitForNoThrow(std::chrono::milliseconds(5000)));
         Idle();
         int clickCount = -1;
         int selectedIndex = -2;

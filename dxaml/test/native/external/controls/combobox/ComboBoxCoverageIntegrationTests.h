@@ -80,6 +80,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(NestedComboBoxInHeaderDoesNotLeakTargetClassification)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that hovering and opening a ComboBox hosted inside another ComboBox's Header isolates PointerOver and focus-driven drop-down classification between the inner and outer ComboBoxes.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ConstrainedPopupRepositionsNearWindowEdges)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a drop-down constrained to the window opens above an editable ComboBox at the bottom edge, moves inside the window for a ComboBox past the left edge, and honors a negative left margin on its border inside the window.")
         END_TEST_METHOD()

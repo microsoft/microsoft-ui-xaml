@@ -484,5 +484,6 @@ private:
     std::shared_ptr<XamlQualifiedObject> m_qoInstance;
     std::unique_ptr<FrameOverflowStorage> m_spFrameOverflowStorage;
     std::unique_ptr<FrameLegacyStorage> m_spFrameLegacyStorage;
-    Jupiter::stack_vector<std::shared_ptr<XamlProperty>, 3> m_assignedProperties;
+    static constexpr size_t c_inlineAssignedPropertyCount = 3;
+    Jupiter::stack_vector<std::shared_ptr<XamlProperty>, c_inlineAssignedPropertyCount> m_assignedProperties;
 };

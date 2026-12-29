@@ -248,8 +248,14 @@ _Check_return_ HRESULT AlphaMask::Impl::EnsureBackingSurface(
 
     *adjustedScaleFactor = 1.0f;
 
+    // A surface created on a device that has since been replaced (e.g. after device lost recovery) can't be drawn
+    // into with the current device's D2D context, so recreate it.
+    const bool deviceMismatch = (m_spBackingSurface != nullptr) &&
+        (m_spBackingSurface->GetDevice() != pDCompTreeHostNoRef->GetGraphicsDevice());
+
     if ((m_spBackingSurface == nullptr) ||
         m_spBackingSurface->IsDiscarded() ||
+        deviceMismatch ||
         (width != m_spBackingSurface->GetWidthWithoutGutters()) ||
         (height != m_spBackingSurface->GetHeightWithoutGutters()))
     {

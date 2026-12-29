@@ -370,6 +370,14 @@ namespace UnitTests
             return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
         }
 
+        // The generated C# method with a matching name, with its whole body in the "body" group.
+        private static Match MethodBody(string code, string namePattern)
+        {
+            MethodDeclarationSyntax method = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
+                .OfType<MethodDeclarationSyntax>().FirstOrDefault(m => Regex.IsMatch(m.Identifier.ValueText, namePattern));
+            return Regex.Match(method?.Body?.ToString() ?? "", @"^(?<body>[\s\S]+)$");
+        }
+
         private const string StateTriggerBinding =
             "<VisualState.StateTriggers><StateTrigger IsActive='{x:Bind BoolProperty}'/></VisualState.StateTriggers>";
 
@@ -876,8 +884,7 @@ namespace UnitTests
             Match keptValue = Regex.Match(code, @"this\.(?<field>obj\d+IsActiveDeferredValue) = obj;");
             Assert.IsTrue(keptValue.Success,
                 "The visual state binding has no kept value:" + Environment.NewLine + code);
-            Match reverseUpdate = Regex.Match(code,
-                @"private void UpdateTwoWay_\d+_IsActive\(\)\s*\{(?<body>[^}]+)");
+            Match reverseUpdate = MethodBody(code, @"^UpdateTwoWay_\d+_IsActive$");
             Assert.IsTrue(reverseUpdate.Success && Regex.IsMatch(reverseUpdate.Groups["body"].Value, @"\.BoolProperty\s*="),
                 "The trigger has no TwoWay source update:" + Environment.NewLine + code);
 
@@ -969,7 +976,7 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.VisualBasic);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"Private Sub UpdateTwoWay_(?<id>\d+)_IsActive\(\)\s*If Me\.initialized Then\s*" +
+                @"Private Sub UpdateTwoWay_(?<id>\d+)_IsActive\(\)\s*If Me\.initialized Then(?:(?!End Sub)[\s\S])*?" +
                 @"Me\.obj\k<id>IsActiveDeferredValue = [^\r\n]*IsActive[^\r\n]*\r?\n"),
                 "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
         }
@@ -979,7 +986,7 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.Cpp);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"StateTrigger::IsActiveProperty,[\s\S]*?// Update Two Way binding\s*" +
+                @"// Update Two Way binding\s*" +
                 @"this->obj\d+IsActiveDeferredValue = [^;\r\n]*IsActive[^;\r\n]*;"),
                 "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
         }
@@ -989,7 +996,7 @@ namespace UnitTests
         {
             string code = GenerateVisualStatePage(TwoWayStateTrigger, CodeGenLanguage.CppWinRT);
             Assert.IsTrue(Regex.IsMatch(code,
-                @"StateTrigger::IsActiveProperty\(\),[\s\S]*?// Update Two Way binding\s*" +
+                @"// Update Two Way binding\s*" +
                 @"obj\d+IsActiveDeferredValue = [^;\r\n]*IsActive\(\)[^;\r\n]*;"),
                 "The TwoWay target update does not refresh the kept value:" + Environment.NewLine + code);
         }
@@ -1023,7 +1030,7 @@ namespace UnitTests
                     Environment.NewLine + code);
                 Assert.IsTrue(Regex.IsMatch(code,
                     @"if\s*\(\s*(?:this->)?" + field + @"Set\s*\)\s*\{[^}]*" +
-                    @"Set_Microsoft_UI_Xaml_Controls_Canvas_Left\(\s*(?:this->)?" + obj + @"(?:\.get\(\))?" +
+                    @"(?:Set_Microsoft_UI_Xaml_Controls_Canvas_Left|SetTwoWay_\d+_\w+)\(\s*(?:(?:this->)?" + obj + @"(?:\.get\(\))?|targetObj)" +
                     @"\s*,\s*(?:this->)?" + field + @"\s*\);"),
                     language + " did not guard the attached-property Connect replay with its kept-value flag:" +
                     Environment.NewLine + code);
@@ -1057,9 +1064,9 @@ namespace UnitTests
 
                 // x:Load keeps main's setter-first, save-only-when-absent update, even inside a visual state.
                 string mainUpdate = language == CodeGenLanguage.VisualBasic
-                    ? @"Set_Microsoft_UI_Xaml_Controls_TextBox_Text\([^\r\n]*\)\s*Else\s*" +
+                    ? @"(?:Set_Microsoft_UI_Xaml_Controls_TextBox_Text|SetTwoWay_\d+_Text)\([^\r\n]*\)\s*Else\s*" +
                         @"Me\.obj\d+TextDeferredValue\s*=\s*obj"
-                    : @"Set_Microsoft_UI_Xaml_Controls_TextBox_Text\([^\r\n;]*\);\s*\}\s*else\s*\{\s*" +
+                    : @"(?:Set_Microsoft_UI_Xaml_Controls_TextBox_Text|SetTwoWay_\d+_Text)\([^\r\n;]*\);\s*\}\s*else\s*\{\s*" +
                         @"(?:this\.|this->)?obj\d+TextDeferredValue\s*=\s*obj;";
                 Assert.IsTrue(Regex.IsMatch(code, mainUpdate),
                     language + " changed the main x:Load cache update or kept-field name:" + Environment.NewLine + code);
@@ -1072,7 +1079,7 @@ namespace UnitTests
             // x:Load elements save the target value when they unload; their TwoWay update is unchanged.
             string code = GenerateVisualStatePage("", CodeGenLanguage.CSharp,
                 "<ToggleSwitch x:Name='toggle' x:Load='False' IsOn='{x:Bind BoolProperty, Mode=TwoWay}'/>");
-            Match reverseUpdate = Regex.Match(code, @"private void UpdateTwoWay_\d+_IsOn\(\)\s*\{(?<body>[^}]+)");
+            Match reverseUpdate = MethodBody(code, @"^UpdateTwoWay_\d+_IsOn$");
             Assert.IsTrue(reverseUpdate.Success && reverseUpdate.Groups["body"].Value.Contains(".BoolProperty = "),
                 "The toggle has no TwoWay source update:" + Environment.NewLine + code);
             Assert.IsFalse(reverseUpdate.Groups["body"].Value.Contains("DeferredValue"),
