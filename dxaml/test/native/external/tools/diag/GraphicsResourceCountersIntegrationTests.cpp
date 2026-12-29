@@ -307,6 +307,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 session.Start();
                 start = TakeSnapshot(m_tap.Get(), L"start");
 
+                // Shadows of the same elevation and size share their visuals, also with an earlier run in the same process.
+                static unsigned int s_runCount = 0;
+                const float shadowElevation = 27.0f + static_cast<float>(s_runCount++);
+
                 VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
                 {
                     // A drop shadow: Translation Z plus a ThemeShadow (set below, after a first frame without it). The odd
@@ -318,7 +322,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     ::Windows::Foundation::Numerics::float3 elevation;
                     elevation.x = 0;
                     elevation.y = 0;
-                    elevation.z = 27;
+                    elevation.z = shadowElevation;
                     shadowed->Translation = elevation;
                     Canvas::SetLeft(shadowed, 20);
                     Canvas::SetTop(shadowed, 20);
