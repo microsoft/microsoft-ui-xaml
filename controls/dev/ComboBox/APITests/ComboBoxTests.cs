@@ -1694,48 +1694,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         [TestMethod]
         public void VerifyComboBoxMovingSelectionBoxItemToRowAndReplacingOldIndex()
         {
-            ComboBox comboBox = null;
-            ObservableCollection<ComboBoxItem> entries = null;
-
-            RunOnUIThread.Execute(() =>
+            foreach (bool useVirtualizingStackPanel in new[] { false, true })
             {
-                entries = CreateComboBoxItems(100);
-                comboBox = new ComboBox { Width = 280, ItemsSource = entries, SelectedIndex = 60 };
-            });
-            ShowOpenAndCloseComboBox(comboBox);
+                ComboBox comboBox = null;
+                ObservableCollection<ComboBoxItem> entries = null;
 
-            RunOnUIThread.Execute(() =>
-            {
-                var rows = comboBox.ItemsPanelRoot.Children;
-                int rowCountBefore = rows.Count;
-                int selectionOnlyIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) == null);
-                int targetRowIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
-                int nextSelectionIndex = Enumerable.Range(0, entries.Count).First(i => i != targetRowIndex && comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
+                RunOnUIThread.Execute(() =>
+                {
+                    entries = CreateComboBoxItems(100);
+                    comboBox = new ComboBox { Width = 280, ItemsSource = entries, SelectedIndex = 60 };
+                    if (useVirtualizingStackPanel)
+                    {
+                        comboBox.ItemsPanel = LoadVirtualizingStackPanelTemplate();
+                    }
+                });
+                ShowOpenAndCloseComboBox(comboBox);
 
-                // Select an unrealized entry while rows are realized elsewhere, so it is realized only for the selection box.
-                comboBox.SelectedIndex = selectionOnlyIndex;
-                Content.UpdateLayout();
+                bool canReopen = false;
+                RunOnUIThread.Execute(() =>
+                {
+                    var rows = comboBox.ItemsPanelRoot.Children;
+                    int rowCountBefore = rows.Count;
+                    int selectionOnlyIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) == null);
+                    int targetRowIndex = Enumerable.Range(0, entries.Count).First(i => comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
+                    int nextSelectionIndex = Enumerable.Range(0, entries.Count).First(i => i != targetRowIndex && comboBox.ContainerFromIndex(i) != null && rows.Contains(entries[i]));
 
-                var selectionBoxOnly = entries[selectionOnlyIndex];
-                Verify.IsFalse(rows.Contains(selectionBoxOnly), "Selected entry should only be realized for the selection box.");
+                    // Select an unrealized entry while rows are realized elsewhere, so it is realized only for the selection box.
+                    comboBox.SelectedIndex = selectionOnlyIndex;
+                    Content.UpdateLayout();
 
-                // Move that item into an existing realized row, change selection to clear the faceplate tracking,
-                // then replace its old non-row slot.
-                entries[targetRowIndex] = selectionBoxOnly;
-                comboBox.SelectedIndex = nextSelectionIndex;
-                Content.UpdateLayout();
+                    var selectionBoxOnly = entries[selectionOnlyIndex];
+                    Verify.IsFalse(rows.Contains(selectionBoxOnly), "Selected entry should only be realized for the selection box.");
 
-                entries[selectionOnlyIndex] = new ComboBoxItem { Content = "New selection-only" };
-                Content.UpdateLayout();
+                    // Move that item into an existing realized row, change selection to clear the faceplate tracking,
+                    // then replace its old non-row slot.
+                    entries[targetRowIndex] = selectionBoxOnly;
+                    comboBox.SelectedIndex = nextSelectionIndex;
+                    Content.UpdateLayout();
 
-                Verify.AreEqual(rowCountBefore, comboBox.ItemsPanelRoot.Children.Count,
-                    "Replacing the old non-row index must not promote an out-of-window row into the panel.");
-                Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(selectionBoxOnly),
-                    "Moved item should remain a row in the panel.");
+                    entries[selectionOnlyIndex] = new ComboBoxItem { Content = "New selection-only" };
+                    Content.UpdateLayout();
 
-                Content = null;
-            });
-            IdleSynchronizer.Wait();
+                    canReopen = VerifyRowsMatchEntries(comboBox, entries, rowCountBefore, "after moving selection-box item to a row and replacing old slot");
+                    Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(selectionBoxOnly), "Moved item should remain a row in the panel.");
+                    Verify.AreEqual(nextSelectionIndex, comboBox.SelectedIndex);
+                });
+
+                if (canReopen)
+                {
+                    ReopenAndVerifyRows(comboBox, entries);
+                }
+
+                RunOnUIThread.Execute(() => { Content = null; });
+                IdleSynchronizer.Wait();
+            }
         }
 
         private static ItemsPanelTemplate LoadVirtualizingStackPanelTemplate()

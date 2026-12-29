@@ -1236,7 +1236,10 @@ ItemContainerGenerator::RealizedIndexFromGeneratorIndex(
     _In_ INT generatorIndex,
     _Out_ INT& realizedIndex)
 {
+    UINT realizedCount = 0;
+
     realizedIndex = 0;
+    IFC_RETURN(pRealizedChildren->get_Size(&realizedCount));
 
     for (INT i = generatorIndex - 1; i >= 0; i--)
     {
@@ -1256,9 +1259,13 @@ ItemContainerGenerator::RealizedIndexFromGeneratorIndex(
             IFC_RETURN(pRealizedChildren->IndexOf(spContainer.Get(), &childIndex, &isInPanel));
             if (isInPanel)
             {
-                // Do not break on the first match: a duplicate own-container at a higher generator index
-                // may sit at an earlier childIndex than the containers preceding it.
                 realizedIndex = MAX(realizedIndex, static_cast<INT>(childIndex) + 1);
+                // When childIndex >= i (all normal non-duplicate panels) or at the end of realized children,
+                // no earlier generator index can sit at a higher childIndex; stop immediately to stay O(1) iterations.
+                if (static_cast<INT>(childIndex) >= i || realizedIndex >= static_cast<INT>(realizedCount))
+                {
+                    break;
+                }
             }
         }
     }
@@ -1321,59 +1328,6 @@ _Check_return_ HRESULT ItemContainerGenerator::PlaceRealizedChild(
         else
         {
             IFC_RETURN(spRealizedChildren->InsertAt(realizedIndex, pChild));
-        }
-    }
-
-    return S_OK;
-}
-
-_Check_return_ HRESULT
-ItemContainerGenerator::RemoveDuplicateRealizedSlotOutsideRange(
-    _In_ xaml::IDependencyObject* pContainer,
-    _In_ INT minIndex,
-    _In_ INT maxIndex)
-{
-    if (!m_pItemMap || !pContainer || minIndex > maxIndex)
-    {
-        return S_OK;
-    }
-
-    bool hasInRangeMatch = false;
-    INT outOfRangeIndex = -1;
-    INT currentItemIndex = 0;
-
-    for (ItemBlock* pBlock = m_pItemMap->m_pNextBlock; pBlock != m_pItemMap; pBlock = pBlock->m_pNextBlock)
-    {
-        if (RealizedItemBlock* pRealizedBlock = pBlock->AsRealizedBlock())
-        {
-            for (INT offset = 0; offset < pRealizedBlock->m_nItemCount; offset++)
-            {
-                ctl::ComPtr<xaml::IDependencyObject> spEntryContainer;
-                IFC_RETURN(pRealizedBlock->get_ContainerAt(offset, &spEntryContainer));
-                if (spEntryContainer.Get() == pContainer)
-                {
-                    const INT itemIndex = currentItemIndex + offset;
-                    if (itemIndex >= minIndex && itemIndex <= maxIndex)
-                    {
-                        hasInRangeMatch = true;
-                    }
-                    else if (outOfRangeIndex == -1)
-                    {
-                        outOfRangeIndex = itemIndex;
-                    }
-                }
-            }
-        }
-        currentItemIndex += pBlock->m_nItemCount;
-    }
-
-    if (hasInRangeMatch && outOfRangeIndex >= 0)
-    {
-        xaml_primitives::GeneratorPosition generatorPosition = { -1, 0 };
-        IFC_RETURN(GeneratorPositionFromIndexImpl(outOfRangeIndex, &generatorPosition));
-        if (generatorPosition.Offset == 0 && generatorPosition.Index >= 0)
-        {
-            IFC_RETURN(RemoveImpl(generatorPosition, 1));
         }
     }
 

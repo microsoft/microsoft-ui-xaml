@@ -1802,6 +1802,10 @@ OrientedVirtualizingPanel::OnItemsReplace(
         IFC(spGenerator.Cast<ItemContainerGenerator>()->ContainerFromGroupIndex(itemIndex, &spNewChildAsDO));
     }
 
+    UINT realizedCountBeforeRemove = 0;
+    IFC(get_RealizedChildren(&spRealizedChildren));
+    IFC(spRealizedChildren->get_Size(&realizedCountBeforeRemove));
+
     IFC(RemoveChildRange(position, itemCount, itemUICount));
 
     // Removing a child can run app code that mutates the collection or selection; verify the container at position.
@@ -1820,15 +1824,21 @@ OrientedVirtualizingPanel::OnItemsReplace(
     spChildAsDO = spNewChildAsDO;
     IFC(spChildAsDO.As(&spUIChild));
 
+    IFC(get_RealizedChildren(spRealizedChildren.ReleaseAndGetAddressOf()));
+    UINT realizedCountAfterRemove = 0;
+    IFC(spRealizedChildren->get_Size(&realizedCountAfterRemove));
+
     // An app can replace the selected ComboBoxItem with itself while the selection box is the only one using it.
-    // It doesn't become a row here.
-    IFC(GetSelectionBoxContainerOutsidePanel(&spSelectionBoxContainer));
-    if (spSelectionBoxContainer && spSelectionBoxContainer.Get() == spChildAsDO.Get())
+    // Only skip adding it when no panel row was removed (so copying it into a realized row still replaces that row).
+    if (realizedCountAfterRemove == realizedCountBeforeRemove)
     {
-        goto Cleanup;
+        IFC(GetSelectionBoxContainerOutsidePanel(&spSelectionBoxContainer));
+        if (spSelectionBoxContainer && spSelectionBoxContainer.Get() == spChildAsDO.Get())
+        {
+            goto Cleanup;
+        }
     }
 
-    IFC(get_RealizedChildren(&spRealizedChildren));
     IFC(spRealizedChildren->IndexOf(spUIChild.Get(), &previousIndex, &isAlreadyInPanel));
 
     if (isAlreadyInPanel)

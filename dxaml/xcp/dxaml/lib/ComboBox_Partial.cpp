@@ -1048,37 +1048,6 @@ _Check_return_ HRESULT ComboBox::SetContentPresenter(
 
             IFC_RETURN(spLastContainer.As(&spLastContainerAsUIE));
             IFC_RETURN(spRows->IndexOf(spLastContainerAsUIE.Get(), &rowIndex, &isRow));
-
-            if (isRow)
-            {
-                // If the selection-box-only item was copied into a realized row while its old non-row slot
-                // stayed realized in the generator, remove that leftover out-of-range duplicate slot now.
-                UINT rowCount = 0;
-                INT minRowIndex = INT_MAX;
-                INT maxRowIndex = -1;
-                IFC_RETURN(spRows->get_Size(&rowCount));
-                for (UINT r = 0; r < rowCount; r++)
-                {
-                    ctl::ComPtr<xaml::IUIElement> spRow;
-                    IFC_RETURN(spRows->GetAt(r, &spRow));
-                    if (spRow.Get() == spLastContainerAsUIE.Get())
-                    {
-                        continue;
-                    }
-                    INT idx = -1;
-                    IFC_RETURN(pItemContainerGenerator->IndexFromContainerImpl(spRow.Cast<UIElement>(), &idx));
-                    if (idx >= 0)
-                    {
-                        minRowIndex = MIN(minRowIndex, idx);
-                        maxRowIndex = MAX(maxRowIndex, idx);
-                    }
-                }
-                if (maxRowIndex >= 0)
-                {
-                    IFC_RETURN(pItemContainerGenerator->RemoveDuplicateRealizedSlotOutsideRange(
-                        spLastContainer.Get(), MAX(0, minRowIndex - 1), maxRowIndex + 1));
-                }
-            }
         }
 
         if (!isRow)
