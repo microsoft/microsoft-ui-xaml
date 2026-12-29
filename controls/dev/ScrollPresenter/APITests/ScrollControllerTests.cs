@@ -287,6 +287,75 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "Grows the content and asks for its new bottom through a scroll controller in the same UI thread tick, then verifies the new bottom is reached.")]
+        public void ScrollControllerOffsetJumpInSameTickAsContentResizing()
+        {
+            ScrollPresenter scrollPresenter = null;
+            Rectangle rectangleScrollPresenterContent = null;
+            CompositionScrollController horizontalScrollController = null;
+            CompositionScrollController verticalScrollController = null;
+            AutoResetEvent loadedEvent = new AutoResetEvent(false);
+            AutoResetEvent scrollCompletedEvent = new AutoResetEvent(false);
+            int offsetChangeCorrelationId = -1;
+            double expectedVerticalOffset = 0.0;
+
+            RunOnUIThread.Execute(() =>
+            {
+                // We need the styles of the CompositionScrollController, so let's load them
+                App.AppendResourceDictionaryToMergedDictionaries(App.AdditionStylesXaml);
+
+                rectangleScrollPresenterContent = new Rectangle();
+                scrollPresenter = new ScrollPresenter();
+                horizontalScrollController = new CompositionScrollController();
+                verticalScrollController = new CompositionScrollController();
+
+                horizontalScrollController.Orientation = Orientation.Horizontal;
+
+                scrollPresenter.HorizontalScrollController = horizontalScrollController;
+                scrollPresenter.VerticalScrollController = verticalScrollController;
+
+                SetupUIWithScrollControllers(
+                    scrollPresenter,
+                    rectangleScrollPresenterContent,
+                    horizontalScrollController,
+                    verticalScrollController,
+                    loadedEvent);
+
+                verticalScrollController.OffsetChangeCompleted += (CompositionScrollController sender, CompositionScrollControllerOffsetChangeCompletedEventArgs args) =>
+                {
+                    Log.Comment("ChangeOffset completed (vertical). OffsetChangeCorrelationId=" + args.OffsetChangeCorrelationId);
+
+                    if (args.OffsetChangeCorrelationId == offsetChangeCorrelationId)
+                    {
+                        scrollCompletedEvent.Set();
+                    }
+                };
+            });
+
+            WaitForEvent("Waiting for Loaded event", loadedEvent);
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Log.Comment("Growing the content and jumping to its bottom in the same tick");
+                rectangleScrollPresenterContent.Height = c_defaultUIScrollPresenterContentHeight * 10.0;
+                scrollPresenter.UpdateLayout();
+                expectedVerticalOffset = scrollPresenter.ScrollableHeight;
+                Verify.AreEqual(c_defaultUIScrollPresenterContentHeight * 10.0 - c_defaultUIScrollPresenterHeight, expectedVerticalOffset);
+
+                offsetChangeCorrelationId = verticalScrollController.ScrollTo(expectedVerticalOffset, ScrollingAnimationMode.Disabled);
+            });
+
+            WaitForEvent("Waiting for operation completion", scrollCompletedEvent);
+
+            RunOnUIThread.Execute(() =>
+            {
+                Log.Comment($"Final VerticalOffset={scrollPresenter.VerticalOffset}, ScrollableHeight={scrollPresenter.ScrollableHeight}");
+                Verify.AreEqual(expectedVerticalOffset, scrollPresenter.VerticalOffset);
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "Change ScrollPresenter view with additional velocity via attached scroll controllers.")]
         public void ChangeOffsetsWithAdditionalVelocityAndAttachedScrollControllers()
         {

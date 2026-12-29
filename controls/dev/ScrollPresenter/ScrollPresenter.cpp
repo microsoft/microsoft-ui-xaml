@@ -6447,16 +6447,15 @@ void ScrollPresenter::ProcessOffsetsChange(
         }
         else
         {
-            if (isBringIntoViewRequest)
-            {
-                // The InteractionTracker clamps TryUpdatePosition against its MinPosition/MaxPosition expression
-                // animations, which are evaluated on the compositor thread and may still reflect the previous layout
-                // after a content resize. Clamp to the UI thread's up-to-date extent instead, and disable the tracker's
-                // clamping below so it cannot re-apply the stale bounds.
-                // These bounds must stay in sync with ComputeMinMaxPositions / ComputePositionFromOffsets.
-                zoomedHorizontalOffset = std::clamp(zoomedHorizontalOffset, 0.0, ScrollableWidth());
-                zoomedVerticalOffset = std::clamp(zoomedVerticalOffset, 0.0, ScrollableHeight());
-            }
+            // The InteractionTracker clamps TryUpdatePosition against its MinPosition/MaxPosition expression
+            // animations, which are evaluated on the compositor thread and can lag behind the UI thread, for
+            // example right after a content resize or right after the ScrollPresenter is loaded. Clamp to the
+            // UI thread's up-to-date extent instead, and disable the tracker's clamping below so it cannot
+            // re-apply stale bounds and report the request as completed at the wrong offset.
+            // The anticipated zoom factor accounts for a non-animated zoom factor change processed just before.
+            // These bounds must stay in sync with ComputeMinMaxPositions / ComputePositionFromOffsets.
+            zoomedHorizontalOffset = std::clamp(zoomedHorizontalOffset, 0.0, AnticipatedScrollableWidth());
+            zoomedVerticalOffset = std::clamp(zoomedVerticalOffset, 0.0, AnticipatedScrollableHeight());
 
             const winrt::float2 targetPosition = ComputePositionFromOffsets(zoomedHorizontalOffset, zoomedVerticalOffset);
 
@@ -6471,7 +6470,7 @@ void ScrollPresenter::ProcessOffsetsChange(
 
             m_latestInteractionTrackerRequest = m_interactionTracker.TryUpdatePosition(
                 winrt::float3(targetPosition, 0.0f),
-                isBringIntoViewRequest ? winrt::InteractionTrackerClampingOption::Disabled : winrt::InteractionTrackerClampingOption::Auto);
+                winrt::InteractionTrackerClampingOption::Disabled);
             m_lastInteractionTrackerAsyncOperationType = InteractionTrackerAsyncOperationType::TryUpdatePosition;
 
             double newAnticipatedZoomedHorizontalOffset = std::max(0.0, zoomedHorizontalOffset);
