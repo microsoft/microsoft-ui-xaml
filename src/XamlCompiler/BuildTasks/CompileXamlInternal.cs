@@ -543,7 +543,9 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         // Deletes the generated code files (and their backups) of a removed XAML item. Otherwise C++/WinRT
         // still includes the old <Page>.xaml.g.h through the __has_include check in the cppwinrt <Page>.g.h.
-        // Returns false, after a warning that names the file, if a file can't be deleted now.
+        // Returns false, after a warning that names the file, if a file can't be deleted now. File.Exists is also
+        // false when the file can't be checked, so delete without it: File.Delete succeeds only for a deleted or
+        // missing file.
         private bool DeleteOrphanedGeneratedCodeFiles(string fullPrefix)
         {
             bool deletedAll = true;
@@ -554,10 +556,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                 {
                     try
                     {
-                        if (File.Exists(file))
-                        {
-                            File.Delete(file);
-                        }
+                        File.Delete(file);
+                    }
+                    catch (DirectoryNotFoundException)
+                    {
+                        // The folder is gone, so the file is too.
                     }
                     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
                     {
