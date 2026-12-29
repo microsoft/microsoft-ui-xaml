@@ -24,7 +24,15 @@ internal static class PackagedLaunch
         try
         {
             // An exited process no longer gives its name, which the recording of a failed launch needs, unless it was read.
-            _ = activated.ProcessName;
+            try
+            {
+                _ = activated.ProcessName;
+            }
+            catch (InvalidOperationException)
+            {
+                // It has already exited, but the second process can still be the target.
+            }
+
             var waited = Stopwatch.StartNew();
             while (!isReady(activated))
             {

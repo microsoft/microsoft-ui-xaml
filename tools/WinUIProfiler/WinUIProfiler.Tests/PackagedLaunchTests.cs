@@ -26,6 +26,18 @@ internal static class PackagedLaunchTests
             Expect(await follows, "The second process must be the target once the activated one has exited.");
         }
 
+        using (var launch = new Launch($"{Wait} & {StartSecond}"))
+        {
+            Expect(await launch.FollowsSecondAsync(isReady: _ => false, LongLimit, exitFirst: true),
+                "The second process must be the target when the activated one had exited before the search.");
+        }
+
+        using (var launch = new Launch(Wait))
+        {
+            Expect(!await launch.FollowsSecondAsync(isReady: _ => false, LongLimit, exitFirst: true),
+                "The activated process must be the target when it had exited before the search without starting another.");
+        }
+
         using (var launch = new Launch(RunSecond))
         {
             // As Notepad does when it had several windows, the activated process waits for the second one to exit.
@@ -86,10 +98,21 @@ internal static class PackagedLaunchTests
             }
         }
 
-        // Whether the target is the process that the activated one started, rather than the activated one.
-        public async Task<bool> FollowsSecondAsync(Func<int, bool> isReady, TimeSpan limit, bool isApplication = true)
+        // Whether the target is the process that the activated one started, rather than the activated one. With exitFirst,
+        // the activated one has exited when the search starts.
+        public async Task<bool> FollowsSecondAsync(Func<int, bool> isReady, TimeSpan limit, bool isApplication = true,
+            bool exitFirst = false)
         {
-            using var target = await PackagedLaunch.FindTargetAsync(Process.GetProcessById(Id), ["cmd.exe"], _ => isApplication,
+            var launched = Process.GetProcessById(Id);
+            if (exitFirst)
+            {
+                // As a launch does, open it while it still runs.
+                _ = launched.SafeHandle;
+                Input.WriteLine();
+                await activated.WaitForExitAsync();
+            }
+
+            using var target = await PackagedLaunch.FindTargetAsync(launched, ["cmd.exe"], _ => isApplication,
                 process => isReady(process.Id), limit, CancellationToken.None);
             Expect(target.Id == Id || ProcessParent.Find(target)?.ProcessId == Id,
                 "The target must be the activated process or one it started.");
