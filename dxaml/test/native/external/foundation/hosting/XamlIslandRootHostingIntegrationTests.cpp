@@ -1353,10 +1353,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             auto peerA = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(commandA);
-            CaptureHResult([&]()
-            {
-                safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peerA->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse))->Expand();
-            });
+            auto expandCollapseA = safe_cast<xaml_automation::Provider::IExpandCollapseProvider^>(peerA->GetPattern(xaml_automation_peers::PatternInterface::ExpandCollapse));
+            VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Collapsed, expandCollapseA->ExpandCollapseState,
+                L"commandA should report Collapsed while the shared menu is open on commandB.");
+            expandCollapseA->Expand();
+            VERIFY_ARE_EQUAL(xaml_automation::ExpandCollapseState::Collapsed, expandCollapseA->ExpandCollapseState,
+                L"Expanding commandA while the shared menu is open on commandB must be a no-op.");
             barA->IsOpen = false;
         });
         TestServices::WindowHelper->WaitForIdle();

@@ -1683,12 +1683,19 @@ void CommandBarFlyoutCommandBar::TryConnectSystemBackdrop()
         m_registeredWithSystemBackdrop = true;
         m_backdropTargetConnected = true;
         systemBackdrop.OnTargetConnected(backdropTarget, xamlRoot);
-        if (m_systemBackdrop.get() == systemBackdrop && m_overflowPopupBackdropLink &&
-            m_overflowPopupBackdropLink.SystemBackdropTarget() == overflowBackdropTarget &&
-            XamlRoot() == xamlRoot && m_registeredWithSystemBackdrop && !m_overflowBackdropTargetConnected)
+        if (m_systemBackdrop.get() == systemBackdrop && m_registeredWithSystemBackdrop)
         {
-            m_overflowBackdropTargetConnected = true;
-            systemBackdrop.OnTargetConnected(overflowBackdropTarget, xamlRoot);
+            if (XamlRoot() != xamlRoot)
+            {
+                TryDisconnectSystemBackdrop(systemBackdrop);
+            }
+            else if (m_overflowPopupBackdropLink &&
+                m_overflowPopupBackdropLink.SystemBackdropTarget() == overflowBackdropTarget &&
+                !m_overflowBackdropTargetConnected)
+            {
+                m_overflowBackdropTargetConnected = true;
+                systemBackdrop.OnTargetConnected(overflowBackdropTarget, xamlRoot);
+            }
         }
     }
 }

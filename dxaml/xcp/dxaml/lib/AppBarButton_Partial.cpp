@@ -603,9 +603,18 @@ AppBarButton::get_IsSubMenuOpenImpl(_Out_ BOOLEAN* pValue)
         {
             ctl::ComPtr<IFrameworkElement> target;
             IFC_RETURN(flyout->get_Target(&target));
-            if (target && ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
+            if (!target || ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
             {
                 *pValue = TRUE;
+            }
+            else if (!ctl::is<xaml_controls::IAppBarButton>(target.Get()))
+            {
+                const auto myXamlRoot = XamlRoot::GetImplementationForElementStatic(this);
+                const auto targetXamlRoot = XamlRoot::GetImplementationForElementStatic(target.Cast<FrameworkElement>());
+                if (myXamlRoot && myXamlRoot == targetXamlRoot)
+                {
+                    *pValue = TRUE;
+                }
             }
         }
     }
@@ -682,6 +691,13 @@ AppBarButton::OpenSubMenuImpl(wf::Point position)
 
     if (flyout)
     {
+        bool canShow = false;
+        IFC_RETURN(flyout.Cast<FlyoutBase>()->CanShowOnVisualTreeOf(GetHandle(), &canShow));
+        if (!canShow)
+        {
+            return S_OK;
+        }
+
         ctl::ComPtr<FlyoutShowOptions> showOptions;
         IFC_RETURN(ctl::make(&showOptions));
 
@@ -775,11 +791,11 @@ AppBarButton::CloseSubMenuImpl()
         IFC_RETURN(flyout.Cast<FlyoutBase>()->get_IsOpen(&isOpen));
         if (isOpen)
         {
-            ctl::ComPtr<IFrameworkElement> target;
-            IFC_RETURN(flyout->get_Target(&target));
-            if (target && !ctl::are_equal(target.Get(), static_cast<IAppBarButton*>(this)))
+            BOOLEAN isSubMenuOpen = FALSE;
+            IFC_RETURN(get_IsSubMenuOpenImpl(&isSubMenuOpen));
+            if (!isSubMenuOpen)
             {
-                // Shared flyout is open on another button; do not steal focus or hide it.
+                // Shared flyout is open on another button or in another window; do not steal focus or hide it.
                 return S_OK;
             }
         }

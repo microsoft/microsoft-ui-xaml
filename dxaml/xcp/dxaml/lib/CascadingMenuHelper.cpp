@@ -707,9 +707,14 @@ _Check_return_ HRESULT CascadingMenuHelper::OpenSubMenu()
                     }
                 }
 
-                IFC_RETURN(ownerAsSubMenuOwner->OpenSubMenu(subMenuPosition));                
-                IFC_RETURN(ownerAsSubMenuOwner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
-                IFC_RETURN(ElementSoundPlayerService::RequestInteractionSoundForElementStatic(xaml::ElementSoundKind_Invoke, ownerAsControl.Get()));
+                IFC_RETURN(ownerAsSubMenuOwner->OpenSubMenu(subMenuPosition));
+                BOOLEAN isNowOpen = FALSE;
+                IFC_RETURN(ownerAsSubMenuOwner->get_IsSubMenuOpen(&isNowOpen));
+                if (isNowOpen)
+                {
+                    IFC_RETURN(ownerAsSubMenuOwner->RaiseAutomationPeerExpandCollapse(TRUE /* isOpen */));
+                    IFC_RETURN(ElementSoundPlayerService::RequestInteractionSoundForElementStatic(xaml::ElementSoundKind_Invoke, ownerAsControl.Get()));
+                }
             }
         }
     }
