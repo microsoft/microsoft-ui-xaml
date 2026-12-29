@@ -1957,7 +1957,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             comboBox->DisplayMemberPath = L"FirstName";
         });
         TestServices::WindowHelper->WaitForIdle();
-        RunOnUIThread([&]() { verifyDisplay(L"Roger", L"LeBron"); });
+
+        xaml_controls::TextBlock^ text = nullptr;
+        auto firstItemText = [&]() { return TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(itemsControl->ContainerFromIndex(0))); };
+        RunOnUIThread([&]()
+        {
+            verifyDisplay(L"Roger", L"LeBron");
+            text = firstItemText();
+            itemsControl->DisplayMemberPath = L"FirstName";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        // Setting the same path again doesn't create the content again.
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(text->Equals(firstItemText())); });
     }
 
     void ComboBoxIntegrationTests::VerifyDisplayMemberPathKeepsOtherItemContent()
@@ -2042,6 +2053,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto selectedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter"));
             VERIFY_IS_NOT_NULL(selectedText);
             VERIFY_ARE_EQUAL(ref new Platform::String(L"Roger"), selectedText->Text);
+            comboBox->SelectedIndex = 1;
 
             // The container is updated in place, so it keeps its state.
             VERIFY_IS_TRUE(listBoxItem->Equals(listBox->ContainerFromIndex(1)));
@@ -2049,6 +2061,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto listBoxText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(safe_cast<xaml::FrameworkElement^>(listBoxItem));
             VERIFY_IS_NOT_NULL(listBoxText);
             VERIFY_ARE_EQUAL(ref new Platform::String(L"James"), listBoxText->Text);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // The ItemTemplate is used from the next selection on.
+            auto selectedText = TreeHelper::GetVisualChildByType<xaml_controls::TextBlock>(TreeHelper::GetVisualChildByName(comboBox, L"ContentPresenter"));
+            VERIFY_IS_NOT_NULL(selectedText);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Templated"), selectedText->Text);
         });
     }
 

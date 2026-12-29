@@ -562,6 +562,20 @@ _Check_return_ HRESULT ItemsControl::ReplaceDisplayMemberTemplate()
     ctl::ComPtr<IPanel> spItemsHost;
     UINT count = 0;
 
+    if (spOldTemplate)
+    {
+        wrl_wrappers::HString strOldPath;
+        wrl_wrappers::HString strNewPath;
+
+        // This is also called when the same path is set again.
+        IFC_RETURN(spOldTemplate.Cast<DisplayMemberTemplate>()->get_DisplayMemberPath(strOldPath.GetAddressOf()));
+        IFC_RETURN(get_DisplayMemberPath(strNewPath.GetAddressOf()));
+        if (strOldPath == strNewPath)
+        {
+            return S_OK;
+        }
+    }
+
     m_tpDisplayMemberTemplate.Clear();
 
     // Virtualizing hosts prepare their containers again. Other hosts keep the prepared containers, so update those here.
