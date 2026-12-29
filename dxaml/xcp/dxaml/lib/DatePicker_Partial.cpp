@@ -66,16 +66,6 @@ DatePicker::~DatePicker()
         VERIFYHR(m_tpAsyncSelectionInfo->Cancel());
     }
 
-    if (m_loadedEventHandler)
-    {
-        IGNOREHR(m_loadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
-
-    if (m_unloadedEventHandler)
-    {
-        IGNOREHR(m_unloadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
-
     if (DXamlCore::GetCurrent() != nullptr)
     {
         DetachActivationHandler();

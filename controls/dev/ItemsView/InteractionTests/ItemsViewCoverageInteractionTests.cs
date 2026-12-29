@@ -827,12 +827,18 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 if (child.ClassName.EndsWith("ItemContainer", StringComparison.Ordinal))
                 {
                     int itemIndex;
-                    if (skipUnboundContainers && !TryGetDisplayedItemIndex(child, out itemIndex))
+                    if (skipUnboundContainers)
                     {
-                        Log.Comment("Skipping an ItemContainer that displays no item index");
-                        continue;
+                        if (!TryGetDisplayedItemIndex(child, out itemIndex))
+                        {
+                            Log.Comment("Skipping an ItemContainer that displays no item index");
+                            continue;
+                        }
                     }
-                    itemIndex = GetDisplayedItemIndex(child);
+                    else
+                    {
+                        itemIndex = GetDisplayedItemIndex(child);
+                    }
                     Verify.IsFalse(realizedItems.ContainsKey(itemIndex), $"Item {itemIndex} is displayed by a single ItemContainer");
                     realizedItems.Add(itemIndex, child);
                 }
