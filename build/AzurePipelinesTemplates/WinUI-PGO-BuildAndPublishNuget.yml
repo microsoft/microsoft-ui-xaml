@@ -12,6 +12,7 @@ stages:
   condition: succeeded()
   jobs:
   - job: BuildAndPublishPGONuGet
+    timeoutInMinutes: 120
     pool:
       type: windows
     variables:

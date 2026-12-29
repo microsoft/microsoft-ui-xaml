@@ -3,8 +3,10 @@
 
 using System.Collections.ObjectModel;
 using System.Globalization;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using MUXControlsTestApp.Utilities;
 using Windows.ApplicationModel.DataTransfer;
 
 namespace MUXControlsTestApp
@@ -48,6 +50,16 @@ namespace MUXControlsTestApp
         {
             var name = GetTabName(args.Tab);
             CloseRequestsTextBlock.Text = CloseRequestsTextBlock.Text == "none" ? name : CloseRequestsTextBlock.Text + "," + name;
+        }
+
+        private void ReorderTab1_DropCompleted(UIElement sender, DropCompletedEventArgs args)
+        {
+            ReorderDragTextBlock.Text = "completed";
+        }
+
+        private void GetReorderTab1DragVisualButton_Click(object sender, RoutedEventArgs args)
+        {
+            ReorderTab1DragVisualTextBlock.Text = ReorderTab1.FindVisualChildByName("TabDragVisualContainer")?.Visibility.ToString() ?? "not found";
         }
 
         private static string GetTabName(TabViewItem tab)

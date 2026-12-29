@@ -21,6 +21,12 @@
   </ItemGroup>
   
   <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleToAttribute">
+      <_Parameter1>MUXControls.Test</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <BinplaceItem Include="$(OutDir)MUXTestInfra.dll">
       <Destination>$(TestBinplaceDestinationPath)\MUXTestInfra</Destination>
       </BinplaceItem>

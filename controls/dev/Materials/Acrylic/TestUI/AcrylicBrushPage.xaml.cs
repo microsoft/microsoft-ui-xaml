@@ -26,6 +26,8 @@ namespace MUXControlsTestApp
         AcrylicBrush _acrylicBrush;
         AcrylicTestApi _acrylicTestApi;
         int _iteration_TintTransitionDuration;
+        Storyboard _verifyDisconnectedStoryboard;
+        MaterialSetupHelper _verifyDisconnectedSetup;
 
         public AcrylicBrushPage()
         {
@@ -57,6 +59,7 @@ namespace MUXControlsTestApp
         {
             base.OnNavigatedFrom(e);
 
+            CleanupVerifyDisconnectedState();
             App.CurrentWindow.VisibilityChanged -= XamlWindow_VisibilityChanged;
         }
 
@@ -156,6 +159,7 @@ namespace MUXControlsTestApp
             switch (selectedText)
             {
                 case "AcrylicAlwaysUseFallback": RunAcrylicAlwaysUseFallback(); return;
+                case "VerifyDisconnectedState": RunVerifyDisconnectedState(); return;
             }
 
             using (var setup = new MaterialSetupHelper())
@@ -164,7 +168,6 @@ namespace MUXControlsTestApp
                 {
                     case "BasicAcrylicOnRectangle": RunBasicAcrylicOnRectangle(); break;
                     case "AcrylicPropertyChanges": RunAcrylicPropertyChanges(); break;
-                    case "VerifyDisconnectedState": RunVerifyDisconnectedState(); break;
                     case "AcrylicCreatedInFallbackMode": RunAcrylicCreatedInFallbackMode(); break;
                     case "VerifyOpaqueTintOptimization": RunVerifyOpaqueTintOptimization(); break;
                     case "TintTransitionDuration": RunTintTransitionDuration(); break;
@@ -411,37 +414,82 @@ namespace MUXControlsTestApp
             }
         }
 
+        private void CleanupVerifyDisconnectedState()
+        {
+            if (_verifyDisconnectedStoryboard != null)
+            {
+                _verifyDisconnectedStoryboard.Completed -= RunVerifyDisconnectedState_AnimationCompleted;
+                _verifyDisconnectedStoryboard.Stop();
+                _verifyDisconnectedStoryboard = null;
+            }
+
+            if (_verifyDisconnectedSetup != null)
+            {
+                _verifyDisconnectedSetup.Dispose();
+                _verifyDisconnectedSetup = null;
+            }
+        }
+
         // Test adding an AcrylicBrush, animating the affected element, and then removing the brush
         void RunVerifyDisconnectedState()
         {
-            _acrylicBrush = new AcrylicBrush {
-                FallbackColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x0, 0x0, 0xFF),
-                TintOpacity = TintOpacity.Value
-            };
-            _acrylicTestApi.AcrylicBrush = _acrylicBrush;
-            Rectangle1.Fill = _acrylicBrush;
+            CleanupVerifyDisconnectedState();
 
-            if (_acrylicTestApi.IsUsingAcrylicBrush == false)
+            // Keep MaterialSetupHelper active until the async Storyboard finishes so
+            // IgnoreAreEffectsFast is not cleared mid-animation.
+            _verifyDisconnectedSetup = new MaterialSetupHelper();
+            try
             {
-                TestResult.Text = "VerifyDisconnectedState: Skipped";
-                return;
-            }
+                _acrylicBrush = new AcrylicBrush {
+                    FallbackColor = Microsoft.UI.ColorHelper.FromArgb(0xFF, 0x0, 0x0, 0xFF),
+                    TintOpacity = TintOpacity.Value
+                };
+                _acrylicTestApi.AcrylicBrush = _acrylicBrush;
+                Rectangle1.Fill = _acrylicBrush;
 
-            DoubleAnimation positionAnimation = new DoubleAnimation();
-            positionAnimation.By = 100;
-            positionAnimation.Duration = new Duration(new TimeSpan(0, 0, 0, 0, 200));
-            Storyboard.SetTarget(positionAnimation, MyTranslateTransform);
-            Storyboard.SetTargetProperty(positionAnimation, "X");
-            Storyboard sb = new Storyboard();
-            sb.Children.Add(positionAnimation);
-            sb.Completed += RunVerifyDisconnectedState_AnimationCompleted;
-            sb.Begin();
+                bool isUsingAcrylicBrush = UpdateIsUsingAcrylicBrush();
+                UpdateCompositionBrush();
+                UpdateNoiseBrush();
+
+                if (!isUsingAcrylicBrush)
+                {
+                    CleanupVerifyDisconnectedState();
+                    TestResult.Text = "VerifyDisconnectedState: Skipped";
+                    return;
+                }
+
+                DoubleAnimation positionAnimation = new DoubleAnimation();
+                positionAnimation.By = 100;
+                positionAnimation.Duration = new Duration(new TimeSpan(0, 0, 0, 0, 200));
+                Storyboard.SetTarget(positionAnimation, MyTranslateTransform);
+                Storyboard.SetTargetProperty(positionAnimation, "X");
+
+                // Hold the Storyboard in a page field so GC cannot collect the managed wrapper
+                // before Completed fires.
+                _verifyDisconnectedStoryboard = new Storyboard();
+                _verifyDisconnectedStoryboard.Children.Add(positionAnimation);
+                _verifyDisconnectedStoryboard.Completed += RunVerifyDisconnectedState_AnimationCompleted;
+                _verifyDisconnectedStoryboard.Begin();
+            }
+            catch
+            {
+                CleanupVerifyDisconnectedState();
+                throw;
+            }
         }
 
         private void RunVerifyDisconnectedState_AnimationCompleted(object sender, object e)
         {
-            Rectangle1.Fill = new SolidColorBrush(Microsoft.UI.Colors.Purple);
-            bool result = VerifyDisconnected();
+            bool result = false;
+            try
+            {
+                Rectangle1.Fill = new SolidColorBrush(Microsoft.UI.Colors.Purple);
+                result = VerifyDisconnected();
+            }
+            finally
+            {
+                CleanupVerifyDisconnectedState();
+            }
 
             TestResult.Text = "VerifyDisconnectedState: " + (result ? "Passed" : "Failed ");
         }
