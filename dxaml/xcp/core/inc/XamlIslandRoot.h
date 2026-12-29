@@ -72,6 +72,8 @@ public:
     _Check_return_ HRESULT SetScreenOffsetOverride(_In_ wf::Point screenOffset);
 
     _Check_return_ HRESULT TrySetFocus(_Out_ boolean* pHasFocusNow);
+    // True while Xaml is giving the island host focus (e.g. from Control.Focus or NavigateFocus).
+    bool IsSettingHostFocus() const { return m_isSettingHostFocus; }
 
     void NWPropagateDirtyFlag(DirtyFlags flags) override;
 
@@ -313,6 +315,7 @@ private:
     void InstrumentationNewAreaMax(_In_ float width, _In_ float height);
 
     bool m_hasCapture = false;
+    bool m_isSettingHostFocus = false;
 
     ABI::Microsoft::UI::WindowId m_contentBridgeWindowId{};
     HWND m_contentBridgeWindow = nullptr;

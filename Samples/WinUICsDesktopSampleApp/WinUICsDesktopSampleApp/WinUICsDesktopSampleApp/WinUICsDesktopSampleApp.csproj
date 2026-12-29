@@ -27,7 +27,7 @@
       AppTestAutomationHelpers
     </CSWinRTIncludes>
 
-    <DebugType>full</DebugType>
+    <DebugType>portable</DebugType>
     <DebugSymbols>true</DebugSymbols>
 
     <!-- Test specifying Enabled/Disabled optional changes -->

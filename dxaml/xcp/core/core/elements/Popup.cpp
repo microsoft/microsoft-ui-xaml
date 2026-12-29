@@ -5616,7 +5616,7 @@ _Check_return_ HRESULT CPopupRoot::EffectiveViewportWalkToChild(
     //
     xref_ptr<CPopup> popup;
     IFC_RETURN(GetOpenPopupForElement(child, popup.ReleaseAndGetAddressOf()));
-    if (popup & popup->IsWindowed())
+    if (popup && popup->IsWindowed())
     {
         if (horizontalViewports.size() == 1)
         {

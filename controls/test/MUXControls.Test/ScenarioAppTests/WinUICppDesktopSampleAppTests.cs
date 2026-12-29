@@ -1536,6 +1536,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
             TestEnvironment.Application.Close(); // Ensure a crash will fail this test.
         }
 
+        [TestMethod]
+        [Description("Verifies that an enum property follows the selected item through a two-way x:Bind. The value was passed back and forth until the stack overflowed.")]
+        public void VerifyTwoWayBindingToEnumProperty()
+        {
+            WinUISampleAppTestsUtils.VerifyText("component_optionTextBlock", "First");
+
+            var comboBox = new ComboBox(FindElement.ByName("component_optionComboBox"));
+            foreach (var (index, name) in new[] { (1, "Second"), (2, "Third") })
+            {
+                Log.Comment($"Selecting the item {name}");
+                comboBox.Expand();
+                Wait.ForIdle();
+                comboBox.AllItems[index].Select();
+                comboBox.Collapse();
+                Wait.ForIdle();
+
+                WinUISampleAppTestsUtils.VerifyText("component_optionTextBlock", name);
+            }
+
+            TestEnvironment.Application.Close(); // Ensure a crash will fail this test.
+        }
+
         private void SelectBindingUI()
         {
             Log.Comment("Selecting Binding tab");

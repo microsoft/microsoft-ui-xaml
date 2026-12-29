@@ -214,6 +214,12 @@ void ScrollViewerIRefreshInfoProviderAdapter::SetAnimations(winrt::UIElement con
     m_animationHandler.get().InteractionTrackerAnimation(refreshVisualizerContainer, GetScrollContent(), m_interactionTracker.get());
 }
 
+void ScrollViewerIRefreshInfoProviderAdapter::ReleaseAnimations()
+{
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
+    m_animationHandler.get().InteractionTrackerAnimation(nullptr, nullptr, nullptr);
+}
+
 void ScrollViewerIRefreshInfoProviderAdapter::OnRefreshStarted(const winrt::IInspectable& /*sender*/, const winrt::IInspectable& /*args*/)
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
