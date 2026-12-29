@@ -293,7 +293,7 @@ D2DPrecomputeParams::GetCacheSize(
     XFLOAT rWidth = m_cacheSize.right - m_cacheSize.left + 2;
     XFLOAT rHeight = m_cacheSize.bottom - m_cacheSize.top + 2;
 
-    if (rWidth < XINT32_MAX)
+    if (rWidth < static_cast<XFLOAT>(XINT32_MAX))
     {
         width = static_cast<XINT32>(floorf(rWidth));
     }
@@ -302,7 +302,7 @@ D2DPrecomputeParams::GetCacheSize(
         width = XINT32_MAX;
     }
 
-    if (rHeight < XINT32_MAX)
+    if (rHeight < static_cast<XFLOAT>(XINT32_MAX))
     {
         height = static_cast<XINT32>(floorf(rHeight));
     }
@@ -552,6 +552,8 @@ _Check_return_ HRESULT CUIElement::GetValue(_In_ const CDependencyProperty* dp, 
                 }
             }
             break;
+        default:
+            break;
     }
 
    IFC_RETURN(CDependencyObject::GetValue(dp, value));
@@ -632,6 +634,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
                 case valueEnum:
                     newPropertyValue = std::to_wstring(args.m_value.AsEnum());
                     break;
+                default:
+                    break;
                 }
                 if (!newPropertyValue.empty())
                 {
@@ -656,7 +660,7 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
         {
             case KnownPropertyIndex::UIElement_ManipulationMode:
             {
-                DirectUI::ManipulationModes manipulationMode;
+                DirectUI::ManipulationModes manipulationMode = DirectUI::ManipulationModes::None;
                 if (args.m_value.IsEnum())
                 {
                     manipulationMode = static_cast<DirectUI::ManipulationModes>(args.m_value.AsEnum());
@@ -812,6 +816,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
                 wasOpacityImplicitAnimationStarted = BeforeSetLocalOpacity(static_cast<float>(args.m_value.As<valueDouble>()));
                 break;
             }
+            default:
+                break;
         }
 
         DirectUI::Visibility oldVisibility = GetVisibility();
@@ -937,6 +943,8 @@ CUIElement::SetValue(_In_ const SetValueParams& args)
 
                 break;
             }
+        default:
+            break;
         }
         IFC(hr);
     }
@@ -1069,6 +1077,8 @@ _Check_return_ HRESULT CUIElement::OnPropertyChanged(_In_ const PropertyChangedP
             }
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1246,6 +1256,8 @@ bool CUIElement::ShouldRaiseEvent(_In_ EventHandle hEvent, _In_ bool fInputEvent
         case KnownEventIndex::UIElement_Drop:
             // Do not raise drag events for non allowed element.
             return false;
+        default:
+            break;
         }
     }
 
@@ -3576,7 +3588,7 @@ CUIElementCollection::OnChildrenChanged(_In_opt_ CDependencyObject *pChildSender
     // It won't cause checking/sorting and won't be cleared until we have added a second
     // child.
     //
-    if (   child && child->GetZIndex() != 0
+    if ((child && child->GetZIndex() != 0)
         || HasSortedChildren())
     {
         SetSortedCollectionDirty(TRUE);
@@ -4457,6 +4469,7 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
     HRESULT hr = S_OK;
     HRESULT hr2 = S_OK;
     XUINT32 fEnteredArrange = FALSE;
+    bool layoutOffsetChanged = false;
 
     CLayoutManager* pLayoutManager = VisualTree::GetLayoutManagerForElement(this);
 
@@ -4546,15 +4559,18 @@ CUIElement::ArrangeInternal(XRECTF finalRect)
             }
         }
 
+        const XPOINTF previousOffset = { GetActualOffsetX(), GetActualOffsetY() };
         IFC(ArrangeCore(finalRect));
+        layoutOffsetChanged = (GetActualOffsetX() != previousOffset.x || GetActualOffsetY() != previousOffset.y);
 
         TraceArrangeElementEnd((XUINT64)this, VisualOffset.x, VisualOffset.y, RenderSize.width, RenderSize.height);
     }
 
-    if (IsTransformDirty() && CanUseHandOffVisualTransformGroupForLocalTransform())
+    if (layoutOffsetChanged && CanUseHandOffVisualTransformGroupForLocalTransform())
     {
         // If layout computed a new VisualOffset, and the HandOff visual is in use,
         // forcefully update the HandOff visual transform information to reflect the new VisualOffset.
+        // Skip this when the offset is unchanged: the RenderWalk won't push it either, so an Offset the app set on the HandOff visual stays in effect.
         // Not doing this will cause GetLocalTransform to return a stale value until after the RenderWalk
         // has pushed this value into the HandOff visual, and a callback is received from the DWM,
         // which can affect apps that use TransformToVisual just after layout.
@@ -7293,6 +7309,7 @@ void CUIElement::StartHandOffVisualCaching(_In_ WUComp::IVisual* pHandOffVisual)
     data.dcompPropertyChangedListener = listener;
     auto emplaceResult = handOffVisualDataMap.emplace(this, data);
     ASSERT(emplaceResult.second == true);
+    UNREFERENCED_PARAMETER(emplaceResult);
 
     m_hasEverStoredHandoffOrHandinVisual = true;
 }
@@ -7358,6 +7375,7 @@ void CUIElement::SetStoredHandInVisual(_In_opt_ WUComp::IVisual* pChildVisual)
         handInVisualsMap.erase(this);
         auto retryEmplaceResult = handInVisualsMap.emplace(this, handInVisual);
         ASSERT(retryEmplaceResult.second == true);
+        UNREFERENCED_PARAMETER(retryEmplaceResult);
     }
 
     m_hasEverStoredHandoffOrHandinVisual = true;
@@ -11177,6 +11195,7 @@ CUIElement::CreateTemporaryCompositionPeer(
 
     CompositorTreeHost *pCompTreeHostNoRef = pParentNode->GetCompositorTreeHost();
     HWCompTreeNode *pTemporaryCompNode = NULL;
+    DCompTreeHost* dcompTreeHost = nullptr;
 
     // If there's already a real composition peer, we should have found it and used it for the LTE.
     ASSERT(m_pCompositionPeer == NULL);
@@ -11211,7 +11230,7 @@ CUIElement::CreateTemporaryCompositionPeer(
     XRECTF prependClip;
     SetInfiniteClip(&prependClip);
 
-    DCompTreeHost* dcompTreeHost = GetDCompTreeHost();
+    dcompTreeHost = GetDCompTreeHost();
 
     IFC(pTemporaryCompNode->SetPrependProperties(
         pPrependMatrix,
@@ -12984,6 +13003,9 @@ _Check_return_ HRESULT CUIElement::EnsureContentInnerBounds(_In_opt_ HitTestPara
     return S_OK;
 }
 
+template HRESULT CUIElement::HitTestLocal<XPOINTF>(const XPOINTF&, bool*);
+template HRESULT CUIElement::HitTestLocal<HitTestPolygon>(const HitTestPolygon&, bool*);
+
 //------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -14102,6 +14124,48 @@ _Check_return_ HRESULT CUIElement::GetGlobalBoundsIn3DDescendants(
     return S_OK;
 }
 
+_Check_return_ HRESULT CUIElement::GetInnerBoundsWith3DDescendants(_Out_ XRECTF_RB* pBounds)
+{
+    IFC_RETURN(GetInnerBounds(pBounds));
+
+    if (Has3DDepthInSubtree() && IsVisible() && m_pChildren != nullptr)
+    {
+        for (CDependencyObject* childDO : *m_pChildren)
+        {
+            CUIElement* child = static_cast<CUIElement*>(childDO);
+
+            // Skip the same children as GenerateChildOuterBounds.
+            if (child->Has3DDepthOnSelfOrSubtree()
+                && !child->OfTypeByIndex<KnownTypeIndex::Popup>()
+                && !child->IsHiddenForLayoutTransition())
+            {
+                // Z translation and Z scale keep the bounds flat. With another 3D transform or a projection, the Z of a
+                // descendant also changes its X and Y, so leave out the branch like GetInnerBounds does.
+                CMILMatrix4x4 localTransform4x4 = child->GetLocalTransform4x4();
+                localTransform4x4.SetM33(1);
+                localTransform4x4.SetM43(0);
+
+                // Before the first frame, the matrix of a Transform3D can be out of date. HasDepth is not.
+                const xref_ptr<CTransform3D> transform3D = child->GetTransform3D();
+                if (!localTransform4x4.Is2D() || (transform3D != nullptr && transform3D->HasDepth()))
+                {
+                    continue;
+                }
+
+                XRECTF_RB childBounds = { };
+                IFC_RETURN(child->GetInnerBoundsWith3DDescendants(&childBounds));
+
+                if (child->TransformToOuter2D(nullptr /* hitTestParams */, childBounds))
+                {
+                    UnionRectF(pBounds, &childBounds);
+                }
+            }
+        }
+    }
+
+    return S_OK;
+}
+
 _Check_return_ HRESULT
 CUIElement::GetGlobalBoundsLogical(
     _Out_ XRECTF_RB* pBounds,
@@ -14990,7 +15054,6 @@ _Check_return_ HRESULT CBoundedHitTestVisitor::OnElementHitImpl(
     )
 {
     bool hitTestResult = false;
-    bool continueWalk = false;
     BoundsWalkHitResult result = BoundsWalkHitResult::Stop;
 
     if (hitPostChildren)
@@ -15005,12 +15068,6 @@ _Check_return_ HRESULT CBoundedHitTestVisitor::OnElementHitImpl(
     if (hitTestResult)
     {
         IFC_RETURN(m_pHitElements->Add(pElement));
-
-        continueWalk = !!m_hitMultiple;
-    }
-    else
-    {
-        continueWalk = true;
     }
 
     //

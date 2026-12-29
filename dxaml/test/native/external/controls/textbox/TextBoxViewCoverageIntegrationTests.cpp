@@ -779,10 +779,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(std::fabs(spaced.spacing - 3.75f) < 0.05f);
         VERIFY_ARE_EQUAL(mut::FormatEffect::On, spaced.italic);
 
-        RunOnUIThread([&]() { richEditBox->Language = L"fr-FR"; });
-        auto french = read(L"Language fr-FR");
-        VERIFY_ARE_EQUAL(0, _wcsicmp(L"fr-FR", french.language.c_str()));
-        VERIFY_ARE_NOT_EQUAL(0, _wcsicmp(L"fr-FR", initial.language.c_str()));
+        // The initial language comes from the user's language settings, so pick a target that differs from it.
+        const wchar_t* targetLanguage = (_wcsicmp(L"fr-FR", initial.language.c_str()) == 0) ? L"de-DE" : L"fr-FR";
+        RunOnUIThread([&]() { richEditBox->Language = ref new Platform::String(targetLanguage); });
+        auto changedLanguage = read(L"Language changed");
+        VERIFY_ARE_EQUAL(0, _wcsicmp(targetLanguage, changedLanguage.language.c_str()));
+        VERIFY_ARE_NOT_EQUAL(0, _wcsicmp(targetLanguage, initial.language.c_str()));
 
         LOG_OUTPUT(L"The default text color follows a theme switch of an ancestor.");
         VERIFY_IS_LESS_THAN_OR_EQUAL(initial.foreground.R, 60);

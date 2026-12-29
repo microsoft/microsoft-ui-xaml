@@ -755,16 +755,6 @@ void RenderTargetBitmapTests::ScaledRenderInternal()
     Border^ rootBorder = nullptr;
     RunOnUIThread([&]()
     {
-        // This is a static method which changes the current core zoom factor and therefore can be
-        // tested even if we don't have a background task
-        Platform::Object^ factory = nullptr;
-        VERIFY_SUCCEEDED(::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Media.Imaging.XamlRenderingBackgroundTask").Get(),
-                reinterpret_cast<IInspectable**>(&factory)));
-            IXamlRenderingBackgroundTaskStaticsPrivate^ factoryPrivate = dynamic_cast<IXamlRenderingBackgroundTaskStaticsPrivate^>(factory);
-            VERIFY_IS_NOT_NULL(factoryPrivate);
-
-            factoryPrivate->SetScalePercentage(scale);
-
         // Initialize the content to be rendered
         rootBorder = ref new Border();
         rootBorder->Width = Width;
@@ -779,19 +769,43 @@ void RenderTargetBitmapTests::ScaledRenderInternal()
     int expectedWidth = (Width * scale) / 100;
     int expectedHeight = (Height * scale) / 100;
 
-    RunOnUIThread([&]()
+    // A state change of the window's content puts the real scale back, and in a new window one can still arrive before the
+    // bitmap is captured. If the bitmap has the wrong size because of that, set the scale and render again.
+    bool renderAgain = true;
+    for (int attempt = 0; attempt < 5 && renderAgain; ++attempt)
     {
-        rtb = ref new RenderTargetBitmap();
-        LOG_OUTPUT(L"Invoking RenderTargetBitmap::RenderAsync: scale=%d width=%d height=%d", scale, Width, Height);
-
-        create_task(rtb->RenderAsync(rootBorder)).then([&renderedEvent] ()
+        RunOnUIThread([&]()
         {
-            LOG_OUTPUT(L"RenderTargetBitmap::RenderAsync completed.");
-            renderedEvent->Set();
-        });
-    });
+            // This is a static method which changes the current core zoom factor and therefore can be
+            // tested even if we don't have a background task
+            Platform::Object^ factory = nullptr;
+            VERIFY_SUCCEEDED(::Windows::Foundation::GetActivationFactory(wrl::Wrappers::HStringReference(L"Microsoft.UI.Xaml.Media.Imaging.XamlRenderingBackgroundTask").Get(),
+                reinterpret_cast<IInspectable**>(&factory)));
+            IXamlRenderingBackgroundTaskStaticsPrivate^ factoryPrivate = dynamic_cast<IXamlRenderingBackgroundTaskStaticsPrivate^>(factory);
+            VERIFY_IS_NOT_NULL(factoryPrivate);
 
-    renderedEvent->WaitForDefault();
+            factoryPrivate->SetScalePercentage(scale);
+
+            rtb = ref new RenderTargetBitmap();
+            LOG_OUTPUT(L"Invoking RenderTargetBitmap::RenderAsync: scale=%d width=%d height=%d", scale, Width, Height);
+
+            create_task(rtb->RenderAsync(rootBorder)).then([renderedEvent]()
+            {
+                LOG_OUTPUT(L"RenderTargetBitmap::RenderAsync completed.");
+                renderedEvent->Set();
+            });
+            VERIFY_ARE_EQUAL(scale, static_cast<int>(.5 + rootBorder->XamlRoot->RasterizationScale * 100.0));
+        });
+
+        renderedEvent->WaitForDefault();
+
+        RunOnUIThread([&]()
+        {
+            const int scaleAfterRender = static_cast<int>(.5 + rootBorder->XamlRoot->RasterizationScale * 100.0);
+            LOG_OUTPUT(L"The bitmap is %d x %d. Scale after the render: %d", rtb->PixelWidth, rtb->PixelHeight, scaleAfterRender);
+            renderAgain = scaleAfterRender != scale && (rtb->PixelWidth != expectedWidth || rtb->PixelHeight != expectedHeight);
+        });
+    }
 
     RunOnUIThread([&]()
     {

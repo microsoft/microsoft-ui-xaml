@@ -206,7 +206,8 @@ void TabView::SetTabSeparatorOpacity(int index, int opacityValue)
         // must hide the tab separator at all times.
         // It causes two visual states to modify the same property
         // what leads to undesired behaviour.
-        if (const auto tabSeparator = tvi.GetTemplateChild(L"TabSeparator").try_as<winrt::FrameworkElement>())
+        const auto controlProtected = tvi.as<winrt::IControlProtected>();
+        if (const auto tabSeparator = GetTemplateChildT<winrt::FrameworkElement>(L"TabSeparator", controlProtected))
         {
             tabSeparator.Opacity(opacityValue);
         }
@@ -476,11 +477,11 @@ void TabView::OnTabWidthModePropertyChanged(const winrt::DependencyPropertyChang
     {
         auto const tvi = [item, this]()
         {
-            if (auto tabViewItem = item.try_as<TabViewItem>())
+            if (auto tabViewItem = TryGetImplementation<TabViewItem>(item))
             {
                 return tabViewItem;
             }
-            return ContainerFromItem(item).try_as<TabViewItem>();
+            return TryGetImplementation<TabViewItem>(ContainerFromItem(item));
         }();
 
         if (tvi)
@@ -497,11 +498,11 @@ void TabView::OnCloseButtonOverlayModePropertyChanged(const winrt::DependencyPro
     {
         auto const tvi = [item, this]()
         {
-            if (auto tabViewItem = item.try_as<TabViewItem>())
+            if (auto tabViewItem = TryGetImplementation<TabViewItem>(item))
             {
                 return tabViewItem;
             }
-            return ContainerFromItem(item).try_as<TabViewItem>();
+            return TryGetImplementation<TabViewItem>(ContainerFromItem(item));
         }();
 
         if (tvi)
@@ -1092,7 +1093,7 @@ void TabView::RequestCloseTab(winrt::TabViewItem const& container, bool updateTa
 
         m_tabCloseRequestedEventSource(*this, *args);
 
-        if (auto internalTabViewItem = winrt::get_self<TabViewItem>(container))
+        if (auto internalTabViewItem = TryGetSelf<TabViewItem>(container))
         {
             internalTabViewItem->RaiseRequestClose(*args);
         }
@@ -1796,6 +1797,8 @@ void TabView::OnWindowRectChanging(const winrt::InputNonClientPointerSource& sen
 
     switch (m_tabTearOutDraggingState)
     {
+    case TabTearOutDraggingState::Idle:
+        break;
     case TabTearOutDraggingState::DraggingTabWithinTabView:
         DragTabWithinTabView(args);
         break;

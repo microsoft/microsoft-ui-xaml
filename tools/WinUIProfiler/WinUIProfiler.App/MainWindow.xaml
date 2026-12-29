@@ -198,6 +198,9 @@
             <TabViewItem x:Name="LatencyTab" x:Uid="LatencyTab" IsClosable="False">
                 <views:LatencyView x:Name="LatencyPanel" />
             </TabViewItem>
+            <TabViewItem x:Name="AnimationsTab" x:Uid="AnimationsTab" IsClosable="False">
+                <views:AnimationsView x:Name="AnimationsPanel" />
+            </TabViewItem>
         </TabView>
     </Grid>
 </Window>

@@ -234,6 +234,9 @@ _Check_return_ HRESULT CTextBox::SetValue(_In_ const SetValueParams& args)
         case KnownPropertyIndex::TextBox_TextReadingOrder:
             IFC(OnBidiOptionsChanged());
             break;
+
+        default:
+            break;
     }
 
 Cleanup:
@@ -746,6 +749,9 @@ _Check_return_ HRESULT CTextBox::ValidateSetValueArguments(
             {
                 IFC_RETURN(E_INVALIDARG);
             }
+            break;
+
+        default:
             break;
     }
 

@@ -165,6 +165,9 @@ _Check_return_ HRESULT CRichEditBox::SetValue(_In_ const SetValueParams& args)
     case KnownPropertyIndex::RichEditBox_DisabledFormattingAccelerators:
         IFC(OnFormattingAcceleratorsChanged());
         break;
+
+    default:
+        break;
     }
 
 Cleanup:
@@ -635,6 +638,9 @@ _Check_return_ HRESULT CRichEditBox::ValidateSetValueArguments(
             {
                 IFC_RETURN(E_INVALIDARG);
             }
+            break;
+
+        default:
             break;
     }
 

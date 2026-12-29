@@ -692,6 +692,141 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Replace the flat list with more, fewer and no rows, mixing new nodes with reordered old nodes.
+        // Only the current rows should report child and expansion changes, including after a row is removed.
+        [TestMethod]
+        public void VerifyThatFlatListReplaceAllMovesTheNodeEventHooks()
+        {
+            RunCoverageStep(() =>
+            {
+                var r0 = MakeNode("R0", false, MakeNode("R0.0"));
+                var r1 = MakeNode("R1", false, MakeNode("R1.0"));
+                var r2 = MakeNode("R2", false, MakeNode("R2.0"));
+                var x = MakeNode("X", false, MakeNode("X0"));
+                var y = MakeNode("Y", false, MakeNode("Y0"));
+                var incoming = MakeNode("Incoming", false, x, y);
+                var treeView = ShowTreeView(r0, r1, r2);
+                var flatList = GetFlatList(treeView);
+                var recorder = new FlatListRecorder(treeView);
+                int seen = 0;
+                try
+                {
+                    using (var nativeFlatList = new NativeVector(flatList, typeof(IList<object>)))
+                    using (var incomingNodes = new NativeVector(incoming.Children, typeof(IList<TreeViewNode>)))
+                    {
+                        var oldRows = nativeFlatList.GetMany(0, 3, out int hr);
+                        Verify.AreEqual(0, hr, "GetMany of the old rows");
+                        var newRows = incomingNodes.GetMany(0, 2, out hr);
+                        Verify.AreEqual(0, hr, "GetMany of the incoming nodes");
+
+                        Verify.AreEqual(0, nativeFlatList.ReplaceAll(oldRows[2], newRows[0], newRows[1], oldRows[0]), "Replace with more rows");
+                        Verify.AreEqual("reset,+0,+1,+2,+3", TakeEvents(recorder, ref seen), "Reset, then one insert per replacement row");
+                        Verify.AreEqual("R2,X,Y,R0", recorder.Rows, "New and reordered rows");
+
+                        r1.IsExpanded = true;
+                        r1.Children.Add(MakeNode("R1.1"));
+                        r1.IsExpanded = false;
+                        Verify.AreEqual(string.Empty, TakeEvents(recorder, ref seen), "The replaced node no longer reports expansion or child changes");
+                        Verify.AreEqual("R2,X,Y,R0", recorder.Rows, "The old node changes no rows");
+
+                        x.IsExpanded = true;
+                        Verify.AreEqual("+2", TakeEvents(recorder, ref seen), "The new node reports expansion");
+                        Verify.AreEqual("R2,X,X0,Y,R0", recorder.Rows, "The new node's child is visible");
+                        x.Children.Add(MakeNode("X1"));
+                        Verify.AreEqual("+3", TakeEvents(recorder, ref seen), "The new node reports child insertion");
+                        Verify.AreEqual("R2,X,X0,X1,Y,R0", recorder.Rows, "The inserted child follows X0");
+                        x.IsExpanded = false;
+                        Verify.AreEqual("-2,-2", TakeEvents(recorder, ref seen), "Collapse removes both child rows");
+                        Verify.AreEqual("R2,X,Y,R0", recorder.Rows, "Rows after collapse");
+
+                        flatList.RemoveAt(2);
+                        Verify.AreEqual("-2", TakeEvents(recorder, ref seen), "Remove the new row Y");
+                        y.IsExpanded = true;
+                        y.Children.Add(MakeNode("Y1"));
+                        y.IsExpanded = false;
+                        Verify.AreEqual(string.Empty, TakeEvents(recorder, ref seen), "The removed new row's handlers are unhooked");
+                        Verify.AreEqual("R2,X,R0", recorder.Rows, "Removing Y preserves the other rows");
+
+                        Verify.AreEqual(0, nativeFlatList.ReplaceAll(oldRows[0]), "Replace with fewer rows");
+                        Verify.AreEqual("reset,+0", TakeEvents(recorder, ref seen), "Reset and insert the retained row");
+                        r2.IsExpanded = true;
+                        x.IsExpanded = true;
+                        Verify.AreEqual(string.Empty, TakeEvents(recorder, ref seen), "Both old and new nodes removed by the second replacement are unhooked");
+                        Verify.AreEqual("R0", recorder.Rows, "Only the retained row remains");
+                        r0.IsExpanded = true;
+                        r0.IsExpanded = false;
+                        Verify.AreEqual("+1,-1", TakeEvents(recorder, ref seen), "The retained node is hooked exactly once");
+
+                        Verify.AreEqual(0, nativeFlatList.ReplaceAll(), "Replace with no rows");
+                        Verify.AreEqual("reset", TakeEvents(recorder, ref seen), "An empty replacement only raises Reset");
+                        r0.IsExpanded = true;
+                        r0.Children.Add(MakeNode("R0.1"));
+                        Verify.AreEqual(string.Empty, TakeEvents(recorder, ref seen), "An empty replacement unhooks the last row");
+                        Verify.AreEqual(0, flatList.Count, "No rows remain");
+
+                        Verify.AreEqual(0, nativeFlatList.ReplaceAll(newRows[1]), "Replace the empty list with a previously removed node");
+                        Verify.AreEqual("reset,+0", TakeEvents(recorder, ref seen), "Reset and insert into the empty list");
+                        y.IsExpanded = true;
+                        Verify.AreEqual("+1,+2", TakeEvents(recorder, ref seen), "The reinserted node reports expansion exactly once");
+                        Verify.AreEqual("Y,Y0,Y1", recorder.Rows, "Both children of the reinserted node are visible");
+                        flatList.Clear();
+                        Verify.AreEqual("-2,-1,-0", TakeEvents(recorder, ref seen), "Clear removes the replacement rows and their hooks");
+                        y.IsExpanded = false;
+                        Verify.AreEqual(string.Empty, TakeEvents(recorder, ref seen), "The cleared node is unhooked");
+                    }
+                }
+                finally
+                {
+                    recorder.Dispose();
+                }
+            });
+        }
+
+        [TestMethod]
+        public void VerifyThatFlatListReplaceAllUpdatesHooksBeforeNotifying()
+        {
+            RunCoverageStep(() =>
+            {
+                var root = MakeNode("R", false, MakeNode("A"));
+                var treeView = ShowTreeView(root);
+                var flatList = GetFlatList(treeView);
+                var recorder = new FlatListRecorder(treeView);
+                void OnVectorChanged(IObservableVector<object> sender, IVectorChangedEventArgs args)
+                {
+                    if (args.CollectionChange == CollectionChange.Reset)
+                    {
+                        root.IsExpanded = true;
+                        root.Children.Add(MakeNode("B"));
+                        root.IsExpanded = false;
+                        Verify.AreEqual(0, flatList.Count, "The old row is unhooked before Reset");
+                    }
+                    else if (args.CollectionChange == CollectionChange.ItemInserted && args.Index == 0)
+                    {
+                        root.IsExpanded = true;
+                    }
+                }
+
+                flatList.VectorChanged += OnVectorChanged;
+                try
+                {
+                    using (var nativeFlatList = new NativeVector(flatList, typeof(IList<object>)))
+                    {
+                        var rows = nativeFlatList.GetMany(0, 1, out int hr);
+                        Verify.AreEqual(0, hr, "GetMany of the original row");
+                        Verify.AreEqual(0, nativeFlatList.ReplaceAll(rows), "ReplaceAll succeeds when callbacks change the nodes");
+                    }
+                    Verify.AreEqual("reset,+0,+1,+2", String.Join(",", recorder.Events), "The inserted row is hooked before its notification");
+                    Verify.AreEqual("R,A,B", recorder.Rows, "Expansion during ItemInserted adds the child rows");
+                    recorder.VerifyRowsMatchTree("After expansion during ReplaceAll");
+                }
+                finally
+                {
+                    flatList.VectorChanged -= OnVectorChanged;
+                    recorder.Dispose();
+                }
+            });
+        }
+
         // Scenario: Node mode P(C) and R(Y(Y0)), all expanded. P's HasChildren callback (raised when its last child is removed,
         //   while that child's row still exists) moves C to R and adds D after it; then remove D.
         // Expected: rows P, R, Y, Y0, C, D, matching the tree (D comes after Y's descendant Y0 and C); removing D removes

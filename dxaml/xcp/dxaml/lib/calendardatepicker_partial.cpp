@@ -109,6 +109,8 @@ _Check_return_ HRESULT CalendarDatePicker::OnPropertyChanged2(
             break;
         }
 #endif
+        default:
+            break;
     }
 
     return S_OK;
@@ -920,7 +922,6 @@ _Check_return_ HRESULT CalendarDatePicker::IsEventSourceTarget(
     IFC_RETURN(spOriginalSourceAsI.As(&spOriginalSourceAsDO));
     IFC_RETURN(IsChildOfTarget(
         spOriginalSourceAsDO.Get(),
-        true, /* doCacheResult */
         pIsEventSourceChildOfTarget));
 
     return S_OK;
@@ -929,19 +930,13 @@ _Check_return_ HRESULT CalendarDatePicker::IsEventSourceTarget(
 // Used in hit-testing for the CalendarDatePicker target area, which must exclude the header
 _Check_return_ HRESULT CalendarDatePicker::IsChildOfTarget(
     _In_opt_ IDependencyObject* pChild,
-    _In_ bool doCacheResult,
     _Out_ bool* pIsChildOfTarget)
 {
-    // Simple perf optimization: most pointer events have the same source as the previous
-    // event, so we'll cache the most recent result and reuse it whenever possible.
-    static IDependencyObject* pMostRecentSearchChildNoRef = nullptr;
-    static bool mostRecentResult = false;
-
     *pIsChildOfTarget = false;
 
     if (pChild)
     {
-        bool result = mostRecentResult;
+        bool result = false;
         ctl::ComPtr<IDependencyObject> spHeaderPresenterAsDO;
         ctl::ComPtr<IDependencyObject> spCurrentDO(pChild);
         ctl::ComPtr<IDependencyObject> spParentDO;
@@ -952,12 +947,7 @@ _Check_return_ HRESULT CalendarDatePicker::IsChildOfTarget(
 
         while (spCurrentDO && !isFound)
         {
-            if (spCurrentDO.Get() == pMostRecentSearchChildNoRef)
-            {
-                // use the cached result
-                isFound = true;
-            }
-            else if (spCurrentDO.Get() == pThisAsDONoRef)
+            if (spCurrentDO.Get() == pThisAsDONoRef)
             {
                 // meet the CalendarDatePicker itself, break;
                 result = true;
@@ -977,17 +967,6 @@ _Check_return_ HRESULT CalendarDatePicker::IsChildOfTarget(
                 // addref the new one.
                 spCurrentDO.Attach(spParentDO.Detach());
             }
-        }
-
-        if (!isFound)
-        {
-            result = false;
-        }
-
-        if (doCacheResult)
-        {
-            pMostRecentSearchChildNoRef = pChild;
-            mostRecentResult = result;
         }
 
         *pIsChildOfTarget = result;

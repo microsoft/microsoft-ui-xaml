@@ -190,6 +190,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
         break;
 
     case KnownPropertyIndex::RichTextBlockOverflow_MaxLines:
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateSignedValue after its conversion.
         {
             if (args.m_value.GetType() == valueSigned)
             {
@@ -198,7 +199,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CInt32* pInt32 = nullptr;
                 if (FAILED(DoPointerCast(pInt32, args.m_value)) ||
@@ -209,6 +210,8 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
             }
             break;
         }
+    default:
+        break;
     }
 
     // SetValue for OverflowContentTarget is a special case since we need the local field to be written, but not pass through the property system, otherwise the multiple association code
@@ -276,6 +279,8 @@ _Check_return_ HRESULT CRichTextBlockOverflow::SetValue(_In_ const SetValueParam
         case KnownPropertyIndex::RichTextBlockOverflow_MaxLines:
             // Invalidate measure of this and all subsequent overflows.
             CRichTextBlockOverflow::InvalidateAllOverflowContentMeasure(this);
+            break;
+        default:
             break;
         }
     }
@@ -499,7 +504,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::GetTextElementBoundRect(
 //
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CRichTextBlockOverflow::HitTestLink(
-    _In_ XPOINTF *ptPointer,
+    _In_ XPOINTF ptPointer,
     _Outptr_ CHyperlink **ppLink
     )
 {
@@ -1747,7 +1752,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnPointerMoved(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pMaster->m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }
@@ -1855,7 +1860,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnPointerPressed(
                     IFC_RETURN(CRichTextBlock::HitTestLink(
                         m_pMaster->m_pBlocks->GetTextContainer(),
                         this,
-                        &pPointerArgs->GetGlobalPoint(),
+                        pPointerArgs->GetGlobalPoint(),
                         m_pTextView,
                         &pLink));
                 }
@@ -1912,7 +1917,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnPointerReleased(
                 IFC_RETURN(CRichTextBlock::HitTestLink(
                     m_pMaster->m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
 
@@ -2055,7 +2060,7 @@ _Check_return_ HRESULT CRichTextBlockOverflow::OnTapped(
                 IFC(CRichTextBlock::HitTestLink(
                     m_pMaster->m_pBlocks->GetTextContainer(),
                     this,
-                    &pPointerArgs->GetGlobalPoint(),
+                    pPointerArgs->GetGlobalPoint(),
                     m_pTextView,
                     &pLink));
             }
@@ -2304,13 +2309,10 @@ void CRichTextBlockOverflow::GetIndependentlyAnimatedBrushes(
     _Outptr_ CSolidColorBrush **ppStrokeBrush
 )
 {
-    if (m_pTextFormatting->m_pForeground != NULL && m_pTextFormatting->m_pForeground->OfTypeByIndex<KnownTypeIndex::SolidColorBrush>())
+    // An overflow draws the text and the selection of its master, with the master's brushes. The master has no text formatting
+    // until it is measured, for example as long as it isn't in the tree.
+    if (m_pMaster != nullptr && m_pMaster->m_pTextFormatting != nullptr)
     {
-        SetInterface(*ppFillBrush, static_cast<CSolidColorBrush *>(m_pTextFormatting->m_pForeground));
-    }
-    if (m_pMaster != NULL && m_pMaster->GetSelectionManager() != nullptr &&
-        m_pMaster->GetSelectionManager()->GetSelectionBackgroundBrush() != nullptr)
-    {
-        SetInterface(*ppStrokeBrush, m_pMaster->GetSelectionManager()->GetSelectionBackgroundBrush());
+        m_pMaster->GetIndependentlyAnimatedBrushes(ppFillBrush, ppStrokeBrush);
     }
 }

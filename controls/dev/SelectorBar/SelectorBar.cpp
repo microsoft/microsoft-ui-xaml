@@ -9,6 +9,7 @@
 #include "SelectorBarSelectionChangedEventArgs.h"
 #include "RuntimeProfiler.h"
 #include "SharedHelpers.h"
+#include "StackLayout.h"
 #include "Vector.h"
 
 // Change to 'true' to turn on debugging outputs in Output window
@@ -26,6 +27,9 @@ SelectorBar::SelectorBar()
 
     auto items = winrt::make<ObservableVector<winrt::SelectorBarItem>>();
     SetValue(s_ItemsProperty, items);
+
+    const auto observableVector = Items().try_as<winrt::IObservableVector<winrt::SelectorBarItem>>();
+    m_itemsVectorChangedRevoker = observableVector.VectorChanged(winrt::auto_revoke, { this, &SelectorBar::OnItemsVectorChanged });
 
     m_loadedRevoker = Loaded(winrt::auto_revoke, { this, &SelectorBar::OnLoaded });
 }
@@ -65,9 +69,18 @@ void SelectorBar::OnApplyTemplate()
         }
     }
 
-    if (SelectedItem() != nullptr)
+    // The SelectorBar is as wide as its realized items, so a virtualizing layout that starts with a collapsed first item
+    // gets an empty viewport and never realizes the others. Only the layout named in the default template is changed, since
+    // any other one can be shared with other lists. API is currently in preview, so setting this via code.
+    if (const auto stackLayout = GetTemplateChildT<winrt::StackLayout>(s_stackLayoutPartName, controlProtected))
     {
-        ValidateSelectedItem();
+        winrt::get_self<StackLayout>(stackLayout)->IsVirtualizationEnabled(false);
+    }
+
+    // SelectedItem can hold an item that was rejected because it isn't in Items. An exception in the middle of the layout would
+    // end the app.
+    if (IsSelectedItemInItems())
+    {
         UpdateItemsViewSelectionFromSelectedItem();
     }
 }
@@ -83,6 +96,22 @@ void SelectorBar::OnPropertyChanged(winrt::DependencyPropertyChangedEventArgs co
         ValidateSelectedItem();
         UpdateItemsViewSelectionFromSelectedItem();
         RaiseSelectionChanged();
+    }
+}
+
+void SelectorBar::OnItemsVectorChanged(
+    const winrt::IObservableVector<winrt::SelectorBarItem>& sender,
+    const winrt::IVectorChangedEventArgs& args)
+{
+    SELECTORBAR_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    const bool wasSelectedItemInItems = m_isSelectedItemInItems;
+    m_isSelectedItemInItems = IsSelectedItemInItems();
+
+    // Once the template is applied, the list in it clears the selection when the selected item leaves Items.
+    if (wasSelectedItemInItems && !m_isSelectedItemInItems && !m_itemsView)
+    {
+        SelectedItem(nullptr);
     }
 }
 
@@ -138,6 +167,14 @@ void SelectorBar::OnLoaded(
     }
 }
 
+bool SelectorBar::IsSelectedItemInItems()
+{
+    const auto selectedItem = SelectedItem();
+    uint32_t selectedIndex{};
+
+    return selectedItem && Items().IndexOf(selectedItem, selectedIndex);
+}
+
 void SelectorBar::RaiseSelectionChanged()
 {
     if (m_selectionChangedEventSource)
@@ -188,6 +225,7 @@ void SelectorBar::UpdateItemsViewSelectionFromSelectedItem()
             uint32_t selectedIndex{};
             const bool result = Items().IndexOf(selectedItem, selectedIndex);
             MUX_ASSERT(result);
+            UNREFERENCED_PARAMETER(result);
             itemsView.Select(selectedIndex);
         }
     }
@@ -213,16 +251,10 @@ void SelectorBar::ValidateSelectedItem()
 {
     SELECTORBAR_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    const auto selectedItem = SelectedItem();
+    m_isSelectedItemInItems = IsSelectedItemInItems();
 
-    if (selectedItem)
+    if (SelectedItem() && !m_isSelectedItemInItems)
     {
-        uint32_t selectedIndex{};
-        const bool result = Items().IndexOf(selectedItem, selectedIndex);
-
-        if (!result)
-        {
-            throw winrt::hresult_invalid_argument(L"SelectedItem must be an element of Items.");
-        }
+        throw winrt::hresult_invalid_argument(L"SelectedItem must be an element of Items.");
     }
 }
