@@ -5,6 +5,7 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
+using Microsoft.Windows.Apps.Test.Foundation;
 using WEX.Logging.Interop;
 using WEX.TestExecution;
 using WEX.TestExecution.Markup;
@@ -268,6 +269,52 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
             var deduped = new[] { current1, current2, null, disposed }.Distinct(comparer).ToList();
             Verify.AreEqual(3, deduped.Count, "Distinct should collapse duplicate PID wrappers while keeping null and disposed distinct.");
+        }
+
+        [TestMethod]
+        [Description("A desktop app that is slow to show its window is not started a second time while it runs, unless two more tries do not find the window either.")]
+        public void SlowDesktopAppIsStartedAgainOnlyWhenNeeded()
+        {
+            const int Never = 0;
+
+            // The first start never shows a window in time. A later start does, unless the window shows up by itself.
+            foreach (var (windowShowsInTry, keepsRunning, expectedStarts, expectedTries) in new[]
+            {
+                (2, true, 1, 2),
+                (3, true, 1, 3),
+                (4, true, 1, 4),
+                (5, true, 2, 5), // The second start is slow, too.
+                (Never, false, 2, 2), // Exited, so the next try starts it again.
+                (Never, true, 2, 4), // Hangs, so the fourth try starts it again.
+            })
+            {
+                Log.Comment($"Window shows in try {windowShowsInTry}, app keeps running: {keepsRunning}");
+                Application app = CreateUnpackagedApplication(processName: string.Empty);
+                string window = null;
+                int starts = 0;
+                int tries = 0;
+
+                // Like LaunchApp: a try that returns is the last one, and one that throws is followed by another.
+                while (tries < 5)
+                {
+                    try
+                    {
+                        window = app.LaunchOnce(
+                            ++tries,
+                            start: () => ++starts > 1 && windowShowsInTry == Never ? "window" : throw new UIObjectNotFoundException("The window did not show in time."),
+                            findWindow: () => tries == windowShowsInTry ? "window" : null,
+                            isRunning: () => keepsRunning);
+                        break;
+                    }
+                    catch (UIObjectNotFoundException)
+                    {
+                    }
+                }
+
+                Verify.AreEqual("window", window, "The launch should find the app's window.");
+                Verify.AreEqual(expectedStarts, starts, "Number of times the app was started.");
+                Verify.AreEqual(expectedTries, tries, "Number of tries.");
+            }
         }
 
         private static Application CreateUnpackagedApplication(string processName)

@@ -196,6 +196,8 @@ _Check_return_ HRESULT SemanticZoom::OnPropertyChanged2(_In_ const PropertyChang
                 m_isZoomOutButtonEnabled = isZoomOutButtonEnabled;
                 break;
             }
+        default:
+            break;
     }
 
 Cleanup:
@@ -983,6 +985,10 @@ _Check_return_ HRESULT SemanticZoom::NotifyStateChange(
                     }
                 }
             }
+            break;
+
+        case ConstantVelocityScrollStarted:
+        case ConstantVelocityScrollStopped:
             break;
 
         case DirectUI::DMManipulationCompleted:

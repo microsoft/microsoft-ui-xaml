@@ -336,6 +336,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return style;
         }
 
+        // An app's own template with the parts that AutoSuggestBox looks for. Each call returns another object, because
+        // setting the same template again changes nothing.
+        xaml_controls::ControlTemplate^ CreateAppTemplate()
+        {
+            return safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(LR"(
+                <ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='AutoSuggestBox'>
+                    <Grid x:Name='LayoutRoot'>
+                        <TextBox x:Name='TextBox' />
+                        <Popup x:Name='SuggestionsPopup'>
+                            <Border x:Name='SuggestionsContainer'><ListView x:Name='SuggestionsList' /></Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>)"));
+        }
+
         struct AsbEventLog
         {
             Reason lastTextChangeReason = Reason::ProgrammaticChange;
@@ -1543,6 +1558,143 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"A third change makes the second args stale as well.");
         RunOnUIThread([&]() { verifyOnlyLatestIsCurrent(3, Reason::ProgrammaticChange); });
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::TextChangedIsRaisedOncePerChangeWithEveryTemplate()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = HostAtTop(ref new Asb());
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        for (int templateNumber = 1; templateNumber <= 3; ++templateNumber)
+        {
+            if (templateNumber > 1)
+            {
+                RunOnUIThread([&]() { autoSuggestBox->Template = CreateAppTemplate(); });
+                TestServices::WindowHelper->WaitForIdle();
+            }
+
+            // The text changes in the TextBox, as when the user types. It ends empty, so that the next template has no
+            // text to take over, which would be a change as well.
+            for (auto text : { L"a", L"" })
+            {
+                h.textChanged->Reset();
+                RunOnUIThread([&]()
+                {
+                    auto textBox = GetTextBoxPart(autoSuggestBox);
+                    VERIFY_IS_NOT_NULL(textBox);
+                    textBox->Text = ref new Platform::String(text);
+                });
+                h.textChanged->WaitForDefault();
+                TestServices::WindowHelper->WaitForIdle();
+
+                LOG_OUTPUT(L"Template %d, text '%s': TextChanged was raised %d time(s).", templateNumber, text, h.textChanged->TimesFired());
+                VERIFY_ARE_EQUAL(1, h.textChanged->TimesFired());
+            }
+        }
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::TextChangeRightBeforeAnotherTemplateIsRaisedOnce()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ autoSuggestBox = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+        AsbHarness h;
+
+        RunOnUIThread([&]()
+        {
+            autoSuggestBox = HostAtTop(ref new Asb());
+            h.Attach(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // The next TextBox takes over the letter, which is a change as well. Nothing is left to take over when the text
+        // goes away: then only the change before the template can raise the event.
+        for (auto text : { L"a", L"" })
+        {
+            auto textBoxTextChangedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, TextChanged);
+            h.textChanged->Reset();
+            RunOnUIThread([&]()
+            {
+                textBox = GetTextBoxPart(autoSuggestBox);
+                VERIFY_IS_NOT_NULL(textBox);
+                // The AutoSuggestBox's own handler came first, so its TextChanged is on the way when this one runs.
+                textBoxTextChangedRegistration.Attach(textBox, [autoSuggestBox]()
+                {
+                    autoSuggestBox->Template = CreateAppTemplate();
+                    autoSuggestBox->UpdateLayout();
+                });
+                textBox->Text = ref new Platform::String(text);
+            });
+            h.textChanged->WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+
+            LOG_OUTPUT(L"Text '%s', then another template: TextChanged was raised %d time(s).", text, h.textChanged->TimesFired());
+            VERIFY_ARE_EQUAL(1, h.textChanged->TimesFired());
+            RunOnUIThread([&]()
+            {
+                auto nextTextBox = GetTextBoxPart(autoSuggestBox);
+                VERIFY_IS_NOT_NULL(nextTextBox);
+                VERIFY_ARE_NOT_EQUAL(GetIdentity(textBox), GetIdentity(nextTextBox));
+                VerifyText(ref new Platform::String(text), nextTextBox->Text);
+            });
+        }
+    }
+
+    void AutoSuggestBoxCoverageIntegrationTests::PendingTextChangedDoesNotReachReleasedAutoSuggestBox()
+    {
+        TestCleanupWrapper cleanup;
+
+        Asb^ remainingBox = nullptr;
+        Platform::WeakReference releasedBox;
+        auto releasedBoxTextChanged = std::make_shared<Event>();
+        AsbHarness h;
+        auto textBoxTextChangedRegistration = CreateSafeEventRegistration(xaml_controls::TextBox, TextChanged);
+
+        RunOnUIThread([&]()
+        {
+            remainingBox = HostAtTop(ref new Asb());
+            h.Attach(remainingBox);
+            auto autoSuggestBox = ref new Asb();
+            safe_cast<xaml_controls::Panel^>(remainingBox->Parent)->Children->Append(autoSuggestBox);
+            releasedBox = Platform::WeakReference(autoSuggestBox);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { releasedBox.Resolve<Asb>()->Template = CreateAppTemplate(); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"The AutoSuggestBox leaves the tree as soon as it has seen the change, and the test doesn't hold it.");
+        RunOnUIThread([&]()
+        {
+            auto autoSuggestBox = releasedBox.Resolve<Asb>();
+            auto textBox = GetTextBoxPart(autoSuggestBox);
+            VERIFY_IS_NOT_NULL(textBox);
+            // Added without a registration, which would keep the AutoSuggestBox alive.
+            autoSuggestBox->TextChanged += ref new wf::TypedEventHandler<Asb^, xaml_controls::AutoSuggestBoxTextChangedEventArgs^>(
+                [ev = releasedBoxTextChanged](Asb^, xaml_controls::AutoSuggestBoxTextChangedEventArgs^) { ev->Set(); });
+            textBoxTextChangedRegistration.Attach(textBox, [remainingBox]()
+            {
+                safe_cast<xaml_controls::Panel^>(remainingBox->Parent)->Children->RemoveAtEnd();
+                remainingBox->Text = L"a";
+            });
+            textBox->Text = L"a";
+        });
+
+        // The text of the remaining box changed later. So when it raises TextChanged, the time of the other one has come
+        // too. That one raises nothing: it was gone by then, and a call into it could have ended the process.
+        h.textChanged->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_ARE_EQUAL(0, releasedBoxTextChanged->TimesFired());
+        RunOnUIThread([&]() { VERIFY_IS_NULL(releasedBox.Resolve<Asb>()); });
     }
 
     void AutoSuggestBoxCoverageIntegrationTests::SuggestionAreaHeightIsClampedToZeroWhenNoRoom()

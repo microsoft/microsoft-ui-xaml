@@ -179,7 +179,7 @@ public:
         );
 
     _Check_return_ HRESULT HitTestLink(
-        _In_ XPOINTF* ptPointer,
+        _In_ XPOINTF ptPointer,
         _Outptr_ CHyperlink** ppLink
         );
 

@@ -44,7 +44,7 @@ void InkToolbarCustomToolButtonProperties::ClearProperties()
 
 void InkToolbarCustomToolButtonProperties::ConfigurationContent(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InkToolbarCustomToolButton*>(this)->SetValue(s_ConfigurationContentProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }

@@ -43,10 +43,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(OffThreadReleaseWakesIdleCleanup)
             TEST_METHOD_PROPERTY(L"Description", L"Release native resources on an idle UI thread without requesting rendering or manual cleanup.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PageOffThreadReleaseAfterCoreShutdown)
+            TEST_METHOD_PROPERTY(L"Description", L"Releasing a Page off-thread after XAML core shutdown must not dereference a null DXamlCore in Page::~Page.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"IsolationLevel", L"Method")

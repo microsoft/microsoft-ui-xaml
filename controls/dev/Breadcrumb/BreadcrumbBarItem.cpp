@@ -198,7 +198,7 @@ void BreadcrumbBarItem::OnFlyoutElementPreparedEvent(winrt::ItemsRepeater sender
 
     if (const auto& ellipsisDropDownItem = args.Element().try_as<winrt::BreadcrumbBarItem>())
     {
-        if (const auto& ellipsisDropDownItemImpl = winrt::get_self<BreadcrumbBarItem>(ellipsisDropDownItem))
+        if (const auto ellipsisDropDownItemImpl = TryGetSelf<BreadcrumbBarItem>(ellipsisDropDownItem))
         {
             ellipsisDropDownItemImpl->SetIsEllipsisDropDownItem(true /*isEllipsisDropDownItem*/);
         }
@@ -264,7 +264,7 @@ void BreadcrumbBarItem::UpdateFlyoutIndex(const winrt::UIElement& element, const
         {
             const uint32_t itemCount = itemSourceView.Count();
 
-            if (const auto& ellipsisDropDownItemImpl = element.try_as<BreadcrumbBarItem>())
+            if (const auto ellipsisDropDownItemImpl = TryGetImplementation<BreadcrumbBarItem>(element))
             {
                 ellipsisDropDownItemImpl->SetEllipsisItem(*this);
                 ellipsisDropDownItemImpl->SetIndex(itemCount - index);
@@ -432,7 +432,7 @@ void BreadcrumbBarItem::OnEllipsisItemClick(const winrt::IInspectable&, const wi
 
     if (const auto& breadcrumb = m_parentBreadcrumb.get())
     {
-        if (const auto& breadcrumbImpl = breadcrumb.try_as<BreadcrumbBar>())
+        if (const auto breadcrumbImpl = TryGetImplementation<BreadcrumbBar>(breadcrumb))
         {
             const auto& hiddenElements = CloneEllipsisItemSource(breadcrumbImpl->HiddenElements());
 
@@ -716,7 +716,7 @@ void BreadcrumbBarItem::OnClickEvent(const winrt::IInspectable& sender, const wi
         if (const auto& ellipsisItem = m_ellipsisItem.get())
         {
             // Once an element has been clicked, close the flyout
-            if (const auto& ellipsisItemImpl = winrt::get_self<BreadcrumbBarItem>(ellipsisItem))
+            if (const auto ellipsisItemImpl = TryGetSelf<BreadcrumbBarItem>(ellipsisItem))
             {
                 ellipsisItemImpl->CloseFlyout();
                 ellipsisItemImpl->RaiseItemClickedEvent(Content(), m_index - 1);

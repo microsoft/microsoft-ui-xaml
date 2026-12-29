@@ -27,7 +27,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::ISortDescription, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::ISortDescription, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Direction)(_Out_ ABI::Microsoft::UI::Xaml::Data::CollectionViewSortDirection* pValue) override { return This()->get_Direction(pValue); }
         IFACEMETHOD(put_Direction)(ABI::Microsoft::UI::Xaml::Data::CollectionViewSortDirection value) override { return This()->put_Direction(value); }
         IFACEMETHOD(get_PropertyName)(_Out_ HSTRING* pValue) override { return This()->get_PropertyName(pValue); }

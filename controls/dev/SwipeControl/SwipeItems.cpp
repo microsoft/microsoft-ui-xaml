@@ -56,10 +56,6 @@ uint32_t SwipeItems::Size()
 
 bool SwipeItems::IndexOf(winrt::SwipeItem const& value, uint32_t& index)
 {
-    if (index >= m_items.get().Size())
-    {
-        throw winrt::hresult_out_of_bounds();
-    }
     return m_items.get().IndexOf(value, index);
 }
 
