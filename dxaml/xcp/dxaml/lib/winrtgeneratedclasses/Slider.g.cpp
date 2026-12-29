@@ -11,6 +11,7 @@
 
 #include "Slider.g.h"
 #include "DataTemplate.g.h"
+#include "DoubleCollection.g.h"
 #include "XamlTelemetry.h"
 
 // Constructors/destructors.
@@ -32,6 +33,12 @@ HRESULT DirectUI::SliderGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISlider*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -156,6 +163,15 @@ IFACEMETHODIMP DirectUI::SliderGenerated::put_TickPlacement(ABI::Microsoft::UI::
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_TickPlacement, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::get_Ticks(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>** ppValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Slider_Ticks, ppValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::SliderGenerated::put_Ticks(_In_opt_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>* pValue)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Slider_Ticks, pValue));
+}
 
 // Events.
 
@@ -171,6 +187,12 @@ HRESULT DirectUI::SliderFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ vo
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISliderStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ISliderStaticsFeature_HeaderPlacement)))
     {
@@ -228,6 +250,10 @@ IFACEMETHODIMP DirectUI::SliderFactory::get_SnapsToProperty(_Out_ ABI::Microsoft
 IFACEMETHODIMP DirectUI::SliderFactory::get_TickFrequencyProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_TickFrequency, ppValue));
+}
+IFACEMETHODIMP DirectUI::SliderFactory::get_TicksProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Slider_Ticks, ppValue));
 }
 IFACEMETHODIMP DirectUI::SliderFactory::get_TickPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
