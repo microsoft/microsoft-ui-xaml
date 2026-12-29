@@ -227,13 +227,6 @@ namespace
         return hit;
     }
 
-    bool IsWindowLevelElement(IUIAutomationElement* element)
-    {
-        CONTROLTYPEID controlType = 0;
-        VERIFY_SUCCEEDED(element->get_CurrentControlType(&controlType));
-        return GetCurrentAutomationId(element).empty() && (controlType == UIA_PaneControlTypeId || controlType == UIA_WindowControlTypeId);
-    }
-
     // The UIA property XAML registers for PreventKeyboardDisplayOnProgrammaticFocus. Registering the same GUID with the
     // same name and type returns the property id that XAML uses.
     const GUID c_preventKeyboardDisplayPropertyGuid = { 0x0d48814c, 0x1e01, 0x49b1, { 0x91, 0xe8, 0x61, 0xab, 0x2f, 0x24, 0x9f, 0x4f } };

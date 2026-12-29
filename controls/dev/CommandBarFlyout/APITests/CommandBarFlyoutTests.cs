@@ -7,9 +7,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Windows.Foundation;
 using Windows.Foundation.Collections;
 using Windows.Foundation.Metadata;
 using Windows.System;
+using Windows.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -72,6 +74,148 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             CloseFlyout(commandBarFlyout);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a realized CommandBarFlyout overflow follows changes to the command bar theme.")]
+        public void VerifyFlyoutCommandBarThemeChanges()
+        {
+            VerifyFlyoutThemeChanges(changeTargetTheme: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a realized CommandBarFlyout overflow follows changes to its target's theme.")]
+        public void VerifyFlyoutTargetThemeChanges()
+        {
+            VerifyFlyoutThemeChanges(changeTargetTheme: true);
+        }
+
+        private void VerifyFlyoutThemeChanges(bool changeTargetTheme)
+        {
+            CommandBarFlyout flyout;
+            Button target;
+            CommandBarFlyoutCommandBar commandBar = null;
+            Grid primaryContent = null;
+            Grid overflowRoot = null;
+            Grid overflowContent = null;
+            AppBarButton primaryCommand = null;
+            AppBarButton secondaryCommand = null;
+            bool disableLongAnimations = false;
+
+            SetupCommandBarFlyoutTest(out flyout, out target);
+            RunOnUIThread.Execute(() =>
+            {
+                disableLongAnimations = MUXControlsTestApp.App.DisableLongAnimations;
+                MUXControlsTestApp.App.DisableLongAnimations = false;
+                target.Flyout = flyout;
+                target.RequestedTheme = ElementTheme.Light;
+                primaryCommand = (AppBarButton)flyout.PrimaryCommands[0];
+                secondaryCommand = (AppBarButton)flyout.SecondaryCommands[0];
+            });
+
+            try
+            {
+                OpenFlyout(flyout, target);
+                RunOnUIThread.Execute(() =>
+                {
+                    commandBar = VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot)
+                        .SelectMany(popup => TestUtilities.FindDescendents<CommandBarFlyoutCommandBar>(popup)).Single();
+
+                    // Use solid theme resources to distinguish brush updates from the system backdrop.
+                    commandBar.SystemBackdrop = null;
+                    foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+                    {
+                        var resources = new ResourceDictionary();
+                        resources["CommandBarFlyoutBackground"] = new SolidColorBrush(
+                            theme == ElementTheme.Light ? Colors.White : Colors.Black);
+                        resources["CommandBarFlyoutAppBarButtonForeground"] = new SolidColorBrush(
+                            theme == ElementTheme.Light ? Colors.Blue : Colors.Yellow);
+                        commandBar.Resources.ThemeDictionaries[theme.ToString()] = resources;
+                    }
+
+                    commandBar.IsOpen = true;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(commandBar, 0);
+                    primaryContent = (Grid)templateRoot.FindName("ContentRoot");
+                    overflowRoot = (Grid)templateRoot.FindName("OuterOverflowContentRootV2");
+                    overflowContent = (Grid)templateRoot.FindName("OverflowContentRoot");
+                });
+
+                foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light, ElementTheme.Dark })
+                {
+                    if (theme == ElementTheme.Light)
+                    {
+                        RunOnUIThread.Execute(() => commandBar.IsOpen = false);
+                        IdleSynchronizer.Wait();
+                    }
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (changeTargetTheme)
+                        {
+                            target.RequestedTheme = theme;
+                        }
+                        else
+                        {
+                            commandBar.RequestedTheme = theme;
+                        }
+                    });
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => commandBar.IsOpen = true);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Log.Comment("Verifying open primary and overflow content in " + theme);
+                        Log.Comment("Actual themes: command bar=" + commandBar.ActualTheme +
+                            ", primary=" + primaryCommand.ActualTheme + ", overflow=" + overflowRoot.ActualTheme +
+                            ", secondary=" + secondaryCommand.ActualTheme);
+                        Verify.AreEqual(theme, commandBar.ActualTheme);
+                        Verify.AreEqual(theme, primaryCommand.ActualTheme);
+                        Verify.AreEqual(theme, overflowRoot.ActualTheme);
+                        Verify.AreEqual(theme, secondaryCommand.ActualTheme);
+
+                        var background = theme == ElementTheme.Light ? Colors.White : Colors.Black;
+                        var foreground = theme == ElementTheme.Light ? Colors.Blue : Colors.Yellow;
+                        Verify.AreEqual(background, ((SolidColorBrush)primaryContent.Background).Color);
+                        Verify.AreEqual(background, ((SolidColorBrush)overflowContent.Background).Color);
+                        Verify.AreEqual(foreground, ((SolidColorBrush)primaryCommand.Foreground).Color);
+                        Verify.AreEqual(foreground, ((SolidColorBrush)secondaryCommand.Foreground).Color);
+                        var secondaryLabel = TestUtilities.FindDescendents<TextBlock>(secondaryCommand)
+                            .Single(textBlock => textBlock.Name == "TextLabel");
+                        Verify.AreEqual(foreground, ((SolidColorBrush)secondaryLabel.Foreground).Color);
+
+                        commandBar.IsOpen = false;
+                    });
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => commandBar.IsOpen = true);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(theme, overflowRoot.ActualTheme);
+                        Verify.AreEqual(theme, secondaryCommand.ActualTheme);
+                    });
+                }
+            }
+            finally
+            {
+                try
+                {
+                    bool isOpen = false;
+                    RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                    if (isOpen)
+                    {
+                        CloseFlyout(flyout);
+                    }
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations);
+                }
+            }
         }
 
         // Scenario: open a CommandBarFlyout (6 primary, 3 secondary commands), then, while it is open, replace primary
@@ -488,6 +632,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment("Having all labels set should not make things any wider or taller than only some labels set.");
                 Verify.AreEqual(Math.Round(finalWidth), Math.Round(commandBar.ActualWidth));
                 Verify.AreEqual(Math.Round(finalHeight), Math.Round(commandBar.ActualHeight));
+            });
+
+            CloseFlyout(flyout);
+        }
+
+        // Scenario: with the usual and the performance styles, open a CommandBarFlyout that has AppBarButtons and an
+        //           AppBarToggleButton with icons in its overflow menu.
+        // Expected: the icon of each command is in the vertical middle of its menu item.
+        // A failure means: the icon of a toggle command sits at the top edge of its menu item, higher than its label and
+        //           the icons of the other commands.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that the icons of secondary commands are vertically centered in the overflow menu.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        [TestProperty("IsolationLevel", "Method")] // This test switches the app's styles, so it's isolated from other tests.
+        public void VerifySecondaryCommandIconsAreVerticallyCentered()
+        {
+            CommandBarFlyout flyout = null;
+            Button flyoutTarget = null;
+            AppBarButton button = null;
+            AppBarToggleButton toggleButton = null;
+
+            SetupCommandBarFlyoutTest(out flyout, out flyoutTarget);
+
+            RunOnUIThread.Execute(() =>
+            {
+                button = (AppBarButton)flyout.SecondaryCommands[0];
+                toggleButton = new AppBarToggleButton() { Label = "Pin", Icon = new SymbolIcon(Symbol.Pin) };
+                flyout.SecondaryCommands.Add(toggleButton);
+                flyout.AlwaysExpanded = true;
+            });
+
+            OpenFlyout(flyout, flyoutTarget);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var styles = Application.Current.Resources.MergedDictionaries.OfType<XamlControlsResources>().First().Source;
+
+                VerifyIconIsCentered(button, button.Icon);
+                VerifyIconIsCentered(toggleButton, toggleButton.Icon);
+
+                void VerifyIconIsCentered(Control command, IconElement icon)
+                {
+                    string commandType = command.GetType().Name;
+
+                    if (!icon.IsLoaded)
+                    {
+                        Verify.Fail($"The icon of the {commandType} should be shown in the overflow menu.");
+                        return;
+                    }
+
+                    Rect bounds = icon.TransformToVisual(command).TransformBounds(new Rect(0, 0, icon.ActualWidth, icon.ActualHeight));
+                    double distance = Math.Abs((bounds.Top + bounds.Bottom) / 2 - command.ActualHeight / 2);
+                    Verify.IsLessThanOrEqual(distance, 1.0,
+                        $"The icon of the {commandType} should be in the middle of its menu item. It goes from {bounds.Top} to {bounds.Bottom} in an item that is {command.ActualHeight} high, with {styles}");
+                }
             });
 
             CloseFlyout(flyout);

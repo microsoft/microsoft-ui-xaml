@@ -61,8 +61,19 @@ if ($env:WINUI_TE_LIST_TIMEOUT_SECONDS -and [double]::TryParse($env:WINUI_TE_LIS
     $teListTimeoutSeconds = $parsedListTimeoutSeconds
 }
 
+# Time limit for bounded AppX 0x80073D05 recovery (stopping lingering host processes and removing stale packages).
+[double]$appxRecoveryTimeoutSeconds = 30
+[double]$parsedAppxRecoveryTimeoutSeconds = 0
+if ($env:WINUI_APPX_RECOVERY_TIMEOUT_SECONDS -and [double]::TryParse($env:WINUI_APPX_RECOVERY_TIMEOUT_SECONDS, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$parsedAppxRecoveryTimeoutSeconds) -and ($parsedAppxRecoveryTimeoutSeconds -gt 0))
+{
+    $appxRecoveryTimeoutSeconds = $parsedAppxRecoveryTimeoutSeconds
+}
+
 # The hang watchdog's report, if it had to end a te.exe run.
 $script:teHangReport = $null
+
+# Report written to AppxDeploymentFailure.txt if this work item hits an unrecovered AppX 0x80073D05 storm.
+$script:appxDeploymentFailureReport = $null
 
 # Cleanup any files that may have been left-over from previous runs:
 Delete-IfExists .\*_subresults.json
@@ -440,6 +451,354 @@ function Add-TaefRunIncompleteResult
     $doc.Save($resultsPath)
 }
 
+function Get-AppxPublisherId
+{
+    # Computes the 13-character Windows AppX PublisherId (Crockford Base32 of the first 8 bytes of
+    # SHA256(UTF-16LE(Publisher))).
+    param ([Parameter(Mandatory = $true)] [string] $Publisher)
+
+    $alphabet = '0123456789abcdefghjkmnpqrstvwxyz'
+    $bytes = [Text.Encoding]::Unicode.GetBytes($Publisher)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try
+    {
+        $hash = $sha.ComputeHash($bytes)
+    }
+    finally
+    {
+        $sha.Dispose()
+    }
+
+    $bits = New-Object System.Text.StringBuilder
+    for ($i = 0; $i -lt 8; $i++)
+    {
+        [void]$bits.Append([Convert]::ToString($hash[$i], 2).PadLeft(8, '0'))
+    }
+    [void]$bits.Append('0')
+    $bitStr = $bits.ToString()
+
+    $out = New-Object System.Text.StringBuilder
+    for ($i = 0; $i -lt 65; $i += 5)
+    {
+        $idx = [Convert]::ToInt32($bitStr.Substring($i, 5), 2)
+        [void]$out.Append($alphabet[$idx])
+    }
+    return $out.ToString()
+}
+
+function Get-OwnedAppxPackageFamilies
+{
+    # Enumerates AppXManifest*.xml files owned by this harness payload and returns their exact PackageFamilyName set.
+    param ([string] $PayloadRoot)
+
+    $families = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    if (-not $PayloadRoot -or -not (Test-Path -LiteralPath $PayloadRoot -PathType Container))
+    {
+        return ,$families
+    }
+
+    $searchDirs = @($PayloadRoot)
+    $testDir = Join-Path $PayloadRoot "Test"
+    if (Test-Path -LiteralPath $testDir -PathType Container)
+    {
+        $searchDirs += $testDir
+    }
+
+    foreach ($dir in $searchDirs)
+    {
+        $manifests = @(Get-ChildItem -LiteralPath $dir -File -Filter '*AppXManifest*.xml' -ErrorAction SilentlyContinue)
+        foreach ($manifest in $manifests)
+        {
+            try
+            {
+                [xml]$manifestXml = Get-Content -LiteralPath $manifest.FullName -Raw
+                $identity = $manifestXml.Package.Identity
+                if ($identity -and $identity.Name -and $identity.Publisher -and ($identity.Name -match '^[A-Za-z0-9._-]+$'))
+                {
+                    $publisherId = Get-AppxPublisherId -Publisher $identity.Publisher
+                    [void]$families.Add("$($identity.Name)_$publisherId")
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+
+    return ,$families
+}
+
+function Get-AppxDeploymentFailureInfo
+{
+    # Inspects te.exe's console output for TAEF AppX host-creation failures with extended error 0x80073D05
+    # (ERROR_DELETING_EXISTING_APPLICATIONDATA_STORE_FAILED). Returns $null if none occurred.
+    # Requires a TAEF host-creation/package-installation diagnostic so unrelated test-app logs that mention
+    # 0x80073CF6/0x80073D05 do not trigger false positives. Also verifies exact PackageFamilyName ownership against the
+    # harness payload's own manifests and tracks whether any subsequent test deployed and ran ([Passed] or [Failed])
+    # after the last live 0x80073D05 error in the same run.
+    param (
+        [string] $ConsoleLogPath,
+        [string] $PayloadRoot = $env:HELIX_CORRELATION_PAYLOAD
+    )
+
+    if (-not $ConsoleLogPath -or -not (Test-Path -LiteralPath $ConsoleLogPath -PathType Leaf))
+    {
+        return $null
+    }
+
+    $liveCount = 0
+    $totalCount = 0
+    $deploymentsAfterLastError = 0
+    $inSummary = $false
+    $manifestPath = $null
+    $sampleError = $null
+
+    foreach ($line in Get-Content -LiteralPath $ConsoleLogPath)
+    {
+        if ($null -eq $line)
+        {
+            continue
+        }
+
+        if ($line -match '^\s*Summary of (TAEF Warnings|Errors Outside of Tests|Non-passing Tests):')
+        {
+            $inSummary = $true
+            continue
+        }
+
+        $isTaefHostAppxError =
+            ($line -match '0x80073D05') -and
+            ($line -match '(?:Error:\s*)?TAEF:') -and
+            ($line -match 'Failed to create the test host process|Package installation call failed for ')
+
+        if ($isTaefHostAppxError)
+        {
+            $totalCount++
+            if (-not $inSummary)
+            {
+                $liveCount++
+                $deploymentsAfterLastError = 0
+            }
+            if (-not $sampleError)
+            {
+                $sampleError = $line.Trim()
+            }
+            if (-not $manifestPath -and ($line -match 'Package installation call failed for (?<Manifest>[^()]+\.xml)'))
+            {
+                $manifestPath = $Matches['Manifest'].Trim()
+            }
+        }
+        elseif (-not $inSummary -and ($liveCount -gt 0) -and ($line -match '^\s*EndGroup:\s+.+\s+\[(Passed|Failed)\]\s*$'))
+        {
+            $deploymentsAfterLastError++
+        }
+    }
+
+    if ($totalCount -eq 0)
+    {
+        return $null
+    }
+
+    $packageName = $null
+    $packageFamilyName = $null
+    $ownershipVerified = $false
+
+    if ($manifestPath -and $PayloadRoot -and (Test-Path -LiteralPath $PayloadRoot -PathType Container) -and (Test-Path -LiteralPath $manifestPath -PathType Leaf))
+    {
+        try
+        {
+            $fullPayloadRoot = [IO.Path]::GetFullPath($PayloadRoot).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+            $fullManifestPath = [IO.Path]::GetFullPath($manifestPath)
+            if ($fullManifestPath.StartsWith($fullPayloadRoot, [StringComparison]::OrdinalIgnoreCase))
+            {
+                [xml]$manifestXml = Get-Content -LiteralPath $fullManifestPath -Raw
+                $identity = $manifestXml.Package.Identity
+                if ($identity -and $identity.Name -and $identity.Publisher -and ($identity.Name -match '^[A-Za-z0-9._-]+$'))
+                {
+                    $candidateFamily = "$($identity.Name)_$(Get-AppxPublisherId -Publisher $identity.Publisher)"
+                    $ownedFamilies = Get-OwnedAppxPackageFamilies -PayloadRoot $PayloadRoot
+                    if (($null -ne $ownedFamilies) -and $ownedFamilies.Contains($candidateFamily))
+                    {
+                        $packageName = $identity.Name
+                        $packageFamilyName = $candidateFamily
+                        $ownershipVerified = $true
+                    }
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    return [pscustomobject]@{
+        Count                     = $(if ($liveCount -gt 0) { $liveCount } else { $totalCount })
+        ManifestPath              = $manifestPath
+        PackageName               = $(if ($packageName) { $packageName } else { 'unknown' })
+        PackageFamilyName         = $packageFamilyName
+        OwnershipVerified         = $ownershipVerified
+        SampleError               = $sampleError
+        DeploymentsAfterLastError = $deploymentsAfterLastError
+        RecoveredLaterInRun       = ($deploymentsAfterLastError -gt 0)
+    }
+}
+
+function Test-RunExecutedTests
+{
+    # Returns $true if the te.exe run showed evidence that at least one test actually deployed and executed
+    # ([Passed] or [Failed], not merely [Blocked] or an empty/aborted run).
+    param (
+        [string] $ConsoleLogPath,
+        [string] $WttPath
+    )
+
+    if ($ConsoleLogPath -and (Test-Path -LiteralPath $ConsoleLogPath -PathType Leaf))
+    {
+        foreach ($line in Get-Content -LiteralPath $ConsoleLogPath)
+        {
+            if ($null -eq $line) { continue }
+            if ($line -match '^\s*Summary of (TAEF Warnings|Errors Outside of Tests|Non-passing Tests):') { break }
+            if ($line -match '^\s*EndGroup:\s+.+\s+\[(Passed|Failed)\]\s*$')
+            {
+                return $true
+            }
+        }
+    }
+
+    if ($WttPath -and (Test-Path -LiteralPath $WttPath -PathType Leaf))
+    {
+        try
+        {
+            $doc = New-Object System.Xml.XmlDocument
+            $doc.Load($WttPath)
+            foreach ($endTest in @($doc.SelectNodes('//EndTest')))
+            {
+                $result = $endTest.GetAttribute('Result')
+                if (($result -eq 'Pass') -or ($result -eq 'Fail'))
+                {
+                    return $true
+                }
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    return $false
+}
+
+function Invoke-AppxDeploymentRecovery
+{
+    # Runs a bounded one-time recovery via TestPass-EnsureMachineStateCore.ps1 -RecoverAppx when te.exe hits an
+    # AppX 0x80073D05 deployment failure. Only passes -RecoverAppxPackageFamilyName when ownership has been verified
+    # against the harness payload's own manifests; otherwise checks for zombie hosts and stops orphaned ETW traces
+    # without removing any package or ApplicationData folder.
+    param (
+        [string] $PackageFamilyName = "",
+        [double] $TimeoutSeconds = 30
+    )
+
+    $recoveryScript = Join-Path (Get-Location).ProviderPath "TestPass-EnsureMachineStateCore.ps1"
+    if (-not (Test-Path -LiteralPath $recoveryScript -PathType Leaf))
+    {
+        return [pscustomobject]@{
+            Recovered = $false
+            Reason    = "AppX recovery script '$recoveryScript' was not found."
+        }
+    }
+
+    $psExe = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
+    $currentProcessPath = $null
+    try { $currentProcessPath = [Diagnostics.Process]::GetCurrentProcess().MainModule.FileName } catch { }
+    if ($currentProcessPath -and ([IO.Path]::GetFileName($currentProcessPath) -match '^(powershell|pwsh)\.exe$'))
+    {
+        $psExe = $currentProcessPath
+    }
+
+    $verifiedFamily = if ($PackageFamilyName -and ($PackageFamilyName -match '^[A-Za-z0-9._-]+_[0-9a-hjkmnp-tv-z]{13}$')) { $PackageFamilyName } else { "" }
+    $arguments = "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$recoveryScript`" -RecoverAppx"
+    if ($verifiedFamily)
+    {
+        $arguments += " -RecoverAppxPackageFamilyName `"$verifiedFamily`""
+        Write-Host "Attempting bounded AppX 0x80073D05 recovery for verified package family '$verifiedFamily' (timeout ${TimeoutSeconds}s)..."
+    }
+    else
+    {
+        Write-Host "Attempting bounded AppX 0x80073D05 host-process recovery (skipping package removal: package ownership could not be confirmed; timeout ${TimeoutSeconds}s)..."
+    }
+
+    $result = Invoke-BoundedCommand -FilePath $psExe -Arguments $arguments -MergeStdErr -CaptureOutput -TimeoutSeconds $TimeoutSeconds
+
+    if ($result.TimedOut)
+    {
+        return [pscustomobject]@{
+            Recovered = $false
+            Reason    = "AppX recovery timed out after $TimeoutSeconds seconds (AppX deployment service appears wedged)."
+        }
+    }
+
+    if ($result.ExitCode -ne 0)
+    {
+        $detailLines = @(
+            $result.OutputLines |
+                Where-Object {
+                    (-not [string]::IsNullOrWhiteSpace($_)) -and
+                    ($_ -notmatch '^\s*(At |(\+|~)|CategoryInfo|FullyQualifiedErrorId)') -and
+                    ($_ -notmatch '^\s*\+\s*(CategoryInfo|FullyQualifiedErrorId|~)')
+                }
+        )
+        $detail = if ($detailLines.Count -gt 0) { (($detailLines | Select-Object -Last 3) -join ' ') -replace '\s+', ' ' } else { "exit code $($result.ExitCode)" }
+        return [pscustomobject]@{
+            Recovered = $false
+            Reason    = "AppX recovery failed (exit code $($result.ExitCode)): $($detail.Trim())"
+        }
+    }
+
+    $reason = if ($verifiedFamily)
+    {
+        "Lingering host process check and stale AppX cleanup for '$verifiedFamily' completed without error."
+    }
+    else
+    {
+        "Lingering host process check completed without error (package removal skipped because package family ownership was not confirmed)."
+    }
+    return [pscustomobject]@{
+        Recovered = $true
+        Reason    = $reason
+    }
+}
+
+function Format-AppxDeploymentFailureReport
+{
+    param (
+        [Parameter(Mandatory = $true)]
+        [object] $FailureInfo,
+
+        [Parameter(Mandatory = $true)]
+        [string] $RunName,
+
+        [Parameter(Mandatory = $true)]
+        [string] $RecoveryReason
+    )
+
+    $workItemName = if ($env:HELIX_WORKITEM_UPLOAD_ROOT) { Split-Path $env:HELIX_WORKITEM_UPLOAD_ROOT -Leaf } else { "unknown" }
+    $lines = @(
+        "WorkItem: $workItemName"
+        "Run: $RunName"
+        "PackageName: $($FailureInfo.PackageName)"
+        "PackageFamilyName: $(if ($FailureInfo.PackageFamilyName) { $FailureInfo.PackageFamilyName } else { 'unverified' })"
+        "ErrorCount: $($FailureInfo.Count)"
+        "Recovery: $RecoveryReason"
+        "SampleError: $($FailureInfo.SampleError)"
+    )
+    if ($FailureInfo.ManifestPath)
+    {
+        $lines += "ManifestPath: $($FailureInfo.ManifestPath)"
+    }
+    return $lines
+}
+
 function Repair-TaefLog
 {
     # If te.exe exits before it finishes writing te.wtl, the log can't be read. Rebuild it from the entries te.exe did
@@ -450,6 +809,7 @@ function Repair-TaefLog
 
     $workItemName = Split-Path $env:HELIX_WORKITEM_UPLOAD_ROOT -Leaf
     $exitCodeHex = "0x{0:X8}" -f $teExitCode
+    $appxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
     $runRecord = [ordered]@{
         run                         = $runName
         teExitCode                  = $teExitCode
@@ -466,6 +826,7 @@ function Repair-TaefLog
         dataDrivenTestsCutShort     = @()
         selectionCheckFailure       = $null
         endedByHangWatchdog         = [bool]$script:teHangReport
+        appxDeploymentFailureCount  = $(if ($appxFailure) { $appxFailure.Count } else { 0 })
     }
 
     $recovery = $null
@@ -902,12 +1263,61 @@ Copy-IfExists .\*.pgc $env:HELIX_WORKITEM_UPLOAD_ROOT
 Copy-MasterFiles
 
 $failedTestQuery = $null
+$hasOriginalLog = Test-Path (Join-Path (Get-Location) "te_original.wtl")
 # A run the hang watchdog ended has an incomplete log, so it isn't searched for failed tests to rerun.
-if (-not $script:teHangReport -and (Test-Path (Join-Path (Get-Location) "te_original.wtl")))
+if (-not $script:teHangReport -and $hasOriginalLog)
 {
     $failedTestQuery = [HelixTestHelpers.FailedTestDetector]::GetFailedTestQuery((Join-Path (Get-Location) "te_original.wtl"))
 }
 Write-Host "failedTestQuery = $failedTestQuery"
+
+# If te.exe hit AppX 0x80073D05 (ERROR_DELETING_EXISTING_APPLICATIONDATA_STORE_FAILED) during package install,
+# attempt a bounded one-time recovery. If recovery determines the machine's AppX state is wedged (for example a
+# zombie TE.ProcessHost still present after Stop-Process -Force, or Remove-AppxPackage failing/timing out), skip
+# the futile 1x + 9x /isolationlevel:test reruns and mark the work item so the slice runner can bail out early.
+$origAppxFailure = $null
+if (-not $isLifetimeStress)
+{
+    $origAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+    if ($origAppxFailure)
+    {
+        Write-Host "Detected AppX 0x80073D05 deployment failure ($($origAppxFailure.Count) error(s)) for package '$($origAppxFailure.PackageName)' during te.exe run 'original'."
+        $recoveryResult = Invoke-AppxDeploymentRecovery -PackageFamilyName $origAppxFailure.PackageFamilyName -TimeoutSeconds $appxRecoveryTimeoutSeconds
+        if ($script:teHangReport)
+        {
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "original" -RecoveryReason "Run also hit the hang watchdog. $($recoveryResult.Reason)"
+        }
+        elseif (-not $recoveryResult.Recovered)
+        {
+            Write-Host "AppX 0x80073D05 recovery did not clear the machine state ($($recoveryResult.Reason)); skipping reruns for this work item."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "original" -RecoveryReason $recoveryResult.Reason
+            $failedTestQuery = $null
+        }
+        elseif (-not $hasOriginalLog)
+        {
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "original" -RecoveryReason "No readable te_original.wtl was produced. $($recoveryResult.Reason)"
+        }
+        elseif (-not $rerunFailed -and $failedTestQuery)
+        {
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "original" -RecoveryReason "Reruns disabled (-noRerunFailed). $($recoveryResult.Reason)"
+        }
+        elseif ($failedTestQuery)
+        {
+            Write-Host "AppX 0x80073D05 recovery completed ($($recoveryResult.Reason)); running the single rerun to verify recovery."
+        }
+        else
+        {
+            # A confirmed host-creation failure can produce a well-formed error-only te_original.wtl with zero
+            # StartTest/EndTest rows (so $failedTestQuery is empty and no rerun will verify deployment). Record the
+            # failure marker so the work item cannot silently disappear from a green slice.
+            Write-Host "AppX 0x80073D05 host-creation failure occurred during 'original', but te_original.wtl produced no failed tests to rerun; marking as unverified AppX deployment failure."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "original" -RecoveryReason "te_original.wtl had no failed tests to rerun, so AppX deployment recovery could not be verified. $($recoveryResult.Reason)"
+        }
+    }
+}
+
+$needsAppxVerifyBeforeLoop = $false
+$loopIterations = 9
 
 # The first time, we'll just re-run failed tests once. In many cases, tests fail very rarely, such that
 # a single re-run will be sufficient to detect many unreliable tests.
@@ -927,6 +1337,18 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
         Copy-Screenshots
         Copy-MasterFiles
         $failedTestQuery = $null
+        $rerunAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+        if (-not $script:appxDeploymentFailureReport)
+        {
+            if ($rerunAppxFailure)
+            {
+                $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason "Rerun hit both AppX 0x80073D05 and the hang watchdog."
+            }
+            elseif ($origAppxFailure)
+            {
+                $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "rerun" -RecoveryReason "Post-recovery rerun hit the hang watchdog before confirming AppX deployment recovery."
+            }
+        }
     }
     else
     {
@@ -939,16 +1361,116 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
         Copy-MasterFiles
 
         # Without a rerun log, the loop below reruns the tests that failed the first time.
-        if (Test-Path (Join-Path (Get-Location) "te_rerun.wtl"))
+        $rerunWttPath = Join-Path (Get-Location) "te_rerun.wtl"
+        if (Test-Path $rerunWttPath)
         {
-            $failedTestQuery = [HelixTestHelpers.FailedTestDetector]::GetFailedTestQuery((Join-Path (Get-Location) "te_rerun.wtl"))
+            $failedTestQuery = [HelixTestHelpers.FailedTestDetector]::GetFailedTestQuery($rerunWttPath)
         }
         Write-Host "failedTestQuery = $failedTestQuery"
+
+        $rerunAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+        if ($rerunAppxFailure)
+        {
+            if ($rerunAppxFailure.RecoveredLaterInRun)
+            {
+                Write-Host "AppX 0x80073D05 occurred during 'rerun' ($($rerunAppxFailure.Count) error(s)), but $($rerunAppxFailure.DeploymentsAfterLastError) subsequent test execution(s) deployed and ran; continuing with reruns."
+            }
+            elseif ($origAppxFailure)
+            {
+                Write-Host "AppX 0x80073D05 deployment failure persisted on rerun ($($rerunAppxFailure.Count) error(s) for package '$($rerunAppxFailure.PackageName)'); skipping the 9x rerun loop."
+                $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason "AppX 0x80073D05 persisted on rerun after recovery."
+                $failedTestQuery = $null
+            }
+            else
+            {
+                Write-Host "Detected AppX 0x80073D05 deployment failure ($($rerunAppxFailure.Count) error(s)) for package '$($rerunAppxFailure.PackageName)' during te.exe run 'rerun'."
+                $recoveryResult = Invoke-AppxDeploymentRecovery -PackageFamilyName $rerunAppxFailure.PackageFamilyName -TimeoutSeconds $appxRecoveryTimeoutSeconds
+                if (-not $recoveryResult.Recovered)
+                {
+                    Write-Host "AppX 0x80073D05 recovery did not clear the machine state ($($recoveryResult.Reason)); skipping the 9x rerun loop."
+                    $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason $recoveryResult.Reason
+                    $failedTestQuery = $null
+                }
+                elseif (-not $failedTestQuery)
+                {
+                    Write-Host "AppX 0x80073D05 occurred during 'rerun', but te_rerun.wtl produced no failed tests to verify recovery; marking as unverified AppX deployment failure."
+                    $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun" -RecoveryReason "te_rerun.wtl had no failed tests to verify AppX deployment recovery. $($recoveryResult.Reason)"
+                }
+                else
+                {
+                    # Cleanup exiting 0 does not prove package installation works again. Spend one of the remaining
+                    # 9 rerun attempts on a single verification run before scheduling the remaining 8 loop iterations.
+                    Write-Host "AppX 0x80073D05 recovery completed ($($recoveryResult.Reason)); running a single verification attempt before scheduling the remaining rerun loop."
+                    $needsAppxVerifyBeforeLoop = $true
+                }
+            }
+        }
+        elseif ($origAppxFailure -and -not (Test-RunExecutedTests -ConsoleLogPath $script:teConsoleLog -WttPath $rerunWttPath))
+        {
+            Write-Host "Post-recovery rerun exited without executing any test, so AppX deployment recovery could not be confirmed; skipping the 9x rerun loop."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $origAppxFailure -RunName "rerun" -RecoveryReason "Post-recovery rerun exited without executing any test, so AppX deployment recovery could not be confirmed."
+            $failedTestQuery = $null
+        }
+    }
+}
+
+# When the first 0x80073D05 occurred on the single rerun and recovery succeeded, use one of the 9 remaining rerun
+# attempts (saved to te_rerun_more.wtl, which ConvertWttLogToXUnit.ps1 merges into rerun results) to verify that
+# AppX deployment actually works before launching /isolationlevel:test for the remaining 8 attempts.
+if ($needsAppxVerifyBeforeLoop -and $failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
+{
+    Write-Host "WorkItemTestAppxVerifyStartTime: $(Get-Date)"
+
+    Run-Taef -taefAdditionalParams "/select:`"$failedTestQuery`"" -runName "rerun_verify"
+
+    Write-Host "WorkItemTestAppxVerifyEndTime: $(Get-Date)"
+
+    if ($script:teHangReport)
+    {
+        Save-HungTaefLog te_rerun_verify_hung.wtl
+        Copy-Screenshots
+        Copy-MasterFiles
+        $failedTestQuery = $null
+        $verifyAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+        if ($verifyAppxFailure -and -not $script:appxDeploymentFailureReport)
+        {
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $verifyAppxFailure -RunName "rerun_verify" -RecoveryReason "Verification rerun hit both AppX 0x80073D05 and the hang watchdog."
+        }
+    }
+    else
+    {
+        if (Test-Path .\te.wtl)
+        {
+            Move-Item .\te.wtl te_rerun_more.wtl -Force
+            Copy-Item .\te_rerun_more.wtl $env:HELIX_WORKITEM_UPLOAD_ROOT -Force
+        }
+        Copy-Screenshots
+        Copy-MasterFiles
+
+        $verifyAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+        $verifyWttPath = Join-Path (Get-Location) "te_rerun_more.wtl"
+        if ($verifyAppxFailure -and -not $verifyAppxFailure.RecoveredLaterInRun)
+        {
+            Write-Host "AppX 0x80073D05 deployment failure persisted on the verification attempt ($($verifyAppxFailure.Count) error(s) for package '$($verifyAppxFailure.PackageName)'); skipping the remaining rerun loop."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $verifyAppxFailure -RunName "rerun_verify" -RecoveryReason "AppX 0x80073D05 persisted on verification rerun after recovery."
+            $failedTestQuery = $null
+        }
+        elseif (-not (Test-RunExecutedTests -ConsoleLogPath $script:teConsoleLog -WttPath $verifyWttPath))
+        {
+            Write-Host "Verification attempt exited without executing any test, so AppX deployment recovery could not be confirmed; skipping the remaining rerun loop."
+            $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $rerunAppxFailure -RunName "rerun_verify" -RecoveryReason "Verification rerun exited without executing any test, so AppX deployment recovery could not be confirmed."
+            $failedTestQuery = $null
+        }
+        else
+        {
+            $loopIterations = 8
+        }
     }
 }
 
 
-# If there are still failing tests remaining, we'll run them nine more times, so they'll have been run a total of 11 times.
+# If there are still failing tests remaining, we'll run them nine more times (or eight if one attempt was used to
+# verify AppX recovery), so they'll have been run a total of 11 times.
 # We determine if a test is reported as 'failed' or 'unreliable' by comparing the number of passes to rerunPassesRequiredToAvoidFailure
 # which is specified by the Pipeline.
 # (Skipped for the lifetime stress suite - see the note on the first rerun block above.)
@@ -956,7 +1478,7 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
 {
     Write-Host "WorkItemTestLoopStartTime: $(Get-Date)"
 
-    Run-Taef -taefAdditionalParams "/testmode:Loop /Loop:9 /LoopTest:1 /isolationlevel:test /select:`"$failedTestQuery`"" -runName "rerun_multiple"
+    Run-Taef -taefAdditionalParams "/testmode:Loop /Loop:$loopIterations /LoopTest:1 /isolationlevel:test /select:`"$failedTestQuery`"" -runName "rerun_multiple"
     if ($script:teHangReport)
     {
         Save-HungTaefLog te_rerun_multiple_hung.wtl
@@ -965,6 +1487,16 @@ if ($failedTestQuery -and $rerunFailed -and -not $isLifetimeStress)
     {
         Move-Item .\te.wtl te_rerun_multiple.wtl -Force
         Copy-Item .\te_rerun_multiple.wtl $env:HELIX_WORKITEM_UPLOAD_ROOT -Force
+    }
+
+    $loopAppxFailure = Get-AppxDeploymentFailureInfo -ConsoleLogPath $script:teConsoleLog
+    if ($loopAppxFailure -and -not $loopAppxFailure.RecoveredLaterInRun -and -not $script:appxDeploymentFailureReport)
+    {
+        $script:appxDeploymentFailureReport = Format-AppxDeploymentFailureReport -FailureInfo $loopAppxFailure -RunName "rerun_multiple" -RecoveryReason "AppX 0x80073D05 persisted to the end of the rerun loop without subsequent successful deployments."
+    }
+    elseif ($loopAppxFailure -and $loopAppxFailure.RecoveredLaterInRun)
+    {
+        Write-Host "AppX 0x80073D05 occurred during the rerun loop ($($loopAppxFailure.Count) error(s)), but $($loopAppxFailure.DeploymentsAfterLastError) subsequent test execution(s) deployed and ran; keeping retry results without marking the machine wedged."
     }
 
     Copy-Screenshots
@@ -1021,6 +1553,11 @@ elseif (Test-Path .\te_original.wtl)
 else
 {
     Write-Host "There's no readable te_original.wtl, so this work item has no test results."
+}
+
+if (-not $isLifetimeStress -and $script:appxDeploymentFailureReport -and $env:HELIX_WORKITEM_UPLOAD_ROOT)
+{
+    Set-Content -LiteralPath (Join-Path $env:HELIX_WORKITEM_UPLOAD_ROOT "AppxDeploymentFailure.txt") -Value $script:appxDeploymentFailureReport
 }
 
 # A first run that te.exe didn't finish can still be missing selected tests (see Test-SelectedTestsRan), even if a

@@ -154,6 +154,7 @@ private:
 
     static HRESULT CALLBACK MessageTimerCallbackStatic(void* myUserData);
     void MessageTimerCallback();
+    void RestartDeferredMessageTimer();
 
     struct WeakPtr
     {
@@ -177,6 +178,7 @@ private:
 
     // Reentrancy guard for messages
     bool m_bMessageReentrancyGuard;
+    bool m_messageTimerCallbackDeferred {false};
 
     void * m_pControl;
     EVENTPFN m_pFn;

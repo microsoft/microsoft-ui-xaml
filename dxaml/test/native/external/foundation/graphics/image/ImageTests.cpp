@@ -248,10 +248,16 @@ void ImageTests::PlateauScaleChange()
     bitmapImageOpenedEvent->WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
 
+    // The scale change decodes the image again. WaitForIdle only waits for decodes that are pending when it is called, so wait
+    // until the new surface is updated.
+    ETWWaiterProxy imageEtwWaiter;
+    imageEtwWaiter.Start(WINDOWS_UI_XAML_ETW_PROVIDER, ImageUpdateHardwareResourcesEnd_value);
+
     // Update the plateau scale and tick the UI thread.
     LOG_OUTPUT(L"Set the new plateau scale");
     TestServices::WindowHelper->SetWindowSizeOverrideWithWindowScale(size, 1.4f);
     TestServices::WindowHelper->SynchronouslyTickUIThread(1);
+    imageEtwWaiter.WaitForDefault();
     TestServices::WindowHelper->WaitForIdle();
 
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly);
@@ -417,6 +423,10 @@ void ImageTests::ChangeHDRMode()
     {
         bitmapImage = ref new BitmapImage();
         eventWaitingContext.Attach(bitmapImage);
+        // Without a decode size, Xaml decodes to the size on screen only if the image has one when the decode is requested,
+        // which depends on timing. Otherwise it decodes at full size, and the surface looks different.
+        bitmapImage->DecodePixelWidth = 400;
+        bitmapImage->DecodePixelHeight = 225;
         bitmapImage->UriSource = ref new Uri(GetResourcesPath() + L"journey.jxr");
 
         auto image = ref new xaml_controls::Image();
@@ -438,7 +448,9 @@ void ImageTests::ChangeHDRMode()
 
     HdrOutputOverrideHelper hdrOutputOverrideHelper;
 
-    imageEtwWaiter.WaitForDefault();
+    // Decoding this JXR takes seconds on a busy machine, so use the same time limit as the other test that decodes it.
+    imageEtwWaiter.WaitFor(10000);
+    TestServices::WindowHelper->WaitForIdle();
 
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnlyCRC, "hdr");
 }
@@ -1617,7 +1629,11 @@ void ImageTests::NewSourceKeepsPreviousImageWhileLoading()
     TestCleanupWrapper cleanup([]()
     {
         TestServices::WindowHelper->SetPostTickCallback(nullptr);
+        TestServices::WindowHelper->ThrottleImageTaskDispatcher(false, 0);
     });
+    // Hold back B's download until that frame is captured. If it completes earlier, B's size is already known and the Image is
+    // laid out for B while it still draws A.
+    TestServices::WindowHelper->ThrottleImageTaskDispatcher(true, 0);
     TestServices::WindowHelper->SetPostTickCallback(ref new PostTickCallback([&]()
     {
         if (sourceChanged && !verified)
@@ -1641,6 +1657,8 @@ void ImageTests::NewSourceKeepsPreviousImageWhileLoading()
     TestServices::WindowHelper->SetPostTickCallback(nullptr);
     VERIFY_IS_TRUE(verified);
 
+    TestServices::WindowHelper->ThrottleImageTaskDispatcher(false, 0);
+    TestServices::WindowHelper->RequestExecuteImageTaskDispatcher();
     eventWaitingContextB.WaitOpened();
     TestServices::WindowHelper->WaitForIdle();
     TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::ReferencedOnly, "B");

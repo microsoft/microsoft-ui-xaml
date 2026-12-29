@@ -410,6 +410,7 @@
     <ClCompile Include="graphics\rendering\Matrix3DProjectionTests.cpp" />
     <ClCompile Include="graphics\rendering\SuspendResumeTests.cpp" />
     <ClCompile Include="graphics\rendering\SystemCompositionEngineTests.cpp" />
+    <ClCompile Include="graphics\rendering\InkSharedVisualInteropTests.cpp" />
     <ClCompile Include="graphics\rendering\CompositionTargetTests.cpp" />
     <ClCompile Include="graphics\rendering\DebugCounterTests.cpp" />
     <ClCompile Include="graphics\rendering\ShutdownTests.cpp" />
