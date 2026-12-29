@@ -42,7 +42,7 @@ void TableViewRowProperties::ClearProperties()
 
 void TableViewRowProperties::IsSelected(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TableViewRow*>(this)->SetValue(s_IsSelectedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }

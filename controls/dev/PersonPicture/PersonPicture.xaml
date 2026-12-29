@@ -42,6 +42,14 @@
                   </VisualState.Setters>
                 </VisualState>
               </VisualStateGroup>
+              <VisualStateGroup x:Name="PhotoStates">
+                <VisualState x:Name="PhotoNotLoaded" />
+                <VisualState x:Name="PhotoLoaded">
+                  <VisualState.Setters>
+                    <Setter Target="InitialsTextBlock.Visibility" Value="Collapsed" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
               <VisualStateGroup x:Name="BadgeStates">
                 <VisualState x:Name="NoBadge" />
                 <VisualState x:Name="BadgeWithoutImageSource">

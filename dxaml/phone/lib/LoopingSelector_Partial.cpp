@@ -37,6 +37,7 @@ LoopingSelector::LoopingSelector()
     , _scaledItemHeight(0.0)
     , _itemHeight(0.0)
     , _itemWidth(0.0)
+    , _itemWidthFallback(0.0)
     , _panelSize(0.0)
     , _panelMidpointScrollPosition(0.0)
     , _isWithinScrollChange(FALSE)
@@ -44,7 +45,6 @@ LoopingSelector::LoopingSelector()
     , _disablePropertyChange(FALSE)
     , _lastArrangeSizeHeight(0.0f)
     , _delayScrollPositionY(-1.0)
-    , _itemWidthFallback(0.0)
 {
     _focusGot.value = 0;
     _focusLost.value = 0;
@@ -1110,7 +1110,7 @@ _Check_return_ HRESULT LoopingSelector::Balance(_In_ BOOLEAN isOnSnapPoint)
             tailAdd++;
         }
 
-        if (headAdd > 0 || tailAdd > 0 || tailTrim > 0 || tailAdd > 0)
+        if (headAdd > 0 || tailAdd > 0 || tailTrim > 0 || headTrim > 0)
         {
             IFC(AutomationRaiseStructureChanged());
         }
