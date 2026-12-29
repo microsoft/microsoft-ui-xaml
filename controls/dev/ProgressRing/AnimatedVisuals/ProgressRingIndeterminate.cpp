@@ -354,8 +354,8 @@ namespace
     public:
         AnimatedVisual(Compositor compositor, CompositionPropertySet themeProperties)
             : _c(compositor)
-            , _themeProperties(themeProperties)
             , _reusableExpressionAnimation(compositor.CreateExpressionAnimation())
+            , _themeProperties(themeProperties)
         {
             const auto _ = Root();
         }

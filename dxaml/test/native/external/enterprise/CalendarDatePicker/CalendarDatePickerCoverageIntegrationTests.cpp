@@ -912,4 +912,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CalendarDatePickerCoverageIntegrationTests::VerifyCalendarOpensAfterCalendarViewStyleChange()
+    {
+        TestCleanupWrapper cleanup;
+        CalendarDatePickerHelper helper;
+        auto picker = helper.GetCalendarDatePicker();
+        LoadPicker(helper, nullptr);
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Give the loaded picker a CalendarViewStyle that doesn't set the font sizes, unlike the default one.");
+            picker->CalendarViewStyle = ref new xaml::Style(xaml_controls::CalendarView::typeid);
+        });
+
+        OpenCalendar(helper);
+
+        RunOnUIThread([&]()
+        {
+            auto calendarView = GetOpenCalendarView(picker);
+            VERIFY_IS_NOT_NULL(calendarView);
+            if (calendarView)
+            {
+                VERIFY_ARE_EQUAL(20.0, calendarView->DayItemFontSize);
+            }
+        });
+
+        CloseCalendar(helper);
+    }
+
 } } } } } }

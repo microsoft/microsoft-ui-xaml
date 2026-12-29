@@ -9,6 +9,7 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
+#include <InputRoutingHelper.h>
 #include <TestCleanupWrapper.h>
 #include <TreeHelper.h>
 #include <ControlHelper.h>
@@ -4913,25 +4914,37 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TestServices::WindowHelper->WaitForIdle();
 
+        // Moves the mouse off the button and back onto it. WaitForIdle doesn't wait for injected input to reach Xaml,
+        // so wait for the button to see each move. Otherwise the two moves can be merged, or IsPointerOver can be read
+        // before the pointer arrives.
         auto moveMouseAwayAndOver = [&](xaml_controls::AppBarButton^ button)
         {
-            bool pointerEntered = false;
+            auto pointerEnteredEvent = std::make_shared<Event>();
+            auto pointerExitedEvent = std::make_shared<Event>();
+            auto pointerEnteredRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerEnteredEvent);
+            auto pointerExitedRegistration = CreateSafeEventRegistrationForHandledEvents(xaml::UIElement, PointerExitedEvent);
+            bool wasPointerOver = false;
 
-            for (int attempt = 0; attempt < 3 && !pointerEntered; attempt++)
+            RunOnUIThread([&]()
             {
-                TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
-                TestServices::WindowHelper->WaitForIdle();
+                // AppBarButton marks these events as handled.
+                pointerEnteredRegistration.Attach(button, ref new xaml_input::PointerEventHandler(
+                    [pointerEnteredEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { pointerEnteredEvent->Set(); }));
+                pointerExitedRegistration.Attach(button, ref new xaml_input::PointerEventHandler(
+                    [pointerExitedEvent](Platform::Object^, xaml_input::PointerRoutedEventArgs^) { pointerExitedEvent->Set(); }));
+                wasPointerOver = button->IsPointerOver;
+            });
 
-                TestServices::InputHelper->MoveMouse(button);
-                TestServices::WindowHelper->WaitForIdle();
-
-                RunOnUIThread([&]()
-                {
-                    pointerEntered = button->IsPointerOver;
-                });
+            TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+            if (wasPointerOver)
+            {
+                pointerExitedEvent->WaitForDefault();
             }
+            TestServices::WindowHelper->WaitForIdle();
 
-            VERIFY_IS_TRUE(pointerEntered);
+            pointerEnteredEvent->Reset();
+            TestServices::InputHelper->MoveMouse(button);
+            pointerEnteredEvent->WaitForDefault();
         };
 
         FlyoutHelper::OpenFlyout(commandBarFlyout, flyoutButton, FlyoutOpenMethod::Programmatic_ShowAt);
@@ -4939,19 +4952,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         // Since the CommandBar starts with IsOpen already true, we don't get an Opened event the first time.
         // We'll listen for the loaded event on MenuFlyoutAppBarButton1 instead.
         menuFlyoutAppBarButton1LoadedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutAppBarButton1, which should open the first menu flyout.");
         moveMouseAwayAndOver(menuFlyoutAppBarButton1);
         menuFlyout1OpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Clicking on the MenuFlyoutItem, which should close both the menu flyout and the CommandBar.");
         TestServices::InputHelper->LeftMouseClick(menuFlyoutItem1);
         menuFlyoutItem1ClickEvent->WaitForDefault();
         menuFlyout1ClosedEvent->WaitForDefault();
         commandBarClosedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         RunOnUIThread([&]()
         {
@@ -4959,33 +4972,33 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         commandBarOpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutAppBarButton1, which should open the first menu flyout.");
         moveMouseAwayAndOver(menuFlyoutAppBarButton1);
         menuFlyout1OpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutAppBarButton2, which should close the first menu flyout and open the second.");
         TestServices::InputHelper->MoveMouse(menuFlyoutAppBarButton2);
         TestServices::WindowHelper->SynchronouslyTickUIThread(60);
         menuFlyout1ClosedEvent->WaitForDefault();
         menuFlyout2OpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutSubItem, which should open the sub-menu.");
         TestServices::InputHelper->MoveMouse(menuFlyoutSubItem);
         // Wait for the sub menu to open. It opens after a delay - clicking and waiting for idle doesn't open it.
         // <MenuFlyout sub items don't expand on mouse click - they need to wait for the timeout> tracks this bug.
         TestServices::WindowHelper->SynchronouslyTickUIThread(60);
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Clicking on the MenuFlyoutItem, which should close both the menu flyout and the CommandBar.");
         TestServices::InputHelper->LeftMouseClick(menuFlyoutItem2);
         menuFlyoutItem2ClickEvent->WaitForDefault();
         menuFlyout2ClosedEvent->WaitForDefault();
         commandBarClosedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         RunOnUIThread([&]()
         {
@@ -4993,32 +5006,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         commandBarOpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutAppBarButton3, which should open the third menu flyout.");
         moveMouseAwayAndOver(menuFlyoutAppBarButton3);
         menuFlyout3OpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutItem3, then over AppBarButtonWithoutFlyout, which should close the third menu flyout.");
         TestServices::InputHelper->MoveMouse(menuFlyoutItem3);
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
         TestServices::InputHelper->MoveMouse(appBarButtonWithoutFlyout);
         menuFlyout3ClosedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutAppBarButton3, which should open the third menu flyout.");
         TestServices::InputHelper->MoveMouse(menuFlyoutAppBarButton3);
         TestServices::WindowHelper->SynchronouslyTickUIThread(60);
         menuFlyout3OpenedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         LOG_OUTPUT(L"Moving mouse over MenuFlyoutItem3, then over AppBarToggleButton, which should close the third menu flyout.");
         TestServices::InputHelper->MoveMouse(menuFlyoutItem3);
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
         TestServices::InputHelper->MoveMouse(appBarToggleButton);
         menuFlyout3ClosedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         RunOnUIThread([&]()
         {
@@ -5026,7 +5039,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
 
         commandBarClosedEvent->WaitForDefault();
-        TestServices::WindowHelper->WaitForIdle();
+        WaitForIdleAndInputRouting();
 
         FlyoutHelper::HideFlyout(commandBarFlyout);
     }

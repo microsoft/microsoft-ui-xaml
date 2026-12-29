@@ -57,8 +57,6 @@ using namespace Microsoft::WRL::Wrappers;
 
 ULONG ContentDialog::z_ulUniqueAsyncActionId = 1;
 
-static const DOUBLE ContentDialog_SIP_Bottom_Margin = 12.0;
-
 ContentDialog::~ContentDialog()
 {
     VERIFYHR(DetachEventHandlers());
@@ -154,6 +152,8 @@ ContentDialog::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 
     case KnownPropertyIndex::AutomationProperties_AutomationId:
         IFC_RETURN(SetPopupAutomationProperties());
+        break;
+    default:
         break;
     }
 
@@ -1594,6 +1594,9 @@ _Check_return_ HRESULT ContentDialog::GetButtonHelper(xaml_controls::ContentDial
 
     switch (buttonType)
     {
+    case xaml_controls::ContentDialogButton_None:
+        break;
+
     case xaml_controls::ContentDialogButton_Primary:
         IFC_RETURN(m_tpPrimaryButtonPart.CopyTo(button));
         break;
@@ -1825,6 +1828,8 @@ ContentDialog::ProcessLayoutRootKey(
             }
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;

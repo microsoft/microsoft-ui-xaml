@@ -5,13 +5,18 @@ How to land a change in `staging/agentic_signoff` and what happens after it merg
 
 ## Who can submit
 
-- Repository members and collaborators, from a branch **in this repository** (forks are rejected).
+- Members or owners of the repository's GitHub organization, from a branch **in this repository** (forks are
+  rejected).
+- Automation accounts owned by the organization and listed in the `STAGING_AUTHOR_ALLOWLIST` repository variable. The
+  allowlist may contain only such accounts, never outside collaborators or personal accounts.
 - Agents run under a team member's account and follow the same rules as people.
 
 ## Open the PR
 
 1. Branch from `staging/agentic_signoff` and open the PR **against `staging/agentic_signoff`**, not `main`.
-2. Keep it within the intake limits: at most **1500 changed lines** and **40 files**.
+2. Keep it within the intake limits: at most **1500 changed lines** and **40 files**. For a main sync conflict PR
+   (`sync/main-*`) the limits apply only to its files whose content differs from `main` (staging's own conflict
+   resolutions), not to main's content it brings in.
 3. Add these lines to the PR description where they apply (they end up in the squash commit and drive validation and
    culprit search):
 

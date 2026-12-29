@@ -42,6 +42,9 @@ private:
     void SetAnimatedVisualPlayerSource();
     void SetLottieForegroundColor(const winrt::IAnimatedVisualSource);
     void SetLottieBackgroundColor(const winrt::IAnimatedVisualSource);
+    winrt::CompositionPropertySet GetLottieThemeProperties(
+        const winrt::IAnimatedVisualSource& animatedVisualSource,
+        const winrt::Compositor& compositor);
     void OnSizeChanged(const winrt::IInspectable&, const winrt::IInspectable&);
     void OnLoaded(const winrt::IInspectable&, const winrt::IInspectable&);
     void UpdateStates();

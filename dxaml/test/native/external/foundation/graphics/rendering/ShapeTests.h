@@ -207,6 +207,26 @@ public:
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(DerivedPathWithNegativeDataDrawsInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path draws a geometry with only negative y coordinates, like Path does.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedPathWithPartlyNegativeDataDrawsWholeInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path draws the whole of a geometry that reaches into negative coordinates, like Path does.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedPathFollowsLaterGeometryTransformInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path draws the whole of a geometry that its Transform enlarges after the first layout, like Path does.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(DerivedPathWithExplicitSizeIsClippedInCanvas)
+        TEST_METHOD_PROPERTY(L"Description", L"In a Canvas, a class derived from Path is still clipped to its layout size when its Width and Height, or only its Width, are set.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
+
 private:
     inline Platform::String^ GetResourcesPath() const;
 

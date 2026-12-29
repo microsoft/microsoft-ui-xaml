@@ -565,6 +565,12 @@ _Check_return_ HRESULT ComboBox::SetupElementPopup()
             {
                 IFC_RETURN(popupChildAsBorder.Get()->get_Child(&popupScrollViewer));
                 ctl::ComPtr<xaml_controls::IContentControl> popupScrollViewerAsCC = popupScrollViewer.AsOrNull<IContentControl>();
+                if (!popupScrollViewerAsCC)
+                {
+                    // The ScrollViewer may not be PopupBorder's direct child (the default template wraps it with a
+                    // SystemBackdropElement); fall back to finding it by name.
+                    IFC_RETURN(GetTemplatePart<xaml_controls::IContentControl>(STR_LEN_PAIR(L"ScrollViewer"), popupScrollViewerAsCC.ReleaseAndGetAddressOf()));
+                }
                 if (popupScrollViewerAsCC)
                 {
                     IFC_RETURN(popupScrollViewerAsCC.Get()->get_Content(&popupContent));
@@ -1374,6 +1380,8 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
         IFC_RETURN(UpdateVisualState());
         break;
 #endif
+    default:
+        break;
     }
 
     return S_OK;
@@ -4113,7 +4121,7 @@ _Check_return_ HRESULT ComboBox::SearchItemSourceIndex(_In_ WCHAR keyCode, _In_ 
             IFC_RETURN(strItem.TrimStart(wrl_wrappers::HStringReference(L" "), strItem));
 
             // On Editable mode Backspace should only search for exact matches. This prevents auto-complete from stopping backspacing.
-            if (searchExactMatch || IsEditable() && keyCode == VK_BACK)
+            if (searchExactMatch || (IsEditable() && keyCode == VK_BACK))
             {
                 if (AreStringsEqual(strItem, m_searchString))
                 {

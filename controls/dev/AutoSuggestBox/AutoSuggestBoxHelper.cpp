@@ -10,7 +10,6 @@
 static constexpr auto c_popupName = L"SuggestionsPopup"sv;
 static constexpr auto c_popupBorderName = L"SuggestionsContainer"sv;
 static constexpr auto c_textBoxName = L"TextBox"sv;
-static constexpr auto c_textBoxBorderName = L"BorderElement"sv;
 static constexpr auto c_overlayCornerRadiusKey = L"OverlayCornerRadius"sv;
 GlobalDependencyProperty AutoSuggestBoxHelper::s_AutoSuggestEventRevokersProperty{ nullptr };
 
@@ -75,7 +74,8 @@ void AutoSuggestBoxHelper::OnAutoSuggestBoxLoaded(const winrt::IInspectable& sen
 
     if (!revokers->m_popupOpenedRevoker || !revokers->m_popupClosedRevoker)
     {
-        if (auto popup = GetTemplateChildT<winrt::Popup>(c_popupName, autoSuggestBox))
+        const auto controlProtected = autoSuggestBox.as<winrt::IControlProtected>();
+        if (auto popup = GetTemplateChildT<winrt::Popup>(c_popupName, controlProtected))
         {
             auto autoSuggestBoxWeakRef = winrt::make_weak(autoSuggestBox);
 
@@ -118,12 +118,13 @@ void AutoSuggestBoxHelper::UpdateCornerRadius(const winrt::AutoSuggestBox& autoS
         textBoxRadius = cornerRadiusConverter->Convert(textBoxRadius, textBoxRadiusFilter);
     }
 
-    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, autoSuggestBox))
+    const auto controlProtected = autoSuggestBox.as<winrt::IControlProtected>();
+    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
     {
         popupBorder.CornerRadius(popupRadius);
     }
 
-    if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, autoSuggestBox))
+    if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, controlProtected))
     {
         textBox.CornerRadius(textBoxRadius);
     }
@@ -132,9 +133,10 @@ void AutoSuggestBoxHelper::UpdateCornerRadius(const winrt::AutoSuggestBox& autoS
 bool AutoSuggestBoxHelper::IsPopupOpenDown(const winrt::AutoSuggestBox& autoSuggestBox)
 {
     double verticalOffset = 0;
-    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, autoSuggestBox))
+    const auto controlProtected = autoSuggestBox.as<winrt::IControlProtected>();
+    if (auto popupBorder = GetTemplateChildT<winrt::Border>(c_popupBorderName, controlProtected))
     {
-        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, autoSuggestBox))
+        if (auto textBox = GetTemplateChildT<winrt::TextBox>(c_textBoxName, controlProtected))
         {
             const auto transform = popupBorder.TransformToVisual(textBox);
             const auto popupTop = transform.TransformPoint(winrt::Point(0, 0));

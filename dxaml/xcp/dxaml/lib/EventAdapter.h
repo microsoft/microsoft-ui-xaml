@@ -99,7 +99,7 @@ protected:
         *phr = hr;
     }
 
-    ~EventAdapterBase()
+    virtual ~EventAdapterBase()
     {
         ReleaseInterface(m_pUnkFTM);
 

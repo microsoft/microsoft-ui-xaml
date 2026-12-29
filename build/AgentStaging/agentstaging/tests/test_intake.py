@@ -56,12 +56,23 @@ class IntakeTests(unittest.TestCase):
         verdict = self.run_intake(make_pr(baseRef="main", authorAllowlisted=False, authorAssociation="CONTRIBUTOR"))
         self.assertEqual(verdict.conclusion, "failure")
         self.assertIn("Base branch", verdict.summary)
-        self.assertIn("not a repository member", verdict.summary)
+        self.assertIn("not a member of the repository's organization", verdict.summary)
         self.assertEqual(verdict.summary.count("\n- ") + 1, 2)
 
     def test_human_pr_without_label_from_member_passes_without_human_review(self):
         verdict = self.run_intake(make_pr(labels=(), authorAllowlisted=False, authorAssociation="MEMBER"))
         self.assertEqual(verdict.conclusion, "success")
+
+    def test_only_org_members_and_owners_or_allowlisted_accounts_pass(self):
+        for association in ("MEMBER", "OWNER", "member"):
+            verdict = self.run_intake(make_pr(authorAllowlisted=False, authorAssociation=association))
+            self.assertEqual(verdict.conclusion, "success", association)
+        for association in ("COLLABORATOR", "CONTRIBUTOR", "NONE", ""):
+            verdict = self.run_intake(make_pr(authorAllowlisted=False, authorAssociation=association))
+            self.assertEqual(verdict.conclusion, "failure", association)
+            self.assertIn("not a member of the repository's organization", verdict.summary)
+        allowlisted = self.run_intake(make_pr(authorAllowlisted=True, authorAssociation="COLLABORATOR"))
+        self.assertEqual(allowlisted.conclusion, "success")
 
     def test_fork_pr_is_rejected(self):
         verdict = self.run_intake(make_pr(repo="microsoft/microsoft-ui-xaml", headRepo="someone/microsoft-ui-xaml"))
@@ -97,6 +108,36 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(at_limit.conclusion, "success")
         many = self.run_intake(make_pr([file(f"f{i}.cpp") for i in range(4)]))
         self.assertIn("4 files", many.summary)
+
+    def test_sync_pr_size_limits_apply_to_its_diff_against_main(self):
+        # 3000 lines over 58 files against staging, almost all of it main's already-validated content.
+        pr_files = [file(f"dxaml/xcp/core/f{i}.cpp", additions=50, deletions=2) for i in range(58)]
+        small = make_pr(pr_files, labels=(), headRef="sync/main-20261224-0130",
+                        mainDiffFiles=[file("dxaml/xcp/core/f3.cpp", additions=20, deletions=5),
+                                       file("dxaml/xcp/core/staging_only.cpp", additions=900)])
+        verdict = self.run_intake(small)
+        self.assertEqual(verdict.conclusion, "success", verdict.summary)
+        self.assertIn("differ from main", verdict.summary)
+        resolutions = [file(f"dxaml/xcp/core/f{i}.cpp", additions=30) for i in range(4)]
+        large = self.run_intake(make_pr(pr_files, labels=(), headRef="sync/main-20261224-0130",
+                                        mainDiffFiles=resolutions))
+        self.assertEqual(large.conclusion, "failure")
+        self.assertIn("120 lines", large.summary)
+        self.assertIn("4 files", large.summary)
+
+    def test_non_sync_pr_size_limits_ignore_the_diff_against_main(self):
+        pr_files = [file(f"f{i}.cpp", additions=50) for i in range(4)]
+        verdict = self.run_intake(make_pr(pr_files, headRef="user/dev/sync/main-x", mainDiffFiles=[]))
+        self.assertEqual(verdict.conclusion, "failure")
+        self.assertIn("200 lines", verdict.summary)
+        self.assertIn("4 files", verdict.summary)
+
+    def test_sync_pr_without_a_complete_diff_against_main_fails_closed(self):
+        for overrides in ({"mainDiffError": "502 Bad Gateway"}, {},
+                          {"mainDiffFiles": [file(f"f{i}.cpp") for i in range(300)]}):
+            verdict = self.run_intake(make_pr(labels=(), headRef="sync/main-20261224-0130", **overrides))
+            self.assertEqual(verdict.conclusion, "failure", overrides)
+            self.assertIn("fails closed", verdict.summary)
 
     def test_approved_infrastructure_only_pr_passes(self):
         verdict = self.run_intake(make_pr([file("build\\AgentStaging\\agentstaging\\intake.py"),
@@ -201,26 +242,32 @@ class IntakeTests(unittest.TestCase):
         verdict = self.run_intake(make_pr([file("a/Crypto.cpp")], title="todo", authorAllowlisted=False),
                                   banned=["todo"])
         self.assertEqual(verdict.conclusion, "failure")
-        for text in ("not a repository member", "Banned words", "security-signoff"):
+        for text in ("not a member of the repository's organization", "Banned words", "security-signoff"):
             self.assertIn(text, verdict.summary)
 
 
 class IntakeCommandTests(unittest.TestCase):
-    def run_command(self, list_files, changed_files=1):
+    def run_command(self, list_files, changed_files=1, head_ref="user/dev/x", compare=None):
         event = {"pull_request": {
             "number": 7, "title": "Fix", "body": "", "labels": [], "user": {"login": "dev"},
             "author_association": "MEMBER", "changed_files": changed_files,
             "base": {"ref": "staging/agentic_signoff"},
-            "head": {"ref": "user/dev/x", "sha": "abc", "repo": {"full_name": "o/r"}},
+            "head": {"ref": head_ref, "sha": "abc", "repo": {"full_name": "o/r"}},
         }}
         args = mock.Mock(event="event.json", repo="o/r")
         summaries = []
+
+        def no_compare(base, head):
+            raise AssertionError("compare must only be read for sync PRs")
+
         with mock.patch.object(cli, "_read_json", return_value=event), \
                 mock.patch.object(clients.GitHub, "list_pr_files", side_effect=list_files), \
+                mock.patch.object(clients.GitHub, "compare", side_effect=compare or no_compare) as compared, \
                 mock.patch.object(cli, "_summary", side_effect=summaries.append), \
                 mock.patch.object(cli.config, "load_policy", return_value=CHECKED_IN_POLICY), \
                 mock.patch.dict("os.environ", {"STAGING_INTAKE_ENABLED": "true", "STAGING_FROZEN": "false"}):
             code = cli.cmd_intake(args)
+        self.compare_calls = compared.call_args_list
         return code, summaries[-1]
 
     def test_complete_file_list_passes(self):
@@ -234,6 +281,30 @@ class IntakeCommandTests(unittest.TestCase):
         for list_files, changed in ((boom, 1), (lambda number: [{"filename": "a.cpp"}], 3001),
                                     (lambda number: [{"unexpected": True}], 1)):
             code, summary = self.run_command(list_files, changed)
+            self.assertEqual(code, 1)
+            self.assertIn("fails closed", summary)
+
+    def sync_files(self, number):
+        return [{"filename": f"dxaml/xcp/core/f{i}.cpp", "additions": 50, "deletions": 2} for i in range(58)]
+
+    def test_sync_pr_is_sized_by_its_diff_against_main(self):
+        small = lambda base, head: {"files": [{"filename": "dxaml/xcp/core/f1.cpp", "additions": 12}]}
+        code, summary = self.run_command(self.sync_files, 58, "sync/main-20261224-0130", small)
+        self.assertEqual(code, 0, summary)
+        self.assertEqual([c.args for c in self.compare_calls], [("main", "abc")])
+        large = lambda base, head: {"files": [{"filename": f"dxaml/xcp/core/f{i}.cpp", "additions": 400}
+                                              for i in range(5)]}
+        code, summary = self.run_command(self.sync_files, 58, "sync/main-20261224-0130", large)
+        self.assertEqual(code, 1)
+        self.assertIn("2000 lines", summary)
+
+    def test_sync_pr_compare_error_or_malformed_response_fails_closed(self):
+        def boom(base, head):
+            raise clients.ClientError(404, "Not Found", "compare")
+
+        for compare in (boom, lambda base, head: {"status": "ahead"},
+                        lambda base, head: {"files": [{"unexpected": True}]}):
+            code, summary = self.run_command(self.sync_files, 58, "sync/main-20261224-0130", compare)
             self.assertEqual(code, 1)
             self.assertIn("fails closed", summary)
 

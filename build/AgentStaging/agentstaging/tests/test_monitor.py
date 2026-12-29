@@ -5,7 +5,8 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from agentstaging.monitor import monitor_step  # noqa: E402
+from agentstaging.monitor import monitor_step, on_promotion_merged  # noqa: E402
+from agentstaging.promotion import MERGE_METHOD_WARNING  # noqa: E402
 
 OPENED = datetime(2026, 12, 11, 2, 30, tzinfo=timezone.utc)
 
@@ -220,6 +221,37 @@ class MonitorTests(unittest.TestCase):
             status = [a for a in actions if a["type"] == "update-status-comment"]
             self.assertEqual(len(status), 1)
             self.assertTrue(status[0]["summary"])
+
+    def test_status_comment_starts_with_the_merge_method_warning(self):
+        for actions in (monitor_step(pr(), [], {}, OPENED), monitor_step(pr(headSha="x"), [], {}, OPENED)):
+            summary = actions[-1]["summary"]
+            self.assertTrue(summary.startswith(MERGE_METHOD_WARNING), summary)
+        for text in ('"Create a merge commit"', "merges it automatically once", "Never squash or rebase"):
+            self.assertIn(text, MERGE_METHOD_WARNING)
+
+
+class MergedPromotionTests(unittest.TestCase):
+    def test_merge_commit_with_two_parents_is_recorded_without_alert(self):
+        fields, actions = on_promotion_merged(9, "m9", [{"sha": "main"}, {"sha": "lkg"}])
+        self.assertEqual(fields, {"mergedAs": "merge", "mergeCommitSha": "m9"})
+        self.assertEqual(actions, [])
+
+    def test_single_parent_merge_is_recorded_as_squash_and_alerts_owners(self):
+        fields, actions = on_promotion_merged(9, "m9", [{"sha": "main"}])
+        self.assertEqual(fields, {"mergedAs": "squash", "mergeCommitSha": "m9"})
+        alert, = actions
+        self.assertEqual((alert["type"], alert["recipients"], alert["severity"], alert["reason"], alert["pr"]),
+                         ("notify", ["pipeline-owner"], "high", "promotion-squash-merged", 9))
+        for text in ("merge main into staging taking main's staging-infrastructure files",
+                     "Reconnect staging after a squash-merged promotion", "fast-forward"):
+            self.assertIn(text, alert["body"])
+
+    def test_unreadable_merge_commit_alerts_owners_to_check(self):
+        for parents in (None, []):
+            fields, actions = on_promotion_merged(9, "m9", parents)
+            self.assertEqual(fields["mergedAs"], "unknown")
+            self.assertEqual((actions[0]["severity"], actions[0]["reason"]), ("high", "promotion-merge-unverified"))
+            self.assertIn("Reconnect staging after a squash-merged promotion", actions[0]["body"])
 
 
 if __name__ == "__main__":

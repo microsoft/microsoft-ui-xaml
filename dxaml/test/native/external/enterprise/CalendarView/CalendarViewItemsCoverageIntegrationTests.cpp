@@ -376,6 +376,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CalendarViewItemsCoverageIntegrationTests::VerifyDayItemWithoutCalendarHasNoGridItemPattern()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([]()
+        {
+            auto dayItem = ref new xaml_controls::CalendarViewDayItem();
+            auto dayPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(dayItem);
+            VERIFY_IS_NOT_NULL(dayPeer);
+            VERIFY_IS_NULL(dayPeer->GetPattern(xaml_automation_peers::PatternInterface::GridItem));
+        });
+    }
+
     void CalendarViewItemsCoverageIntegrationTests::VerifyYearViewItemPeerNameAndScrollIntoView()
     {
         TestCleanupWrapper cleanup;
