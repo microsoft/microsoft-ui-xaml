@@ -6428,6 +6428,7 @@ CCoreServices::NWDrawTree(
     // Trace the beginning of the frame
     //
     TraceFrameBegin();
+    ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::Begin);
 
     XUINT32 frameNumber = m_uFrameNumber;
     RenderingBackend::TraceSelectionIfNewSession();
@@ -6477,6 +6478,7 @@ CCoreServices::NWDrawTree(
         // Tick the timing manager, event manager, and deferred media event queue.
         IFC(Tick(TRUE /* tickForDrawing */, &checkForAnimationComplete, &hasActiveFiniteAnimations));
     }
+    ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::TickEnd);
 
     // Get any DM viewport changes. Any such changes require a render walk.
     IFC(GetDirectManipulationChanges(
@@ -6620,7 +6622,9 @@ CCoreServices::NWDrawTree(
         // IMPORTANT: This is a synchronous callout to app code that could change state.
         if (m_fWantsRenderingEvent && m_pTimeManager != NULL)
         {
+            ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::RenderingCallbackBegin);
             IFC(CallPerFrameCallback(m_pTimeManager->GetLastTickTime()));
+            ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::RenderingCallbackEnd);
 
             // User could have changed layout in the callback. We have to layout again if they're listening :(
             IFC(pLayoutManager->UpdateLayout(uLayoutWidth, uLayoutHeight));
@@ -6696,6 +6700,7 @@ CCoreServices::NWDrawTree(
         // (to tick normal Storyboards) with newTimelinesOnly == false, and once after layout (to tick animations kicked
         // off by layout) with newTimelinesOnly == true. When we decide whether there are animations active, we need to
         // look at both these places and combine the result.
+        ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::LayoutEnd);
         IFC(pTimeMgrNoRef->Tick(
             TRUE /* newTimelinesOnly */,
             TRUE /* processIATargets */,
@@ -6815,6 +6820,7 @@ CCoreServices::NWDrawTree(
                 const bool hasUIAClientsListeningToStructure =
                     (UIAClientsAreListening(UIAXcp::AEStructureChanged) == S_OK);
 
+                ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::WalkBegin);
                 hr = RenderWalk(
                     pHWWalk,
                     pRenderTarget,
@@ -6822,6 +6828,7 @@ CCoreServices::NWDrawTree(
                     forceRedraw,
                     hasUIAClientsListeningToStructure,
                     &canSubmitFrame);
+                ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::WalkEnd);
 
                 // If there is a UIA client listening, fire the pending StructureChanged events.
                 // We do it right after the render walk has completed because some of these events
@@ -6838,7 +6845,9 @@ CCoreServices::NWDrawTree(
                     // not needed.
                     m_automationEventsHelper.CleanUpStructureChangedRequests();
                 }
+                ImmediateRenderer::MarkTailProbe(0);
 
+                ImmediateRenderer::MarkTailProbe(1);
                 IFC_DEVICE_LOST_OTHERWISE_FAIL_FAST(hr);
             }
             else if (m_immediateTrimPending)
@@ -6855,15 +6864,18 @@ CCoreServices::NWDrawTree(
                 pRenderTarget,
                 &hasRenderTargetBitmaps
                 ));
+            ImmediateRenderer::MarkTailProbe(2);
 
             // Due to background thread image loading, there may be hardware surfaces that have been filled
             // but require a DComp update.  This is usually done during the render walk, but it is possible that
             // the element was culled.
             FlushPendingImageUpdates();
+            ImmediateRenderer::MarkTailProbe(3);
 
             // Submit all texture updates that were queued by rendering this frame.
             // This can occur outside the lock, since the independent thread never accesses textures or the graphics device.
             IFC(pHWWalk->GetTextureManager()->SubmitTextureUpdates());
+            ImmediateRenderer::MarkTailProbe(4);
 
             // A new frame should be submitted to DComp if
             // ... a main render walk was done, which might modify the DComp visual tree
@@ -6904,17 +6916,20 @@ CCoreServices::NWDrawTree(
                 }
 
                 TraceSubmitFrameBegin();
+                ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::CommitBegin);
 
                 IFC(SubmitPrimitiveCompositionCommands(
                     pRenderTarget,
                     pVisualRoot,
                     m_pPALClock,
                     rFrameStartTime));
+                ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::CommitEnd);
 
                 // Once we have submitted the composition commands, we can consider that a frame was drawn.
                 *pFrameDrawn = true;
 
                 TraceSubmitFrameEnd();
+                ImmediateRenderer::MarkTailProbe(5);
 
                 IFC(dcompTreeHost->ConnectXamlIslandTargetRoots());
 
@@ -6956,9 +6971,11 @@ CCoreServices::NWDrawTree(
                 m_skippedSubmittingFrameDueToRenderingError = false;
             }
 
+            ImmediateRenderer::MarkTailProbe(6);
             // Draw the comp trees created for RTBs onto their
             // corresponding surfaces.
             IFC(m_pRenderTargetBitmapManager->DrawCompTrees(pRenderTarget));
+            ImmediateRenderer::MarkTailProbe(7);
         }
         else if (pTimeMgrNoRef != nullptr && pTimeMgrNoRef->HasTargetDOs())
         {
@@ -6989,6 +7006,7 @@ CCoreServices::NWDrawTree(
         // Issue decode requests for the bitmap images that didn't get visited
         // during the render walk due to be culled out.
         IFC(ProcessTrackedImages());
+        ImmediateRenderer::MarkTailProbe(8);
     }
 
     // tell framework about this time
@@ -7039,7 +7057,14 @@ Cleanup:
     // NOTE: If the change to convert TraceFrameInfo is ported to OS, then rev the event instead
     //       of changing the data format.
     TraceFrameInfo(*pFrameDrawn);
+    ImmediateRenderer::MarkTailProbe(9);
     TraceFrameEnd();
+    ImmediateRenderer::MarkFramePhase(ImmediateRenderer::FramePhase::End);
+    if (m_immediateRenderer == nullptr)
+    {
+        ImmediateRenderer::WriteCompositionFrameStats(frameNumber, static_cast<uint32_t>(pHWWalk->GetElementsVisited()),
+            static_cast<uint32_t>(pHWWalk->GetElementsRenderedCount()));
+    }
     RenderingBackend::TraceBackendFrameEnd(frameNumber, *pFrameDrawn);
 
     TraceLoggingProviderWrite(

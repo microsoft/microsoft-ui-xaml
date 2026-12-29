@@ -10,6 +10,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <mutex>
 #include <unordered_map>
 #include <vector>
@@ -100,5 +101,32 @@ namespace ImmediateRenderingDetail
         // Target changes (S20).
         uint32_t themeKey = UINT32_MAX;
         bool simulatingLoss = false;
+
+        // WINUI_IMMEDIATE_PIPELINE: one frame's replay + Present runs on a worker while the UI thread ticks, lays out and
+        // walks the next frame. One job at a time (single-threaded D2D factory, shared D3D immediate context); every UI
+        // thread painter/device call waits for the worker to go idle first.
+        std::mutex pipeMutex;
+        std::condition_variable pipeCv;
+        HANDLE pipeThread = nullptr;
+        bool pipeStop = false;
+        bool pipeBusy = false;
+        std::function<void()> pipeJob;
+        // Result of the last job (written by the worker, read by the UI thread after the worker is idle).
+        HRESULT pipeHr = S_OK;
+        int64_t pipePaintUs = 0;
+        int64_t pipeLatencyUs = 0; // frame-latency waitable wait before the last job
+        uint64_t pipePaintCycles = 0;
+        RenderingBackend::FrameStats pipeStats{};
+        uint32_t pipeRendered = 0;
+        bool pipeResultPending = false;
+        void* pipeIsland = nullptr;
+        uint32_t pipeFrame = 0;
+        std::atomic<bool> pipelineFailed{ false };
+        // Accumulated for the "# pipeline" stats line.
+        int64_t pipeAccPaintUs = 0;
+        uint64_t pipeAccPaintCycles = 0;
+        int64_t pipeAccWaitUs = 0; // UI thread only
+        int64_t pipeAccLatencyUs = 0; // worker: frame-latency waitable
+        uint32_t pipeAccJobs = 0;
     };
 }

@@ -774,6 +774,7 @@ sealed class IndependentScene : IScene
         {
             BenchEventSource.Log.SceneValue("BlockScreenChanges", changes);
             BenchEventSource.Log.SceneValue("BlockMaxScreenGapMs", maxGap);
+            BenchRunner.FpsNotes.Enqueue(FormattableString.Invariant($"uiblock ms {measured:F0} changes {changes} maxgap {maxGap:F1}"));
         }
     }
 

@@ -76,6 +76,17 @@ public:
     bool IsFallenBack(_In_ CXamlIslandRoot* island) const noexcept;
     bool ConsumeFallbackRedraw(_In_ CXamlIslandRoot* island) noexcept;
 
+    // Diagnostics (WINUI_IMMEDIATE_STATS): CCoreServices::NWDrawTree marks UI-thread frame phases; the stats line
+    // reports tick, layout, Rendering callback, pre-walk, idle (between frames) and the previous frame's post-paint tail.
+    enum class FramePhase : uint32_t { Begin, TickEnd, RenderingCallbackBegin, RenderingCallbackEnd, LayoutEnd, WalkBegin, WalkEnd, CommitBegin, CommitEnd, End, Count };
+    static void MarkFramePhase(FramePhase phase) noexcept;
+    // Composition (lifted/system) frames have no RenderSurface line: after FramePhase::End, frames with a render walk
+    // get a "# composition" line (tick, layout, HWWalk, SubmitPrimitiveCompositionCommands).
+    static void WriteCompositionFrameStats(uint32_t frameNumber, uint32_t visited, uint32_t rendered) noexcept;
+    // Post-walk tail probes: index 0 starts the tail; each later index accumulates wall/CPU time since the previous probe.
+    static constexpr uint32_t c_tailProbeCount = 12;
+    static void MarkTailProbe(uint32_t index) noexcept;
+
     void ResetStats() noexcept { m_elementsVisited = 0; m_elementsRendered = 0; m_elementsCulled = 0; }
     uint32_t GetElementsVisited() const noexcept { return m_elementsVisited; }
     uint32_t GetElementsRendered() const noexcept { return m_elementsRendered; }
@@ -230,6 +241,10 @@ private:
     void StartRenderThreadIfNeeded();
     void StopRenderThread() noexcept;
     void RenderThreadMain();
+    int64_t WaitForPipelineIdle() noexcept; // returns microseconds waited
+    void CompletePipelineFrame(uint32_t frameNumber);
+    void PipelineThreadMain();
+    void StopPipelineThread() noexcept;
     void RenderIndependentFrame(_In_ CXamlIslandRoot* island, _Inout_ IslandState& state, int64_t now);
     HRESULT ApplyDeviceLostSimulation(HRESULT hr, uint32_t frameNumber);
     void OnDeviceLost(HRESULT hr, uint32_t frameNumber);

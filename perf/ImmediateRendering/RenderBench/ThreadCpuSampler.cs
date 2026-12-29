@@ -3,11 +3,10 @@ using System.Runtime.InteropServices;
 
 namespace RenderBench;
 
-// Per-thread CPU split for W1/W2: enumerates this process's threads (Toolhelp32), reads GetThreadTimes, and classifies
+// Per-thread CPU split for W1/W2: enumerates this process's threads (NtGetNextThread), reads GetThreadTimes, and classifies
 // each thread once by the module containing its Win32 start address (ThreadCategories.Classify).
 sealed unsafe class ThreadCpuSampler
 {
-    const uint TH32CS_SNAPTHREAD = 0x4;
     const uint THREAD_QUERY_INFORMATION = 0x40;
     const int ThreadQuerySetWin32StartAddress = 9;
     const uint GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS = 0x4;
@@ -17,7 +16,6 @@ sealed unsafe class ThreadCpuSampler
 
     readonly ThreadCpuAccumulator _accumulator = new();
     readonly Dictionary<(int, long), string?> _startModules = [];
-    readonly uint _pid = (uint)Environment.ProcessId;
 
     // Must be called on the UI (dispatcher) thread.
     public void CaptureUiThread() => _accumulator.UiThreadId = (int)GetCurrentThreadId();
@@ -47,49 +45,34 @@ sealed unsafe class ThreadCpuSampler
 
     List<ThreadCpuAccumulator.Observation> Snapshot()
     {
+        // NtGetNextThread walks only this process's threads. Toolhelp32 snapshots every thread on the system, which cost
+        // ~140 ms of CPU per second at the 2 Hz sample rate and inflated every CPU measurement.
         var result = new List<ThreadCpuAccumulator.Observation>();
-        nint snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
-        if (snapshot == -1)
+        nint process = GetCurrentProcess();
+        nint thread = 0;
+        while (NtGetNextThread(process, thread, THREAD_QUERY_INFORMATION, 0, 0, out nint next) >= 0)
         {
-            return result;
-        }
-        try
-        {
-            var entry = new THREADENTRY32 { dwSize = (uint)sizeof(THREADENTRY32) };
-            for (bool ok = Thread32First(snapshot, &entry); ok; ok = Thread32Next(snapshot, &entry))
+            if (thread != 0)
             {
-                if (entry.th32OwnerProcessID != _pid)
-                {
-                    continue;
-                }
-                nint thread = OpenThread(THREAD_QUERY_INFORMATION, false, entry.th32ThreadID);
-                if (thread == 0)
-                {
-                    continue;
-                }
-                try
-                {
-                    if (!GetThreadTimes(thread, out long creation, out _, out long kernel, out long user))
-                    {
-                        continue;
-                    }
-                    var key = ((int)entry.th32ThreadID, creation);
-                    if (!_startModules.TryGetValue(key, out string? module))
-                    {
-                        module = StartModule(thread);
-                        _startModules[key] = module;
-                    }
-                    result.Add(new((int)entry.th32ThreadID, creation, module, (kernel + user) / 10000.0));
-                }
-                finally
-                {
-                    CloseHandle(thread);
-                }
+                CloseHandle(thread);
             }
+            thread = next;
+            if (!GetThreadTimes(thread, out long creation, out _, out long kernel, out long user))
+            {
+                continue;
+            }
+            int id = (int)GetThreadId(thread);
+            var key = (id, creation);
+            if (!_startModules.TryGetValue(key, out string? module))
+            {
+                module = StartModule(thread);
+                _startModules[key] = module;
+            }
+            result.Add(new(id, creation, module, (kernel + user) / 10000.0));
         }
-        finally
+        if (thread != 0)
         {
-            CloseHandle(snapshot);
+            CloseHandle(thread);
         }
         return result;
     }
@@ -110,29 +93,14 @@ sealed unsafe class ThreadCpuSampler
         return length == 0 ? null : new string(path, 0, (int)length);
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    struct THREADENTRY32
-    {
-        public uint dwSize;
-        public uint cntUsage;
-        public uint th32ThreadID;
-        public uint th32OwnerProcessID;
-        public int tpBasePri;
-        public int tpDeltaPri;
-        public uint dwFlags;
-    }
+    [DllImport("ntdll.dll")]
+    static extern int NtGetNextThread(nint process, nint thread, uint access, uint attributes, uint flags, out nint next);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern nint CreateToolhelp32Snapshot(uint flags, uint processId);
+    [DllImport("kernel32.dll")]
+    static extern nint GetCurrentProcess();
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool Thread32First(nint snapshot, THREADENTRY32* entry);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern bool Thread32Next(nint snapshot, THREADENTRY32* entry);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    static extern nint OpenThread(uint access, bool inherit, uint threadId);
+    [DllImport("kernel32.dll")]
+    static extern uint GetThreadId(nint thread);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool GetThreadTimes(nint thread, out long creation, out long exit, out long kernel, out long user);

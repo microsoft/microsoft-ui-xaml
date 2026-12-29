@@ -5,6 +5,7 @@ namespace RenderBench;
 public partial class App : Application
 {
     BenchRunner? _runner;
+    LabWindow? _labWindow;
 
     public App()
     {
@@ -18,6 +19,12 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        if (Environment.GetCommandLineArgs() is { Length: > 1 } labArgs && labArgs[1] == "--lab")
+        {
+            _labWindow = new LabWindow(labArgs.Length > 2 ? labArgs[2] : null);
+            _labWindow.Activate();
+            return;
+        }
         if (!BenchOptions.TryParse(Environment.GetCommandLineArgs()[1..], out var options, out var error))
         {
             Console.Error.WriteLine(error);

@@ -625,9 +625,46 @@ sealed class SustainedScene : DecisionScene, IScene
 
 // S30: resize storm. The S1 settings page: pre, storm (Items = 150 resizes to seeded client sizes in 800x600..1600x1000,
 // one frame each), settle (back to the start size), recovered (after a full GC).
+// RENDERBENCH_RESIZE_PAGE=text swaps in a text-heavy page (TextPage). RENDERBENCH_RESIZE_OUT=<file> appends storm-only
+// process CPU, wall time and private bytes as one CSV line.
 sealed class ResizeScene(BenchOptions options) : DecisionScene(options), IScene
 {
-    readonly Grid _root = Page(new SettingsScene(options).Root);
+    static readonly string? s_page = Environment.GetEnvironmentVariable("RENDERBENCH_RESIZE_PAGE");
+    readonly Grid _root = s_page == "textcheck" ? TextCheck.Create() : Page(s_page == "text"
+        ? TextPage(options.Seed) : new SettingsScene(options).Root);
+
+    // 300 rows: a NoWrap label in an Auto column (its constraint never changes) and a ~40-word wrapping paragraph in a
+    // star column (re-measured on every width change), plus a wrapping trimmed heading. Not virtualized.
+    static FrameworkElement TextPage(int seed)
+    {
+        string[] words = ["render", "pipeline", "glyph", "layout", "measure", "arrange", "composition", "surface", "texture",
+            "brush", "the", "a", "of", "and", "to", "in", "with", "for", "window", "scroll", "viewport", "cache", "font"];
+        var random = new Random(seed);
+        var panel = new StackPanel { Spacing = 6, Padding = new Thickness(16) };
+        for (int i = 0; i < 300; i++)
+        {
+            var row = new Grid { ColumnSpacing = 12 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var label = new TextBlock { Text = $"Item {i:D3}", FontWeight = FontWeights.SemiBold };
+            var body = new StackPanel();
+            body.Children.Add(new TextBlock
+            {
+                Text = string.Join(' ', Enumerable.Range(0, 8).Select(_ => words[random.Next(words.Length)])),
+                TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, FontSize = 16,
+            });
+            body.Children.Add(new TextBlock
+            {
+                Text = string.Join(' ', Enumerable.Range(0, 40).Select(_ => words[random.Next(words.Length)])),
+                TextWrapping = TextWrapping.Wrap,
+            });
+            Grid.SetColumn(body, 1);
+            row.Children.Add(label);
+            row.Children.Add(body);
+            panel.Children.Add(row);
+        }
+        return new ScrollViewer { Content = panel, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+    }
 
     public override string Name => "Resize";
     public override FrameworkElement Root => _root;
@@ -636,12 +673,20 @@ sealed class ResizeScene(BenchOptions options) : DecisionScene(options), IScene
 
     protected override async Task RunStepsAsync(ISceneHost host)
     {
+        if (s_page == "textcheck")
+        {
+            host.Step(0, "textcheck", 0);
+            await TextCheck.RunAsync(host, Frames);
+            return;
+        }
         var window = host.Window.AppWindow;
         var start = window.ClientSize;
         host.Step(0, "pre", start.Width * start.Height);
         await Hold();
         host.Step(1, "storm", 0);
         int count = Math.Max(1, Options.Items);
+        await Frames(2);
+        var cpuBefore = Cpu();
         var clock = Stopwatch.StartNew();
         for (int i = 0; i < count; i++)
         {
@@ -652,12 +697,42 @@ sealed class ResizeScene(BenchOptions options) : DecisionScene(options), IScene
             window.ResizeClient(size);
             await FullBackend.NextFrameAsync();
         }
-        Value("StormSeconds", clock.Elapsed.TotalSeconds);
+        double stormMs = clock.Elapsed.TotalMilliseconds;
+        double stormCpuMs = Cpu().Process - cpuBefore.Process;
+        Value("StormSeconds", stormMs / 1000);
         host.Step(2, "settle", start.Width * start.Height);
         window.ResizeClient(start);
         await Frames(2);
         EmitClientSize(host);
         await Hold(seconds: Options.StepSeconds * 2);
+        if (Environment.GetEnvironmentVariable("RENDERBENCH_RESIZE_OUT") is { Length: > 0 } outPath)
+        {
+            using var self = Process.GetCurrentProcess();
+            double privateMB = self.PrivateMemorySize64 / 1048576.0;
+            // Layout-only cost: width changes + synchronous UpdateLayout, no frames rendered in between.
+            int passes = int.TryParse(Environment.GetEnvironmentVariable("RENDERBENCH_RESIZE_LAYOUT_PASSES"), out int p) ? p : count;
+            var layoutClock = Stopwatch.StartNew();
+            for (int i = 0; i < passes; i++)
+            {
+                _root.Width = Random.Next(700, 1500);
+                _root.UpdateLayout();
+            }
+            double layoutMs = layoutClock.Elapsed.TotalMilliseconds / passes;
+            // Height-only changes (vertical resize): text width constraints stay the same, so text isn't re-measured.
+            _root.Width = 1000;
+            _root.UpdateLayout();
+            layoutClock.Restart();
+            for (int i = 0; i < passes; i++)
+            {
+                _root.Height = Random.Next(500, 1000);
+                _root.UpdateLayout();
+            }
+            double sameWidthMs = layoutClock.Elapsed.TotalMilliseconds / passes;
+            _root.Width = double.NaN;
+            _root.Height = double.NaN;
+            File.AppendAllText(outPath, FormattableString.Invariant(
+                $"{Environment.GetEnvironmentVariable("WINUI_ELEMENT_LAZY_TEXTLAYOUT") ?? "0"},{count},{stormMs:F0},{stormCpuMs:F0},{stormCpuMs / count:F2},{privateMB:F1},{layoutMs:F2},{sameWidthMs:F2}\n"));
+        }
         Collect();
         host.Step(3, "recovered", start.Width * start.Height);
         await Hold();

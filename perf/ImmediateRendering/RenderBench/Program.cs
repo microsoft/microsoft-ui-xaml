@@ -25,6 +25,14 @@ public static class Program
     static int Main(string[] args)
     {
         WinRT.ComWrappersSupport.InitializeComWrappers();
+        if (args.Length > 0 && args[0] == "--lab-run")
+        {
+            return ModeLab.RunHeadless(args[1..]);
+        }
+        if (args.Length > 1 && args[0] == "--lab-report")
+        {
+            return ModeLab.Rereport(args[1]);
+        }
         var (engine, changes) = BenchOptions.ParseStartup(args);
 
         // ---- coverage ----
@@ -52,6 +60,15 @@ public static class Program
             foreach (var (name, id) in s_allOptionalChanges)
             {
                 Console.Error.WriteLine($"startup: XamlOptionalChanges.EnableChange({name}) = {XamlOptionalChanges.EnableChange(id)}");
+            }
+        }
+
+        // Comma-separated XamlChangeId numbers to enable on their own (e.g. 65518304 = TextBlockReleaseTextLayout).
+        foreach (var token in (Environment.GetEnvironmentVariable("RENDERBENCH_ENABLE_CHANGES") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (int.TryParse(token, out int changeId))
+            {
+                Console.Error.WriteLine($"startup: XamlOptionalChanges.EnableChange({changeId}) = {XamlOptionalChanges.EnableChange((XamlChangeId)changeId)}");
             }
         }
 

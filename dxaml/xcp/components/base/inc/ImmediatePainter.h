@@ -222,6 +222,12 @@ namespace RenderingBackend
         uint64_t uploadBytesThisFrame = 0;  // CPU->GPU or CPU->surface copies attributable to the last frame
         // ---- gdilayers ----
         uint64_t layerBytes = 0;            // of surfaceBytes: pooled offscreen layers and masks (CPU painters)
+        // Breakdown for Mode Lab (bytes; estimates). scratch and retainedLayer are part of surfaceBytes; glyphAtlas
+        // (GPU text) and gpuBuffer (instance buffers, CPU + GPU copies) are not counted elsewhere.
+        uint64_t scratchBytes = 0;          // staging + scroll scratch copies
+        uint64_t retainedLayerBytes = 0;    // retained-layer bitmaps and atlas pages
+        uint64_t glyphAtlasBytes = 0;
+        uint64_t gpuBufferBytes = 0;
     };
 
     class IImmediatePainter

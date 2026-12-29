@@ -115,11 +115,186 @@ namespace RenderingBackend
     uint64_t g_layerBitmapAllocs = 0;
     // D2D calls issued inside the prepass layer batch (diagnostics): layers, SetTransform, redundant SetTransform,
     // axis-aligned clips, PushLayer, SetDpi, SetTarget. Read and reset by the stats writer.
-    uint64_t g_batchCounts[9] = {}; // [7] rounded-clip layers, [8] geometry-clip layers
+    // [7] rounded-clip layers, [8] geometry-clip layers, [9]/[10] rounded/geometry clips erased instead, [11] erase fallbacks
+    uint64_t g_batchCounts[15] = {};
+    // WINUI_IMMEDIATE_GPU_QUADS counters, read and reset by the stats writer: [0] fill instances, [1] stroke instances,
+    // [2] glyph instances, [3] instanced draws, [4] D2D flushes before a GPU batch, [5] glyph runs rasterized into the
+    // atlas, [6] atlas resets, [7] shape fallbacks (state not GPU-able), [8] glyph fallbacks, [9] rounded clips taken
+    // by the shader, [10] D2D draws inside a shader rounded clip (square corners), [11] frames with the GPU path off ([12] of them for several damage rects, [13] for setup failure).
+    uint64_t g_gpuCounts[21] = {};
+    // [14..16] glyph fallbacks: state not GPU-able, color face, transform (last such transform below).
+    float g_gpuLastGlyphTransform[6] = {};
 
     namespace
     {
         using Microsoft::WRL::ComPtr;
+
+        // Instanced SDF quads. Shapes (type 0 fill, 1 stroke) are local rects under a device-space 2x3 matrix; glyph
+        // runs (type 2) are device-pixel rects that Load an A8 atlas 1:1. Every instance carries a device scissor and an
+        // optional device-space rounded clip. Output is premultiplied, blended source-over.
+        const char c_gpuShader[] = R"(
+cbuffer Frame : register(b0) { float2 viewport; float2 atlasSize; };
+Texture2D<float4> atlas : register(t0);
+SamplerState linearSampler : register(s0);
+struct VSIn {
+    float4 rect : RECT; float4 m : MAT; float4 p : PARAM; float4 color : COLOR;
+    float4 scissor : SCISSOR; float4 rclip : RCLIP; float4 extra : EXTRA; float4 cinv : CINV; float4 cinvp : CINVP;
+    uint vid : SV_VertexID;
+};
+struct VSOut {
+    float4 pos : SV_Position; float2 local : LOCAL;
+    nointerpolation float4 rect : RECT; nointerpolation float4 p : PARAM; nointerpolation float4 color : COLOR;
+    nointerpolation float4 scissor : SCISSOR; nointerpolation float4 rclip : RCLIP; nointerpolation float4 extra : EXTRA;
+    nointerpolation float4 cinv : CINV; nointerpolation float4 cinvp : CINVP;
+};
+VSOut VSMain(VSIn i) {
+    VSOut o;
+    float2 corner = float2(i.vid & 1, i.vid >> 1);
+    float grow = 0;
+    if (i.p.w < 1.5) {
+        float s = max(min(length(i.m.xy), length(i.m.zw)), 1e-3);
+        grow = (i.p.w > 0.5 ? i.extra.y * 0.5 : 0) + 1.5 / s;
+    }
+    float2 local = lerp(i.rect.xy - grow, i.rect.zw + grow, corner);
+    float2 dev = float2(local.x * i.m.x + local.y * i.m.z + i.p.x, local.x * i.m.y + local.y * i.m.w + i.p.y);
+    o.pos = float4(dev / viewport * float2(2, -2) + float2(-1, 1), 0, 1);
+    o.local = local; o.rect = i.rect; o.p = i.p; o.color = i.color;
+    o.scissor = i.scissor; o.rclip = i.rclip; o.extra = i.extra; o.cinv = i.cinv; o.cinvp = i.cinvp;
+    return o;
+}
+float RRect(float2 p, float2 c, float2 h, float r) {
+    r = min(r, min(h.x, h.y));
+    float2 q = abs(p - c) - h + r;
+    return length(max(q, 0)) + min(max(q.x, q.y), 0) - r;
+}
+float4 PSMain(VSOut i) : SV_Target {
+    float2 sp = i.pos.xy;
+    if (sp.x < i.scissor.x || sp.y < i.scissor.y || sp.x >= i.scissor.z || sp.y >= i.scissor.w) discard;
+    float w = max(max(length(ddx(i.local)), length(ddy(i.local))), 1e-4);
+    float2 c = (i.rect.xy + i.rect.zw) * 0.5;
+    float2 h = (i.rect.zw - i.rect.xy) * 0.5;
+    float cov;
+    if (i.p.w > 2.5) {
+        cov = atlas.SampleLevel(linearSampler, (i.local - i.rect.xy + i.extra.zw) / atlasSize, 0).a;
+    } else if (i.p.w > 1.5) {
+        cov = atlas.Load(int3(int2(sp - i.rect.xy) + int2(i.extra.zw), 0)).a;
+    } else if (i.p.w > 0.5) {
+        float t = i.extra.y * 0.5;
+        float r = i.p.z;
+        float outer = saturate(0.5 - RRect(i.local, c, h + t, r > 0 ? r + t : 0) / w);
+        float2 hi = h - t;
+        float inner = (hi.x > 0 && hi.y > 0) ? saturate(0.5 - RRect(i.local, c, hi, max(r - t, 0)) / w) : 0;
+        cov = outer - inner;
+    } else {
+        cov = saturate(0.5 - RRect(i.local, c, h, i.p.z) / w);
+    }
+    if (i.extra.x >= 0) {
+        float2 cp = float2(sp.x * i.cinv.x + sp.y * i.cinv.z + i.cinvp.x, sp.x * i.cinv.y + sp.y * i.cinv.w + i.cinvp.y);
+        float cw = max(max(length(i.cinv.xy), length(i.cinv.zw)), 1e-4);
+        cov *= saturate(0.5 - RRect(cp, (i.rclip.xy + i.rclip.zw) * 0.5, (i.rclip.zw - i.rclip.xy) * 0.5, i.extra.x) / cw);
+    }
+    return i.color * cov;
+}
+)";
+
+        struct GpuInstance
+        {
+            float rect[4];
+            float m[4];
+            float p[4];     // dx, dy, radius, type
+            float color[4]; // premultiplied
+            float scissor[4];
+            float rclip[4];
+            float extra[4]; // clip radius (<0 none), stroke thickness, atlas u, atlas v
+            float cinv[4];  // rounded clip: device -> clip-local 2x2 (m11, m12, m21, m22)
+            float cinvp[4]; // rounded clip: device -> clip-local translation
+        };
+
+        bool GpuQuadsEnabled() noexcept
+        {
+            static const bool enabled = []() noexcept
+            {
+                wchar_t value[8]{};
+                return GetEnvironmentVariableW(L"WINUI_IMMEDIATE_GPU_QUADS", value, ARRAYSIZE(value)) != 0 && value[0] == L'1';
+            }();
+            return enabled;
+        }
+
+        // Ablation: WINUI_IMMEDIATE_GPU_TEXT=0 keeps GPU quads but draws text with D2D (no glyph atlas texture).
+        bool GpuTextEnabled() noexcept
+        {
+            static const bool enabled = []() noexcept
+            {
+                wchar_t value[8]{};
+                return !(GetEnvironmentVariableW(L"WINUI_IMMEDIATE_GPU_TEXT", value, ARRAYSIZE(value)) != 0 && value[0] == L'0');
+            }();
+            return enabled;
+        }
+
+        // The GPU-quad shaders are compiled once per process and the bytecode shared by every painter: each windowed
+        // popup (tooltip, flyout, menu) gets its own painter, and compiling per painter stalled every popup open.
+        // The blobs are intentionally leaked so nothing calls into d3dcompiler during DLL unload.
+        struct GpuShaderBytecode
+        {
+            ID3DBlob* vs = nullptr;
+            ID3DBlob* ps = nullptr;
+            HRESULT hr = E_FAIL;
+        };
+        GpuShaderBytecode g_gpuShaderBytecode;
+        INIT_ONCE g_gpuShaderOnce = INIT_ONCE_STATIC_INIT;
+
+        BOOL CALLBACK CompileGpuShaders(PINIT_ONCE, PVOID, PVOID*) noexcept
+        {
+            using CompileFn = HRESULT(WINAPI*)(LPCVOID, SIZE_T, LPCSTR, const D3D_SHADER_MACRO*, ID3DInclude*, LPCSTR, LPCSTR,
+                UINT, UINT, ID3DBlob**, ID3DBlob**);
+            const HMODULE compiler = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+            const auto compile = compiler != nullptr ? reinterpret_cast<CompileFn>(GetProcAddress(compiler, "D3DCompile")) : nullptr;
+            if (compile == nullptr)
+            {
+                return TRUE;
+            }
+            constexpr UINT OptimizationLevel3 = 1u << 15;
+            ComPtr<ID3DBlob> vs, ps, errors;
+            HRESULT hr = compile(c_gpuShader, sizeof(c_gpuShader) - 1, "gpuquads", nullptr, nullptr, "VSMain", "vs_4_0",
+                OptimizationLevel3, 0, &vs, &errors);
+            if (SUCCEEDED(hr))
+            {
+                hr = compile(c_gpuShader, sizeof(c_gpuShader) - 1, "gpuquads", nullptr, nullptr, "PSMain", "ps_4_0",
+                    OptimizationLevel3, 0, &ps, &errors);
+            }
+            if (FAILED(hr))
+            {
+                if (errors)
+                {
+                    OutputDebugStringA(static_cast<const char*>(errors->GetBufferPointer()));
+                }
+                g_gpuShaderBytecode.hr = hr;
+                return TRUE;
+            }
+            g_gpuShaderBytecode.vs = vs.Detach();
+            g_gpuShaderBytecode.ps = ps.Detach();
+            g_gpuShaderBytecode.hr = S_OK;
+            return TRUE;
+        }
+
+        const GpuShaderBytecode& GetGpuShaderBytecode() noexcept
+        {
+            InitOnceExecuteOnce(&g_gpuShaderOnce, CompileGpuShaders, nullptr, nullptr);
+            return g_gpuShaderBytecode;
+        }
+
+        // Starts the compile on the thread pool so the first frame usually finds the bytecode ready.
+        void PrewarmGpuShaders() noexcept
+        {
+            static volatile LONG s_started = 0;
+            if (InterlockedCompareExchange(&s_started, 1, 0) == 0)
+            {
+                if (!TrySubmitThreadpoolCallback([](PTP_CALLBACK_INSTANCE, PVOID) noexcept { (void)GetGpuShaderBytecode(); }, nullptr, nullptr))
+                {
+                    s_started = 0;
+                }
+            }
+        }
 
         constexpr uint32_t MaxStackDepth = 64;
         constexpr uint32_t MaxDamageRects = 32;
@@ -232,6 +407,7 @@ namespace RenderingBackend
             float radiusX = 0, radiusY = 0;
             uint64_t lastUse = 0;
             ComPtr<ID2D1RoundedRectangleGeometry> geometry;
+            ComPtr<ID2D1Geometry> ring; // clip erase: everything around the shape, created on first use
         };
 
         struct PathGeometryEntry
@@ -241,6 +417,7 @@ namespace RenderingBackend
             uint64_t lastUse = 0;
             RectF bounds;
             ComPtr<ID2D1PathGeometry> geometry;
+            ComPtr<ID2D1Geometry> ring;
         };
 
         struct BitmapEntry
@@ -346,6 +523,30 @@ namespace RenderingBackend
             {
                 return DeviceRect{ (std::max)(left, o.left), (std::max)(top, o.top), (std::min)(right, o.right), (std::min)(bottom, o.bottom) };
             }
+            // True when o lies inside this rect rounded by radius (a convex shape, so checking o's corners suffices).
+            bool RoundedContains(const DeviceRect& o, float radius) const noexcept
+            {
+                if (!Contains(o))
+                {
+                    return false;
+                }
+                const float r = (std::max)(radius, 0.0f);
+                const float px[2] = { o.left, o.right };
+                const float py[2] = { o.top, o.bottom };
+                for (float x : px)
+                {
+                    for (float y : py)
+                    {
+                        const float dx = (std::max)((std::max)(left + r - x, x - (right - r)), 0.0f);
+                        const float dy = (std::max)((std::max)(top + r - y, y - (bottom - r)), 0.0f);
+                        if (dx * dx + dy * dy > r * r + 0.01f)
+                        {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            }
         };
 
         // Device-space clip state for the opaque-fill tracking that gates ClearType.
@@ -354,6 +555,14 @@ namespace RenderingBackend
             DeviceRect clip;
             bool known = true;  // false under a clip pushed with a rotating transform
             uint32_t layers = 0; // opacity and rounded-clip layers
+            bool gpuBlocked = false; // a D2D layer is open: GPU instances would bypass it
+            bool gpuRound = false;   // a rounded clip applied by the GPU shader (D2D only clips to its bounds)
+            bool gpuRoundAxis = false; // the GPU rounded clip is axis-aligned in device space (gpuRoundRect/Radius valid)
+            DeviceRect gpuRoundRect{};
+            float gpuRoundRadius = 0;
+            DeviceRect gpuRoundLocal{};   // clip rect in the clip's local space
+            float gpuRoundLocalRadius = 0;
+            float gpuRoundInv[6]{};       // device -> clip-local
         };
 
         uint64_t HashStops(const GradientStop* stops, uint32_t count) noexcept
@@ -372,6 +581,10 @@ namespace RenderingBackend
         public:
             ~D2DPainter() override
             {
+                if (m_gpuTextDrawing)
+                {
+                    m_gpuTextContext->EndDraw();
+                }
                 if (m_frameActive)
                 {
                     UnwindStack();
@@ -522,6 +735,13 @@ namespace RenderingBackend
                 {
                     return E_UNEXPECTED;
                 }
+                ComputeDamage(damageRects, damageRectCount);
+                if (m_frameFullDamage && m_pendingScrollCount == 0)
+                {
+                    // A full-damage frame repaints every pixel (replay starts with Clear), so the old contents are not needed.
+                    m_backBufferStale = false;
+                }
+                else
                 {
                     const HRESULT hr = CarryForwardBackBuffer();
                     if (FAILED(hr))
@@ -529,8 +749,6 @@ namespace RenderingBackend
                         IFC_RETURN(HandleFailure(hr));
                     }
                 }
-
-                ComputeDamage(damageRects, damageRectCount);
                 if (m_damageCount > 1)
                 {
                     const HRESULT hr = EnsureDamageGeometry();
@@ -546,7 +764,9 @@ namespace RenderingBackend
                     m_profiler.BeginPaint(m_d3dContext.Get(), m_frameNumber);
                 }
                 m_context->BeginDraw();
-                m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                m_firstPending = MaxStackDepth;
+                std::fill(std::begin(m_d2dPending), std::end(m_d2dPending), false);
+                RawTransform(D2D1::Matrix3x2F::Identity());
                 m_transform = {};
                 m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                 m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
@@ -568,16 +788,19 @@ namespace RenderingBackend
                 }
                 m_pendingScrollCount = 0;
                 m_frameActive = true;
+                GpuBeginFrame();
                 return S_OK;
             }
 
             void Clear(const ColorF& color) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
                 }
                 m_stats.paintedPixels += m_stats.damagedPixels;
+                MarkDrawnAll();
                 const D2D1_COLOR_F clearColor = ToD2D(color);
                 // Clear replaces pixels: only an opaque clear outside layers and clips leaves known-opaque pixels.
                 m_opaqueCount = 0;
@@ -588,21 +811,21 @@ namespace RenderingBackend
                 }
                 if (!m_damageUsesLayer)
                 {
-                    m_context->Clear(clearColor);
+                    Ctx()->Clear(clearColor);
                     return;
                 }
 
                 D2D1_MATRIX_3X2_F saved;
-                m_context->GetTransform(&saved);
-                m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                Ctx()->GetTransform(&saved);
+                RawTransform(D2D1::Matrix3x2F::Identity());
                 if (m_depth == 0 && m_overflowDepth == 0)
                 {
                     // Clear blends through a layer's mask, so leave the mask and clear each rect under its own clip.
                     m_context->PopLayer();
                     for (uint32_t i = 0; i < m_damageCount; ++i)
                     {
-                        m_context->PushAxisAlignedClip(ToDips(m_damage[i]), D2D1_ANTIALIAS_MODE_ALIASED);
-                        m_context->Clear(clearColor);
+                        Ctx()->PushAxisAlignedClip(ToDips(m_damage[i]), D2D1_ANTIALIAS_MODE_ALIASED);
+                        Ctx()->Clear(clearColor);
                         m_context->PopAxisAlignedClip();
                     }
                     PushDamageClip();
@@ -611,10 +834,10 @@ namespace RenderingBackend
                 {
                     m_brush->SetColor(clearColor);
                     m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
-                    m_context->FillRectangle(ToDips(m_damageBounds), m_brush.Get());
+                    Ctx()->FillRectangle(ToDips(m_damageBounds), m_brush.Get());
                     m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
                 }
-                m_context->SetTransform(saved);
+                RawTransform(saved);
             }
 
             void FillRectangle(const RectF& rect, const ColorF& color) noexcept override
@@ -623,8 +846,12 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                m_brush->SetColor(ToD2D(color));
-                m_context->FillRectangle(ToD2D(rect), m_brush.Get());
+                if (!GpuShape(rect, 0, 0, 0, color))
+                {
+                    GpuBarrier();
+                    m_brush->SetColor(ToD2D(color));
+                    Ctx()->FillRectangle(ToD2D(rect), m_brush.Get());
+                }
                 if (color.a >= 1)
                 {
                     RecordOpaqueFill(rect, 0, 0);
@@ -638,14 +865,16 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                m_brush->SetColor(ToD2D(color));
-                if (radiusX > 0 && radiusY > 0 && !DiagSquareRectsEnabled())
+                if (GpuShape(rect, radiusX, radiusY, 0, color))
                 {
-                    m_context->FillRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), m_brush.Get());
+                }
+                else if (GpuBarrier(), m_brush->SetColor(ToD2D(color)), radiusX > 0 && radiusY > 0 && !DiagSquareRectsEnabled())
+                {
+                    Ctx()->FillRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), m_brush.Get());
                 }
                 else
                 {
-                    m_context->FillRectangle(ToD2D(rect), m_brush.Get());
+                    Ctx()->FillRectangle(ToD2D(rect), m_brush.Get());
                 }
                 if (color.a >= 1)
                 {
@@ -660,14 +889,16 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                m_brush->SetColor(ToD2D(color));
-                if (radiusX > 0 && radiusY > 0 && !DiagSquareRectsEnabled())
+                if (GpuShape(rect, radiusX, radiusY, thickness, color))
                 {
-                    m_context->DrawRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), m_brush.Get(), thickness);
+                }
+                else if (GpuBarrier(), m_brush->SetColor(ToD2D(color)), radiusX > 0 && radiusY > 0 && !DiagSquareRectsEnabled())
+                {
+                    Ctx()->DrawRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), m_brush.Get(), thickness);
                 }
                 else
                 {
-                    m_context->DrawRectangle(ToD2D(rect), m_brush.Get(), thickness);
+                    Ctx()->DrawRectangle(ToD2D(rect), m_brush.Get(), thickness);
                 }
                 const float half = thickness / 2;
                 CountPrimitive({ rect.left - half, rect.top - half, rect.right + half, rect.bottom + half });
@@ -675,6 +906,7 @@ namespace RenderingBackend
 
             void DrawText(_In_reads_(length) const wchar_t* text, uint32_t length, const TextStyle& style, const RectF& layoutRect, const ColorF& color) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || text == nullptr || length == 0)
                 {
                     return;
@@ -685,8 +917,9 @@ namespace RenderingBackend
                     return;
                 }
                 m_brush->SetColor(ToD2D(color));
-                m_context->DrawText(text, length, format.Get(), ToD2D(layoutRect), m_brush.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
+                Ctx()->DrawText(text, length, format.Get(), ToD2D(layoutRect), m_brush.Get(), D2D1_DRAW_TEXT_OPTIONS_NONE);
                 CountPrimitive(layoutRect);
+                MarkDrawnAll(); // unclipped text can overflow the layout rect
             }
 
             void PushAxisAlignedClip(const RectF& clip) noexcept override
@@ -700,7 +933,7 @@ namespace RenderingBackend
                     ++m_overflowDepth;
                     return;
                 }
-                m_context->PushAxisAlignedClip(ToD2D(clip), D2D1_ANTIALIAS_MODE_ALIASED);
+                DeferClip(ToD2D(clip), D2D1_ANTIALIAS_MODE_ALIASED);
                 if (InLayerBatch())
                 {
                     ++g_batchCounts[3];
@@ -737,8 +970,59 @@ namespace RenderingBackend
                         ++g_batchCounts[2];
                     }
                 }
+                // Lazy: GPU-drawn subtrees never touch D2D state; Ctx() applies it before the next D2D call.
                 m_transform = transform;
-                m_context->SetTransform(ToD2D(transform));
+                m_d2dXformDirty = true;
+            }
+
+            // D2D state (transform, deferred axis-aligned clips) is applied lazily: each D2D state change can reach
+            // the driver, which costs ~10-20 us per call on some GPUs even when nothing is drawn through D2D.
+            void SyncD2D() noexcept
+            {
+                if (m_firstPending < m_depth)
+                {
+                    for (uint32_t i = m_firstPending; i < m_depth; ++i)
+                    {
+                        if (m_d2dPending[i])
+                        {
+                            m_context->SetTransform(m_pendingXform[i]);
+                            m_context->PushAxisAlignedClip(m_pendingClip[i], m_pendingAA[i]);
+                        }
+                    }
+                    m_d2dXformDirty = true;
+                }
+                m_firstPending = MaxStackDepth;
+                if (m_d2dXformDirty)
+                {
+                    m_context->SetTransform(ToD2D(m_transform));
+                    m_d2dXformDirty = false;
+                }
+            }
+
+            ID2D1DeviceContext* Ctx() noexcept
+            {
+                SyncD2D();
+                return m_context.Get();
+            }
+
+            void RawTransform(const D2D1_MATRIX_3X2_F& transform) noexcept
+            {
+                SyncD2D();
+                m_context->SetTransform(transform);
+                m_d2dXformDirty = false; // explicit D2D transform stays until the next SetTransform, as before
+            }
+
+            // Pushes an axis-aligned D2D clip at m_depth on first use (see SyncD2D); PopEntry skips unrealized ones.
+            void DeferClip(const D2D1_RECT_F& clip, D2D1_ANTIALIAS_MODE mode) noexcept
+            {
+                m_d2dPending[m_depth] = true;
+                m_pendingClip[m_depth] = clip;
+                m_pendingAA[m_depth] = mode;
+                m_pendingXform[m_depth] = ToD2D(m_transform);
+                if (m_firstPending > m_depth)
+                {
+                    m_firstPending = m_depth;
+                }
             }
 
             bool InLayerBatch() const noexcept { return m_inCachedLayer && m_layerBatchOpen; }
@@ -765,7 +1049,7 @@ namespace RenderingBackend
                 }
                 else
                 {
-                    m_context->PushLayer(&parameters, nullptr);
+                    Ctx()->PushLayer(&parameters, nullptr);
                 }
                 if (InLayerBatch())
                 {
@@ -773,6 +1057,7 @@ namespace RenderingBackend
                 }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
+                m_clipState.gpuBlocked = true;
                 m_stack[m_depth++] = StackEntry::Layer;
             }
 
@@ -793,27 +1078,88 @@ namespace RenderingBackend
                     return;
                 }
                 // Layerless, like opacity layers. The mask and content bounds are in the current world space. Without a
-                // mask (out of memory) the content bounds still clip to the rect.
-                ID2D1Geometry* mask = GetClipGeometry(clip, radiusX, radiusY);
-                const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(ToD2D(clip), mask,
-                    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
+                // mask (out of memory) the content bounds still clip to the rect. The mask is built only when needed.
+                ID2D1Geometry* mask = nullptr;
                 m_layerSkip[m_depth] = 0;
-                if (InLayerBatch() && DiagNoPushLayerEnabled())
+                bool erased = false;
+                // WINUI_IMMEDIATE_CLIP_LOOKAHEAD: the renderer passes radius 0 when no child reaches the corners; a
+                // square clip under an axis-aligned transform is an antialiased axis-aligned clip (no layer).
+                const bool square = ClipLookaheadEnabled() && (radiusX <= 0 || radiusY <= 0)
+                    && m_transform.m12 == 0 && m_transform.m21 == 0;
+                // WINUI_IMMEDIATE_GPU_QUADS: GPU instances apply the rounded mask in the shader (in the clip's local
+                // space, so rotation works); D2D clips to the device bounds. The shader holds one rounded clip: a nested
+                // axis-aligned one works when either shape contains the other.
+                const float detLocal = m_transform.m11 * m_transform.m22 - m_transform.m12 * m_transform.m21;
+                const bool axisAligned = m_transform.m12 == 0 && m_transform.m21 == 0 && m_transform.m11 > 0 && m_transform.m22 > 0;
+                const bool gpuRoundable = !square && GpuCanDraw() && radiusX > 0 && radiusY > 0 && std::fabs(detLocal) > 1e-6f;
+                const DeviceRect gpuRect = gpuRoundable ? ToDeviceBounds(clip) : DeviceRect{};
+                const float gpuRadius = (std::min)(radiusX * m_transform.m11, radiusY * m_transform.m22) * m_dpiScale;
+                const bool nested = gpuRoundable && m_clipState.gpuRound;
+                const bool nestedAxis = nested && axisAligned && m_clipState.gpuRoundAxis;
+                const bool gpuClip = gpuRoundable
+                    && (!nested || (nestedAxis && m_clipState.gpuRoundRect.RoundedContains(gpuRect, m_clipState.gpuRoundRadius)));
+                const bool gpuKeep = nestedAxis && !gpuClip && gpuRect.RoundedContains(m_clipState.gpuRoundRect, gpuRadius);
+                if (square || gpuClip || gpuKeep || (InLayerBatch() && DiagNoPushLayerEnabled()))
                 {
-                    m_context->PushAxisAlignedClip(ToD2D(clip), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    DeferClip(ToD2D(clip), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                     m_layerSkip[m_depth] = 2;
                 }
-                else
+                else if ((mask = GetClipGeometry(clip, radiusX, radiusY)) != nullptr && ClipEraseAllowed(clip))
                 {
-                    m_context->PushLayer(&parameters, nullptr);
+                    erased = PushClipErase(clip, GetClipRing(clip, radiusX, radiusY));
+                }
+                if (!erased && m_layerSkip[m_depth] == 0)
+                {
+                    const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(ToD2D(clip), mask,
+                        D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
+                    Ctx()->PushLayer(&parameters, nullptr);
                 }
                 if (InLayerBatch())
                 {
-                    ++g_batchCounts[4];
+                    ++g_batchCounts[erased ? 9 : 4];
                     ++g_batchCounts[7];
                 }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
+                if (gpuClip)
+                {
+                    m_clipState.gpuRound = true;
+                    m_clipState.gpuRoundAxis = axisAligned;
+                    m_clipState.gpuRoundRect = gpuRect;
+                    m_clipState.gpuRoundRadius = gpuRadius;
+                    m_clipState.gpuRoundLocal = DeviceRect{ clip.left, clip.top, clip.right, clip.bottom };
+                    m_clipState.gpuRoundLocalRadius = (std::min)(radiusX, radiusY);
+                    // Inverse of the device transform (world * dpi scale), in D2D row-vector layout.
+                    const float d = m_dpiScale;
+                    const float det = detLocal * d * d;
+                    const float i11 = m_transform.m22 * d / det;
+                    const float i12 = -m_transform.m12 * d / det;
+                    const float i21 = -m_transform.m21 * d / det;
+                    const float i22 = m_transform.m11 * d / det;
+                    const float tx = m_transform.dx * d;
+                    const float ty = m_transform.dy * d;
+                    float* inv = m_clipState.gpuRoundInv;
+                    inv[0] = i11;
+                    inv[1] = i12;
+                    inv[2] = i21;
+                    inv[3] = i22;
+                    inv[4] = -(tx * i11 + ty * i21);
+                    inv[5] = -(tx * i12 + ty * i22);
+                    ++g_gpuCounts[9];
+                }
+                if (nested)
+                {
+                    ++g_gpuCounts[(gpuClip || gpuKeep) ? 17 : 18];
+                }
+                if (!gpuClip && !gpuKeep && m_layerSkip[m_depth] != 2)
+                {
+                    if (GpuCanDraw())
+                    {
+                        ++g_gpuCounts[erased ? 19 : 20];
+                    }
+                    m_clipState.gpuBlocked = true;
+                }
+                TightenClipState(clip);
                 m_stack[m_depth++] = StackEntry::RoundedClip;
             }
 
@@ -841,23 +1187,156 @@ namespace RenderingBackend
                 const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(content, geometry.Get(),
                     D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
                 m_layerSkip[m_depth] = 0;
-                if (InLayerBatch() && DiagNoPushLayerEnabled())
+                bool erased = false;
+                // WINUI_IMMEDIATE_GPU_QUADS: a rectangle under a rotating transform (Clips3D turns those into paths) is
+                // applied by the shader like a rounded clip with radius 0, so the subtree stays on the GPU.
+                RectF gpuRect{};
+                float gpuInv[6]{};
+                const int gpuRectMode = (geometry && GpuCanDraw() && !(InLayerBatch() && DiagNoPushLayerEnabled())
+                    && RectFromPath(path, &gpuRect)) ? GpuRectClipMode(gpuRect, gpuInv) : 0;
+                if (gpuRectMode != 0)
                 {
-                    m_context->PushAxisAlignedClip(content, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    DeferClip(ToD2D(gpuRect), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                     m_layerSkip[m_depth] = 2;
                 }
-                else
+                else if (InLayerBatch() && DiagNoPushLayerEnabled())
                 {
-                    m_context->PushLayer(&parameters, nullptr);
+                    DeferClip(content, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                    m_layerSkip[m_depth] = 2;
+                }
+                else if (geometry && !path.nonZeroFill && ClipEraseAllowed(bounds))
+                {
+                    erased = PushClipErase(bounds, GetPathRing(path, geometry.Get(), bounds).Get());
+                }
+                else if (geometry && path.nonZeroFill && InLayerBatch() && ClipEraseEnabled())
+                {
+                    ++g_batchCounts[11];
+                }
+                if (!erased && m_layerSkip[m_depth] == 0)
+                {
+                    Ctx()->PushLayer(&parameters, nullptr);
                 }
                 if (InLayerBatch())
                 {
-                    ++g_batchCounts[4];
+                    ++g_batchCounts[erased ? 10 : 4];
                     ++g_batchCounts[8];
                 }
                 m_savedClipStates[m_depth] = m_clipState;
                 ++m_clipState.layers;
+                if (gpuRectMode == 1)
+                {
+                    m_clipState.gpuRound = true;
+                    m_clipState.gpuRoundAxis = m_transform.m12 == 0 && m_transform.m21 == 0 && m_transform.m11 > 0 && m_transform.m22 > 0;
+                    m_clipState.gpuRoundRect = ToDeviceBounds(gpuRect);
+                    m_clipState.gpuRoundRadius = 0;
+                    m_clipState.gpuRoundLocal = DeviceRect{ gpuRect.left, gpuRect.top, gpuRect.right, gpuRect.bottom };
+                    m_clipState.gpuRoundLocalRadius = 0;
+                    std::copy(gpuInv, gpuInv + 6, m_clipState.gpuRoundInv);
+                    ++g_gpuCounts[9];
+                }
+                if (m_layerSkip[m_depth] != 2)
+                {
+                    m_clipState.gpuBlocked = true;
+                }
+                TightenClipState(geometry ? bounds : RectF{});
                 m_stack[m_depth++] = StackEntry::GeometryClip;
+            }
+
+            // An axis-aligned rectangle path (Clips3D AppendRect): MoveTo, 3 LineTo, optional Close.
+            static bool RectFromPath(const PathData& path, RectF* rect) noexcept
+            {
+                if (path.pointCount != 4 || path.verbCount < 4 || path.verbCount > 5 || path.verbs[0] != PathVerb::MoveTo
+                    || path.verbs[1] != PathVerb::LineTo || path.verbs[2] != PathVerb::LineTo || path.verbs[3] != PathVerb::LineTo
+                    || (path.verbCount == 5 && path.verbs[4] != PathVerb::Close))
+                {
+                    return false;
+                }
+                const PointF* p = path.points;
+                const bool h = p[0].y == p[1].y && p[1].x == p[2].x && p[2].y == p[3].y && p[3].x == p[0].x;
+                const bool v = p[0].x == p[1].x && p[1].y == p[2].y && p[2].x == p[3].x && p[3].y == p[0].y;
+                if (!h && !v)
+                {
+                    return false;
+                }
+                *rect = RectF{ (std::min)(p[0].x, p[2].x), (std::min)(p[0].y, p[2].y), (std::max)(p[0].x, p[2].x), (std::max)(p[0].y, p[2].y) };
+                return rect->right > rect->left && rect->bottom > rect->top;
+            }
+
+            // How the shader can apply a rectangle clip (local space, current transform): 1 = it becomes the shader clip
+            // (inv = device -> rect-local), 2 = the current shader clip already lies inside it (keep), 0 = not possible.
+            // The shader holds one clip; both shapes are convex, so corner tests decide containment.
+            int GpuRectClipMode(const RectF& rect, float inv[6]) const noexcept
+            {
+                const Matrix3x2F& m = m_transform;
+                const float d = m_dpiScale;
+                const float detLocal = m.m11 * m.m22 - m.m12 * m.m21;
+                if (!(std::fabs(detLocal) > 1e-6f))
+                {
+                    return 0;
+                }
+                const float det = detLocal * d * d;
+                inv[0] = m.m22 * d / det;
+                inv[1] = -m.m12 * d / det;
+                inv[2] = -m.m21 * d / det;
+                inv[3] = m.m11 * d / det;
+                const float tx = m.dx * d;
+                const float ty = m.dy * d;
+                inv[4] = -(tx * inv[0] + ty * inv[2]);
+                inv[5] = -(tx * inv[1] + ty * inv[3]);
+                if (!m_clipState.gpuRound)
+                {
+                    return 1;
+                }
+                auto inside = [](const DeviceRect& r, float radius, float x, float y)
+                {
+                    constexpr float e = 0.01f;
+                    const DeviceRect grown{ r.left - e, r.top - e, r.right + e, r.bottom + e };
+                    return grown.RoundedContains(DeviceRect{ x, y, x, y }, radius);
+                };
+                // The new rect inside the current clip: the intersection is the new rect.
+                const float* o = m_clipState.gpuRoundInv;
+                bool rectInside = true;
+                const float xs[2] = { rect.left, rect.right };
+                const float ys[2] = { rect.top, rect.bottom };
+                for (float x : xs)
+                {
+                    for (float y : ys)
+                    {
+                        const float px = (x * m.m11 + y * m.m21 + m.dx) * d;
+                        const float py = (x * m.m12 + y * m.m22 + m.dy) * d;
+                        rectInside = rectInside && inside(m_clipState.gpuRoundLocal, m_clipState.gpuRoundLocalRadius,
+                            px * o[0] + py * o[2] + o[4], px * o[1] + py * o[3] + o[5]);
+                    }
+                }
+                if (rectInside)
+                {
+                    return 1;
+                }
+                // The current clip's bounding rect inside the new rect: the intersection is the current clip.
+                const float odet = o[0] * o[3] - o[1] * o[2];
+                if (!(std::fabs(odet) > 1e-12f))
+                {
+                    return 0;
+                }
+                const DeviceRect local{ rect.left, rect.top, rect.right, rect.bottom };
+                const DeviceRect& outer = m_clipState.gpuRoundLocal;
+                const float oxs[2] = { outer.left, outer.right };
+                const float oys[2] = { outer.top, outer.bottom };
+                for (float qx : oxs)
+                {
+                    for (float qy : oys)
+                    {
+                        const float ux = qx - o[4];
+                        const float uy = qy - o[5];
+                        const float px = (ux * o[3] - uy * o[2]) / odet;
+                        const float py = (-ux * o[1] + uy * o[0]) / odet;
+                        if (!inside(local, 0, px * inv[0] + py * inv[2] + inv[4], px * inv[1] + py * inv[3] + inv[5]))
+                        {
+                            return 0;
+                        }
+                    }
+                }
+                return 2;
             }
 
             void PopGeometryClip() noexcept override
@@ -869,6 +1348,7 @@ namespace RenderingBackend
             // like the target) clipped to the layer bounds; on pop it is drawn with a 4x4 perspective transform.
             void PushPerspectiveLayer(const RectF& bounds, const Matrix4x4F& matrix) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -905,12 +1385,13 @@ namespace RenderingBackend
                     {
                         slot.bitmap.Reset();
                     }
-                    m_context->PushAxisAlignedClip(D2D1::RectF(0, 0, 0, 0), D2D1_ANTIALIAS_MODE_ALIASED);
+                    Ctx()->PushAxisAlignedClip(D2D1::RectF(0, 0, 0, 0), D2D1_ANTIALIAS_MODE_ALIASED);
                     m_savedClipStates[m_depth] = m_clipState;
                     m_stack[m_depth++] = StackEntry::PerspectiveFailed;
                     return;
                 }
 
+                SyncD2D(); // outer deferred clips belong to the outer context
                 SavedPerspectiveState& saved = slot.saved;
                 saved.context = m_context;
                 saved.transform = m_transform;
@@ -952,13 +1433,13 @@ namespace RenderingBackend
                 m_context->SetDpi(96.0f * s, 96.0f * s);
                 m_context->SetTarget(slot.bitmap.Get());
                 m_context->BeginDraw();
-                m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                RawTransform(D2D1::Matrix3x2F::Identity());
                 m_transform = {};
                 m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
                 m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
                 m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
-                m_context->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
-                m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                Ctx()->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
+                Ctx()->Clear(D2D1::ColorF(0, 0, 0, 0));
                 m_clipState = ClipState{ DeviceRect{ static_cast<float>(m_damageBounds.left), static_cast<float>(m_damageBounds.top),
                     static_cast<float>(m_damageBounds.right), static_cast<float>(m_damageBounds.bottom) }, true, 0 };
                 // Opaque fills inside the layer are not opaque on the target.
@@ -967,6 +1448,7 @@ namespace RenderingBackend
 
             void PopPerspectiveLayer() noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -1006,7 +1488,7 @@ namespace RenderingBackend
                 m_damageBounds = saved.damageBounds;
                 m_damageUsesLayer = saved.damageUsesLayer;
                 m_opaqueCount = saved.opaqueCount;
-                m_context->SetTransform(ToD2D(m_transform));
+                RawTransform(ToD2D(m_transform));
                 if (FAILED(hr))
                 {
                     if (SUCCEEDED(m_perspectiveHr))
@@ -1019,8 +1501,9 @@ namespace RenderingBackend
                 D2D1_MATRIX_4X4_F perspective;
                 static_assert(sizeof(perspective.m) == sizeof(saved.matrix.m), "4x4 layout");
                 memcpy(perspective.m, saved.matrix.m, sizeof(perspective.m));
-                m_context->DrawBitmap(slot.bitmap.Get(), &rect, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, &rect, &perspective);
+                Ctx()->DrawBitmap(slot.bitmap.Get(), &rect, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, &rect, &perspective);
                 CountPrimitive(saved.bounds);
+                MarkDrawnAll();
             }
 
             // ---- retained layers ---- Content between BeginCachedLayer and EndCachedLayer is drawn by a second device
@@ -1033,6 +1516,7 @@ namespace RenderingBackend
 
             HRESULT BeginCachedLayer(uint64_t key, uint32_t pixelWidth, uint32_t pixelHeight, float rasterScale) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || m_inCachedLayer || m_perspectiveDepth > 0 || m_overflowDepth > 0 || pixelWidth == 0
                     || pixelHeight == 0 || !(rasterScale > 0))
                 {
@@ -1130,6 +1614,7 @@ namespace RenderingBackend
                     layer.height = pixelHeight;
                 }
 
+                SyncD2D(); // outer deferred clips belong to the outer context
                 CachedLayerSaved& saved = m_cachedSaved;
                 saved.key = key;
                 saved.atlas = atlasReady;
@@ -1222,7 +1707,7 @@ namespace RenderingBackend
                 m_layerBatchFirstLayer = false;
                 if (!skipState || !saved.noClip)
                 {
-                    m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                    RawTransform(D2D1::Matrix3x2F::Identity());
                 }
                 m_transform = {};
                 bool cleared = saved.noClip;
@@ -1237,13 +1722,13 @@ namespace RenderingBackend
                         m_brush->SetColor(D2D1::ColorF(0, 0, 0, 0));
                         m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED);
                         m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
-                        m_context->FillRectangle(slotRect, m_brush.Get());
+                        Ctx()->FillRectangle(slotRect, m_brush.Get());
                         cleared = true;
                     }
                     else
                     {
-                        m_context->PushAxisAlignedClip(slotRect, D2D1_ANTIALIAS_MODE_ALIASED);
-                        m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                        Ctx()->PushAxisAlignedClip(slotRect, D2D1_ANTIALIAS_MODE_ALIASED);
+                        Ctx()->Clear(D2D1::ColorF(0, 0, 0, 0));
                         m_context->PopAxisAlignedClip();
                     }
                 }
@@ -1255,21 +1740,24 @@ namespace RenderingBackend
                 }
                 if (!saved.noClip)
                 {
-                    m_context->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
+                    Ctx()->PushAxisAlignedClip(ToDips(m_damageBounds), D2D1_ANTIALIAS_MODE_ALIASED);
                 }
                 if (!cleared)
                 {
-                    m_context->Clear(D2D1::ColorF(0, 0, 0, 0));
+                    Ctx()->Clear(D2D1::ColorF(0, 0, 0, 0));
                 }
                 m_clipState = ClipState{ DeviceRect{ static_cast<float>(ox), static_cast<float>(oy), static_cast<float>(ox + pixelWidth),
                     static_cast<float>(oy + pixelHeight) }, true, 0 };
                 m_clipState.layers = 1;
                 m_inCachedLayer = true;
+                m_drawnEmpty = true;
+                m_drawnAll = false;
                 return S_OK;
             }
 
             void EndCachedLayer() noexcept override
             {
+                GpuBarrier();
                 if (!m_inCachedLayer)
                 {
                     return;
@@ -1330,10 +1818,10 @@ namespace RenderingBackend
                     m_context->SetTarget(saved.target.Get());
                     saved.target.Reset();
                     m_context->SetDpi(96.0f * m_dpiScale, 96.0f * m_dpiScale);
-                    m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                    RawTransform(D2D1::Matrix3x2F::Identity());
                     PushDamageClip();
                 }
-                m_context->SetTransform(ToD2D(m_transform));
+                RawTransform(ToD2D(m_transform));
                 if (FAILED(hr) || FAILED(copyHr))
                 {
                     ReleaseCachedLayer(saved.key);
@@ -1348,6 +1836,7 @@ namespace RenderingBackend
             uint64_t m_cachedCulled = 0;
             bool DrawCachedLayer(uint64_t key, const RectF& destination, float opacity) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || m_inCachedLayer)
                 {
                     return false;
@@ -1376,7 +1865,7 @@ namespace RenderingBackend
                 if (cullOpt)
                 {
                     D2D1_MATRIX_3X2_F cm;
-                    m_context->GetTransform(&cm);
+                    Ctx()->GetTransform(&cm);
                     const float xs[4] = { rect.left, rect.right, rect.left, rect.right };
                     const float ys[4] = { rect.top, rect.top, rect.bottom, rect.bottom };
                     float l = FLT_MAX, tp = FLT_MAX, rr = -FLT_MAX, bt = -FLT_MAX;
@@ -1398,7 +1887,7 @@ namespace RenderingBackend
                 if (nearestOpt)
                 {
                     D2D1_MATRIX_3X2_F m;
-                    m_context->GetTransform(&m);
+                    Ctx()->GetTransform(&m);
                     const float s = m_dpiScale;
                     const float px = (m.dx + rect.left * m._11) * s;
                     const float py = (m.dy + rect.top * m._22) * s;
@@ -1418,17 +1907,17 @@ namespace RenderingBackend
                 {
                     D2D1_RECT_F expanded, source;
                     AtlasRects(found->second, rect, expanded, source);
-                    m_context->DrawBitmap(m_atlasPages[static_cast<size_t>(found->second.page)].bitmap.Get(), &expanded, clampedOpacity,
+                    Ctx()->DrawBitmap(m_atlasPages[static_cast<size_t>(found->second.page)].bitmap.Get(), &expanded, clampedOpacity,
                         mode, &source, nullptr);
                 }
                 else if (found->second.allocW > found->second.width || found->second.allocH > found->second.height)
                 {
                     const D2D1_RECT_F source = SlackSource(found->second);
-                    m_context->DrawBitmap(found->second.bitmap.Get(), &rect, clampedOpacity, mode, &source, nullptr);
+                    Ctx()->DrawBitmap(found->second.bitmap.Get(), &rect, clampedOpacity, mode, &source, nullptr);
                 }
                 else
                 {
-                    m_context->DrawBitmap(found->second.bitmap.Get(), &rect, clampedOpacity, mode, nullptr, nullptr);
+                    Ctx()->DrawBitmap(found->second.bitmap.Get(), &rect, clampedOpacity, mode, nullptr, nullptr);
                 }
                 CountPrimitive(destination);
                 return true;
@@ -1472,6 +1961,12 @@ namespace RenderingBackend
             }
 
             // Diagnostics: inside the layer batch, skip opacity layers and turn mask layers into axis-aligned clips.
+            static bool ClipLookaheadEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CLIP_LOOKAHEAD", nullptr, 0) != 0;
+                return enabled;
+            }
+
             static bool DiagNoPushLayerEnabled() noexcept
             {
                 static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_PUSHLAYER", nullptr, 0) != 0;
@@ -1481,6 +1976,14 @@ namespace RenderingBackend
             static bool DiagNoLayerClipEnabled() noexcept
             {
                 static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_LAYER_CLIP", nullptr, 0) != 0;
+                return enabled;
+            }
+
+            // Batched cached layers: rounded/even-odd geometry clips over still-clear pixels use an axis-aligned clip and
+            // an erase of the outside on pop instead of a mask layer.
+            static bool ClipEraseEnabled() noexcept
+            {
+                static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CLIP_ERASE", nullptr, 0) != 0;
                 return enabled;
             }
 
@@ -1638,11 +2141,13 @@ namespace RenderingBackend
 
             void BeginCachedLayerBatch() noexcept override
             {
+                GpuBarrier();
                 m_layerBatch = m_frameActive && !m_inCachedLayer && AtlasEnabled();
             }
 
             void EndCachedLayerBatch() noexcept override
             {
+                GpuBarrier();
                 CloseLayerBatch();
                 m_layerBatch = false;
             }
@@ -1693,6 +2198,7 @@ namespace RenderingBackend
 
             void DrawCachedLayerBatch(const CachedLayerSprite* sprites, uint32_t count) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || m_inCachedLayer || m_overflowDepth > 0 || count == 0)
                 {
                     return;
@@ -1729,7 +2235,7 @@ namespace RenderingBackend
                                 sizeof(D2D1_RECT_F), sizeof(D2D1_RECT_U), 0, sizeof(D2D1_MATRIX_3X2_F))))
                         {
                             const D2D1_ANTIALIAS_MODE aa = m_context->GetAntialiasMode();
-                            m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                            RawTransform(D2D1::Matrix3x2F::Identity());
                             m_context->SetAntialiasMode(D2D1_ANTIALIAS_MODE_ALIASED); // required by DrawSpriteBatch
                             m_context3->DrawSpriteBatch(m_spriteBatch.Get(), page, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR,
                                 D2D1_SPRITE_OPTIONS_CLAMP_TO_SOURCE_RECTANGLE);
@@ -1745,8 +2251,8 @@ namespace RenderingBackend
                             const D2D1_RECT_U& s = m_spriteSource[i];
                             const D2D1_RECT_F source = D2D1::RectF(static_cast<float>(s.left), static_cast<float>(s.top),
                                 static_cast<float>(s.right), static_cast<float>(s.bottom));
-                            m_context->SetTransform(m_spriteTransform[i]);
-                            m_context->DrawBitmap(page, &m_spriteDest[i], 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, &source, nullptr);
+                            RawTransform(m_spriteTransform[i]);
+                            Ctx()->DrawBitmap(page, &m_spriteDest[i], 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, &source, nullptr);
                         }
                     }
                     m_spriteDest.clear();
@@ -1787,10 +2293,10 @@ namespace RenderingBackend
                     if (layer.page < 0)
                     {
                         flushRun();
-                        m_context->SetTransform(ToD2D(sprite.transform));
+                        RawTransform(ToD2D(sprite.transform));
                         const bool slackLayer = layer.allocW > layer.width || layer.allocH > layer.height;
                         const D2D1_RECT_F slackSource = SlackSource(layer);
-                        m_context->DrawBitmap(layer.bitmap.Get(), &rect, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR,
+                        Ctx()->DrawBitmap(layer.bitmap.Get(), &rect, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR,
                             slackLayer ? &slackSource : nullptr, nullptr);
                         CountPrimitive(sprite.destination);
                         continue;
@@ -1809,7 +2315,7 @@ namespace RenderingBackend
                 }
                 flushRun();
                 m_transform = savedTransform;
-                m_context->SetTransform(ToD2D(savedTransform));
+                RawTransform(ToD2D(savedTransform));
             }
 
             void ReleaseCachedLayer(uint64_t key) noexcept override
@@ -1825,6 +2331,7 @@ namespace RenderingBackend
 
             void FillPath(const PathData& path, const ColorF& color) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -1836,12 +2343,13 @@ namespace RenderingBackend
                     return;
                 }
                 m_brush->SetColor(ToD2D(color));
-                m_context->FillGeometry(geometry.Get(), m_brush.Get());
+                Ctx()->FillGeometry(geometry.Get(), m_brush.Get());
                 CountPrimitive(bounds);
             }
 
             void StrokePath(const PathData& path, float thickness, const ColorF& color) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || !(thickness > 0))
                 {
                     return;
@@ -1854,7 +2362,7 @@ namespace RenderingBackend
                 }
                 m_brush->SetColor(ToD2D(color));
                 // A null stroke style is D2D's default: solid, flat caps, miter joins (miter limit 10).
-                m_context->DrawGeometry(geometry.Get(), m_brush.Get(), thickness, nullptr);
+                Ctx()->DrawGeometry(geometry.Get(), m_brush.Get(), thickness, nullptr);
                 const float half = thickness / 2;
                 CountPrimitive({ bounds.left - half, bounds.top - half, bounds.right + half, bounds.bottom + half });
             }
@@ -1892,6 +2400,12 @@ namespace RenderingBackend
                 const RectF bounds{ rightToLeft ? x - advance : x, run.baselineOrigin.y - ascent,
                     rightToLeft ? x : x + advance, run.baselineOrigin.y + descent };
 
+                if (!DiagSkipTextEnabled() && GpuGlyphRun(run, glyphRun, color))
+                {
+                    CountPrimitive(bounds, run.fontEmSize / 2);
+                    return;
+                }
+                GpuBarrier();
                 // ClearType only over pixels known to be opaque (premultiplied target); grayscale otherwise.
                 const bool clearType = run.clearType && IsOverOpaqueFill(bounds);
                 if (clearType)
@@ -1905,13 +2419,13 @@ namespace RenderingBackend
                 }
                 else if (!run.useColorFont || !DrawColorGlyphRun(origin, glyphRun, color))
                 {
-                    m_context->DrawGlyphRun(origin, &glyphRun, m_brush.Get(), DWRITE_MEASURING_MODE_NATURAL);
+                    Ctx()->DrawGlyphRun(origin, &glyphRun, m_brush.Get(), DWRITE_MEASURING_MODE_NATURAL);
                 }
                 if (clearType)
                 {
                     m_context->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
                 }
-                CountPrimitive(bounds);
+                CountPrimitive(bounds, run.fontEmSize / 2); // glyph ink can overhang advance/ascent/descent
             }
 
             HRESULT EnsureBitmap(const BitmapSource& source) noexcept override
@@ -1983,6 +2497,7 @@ namespace RenderingBackend
 
             void DrawBitmap(uint64_t key, const RectF& destination, _In_opt_ const RectF* sourceRect, float opacity) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -1999,7 +2514,7 @@ namespace RenderingBackend
                     source = ToD2D(*sourceRect);
                 }
                 const D2D1_RECT_F destinationRect = ToD2D(destination);
-                m_context->DrawBitmap(found->second.bitmap.Get(), &destinationRect, clamped, D2D1_INTERPOLATION_MODE_LINEAR,
+                Ctx()->DrawBitmap(found->second.bitmap.Get(), &destinationRect, clamped, D2D1_INTERPOLATION_MODE_LINEAR,
                     sourceRect != nullptr ? &source : nullptr, nullptr);
                 CountPrimitive(destination);
             }
@@ -2018,6 +2533,7 @@ namespace RenderingBackend
 
             void FillRoundedRectangleGradient(const RectF& rect, float radiusX, float radiusY, const LinearGradientDesc& gradient) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -2029,11 +2545,11 @@ namespace RenderingBackend
                 }
                 if (radiusX > 0 && radiusY > 0)
                 {
-                    m_context->FillRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), brush.Get());
+                    Ctx()->FillRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), brush.Get());
                 }
                 else
                 {
-                    m_context->FillRectangle(ToD2D(rect), brush.Get());
+                    Ctx()->FillRectangle(ToD2D(rect), brush.Get());
                 }
                 if (IsOpaqueGradient(gradient))
                 {
@@ -2044,6 +2560,7 @@ namespace RenderingBackend
 
             void FillPathGradient(const PathData& path, const LinearGradientDesc& gradient) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -2059,12 +2576,13 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                m_context->FillGeometry(geometry.Get(), brush.Get());
+                Ctx()->FillGeometry(geometry.Get(), brush.Get());
                 CountPrimitive(bounds);
             }
 
             void DrawRoundedRectangleShadow(const RectF& rect, float radiusX, float radiusY, float blurRadius, const PointF& offset, const ColorF& color) noexcept override
             {
+                GpuBarrier();
                 const float width = rect.right - rect.left;
                 const float height = rect.bottom - rect.top;
                 if (!m_frameActive || !(width > 0) || !(height > 0) || !(color.a > 0) || !std::isfinite(offset.x) ||
@@ -2118,23 +2636,25 @@ namespace RenderingBackend
 
                 if (exact)
                 {
-                    m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                    RawTransform(D2D1::Matrix3x2F::Identity());
                     const D2D1_RECT_F destination = D2D1::RectF(deviceX / m_dpiScale, deviceY / m_dpiScale,
                         (deviceX + pixelWidth) / m_dpiScale, (deviceY + pixelHeight) / m_dpiScale);
-                    m_context->DrawBitmap(bitmap.Get(), &destination, 1.0f, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, nullptr, nullptr);
-                    m_context->SetTransform(ToD2D(m_transform));
+                    Ctx()->DrawBitmap(bitmap.Get(), &destination, 1.0f, D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, nullptr, nullptr);
+                    RawTransform(ToD2D(m_transform));
                 }
                 else
                 {
                     const D2D1_RECT_F destination = D2D1::RectF(bounds.left, bounds.top,
                         bounds.left + pixelWidth / key.scaleX, bounds.top + pixelHeight / key.scaleY);
-                    m_context->DrawBitmap(bitmap.Get(), &destination, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, nullptr);
+                    Ctx()->DrawBitmap(bitmap.Get(), &destination, 1.0f, D2D1_INTERPOLATION_MODE_LINEAR, nullptr, nullptr);
                 }
                 CountPrimitive(bounds);
+                MarkDrawnAll();
             }
 
             void BlurBackdrop(const RectF& rect, float radiusX, float radiusY, float blurRadius) noexcept override
             {
+                GpuBarrier();
                 // Inside a perspective layer the backdrop is not in the layer: skipped (reported by the walk).
                 if (!m_frameActive || !(rect.right > rect.left) || !(rect.bottom > rect.top) || !(blurRadius > 0) || m_perspectiveDepth > 0 || m_inCachedLayer)
                 {
@@ -2189,12 +2709,12 @@ namespace RenderingBackend
                 const D2D1_RECT_F imageRect = D2D1::RectF(
                     static_cast<float>(drawn.left - region.left) / m_dpiScale, static_cast<float>(drawn.top - region.top) / m_dpiScale,
                     static_cast<float>(drawn.right - region.left) / m_dpiScale, static_cast<float>(drawn.bottom - region.top) / m_dpiScale);
-                m_context->SetTransform(D2D1::Matrix3x2F::Identity());
+                RawTransform(D2D1::Matrix3x2F::Identity());
                 // The image rect's top-left lands at the target offset; BOUNDED copy leaves pixels outside it alone.
-                m_context->DrawImage(output.Get(),
+                Ctx()->DrawImage(output.Get(),
                     D2D1::Point2F(static_cast<float>(drawn.left) / m_dpiScale, static_cast<float>(drawn.top) / m_dpiScale), imageRect,
                     D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_COMPOSITE_MODE_BOUNDED_SOURCE_COPY);
-                m_context->SetTransform(ToD2D(m_transform));
+                RawTransform(ToD2D(m_transform));
                 m_backdropMasked->SetInput(1, nullptr);
                 m_backdropHoled->SetInput(1, nullptr);
 
@@ -2209,6 +2729,7 @@ namespace RenderingBackend
             // the context's clips and layers apply as for any draw. One small command list per call (the caret).
             void InvertRectangle(const RectF& rect, const ColorF& color) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || !(rect.right > rect.left) || !(rect.bottom > rect.top) || !(color.a > 0))
                 {
                     return;
@@ -2218,15 +2739,16 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                m_context->SetTransform(D2D1::Matrix3x2F::Identity());
-                m_context->DrawImage(shape.Get(), D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_COMPOSITE_MODE_MASK_INVERT);
-                m_context->SetTransform(ToD2D(m_transform));
+                RawTransform(D2D1::Matrix3x2F::Identity());
+                Ctx()->DrawImage(shape.Get(), D2D1_INTERPOLATION_MODE_NEAREST_NEIGHBOR, D2D1_COMPOSITE_MODE_MASK_INVERT);
+                RawTransform(ToD2D(m_transform));
                 ++m_churnDestroyed;
                 CountPrimitive(rect);
             }
 
             HRESULT ScrollPixels(const RectF& rect, int32_t dx, int32_t dy) noexcept override
             {
+                GpuBarrier();
                 if (m_frameActive)
                 {
                     return E_ILLEGAL_METHOD_CALL;
@@ -2300,11 +2822,13 @@ namespace RenderingBackend
                     return m_lost ? m_lostHr : E_ILLEGAL_METHOD_CALL;
                 }
 
+                GpuBarrier();
                 EndCachedLayer();
                 EndCachedLayerBatch();
                 UnwindStack();
                 PopDamageClip();
                 m_frameActive = false;
+                m_gpuFrameOk = false;
                 m_lastFrameMs = GetTickCount64();
                 m_trimmed = false;
                 const auto qpcUs = []() noexcept
@@ -2354,6 +2878,7 @@ namespace RenderingBackend
 
             HRESULT ReadPixels(_Out_writes_bytes_(bufferSize) uint8_t* buffer, uint32_t stride, uint32_t bufferSize) noexcept override
             {
+                GpuBarrier();
                 if (buffer == nullptr)
                 {
                     return E_POINTER;
@@ -2476,6 +3001,11 @@ namespace RenderingBackend
                 inventory.cachedObjectCount += shapeObjects;
                 inventory.cacheBytes += m_shapeGradientCount * GradientBytesEstimate + (m_strokeStyleCount + (m_uncachedStrokeStyle ? 1 : 0)) * BrushBytesEstimate;
                 inventory.uploadBytesThisFrame = m_uploadBytes;
+                inventory.scratchBytes = (m_staging ? targetBytes : 0) + (m_scrollScratch ? targetBytes : 0);
+                inventory.retainedLayerBytes = m_cachedLayerBytes;
+                inventory.glyphAtlasBytes = m_gpuAtlas ? static_cast<uint64_t>(GpuAtlasSize) * GpuAtlasSize : 0;
+                inventory.gpuBufferBytes = m_gpuVb ? static_cast<uint64_t>(GpuInstanceCapacity) * sizeof(GpuInstance) + 16 +
+                    m_gpuInstances.capacity() * sizeof(GpuInstance) : 0;
                 return inventory;
             }
 
@@ -2534,6 +3064,7 @@ namespace RenderingBackend
 
             void FillRoundedRectangleBrush(const RectF& rect, float radiusX, float radiusY, const BrushDesc& brush) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -2545,11 +3076,11 @@ namespace RenderingBackend
                 }
                 if (radiusX > 0 && radiusY > 0)
                 {
-                    m_context->FillRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), d2dBrush.Get());
+                    Ctx()->FillRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), d2dBrush.Get());
                 }
                 else
                 {
-                    m_context->FillRectangle(ToD2D(rect), d2dBrush.Get());
+                    Ctx()->FillRectangle(ToD2D(rect), d2dBrush.Get());
                 }
                 if (IsOpaqueShapeBrush(brush))
                 {
@@ -2560,6 +3091,7 @@ namespace RenderingBackend
 
             void FillPathBrush(const PathData& path, const BrushDesc& brush) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive)
                 {
                     return;
@@ -2571,7 +3103,7 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                m_context->FillGeometry(geometry.Get(), d2dBrush.Get());
+                Ctx()->FillGeometry(geometry.Get(), d2dBrush.Get());
                 CountPrimitive(bounds);
             }
 
@@ -2597,6 +3129,7 @@ namespace RenderingBackend
             void StrokeRoundedRectangleBrush(const RectF& rect, float radiusX, float radiusY, float thickness, const BrushDesc& brush,
                 _In_opt_ const StrokeStyleDesc* style) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || !(thickness > 0))
                 {
                     return;
@@ -2616,27 +3149,28 @@ namespace RenderingBackend
                     {
                         // Dashes follow the four-Bezier outline Composition strokes (from the rightmost point,
                         // clockwise): D2D's analytic ellipse distributes dash lengths slightly differently.
-                        m_context->DrawGeometry(bezierEllipse.Get(), d2dBrush.Get(), thickness, strokeStyle);
+                        Ctx()->DrawGeometry(bezierEllipse.Get(), d2dBrush.Get(), thickness, strokeStyle);
                     }
                     else
                     {
                         // An ellipse geometry (like Composition's ellipse), so a dash pattern starts at the rightmost point.
-                        m_context->DrawEllipse(ellipse, d2dBrush.Get(), thickness, strokeStyle);
+                        Ctx()->DrawEllipse(ellipse, d2dBrush.Get(), thickness, strokeStyle);
                     }
                 }
                 else if (radiusX > 0 && radiusY > 0)
                 {
-                    m_context->DrawRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), d2dBrush.Get(), thickness, strokeStyle);
+                    Ctx()->DrawRoundedRectangle(D2D1::RoundedRect(ToD2D(rect), radiusX, radiusY), d2dBrush.Get(), thickness, strokeStyle);
                 }
                 else
                 {
-                    m_context->DrawRectangle(ToD2D(rect), d2dBrush.Get(), thickness, strokeStyle);
+                    Ctx()->DrawRectangle(ToD2D(rect), d2dBrush.Get(), thickness, strokeStyle);
                 }
                 CountPrimitive(InflateStroke(rect, thickness, style));
             }
 
             void StrokePathBrush(const PathData& path, float thickness, const BrushDesc& brush, _In_opt_ const StrokeStyleDesc* style) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || !(thickness > 0))
                 {
                     return;
@@ -2648,12 +3182,13 @@ namespace RenderingBackend
                 {
                     return;
                 }
-                m_context->DrawGeometry(geometry.Get(), d2dBrush.Get(), thickness, GetStrokeStyle(style, thickness));
+                Ctx()->DrawGeometry(geometry.Get(), d2dBrush.Get(), thickness, GetStrokeStyle(style, thickness));
                 CountPrimitive(InflateStroke(bounds, thickness, style));
             }
 
             void DrawGlyphRunBrush(const GlyphRunDesc& run, const BrushDesc& brush) noexcept override
             {
+                GpuBarrier();
                 if (!m_frameActive || run.fontFace == nullptr || !(run.fontEmSize > 0) || run.glyphCount == 0 ||
                     run.glyphIndices == nullptr || run.glyphAdvances == nullptr)
                 {
@@ -2672,7 +3207,7 @@ namespace RenderingBackend
                 glyphRun.glyphAdvances = run.glyphAdvances;
                 glyphRun.glyphOffsets = reinterpret_cast<const DWRITE_GLYPH_OFFSET*>(run.glyphOffsets);
                 glyphRun.bidiLevel = run.bidiLevel;
-                m_context->DrawGlyphRun(D2D1::Point2F(run.baselineOrigin.x, run.baselineOrigin.y), &glyphRun, d2dBrush.Get(),
+                Ctx()->DrawGlyphRun(D2D1::Point2F(run.baselineOrigin.x, run.baselineOrigin.y), &glyphRun, d2dBrush.Get(),
                     DWRITE_MEASURING_MODE_NATURAL);
 
                 float advance = 0;
@@ -2683,7 +3218,7 @@ namespace RenderingBackend
                 const float x = run.baselineOrigin.x;
                 const bool rightToLeft = (run.bidiLevel & 1) != 0;
                 CountPrimitive({ rightToLeft ? x - advance : x, run.baselineOrigin.y - run.fontEmSize,
-                    rightToLeft ? x : x + advance, run.baselineOrigin.y + run.fontEmSize / 2 });
+                    rightToLeft ? x : x + advance, run.baselineOrigin.y + run.fontEmSize / 2 }, run.fontEmSize / 2);
             }
 
             // Back to an offscreen target, keeping the last frame so "outside the damage keeps the previous frame" holds.
@@ -2746,6 +3281,7 @@ namespace RenderingBackend
                 m_targetTexture.Reset();
                 m_staging.Reset();
                 m_scrollScratch.Reset();
+                m_gpuRtv.Reset();
                 ReleaseBackdrop();
                 m_perspectiveUsed = 0;
                 ReleaseUnusedPerspectiveSlots();
@@ -2845,7 +3381,8 @@ namespace RenderingBackend
 
                 // Outside the dirty rects, flip-model Present1 carries the previous frame forward into the new buffer.
                 DXGI_PRESENT_PARAMETERS parameters{};
-                if (!m_frameFullDamage)
+                static const bool s_noDirtyPresent = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_NO_DIRTY_PRESENT", nullptr, 0) != 0;
+                if (!m_frameFullDamage && !s_noDirtyPresent)
                 {
                     parameters.DirtyRectsCount = dirtyCount;
                     parameters.pDirtyRects = dirty;
@@ -2988,13 +3525,13 @@ namespace RenderingBackend
                 {
                     const D2D1_LAYER_PARAMETERS1 parameters = D2D1::LayerParameters1(D2D1::InfiniteRect(), m_damageGeometry.Get(),
                         D2D1_ANTIALIAS_MODE_ALIASED, D2D1::IdentityMatrix(), 1.0f, nullptr, D2D1_LAYER_OPTIONS1_NONE);
-                    m_context->PushLayer(&parameters, nullptr);
+                    Ctx()->PushLayer(&parameters, nullptr);
                 }
                 else
                 {
                     // m_damage[0] is empty when all damage fell outside the target: everything is clipped away.
                     const PixelRect rect = m_damageCount == 1 ? m_damage[0] : PixelRect{};
-                    m_context->PushAxisAlignedClip(ToDips(rect), D2D1_ANTIALIAS_MODE_ALIASED);
+                    Ctx()->PushAxisAlignedClip(ToDips(rect), D2D1_ANTIALIAS_MODE_ALIASED);
                 }
             }
 
@@ -3026,6 +3563,13 @@ namespace RenderingBackend
                     return; // unbalanced pop; ignored rather than corrupting D2D's stack
                 }
                 --m_depth;
+                // A deferred clip that no D2D call needed was never pushed to D2D.
+                const bool unrealized = m_d2dPending[m_depth] && m_firstPending <= m_depth;
+                m_d2dPending[m_depth] = false;
+                if (m_firstPending >= m_depth)
+                {
+                    m_firstPending = MaxStackDepth;
+                }
                 if (expected == StackEntry::Perspective)
                 {
                     EndPerspective();
@@ -3040,14 +3584,24 @@ namespace RenderingBackend
                     {
                         if (skip == 2)
                         {
-                            m_context->PopAxisAlignedClip();
+                            if (!unrealized)
+                            {
+                                m_context->PopAxisAlignedClip();
+                            }
+                        }
+                        else if (skip == 3)
+                        {
+                            PopClipErase(m_depth);
                         }
                         return;
                     }
                 }
                 if (expected == StackEntry::Clip || expected == StackEntry::PerspectiveFailed)
                 {
-                    m_context->PopAxisAlignedClip();
+                    if (!unrealized)
+                    {
+                        m_context->PopAxisAlignedClip();
+                    }
                 }
                 else
                 {
@@ -3064,10 +3618,39 @@ namespace RenderingBackend
                 }
             }
 
-            // Overdraw estimate: the primitive's transformed bounds, in pixels, clipped to the damage bounds.
-            void CountPrimitive(const RectF& rect) noexcept
+            // Overdraw estimate: the primitive's transformed bounds, in pixels, clipped to the damage bounds. Inside a cached
+            // layer it also grows the drawn region (clip erase), with overhang (local units) for ink outside rect.
+            void CountPrimitive(const RectF& rect, float overhang = 0.0f) noexcept
             {
                 ++m_stats.primitiveCount;
+                double minX, minY, maxX, maxY;
+                DeviceBounds(rect, &minX, &minY, &maxX, &maxY);
+                if (m_inCachedLayer)
+                {
+                    if (overhang > 0)
+                    {
+                        double oMinX, oMinY, oMaxX, oMaxY;
+                        DeviceBounds({ rect.left - overhang, rect.top - overhang, rect.right + overhang, rect.bottom + overhang },
+                            &oMinX, &oMinY, &oMaxX, &oMaxY);
+                        NoteDrawn(oMinX, oMinY, oMaxX, oMaxY);
+                    }
+                    else
+                    {
+                        NoteDrawn(minX, minY, maxX, maxY);
+                    }
+                }
+                minX = std::fmax(minX, m_damageBounds.left);
+                minY = std::fmax(minY, m_damageBounds.top);
+                maxX = std::fmin(maxX, m_damageBounds.right);
+                maxY = std::fmin(maxY, m_damageBounds.bottom);
+                if (maxX > minX && maxY > minY)
+                {
+                    m_stats.paintedPixels += static_cast<uint64_t>((maxX - minX) * (maxY - minY) + 0.5);
+                }
+            }
+
+            void DeviceBounds(const RectF& rect, _Out_ double* minXOut, _Out_ double* minYOut, _Out_ double* maxXOut, _Out_ double* maxYOut) const noexcept
+            {
                 const Matrix3x2F& m = m_transform;
                 const float xs[] = { rect.left, rect.right };
                 const float ys[] = { rect.top, rect.bottom };
@@ -3084,14 +3667,225 @@ namespace RenderingBackend
                         maxY = std::fmax(maxY, py);
                     }
                 }
-                minX = std::fmax(minX, m_damageBounds.left);
-                minY = std::fmax(minY, m_damageBounds.top);
-                maxX = std::fmin(maxX, m_damageBounds.right);
-                maxY = std::fmin(maxY, m_damageBounds.bottom);
-                if (maxX > minX && maxY > minY)
+                *minXOut = minX;
+                *minYOut = minY;
+                *maxXOut = maxX;
+                *maxYOut = maxY;
+            }
+
+            // Clip erase: the device-pixel bounds of everything drawn into the current cached layer so far.
+            void NoteDrawn(double minX, double minY, double maxX, double maxY) noexcept
+            {
+                if (!(maxX > minX) || !(maxY > minY))
                 {
-                    m_stats.paintedPixels += static_cast<uint64_t>((maxX - minX) * (maxY - minY) + 0.5);
+                    if (std::isnan(minX) || std::isnan(minY) || std::isnan(maxX) || std::isnan(maxY))
+                    {
+                        m_drawnAll = true;
+                    }
+                    return;
                 }
+                if (m_clipState.known)
+                {
+                    minX = std::fmax(minX, m_clipState.clip.left);
+                    minY = std::fmax(minY, m_clipState.clip.top);
+                    maxX = std::fmin(maxX, m_clipState.clip.right);
+                    maxY = std::fmin(maxY, m_clipState.clip.bottom);
+                    if (!(maxX > minX) || !(maxY > minY))
+                    {
+                        return;
+                    }
+                }
+                if (m_drawnEmpty)
+                {
+                    m_drawnL = minX;
+                    m_drawnT = minY;
+                    m_drawnR = maxX;
+                    m_drawnB = maxY;
+                    m_drawnEmpty = false;
+                    return;
+                }
+                m_drawnL = std::fmin(m_drawnL, minX);
+                m_drawnT = std::fmin(m_drawnT, minY);
+                m_drawnR = std::fmax(m_drawnR, maxX);
+                m_drawnB = std::fmax(m_drawnB, maxY);
+            }
+
+            // Unknown extent: bounded by the current clip when that is known.
+            void MarkDrawnAll() noexcept
+            {
+                if (!m_inCachedLayer)
+                {
+                    return;
+                }
+                if (m_clipState.known)
+                {
+                    NoteDrawn(m_clipState.clip.left, m_clipState.clip.top, m_clipState.clip.right, m_clipState.clip.bottom);
+                }
+                else
+                {
+                    m_drawnAll = true;
+                }
+            }
+
+            // Mask clips also bound drawing by their (world) bounds; conservative for the ClearType opaque tracking,
+            // which only applies outside layers.
+            void TightenClipState(const RectF& bounds) noexcept
+            {
+                if (m_transform.m12 == 0 && m_transform.m21 == 0)
+                {
+                    m_clipState.clip = m_clipState.clip.Intersect(ToDeviceBounds(bounds));
+                }
+                else if (GpuQuadsEnabled() && m_clipState.layers != 0)
+                {
+                    // Inside a mask layer the clip state is only an upper bound (opaque tracking is off), so the
+                    // device bounding box of the rotated clip keeps GPU instances scissorable.
+                    m_clipState.clip = m_clipState.clip.Intersect(ToDeviceBounds(bounds));
+                }
+                else
+                {
+                    m_clipState.known = false;
+                }
+            }
+
+            // Ring inflation (local units) around the clip shape; the erase covers it, so it must be pristine too.
+            static constexpr float ClipEraseInflate = 2.0f;
+
+            // A mask clip can become an axis-aligned clip plus an erase of the content outside the shape when the pixels
+            // under the clip (and its ring) are still the slot clear: O = D * (1 - coverage) then equals the mask layer.
+            bool ClipEraseAllowed(const RectF& clip) noexcept
+            {
+                if (!InLayerBatch() || !ClipEraseEnabled())
+                {
+                    return false;
+                }
+                const Matrix3x2F& m = m_transform;
+                bool ok = true;
+                if (m.m12 != 0 || m.m21 != 0 || m_perspectiveDepth != 0)
+                {
+                    ok = false;
+                    ++g_batchCounts[12];
+                }
+                else if (m_drawnAll)
+                {
+                    ok = false;
+                    ++g_batchCounts[13];
+                }
+                else if (!m_drawnEmpty)
+                {
+                    double minX, minY, maxX, maxY;
+                    DeviceBounds({ clip.left - ClipEraseInflate, clip.top - ClipEraseInflate, clip.right + ClipEraseInflate,
+                        clip.bottom + ClipEraseInflate }, &minX, &minY, &maxX, &maxY);
+                    constexpr double margin = 1.0;
+                    ok = minX - margin >= m_drawnR || maxX + margin <= m_drawnL || minY - margin >= m_drawnB || maxY + margin <= m_drawnT;
+                    if (!ok)
+                    {
+                        ++g_batchCounts[14];
+                    }
+                }
+                if (!ok)
+                {
+                    ++g_batchCounts[11];
+                }
+                return ok;
+            }
+
+            // Pushes the axis-aligned clip and records the ring to erase on pop. False (nothing pushed) without a ring.
+            bool PushClipErase(const RectF& clip, ID2D1Geometry* ring) noexcept
+            {
+                if (ring == nullptr)
+                {
+                    ++g_batchCounts[11];
+                    return false;
+                }
+                Ctx()->PushAxisAlignedClip(ToD2D(clip), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+                m_eraseRing[m_depth] = ring;
+                m_eraseTransform[m_depth] = m_transform;
+                m_layerSkip[m_depth] = 3;
+                return true;
+            }
+
+            void PopClipErase(uint32_t depth) noexcept
+            {
+                m_context->PopAxisAlignedClip();
+                ComPtr<ID2D1Geometry> ring = std::move(m_eraseRing[depth]);
+                if (!ring)
+                {
+                    return;
+                }
+                RawTransform(ToD2D(m_eraseTransform[depth]));
+                m_brush->SetColor(D2D1::ColorF(0, 0, 0, 0));
+                m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+                Ctx()->FillGeometry(ring.Get(), m_brush.Get());
+                m_context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_SOURCE_OVER);
+                RawTransform(ToD2D(m_transform));
+            }
+
+            ComPtr<ID2D1Geometry> CreateRing(const RectF& bounds, ID2D1Geometry* shape) noexcept
+            {
+                ComPtr<ID2D1RectangleGeometry> outer;
+                if (shape == nullptr || FAILED(m_factory->CreateRectangleGeometry(D2D1::RectF(bounds.left - ClipEraseInflate,
+                    bounds.top - ClipEraseInflate, bounds.right + ClipEraseInflate, bounds.bottom + ClipEraseInflate), &outer)))
+                {
+                    return nullptr;
+                }
+                ID2D1Geometry* parts[] = { outer.Get(), shape };
+                ComPtr<ID2D1GeometryGroup> group;
+                if (FAILED(m_factory->CreateGeometryGroup(D2D1_FILL_MODE_ALTERNATE, parts, 2, &group)))
+                {
+                    return nullptr;
+                }
+                ++m_counters.geometriesCreated;
+                ++m_churnCreated;
+                ComPtr<ID2D1Geometry> ring;
+                group.As(&ring);
+                return ring;
+            }
+
+            // The ring for a rounded clip just returned by GetClipGeometry (so it is in the cache).
+            ID2D1Geometry* GetClipRing(const RectF& rect, float radiusX, float radiusY) noexcept
+            {
+                const float rx = radiusX > 0 ? radiusX : 0.0f;
+                const float ry = radiusY > 0 ? radiusY : 0.0f;
+                for (uint32_t i = 0; i < m_clipGeometryCount; ++i)
+                {
+                    ClipGeometryEntry& entry = m_clipGeometries[i];
+                    if (entry.rect.left == rect.left && entry.rect.top == rect.top && entry.rect.right == rect.right &&
+                        entry.rect.bottom == rect.bottom && entry.radiusX == rx && entry.radiusY == ry)
+                    {
+                        if (!entry.ring)
+                        {
+                            entry.ring = CreateRing(rect, entry.geometry.Get());
+                        }
+                        return entry.ring.Get();
+                    }
+                }
+                return nullptr;
+            }
+
+            // The ring for an even-odd path clip; cached with the path when it has a cache key.
+            ComPtr<ID2D1Geometry> GetPathRing(const PathData& path, ID2D1PathGeometry* geometry, const RectF& bounds) noexcept
+            {
+                if (path.cacheKey != 0)
+                {
+                    for (uint32_t i = 0; i < m_pathGeometryCount; ++i)
+                    {
+                        PathGeometryEntry& entry = m_pathGeometries[i];
+                        if (entry.key == path.cacheKey && entry.nonZeroFill == path.nonZeroFill && entry.geometry.Get() == geometry)
+                        {
+                            if (!entry.ring)
+                            {
+                                entry.ring = CreateRing(bounds, geometry);
+                            }
+                            return entry.ring;
+                        }
+                    }
+                }
+                ComPtr<ID2D1Geometry> ring = CreateRing(bounds, geometry);
+                if (ring)
+                {
+                    ++m_churnDestroyed; // used for this clip only
+                }
+                return ring;
             }
 
             ComPtr<IDWriteTextFormat> GetTextFormat(const TextStyle& style) noexcept
@@ -3839,6 +4633,526 @@ namespace RenderingBackend
                 return entry.style.Get();
             }
 
+            // ---- WINUI_IMMEDIATE_GPU_QUADS ----
+            // Solid fills, strokes and monochrome glyph runs become instanced quads drawn with D3D into the target, in
+            // painter order with D2D: the first instance after D2D work flushes D2D, and any D2D draw first submits the
+            // queued instances. Only outside D2D layers, cached layers and perspective, with at most one damage rect.
+            HRESULT EnsureGpu() noexcept
+            {
+                if (m_gpuTried)
+                {
+                    return m_gpuReady ? S_OK : E_FAIL;
+                }
+                m_gpuTried = true;
+                if (m_device->GetFeatureLevel() < D3D_FEATURE_LEVEL_10_0)
+                {
+                    return E_FAIL;
+                }
+                const GpuShaderBytecode& bytecode = GetGpuShaderBytecode();
+                IFC_RETURN(bytecode.hr);
+                ID3DBlob* const vs = bytecode.vs;
+                ID3DBlob* const ps = bytecode.ps;
+                IFC_RETURN(m_device->CreateVertexShader(vs->GetBufferPointer(), vs->GetBufferSize(), nullptr, &m_gpuVs));
+                IFC_RETURN(m_device->CreatePixelShader(ps->GetBufferPointer(), ps->GetBufferSize(), nullptr, &m_gpuPs));
+                const char* semantics[] = { "RECT", "MAT", "PARAM", "COLOR", "SCISSOR", "RCLIP", "EXTRA", "CINV", "CINVP" };
+                D3D11_INPUT_ELEMENT_DESC elements[ARRAYSIZE(semantics)]{};
+                for (UINT i = 0; i < ARRAYSIZE(semantics); ++i)
+                {
+                    elements[i] = { semantics[i], 0, DXGI_FORMAT_R32G32B32A32_FLOAT, 0, i * 16, D3D11_INPUT_PER_INSTANCE_DATA, 1 };
+                }
+                IFC_RETURN(m_device->CreateInputLayout(elements, ARRAYSIZE(elements), vs->GetBufferPointer(), vs->GetBufferSize(), &m_gpuLayout));
+
+                D3D11_BUFFER_DESC vb{};
+                vb.ByteWidth = GpuInstanceCapacity * sizeof(GpuInstance);
+                vb.Usage = D3D11_USAGE_DYNAMIC;
+                vb.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+                vb.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+                IFC_RETURN(m_device->CreateBuffer(&vb, nullptr, &m_gpuVb));
+                m_gpuVbOffset = GpuInstanceCapacity; // the first map discards
+                D3D11_BUFFER_DESC cb{};
+                cb.ByteWidth = 16;
+                cb.Usage = D3D11_USAGE_DEFAULT;
+                cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+                IFC_RETURN(m_device->CreateBuffer(&cb, nullptr, &m_gpuCb));
+
+                D3D11_BLEND_DESC blend{};
+                blend.RenderTarget[0].BlendEnable = TRUE;
+                blend.RenderTarget[0].SrcBlend = D3D11_BLEND_ONE;
+                blend.RenderTarget[0].DestBlend = D3D11_BLEND_INV_SRC_ALPHA;
+                blend.RenderTarget[0].BlendOp = D3D11_BLEND_OP_ADD;
+                blend.RenderTarget[0].SrcBlendAlpha = D3D11_BLEND_ONE;
+                blend.RenderTarget[0].DestBlendAlpha = D3D11_BLEND_INV_SRC_ALPHA;
+                blend.RenderTarget[0].BlendOpAlpha = D3D11_BLEND_OP_ADD;
+                blend.RenderTarget[0].RenderTargetWriteMask = D3D11_COLOR_WRITE_ENABLE_ALL;
+                IFC_RETURN(m_device->CreateBlendState(&blend, &m_gpuBlend));
+                D3D11_RASTERIZER_DESC raster{};
+                raster.FillMode = D3D11_FILL_SOLID;
+                raster.CullMode = D3D11_CULL_NONE;
+                raster.DepthClipEnable = TRUE;
+                IFC_RETURN(m_device->CreateRasterizerState(&raster, &m_gpuRaster));
+                D3D11_DEPTH_STENCIL_DESC depth{};
+                IFC_RETURN(m_device->CreateDepthStencilState(&depth, &m_gpuDepth));
+                D3D11_SAMPLER_DESC sampler{};
+                sampler.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+                sampler.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+                sampler.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+                sampler.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+                sampler.MaxLOD = D3D11_FLOAT32_MAX;
+                IFC_RETURN(m_device->CreateSamplerState(&sampler, &m_gpuSampler));
+                m_gpuInstances.reserve(GpuInstanceCapacity);
+                if (!GpuTextEnabled())
+                {
+                    m_gpuReady = true;
+                    return S_OK;
+                }
+
+                D3D11_TEXTURE2D_DESC atlas{};
+                atlas.Width = GpuAtlasSize;
+                atlas.Height = GpuAtlasSize;
+                atlas.MipLevels = 1;
+                atlas.ArraySize = 1;
+                atlas.Format = DXGI_FORMAT_A8_UNORM;
+                atlas.SampleDesc.Count = 1;
+                atlas.Usage = D3D11_USAGE_DEFAULT;
+                atlas.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+                IFC_RETURN(m_device->CreateTexture2D(&atlas, nullptr, &m_gpuAtlas));
+                IFC_RETURN(m_device->CreateShaderResourceView(m_gpuAtlas.Get(), nullptr, &m_gpuAtlasSrv));
+                IFC_RETURN(m_d2dDevice->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &m_gpuTextContext));
+                m_gpuTextContext->SetDpi(96.0f, 96.0f);
+                m_gpuTextContext->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+                IFC_RETURN(m_gpuTextContext->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &m_gpuTextBrush));
+                ComPtr<IDXGISurface> surface;
+                IFC_RETURN(m_gpuAtlas.As(&surface));
+                const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+                    D2D1::PixelFormat(DXGI_FORMAT_A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED), 96.0f, 96.0f);
+                IFC_RETURN(m_gpuTextContext->CreateBitmapFromDxgiSurface(surface.Get(), &properties, &m_gpuAtlasBitmap));
+                m_gpuTextContext->SetTarget(m_gpuAtlasBitmap.Get());
+                m_gpuTextContext->BeginDraw();
+                m_gpuTextContext->Clear(D2D1::ColorF(0, 0, 0, 0));
+                IFC_RETURN(m_gpuTextContext->EndDraw());
+                m_gpuReady = true;
+                return S_OK;
+            }
+
+            // Called at the end of BeginFrame.
+            void GpuBeginFrame() noexcept
+            {
+                m_gpuFrameOk = false;
+                m_gpuD2DDirty = true;
+                if (!GpuQuadsEnabled())
+                {
+                    return;
+                }
+                if (FAILED(EnsureGpu()) || m_damageCount > 1)
+                {
+                    ++g_gpuCounts[11];
+                    ++g_gpuCounts[m_damageCount > 1 ? 12 : 13];
+                    return;
+                }
+                if (!m_gpuRtv && FAILED(m_device->CreateRenderTargetView(m_targetTexture.Get(), nullptr, &m_gpuRtv)))
+                {
+                    ++g_gpuCounts[11];
+                    return;
+                }
+                if (m_gpuViewport[0] != static_cast<float>(m_width) || m_gpuViewport[1] != static_cast<float>(m_height))
+                {
+                    m_gpuViewport[0] = static_cast<float>(m_width);
+                    m_gpuViewport[1] = static_cast<float>(m_height);
+                    const float data[4] = { m_gpuViewport[0], m_gpuViewport[1], static_cast<float>(GpuAtlasSize), static_cast<float>(GpuAtlasSize) };
+                    m_d3dContext->UpdateSubresource(m_gpuCb.Get(), 0, nullptr, data, 0, 0);
+                }
+                const PixelRect damage = m_damageCount == 1 ? m_damage[0] : PixelRect{};
+                m_gpuDamage = DeviceRect{ static_cast<float>(damage.left), static_cast<float>(damage.top),
+                    static_cast<float>(damage.right), static_cast<float>(damage.bottom) };
+                m_gpuFrameOk = true;
+            }
+
+            bool GpuCanDraw() const noexcept
+            {
+                return m_gpuFrameOk && !m_inCachedLayer && m_perspectiveDepth == 0 && m_overflowDepth == 0 && m_clipState.known &&
+                    !m_clipState.gpuBlocked && !m_damageUsesLayer;
+            }
+
+            // Appends an instance with the current scissor and rounded clip; nullptr when the clip is empty.
+            GpuInstance* GpuAppend() noexcept
+            {
+                const DeviceRect scissor = m_clipState.clip.Intersect(m_gpuDamage);
+                if (!(scissor.right > scissor.left) || !(scissor.bottom > scissor.top))
+                {
+                    return nullptr;
+                }
+                if (m_gpuD2DDirty)
+                {
+                    m_context->Flush();
+                    m_gpuD2DDirty = false;
+                    ++g_gpuCounts[4];
+                }
+                if (m_gpuInstances.size() >= GpuInstanceCapacity)
+                {
+                    GpuSubmit();
+                }
+                m_gpuInstances.emplace_back();
+                GpuInstance& instance = m_gpuInstances.back();
+                instance.scissor[0] = scissor.left;
+                instance.scissor[1] = scissor.top;
+                instance.scissor[2] = scissor.right;
+                instance.scissor[3] = scissor.bottom;
+                instance.extra[0] = -1;
+                if (m_clipState.gpuRound)
+                {
+                    instance.rclip[0] = m_clipState.gpuRoundLocal.left;
+                    instance.rclip[1] = m_clipState.gpuRoundLocal.top;
+                    instance.rclip[2] = m_clipState.gpuRoundLocal.right;
+                    instance.rclip[3] = m_clipState.gpuRoundLocal.bottom;
+                    instance.extra[0] = m_clipState.gpuRoundLocalRadius;
+                    std::copy(m_clipState.gpuRoundInv, m_clipState.gpuRoundInv + 4, instance.cinv);
+                    instance.cinvp[0] = m_clipState.gpuRoundInv[4];
+                    instance.cinvp[1] = m_clipState.gpuRoundInv[5];
+                }
+                return &instance;
+            }
+
+            static void GpuSetColor(GpuInstance& instance, const ColorF& color) noexcept
+            {
+                const float a = color.a >= 0 ? (color.a <= 1 ? color.a : 1.0f) : 0.0f;
+                instance.color[0] = color.r * a;
+                instance.color[1] = color.g * a;
+                instance.color[2] = color.b * a;
+                instance.color[3] = a;
+            }
+
+            // Solid fill (thickness 0) or centered stroke of a rect with uniform corner radius.
+            bool GpuShape(const RectF& rect, float radiusX, float radiusY, float thickness, const ColorF& color) noexcept
+            {
+                if (!m_gpuFrameOk)
+                {
+                    return false;
+                }
+                const bool rounded = radiusX > 0 && radiusY > 0 && !DiagSquareRectsEnabled();
+                if (!GpuCanDraw() || (rounded && radiusX != radiusY) || !(rect.right > rect.left) || !(rect.bottom > rect.top))
+                {
+                    ++g_gpuCounts[7];
+                    return false;
+                }
+                if (!(color.a > 0))
+                {
+                    return true;
+                }
+                GpuInstance* instance = GpuAppend();
+                if (instance == nullptr)
+                {
+                    return true;
+                }
+                const float d = m_dpiScale;
+                instance->rect[0] = rect.left;
+                instance->rect[1] = rect.top;
+                instance->rect[2] = rect.right;
+                instance->rect[3] = rect.bottom;
+                instance->m[0] = m_transform.m11 * d;
+                instance->m[1] = m_transform.m12 * d;
+                instance->m[2] = m_transform.m21 * d;
+                instance->m[3] = m_transform.m22 * d;
+                instance->p[0] = m_transform.dx * d;
+                instance->p[1] = m_transform.dy * d;
+                instance->p[2] = rounded ? radiusX : 0.0f;
+                instance->p[3] = thickness > 0 ? 1.0f : 0.0f;
+                instance->extra[1] = thickness;
+                GpuSetColor(*instance, color);
+                ++g_gpuCounts[thickness > 0 ? 1 : 0];
+                return true;
+            }
+
+            bool GpuAllocateGlyphSlot(uint32_t width, uint32_t height, uint32_t* u, uint32_t* v) noexcept
+            {
+                const uint32_t shelfHeight = (height + 7) & ~7u;
+                for (GpuShelf& shelf : m_gpuShelves)
+                {
+                    if (shelf.h == shelfHeight && shelf.x + width <= GpuAtlasSize)
+                    {
+                        *u = shelf.x;
+                        *v = shelf.y;
+                        shelf.x += width;
+                        return true;
+                    }
+                }
+                if (m_gpuShelfBottom + shelfHeight > GpuAtlasSize)
+                {
+                    return false;
+                }
+                m_gpuShelves.push_back({ m_gpuShelfBottom, shelfHeight, width });
+                *u = 0;
+                *v = m_gpuShelfBottom;
+                m_gpuShelfBottom += shelfHeight;
+                return true;
+            }
+
+            void GpuResetAtlas() noexcept
+            {
+                GpuSubmit(); // queued glyph instances sample the old contents
+                m_gpuGlyphs.clear();
+                m_gpuShelves.clear();
+                m_gpuShelfBottom = 0;
+                m_gpuTextContext->BeginDraw();
+                m_gpuTextDrawing = true;
+                m_gpuTextContext->SetTransform(D2D1::Matrix3x2F::Identity());
+                m_gpuTextContext->Clear(D2D1::ColorF(0, 0, 0, 0));
+                ++g_gpuCounts[6];
+            }
+
+            // Monochrome run under a uniform positive-scale transform: rasterized once (grayscale, quarter-pixel x phase)
+            // into the A8 atlas, then drawn as a device-pixel quad.
+            // useColorFont only allows color; runs from faces with color tables stay on D2D (layers, SVG, bitmaps).
+            bool GpuIsColorFace(IDWriteFontFace* face) noexcept
+            {
+                if (face != m_gpuLastFace.Get())
+                {
+                    ComPtr<IDWriteFontFace2> face2;
+                    m_gpuLastFaceIsColor = SUCCEEDED(face->QueryInterface(IID_PPV_ARGS(&face2))) && face2->IsColorFont();
+                    m_gpuLastFace = face;
+                }
+                return m_gpuLastFaceIsColor;
+            }
+
+            bool GpuGlyphRun(const GlyphRunDesc& run, const DWRITE_GLYPH_RUN& glyphRun, const ColorF& color) noexcept
+            {
+                if (!m_gpuFrameOk || !m_gpuAtlas)
+                {
+                    return false;
+                }
+                const bool canDraw = GpuCanDraw();
+                const bool colorFace = canDraw && run.useColorFont && GpuIsColorFace(glyphRun.fontFace);
+                // Rotated (similarity) transforms rasterize the run axis-aligned at the transform's scale and sample
+                // the atlas bilinearly through a rotated quad.
+                const bool rotated = (m_transform.m12 != 0 || m_transform.m21 != 0) &&
+                    m_transform.m11 == m_transform.m22 && m_transform.m12 == -m_transform.m21;
+                if (!canDraw || colorFace || (!rotated && (m_transform.m12 != 0 || m_transform.m21 != 0 || !(m_transform.m11 > 0) ||
+                    m_transform.m11 != m_transform.m22)))
+                {
+                    ++g_gpuCounts[8];
+                    ++g_gpuCounts[!canDraw ? 14 : colorFace ? 15 : 16];
+                    if (!canDraw)
+                    {
+                        // Diagnostic: per-condition counts of why the state gate failed (reported as "last [...]").
+                        g_gpuLastGlyphTransform[0] += m_gpuFrameOk ? 0.0f : 1.0f;
+                        g_gpuLastGlyphTransform[1] += m_inCachedLayer ? 1.0f : 0.0f;
+                        g_gpuLastGlyphTransform[2] += (m_perspectiveDepth != 0 || m_overflowDepth != 0) ? 1.0f : 0.0f;
+                        g_gpuLastGlyphTransform[3] += m_clipState.known ? 0.0f : 1.0f;
+                        g_gpuLastGlyphTransform[4] += m_clipState.gpuBlocked ? 1.0f : 0.0f;
+                        g_gpuLastGlyphTransform[5] += m_damageUsesLayer ? 1.0f : 0.0f;
+                    }
+                    return false;
+                }
+                const float rawScale = (rotated ? std::sqrt(m_transform.m11 * m_transform.m11 + m_transform.m12 * m_transform.m12) : m_transform.m11) * m_dpiScale;
+                // Rotation makes the scale jitter in the last bits; quantize it so cached rasters are reused (the quad
+                // transform absorbs the residual).
+                const float s = rotated ? std::round(rawScale * 256.0f) / 256.0f : rawScale;
+                if (!(s > 0))
+                {
+                    ++g_gpuCounts[8];
+                    return false;
+                }
+                const float deviceX = (run.baselineOrigin.x * m_transform.m11 + run.baselineOrigin.y * m_transform.m21 + m_transform.dx) * m_dpiScale;
+                const float deviceY = (run.baselineOrigin.x * m_transform.m12 + run.baselineOrigin.y * m_transform.m22 + m_transform.dy) * m_dpiScale;
+                const float baseX = rotated ? deviceX : std::floor(deviceX);
+                const float phase = rotated ? 0.0f : std::floor((deviceX - baseX) * 4.0f) / 4.0f;
+                const float baseY = rotated ? deviceY : std::floor(deviceY + 0.5f);
+
+                uint64_t hash = 14695981039346656037ull;
+                const auto mix = [&hash](const void* data, size_t bytes) noexcept
+                {
+                    const auto* p = static_cast<const uint8_t*>(data);
+                    for (size_t i = 0; i < bytes; ++i)
+                    {
+                        hash = (hash ^ p[i]) * 1099511628211ull;
+                    }
+                };
+                const void* face = run.fontFace;
+                mix(&face, sizeof(face));
+                mix(&run.fontEmSize, sizeof(run.fontEmSize));
+                mix(&s, sizeof(s));
+                mix(&phase, sizeof(phase));
+                mix(&glyphRun.bidiLevel, sizeof(glyphRun.bidiLevel));
+                mix(&run.glyphCount, sizeof(run.glyphCount));
+                mix(run.glyphIndices, sizeof(*run.glyphIndices) * run.glyphCount);
+                mix(run.glyphAdvances, sizeof(*run.glyphAdvances) * run.glyphCount);
+                if (glyphRun.glyphOffsets != nullptr)
+                {
+                    mix(glyphRun.glyphOffsets, sizeof(*glyphRun.glyphOffsets) * run.glyphCount);
+                }
+
+                GpuGlyphEntry entry{};
+                const auto found = m_gpuGlyphs.find(hash);
+                if (found != m_gpuGlyphs.end())
+                {
+                    entry = found->second;
+                }
+                else
+                {
+                    if (!m_gpuTextDrawing)
+                    {
+                        m_gpuTextContext->BeginDraw();
+                        m_gpuTextDrawing = true;
+                    }
+                    const D2D1_POINT_2F origin = D2D1::Point2F(phase / s, 0);
+                    m_gpuTextContext->SetTransform(D2D1::Matrix3x2F::Scale(s, s));
+                    D2D1_RECT_F bounds{};
+                    if (FAILED(m_gpuTextContext->GetGlyphRunWorldBounds(origin, &glyphRun, DWRITE_MEASURING_MODE_NATURAL, &bounds)))
+                    {
+                        ++g_gpuCounts[8];
+                        return false;
+                    }
+                    if (bounds.right > bounds.left && bounds.bottom > bounds.top)
+                    {
+                        const int x0 = static_cast<int>(std::floor(bounds.left)) - 1;
+                        const int y0 = static_cast<int>(std::floor(bounds.top)) - 1;
+                        const int x1 = static_cast<int>(std::ceil(bounds.right)) + 1;
+                        const int y1 = static_cast<int>(std::ceil(bounds.bottom)) + 1;
+                        const uint32_t width = static_cast<uint32_t>(x1 - x0);
+                        const uint32_t height = static_cast<uint32_t>(y1 - y0);
+                        if (width > 1024 || height > 256)
+                        {
+                            ++g_gpuCounts[8];
+                            return false;
+                        }
+                        uint32_t u = 0, v = 0;
+                        if (!GpuAllocateGlyphSlot(width, height, &u, &v))
+                        {
+                            GpuResetAtlas();
+                            if (!GpuAllocateGlyphSlot(width, height, &u, &v))
+                            {
+                                ++g_gpuCounts[8];
+                                return false;
+                            }
+                        }
+                        m_gpuTextContext->SetTransform(D2D1::Matrix3x2F::Scale(s, s) *
+                            D2D1::Matrix3x2F::Translation(static_cast<float>(static_cast<int>(u) - x0), static_cast<float>(static_cast<int>(v) - y0)));
+                        m_gpuTextContext->DrawGlyphRun(origin, &glyphRun, m_gpuTextBrush.Get(), DWRITE_MEASURING_MODE_NATURAL);
+                        entry = GpuGlyphEntry{ static_cast<uint16_t>(u), static_cast<uint16_t>(v), static_cast<uint16_t>(width),
+                            static_cast<uint16_t>(height), static_cast<int16_t>(x0), static_cast<int16_t>(y0), 0 };
+                        ++g_gpuCounts[5];
+                    }
+                    m_gpuGlyphs.emplace(hash, entry);
+                }
+                if (entry.w == 0 || !(color.a > 0))
+                {
+                    return true; // no ink
+                }
+                GpuInstance* instance = GpuAppend();
+                if (instance == nullptr)
+                {
+                    return true;
+                }
+                if (rotated)
+                {
+                    instance->rect[0] = entry.ox;
+                    instance->rect[1] = entry.oy;
+                    instance->rect[2] = instance->rect[0] + entry.w;
+                    instance->rect[3] = instance->rect[1] + entry.h;
+                    const float k = m_dpiScale / s;
+                    instance->m[0] = m_transform.m11 * k;
+                    instance->m[1] = m_transform.m12 * k;
+                    instance->m[2] = m_transform.m21 * k;
+                    instance->m[3] = m_transform.m22 * k;
+                    instance->p[0] = baseX;
+                    instance->p[1] = baseY;
+                    instance->p[3] = 3;
+                }
+                else
+                {
+                    instance->rect[0] = baseX + entry.ox;
+                    instance->rect[1] = baseY + entry.oy;
+                    instance->rect[2] = instance->rect[0] + entry.w;
+                    instance->rect[3] = instance->rect[1] + entry.h;
+                    instance->m[0] = 1;
+                    instance->m[3] = 1;
+                    instance->p[3] = 2;
+                }
+                instance->extra[2] = entry.u;
+                instance->extra[3] = entry.v;
+                GpuSetColor(*instance, color);
+                ++g_gpuCounts[2];
+                return true;
+            }
+
+            void GpuSubmit() noexcept
+            {
+                if (m_gpuTextDrawing)
+                {
+                    m_gpuTextContext->EndDraw();
+                    m_gpuTextDrawing = false;
+                }
+                const uint32_t total = static_cast<uint32_t>(m_gpuInstances.size());
+                if (total == 0)
+                {
+                    return;
+                }
+                ID3D11DeviceContext* c = m_d3dContext.Get();
+                const UINT stride = sizeof(GpuInstance);
+                const UINT offset = 0;
+                ID3D11Buffer* vb = m_gpuVb.Get();
+                ID3D11Buffer* cb = m_gpuCb.Get();
+                ID3D11ShaderResourceView* srv = m_gpuAtlasSrv.Get();
+                ID3D11RenderTargetView* rtv = m_gpuRtv.Get();
+                const D3D11_VIEWPORT viewport{ 0, 0, m_gpuViewport[0], m_gpuViewport[1], 0, 1 };
+                c->IASetInputLayout(m_gpuLayout.Get());
+                c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+                c->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
+                c->VSSetShader(m_gpuVs.Get(), nullptr, 0);
+                c->VSSetConstantBuffers(0, 1, &cb);
+                c->GSSetShader(nullptr, nullptr, 0);
+                c->PSSetShader(m_gpuPs.Get(), nullptr, 0);
+                c->PSSetConstantBuffers(0, 1, &cb);
+                c->PSSetShaderResources(0, 1, &srv);
+                ID3D11SamplerState* sampler = m_gpuSampler.Get();
+                c->PSSetSamplers(0, 1, &sampler);
+                c->RSSetState(m_gpuRaster.Get());
+                c->RSSetViewports(1, &viewport);
+                c->OMSetBlendState(m_gpuBlend.Get(), nullptr, 0xffffffff);
+                c->OMSetDepthStencilState(m_gpuDepth.Get(), 0);
+                c->OMSetRenderTargets(1, &rtv, nullptr);
+                uint32_t done = 0;
+                while (done < total)
+                {
+                    const uint32_t count = (std::min)(total - done, GpuInstanceCapacity);
+                    D3D11_MAP mode = D3D11_MAP_WRITE_NO_OVERWRITE;
+                    if (m_gpuVbOffset + count > GpuInstanceCapacity)
+                    {
+                        mode = D3D11_MAP_WRITE_DISCARD;
+                        m_gpuVbOffset = 0;
+                    }
+                    D3D11_MAPPED_SUBRESOURCE mapped{};
+                    if (FAILED(c->Map(vb, 0, mode, 0, &mapped)))
+                    {
+                        break;
+                    }
+                    memcpy(static_cast<GpuInstance*>(mapped.pData) + m_gpuVbOffset, m_gpuInstances.data() + done, count * sizeof(GpuInstance));
+                    c->Unmap(vb, 0);
+                    c->DrawInstanced(4, count, 0, m_gpuVbOffset);
+                    m_gpuVbOffset += count;
+                    done += count;
+                    ++g_gpuCounts[3];
+                }
+                ID3D11ShaderResourceView* nullSrv = nullptr;
+                c->PSSetShaderResources(0, 1, &nullSrv);
+                c->OMSetRenderTargets(0, nullptr, nullptr);
+                m_gpuInstances.clear();
+            }
+
+            // Before any D2D draw on the target: queued instances go first, and the next instance must flush D2D.
+            void GpuBarrier() noexcept
+            {
+                if (!m_gpuFrameOk)
+                {
+                    return;
+                }
+                GpuSubmit();
+                m_gpuD2DDirty = true;
+                if (m_frameActive && m_clipState.gpuRound)
+                {
+                    ++g_gpuCounts[10];
+                }
+            }
+
             // Second device context on the same ID2D1Device, for rendering intermediates while the main context is
             // inside BeginDraw with clips and layers pushed.
             HRESULT EnsureAuxContext() noexcept
@@ -4214,6 +5528,7 @@ namespace RenderingBackend
                         break;
                     }
                     const D2D1_POINT_2F layerOrigin = D2D1::Point2F(layer->baselineOriginX, layer->baselineOriginY);
+                    SyncD2D();
                     switch (layer->glyphImageFormat)
                     {
                     case DWRITE_GLYPH_IMAGE_FORMATS_PNG:
@@ -4231,7 +5546,7 @@ namespace RenderingBackend
                         // COLR layers use their palette color; 0xFFFF (and non-color glyphs) use the run color.
                         m_brush->SetColor(layer->paletteIndex == 0xFFFF ? runColor :
                             D2D1::ColorF(layer->runColor.r, layer->runColor.g, layer->runColor.b, layer->runColor.a));
-                        m_context->DrawGlyphRun(layerOrigin, &layer->glyphRun, m_brush.Get(), layer->measuringMode);
+                        Ctx()->DrawGlyphRun(layerOrigin, &layer->glyphRun, m_brush.Get(), layer->measuringMode);
                         break;
                     }
                 }
@@ -4466,7 +5781,20 @@ namespace RenderingBackend
             uint32_t m_damageGeometryObjects = 0;
 
             StackEntry m_stack[MaxStackDepth]{};
-            uint8_t m_layerSkip[MaxStackDepth]{}; // diagnostics: 1 = layer skipped, 2 = replaced by an axis-aligned clip
+            uint8_t m_layerSkip[MaxStackDepth]{}; // 1 = layer skipped, 2 = replaced by an axis-aligned clip, 3 = clip erase
+            // Deferred axis-aligned clips (see SyncD2D); entries at or above m_firstPending are not yet pushed to D2D.
+            bool m_d2dPending[MaxStackDepth]{};
+            D2D1_RECT_F m_pendingClip[MaxStackDepth]{};
+            D2D1_MATRIX_3X2_F m_pendingXform[MaxStackDepth]{};
+            D2D1_ANTIALIAS_MODE m_pendingAA[MaxStackDepth]{};
+            uint32_t m_firstPending = MaxStackDepth;
+            bool m_d2dXformDirty = false;
+            ComPtr<ID2D1Geometry> m_eraseRing[MaxStackDepth];
+            Matrix3x2F m_eraseTransform[MaxStackDepth]{};
+            // Device-pixel bounds drawn into the current cached layer (clip erase); m_drawnAll = unknown extent.
+            double m_drawnL = 0, m_drawnT = 0, m_drawnR = 0, m_drawnB = 0;
+            bool m_drawnEmpty = true;
+            bool m_drawnAll = false;
             uint32_t m_depth = 0;
             uint32_t m_overflowDepth = 0;
 
@@ -4480,6 +5808,50 @@ namespace RenderingBackend
 
             ComPtr<ID2D1DeviceContext> m_auxContext;
             ComPtr<ID2D1SolidColorBrush> m_auxBrush;
+
+            // WINUI_IMMEDIATE_GPU_QUADS state.
+            struct GpuGlyphEntry
+            {
+                uint16_t u, v, w, h;
+                int16_t ox, oy; // device-pixel offset of the slot from the snapped baseline origin
+                uint32_t generation;
+            };
+            struct GpuShelf
+            {
+                uint32_t y, h, x;
+            };
+            static constexpr uint32_t GpuAtlasSize = 2048;
+            static constexpr uint32_t GpuInstanceCapacity = 8192;
+            bool m_gpuTried = false;
+            bool m_gpuReady = false;
+            bool m_gpuFrameOk = false;
+            bool m_gpuD2DDirty = true;
+            bool m_gpuTextDrawing = false;
+            uint32_t m_gpuVbOffset = 0;
+            uint32_t m_gpuAtlasGeneration = 1;
+            uint32_t m_gpuShelfBottom = 0;
+            float m_gpuViewport[2] = {};
+            DeviceRect m_gpuDamage{};
+            std::vector<GpuInstance> m_gpuInstances;
+            std::vector<GpuShelf> m_gpuShelves;
+            std::unordered_map<uint64_t, GpuGlyphEntry> m_gpuGlyphs;
+            ComPtr<IDWriteFontFace> m_gpuLastFace;
+            bool m_gpuLastFaceIsColor = false;
+            ComPtr<ID3D11VertexShader> m_gpuVs;
+            ComPtr<ID3D11PixelShader> m_gpuPs;
+            ComPtr<ID3D11InputLayout> m_gpuLayout;
+            ComPtr<ID3D11Buffer> m_gpuVb;
+            ComPtr<ID3D11Buffer> m_gpuCb;
+            ComPtr<ID3D11BlendState> m_gpuBlend;
+            ComPtr<ID3D11RasterizerState> m_gpuRaster;
+            ComPtr<ID3D11DepthStencilState> m_gpuDepth;
+            ComPtr<ID3D11SamplerState> m_gpuSampler;
+            ComPtr<ID3D11RenderTargetView> m_gpuRtv;
+            ComPtr<ID3D11Texture2D> m_gpuAtlas;
+            ComPtr<ID3D11ShaderResourceView> m_gpuAtlasSrv;
+            ComPtr<ID2D1Bitmap1> m_gpuAtlasBitmap;
+            ComPtr<ID2D1DeviceContext> m_gpuTextContext;
+            ComPtr<ID2D1SolidColorBrush> m_gpuTextBrush;
             ComPtr<IDWriteFactory4> m_dwriteFactory4;
             ComPtr<ID2D1DeviceContext4> m_context4;
             bool m_colorInterfacesQueried = false;
@@ -4531,6 +5903,10 @@ namespace RenderingBackend
         if (!created)
         {
             return E_OUTOFMEMORY;
+        }
+        if (GpuQuadsEnabled())
+        {
+            PrewarmGpuShaders();
         }
         IFC_RETURN(created->Initialize(mode, device, options));
         painter = std::move(created);

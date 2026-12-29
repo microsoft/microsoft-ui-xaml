@@ -78,6 +78,7 @@ static class SceneFactory
         SceneId.Minimal => new MinimalScene(options),
         SceneId.LargeCanvas => new LargeCanvasScene(options),
         SceneId.ScrollPhysics => new ScrollPhysicsScene(options),
+        SceneId.LiveGrid => new LiveGridScene(options),
         _ => new SettingsScene(options),
     };
 }

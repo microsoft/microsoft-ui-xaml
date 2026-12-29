@@ -597,7 +597,108 @@ void ImmediateRenderer::OnIslandPresented(_Inout_ IslandState& state, uint32_t f
 
 bool ImmediateRenderer::NeedsFrame() const noexcept
 {
-    return m_independent->recoveryPending;
+    return m_independent->recoveryPending || m_independent->pipelineFailed.load(std::memory_order_relaxed);
+}
+
+void ImmediateRenderer::PipelineThreadMain()
+{
+    IGNOREHR(SetThreadDescription(GetCurrentThread(), L"WinUI immediate pipeline thread"));
+    IndependentState& s = *m_independent;
+    std::unique_lock<std::mutex> lock(s.pipeMutex);
+    for (;;)
+    {
+        s.pipeCv.wait(lock, [&] { return s.pipeStop || s.pipeJob; });
+        if (!s.pipeJob)
+        {
+            break;
+        }
+        std::function<void()> job = std::move(s.pipeJob);
+        s.pipeJob = nullptr;
+        lock.unlock();
+        job();
+        job = nullptr; // releases the job's display list copy off the UI thread
+        lock.lock();
+        s.pipeBusy = false;
+        s.pipeCv.notify_all();
+    }
+}
+
+int64_t ImmediateRenderer::WaitForPipelineIdle() noexcept
+{
+    IndependentState& s = *m_independent;
+    std::unique_lock<std::mutex> lock(s.pipeMutex);
+    if (!s.pipeBusy)
+    {
+        return 0;
+    }
+    const int64_t start = QpcMicroseconds();
+    s.pipeCv.wait(lock, [&] { return !s.pipeBusy; });
+    return QpcMicroseconds() - start;
+}
+
+void ImmediateRenderer::StopPipelineThread() noexcept
+{
+    IndependentState& s = *m_independent;
+    WaitForPipelineIdle();
+    {
+        std::lock_guard<std::mutex> lock(s.pipeMutex);
+        s.pipeStop = true;
+    }
+    s.pipeCv.notify_all();
+    if (s.pipeThread != nullptr)
+    {
+        WaitForSingleObject(s.pipeThread, INFINITE);
+        CloseHandle(s.pipeThread);
+        s.pipeThread = nullptr;
+    }
+    s.pipeResultPending = false;
+}
+
+// UI thread, worker idle: applies the last job's result (failure handling and capture that the inline path does
+// right after painting).
+void ImmediateRenderer::CompletePipelineFrame(uint32_t frameNumber)
+{
+    IndependentState& s = *m_independent;
+    UNREFERENCED_PARAMETER(frameNumber);
+    if (!s.pipeResultPending)
+    {
+        return;
+    }
+    s.pipeResultPending = false;
+    s.pipelineFailed = false;
+    m_elementsRendered += s.pipeRendered;
+    const HRESULT hr = ApplyDeviceLostSimulation(s.pipeHr, s.pipeFrame);
+    IslandState* target = nullptr;
+    for (auto& entry : m_islands)
+    {
+        if (entry.second.get() == s.pipeIsland)
+        {
+            target = entry.second.get();
+        }
+    }
+    if (FAILED(hr))
+    {
+        if (FILE* statsFile = GetStatsFile())
+        {
+            fprintf(statsFile, "# paint-failed frame %u hr 0x%08X (pipeline)\n", s.pipeFrame, static_cast<unsigned int>(hr));
+            fflush(statsFile);
+        }
+        if (IsDeviceLost(hr))
+        {
+            s.renderThreadLoss = hr; // the next RenderIsland calls OnDeviceLost, releases resources and recreates the device
+        }
+        else if (target)
+        {
+            target->fullDamage = true;
+            target->records.clear();
+            target->scrollers.clear();
+        }
+        return;
+    }
+    if (target && !GetCapturePath().empty() && target->swapChain)
+    {
+        LOG_IF_FAILED(CapturePresentedBuffer(target->swapChain.Get(), GetCapturePath().c_str()));
+    }
 }
 
 void ImmediateRenderer::StartRenderThreadIfNeeded()
@@ -653,6 +754,7 @@ void ImmediateRenderer::RenderThreadMain()
         {
             break;
         }
+        WaitForPipelineIdle();
         bool any = false;
         const int64_t now = QpcMicroseconds();
         for (auto& entry : m_islands)

@@ -54,11 +54,36 @@ using Microsoft::WRL::ComPtr;
 namespace RenderingBackend
 {
     extern uint64_t g_layerBitmapAllocs; // D2DPainter.cpp
-    extern uint64_t g_batchCounts[9]; // D2DPainter.cpp
+    extern uint64_t g_batchCounts[15]; // D2DPainter.cpp
+    extern uint64_t g_gpuCounts[21];
+    extern float g_gpuLastGlyphTransform[6];   // D2DPainter.cpp
 }
 
 namespace
 {
+    // WINUI_IMMEDIATE_CLIP_LOOKAHEAD stats: rounded clips seen, squared (no corner reached), blocked by a matching rounded
+    // fill, blocked by other ink in a corner, blocked by unknown ink / perspective, rotated clip transform.
+    uint64_t g_clipLookahead[6] = {};
+    uint64_t g_clipLookBlockType[64] = {};
+    char g_clipLookSample[256] = {}; // diag: first blocked example per stats window // diag: blocker CommandType (+32 when the blocker covers the whole clip rect)
+
+    bool IsClipLookaheadEnabled() noexcept
+    {
+        static const bool enabled = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CLIP_LOOKAHEAD", nullptr, 0) != 0;
+        return enabled;
+    }
+
+    // WINUI_IMMEDIATE_CLIP_LOOKAHEAD_TOL: DIPs the corner arcs may trim off child ink and still be replaced by the rect (0 = exact).
+    float ClipLookaheadTolerance() noexcept
+    {
+        static const float tolerance = []
+        {
+            wchar_t value[32]{};
+            return GetEnvironmentVariableW(L"WINUI_IMMEDIATE_CLIP_LOOKAHEAD_TOL", value, ARRAYSIZE(value)) != 0 ? std::max(0.0f, static_cast<float>(_wtof(value))) : 0.0f;
+        }();
+        return tolerance;
+    }
+
     constexpr uint32_t c_maxDamageRects = 32;
     constexpr uint32_t c_maxRawDamageRects = 256;
 
@@ -143,6 +168,20 @@ namespace
         return s_fullWalk;
     }
 
+    // Ablation (Mode Lab "what each optimization brings"): WINUI_IMMEDIATE_NO_DAMAGE=1 repaints the whole surface every
+    // painted frame; WINUI_IMMEDIATE_NO_SCROLL_BLIT=1 repaints scrolled content instead of shifting last frame's pixels.
+    bool IsDamageDisabled()
+    {
+        static const bool s_off = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_NO_DAMAGE", nullptr, 0) != 0;
+        return s_off;
+    }
+
+    bool IsScrollBlitDisabled()
+    {
+        static const bool s_off = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_NO_SCROLL_BLIT", nullptr, 0) != 0;
+        return s_off;
+    }
+
     // ---- retained layers ---- WINUI_IMMEDIATE_RETAINED_LAYERS=1 caches each independent (animating) layer's subtree in a
     // painter bitmap in element space and draws it with one transformed bitmap draw per frame (painters that support it).
     // WINUI_IMMEDIATE_REUSE_TRANSFORMED=1: a clean leaf whose ancestors' transform changed (e.g. the TextBlock inside a
@@ -165,7 +204,12 @@ namespace
     // 5 cmd check, 6 group, 7 folded, 8 reused-same, 9 reused-moved.
     uint32_t g_reuseReasons[18] = {};
     // WINUI_IMMEDIATE_WALK_PROFILE: reuse failures keyed by (reason << 16) | KnownTypeIndex.
-    std::unordered_map<uint32_t, uint32_t> g_reuseByType;
+    // Built on first use: a global map allocates in its constructor, which fail-fasts DLL load under UsePrivateHeap.
+    std::unordered_map<uint32_t, uint32_t>& ReuseByType()
+    {
+        static std::unordered_map<uint32_t, uint32_t> map;
+        return map;
+    }
 
     // Diagnostics (WINUI_IMMEDIATE_WALK_PROFILE=1, printed with WINUI_IMMEDIATE_STATS): exclusive Walk() time per element
     // type; reused subtrees are tallied under type 0xFFFF.
@@ -179,7 +223,12 @@ namespace
         uint64_t ticks = 0;
         uint32_t count = 0;
     };
-    std::unordered_map<uint32_t, WalkProfileEntry> g_walkProfile;
+    // Built on first use (see ReuseByType).
+    std::unordered_map<uint32_t, WalkProfileEntry>& WalkProfile()
+    {
+        static std::unordered_map<uint32_t, WalkProfileEntry> map;
+        return map;
+    }
     // Exclusive phase times inside Walk() for Border elements (children excluded).
     uint64_t g_walkPhase[10] = {};
     // Sub-phases of ProbeIndependent (all elements): 0 opacity, 1 transform model + tracks, 2 render0 eval, 3 progress ring,
@@ -188,6 +237,8 @@ namespace
     // ReplayCommands (ticks; glyphs inside rebuilds are also counted in 2): 0 top-level replay, 1 retained layers incl.
     // rebuilds, 2 rebuilds, 3 glyph runs, 4 geometry clip push/pop, 5 other draws, 6 sprite flush; 7 glyph run count.
     uint64_t g_drawPhase[8] = {};
+    // ---- blocking ---- thread cycles of draw phases 0 (total), 1 (prepass/retained), 2 (rebuilds), 6 (flush).
+    uint64_t g_drawPhaseCycles[8] = {};
     // BeginCachedLayer ticks (layer storage allocation + target setup), outside the rebuild phase.
     uint64_t g_layerBeginTicks = 0;
     // EndCachedLayer ticks (EndDraw on the cache context = GPU submit), inside the rebuild phase.
@@ -262,7 +313,7 @@ namespace
             LARGE_INTEGER now;
             QueryPerformanceCounter(&now);
             const uint64_t total = static_cast<uint64_t>(now.QuadPart) - start;
-            WalkProfileEntry& e = g_walkProfile[type];
+            WalkProfileEntry& e = WalkProfile()[type];
             e.ticks += total - (std::min)(childTicks, total);
             ++e.count;
             s_current = outer;
@@ -272,6 +323,13 @@ namespace
             }
         }
     };
+
+    // WINUI_IMMEDIATE_PIPELINE=1: paint + Present on a worker thread, overlapped with the next frame's tick/layout/walk.
+    bool IsPipelineEnabled()
+    {
+        static const bool s_pipeline = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_PIPELINE", nullptr, 0) != 0;
+        return s_pipeline;
+    }
 
     bool IsRetainedLayersEnabled()
     {
@@ -335,7 +393,7 @@ namespace
             FILE* file = nullptr;
             if (length > 0 && length < ARRAYSIZE(buffer) && (file = _wfsopen(buffer, L"w", _SH_DENYNO)) != nullptr)
             {
-                fprintf(file, "frame island elements visited painted culled commands blits blitdx blitdy damagerects damagepx full walkus paintus reused scrollrepaint retainedhits retainedrebuilds retainedbails retainedfallbacks enddrawus presentus startus\n");
+                fprintf(file, "frame island elements visited painted culled commands blits blitdx blitdy damagerects damagepx full walkus paintus reused scrollrepaint retainedhits retainedrebuilds retainedbails retainedfallbacks enddrawus presentus startus tickus layoutus renderingcbus prewalkus idleus prevtailus walkwallus walkcpuus prepaintcpuus paintcpuus tickcpuus layoutcpuus prewalkcpuus latencywaitus pipewaitus pipelined workerpaintus workerlatencywaitus\n");
                 return file;
             }
             return nullptr;
@@ -355,6 +413,38 @@ namespace
         QueryPerformanceCounter(&now);
         return now.QuadPart * 1000000 / s_frequency;
     }
+
+    // Frame-phase timestamps (QPC us) for the current UI-thread frame; see ImmediateRenderer::MarkFramePhase.
+    int64_t g_framePhase[static_cast<size_t>(ImmediateRenderer::FramePhase::Count)] = {};
+    int64_t g_renderingCallbackUs = 0;
+    int64_t g_prevFrameEnd = 0;
+    int64_t g_lastPaintEnd = 0;
+    int64_t g_idleUs = 0;
+    int64_t g_prevTailUs = 0;
+
+    // ---- blocking ---- UI-thread CPU per phase (QueryThreadCycleTime) next to wall time: wall - CPU = time blocked.
+    uint64_t g_framePhaseCycles[static_cast<size_t>(ImmediateRenderer::FramePhase::Count)] = {};
+    uint64_t ThreadCycles() noexcept
+    {
+        ULONG64 cycles = 0;
+        QueryThreadCycleTime(GetCurrentThread(), &cycles);
+        return cycles;
+    }
+    // Thread cycles per microsecond of a busy spin; converts cycle deltas to CPU us. Re-measured every 60 frames.
+    double MeasureCyclesPerUs() noexcept
+    {
+        const int64_t start = QpcMicroseconds();
+        const uint64_t c0 = ThreadCycles();
+        volatile uint64_t sink = 0;
+        while (QpcMicroseconds() - start < 2000)
+        {
+            for (int i = 0; i < 1000; ++i) { sink = sink + i; }
+        }
+        const int64_t elapsed = QpcMicroseconds() - start;
+        const uint64_t cycles = ThreadCycles() - c0;
+        return elapsed > 0 ? static_cast<double>(cycles) / static_cast<double>(elapsed) : 0.0;
+    }
+    double g_cyclesPerUs = 0;
 
     HRESULT CapturePresentedBuffer(_In_ IDXGISwapChain1* swapChain, _In_z_ const wchar_t* path)
     {
@@ -545,9 +635,22 @@ namespace
 
     // Coalesces damage into at most maxCount disjoint rects. ---- scrollgaps ---- overlaps are split rather than unioned
     // when the union would paint many extra pixels (ImmediateRenderingPolicy::CoalesceDamageRects).
+    // WINUI_IMMEDIATE_GPU_QUADS=1: one bounding rect, because the painter's instanced GPU path is off on multi-rect
+    // frames (D2D clips those with a mask layer that does not interleave with direct D3D draws).
+    bool GpuQuadsSingleDamage() noexcept
+    {
+        static const bool s_enabled = []
+        {
+            wchar_t value[8] = {};
+            const DWORD length = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_GPU_QUADS", value, ARRAYSIZE(value));
+            return length == 1 && value[0] == L'1';
+        }();
+        return s_enabled;
+    }
+
     void CoalesceDamage(_Inout_ std::vector<RectF>& rects, uint32_t maxCount)
     {
-        ImmediateRenderingPolicy::CoalesceDamageRects(rects, maxCount);
+        ImmediateRenderingPolicy::CoalesceDamageRects(rects, GpuQuadsSingleDamage() ? 1u : maxCount);
     }
 
     // ---- scrollgaps ---- gap 1 (ImmediateRenderingPolicy::IsOffThreadScrollEnabled).
@@ -641,6 +744,9 @@ namespace ImmediateRenderingDetail
         std::shared_ptr<const ImmediateRenderingShapes::Paint> paint; // ---- shapes ---- BrushGlyphRun
         // ---- text ----
         bool useColorFont = true; // false when XAML resolved the run to monochrome outlines (IsColorFontEnabled=False)
+        // WINUI_IMMEDIATE_CLIP_LOOKAHEAD: black box from design metrics, computed on first use (0 unknown, 1 ok, 2 failed).
+        mutable uint8_t tightInkState = 0;
+        mutable RectF tightInk;
     };
 
     // Per-element drawing summary used for damage. Content and group (opacity layer / rounded clip around the children)
@@ -893,6 +999,8 @@ struct ImmediateRenderer::IslandState
     uint32_t height = 0;
     float scale = 0;
     float brushScale = 0;
+    // Scale applied to the island sprite to cancel the display scale its host applies (0 = not set yet).
+    float spriteScale = 0;
     bool hwndPresent = false;
     bool fullDamage = true;
     std::unordered_map<const CUIElement*, ElementRecord> records;
@@ -1075,6 +1183,7 @@ ImmediateRenderer::ImmediateRenderer(Mode mode) noexcept
 
 ImmediateRenderer::~ImmediateRenderer()
 {
+    StopPipelineThread();
     StopRenderThread();
     ReleaseResources();
 }
@@ -1082,6 +1191,7 @@ ImmediateRenderer::~ImmediateRenderer()
 void ImmediateRenderer::ReleaseResources() noexcept
 {
     std::lock_guard<std::recursive_mutex> lock(m_independent->mutex);
+    WaitForPipelineIdle();
     for (auto& entry : m_islands)
     {
         if (entry.second->painter)
@@ -1100,6 +1210,7 @@ void ImmediateRenderer::ReleaseResources() noexcept
 uint32_t ImmediateRenderer::TrimIdleResources(_In_ CXamlIslandRoot* island) noexcept
 {
     std::lock_guard<std::recursive_mutex> lock(m_independent->mutex);
+    WaitForPipelineIdle();
     auto found = m_islands.find(island);
     if (found == m_islands.end())
     {
@@ -1150,6 +1261,7 @@ uint32_t ImmediateRenderer::OnIslandHidden(_In_ CXamlIslandRoot* island) noexcep
     {
         return static_cast<uint32_t>(c_trimHiddenDelayMs - elapsedMs);
     }
+    WaitForPipelineIdle();
 
     auto found = m_islands.find(island);
     if (found == m_islands.end())
@@ -1195,6 +1307,7 @@ uint32_t ImmediateRenderer::OnIslandHidden(_In_ CXamlIslandRoot* island) noexcep
 void ImmediateRenderer::OnIslandRemoved(_In_ CXamlIslandRoot* island) noexcept
 {
     std::lock_guard<std::recursive_mutex> lock(m_independent->mutex);
+    WaitForPipelineIdle();
     m_hiddenSinceUs.erase(island);
     auto found = m_islands.find(island);
     if (found == m_islands.end())
@@ -1222,6 +1335,7 @@ void ImmediateRenderer::OnIslandRemoved(_In_ CXamlIslandRoot* island) noexcept
 void ImmediateRenderer::OnWindowedPopupReleasing(_In_ CPopup* popup) noexcept
 {
     std::lock_guard<std::recursive_mutex> lock(m_independent->mutex);
+    WaitForPipelineIdle();
     for (auto& island : m_islands)
     {
         for (auto& entry : island.second->popups)
@@ -1243,6 +1357,7 @@ void ImmediateRenderer::PruneIslands(_In_ DCompTreeHost* dcompTreeHost)
     PruneFallenBack(dcompTreeHost);
     auto& renderData = dcompTreeHost->GetXamlIslandRenderData();
     std::lock_guard<std::recursive_mutex> lock(m_independent->mutex);
+    WaitForPipelineIdle();
     for (auto it = m_hiddenSinceUs.begin(); it != m_hiddenSinceUs.end();)
     {
         it = renderData.find(it->first) == renderData.end() ? m_hiddenSinceUs.erase(it) : std::next(it);
@@ -1388,6 +1503,10 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
     }
 
     WUComp::ICompositor* compositor = dcompTreeHost->GetCompositor();
+    if (!state.sprite)
+    {
+        state.spriteScale = 0;
+    }
     if (!state.sprite && state.hwndPresent)
     {
         IFC_RETURN(compositor->CreateSpriteVisual(&state.sprite));
@@ -1411,9 +1530,29 @@ _Check_return_ HRESULT ImmediateRenderer::EnsureIslandResources(
 
     ComPtr<WUComp::IVisual> visual;
     IFC_RETURN(state.sprite.As(&visual));
-    // The island root visual is in physical pixels: in Composition mode XAML applies the rasterization scale itself
-    // (root scale transform), and here the sprite replaces that root. So the sprite matches the swapchain 1:1.
+    // The sprite, and the hit proxies under it, are laid out in the swap chain's physical pixels. An island's host already
+    // applies the display scale to its root visual (XamlIslandRootScale uses RootScaleConfig::ParentApply), so the
+    // sprite gets the inverse scale to land 1:1 on screen pixels; without it the content shows zoomed by the display
+    // scale. Windowed popups size their sprite from the popup window's transform (AttachWindowedPopupVisual).
     IFC_RETURN(visual->put_Size({ static_cast<float>(width), static_cast<float>(height) }));
+    if (island)
+    {
+        float systemScale = 1.0f;
+        if (RootScale* rootScale = RootScale::GetRootScaleForElement(island))
+        {
+            systemScale = rootScale->GetSystemScale();
+        }
+        if (!(systemScale > 0))
+        {
+            systemScale = 1.0f;
+        }
+        const float spriteScale = 1.0f / systemScale;
+        if (state.spriteScale != spriteScale)
+        {
+            IFC_RETURN(visual->put_Scale({ spriteScale, spriteScale, 1.0f }));
+            state.spriteScale = spriteScale;
+        }
+    }
     if (state.surfaceBrush && state.brushScale != 1.0f)
     {
         IFC_RETURN(state.surfaceBrush->put_Stretch(WUComp::CompositionStretch_None));
@@ -3400,7 +3539,7 @@ void ImmediateRenderer::Walk(
         ++g_reuseReasons[0];
         if (IsWalkProfileEnabled())
         {
-            ++g_reuseByType[static_cast<uint32_t>(element->GetTypeIndex())];
+            ++ReuseByType()[static_cast<uint32_t>(element->GetTypeIndex())];
         }
     }
     else if (m_previousWalk != nullptr && !parent.scrollerContent && !parent.overscan
@@ -3418,7 +3557,7 @@ void ImmediateRenderer::Walk(
                 {
                     if (r != 15 && g_reuseReasons[r] != before[r])
                     {
-                        ++g_reuseByType[(r << 16) | static_cast<uint32_t>(element->GetTypeIndex())];
+                        ++ReuseByType()[(r << 16) | static_cast<uint32_t>(element->GetTypeIndex())];
                     }
                 }
             }
@@ -4861,11 +5000,18 @@ static void ReplayCommands(
         bool on;
         uint64_t& slot;
         uint64_t start;
-        DrawTimer(bool enable, uint64_t& s) noexcept : on(enable), slot(s), start(enable ? WalkPhaseTimer::Now() : 0) {}
-        ~DrawTimer() { if (on) { slot += WalkPhaseTimer::Now() - start; } }
+        uint64_t* cycleSlot;
+        uint64_t startCycles;
+        DrawTimer(bool enable, uint64_t& s, uint64_t* cycles = nullptr) noexcept : on(enable), slot(s), start(enable ? WalkPhaseTimer::Now() : 0),
+            cycleSlot(enable ? cycles : nullptr), startCycles(cycleSlot ? ThreadCycles() : 0) {}
+        ~DrawTimer()
+        {
+            if (on) { slot += WalkPhaseTimer::Now() - start; }
+            if (cycleSlot) { *cycleSlot += ThreadCycles() - startCycles; }
+        }
     };
     const bool profile = IsWalkProfileEnabled();
-    DrawTimer totalTimer(profile && retained != nullptr, g_drawPhase[0]);
+    DrawTimer totalTimer(profile && retained != nullptr, g_drawPhase[0], &g_drawPhaseCycles[0]);
     std::vector<bool> layerPushed;
     std::vector<bool> perspectiveClipped; // clips3d
     painter.Clear({ 0, 0, 0, 0 });
@@ -4890,7 +5036,7 @@ static void ReplayCommands(
     {
         if (!pendingSprites.empty())
         {
-            DrawTimer flushTimer(profile, g_drawPhase[6]);
+            DrawTimer flushTimer(profile, g_drawPhase[6], &g_drawPhaseCycles[6]);
             painter.DrawCachedLayerBatch(pendingSprites.data(), static_cast<uint32_t>(pendingSprites.size()));
             pendingSprites.clear();
         }
@@ -4903,6 +5049,166 @@ static void ReplayCommands(
             painter.PopAxisAlignedClip();
             clipPushed = false;
         }
+    };
+    // Element-space black box of a glyph run (the recorded ink is a padded estimate).
+    auto tightGlyphInk = [&](const Command& cc, RectF* out) -> bool
+    {
+        if ((cc.type != CommandType::GlyphRun && cc.type != CommandType::BrushGlyphRun) || cc.index >= list.glyphRuns.size())
+        {
+            return false;
+        }
+        const GlyphRunData& run = list.glyphRuns[cc.index];
+        if (run.tightInkState == 0)
+        {
+            run.tightInkState = 2;
+            const size_t count = run.indices.size();
+            DWRITE_FONT_METRICS font{};
+            std::vector<DWRITE_GLYPH_METRICS> metrics(count);
+            if (run.face != nullptr && count > 0 && run.advances.size() == count)
+            {
+                run.face->GetMetrics(&font);
+            }
+            if (font.designUnitsPerEm != 0 && SUCCEEDED(run.face->GetDesignGlyphMetrics(run.indices.data(), static_cast<UINT32>(count), metrics.data(), FALSE)))
+            {
+                const float scale = run.emSize / font.designUnitsPerEm;
+                const bool rtl = (run.bidiLevel & 1) != 0;
+                const bool offsets = run.offsets.size() == count;
+                float left = FLT_MAX, top = FLT_MAX, right = -FLT_MAX, bottom = -FLT_MAX;
+                float pen = 0;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    const DWRITE_GLYPH_METRICS& m = metrics[i];
+                    const float advance = run.advances[i];
+                    const float ox = offsets ? run.offsets[i].advanceOffset : 0;
+                    const float oy = offsets ? run.offsets[i].ascenderOffset : 0;
+                    const float x0 = m.leftSideBearing * scale, x1 = (static_cast<float>(m.advanceWidth) - m.rightSideBearing) * scale;
+                    const float y0 = (m.topSideBearing - m.verticalOriginY) * scale;
+                    const float y1 = (static_cast<float>(m.advanceHeight) - m.bottomSideBearing - m.verticalOriginY) * scale;
+                    const float origin = rtl ? pen - advance - ox : pen + ox;
+                    if (x1 > x0 && y1 > y0)
+                    {
+                        left = std::min(left, origin + x0);
+                        right = std::max(right, origin + x1);
+                        top = std::min(top, y0 - oy);
+                        bottom = std::max(bottom, y1 - oy);
+                    }
+                    pen += rtl ? -advance : advance;
+                }
+                // Hinting/antialiasing can grow the rendered glyphs by about a pixel; no ink (spaces) stays empty.
+                run.tightInk = right > left && bottom > top ? RectF{ left - 1, top - 1, right + 1, bottom + 1 } : RectF{};
+                run.tightInkState = 1;
+            }
+        }
+        if (run.tightInkState != 1)
+        {
+            return false;
+        }
+        *out = IsEmptyRect(cc.ink) || IsEmptyRect(run.tightInk) ? run.tightInk : IntersectRect(cc.ink, run.tightInk);
+        return true;
+    };
+    // WINUI_IMMEDIATE_CLIP_LOOKAHEAD: a rounded clip only differs from its rect outside the corner arcs. When no child's
+    // ink (clipped, plus a 1 DIP antialiasing margin) reaches outside them, the painter can clip to the rect without a layer.
+    auto squareClip = [&](size_t pushIndex, const Command& push) -> bool
+    {
+        ++g_clipLookahead[0];
+        if (push.transform.m12 != 0 || push.transform.m21 != 0)
+        {
+            ++g_clipLookahead[5];
+            return false;
+        }
+        const RectF& r = push.rect;
+        const float rx = std::min(push.radiusX, (r.right - r.left) / 2);
+        const float ry = std::min(push.radiusY, (r.bottom - r.top) / 2);
+        if (!(rx > 0) || !(ry > 0))
+        {
+            ++g_clipLookahead[1];
+            return true;
+        }
+        const float margin = 1.0f;
+        const float tolerance = ClipLookaheadTolerance();
+        const RectF full = ImmediateIndependent::TransformBounds(push.transform, r);
+        const float RX = rx * std::abs(push.transform.m11), RY = ry * std::abs(push.transform.m22);
+        // True when b (island space, inflated by the margin) reaches outside a corner arc of `full`.
+        auto outsideArcs = [&](const RectF& b) -> bool
+        {
+            const RectF q{ b.left - margin, b.top - margin, b.right + margin, b.bottom + margin };
+            for (int i = 0; i < 4; ++i)
+            {
+                const bool isLeft = (i & 1) == 0, isTop = i < 2;
+                const float sx0 = isLeft ? full.left : full.right - RX, sx1 = isLeft ? full.left + RX : full.right;
+                const float sy0 = isTop ? full.top : full.bottom - RY, sy1 = isTop ? full.top + RY : full.bottom;
+                const RectF s = IntersectRect(q, RectF{ sx0, sy0, sx1, sy1 });
+                if (IsEmptyRect(s))
+                {
+                    continue;
+                }
+                // The point of s farthest from the arc center is the one nearest the outer corner.
+                const float cx = isLeft ? full.left + RX : full.right - RX, cy = isTop ? full.top + RY : full.bottom - RY;
+                const float dx = ((isLeft ? s.left : s.right) - cx) / RX, dy = ((isTop ? s.top : s.bottom) - cy) / RY;
+                if (dx * dx + dy * dy > 1.0f)
+                {
+                    // How far the arc cuts into s horizontally on s's outermost row.
+                    const float trim = std::abs(dx) * RX - RX * std::sqrt(std::max(0.0f, 1.0f - dy * dy));
+                    if (trim > tolerance)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        };
+        const size_t end = std::min<size_t>(push.index, commands.size());
+        for (size_t k = pushIndex + 1; k < end; ++k)
+        {
+            const Command& cc = commands[k];
+            if (cc.type == CommandType::PushPerspective)
+            {
+                ++g_clipLookahead[4];
+                return false;
+            }
+            if (!IsDrawing(cc.type))
+            {
+                continue;
+            }
+            RectF ink = cc.ink;
+            if (tightGlyphInk(cc, &ink) && IsEmptyRect(ink))
+            {
+                continue;
+            }
+            if (IsEmptyRect(ink))
+            {
+                ++g_clipLookahead[4];
+                return false;
+            }
+            RectF b = ImmediateIndependent::TransformBounds(cc.transform, ink);
+            if (!RectsEqual(cc.clip, c_unbounded))
+            {
+                b = IntersectRect(b, cc.clip);
+            }
+            if (IsEmptyRect(b))
+            {
+                continue;
+            }
+            const bool hit = outsideArcs(b);
+            if (hit)
+            {
+                const bool matchingFill = cc.type == CommandType::FillRounded && memcmp(&cc.transform, &push.transform, sizeof(Matrix3x2F)) == 0
+                    && RectsEqual(cc.rect, push.rect) && cc.radiusX >= push.radiusX && cc.radiusY >= push.radiusY;
+                ++g_clipLookahead[matchingFill ? 2 : 3];
+                const bool covers = b.left <= full.left + 0.5f && b.top <= full.top + 0.5f && b.right >= full.right - 0.5f && b.bottom >= full.bottom - 0.5f;
+                ++g_clipLookBlockType[(static_cast<size_t>(cc.type) & 31) + (covers ? 32 : 0)];
+                if (!g_clipLookSample[0])
+                {
+                    sprintf_s(g_clipLookSample, " sample clip %.1f,%.1f,%.1f,%.1f r %.1f xf %.2f,%.2f,%.1f,%.1f ink %.1f,%.1f,%.1f,%.1f em %.1f cxf %.2f,%.1f,%.1f cclip %.1f,%.1f,%.1f,%.1f",
+                        r.left, r.top, r.right, r.bottom, push.radiusX, push.transform.m11, push.transform.m22, push.transform.dx, push.transform.dy,
+                        ink.left, ink.top, ink.right, ink.bottom, cc.fontSize, cc.transform.m11, cc.transform.dx, cc.transform.dy,
+                        cc.clip.left, cc.clip.top, cc.clip.right, cc.clip.bottom);
+                }
+                return false;
+            }
+        }
+        ++g_clipLookahead[1];
+        return true;
     };
     // ---- retained layers ---- Draws a pinned layer's subtree from its cached bitmap (rebuilt from the original commands
     // in element space when its content changed). True when the group was handled (drawn or entirely outside the damage).
@@ -5159,7 +5465,7 @@ static void ReplayCommands(
                     }
                 }
                 const std::vector<RectF> none;
-                DrawTimer rebuildTimer(profile, g_drawPhase[2]);
+                DrawTimer rebuildTimer(profile, g_drawPhase[2], &g_drawPhaseCycles[2]);
                 // Diagnostics: rebuild layers without content (setup + clear only) to isolate per-layer overhead.
                 static const bool diagNoContent = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_DIAG_NO_LAYER_CONTENT", nullptr, 0) != 0;
                 if (!diagNoContent)
@@ -5234,7 +5540,7 @@ static void ReplayCommands(
     static const bool layerPrepass = GetEnvironmentVariableW(L"WINUI_IMMEDIATE_LAYER_PREPASS", nullptr, 0) != 0;
     if (layerPrepass && batchLayers)
     {
-        DrawTimer prepassTimer(profile, g_drawPhase[1]);
+        DrawTimer prepassTimer(profile, g_drawPhase[1], &g_drawPhaseCycles[1]);
         painter.BeginCachedLayerBatch();
         prepareOnly = true;
         {
@@ -5259,7 +5565,7 @@ static void ReplayCommands(
         }
         prepareOnly = false;
         {
-            DrawTimer flushTimer(profile, g_prepassFlushTicks);
+            DrawTimer flushTimer(profile, g_prepassFlushTicks, &g_drawPhaseCycles[7]);
             painter.EndCachedLayerBatch();
         }
         ++g_prepassFrames;
@@ -5337,7 +5643,12 @@ static void ReplayCommands(
             else
             {
                 setTransform(c.transform);
-                painter.PushRoundedRectangleClip(c.rect, c.radiusX, c.radiusY);
+                float rx = c.radiusX, ry = c.radiusY;
+                if (IsClipLookaheadEnabled() && squareClip(i, c))
+                {
+                    rx = ry = 0;
+                }
+                painter.PushRoundedRectangleClip(c.rect, rx, ry);
             }
             continue;
         }
@@ -5570,6 +5881,17 @@ _Check_return_ HRESULT ImmediateRenderer::RenderIsland(
     }
 
     std::lock_guard<std::recursive_mutex> independentLock(m_independent->mutex);
+    {
+        // Pipeline: the worker may still be painting the previous frame. Overlap it with this frame's walk unless
+        // this frame creates/resizes painter resources (single-threaded D2D factory, shared D3D context).
+        const auto existing = m_islands.find(island);
+        if (existing == m_islands.end() || !existing->second->painter || existing->second->width != width ||
+            existing->second->height != height || existing->second->scale != scale)
+        {
+            m_independent->pipeAccWaitUs += WaitForPipelineIdle();
+            CompletePipelineFrame(frameNumber);
+        }
+    }
     // Dirty flags were cleared unpainted while the island was hidden, so incremental reuse would show stale content.
     const bool wasHidden = m_hiddenSinceUs.erase(island) > 0;
     if (FAILED(m_independent->renderThreadLoss))
@@ -5594,6 +5916,7 @@ _Check_return_ HRESULT ImmediateRenderer::RenderIsland(
     HRESULT hr = EnsureIslandResources(dcompTreeHost, island, state, width, height, scale);
     if (FAILED(hr))
     {
+        WaitForPipelineIdle();
         m_islands.erase(island);
         if (IsDeviceLost(hr))
         {
@@ -5626,6 +5949,7 @@ _Check_return_ HRESULT ImmediateRenderer::RenderIsland(
 
     if (fellBack)
     {
+        WaitForPipelineIdle();
         // S11/S16: the island switches to Composition for good; free its painter, swap chain and sprite.
         FallBackIsland(dcompTreeHost, island);
         for (auto& entry : state.popups)
@@ -5635,6 +5959,7 @@ _Check_return_ HRESULT ImmediateRenderer::RenderIsland(
                 DetachWindowedPopupVisual(entry.popup.get(), entry.surface->sprite.Get());
             }
         }
+        WaitForPipelineIdle();
         if (state.painter)
         {
             IGNOREHR(state.painter->SetPresentationSwapChain(nullptr));
@@ -5643,6 +5968,102 @@ _Check_return_ HRESULT ImmediateRenderer::RenderIsland(
         return S_OK;
     }
     return hr;
+}
+
+namespace
+{
+    int64_t g_tailProbeUs[ImmediateRenderer::c_tailProbeCount] = {};
+    uint64_t g_tailProbeCycles[ImmediateRenderer::c_tailProbeCount] = {};
+    int64_t g_tailProbeLast = 0;
+    uint64_t g_tailProbeLastCycles = 0;
+}
+
+void ImmediateRenderer::MarkTailProbe(uint32_t index) noexcept
+{
+    if (!GetStatsFile() || index >= c_tailProbeCount)
+    {
+        return;
+    }
+    const int64_t now = QpcMicroseconds();
+    const uint64_t cycles = ThreadCycles();
+    if (index != 0 && g_tailProbeLast)
+    {
+        g_tailProbeUs[index] += now - g_tailProbeLast;
+        g_tailProbeCycles[index] += cycles - g_tailProbeLastCycles;
+    }
+    g_tailProbeLast = now;
+    g_tailProbeLastCycles = cycles;
+}
+
+void ImmediateRenderer::MarkFramePhase(FramePhase phase) noexcept
+{
+    if (!GetStatsFile())
+    {
+        return;
+    }
+    const int64_t now = QpcMicroseconds();
+    switch (phase)
+    {
+    case FramePhase::Begin:
+        std::fill(std::begin(g_framePhase), std::end(g_framePhase), 0);
+        g_renderingCallbackUs = 0;
+        g_idleUs = g_prevFrameEnd ? now - g_prevFrameEnd : 0;
+        g_prevTailUs = (g_prevFrameEnd && g_lastPaintEnd && g_lastPaintEnd <= g_prevFrameEnd) ? g_prevFrameEnd - g_lastPaintEnd : 0;
+        g_lastPaintEnd = 0;
+        break;
+    case FramePhase::RenderingCallbackEnd:
+        if (g_framePhase[static_cast<size_t>(FramePhase::RenderingCallbackBegin)])
+        {
+            g_renderingCallbackUs += now - g_framePhase[static_cast<size_t>(FramePhase::RenderingCallbackBegin)];
+        }
+        break;
+    case FramePhase::End:
+        g_prevFrameEnd = now;
+        break;
+    default:
+        break;
+    }
+    g_framePhase[static_cast<size_t>(phase)] = now;
+    g_framePhaseCycles[static_cast<size_t>(phase)] = ThreadCycles();
+}
+
+void ImmediateRenderer::WriteCompositionFrameStats(uint32_t frameNumber, uint32_t visited, uint32_t rendered) noexcept
+{
+    FILE* const statsFile = GetStatsFile();
+    const auto at = [](FramePhase p) { return g_framePhase[static_cast<size_t>(p)]; };
+    if (!statsFile || !at(FramePhase::WalkBegin) || at(FramePhase::WalkEnd) < at(FramePhase::WalkBegin))
+    {
+        return;
+    }
+    if (g_cyclesPerUs <= 0 || frameNumber % 300 == 0)
+    {
+        g_cyclesPerUs = MeasureCyclesPerUs();
+        fprintf(statsFile, "# cycles-per-us %.1f\n", g_cyclesPerUs);
+    }
+    const auto diff = [&](FramePhase from, FramePhase to) -> long long
+    {
+        const int64_t f = at(from);
+        const int64_t t = at(to);
+        return (f && t >= f) ? static_cast<long long>(t - f) : -1;
+    };
+    const auto cpu = [&](FramePhase from, FramePhase to) -> long long
+    {
+        const uint64_t f = at(from) ? g_framePhaseCycles[static_cast<size_t>(from)] : 0;
+        const uint64_t t = at(to) ? g_framePhaseCycles[static_cast<size_t>(to)] : 0;
+        return (f && t >= f && g_cyclesPerUs > 0) ? static_cast<long long>((t - f) / g_cyclesPerUs) : -1;
+    };
+    // The frame's UI-thread work ends after the commit, or after the walk when nothing was submitted.
+    const FramePhase last = at(FramePhase::CommitEnd) ? FramePhase::CommitEnd : FramePhase::WalkEnd;
+    fprintf(statsFile, "# composition frame %u startus %lld tickus %lld layoutus %lld renderingcbus %lld prewalkus %lld walkus %lld "
+        "commitus %lld frameus %lld visited %u rendered %u tickcpuus %lld layoutcpuus %lld prewalkcpuus %lld walkcpuus %lld "
+        "commitcpuus %lld framecpuus %lld idleus %lld\n",
+        frameNumber, static_cast<long long>(at(FramePhase::WalkBegin)), diff(FramePhase::Begin, FramePhase::TickEnd),
+        diff(FramePhase::TickEnd, FramePhase::LayoutEnd), static_cast<long long>(g_renderingCallbackUs),
+        diff(FramePhase::LayoutEnd, FramePhase::WalkBegin), diff(FramePhase::WalkBegin, FramePhase::WalkEnd),
+        diff(FramePhase::CommitBegin, FramePhase::CommitEnd), diff(FramePhase::Begin, last), visited, rendered,
+        cpu(FramePhase::Begin, FramePhase::TickEnd), cpu(FramePhase::TickEnd, FramePhase::LayoutEnd),
+        cpu(FramePhase::LayoutEnd, FramePhase::WalkBegin), cpu(FramePhase::WalkBegin, FramePhase::WalkEnd),
+        cpu(FramePhase::CommitBegin, FramePhase::CommitEnd), cpu(FramePhase::Begin, last), static_cast<long long>(g_idleUs));
 }
 
 _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
@@ -5664,6 +6085,9 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
     // Pass 1: walk the element tree into a display list (DIPs, island space).
     FILE* const statsFile = GetStatsFile();
     const int64_t walkStart = statsFile ? QpcMicroseconds() : 0;
+    const uint64_t walkStartCycles = statsFile ? ThreadCycles() : 0;
+    int64_t walkEnd = 0;
+    uint64_t walkEndCycles = 0;
     const uint32_t visitedBefore = m_elementsVisited;
     const uint32_t culledBefore = m_elementsCulled;
     const uint32_t renderedBefore = m_elementsRendered;
@@ -5700,7 +6124,17 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
         });
         walkSurface(this, walkContext, root, list);
         list.snapshotQpc = QpcMicroseconds();
+        if (statsFile)
+        {
+            walkEnd = list.snapshotQpc;
+            walkEndCycles = ThreadCycles();
+        }
     }
+
+    // Pipeline: everything below touches the painter, the device context or the retained cache.
+    const int64_t pipeWaitUs = WaitForPipelineIdle();
+    m_independent->pipeAccWaitUs += pipeWaitUs;
+    CompletePipelineFrame(frameNumber);
 
     if (m_pendingFallback != nullptr)
     {
@@ -5709,7 +6143,7 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
     }
 
     const RectF surface{ 0, 0, static_cast<float>(width), static_cast<float>(height) };
-    bool fullDamage = state.fullDamage;
+    bool fullDamage = state.fullDamage || IsDamageDisabled();
 
     // Scroll blits: a scroller whose viewport is unchanged and whose content moved by whole pixels moves the
     // viewport's pixels with ScrollPixels; only the exposed strip and changed content are repainted.
@@ -5728,7 +6162,7 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
     {
         scrollers[s.presenter] = &s;
     }
-    if (!fullDamage)
+    if (!fullDamage && !IsScrollBlitDisabled())
     {
         for (const ScrollerInfo& s : list.scrollers)
         {
@@ -6213,19 +6647,49 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
         }
     }
 
-    if (state.frameLatencyWaitable.handle)
-    {
-        // Paired with this frame's Present (the handle is a semaphore); the timeout keeps a lost device from hanging the UI thread.
-        WaitForSingleObjectEx(state.frameLatencyWaitable.handle, 100, TRUE);
-    }
+    // Pipeline: replay + Present run on the worker thread while the UI thread ticks, lays out and walks the next frame.
+    // Stats printed below for a pipelined frame carry the previous job's paint numbers (one-frame lag).
+    IndependentState& pipe = *m_independent;
+    const bool pipelined = IsPipelineEnabled() && state.hwndPresent && !state.windowedPopup && m_mode != Mode::ImmediateGdiPlus &&
+        list.windowedPopups.empty() && state.popups.empty() && frameNumber != 0 && !pipe.pipeStop;
     const int64_t paintStart = statsFile ? QpcMicroseconds() : 0;
+    const uint64_t paintStartCycles = statsFile ? ThreadCycles() : 0;
     FrameStats paintStats{};
-    hr = PaintTracedFrame(*state.painter, frameNumber, surfaceId,
-        fullDamage ? nullptr : damage.data(), fullDamage ? 0 : static_cast<uint32_t>(damage.size()), paint, &paintStats);
-    hr = ApplyDeviceLostSimulation(hr, frameNumber);
+    int64_t latencyWaitUs = 0;
+    if (pipelined)
+    {
+        paintStats = pipe.pipeStats;
+    }
+    else
+    {
+        if (state.frameLatencyWaitable.handle)
+        {
+            // Paired with this frame's Present (the handle is a semaphore); the timeout keeps a lost device from hanging the UI thread.
+            const int64_t waitStart = statsFile ? QpcMicroseconds() : 0;
+            WaitForSingleObjectEx(state.frameLatencyWaitable.handle, 100, TRUE);
+            latencyWaitUs = statsFile ? QpcMicroseconds() - waitStart : 0;
+        }
+        hr = PaintTracedFrame(*state.painter, frameNumber, surfaceId,
+            fullDamage ? nullptr : damage.data(), fullDamage ? 0 : static_cast<uint32_t>(damage.size()), paint, &paintStats);
+        hr = ApplyDeviceLostSimulation(hr, frameNumber);
+    }
     if (statsFile)
     {
         const int64_t paintEnd = QpcMicroseconds();
+        const uint64_t paintEndCycles = ThreadCycles();
+        if (g_cyclesPerUs <= 0 || frameNumber % 300 == 0)
+        {
+            g_cyclesPerUs = MeasureCyclesPerUs();
+            fprintf(statsFile, "# cycles-per-us %.1f\n", g_cyclesPerUs);
+        }
+        const auto cpuUs = [](uint64_t from, uint64_t to) -> long long
+        {
+            return (from && to >= from && g_cyclesPerUs > 0) ? static_cast<long long>((to - from) / g_cyclesPerUs) : -1;
+        };
+        const auto phaseCycles = [](ImmediateRenderer::FramePhase p) -> uint64_t
+        {
+            return g_framePhase[static_cast<size_t>(p)] ? g_framePhaseCycles[static_cast<size_t>(p)] : 0;
+        };
         double damagePixels = 0;
         if (fullDamage)
         {
@@ -6238,40 +6702,116 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 damagePixels += static_cast<double>(d.right - d.left) * (d.bottom - d.top);
             }
         }
-        fprintf(statsFile, "%u %p %zu %u %u %u %zu %zu %d %d %zu %.0f %d %lld %lld %u %u %u %u %u %u %u %u %lld\n", frameNumber, reinterpret_cast<void*>(surfaceId),
+        const auto phaseDiff = [](ImmediateRenderer::FramePhase from, int64_t to) -> long long
+        {
+            const int64_t f = g_framePhase[static_cast<size_t>(from)];
+            return (f && to >= f) ? static_cast<long long>(to - f) : -1;
+        };
+        const int64_t tickEnd = g_framePhase[static_cast<size_t>(FramePhase::TickEnd)];
+        const int64_t layoutEnd = g_framePhase[static_cast<size_t>(FramePhase::LayoutEnd)];
+        g_lastPaintEnd = QpcMicroseconds();
+        fprintf(statsFile, "%u %p %zu %u %u %u %zu %zu %d %d %zu %.0f %d %lld %lld %u %u %u %u %u %u %u %u %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %d %lld %lld\n", frameNumber, reinterpret_cast<void*>(surfaceId),
             list.records.size(), m_elementsVisited - visitedBefore, m_elementsRendered - renderedBefore,
             m_elementsCulled - culledBefore, list.commands.size(), blits.size(), blits.empty() ? 0 : blits[0].dx,
             blits.empty() ? 0 : blits[0].dy, fullDamage ? 0 : damage.size(), damagePixels, fullDamage ? 1 : 0,
             static_cast<long long>(paintStart - walkStart), static_cast<long long>(paintEnd - paintStart),
             m_subtreesReused - reusedBefore, scrollRepaints, state.retained.hits, state.retained.rebuilds, state.retained.bails,
-            state.retained.fallbacks, paintStats.endDrawUs, paintStats.presentUs, static_cast<long long>(walkStart));
+            state.retained.fallbacks, paintStats.endDrawUs, paintStats.presentUs, static_cast<long long>(walkStart),
+            phaseDiff(FramePhase::Begin, tickEnd), phaseDiff(FramePhase::TickEnd, layoutEnd),
+            static_cast<long long>(g_renderingCallbackUs), phaseDiff(FramePhase::LayoutEnd, walkStart),
+            static_cast<long long>(g_idleUs), static_cast<long long>(g_prevTailUs),
+            static_cast<long long>(walkEnd ? walkEnd - walkStart : -1), cpuUs(walkStartCycles, walkEndCycles),
+            cpuUs(walkEndCycles, paintStartCycles), cpuUs(paintStartCycles, paintEndCycles),
+            cpuUs(phaseCycles(FramePhase::Begin), phaseCycles(FramePhase::TickEnd)),
+            cpuUs(phaseCycles(FramePhase::TickEnd), phaseCycles(FramePhase::LayoutEnd)),
+            cpuUs(phaseCycles(FramePhase::LayoutEnd), walkStartCycles), static_cast<long long>(latencyWaitUs),
+            static_cast<long long>(pipeWaitUs), pipelined ? 1 : 0, static_cast<long long>(pipelined ? pipe.pipePaintUs : -1),
+            static_cast<long long>(pipelined ? pipe.pipeLatencyUs : -1));
+        if (frameNumber % 60 == 0)
+        {
+            // Memory breakdown (bytes, estimates) of this island for Mode Lab. The previous frame's display list is kept
+            // between frames for damage and subtree reuse, so the display list costs about this much once more.
+            const auto vecBytes = [](const auto& v) -> uint64_t { return static_cast<uint64_t>(v.capacity()) * sizeof(v[0]); };
+            const auto mapBytes = [](const auto& m) -> uint64_t
+            {
+                return static_cast<uint64_t>(m.size()) * (sizeof(*m.begin()) + 3 * sizeof(void*)) + m.bucket_count() * sizeof(void*);
+            };
+            uint64_t listBytes = vecBytes(list.commands) + vecBytes(list.strings) + vecBytes(list.glyphRuns) + vecBytes(list.paths) +
+                vecBytes(list.bitmaps) + mapBytes(list.records) + vecBytes(list.recordOrder) + vecBytes(list.scrollers) +
+                vecBytes(list.spans) + mapBytes(list.spanIndex) + vecBytes(list.layers) + vecBytes(list.retained);
+            for (const std::wstring& s : list.strings)
+            {
+                listBytes += s.capacity() > 7 ? (s.capacity() + 1) * sizeof(wchar_t) : 0;
+            }
+            for (const GlyphRunData& g : list.glyphRuns)
+            {
+                listBytes += vecBytes(g.indices) + vecBytes(g.advances) + vecBytes(g.offsets);
+            }
+            for (const PathGeometryData& p : list.paths)
+            {
+                listBytes += vecBytes(p.verbs) + vecBytes(p.points) + vecBytes(p.stops);
+            }
+            const uint64_t swapChainBytes = state.swapChain ? static_cast<uint64_t>(width) * height * 4 * GetSwapChainBufferCount() : 0;
+            const auto inv = state.painter->GetResourceInventory();
+            fprintf(statsFile, "# mem island %p swapchain %llu surface %llu scratch %llu layers %llu atlas %llu gpubuf %llu caches %llu displaylist %llu\n",
+                reinterpret_cast<void*>(surfaceId), static_cast<unsigned long long>(swapChainBytes),
+                static_cast<unsigned long long>(inv.surfaceBytes), static_cast<unsigned long long>(inv.scratchBytes),
+                static_cast<unsigned long long>(inv.retainedLayerBytes), static_cast<unsigned long long>(inv.glyphAtlasBytes),
+                static_cast<unsigned long long>(inv.gpuBufferBytes), static_cast<unsigned long long>(inv.cacheBytes),
+                static_cast<unsigned long long>(listBytes));
+            fflush(statsFile);
+        }
+        if (frameNumber % 60 == 0)
+        {
+            // 1 uia 2 rtb 3 imgupd 4 texsubmit 5 submit 6 connect+rendered 7 rtbdraw 8 decode 9 budget+trim+anim 10 frame-end
+            fprintf(statsFile, "# tail-probes (wall/cpu us per 60 frames):");
+            for (uint32_t i = 1; i < c_tailProbeCount; ++i)
+            {
+                fprintf(statsFile, " %u:%lld/%.0f", i, static_cast<long long>(g_tailProbeUs[i]),
+                    g_cyclesPerUs > 0 ? g_tailProbeCycles[i] / g_cyclesPerUs : -1.0);
+                g_tailProbeUs[i] = 0;
+                g_tailProbeCycles[i] = 0;
+            }
+            fprintf(statsFile, "\n");
+        }
+        if (frameNumber % 60 == 0 && pipe.pipeAccJobs != 0)
+        {
+            fprintf(statsFile, "# pipeline jobs %u paint-us %lld cpu-us %.0f ui-wait-us %lld latency-wait-us %lld\n", pipe.pipeAccJobs,
+                static_cast<long long>(pipe.pipeAccPaintUs), g_cyclesPerUs > 0 ? pipe.pipeAccPaintCycles / g_cyclesPerUs : -1.0,
+                static_cast<long long>(pipe.pipeAccWaitUs), static_cast<long long>(pipe.pipeAccLatencyUs));
+            pipe.pipeAccLatencyUs = 0;
+            pipe.pipeAccJobs = 0;
+            pipe.pipeAccPaintUs = 0;
+            pipe.pipeAccPaintCycles = 0;
+            pipe.pipeAccWaitUs = 0;
+        }
         if (frameNumber % 60 == 0)
         {
             const uint32_t* r = g_reuseReasons;
             fprintf(statsFile, "# reuse-reasons %u %u %u %u %u %u %u %u %u %u %u | cmd: pop %u ink %u clip %u offscreen %u | nopSkipped %u layer %u clip3d %u\n", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9], r[10],
                 r[11], r[12], r[13], r[14], r[15], r[16], r[17]);
             std::fill(std::begin(g_reuseReasons), std::end(g_reuseReasons), 0u);
-            if (!g_reuseByType.empty())
+            if (!ReuseByType().empty())
             {
                 fprintf(statsFile, "# reuse-by-type (reason:type:count):");
-                for (const auto& [k, n] : g_reuseByType)
+                for (const auto& [k, n] : ReuseByType())
                 {
                     fprintf(statsFile, " %u:%u:%u", k >> 16, k & 0xFFFF, n);
                 }
                 fprintf(statsFile, "\n");
-                g_reuseByType.clear();
+                ReuseByType().clear();
             }
-            if (!g_walkProfile.empty())
+            if (!WalkProfile().empty())
             {
                 LARGE_INTEGER freq;
                 QueryPerformanceFrequency(&freq);
                 fprintf(statsFile, "# walk-profile (type count us) per 60 frames:");
-                for (const auto& [t, e] : g_walkProfile)
+                for (const auto& [t, e] : WalkProfile())
                 {
                     fprintf(statsFile, " %u:%u:%.0f", t, e.count, e.ticks * 1e6 / static_cast<double>(freq.QuadPart));
                 }
                 fprintf(statsFile, "\n");
-                g_walkProfile.clear();
+                WalkProfile().clear();
                 fprintf(statsFile, "# walk-phases-border (us per 60 frames):");
                 for (uint64_t& p : g_walkPhase)
                 {
@@ -6293,6 +6833,13 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 }
                 fprintf(statsFile, " %llu", g_drawPhase[7]);
                 std::fill(std::begin(g_drawPhase), std::end(g_drawPhase), 0ull);
+                if (g_cyclesPerUs > 0)
+                {
+                    fprintf(statsFile, " | draw-cpu-us total %.0f retained %.0f rebuild %.0f flush %.0f prepassflush %.0f",
+                        g_drawPhaseCycles[0] / g_cyclesPerUs, g_drawPhaseCycles[1] / g_cyclesPerUs, g_drawPhaseCycles[2] / g_cyclesPerUs,
+                        g_drawPhaseCycles[6] / g_cyclesPerUs, g_drawPhaseCycles[7] / g_cyclesPerUs);
+                }
+                std::fill(std::begin(g_drawPhaseCycles), std::end(g_drawPhaseCycles), 0ull);
                 fprintf(statsFile, " | layer-begin us %.0f allocs %llu end us %.0f", g_layerBeginTicks * 1e6 / static_cast<double>(freq.QuadPart),
                     RenderingBackend::g_layerBitmapAllocs, g_layerEndTicks * 1e6 / static_cast<double>(freq.QuadPart));
                 g_layerBeginTicks = 0;
@@ -6306,10 +6853,28 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
                 g_prepassFrames = 0;
                 g_prepassRecordTicks = g_prepassFlushTicks = 0;
                 {
-                    uint64_t (&bc)[9] = RenderingBackend::g_batchCounts;
-                    fprintf(statsFile, " | batch-calls layers %llu xform %llu redundant %llu clip %llu pushlayer %llu (rounded %llu geometry %llu) dpi %llu target %llu",
-                        bc[0], bc[1], bc[2], bc[3], bc[4], bc[7], bc[8], bc[5], bc[6]);
+                    uint64_t (&bc)[15] = RenderingBackend::g_batchCounts;
+                    fprintf(statsFile, " | batch-calls layers %llu xform %llu redundant %llu clip %llu pushlayer %llu (rounded %llu geometry %llu) dpi %llu target %llu"
+                        " | cliperase rounded %llu geometry %llu fallback %llu (xform %llu drawnall %llu overlap %llu)",
+                        bc[0], bc[1], bc[2], bc[3], bc[4], bc[7], bc[8], bc[5], bc[6], bc[9], bc[10], bc[11], bc[12], bc[13], bc[14]);
                     std::fill(std::begin(bc), std::end(bc), 0ull);
+                    uint64_t (&gc)[21] = RenderingBackend::g_gpuCounts;
+                    fprintf(statsFile, " | gpu fill %llu stroke %llu glyph %llu draws %llu d2dflush %llu raster %llu atlasreset %llu fallback shape %llu glyph %llu rclip %llu d2d-in-rclip %llu off-frames %llu (multidamage %llu setup %llu) glyph-why state %llu color %llu xform %llu rclip-nested ok %llu blocked %llu rclip-blocked erase %llu layer %llu state-why [frame %g cached %g persp/overflow %g unknown-clip %g blocked %g damage-layer %g]",
+                        gc[0], gc[1], gc[2], gc[3], gc[4], gc[5], gc[6], gc[7], gc[8], gc[9], gc[10], gc[11], gc[12], gc[13], gc[14], gc[15], gc[16], gc[17], gc[18], gc[19], gc[20], RenderingBackend::g_gpuLastGlyphTransform[0], RenderingBackend::g_gpuLastGlyphTransform[1], RenderingBackend::g_gpuLastGlyphTransform[2], RenderingBackend::g_gpuLastGlyphTransform[3], RenderingBackend::g_gpuLastGlyphTransform[4], RenderingBackend::g_gpuLastGlyphTransform[5]);
+                    std::fill(std::begin(gc), std::end(gc), 0ull);
+                    std::fill(std::begin(RenderingBackend::g_gpuLastGlyphTransform), std::end(RenderingBackend::g_gpuLastGlyphTransform), 0.0f);
+                }
+                if (IsClipLookaheadEnabled())
+                {
+                    const uint64_t* cl = g_clipLookahead;
+                    fprintf(statsFile, " | cliplook rounded %llu square %llu (blocked fill %llu corner %llu unknown %llu rotated %llu)",
+                        cl[0], cl[1], cl[2], cl[3], cl[4], cl[5]);
+                    fprintf(statsFile, " types");
+                    for (size_t ti = 0; ti < 64; ++ti) { if (g_clipLookBlockType[ti]) { fprintf(statsFile, " %zu%s:%llu", ti & 31, ti >= 32 ? "F" : "", g_clipLookBlockType[ti]); } }
+                    fprintf(statsFile, "%s", g_clipLookSample);
+                    g_clipLookSample[0] = 0;
+                    std::fill(std::begin(g_clipLookBlockType), std::end(g_clipLookBlockType), 0ull);
+                    std::fill(std::begin(g_clipLookahead), std::end(g_clipLookahead), 0ull);
                 }
                 const uint64_t q0 = WalkPhaseTimer::Now();
                 for (int i = 0; i < 1000; ++i)
@@ -6377,6 +6942,95 @@ _Check_return_ HRESULT ImmediateRenderer::RenderSurface(
     state.presentedDamage = ownFull ? std::vector<RectF>() : std::move(ownDamage);
     state.records = list.records;
     SaveScrollers(state, list);
+    if (pipelined)
+    {
+        // The next walk moves reused subtrees out of previousWalk, so the job replays its own copy.
+        auto job = std::make_shared<DisplayList>();
+        job->commands = list.commands;
+        job->strings = list.strings;
+        job->glyphRuns = list.glyphRuns;
+        job->paths = list.paths;
+        job->layers = list.layers;
+        job->retained = list.retained;
+        job->perspective = list.perspective;
+        state.previousWalk = std::move(list);
+        OnIslandPresented(state, frameNumber);
+
+        IImmediatePainter* const painter = state.painter.get();
+        const HANDLE waitable = state.frameLatencyWaitable.handle;
+        RetainedLayerCache* const retainedCache = useRetained ? &state.retained : nullptr;
+        auto jobDamage = std::make_shared<std::vector<RectF>>(std::move(damage));
+        auto jobClearType = std::make_shared<std::vector<uint8_t>>(std::move(clearTypeRuns));
+        {
+            std::lock_guard<std::mutex> lock(pipe.pipeMutex);
+            pipe.pipeBusy = true;
+            pipe.pipeResultPending = true;
+            pipe.pipeIsland = &state;
+            pipe.pipeFrame = frameNumber;
+            pipe.pipeJob = [this, job, jobDamage, jobClearType, painter, waitable, retainedCache, fullDamage, islandClip, scale,
+                frameNumber, surfaceId]()
+            {
+                IndependentState& s = *m_independent;
+                const int64_t latencyStart = QpcMicroseconds();
+                if (waitable)
+                {
+                    WaitForSingleObjectEx(waitable, 100, TRUE);
+                }
+                const int64_t start = QpcMicroseconds();
+                s.pipeAccLatencyUs += start - latencyStart;
+                const uint64_t startCycles = ThreadCycles();
+                RetainedContext ctx{ retainedCache, scale };
+                uint32_t rendered = 0;
+                auto replay = [&](IImmediatePainter& p)
+                {
+                    ReplayCommands(p, job->commands, *job, islandClip, fullDamage, *jobDamage, true, rendered, jobClearType.get(),
+                        retainedCache ? &ctx : nullptr);
+                };
+                FrameStats stats{};
+                const HRESULT jobHr = PaintTracedFrame(*painter, frameNumber, surfaceId, fullDamage ? nullptr : jobDamage->data(),
+                    fullDamage ? 0 : static_cast<uint32_t>(jobDamage->size()), replay, &stats);
+                const int64_t end = QpcMicroseconds();
+                const uint64_t endCycles = ThreadCycles();
+                s.pipeHr = jobHr;
+                s.pipeStats = stats;
+                s.pipeRendered = rendered;
+                s.pipePaintUs = end - start;
+                s.pipeLatencyUs = start - latencyStart;
+                s.pipePaintCycles = endCycles - startCycles;
+                s.pipeAccPaintUs += end - start;
+                s.pipeAccPaintCycles += endCycles - startCycles;
+                ++s.pipeAccJobs;
+                if (FAILED(jobHr))
+                {
+                    s.pipelineFailed = true;
+                }
+            };
+        }
+        if (pipe.pipeThread == nullptr)
+        {
+            pipe.pipeThread = CreateThread(nullptr, 0, [](void* self) -> DWORD
+            {
+                static_cast<ImmediateRenderer*>(self)->PipelineThreadMain();
+                return 0;
+            }, this, 0, nullptr);
+            if (pipe.pipeThread == nullptr)
+            {
+                // No worker: run the job inline.
+                std::function<void()> inlineJob;
+                {
+                    std::lock_guard<std::mutex> lock(pipe.pipeMutex);
+                    inlineJob = std::move(pipe.pipeJob);
+                    pipe.pipeJob = nullptr;
+                }
+                inlineJob();
+                pipe.pipeBusy = false;
+                CompletePipelineFrame(frameNumber);
+                return S_OK;
+            }
+        }
+        pipe.pipeCv.notify_one();
+        return S_OK;
+    }
     state.previousWalk = std::move(list);
     OnIslandPresented(state, frameNumber);
 
@@ -6546,6 +7200,7 @@ _Check_return_ HRESULT ImmediateRenderer::CaptureElement(
         return S_OK;
     }
 
+    WaitForPipelineIdle();
     IFC_RETURN(EnsureDevice());
     IslandState state;
     PainterOptions options;

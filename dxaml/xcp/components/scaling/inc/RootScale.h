@@ -77,11 +77,11 @@ public:
 
     void SetContentIsland(_In_opt_ ixp::IContentIsland * content);
     _Check_return_ HRESULT UpdateSystemScale();
+    float GetSystemScale();
 
 protected:
 
     float GetRootVisualScale();
-    float GetSystemScale();
 
     virtual _Check_return_ HRESULT ApplyScaleProtected(bool scaleChanged) = 0;
 

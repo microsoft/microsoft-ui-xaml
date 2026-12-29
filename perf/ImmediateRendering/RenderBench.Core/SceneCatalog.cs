@@ -35,6 +35,7 @@ public enum SceneId
     Minimal,     // S31: 320x200 tray-style window, one TextBlock and one Button
     LargeCanvas, // S32: 10,000x10,000 zoomable canvas, scripted pans and zooms
     ScrollPhysics, // S33: DManip/InteractionTracker scroll physics from real wheel, touch, pinch and keyboard input
+    LiveGrid,    // S35: live market heatmap, 6k always-visible tiles, 300 tile updates/s (the immediate renderer's winning case)
 }
 
 // How scripted interactions reach the app. Auto resolves at run time (see BenchRunner.ResolveInputMode).
@@ -111,6 +112,8 @@ public static class SceneCatalog
             "10,000x10,000 canvas of 3k shapes; pans at zoom 0.25, 1 and 4"),
         new(SceneId.ScrollPhysics, "scrollphysics", "S33", "ScrollPhysics", new(0, 0, 0, 0, 300),
             "wheel, flick, pinch, PgDn, snap, BringIntoView, ScrollView; flick with a 200 ms UI-thread block"),
+        new(SceneId.LiveGrid, "livegrid", "S35", "LiveGrid", new(30, 0, 0, 0, 6_000),
+            "live market heatmap: 6k visible tiles (24k elements), 30 tiles updated every 100 ms"),
     ];
 
     // Backend decision scenes (S24..S33): step sweeps whose length is set by the scene, not by --duration.
