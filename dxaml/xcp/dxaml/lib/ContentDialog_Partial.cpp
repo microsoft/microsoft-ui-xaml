@@ -75,6 +75,15 @@ ContentDialog::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
     IFC_RETURN(__super::OnPropertyChanged2(args));
 
+    // ShowAsync copies the name to the popup that hosts the dialog. A name can still come later, for example from an x:Bind,
+    // which sets it in Loading. The check below would miss it before the content is prepared, or in a closing that the app cancels.
+    if (args.m_pDP->GetIndex() == KnownPropertyIndex::AutomationProperties_Name && m_tpPopup && m_isShowing && m_placementMode != PlacementMode::InPlace)
+    {
+        wrl_wrappers::HString automationName;
+        IFC_RETURN(DirectUI::AutomationProperties::GetNameStatic(this, automationName.GetAddressOf()));
+        IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpPopup.Cast<Popup>(), automationName.Get()));
+    }
+
     // We only react to property changes in a ContentDialog is currently visible or in design mode
     if ((!m_tpCurrentAsyncOperation && !DesignerInterop::GetDesignerMode(DesignerMode::V2Only)) || // or no active ShowAsync operation and not under the designer
         !m_hasPreparedContent || // or content hasn't been prepared
