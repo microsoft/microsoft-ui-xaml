@@ -2719,6 +2719,7 @@ _Check_return_ HRESULT ComboBox::CommitRevertEditableSearch(_In_ bool restoreVal
         // If SelectedItem exists but SelectedIndex is -1 it means we are using a custom value, clear the ContentPresenter in this case.
         if (selectedIndex > -1)
         {
+            m_customValueRef.Reset();
             IFC_RETURN(SetContentPresenter(selectedIndex));
         }
         else

@@ -893,10 +893,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Opening and closing with Escape must not resurrect the cleared item from m_customValueRef.
         dd.SetOpenAndWait(true);
+        dd->closed.Reset();
         TestServices::KeyboardHelper->Escape();
+        VERIFY_IS_TRUE(dd->closed.WaitForNoThrow(std::chrono::milliseconds(5000)), L"DropDownClosed after Escape");
         WaitForIdle();
         RunOnUIThread([&]()
         {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
             VERIFY_IS_NULL(comboBox->SelectedItem);
             VerifyString(L"", comboBox->Text, L"Text");
             VerifySelectionBox(comboBox, nullptr);

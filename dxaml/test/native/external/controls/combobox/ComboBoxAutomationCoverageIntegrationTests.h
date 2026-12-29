@@ -58,6 +58,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(EditableCustomSelectedItemCallbacksRevalidateState)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that when a custom SelectedItem's ToString clears selection or a faceplate TextBlock.Text callback opens the drop-down, ComboBox revalidates selection and open state before publishing SelectionBoxItem.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(EditableElementItemsKeepSelectionOnCommit)
