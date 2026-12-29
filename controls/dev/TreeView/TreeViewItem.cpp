@@ -136,15 +136,16 @@ void TreeViewItem::OnDrop(winrt::DragEventArgs const& args)
             {
                 treeViewList->SetExternalDropItem(*this);
 
+                // TreeViewList is unsealed, so don't use get_weak() here (cppwinrt #1431).
                 DispatcherQueue().TryEnqueue(winrt::Microsoft::UI::Dispatching::DispatcherQueueHandler(
-                    [weakThis = winrt::make_weak(static_cast<winrt::TreeViewItem>(*this)), weakList = treeViewList->get_weak(), args]()
+                    [weakThis = winrt::make_weak(static_cast<winrt::TreeViewItem>(*this)), weakList = winrt::make_weak(static_cast<winrt::TreeViewList>(*treeViewList)), args]()
                     {
                         // The TreeView may be gone by now (a Drop handler can tear it down), so use the list directly.
                         const auto strongThis = weakThis.get();
                         const auto strongList = weakList.get();
                         if (strongThis && strongList)
                         {
-                            winrt::get_self<TreeViewItem>(strongThis)->LeaveDragOverIfDropMissedList(*strongList, args);
+                            winrt::get_self<TreeViewItem>(strongThis)->LeaveDragOverIfDropMissedList(*winrt::get_self<TreeViewList>(strongList), args);
                         }
                     }));
             }

@@ -282,6 +282,16 @@ void TreeView::OnListControlDragItemsStarting(const winrt::IInspectable& sender,
 {
     const auto treeViewArgs = winrt::make_self<TreeViewDragItemsStartingEventArgs>(args);
     m_dragItemsStartingEventSource(*this, *treeViewArgs);
+
+    // TreeViewList::OnDragItemsStarting already recorded the dragged node. A canceled drag never raises
+    // DragItemsCompleted, which clears it, so clear it here; otherwise later drags would count as this TreeView's own.
+    if (args.Cancel())
+    {
+        if (const auto listControl = MutableListControl())
+        {
+            listControl->DraggedTreeViewNode(nullptr);
+        }
+    }
 }
 
 void TreeView::OnListControlDragItemsCompleted(const winrt::IInspectable& sender, const winrt::DragItemsCompletedEventArgs& args)
