@@ -214,6 +214,21 @@ namespace UnitTests
             Assert.IsTrue(warnings.Messages.Exists(w => w.Contains(header)), "No build warning names the header that couldn't be deleted. Warnings: " + string.Join(" | ", warnings.Messages));
         }
 
+        // Control: a removed page whose output folder is gone has no files left, so its path is no longer pending.
+        [TestMethod]
+        public void RemovedPage_OutputFolderDeleted_ClearsPendingWithoutWarning()
+        {
+            WriteSavedState(Record("MainPage.xaml", "MainPage"), Record("EmptyPage.xaml", "EmptyPage"));
+            Directory.Delete(OutputDir, true);
+
+            object compiler = CreateCompiler("CppWinRT", isPass1: true, "MainPage.xaml");
+            LoggedWarnings warnings = AttachLogger(compiler);
+            CleanUpSavedState(compiler);
+
+            Assert.AreEqual(0, PendingOrphanedCode(compiler).Count, "Nothing is left to delete, so the code path should not stay pending.");
+            Assert.AreEqual(0, warnings.Messages.Count, "No warning expected for files that don't exist: " + string.Join(" | ", warnings.Messages));
+        }
+
         // The project folder is a valid path with characters that XML must escape.
         [TestMethod]
         public void RemovedPage_ProjectPathWithXmlSpecialCharacters_DeletesGeneratedHeaders()
@@ -518,7 +533,12 @@ namespace UnitTests
             long ticks = File.GetLastWriteTime(Path.Combine(_projectDir, xamlFile)).Ticks;
             return string.Format(
                 "<XamlSourceFileData XamlFileName=\"{0}\" ClassFullName=\"App.{1}\" GeneratedCodePathPrefix=\"{2}\" XamlFileTimeAtLastCompileInTicks=\"{3}\" HasBoundEventAssignments=\"False\" />",
-                xamlFile, Path.GetFileNameWithoutExtension(prefix), prefix, ticks);
+                Escape(xamlFile), Escape(Path.GetFileNameWithoutExtension(prefix)), Escape(prefix), ticks);
+        }
+
+        private static string Escape(string value)
+        {
+            return System.Security.SecurityElement.Escape(value);
         }
 
         private void WriteSavedState(params string[] records)
