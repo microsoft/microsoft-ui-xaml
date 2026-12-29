@@ -321,8 +321,133 @@ _Check_return_ HRESULT HitTestPolygon::ClipToRect(const XRECTF& rect)
     {
         if (m_is3D)
         {
-            // Clipping a 3D geometry with a 2D rect isn't supported. We have to take this polygon to world space, and
-            // take the clip rect to world space, then do an intersection there.
+            // Clip the homogeneous 3D polygon against the 2D rect in the current element's local space
+            // (where x/w in [rect.X, rect.X + rect.Width], y/w in [rect.Y, rect.Y + rect.Height], w > 0).
+            if (m_3DPoints.empty())
+            {
+                return S_OK;
+            }
+            if (!(rect.Width > 0.0f) || !(rect.Height > 0.0f))
+            {
+                SetEmpty();
+                return S_OK;
+            }
+
+            std::vector<XPOINTF4> current = m_3DPoints;
+            std::vector<XPOINTF4> next;
+            next.reserve(current.size() + 4);
+
+            auto clipPlane = [&](auto&& eval)
+            {
+                next.clear();
+                const size_t count = current.size();
+                if (count < 3)
+                {
+                    current.clear();
+                    return;
+                }
+
+                auto appendUnique = [&](const XPOINTF4& p)
+                {
+                    if (!next.empty())
+                    {
+                        const XPOINTF4& back = next.back();
+                        if (fabsf(back.x - p.x) < 1e-5f && fabsf(back.y - p.y) < 1e-5f &&
+                            fabsf(back.z - p.z) < 1e-5f && fabsf(back.w - p.w) < 1e-5f)
+                        {
+                            return;
+                        }
+                    }
+                    next.push_back(p);
+                };
+
+                XPOINTF4 prev = current[count - 1];
+                float prevDist = eval(prev);
+                bool prevIn = prevDist >= 0.0f;
+
+                for (size_t i = 0; i < count; ++i)
+                {
+                    const XPOINTF4& curr = current[i];
+                    const float currDist = eval(curr);
+                    const bool currIn = currDist >= 0.0f;
+
+                    if (currIn != prevIn)
+                    {
+                        const float denom = prevDist - currDist;
+                        const float t = (denom != 0.0f) ? (prevDist / denom) : 0.0f;
+                        appendUnique({
+                            prev.x + t * (curr.x - prev.x),
+                            prev.y + t * (curr.y - prev.y),
+                            prev.z + t * (curr.z - prev.z),
+                            prev.w + t * (curr.w - prev.w)
+                        });
+                    }
+                    if (currIn)
+                    {
+                        appendUnique(curr);
+                    }
+
+                    prev = curr;
+                    prevDist = currDist;
+                    prevIn = currIn;
+                }
+
+                if (next.size() > 1)
+                {
+                    const XPOINTF4& first = next.front();
+                    const XPOINTF4& back = next.back();
+                    if (fabsf(back.x - first.x) < 1e-5f && fabsf(back.y - first.y) < 1e-5f &&
+                        fabsf(back.z - first.z) < 1e-5f && fabsf(back.w - first.w) < 1e-5f)
+                    {
+                        next.pop_back();
+                    }
+                }
+
+                current.swap(next);
+            };
+
+            // Clip behind-camera vertices first so w > 0 holds for all 4 rect half-spaces.
+            clipPlane([](const XPOINTF4& p) { return p.w - 1e-6f; });
+
+            const float rectLeft = rect.X;
+            const float rectRight = rect.X + rect.Width;
+            const float rectTop = rect.Y;
+            const float rectBottom = rect.Y + rect.Height;
+
+            if (std::isfinite(rectLeft))
+            {
+                clipPlane([rectLeft](const XPOINTF4& p) { return p.x - rectLeft * p.w; });
+            }
+            if (std::isfinite(rectRight))
+            {
+                clipPlane([rectRight](const XPOINTF4& p) { return rectRight * p.w - p.x; });
+            }
+            if (std::isfinite(rectTop))
+            {
+                clipPlane([rectTop](const XPOINTF4& p) { return p.y - rectTop * p.w; });
+            }
+            if (std::isfinite(rectBottom))
+            {
+                clipPlane([rectBottom](const XPOINTF4& p) { return rectBottom * p.w - p.y; });
+            }
+
+            if (current.size() < 3)
+            {
+                SetEmpty();
+            }
+            else
+            {
+                const XRECTF_RB clippedBounds = BoundPoints_RB(current);
+                if (!(clippedBounds.right > clippedBounds.left) || !(clippedBounds.bottom > clippedBounds.top))
+                {
+                    SetEmpty();
+                }
+                else
+                {
+                    m_3DPoints = std::move(current);
+                    UpdateStateFromPoints();
+                }
+            }
         }
         else
         {

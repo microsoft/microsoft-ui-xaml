@@ -763,4 +763,103 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VERIFY_IS_TRUE(expectedString->Data(), (selectedUIAutomationElementName.Storage())->bstrVal);
     }
 
+    void ComboBoxAutomationIntegrationTests::VerifyScrolledOutComboBoxAnd3DElementReportOffscreen()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ScrollViewer^ scrollViewer = nullptr;
+        xaml_controls::ComboBox^ visibleCombo = nullptr;
+        xaml_controls::ComboBox^ partialCombo = nullptr;
+        xaml_controls::Button^ offscreenButton = nullptr;
+        xaml_controls::ComboBox^ offscreenCombo = nullptr;
+        xaml_controls::Border^ offscreen3DBorder = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            scrollViewer = ref new xaml_controls::ScrollViewer();
+            scrollViewer->Width = 300;
+            scrollViewer->Height = 200;
+            scrollViewer->VerticalScrollBarVisibility = xaml_controls::ScrollBarVisibility::Hidden;
+
+            auto panel = ref new xaml_controls::StackPanel();
+
+            visibleCombo = ref new xaml_controls::ComboBox();
+            visibleCombo->Height = 32;
+            visibleCombo->Items->Append(L"Top");
+            panel->Children->Append(visibleCombo);
+
+            // Push partialCombo so it straddles the 200px viewport bottom (y = 184..216).
+            auto spacer1 = ref new xaml_controls::Border();
+            spacer1->Height = 152;
+            panel->Children->Append(spacer1);
+
+            partialCombo = ref new xaml_controls::ComboBox();
+            partialCombo->Height = 32;
+            partialCombo->Items->Append(L"Partial");
+            panel->Children->Append(partialCombo);
+
+            // Push the remaining controls far below the 200px viewport (y >= 516).
+            auto spacer2 = ref new xaml_controls::Border();
+            spacer2->Height = 300;
+            panel->Children->Append(spacer2);
+
+            offscreenButton = ref new xaml_controls::Button();
+            offscreenButton->Content = L"BelowButton";
+            offscreenButton->Height = 32;
+            panel->Children->Append(offscreenButton);
+
+            offscreenCombo = ref new xaml_controls::ComboBox();
+            offscreenCombo->Height = 32;
+            offscreenCombo->Items->Append(L"BelowCombo");
+            panel->Children->Append(offscreenCombo);
+
+            offscreen3DBorder = ref new xaml_controls::Border();
+            offscreen3DBorder->Width = 100;
+            offscreen3DBorder->Height = 32;
+            offscreen3DBorder->Translation = ::Windows::Foundation::Numerics::float3(0.0f, 0.0f, 1.0f);
+            xaml_automation::AutomationProperties::SetName(offscreen3DBorder, L"Below3DBorder");
+            panel->Children->Append(offscreen3DBorder);
+
+            scrollViewer->Content = panel;
+            TestServices::WindowHelper->WindowContent = scrollViewer;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto svPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scrollViewer);
+            auto visiblePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(visibleCombo);
+            auto partialPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(partialCombo);
+            auto offButtonPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenButton);
+            auto offComboPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenCombo);
+            auto off3DPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreen3DBorder);
+
+            VERIFY_IS_FALSE(visiblePeer->IsOffscreen(), L"Top ComboBox inside ScrollViewer viewport must not be offscreen.");
+            VERIFY_IS_TRUE(offButtonPeer->IsOffscreen(), L"Control Button scrolled below viewport must report IsOffscreen=true.");
+            VERIFY_IS_TRUE(offComboPeer->IsOffscreen(), L"ComboBox scrolled below viewport must report IsOffscreen=true.");
+            VERIFY_IS_TRUE(off3DPeer->IsOffscreen(), L"Element with 3D Translation scrolled below viewport must report IsOffscreen=true.");
+
+            const wf::Rect svBounds = svPeer->GetBoundingRectangle();
+            const wf::Rect partialBounds = partialPeer->GetBoundingRectangle();
+            VERIFY_IS_FALSE(partialPeer->IsOffscreen(), L"Partially visible ComboBox at viewport bottom must not be offscreen.");
+            VERIFY_IS_GREATER_THAN(partialBounds.Height, 0.0f);
+            VERIFY_IS_LESS_THAN_OR_EQUAL(partialBounds.Y + partialBounds.Height, svBounds.Y + svBounds.Height + 1.5f,
+                L"Partially visible ComboBox UIA bounds must be clipped to the ScrollViewer viewport.");
+
+            scrollViewer->ChangeView(nullptr, ref new Platform::Box<double>(500.0), nullptr, true);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto visiblePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(visibleCombo);
+            auto offComboPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenCombo);
+            auto off3DPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreen3DBorder);
+
+            VERIFY_IS_TRUE(visiblePeer->IsOffscreen(), L"Top ComboBox scrolled above viewport must report IsOffscreen=true.");
+            VERIFY_IS_FALSE(offComboPeer->IsOffscreen(), L"Bottom ComboBox scrolled into viewport must report IsOffscreen=false.");
+            VERIFY_IS_FALSE(off3DPeer->IsOffscreen(), L"3D-translated element scrolled into viewport must report IsOffscreen=false.");
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ComboBox
