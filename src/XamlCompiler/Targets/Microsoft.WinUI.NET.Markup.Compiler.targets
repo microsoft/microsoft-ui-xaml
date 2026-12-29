@@ -123,8 +123,23 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_WinUIPriPackedByProject Include="@(_WinUIProjectPackFile)"
                                 Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WinUIPackageFile)', '$(_WinUIPriPackagePathPattern)'))" />
     </ItemGroup>
+    <!--
+      Build output NuGet's _GetBuildOutputFilesWithTfm will pack: its output groups (already run as its dependencies) and
+      BuildOutputInPackage. Like NuGet's pack task, the package path is TargetPath, or else the file name of FinalOutputPath
+      or of the item.
+    -->
     <ItemGroup>
-      <_WinUIPriPackedByProject Include="@(BuildOutputInPackage)" Condition="'%(BuildOutputInPackage.TargetPath)'=='$(ProjectPriFileName)'" />
+      <_WinUIBuildOutputFile Include="@(BuiltProjectOutputGroupOutput);@(DocumentationProjectOutputGroupOutput);@(SatelliteDllsProjectOutputGroupOutput);@(_PathToPriFile);@(BuildOutputInPackage)" />
+      <_WinUIBuildOutputFile>
+        <_WinUIPackageFile>%(_WinUIBuildOutputFile.TargetPath)</_WinUIPackageFile>
+      </_WinUIBuildOutputFile>
+      <_WinUIBuildOutputFile Condition="'%(_WinUIBuildOutputFile._WinUIPackageFile)'=='' and '%(_WinUIBuildOutputFile.FinalOutputPath)'!=''">
+        <_WinUIPackageFile>$([System.IO.Path]::GetFileName('%(_WinUIBuildOutputFile.FinalOutputPath)'))</_WinUIPackageFile>
+      </_WinUIBuildOutputFile>
+      <_WinUIBuildOutputFile Condition="'%(_WinUIBuildOutputFile._WinUIPackageFile)'==''">
+        <_WinUIPackageFile>%(_WinUIBuildOutputFile.Filename)%(_WinUIBuildOutputFile.Extension)</_WinUIPackageFile>
+      </_WinUIBuildOutputFile>
+      <_WinUIPriPackedByProject Include="@(_WinUIBuildOutputFile)" Condition="'%(_WinUIBuildOutputFile._WinUIPackageFile)'=='$(ProjectPriFileName)'" />
     </ItemGroup>
     <ItemGroup Condition="'@(_WinUIPriPackedByProject)'==''">
       <BuildOutputInPackage Include="$(ProjectPriFullPath)" TargetPath="$(ProjectPriFileName)" FinalOutputPath="$(ProjectPriFullPath)"/>
