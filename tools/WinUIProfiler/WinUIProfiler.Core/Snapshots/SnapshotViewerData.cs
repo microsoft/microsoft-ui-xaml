@@ -58,6 +58,7 @@ public sealed class SnapshotViewerData
     public TreeSnapshotDocument Document { get; }
     public SnapshotTreeData Xaml { get; }
     public SnapshotTreeData Composition { get; }
+    public SnapshotMemoryData Memory { get; }
     private readonly IReadOnlyDictionary<ulong, ulong[]> xamlToVisual;
     private readonly IReadOnlyDictionary<ulong, ulong[]> visualToXaml;
 
@@ -72,6 +73,7 @@ public sealed class SnapshotViewerData
             .ToDictionary(g => g.Key, g => g.Select(c => c.VisualNodeId).Order().ToArray());
         visualToXaml = document.Correlations.GroupBy(c => c.VisualNodeId)
             .ToDictionary(g => g.Key, g => g.Select(c => c.XamlNodeId).Order().ToArray());
+        Memory = new(document.MemoryLedger);
         token.ThrowIfCancellationRequested();
     }
 

@@ -1,0 +1,156 @@
+<UserControl
+    x:Class="WinUIProfiler.App.Views.SnapshotMemoryView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:local="using:WinUIProfiler.App.Views">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Default">
+                    <SolidColorBrush x:Key="MemoryBrush0" Color="#0078D4" />
+                    <SolidColorBrush x:Key="MemoryBrush1" Color="#B35B00" />
+                    <SolidColorBrush x:Key="MemoryBrush2" Color="#107C10" />
+                    <SolidColorBrush x:Key="MemoryBrush3" Color="#8661C5" />
+                    <SolidColorBrush x:Key="MemoryBrush4" Color="#C239B3" />
+                    <SolidColorBrush x:Key="MemoryBrush5" Color="#008272" />
+                    <SolidColorBrush x:Key="MemoryBrush6" Color="#A4262C" />
+                    <SolidColorBrush x:Key="MemoryBrush7" Color="#4F6BED" />
+                    <SolidColorBrush x:Key="MemoryUnknownBrush" Color="#8A8886" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="HighContrast">
+                    <SolidColorBrush x:Key="MemoryBrush0" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryBrush1" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryBrush2" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryBrush3" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryBrush4" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryBrush5" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryBrush6" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryBrush7" Color="{ThemeResource SystemColorWindowTextColor}" />
+                    <SolidColorBrush x:Key="MemoryUnknownBrush" Color="{ThemeResource SystemColorGrayTextColor}" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+            <Style x:Key="MemorySegment0" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush0}" /></Style>
+            <Style x:Key="MemorySegment1" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush1}" /></Style>
+            <Style x:Key="MemorySegment2" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush2}" /></Style>
+            <Style x:Key="MemorySegment3" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush3}" /></Style>
+            <Style x:Key="MemorySegment4" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush4}" /></Style>
+            <Style x:Key="MemorySegment5" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush5}" /></Style>
+            <Style x:Key="MemorySegment6" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush6}" /></Style>
+            <Style x:Key="MemorySegment7" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryBrush7}" /></Style>
+            <Style x:Key="MemorySegmentUnknown" TargetType="Border"><Setter Property="Background" Value="{ThemeResource MemoryUnknownBrush}" /></Style>
+            <!-- Rows fill the tree's width, so the number columns line up at the right at any depth. -->
+            <Style x:Key="MemoryTreeItemStyle" TargetType="TreeViewItem">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+            <DataTemplate x:Key="MemoryRowTemplate" x:DataType="controls:TreeViewNode">
+                <Grid ColumnSpacing="8" Margin="0,0,8,0" ToolTipService.ToolTip="{x:Bind ((local:SnapshotMemoryLabel)Content).Name}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="100" />
+                        <ColumnDefinition Width="60" />
+                        <ColumnDefinition Width="80" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind ((local:SnapshotMemoryLabel)Content).Name}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind ((local:SnapshotMemoryLabel)Content).Size}" Grid.Column="1" TextAlignment="Right" />
+                    <TextBlock Text="{x:Bind ((local:SnapshotMemoryLabel)Content).Percent}" Grid.Column="2" TextAlignment="Right" />
+                    <TextBlock Text="{x:Bind ((local:SnapshotMemoryLabel)Content).Count}" Grid.Column="3" TextAlignment="Right" />
+                </Grid>
+            </DataTemplate>
+            <DataTemplate x:Key="MemoryLineTemplate" x:DataType="local:SnapshotMemoryDetailLine">
+                <Grid ColumnSpacing="12" Padding="0,2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{x:Bind Text}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <TextBlock Text="{x:Bind Detail}" Visibility="{x:Bind DetailVisibility}" TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True" Style="{StaticResource CaptionTextBlockStyle}"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Text="{x:Bind Size}" Grid.Column="1" />
+                </Grid>
+            </DataTemplate>
+            <DataTemplate x:Key="MemorySectionTemplate" x:DataType="local:SnapshotMemoryDetailSection">
+                <StackPanel Padding="0,0,0,12">
+                    <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                               Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ItemsControl ItemsSource="{x:Bind Lines}" ItemTemplate="{StaticResource MemoryLineTemplate}" IsTabStop="False" />
+                </StackPanel>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid>
+        <TextBlock x:Name="MissingText" TextWrapping="Wrap" Visibility="Collapsed" />
+        <Grid x:Name="Body" RowSpacing="12" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="Totals" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                           Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <Grid x:Name="Bar" x:Uid="SnapshotMemoryBar" Height="20" ColumnSpacing="2" />
+                <Grid x:Name="Legend" ColumnSpacing="16" RowSpacing="4" />
+                <TextBlock x:Name="CoverageText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <TextBlock x:Name="EarlyText" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
+                <TextBlock x:Name="StacksText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                <Expander x:Name="Notes" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+                    <ScrollViewer MaxHeight="120" HorizontalScrollBarVisibility="Disabled">
+                        <TextBlock x:Name="NotesText" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    </ScrollViewer>
+                </Expander>
+            </StackPanel>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12">
+                <ComboBox x:Name="GroupBy" x:Uid="SnapshotMemoryGroupBy" MinWidth="220" SelectionChanged="GroupBy_SelectionChanged" />
+                <AutoSuggestBox x:Name="Find" x:Uid="SnapshotMemoryFind" Width="280" VerticalAlignment="Bottom" QueryIcon="Find"
+                                QuerySubmitted="Find_QuerySubmitted" />
+                <TextBlock x:Name="FindStatus" VerticalAlignment="Bottom" Margin="0,0,0,6" AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+            <Grid Grid.Row="2" ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3*" />
+                    <ColumnDefinition Width="2*" />
+                </Grid.ColumnDefinitions>
+                <Grid RowSpacing="4">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid ColumnSpacing="8" Padding="12,0,12,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="100" />
+                            <ColumnDefinition Width="60" />
+                            <ColumnDefinition Width="80" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Uid="SnapshotMemoryNameColumn" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Uid="SnapshotMemorySizeColumn" Grid.Column="1" TextAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Uid="SnapshotMemoryPercentColumn" Grid.Column="2" TextAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock x:Uid="SnapshotMemoryCountColumn" Grid.Column="3" TextAlignment="Right" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    </Grid>
+                    <TreeView x:Name="Rows" x:Uid="SnapshotMemoryRows" Grid.Row="1" SelectionMode="Single" CanDragItems="False"
+                              CanReorderItems="False" ItemTemplate="{StaticResource MemoryRowTemplate}"
+                              ItemContainerStyle="{StaticResource MemoryTreeItemStyle}" Expanding="Rows_Expanding"
+                              SelectionChanged="Rows_SelectionChanged" />
+                </Grid>
+                <Grid Grid.Column="1" RowSpacing="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Button x:Name="ShowInTrees" x:Uid="SnapshotMemoryShowInTrees" IsEnabled="False" Click="ShowInTrees_Click" />
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <Grid Padding="0,0,16,0">
+                            <TextBlock x:Name="SelectRow" x:Uid="SnapshotMemorySelectRow" TextWrapping="Wrap" />
+                            <ItemsControl x:Name="Details" x:Uid="SnapshotMemoryDetails" IsTabStop="False"
+                                          ItemTemplate="{StaticResource MemorySectionTemplate}" />
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

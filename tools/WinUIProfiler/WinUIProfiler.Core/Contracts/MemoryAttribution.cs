@@ -90,7 +90,12 @@ public sealed record MemoryHeapStacks(
     [property: JsonRequired] long BlocksMatched,
     [property: JsonRequired] long BlocksWithoutStack,
     [property: JsonRequired] long SizeMismatches,
-    [property: JsonRequired] long EventsLost);
+    [property: JsonRequired] long EventsLost)
+{
+    // The reasons that starting the app again with call stacks turned on would fix.
+    public const string NotTurnedOn = "Recording call stacks was not turned on.";
+    public const string StartedEarlier = "Call stacks can be recorded only from the start of the app, and it was already running.";
+}
 
 public sealed record MemoryUnnamed(
     [property: JsonRequired] string Layer,

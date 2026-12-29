@@ -88,8 +88,9 @@ internal static class MemoryLedgerCollector
     }
 
     // injected holds the full paths of the DLLs the profiler loads into the target. Without names, code is shown as addresses.
+    // tree has the elements of the snapshot taken with it, to group memory by.
     internal static MemoryLedgerCapture Build(MemoryMeasurement measurement, IReadOnlyCollection<string> injected, CancellationToken token,
-        ICodeNames? names = null)
+        ICodeNames? names = null, IReadOnlyList<XamlSnapshotNode>? tree = null)
     {
         if (measurement.Problem is { } problem)
         {
@@ -98,7 +99,7 @@ internal static class MemoryLedgerCollector
 
         try
         {
-            return new Builder(measurement, injected, names ?? new AddressNames()).Build(token);
+            return new Builder(measurement, injected, names ?? new AddressNames(), tree).Build(token);
         }
         catch (Exception error) when (error is not OperationCanceledException and not OutOfMemoryException)
         {
@@ -114,6 +115,7 @@ internal static class MemoryLedgerCollector
         UnknownRanges = [],
         OmittedUnknownRanges = ledger.OmittedUnknownRanges + ledger.UnknownRanges.Count,
         OmittedUnknownBytes = ledger.OmittedUnknownBytes + ledger.UnknownRanges.Sum(range => range.Bytes),
+        Breakdown = null,
         Attribution = ledger.Attribution is { } attribution ? attribution with
         {
             Rows = [.. attribution.Rows.Where(row => row.ParentId is null)],
@@ -161,7 +163,8 @@ internal static class MemoryLedgerCollector
     private static string Hex(ulong value) => "0x" + value.ToString("X", CultureInfo.InvariantCulture);
     private static string Shorten(string text) => text.Length <= 1024 ? text : text[..1024];
 
-    private sealed class Builder(MemoryMeasurement measurement, IReadOnlyCollection<string> injected, ICodeNames names)
+    private sealed class Builder(MemoryMeasurement measurement, IReadOnlyCollection<string> injected, ICodeNames names,
+        IReadOnlyList<XamlSnapshotNode>? tree)
     {
         private const string UseNote = "may include freed blocks not yet processed";
         private readonly NativeLedgerCapture native = measurement.Native!;
@@ -234,6 +237,7 @@ internal static class MemoryLedgerCollector
                     checked((long)range.Length), checked((long)range.Bytes), Hex(range.Allocation)))],
                 omitted.Length, omitted.Sum(range => (long)range.Bytes), native.Regions.Length, checked((long)summary.BlockCount), Notes(heapDetail));
             var (named, list, objects) = Attribute(MemoryLedgerCodec.Validate(ledger), ours, token);
+            named = AddBreakdown(named, list, objects, token);
             return new(named, new(native.Regions, native.Heaps, native.Blocks, paths, list, objects));
         }
 
@@ -270,6 +274,19 @@ internal static class MemoryLedgerCollector
             catch (Exception error) when (error is not OperationCanceledException and not OutOfMemoryException)
             {
                 return (WithNote(ledger, $"{Failure} {error.Message}"), null);
+            }
+        }
+
+        private MemoryLedger AddBreakdown(MemoryLedger ledger, MemoryNameList? list, MemoryObjectDetail? objects, CancellationToken token)
+        {
+            if (list is null) return ledger;
+            try
+            {
+                return MemoryLedgerCodec.Validate(ledger with { Breakdown = MemoryBreakdownBuilder.Build(list, objects, tree, token) });
+            }
+            catch (Exception error) when (error is not OperationCanceledException and not OutOfMemoryException)
+            {
+                return WithNote(ledger, $"The memory could not be grouped: {error.Message}");
             }
         }
 
@@ -374,11 +391,13 @@ internal static class MemoryLedgerCollector
             };
             if (measurement.Phase == MemoryLedger.AfterInjection)
             {
-                notes.Add("Heap memory allocated by the profiler's DLLs cannot be separated from the app's.");
+                // The TAP remembers its requests in an 8 MB region (ReplayGuard.h), and each request touches about seven of its pages.
+                notes.Add("Memory that the profiler's DLLs allocate cannot be separated from the app's. It includes an 8 MB region under Unknown, " +
+                    "of which each snapshot uses some more pages.");
             }
             else
             {
-                notes.Add("Measured before the profiler loaded its snapshot DLL. The process may still have been starting.");
+                notes.Add("Measured before this connection loaded its snapshot DLL. The process may still have been starting.");
             }
 
             if (heapDetail && native.Summary.HeapPagesAbsent is not 0 and var absent)

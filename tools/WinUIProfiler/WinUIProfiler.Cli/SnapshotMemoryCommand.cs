@@ -9,11 +9,13 @@ namespace WinUIProfiler.Cli;
 // Prints the memory ledger stored with a snapshot: where the process's private working set went.
 internal static class SnapshotMemoryCommand
 {
-    internal static async Task<int> RunAsync(string file, bool json, string? element, bool shared, bool unmatched, TextWriter output,
-        CancellationToken token)
+    internal static async Task<int> RunAsync(string file, bool json, string? groupBy, string? objectId, string? element, bool shared,
+        bool unmatched, TextWriter output, CancellationToken token)
     {
-        if ((element is null ? 0 : 1) + (shared ? 1 : 0) + (unmatched ? 1 : 0) > 1)
-            throw new ArgumentException("Use only one of --element, --shared and --unmatched.");
+        if (new[] { groupBy is not null, objectId is not null, element is not null, shared, unmatched }.Count(used => used) > 1)
+            throw new ArgumentException("Use only one of --group-by, --object, --element, --shared and --unmatched.");
+        if (groupBy is not (null or MemoryBreakdown.Layer or MemoryBreakdown.Type or MemoryBreakdown.Element or MemoryBreakdown.Dll or MemoryBreakdown.Region))
+            throw new ArgumentException("--group-by must be layer, type, element, dll or region.");
         ulong id = 0;
         if (element is not null && (!element.StartsWith("0x", StringComparison.OrdinalIgnoreCase) ||
             !ulong.TryParse(element.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out id) || id == 0))
@@ -35,6 +37,15 @@ internal static class SnapshotMemoryCommand
         {
             var data = await SnapshotViewerData.LoadAsync(file, token).ConfigureAwait(false);
             (captureId, ledger) = (data.Document.CaptureId, data.Document.MemoryLedger);
+        }
+
+        if (groupBy is not null || objectId is not null)
+        {
+            var data = new SnapshotMemoryData(ledger);
+            if (data.Missing is { } missing) throw new InvalidDataException(missing);
+            if (groupBy is not null) WriteGrouping(output, captureId, data, groupBy, json, token);
+            else WriteObject(output, captureId, data, objectId!, json);
+            return 0;
         }
 
         if (element is not null || shared || unmatched)
@@ -115,8 +126,8 @@ internal static class SnapshotMemoryCommand
     {
         if (memory is null) return MemoryLedger.NotCaptured;
         if (memory.Status == MemoryLedger.Failed) return $"Memory could not be measured: {memory.Reason}";
-        var text = $"Memory: {Megabytes(memory.TotalBytes)} private working set; {Megabytes(memory.VisibleBytes)} found by the page walk";
-        if (memory.CounterBefore is { } counter) text += $", {Megabytes(counter)} reported by Windows";
+        var text = $"Memory: {Megabytes(SnapshotMemoryData.PrivateWorkingSet(memory.CounterBefore, memory.TotalBytes))} private working set" +
+            $"{(memory.CounterBefore is null ? " (from the page walk, the Windows counter is unavailable)" : "")}; ledger total {Megabytes(memory.TotalBytes)}; {Megabytes(memory.VisibleBytes)} found by the page walk";
         text += $"; app paused {memory.SuspendedMs.ToString("N0", CultureInfo.InvariantCulture)} ms.";
         if (memory.HeapDetail != MemoryLedger.Available) text += $" Heap detail is unavailable: {memory.HeapDetailReason}";
         else if (memory.Status == MemoryLedger.Partial) text += $" Incomplete: {memory.Reason}";
@@ -146,12 +157,12 @@ internal static class SnapshotMemoryCommand
             return;
         }
 
-        output.WriteLine($"Private working set: {Kilobytes(ledger.TotalBytes)} ({ledger.Status})");
-        if (ledger.CounterBefore is { } counter)
+        output.WriteLine($"Private working set: {Kilobytes(SnapshotMemoryData.PrivateWorkingSet(ledger.CounterBefore, ledger.TotalBytes))} ({ledger.Status})");
+        if (ledger.CounterBefore is not null)
             output.WriteLine(string.Create(CultureInfo.InvariantCulture,
-                $"  Windows counter before the walk {Kilobytes(counter)}; pages found {Kilobytes(ledger.VisibleBytes)} ({ledger.VisibleDifferencePercent:+0.00;-0.00;0.00}%)"));
+                $"  Reported by Windows before the walk; ledger total {Kilobytes(ledger.TotalBytes)}; pages found {Kilobytes(ledger.VisibleBytes)} ({ledger.VisibleDifferencePercent:+0.00;-0.00;0.00}%)"));
         else
-            output.WriteLine($"  Windows counter unavailable; pages found {Kilobytes(ledger.VisibleBytes)}");
+            output.WriteLine($"  Ledger total, because the Windows counter is unavailable; pages found {Kilobytes(ledger.VisibleBytes)}");
         output.WriteLine(string.Create(CultureInfo.InvariantCulture,
             $"  Measured {(ledger.Phase == MemoryLedger.BeforeInjection ? "before" : "after")} the profiler loaded into the app; app paused {ledger.SuspendedMs:N0} ms"));
         if (ledger.Reason is { } reason) output.WriteLine($"  {reason}");
@@ -359,4 +370,69 @@ internal static class SnapshotMemoryCommand
 
     private static string Kilobytes(long bytes) => $"{(bytes / 1024.0).ToString("N1", CultureInfo.InvariantCulture)} KB";
     private static string Megabytes(long bytes) => $"{(bytes / 1048576.0).ToString("N2", CultureInfo.InvariantCulture)} MB";
+
+    // The same rows, in the same order, as in the viewer's Memory tab.
+    private static void WriteGrouping(TextWriter output, Guid captureId, SnapshotMemoryData data, string id, bool json, CancellationToken token)
+    {
+        var grouping = data.Grouping(id) ?? throw new InvalidDataException(
+            $"This snapshot can't be grouped by {id}, only by {string.Join(", ", data.Groupings.Select(item => item.Id))}.");
+        if (json)
+        {
+            SnapshotCommands.WriteJson(output, new
+            {
+                schemaVersion = 1, command = "snapshot memory", captureId, status = data.Ledger!.Status, groupBy = id,
+                totalBytes = data.TotalBytes, counterBytes = data.Ledger.CounterBefore, unknownBytes = data.UnknownBytes,
+                coverage = data.Coverage, notes = data.Notes,
+                rows = grouping.Rows().Select(row => new
+                {
+                    row.Id, parentId = row.Parent?.Id, row.Kind, row.Name, row.Bytes, row.Count, row.Inferred, row.Estimated,
+                    row.ObjectId, row.Address, row.Length, row.Nearby, row.TreeNode, row.Source
+                }).ToArray()
+            });
+            return;
+        }
+
+        const int Maximum = 15;
+        void Write(IReadOnlyList<SnapshotMemoryItem> rows, int depth)
+        {
+            var indent = new string(' ', 2 * depth);
+            foreach (var row in rows.Take(Maximum))
+            {
+                token.ThrowIfCancellationRequested();
+                output.WriteLine($"{Kilobytes(row.Bytes),16}  {indent}{row.Name}{(row.ObjectId is null ? "" : $" [{row.ObjectId}]")}");
+                Write(row.Children, depth + 1);
+            }
+            if (rows.Count > Maximum)
+                output.WriteLine($"{Kilobytes(rows.Skip(Maximum).Sum(row => row.Bytes)),16}  {indent}{rows.Count - Maximum} more rows; --json lists them");
+        }
+        output.WriteLine($"Snapshot {captureId:D}");
+        output.WriteLine($"Private working set: {Kilobytes(data.PrivateWorkingSetBytes)} ({data.Ledger!.Status}); ledger total {Kilobytes(data.TotalBytes)}");
+        output.WriteLine();
+        Write(grouping.Roots, 0);
+        output.WriteLine();
+        foreach (var note in data.Notes) output.WriteLine(note);
+    }
+
+    private static void WriteObject(TextWriter output, Guid captureId, SnapshotMemoryData data, string id, bool json)
+    {
+        var item = data.Ledger!.Breakdown?.Objects.FirstOrDefault(found => string.Equals(found.Id, id, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException($"There is no object {id} in the rows that --group-by lists.");
+        if (json)
+        {
+            SnapshotCommands.WriteJson(output, new
+            {
+                schemaVersion = 1, command = "snapshot memory", captureId, item, chain = SnapshotMemoryData.Chain(item)
+            });
+            return;
+        }
+
+        output.WriteLine($"Snapshot {captureId:D}");
+        foreach (var section in SnapshotMemoryData.Describe(item))
+        {
+            output.WriteLine();
+            output.WriteLine($"{section.Title}:");
+            foreach (var line in section.Lines)
+                output.WriteLine($"{(line.Bytes is { } bytes ? Kilobytes(bytes) : ""),16}  {line.Text}{(line.Detail is null ? "" : $" ({line.Detail})")}");
+        }
+    }
 }

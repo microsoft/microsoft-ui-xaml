@@ -74,7 +74,8 @@ public sealed record MemoryObjectItem(
 public sealed record MemoryObjectUser(
     [property: JsonRequired] string Id,
     [property: JsonRequired] string? TypeName,
-    [property: JsonRequired] string? Name);
+    [property: JsonRequired] string? Name,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ulong? TreeNode = null); // the element's ID in the tree snapshot
 
 // The names of kinds of objects that people see. MemoryObjectItem.Kind has the short ones.
 public static class MemoryObjectKinds

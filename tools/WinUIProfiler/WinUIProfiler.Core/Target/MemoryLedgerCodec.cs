@@ -43,7 +43,7 @@ internal static class MemoryLedgerCodec
         if (ledger.Status == MemoryLedger.Failed)
         {
             Check(!string.IsNullOrEmpty(ledger.Reason) && ledger.Rows!.Count == 0 && ledger.TotalBytes == 0 && ledger.VisibleBytes == 0 &&
-                ledger.UnknownRanges!.Count == 0 && ledger.Attribution is null && ledger.Objects is null, "failure has no reason or has rows");
+                ledger.UnknownRanges!.Count == 0 && ledger.Attribution is null && ledger.Objects is null && ledger.Breakdown is null, "failure has no reason or has rows");
             return ledger;
         }
 
@@ -63,7 +63,97 @@ internal static class MemoryLedgerCodec
             "unknown ranges disagree with their row");
         if (ledger.Attribution is { } attribution) CheckAttribution(attribution, ledger.TotalBytes);
         if (ledger.Objects is { } objects) CheckObjects(objects, ledger.TotalBytes);
+        if (ledger.Breakdown is { } breakdown) CheckBreakdown(breakdown, ledger.TotalBytes);
         return ledger;
+    }
+
+    private static void CheckBreakdown(MemoryBreakdown value, long total)
+    {
+        Check(value.Version == MemoryBreakdown.CurrentVersion, "breakdown version is not supported");
+        Check(value.Groupings is { Count: > 0 and <= 16 } && value.Groupings.All(item => item is { Rows: { Count: <= MaximumRows } rows } && rows.All(row => row is not null)) &&
+            value.Groupings.DistinctBy(item => item.Id).Count() == value.Groupings.Count &&
+            value.Objects is { Count: <= MemoryBreakdownBuilder.MaximumObjects } && value.Objects.All(item => item is not null) &&
+            value.Notes is { Count: <= 64 } && value.TreeElements >= 0 && value.LinkedElements >= 0 && value.LinkedElements <= value.TreeElements,
+            "breakdown lists are missing or too long");
+        foreach (var note in value.Notes!) Text(note);
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in value.Objects!)
+        {
+            Address(item.Id);
+            foreach (var text in new[] { item.Use, item.Layer, item.Kind }) Text(text);
+            Text(item.TypeName, optional: true);
+            Text(item.Name, optional: true);
+            Check(known.Add(item.Id) && item.ResidentBytes >= 0 && item.Bytes >= 0 && item.Blocks >= 0 && item.UserCount >= 0 &&
+                item.OmittedParts >= 0 && item.OmittedReferences >= 0 && item.OmittedLinks >= 0 &&
+                item.Users is { Count: <= MemoryObjectMapper.MaximumUsers } && item.Users.All(user => user is not null) && item.Users.Count <= item.UserCount &&
+                item.Parts is { Count: <= MemoryBreakdownBuilder.MaximumParts } && item.Parts.All(part => part is { ResidentBytes: >= 0, Blocks: >= 0 }) &&
+                item.References is { Count: <= MemoryBreakdownBuilder.MaximumReferences } && item.References.All(other => other is { ResidentBytes: >= 0, UserCount: >= 0 }) &&
+                item.Links is { Count: <= MemoryBreakdownBuilder.MaximumLinks } && item.Links.All(link => link is not null), "a breakdown object is invalid");
+            var listed = item.Parts!.Select(part => part.ResidentBytes).Aggregate(0L, Add);
+            Check(item.OmittedParts == 0 ? listed == item.ResidentBytes : listed <= item.ResidentBytes,
+                "parts of an object do not sum to it");
+            foreach (var user in item.Users!)
+            {
+                Address(user.Id);
+                Text(user.TypeName, optional: true);
+                Text(user.Name, optional: true);
+            }
+
+            foreach (var part in item.Parts!)
+            {
+                foreach (var text in new[] { part.Use, part.Layer, part.Name, part.Source }) Text(text);
+                Text(part.Site, optional: true);
+            }
+
+            foreach (var other in item.References!)
+            {
+                Address(other.Id);
+                Text(other.Label);
+                Text(other.Layer);
+            }
+
+            foreach (var link in item.Links!)
+            {
+                Address(link.From);
+                Address(link.To);
+                foreach (var text in new[] { link.FromLabel, link.Link, link.ToKind, link.ToLabel }) Text(text);
+                Text(link.Detail, optional: true);
+                Text(link.FromKind, optional: true);
+            }
+        }
+
+        foreach (var grouping in value.Groupings!)
+        {
+            Text(grouping.Id);
+            // Each parent comes before its children, so there can't be a cycle.
+            var rows = new Dictionary<string, (long Bytes, long Below, bool Parent)>(StringComparer.Ordinal);
+            long roots = 0;
+            foreach (var row in grouping.Rows)
+            {
+                foreach (var text in new[] { row.Id, row.Kind, row.Name }) Text(text);
+                Text(row.Source, optional: true);
+                Check(row.Bytes >= 0 && row.Count >= 0 && row.Length is null or >= 0 && rows.TryAdd(row.Id, (row.Bytes, 0, false)), "a breakdown row is invalid or duplicated");
+                Check(row.ObjectId is null || known.Contains(row.ObjectId), "a breakdown row's object is missing");
+                if (row.Address is not null) Address(row.Address);
+                if (row.Nearby is { } nearby)
+                {
+                    Check(nearby.Count is > 0 and <= 2, "a breakdown row is invalid or duplicated");
+                    foreach (var module in nearby) Text(module);
+                }
+
+                if (row.ParentId is null)
+                {
+                    roots = Add(roots, row.Bytes);
+                    continue;
+                }
+
+                Check(rows.TryGetValue(row.ParentId, out var parent) && row.ParentId != row.Id, "a breakdown row's parent is missing");
+                rows[row.ParentId] = (parent.Bytes, Add(parent.Below, row.Bytes), true);
+            }
+
+            Check(roots == total, $"breakdown by {grouping.Id} does not sum to the total");
+            Check(rows.Values.All(row => !row.Parent || row.Below == row.Bytes), $"breakdown by {grouping.Id} has rows that do not sum to their parent");
+        }
     }
 
     private static void CheckObjects(MemoryObjectMap value, long total)

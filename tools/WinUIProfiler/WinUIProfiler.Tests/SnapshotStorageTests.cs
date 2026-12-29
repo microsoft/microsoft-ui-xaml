@@ -43,7 +43,7 @@ internal static class SnapshotStorageTests
         Console.WriteLine("Passed: SQLite snapshots, escaped documents, comparisons, atomic retention, JSON-only startup fallback and memory ledgers.");
     }
 
-    private static SessionStart Source(int pid = 42) => new(pid, $"Snapshots{pid}", Created, 1000, 0, SessionCoverage.Connection);
+    internal static SessionStart Source(int pid = 42) => new(pid, $"Snapshots{pid}", Created, 1000, 0, SessionCoverage.Connection);
 
     private static async Task RoundTripAsync(string path)
     {
@@ -723,7 +723,7 @@ internal static class SnapshotStorageTests
                 Require(writer.Failure is null && new FileInfo(file).Length <= writer.LimitBytes && saved?.StoredDetail == stored &&
                     saved?.Ledger is { } kept && kept.Rows.Count == rows && kept.TotalBytes == memory.Ledger.TotalBytes &&
                     kept.Detail == (stored == "summary" ? "summary" : "full") &&
-                    Sql.Scalar(connection, "SELECT COUNT(*) FROM QueryCatalog WHERE Name LIKE 'Memory%'") == 6 &&
+                    Sql.Scalar(connection, "SELECT COUNT(*) FROM QueryCatalog WHERE Name LIKE 'Memory%'") == 7 &&
                     Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryLedgers") == 1 &&
                     Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRegions") == (stored == "regions" ? memory.Detail!.Regions.Length : 0) &&
                     Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryRows") == rows, $"The {stored} form must replace the larger one completely.");
@@ -738,23 +738,31 @@ internal static class SnapshotStorageTests
         using var connection = new SqliteConnection($"Data Source={path};Pooling=False");
         connection.Open();
         await writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(50), ledger), path + ".json", memory: detail);
-        string[] tables = ["TreeSnapshots", "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames", "MemoryObjects", "MemoryObjectLinks"];
+        string[] tables = ["TreeSnapshots", "MemoryLedgers", "MemoryLedgerRows", "MemoryRegions", "MemoryNames", "MemoryObjects", "MemoryObjectLinks", "MemoryBreakdownRows"];
         var counts = tables.Select(table => Sql.Scalar(connection, $"SELECT COUNT(*) FROM {table}")).ToArray();
         Sql.Execute(connection, """
             CREATE TRIGGER FailBlocks BEFORE INSERT ON MemoryBlocks
             BEGIN SELECT RAISE(ABORT, 'injected block failure'); END
             """);
+        // Rows that a table rejects cost the detail, not the snapshot.
+        Require(await writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(75), ledger), path + ".json", memory: detail) == "regions" &&
+            Sql.Scalar(connection, "SELECT COUNT(*) FROM TreeSnapshots") == 2 && Sql.Scalar(connection, "SELECT COUNT(*) FROM MemoryNames") == 2 * counts[4],
+            "Rejected blocks must leave the next smaller form, and nothing of the larger one.");
+        Sql.Execute(connection, "DROP TRIGGER FailBlocks");
+        counts = tables.Select(table => Sql.Scalar(connection, $"SELECT COUNT(*) FROM {table}")).ToArray();
+        // Any other failure undoes the whole snapshot.
+        Sql.Execute(connection, "ALTER TABLE MemoryBlocks RENAME TO MovedBlocks");
         await ThrowsAsync<SqliteException>(() => writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(100), ledger), path + ".json", memory: detail));
         for (var i = 0; i < tables.Length; i++)
             Require(Sql.Scalar(connection, $"SELECT COUNT(*) FROM {tables[i]}") == counts[i], $"A failed save must leave nothing in {tables[i]}.");
-        Sql.Execute(connection, "DROP TRIGGER FailBlocks");
+        Sql.Execute(connection, "ALTER TABLE MovedBlocks RENAME TO MemoryBlocks");
         Require(await writer.SaveSnapshotAsync(TreeSnapshotCodec.WithMemory(Capture(200), ledger), path + ".json", memory: detail) == "blocks",
             "A failed ledger save must not prevent the next one.");
         writer.Close("Test complete");
         Require(writer.Failure is null, "A failed ledger save must not stop the recording.");
     }
 
-    private static string Cli(string[] args)
+    internal static string Cli(string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -772,7 +780,7 @@ internal static class SnapshotStorageTests
         };
     }
 
-    private static TreeSnapshotDocument Capture(long endQpc, bool changed = false, string padding = "")
+    internal static TreeSnapshotDocument Capture(long endQpc, bool changed = false, string padding = "")
     {
         var startQpc = Math.Max(0, endQpc - 10);
         ulong root = changed ? 9 : ulong.MaxValue;

@@ -251,7 +251,7 @@ internal static class SnapshotDiffTests
             new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
         return new(new(path, document.CaptureId, document.Roots.Count, document.XamlNodes.Count,
             document.CompositionNodes.Count, document.Correlations.Count),
-            new(document.ProcessId, document.CreationTimeFileTime, Guid.NewGuid()), DateTimeOffset.UtcNow, "Test", "");
+            new(document.ProcessId, document.CreationTimeFileTime, Guid.NewGuid()), DateTimeOffset.UtcNow, "Test", "", "");
     }
 
     private static void Require(bool condition, string message)

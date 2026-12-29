@@ -11,7 +11,7 @@ using static WinUIProfiler.Engine.Ingestion.NativeMetricAbi;
 // Reading the objects of XAML and the compositor, and joining them to blocks with allocation tags.
 internal static class MemoryMapTests
 {
-    private const string Xaml = "Microsoft.ui.xaml.dll", Compositor = "dcompi.dll";
+    internal const string Xaml = "Microsoft.ui.xaml.dll", Compositor = "dcompi.dll";
 
     internal static void Run()
     {
@@ -41,14 +41,14 @@ internal static class MemoryMapTests
         ObjectFailureKeepsTheLedger();
     }
 
-    private const ulong Heap = 0x10000;
+    internal const ulong Heap = 0x10000;
 
-    private static NativeLedgerCapture Walk(LedgerBlock[] blocks, params LedgerTagEntry[] entries) => Capture(
+    internal static NativeLedgerCapture Walk(LedgerBlock[] blocks, params LedgerTagEntry[] entries) => Capture(
         [Region(Heap, LedgerCategory.Heap, 64), Region(0x700000, LedgerCategory.Other, 2), Region(0x710000, LedgerCategory.Other, 3)],
         [MemoryAttributionTests.HeapWith(Heap, 0, blocks, 64)], blocks, tags: new(true, [new() { Module = 0x20000000, Layer = 2 }], entries, [], []));
 
-    private static LedgerBlock Heaped(uint index, ulong bytes) => MemoryAttributionTests.Block(Heap + index * 0x40, bytes);
-    private static LedgerTagEntry Tagged(LedgerBlock block) => MemoryAttributionTests.Entry(block.Address, block.RequestedBytes, 0);
+    internal static LedgerBlock Heaped(uint index, ulong bytes) => MemoryAttributionTests.Block(Heap + index * 0x40, bytes);
+    internal static LedgerTagEntry Tagged(LedgerBlock block) => MemoryAttributionTests.Entry(block.Address, block.RequestedBytes, 0);
 
     // Two elements that use one shared image, one more shared object that nothing uses, and memory that no object claims.
     internal static (MemoryLedgerCapture Capture, ulong[] Ids) Sample()
@@ -316,7 +316,7 @@ internal static class MemoryMapTests
     }
 
     // A rundown of one target. End has the right counts unless a test changes them.
-    private sealed class Rundown(string producer, uint layer, uint count, long time = 100)
+    internal sealed class Rundown(string producer, uint layer, uint count, long time = 100)
     {
         private readonly ulong id = Number(producer, count);
         private readonly List<MemoryMapEvent> events = [new MemoryMapAnnounce(time, 1, Number(producer, count), layer, producer, 1, 0), new MemoryMapStart(time, Number(producer, count), 1, 77)];

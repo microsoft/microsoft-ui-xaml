@@ -630,7 +630,19 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         while (true)
         {
             Sql.Execute(connection, "SAVEPOINT MemoryLedger", transaction);
-            memory.Insert(connection, snapshot.CaptureId, transaction);
+            try
+            {
+                memory.Insert(connection, snapshot.CaptureId, transaction);
+            }
+            catch (Exception error) when (error is SqliteException { SqliteErrorCode: 19 } or FormatException or OverflowException)
+            {
+                // Rows the tables don't accept. The snapshot document still has the ledger, so only the tables lose it.
+                Trace.TraceError($"Storing the memory of snapshot {snapshot.CaptureId:D} failed: {error}");
+                Sql.Execute(connection, "ROLLBACK TO MemoryLedger; RELEASE MemoryLedger", transaction);
+                if (memory.Smaller() is not { } fallback) return null;
+                memory = fallback;
+                continue;
+            }
             if (memory.Smaller() is not { } smaller ||
                 DatabaseBytes(excludeFreePages: true, transaction, cpuTransaction) <= LimitBytes * TrimAt)
             {
@@ -1080,6 +1092,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 DELETE FROM MemoryObjects WHERE LedgerId = {ledger};
                 DELETE FROM MemoryObjectLinks WHERE LedgerId = {ledger};
                 DELETE FROM MemoryLedgerRows WHERE LedgerId = {ledger};
+                DELETE FROM MemoryBreakdownRows WHERE LedgerId = {ledger};
                 DELETE FROM MemoryLedgers WHERE CaptureId = {oldest};
                 """, current);
         }

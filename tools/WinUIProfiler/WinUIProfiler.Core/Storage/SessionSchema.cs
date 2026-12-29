@@ -54,6 +54,24 @@ internal static class SessionSchema
             StackId INTEGER,
             ObjectId INTEGER,
             PRIMARY KEY (LedgerId, RowId)) WITHOUT ROWID;
+        CREATE TABLE MemoryBreakdownRows (  -- the same bytes grouped in several ways
+            LedgerId INTEGER NOT NULL,
+            Grouping TEXT NOT NULL,         -- layer, type, element or dll
+            RowId TEXT NOT NULL,
+            ParentId TEXT,
+            Position INTEGER NOT NULL,
+            Kind TEXT NOT NULL,             -- layer, name, object, element, site, range, module, group or smaller
+            Name TEXT NOT NULL,
+            Bytes INTEGER NOT NULL,
+            Count INTEGER NOT NULL,         -- heap blocks, or ranges outside the heaps
+            Inferred INTEGER NOT NULL,
+            ObjectId INTEGER,               -- the object in MemoryObjects
+            Address INTEGER,
+            Length INTEGER,
+            Nearby TEXT,                    -- the DLLs next to an unnamed range
+            TreeNode INTEGER,               -- the element's Id in the snapshot's xamlNodes
+            Source TEXT,                    -- tag, heapStack, region or none; null for a mix
+            PRIMARY KEY (LedgerId, Grouping, RowId)) WITHOUT ROWID;
         CREATE TABLE MemoryRegions (
             LedgerId INTEGER NOT NULL,
             Address INTEGER NOT NULL,
@@ -123,6 +141,12 @@ internal static class SessionSchema
         -- Each resident private byte is in one row per level: rows without a ParentId sum to the total, children to their parent.
         SELECT l.CaptureId, r.RowId, r.ParentId, r.Level, r.Kind, r.Name, r.Bytes, r.Heuristic, r.Position
         FROM MemoryLedgerRows r JOIN MemoryLedgers l USING (LedgerId);
+        CREATE VIEW MemoryBreakdownList AS
+        -- What the Memory tab shows. In each Grouping, rows without a ParentId sum to the total and children to their parent. Never add groupings.
+        SELECT l.CaptureId, b.Grouping, b.RowId, b.ParentId, b.Kind, b.Name, b.Bytes, b.Count, b.Inferred,
+            CASE WHEN b.ObjectId IS NOT NULL THEN printf('0x%X', b.ObjectId) END AS Object,
+            CASE WHEN b.Address IS NOT NULL THEN printf('0x%X', b.Address) END AS Address, b.Length, b.Nearby, b.TreeNode, b.Source, b.Position
+        FROM MemoryBreakdownRows b JOIN MemoryLedgers l USING (LedgerId);
         CREATE VIEW MemoryRegionList AS
         SELECT l.CaptureId, printf('0x%X', r.Address) AS Address, r.Bytes, r.PrivateResidentBytes, r.ResidentBytes, r.Category,
             printf('0x%X', r.Allocation) AS Allocation,
@@ -853,6 +877,8 @@ internal static class SessionSchema
                 'SELECT * FROM MemorySummary ORDER BY EndQpc'),
             ('MemoryRows', 'Where the private working set went; children sum to their parent', 'CaptureId, RowId',
                 'SELECT * FROM MemoryRows WHERE CaptureId = :capture AND ParentId IS NULL ORDER BY Bytes DESC'),
+            ('MemoryBreakdownList', 'Private working set grouped by layer, type, element or dll; children sum to their parent', 'CaptureId, Grouping, RowId',
+                'SELECT * FROM MemoryBreakdownList WHERE CaptureId = :capture AND Grouping = ''layer'' AND ParentId IS NULL ORDER BY Bytes DESC'),
             ('MemoryRegionList', 'Address ranges with their category and resident private bytes', 'CaptureId, Address',
                 'SELECT * FROM MemoryRegionList WHERE CaptureId = :capture ORDER BY PrivateResidentBytes DESC'),
             ('MemoryBlockList', 'Heap blocks in use, with requested and resident private bytes', 'CaptureId, Address',

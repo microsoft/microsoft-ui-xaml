@@ -20,7 +20,12 @@
   <data name="WorkingDirectory.Header" xml:space="preserve"><value>Working directory (optional; unpackaged only)</value></data>
   <data name="Endpoint.Header" xml:space="preserve"><value>Diagnostics endpoint</value></data>
   <data name="TrustNotice.Text" xml:space="preserve"><value>Connecting from this window automatically trusts the profiler's bundled injector and TAP binaries, which run native code in the selected app.</value></data>
-  <data name="SymbolPath.Header" xml:space="preserve"><value>Symbol path for CPU call stacks (optional): folders, shares or srv*cache*url, separated by ;</value></data>
+  <data name="HeapStacks.Content" xml:space="preserve"><value>Record heap call stacks, to name more memory in snapshots</value></data>
+  <data name="HeapStacksCost" xml:space="preserve"><value>The app runs slower and uses more memory, so its private working set can't be compared with a run without this option.</value></data>
+  <data name="HeapStacksPackaged" xml:space="preserve"><value>Not available for packaged apps: only an unpackaged app that the profiler launches can be recorded from its first allocation.</value></data>
+  <data name="HeapStacksAttach" xml:space="preserve"><value>Not available for a running app: call stacks must be recorded from its first allocation.</value></data>
+  <data name="HeapStacksPrivate" xml:space="preserve"><value>Not available when the app is launched with private WinUI DLLs.</value></data>
+  <data name="SymbolPath.Header" xml:space="preserve"><value>Symbol path for CPU call stacks and memory snapshots (optional): folders, shares or srv*cache*url, separated by ;</value></data>
   <data name="SymbolPath.PlaceholderText" xml:space="preserve"><value>srv*C:\Symbols*https://msdl.microsoft.com/download/symbols</value></data>
   <data name="TraceProcess.Header" xml:space="preserve"><value>Process</value></data>
   <data name="TraceProcess.PlaceholderText" xml:space="preserve"><value>Select a process with XAML events</value></data>
@@ -299,7 +304,7 @@
   <data name="IdentityAutomation" xml:space="preserve"><value>Connected target identity</value></data>
   <data name="EtwAutomation" xml:space="preserve"><value>XAML ETW event counts</value></data>
   <data name="RecordingAutomation" xml:space="preserve"><value>Session file</value></data>
-  <data name="SymbolPathAutomation" xml:space="preserve"><value>Symbol path for CPU call stacks</value></data>
+  <data name="SymbolPathAutomation" xml:space="preserve"><value>Symbol path for CPU call stacks and memory snapshots</value></data>
   <data name="CpuAutomation" xml:space="preserve"><value>CPU sampling and symbols</value></data>
   <data name="UtilizationHeading" xml:space="preserve"><value>CPU and GPU utilization</value></data>
   <data name="MemoryHeading" xml:space="preserve"><value>Process memory</value></data>
@@ -773,4 +778,52 @@
   <data name="LatencyWrapStacks.Content" xml:space="preserve"><value>Wrap</value></data>
   <data name="LatencyWrapStacks.AutomationProperties.Name" xml:space="preserve"><value>Wrap stack lines</value></data>
   <data name="LatencyWrapStacks.ToolTipService.ToolTip" xml:space="preserve"><value>Wrap long function names to fit the stack pane. Turn off for one frame per line with horizontal scrolling.</value></data>
+  <data name="SnapshotHistoryMemoryFormat" xml:space="preserve"><value>Private working set: {0} KB</value></data>
+  <data name="SnapshotHistoryMemoryPartialFormat" xml:space="preserve"><value>Private working set: {0} KB (details incomplete)</value></data>
+  <data name="SnapshotHistoryMemoryFailedFormat" xml:space="preserve"><value>Memory could not be measured: {0}</value></data>
+  <data name="SnapshotTreesTab.Header" xml:space="preserve"><value>Trees</value></data>
+  <data name="SnapshotMemoryTab.Header" xml:space="preserve"><value>Memory</value></data>
+  <data name="SnapshotDiffChangesTab.Header" xml:space="preserve"><value>Changes</value></data>
+  <data name="SnapshotShowInMemory.Content" xml:space="preserve"><value>Show in Memory</value></data>
+  <data name="SnapshotShowInMemory.ToolTipService.ToolTip" xml:space="preserve"><value>Show the memory of the selected element. Not available when none is recorded for it, or too little to be listed.</value></data>
+  <data name="SnapshotMemoryTotalsFormat" xml:space="preserve"><value>Private working set: {0}   |   Accounted for below: {1}   |   Difference: {2}</value></data>
+  <data name="SnapshotMemoryTotalsNoCounterFormat" xml:space="preserve"><value>Accounted for below: {0}   |   Windows did not report the private working set</value></data>
+  <data name="SnapshotMemoryBar.AutomationProperties.Name" xml:space="preserve"><value>Share of each layer</value></data>
+  <data name="SnapshotMemoryPartFormat" xml:space="preserve"><value>{0}: {1} ({2}%)</value></data>
+  <data name="SnapshotMemoryOtherLayers" xml:space="preserve"><value>Other layers</value></data>
+  <data name="SnapshotMemoryCoverageFormat" xml:space="preserve"><value>Attributed: {0}% ({1}% to one layer, the rest shared by all layers). Unknown: {2}%.</value></data>
+  <data name="SnapshotMemoryInferredFormat" xml:space="preserve"><value>Attributed with the inferred {1} included: {0}%.</value></data>
+  <data name="SnapshotMemoryNoGpu" xml:space="preserve"><value>This is CPU memory only, which includes the textures of WARP, the software renderer. Memory on a GPU is not shown.</value></data>
+  <data name="SnapshotMemoryNoCoverage" xml:space="preserve"><value>This snapshot does not say who uses the memory, only what kind of memory it is.</value></data>
+  <data name="SnapshotMemoryNoStacksFormat" xml:space="preserve"><value>Heap blocks without a tag are Unknown, because there are no call stacks: {0}</value></data>
+  <data name="SnapshotMemoryStacksHowTo" xml:space="preserve"><value>To name them, disconnect and launch the app as an unpackaged app with 'Record heap call stacks' selected in the target settings.</value></data>
+  <data name="SnapshotMemoryNotesFormat" xml:space="preserve"><value>Completeness notes ({0:N0})</value></data>
+  <data name="SnapshotMemoryGroupBy.Header" xml:space="preserve"><value>Group by</value></data>
+  <data name="SnapshotMemoryGroup_layer" xml:space="preserve"><value>Layer</value></data>
+  <data name="SnapshotMemoryGroup_type" xml:space="preserve"><value>Type</value></data>
+  <data name="SnapshotMemoryGroup_element" xml:space="preserve"><value>Element tree</value></data>
+  <data name="SnapshotMemoryGroup_dll" xml:space="preserve"><value>DLL</value></data>
+  <data name="SnapshotMemoryGroup_region" xml:space="preserve"><value>Kind of memory</value></data>
+  <data name="SnapshotMemoryFind.PlaceholderText" xml:space="preserve"><value>Find a name or an address</value></data>
+  <data name="SnapshotMemoryFind.AutomationProperties.Name" xml:space="preserve"><value>Find in the rows</value></data>
+  <data name="SnapshotMemoryNotFound" xml:space="preserve"><value>No row contains this text.</value></data>
+  <data name="SnapshotMemoryNameColumn.Text" xml:space="preserve"><value>Name</value></data>
+  <data name="SnapshotMemorySizeColumn.Text" xml:space="preserve"><value>Resident</value></data>
+  <data name="SnapshotMemoryPercentColumn.Text" xml:space="preserve"><value>%</value></data>
+  <data name="SnapshotMemoryCountColumn.Text" xml:space="preserve"><value>Count</value></data>
+  <data name="SnapshotMemoryBeforeColumn.Text" xml:space="preserve"><value>Before</value></data>
+  <data name="SnapshotMemoryAfterColumn.Text" xml:space="preserve"><value>After</value></data>
+  <data name="SnapshotMemoryChangeColumn.Text" xml:space="preserve"><value>Change</value></data>
+  <data name="SnapshotMemoryCountChangeColumn.Text" xml:space="preserve"><value>Count change</value></data>
+  <data name="SnapshotMemoryRows.AutomationProperties.Name" xml:space="preserve"><value>Memory</value></data>
+  <data name="SnapshotMemoryDiffRows.AutomationProperties.Name" xml:space="preserve"><value>Memory changes</value></data>
+  <data name="SnapshotMemoryShowInTrees.Content" xml:space="preserve"><value>Show in Trees</value></data>
+  <data name="SnapshotMemoryShowInTrees.ToolTipService.ToolTip" xml:space="preserve"><value>Select this element, or the first element that uses this resource, in the XAML tree.</value></data>
+  <data name="SnapshotMemorySelectRow.Text" xml:space="preserve"><value>Select a row to see what it is and how that is known.</value></data>
+  <data name="SnapshotMemoryDetails.AutomationProperties.Name" xml:space="preserve"><value>Details of the selected row</value></data>
+  <data name="SnapshotMemoryDiffTotalsFormat" xml:space="preserve"><value>Before: {0}   |   After: {1}   |   Change: {2}</value></data>
+  <data name="SnapshotMemoryBeforeNoteFormat" xml:space="preserve"><value>Before: {0}</value></data>
+  <data name="SnapshotMemoryAfterNoteFormat" xml:space="preserve"><value>After: {0}</value></data>
+  <data name="SnapshotMemoryDiffScope.Text" xml:space="preserve"><value>Largest changes first. Objects are matched by address and type within this run of the process; a freed address can be reused by another object of the same type. An empty cell means that the row is not listed on that side.</value></data>
+  <data name="SnapshotMemoryUnlistedFormat" xml:space="preserve"><value>{0}. It is not listed on the other side, but can be part of the smaller items there, which are {1} in total.</value></data>
 </root>

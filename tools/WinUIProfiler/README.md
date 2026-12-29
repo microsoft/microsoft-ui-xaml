@@ -575,8 +575,8 @@ Each reconnect takes its own initial snapshot, retaining earlier history.
 Each snapshot, including the initial one, also measures the target's private working
 set: the physical memory that only this process uses, as Task Manager reports it. The
 result is saved in the snapshot JSON (schema 5, `memoryLedger`) and, with a recording
-database, in the session file. There is no separate button or command. Read it with
-`snapshot memory` in the CLI, or with the views below.
+database, in the session file. There is no separate button or command. Read it on
+the **Memory** tab of a snapshot, with `snapshot memory` in the CLI, or with the views below.
 
 The profiler reads the pages from outside the process and pauses the app briefly while
 it does. It stops the walk after 2 seconds, always resumes the app, and doesn't inject
@@ -638,7 +638,7 @@ memory. This second list sums to the total too. The names come from three source
 | Source | What it names | When it's available |
 | --- | --- | --- |
 | Allocation tags | Heap blocks and `VirtualAlloc` memory of a DLL that exports `AllocationTagTableV1` | Only in builds of the WinUI and composition DLLs with tags turned on; also when attaching |
-| Heap call stacks | Heap blocks of all other code | `--exe` launches with `--heap-stacks` |
+| Heap call stacks | Heap blocks of all other code | `--exe` launches with `--heap-stacks`, or **Record heap call stacks** in the app |
 | The kind of memory | DLL pages, stacks, free heap space, heap headers | Always |
 
 ```powershell
@@ -661,6 +661,9 @@ memory. This second list sums to the total too. The names come from three source
   says so and doesn't use the call stacks, because they could name the wrong code.
   Windows allows one heap trace at a time: if another program has one, the app still
   starts, and the snapshot says why it has no call stacks.
+- **Record heap call stacks** is the same option in the app. It's off by default and only for an .exe that
+  the profiler starts, without private WinUI DLLs. The recording also raises the app's memory use, so don't
+  compare the private working set with that of a run without it.
 - **When attaching** there are no call stacks, because the allocations have already
   happened. Heap blocks without a tag are then **unnamed**, and the snapshot says why.
 
@@ -743,6 +746,48 @@ The parts sum to the total. List them with:
 - **Textures of the software renderer** are listed with their sizes as information. They aren't added to
   the total.
 
+#### The Memory tab
+
+Open a snapshot from **Snapshot history**, which also shows each snapshot's private working set, and select
+**Memory**. The top has the private working set, the total of the rows, their difference and how much is attributed.
+Below it, the same total opens step by step down to a single object. **Group by** has:
+
+| Grouping | Levels |
+| --- | --- |
+| Layer | Layer, then type or function, then object |
+| Type | Type or function, then layer, then object |
+| Element tree | The XAML tree. An element has its own memory, the resources only it uses, and the elements below it. Resources with several users or none, and memory without an element, have rows beside the tree |
+| DLL | The DLL that allocated the memory |
+| Kind of memory | Heap, stacks, DLL pages and so on, as in the first table |
+
+- **Unknown** opens to address ranges with their sizes. The nearest DLLs in memory are a hint, not an owner.
+- **The details of an object** have what it owns, what it refers to, how the profiler knows, the call site if it
+  was recorded, and the chain from the element to the screen, also when the object is a surface or texture in the middle
+  or at the end of it. "Link not recorded" means that the DLLs didn't report that step. At most 32 links are listed,
+  with at least one for each step that has any. References count in the rows of the objects they name, never in this object.
+- **Show in Trees** and **Show in Memory** go between an element and its memory. An element whose address
+  the DLLs didn't report can't be linked.
+- **Smaller items** is what doesn't fit: each grouping lists its 1,500 largest rows and 500 largest address ranges.
+  **Kind of memory** lists the 256 largest rows below each row instead.
+- **There's no GPU memory here.** The textures of the software renderer (WARP) are CPU memory, so they are included.
+- **The first snapshot has the memory from before the profiler's DLL was loaded,** about half a second after a
+  launch, but its trees are from a few seconds later. A line at the top says so. Take another snapshot for the settled app.
+- **Later snapshots include the profiler's own memory.** Part of it is an 8 MB region under **Unknown**, of which
+  each snapshot uses some more pages.
+- **Snapshot comparison** has a **Memory** tab too, with the largest changes first. Objects are matched by
+  address, which works only within one run of the app, as for the trees.
+
+The CLI has the same rows and details:
+
+```powershell
+& $cli snapshot memory C:\Captures\After.json --group-by layer
+& $cli snapshot memory C:\Captures\session.sqlite --group-by element --json
+& $cli snapshot memory C:\Captures\session.sqlite --object 0x1A2B3C40
+```
+
+`--group-by` takes `layer`, `type`, `element`, `dll` or `region`. Snapshots from before this version have only
+`layer` and `region`. An older profiler can't open a snapshot from this version.
+
 In a session file, start with `MemorySummary`. The Memory views are added when the first
 measurement is stored, so a recording without one doesn't have them:
 
@@ -757,7 +802,11 @@ SELECT Layer, Kind, Name, SUM(Bytes) AS Bytes FROM MemoryNameList
 WHERE CaptureId = :capture GROUP BY Layer, Kind, Name ORDER BY Bytes DESC LIMIT 100;
 SELECT * FROM MemoryBlockList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC LIMIT 100;
 SELECT * FROM MemoryObjectList WHERE CaptureId = :capture ORDER BY ResidentBytes DESC LIMIT 100;
+SELECT RowId, ParentId, Kind, Name, Bytes, Count FROM MemoryBreakdownList
+WHERE CaptureId = :capture AND Grouping = 'layer' ORDER BY Position;
 ```
+
+`MemoryBreakdownList` has the rows of the **Memory** tab, except the `region` grouping, which is `MemoryRows`.
 
 `MemoryObjectLinks` says which object uses which. This finds every element that uses one
 object, with the `LedgerId` and `ObjectId` from `MemoryObjectList`:
@@ -2112,6 +2161,7 @@ Capture, inspect and compare snapshots without the desktop app:
 & $cli snapshot memory C:\Captures\After.json --json
 & $cli snapshot memory C:\Captures\session.sqlite
 & $cli snapshot memory C:\Captures\session.sqlite --shared
+& $cli snapshot memory C:\Captures\After.json --group-by layer
 & $cli snapshot history C:\Captures\After.json --tree xaml --node 1 --session C:\Captures\session.sqlite --json
 ```
 

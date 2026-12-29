@@ -237,7 +237,7 @@ public sealed class TargetConnection : IAsyncDisposable
         metricLibrary = Path.GetFullPath(Path.Combine(options.PayloadDirectory, "..", "WinUIProfiler.Native.dll"));
         if (options.SymbolPath is { } symbolPath) codeNames = new CodeNames(symbolPath, CodeNames.DefaultBudget);
         noHeapStacks = options.HeapStacks ? null : options.Kind == TargetLaunchKind.Attach
-            ? "Call stacks can be recorded only from the start of the app, and it was already running." : "Recording call stacks was not turned on.";
+            ? MemoryHeapStacks.StartedEarlier : MemoryHeapStacks.NotTurnedOn;
         Report("Launching", options.Target);
         var launchExecutables = GetLaunchExecutables(options);
         var markers = options.MarkerProviders ?? [];
@@ -647,7 +647,7 @@ public sealed class TargetConnection : IAsyncDisposable
         token.ThrowIfCancellationRequested();
         var memory = await Task.Run(() =>
         {
-            lock (codeNames) return MemoryLedgerCollector.Build(measurement, injectedLibraries, token, codeNames);
+            lock (codeNames) return MemoryLedgerCollector.Build(measurement, injectedLibraries, token, codeNames, snapshot.XamlNodes);
         }, token).ConfigureAwait(false);
         snapshot = TreeSnapshotCodec.WithMemory(snapshot, memory.Ledger);
         Directory.CreateDirectory(directory);
@@ -662,6 +662,14 @@ public sealed class TargetConnection : IAsyncDisposable
             {
                 created = true;
                 await TreeSnapshotCodec.WriteAsync(output, snapshot, token).ConfigureAwait(false);
+                if (output.Length > TreeSnapshotCodec.MaximumSavedSnapshotBytes)
+                {
+                    // Such a file can't be opened again. The memory must not be what makes the trees unreadable.
+                    memory = new(MemoryLedgerCollector.Summarize(memory.Ledger), null);
+                    snapshot = TreeSnapshotCodec.WithMemory(snapshot, memory.Ledger);
+                    output.SetLength(0);
+                    await TreeSnapshotCodec.WriteAsync(output, snapshot, token).ConfigureAwait(false);
+                }
             }
             token.ThrowIfCancellationRequested();
             File.Move(temporary, path);
@@ -703,14 +711,19 @@ public sealed class TargetConnection : IAsyncDisposable
         }
     }
 
+    // For tests: runs at the start of each memory measurement, to make it fail.
+    internal Action? MemoryFault { get; set; }
+
     private Task<MemoryMeasurement> MeasureMemoryAsync(string phase, NtdllSymbols symbols, CancellationToken token)
     {
         var process = Scope!.Process;
+        var (utc, qpc) = (DateTime.UtcNow, Stopwatch.GetTimestamp());
         return Task.Run(async () =>
         {
             heapTrace?.Hold();
             try
             {
+                MemoryFault?.Invoke();
                 var measurement = MemoryLedgerCollector.Measure(metricLibrary, process, symbols, phase, token);
                 if (measurement.Native is not { } native) return measurement with { NoStacksReason = noHeapStacks };
                 measurement = await AddObjectsAsync(AddWarp(measurement, native, token), native, token).ConfigureAwait(false);
@@ -725,6 +738,12 @@ public sealed class TargetConnection : IAsyncDisposable
                     Trace.TraceWarning($"Reading heap call stacks failed: {error}");
                     return measurement with { NoStacksReason = $"The heap events could not be read: {error.Message}" };
                 }
+            }
+            catch (Exception error) when (error is not (OutOfMemoryException or TargetNotResumedException) && !token.IsCancellationRequested)
+            {
+                // The tree snapshot doesn't need the memory; the ledger then says why it is missing.
+                Trace.TraceWarning($"Measuring memory failed: {error}");
+                return new MemoryMeasurement(process, phase, symbols, utc, qpc, null, error.Message);
             }
             finally
             {

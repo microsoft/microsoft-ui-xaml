@@ -40,7 +40,16 @@ internal sealed class MemoryName(string layer, string kind, string name, string?
 }
 
 // BlockNames has the index in Names for each heap block of the ledger, or -1 for blocks that are not resident.
-internal sealed record MemoryNameList(MemoryName[] Names, int[] BlockNames);
+internal sealed record MemoryNameList(MemoryName[] Names, int[] BlockNames)
+{
+    // All resident private bytes again, by the range or heap block they are in.
+    internal IReadOnlyList<MemoryPiece> Pieces { get; init; } = [];
+    internal IReadOnlyList<(ulong Start, ulong End, string Path)> Images { get; init; } = []; // by address
+}
+
+// Name is the index in MemoryNameList.Names and Block that in the walk, or -1. Address is 0 for bytes without one place, such as the
+// headers of a heap. Module is the path of the DLL that asked for the memory or whose file it is, if known.
+internal readonly record struct MemoryPiece(int Name, long Bytes, int Block, ulong Address, ulong Length, ulong Allocation, string? Module);
 
 // Assigns every byte of a walk to one layer and one name. Uses the allocation tags first, then recorded call stacks; what is
 // left stays visible as unnamed memory.
@@ -56,6 +65,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
     private const string FromRegion = "region";
     private readonly Dictionary<(string Layer, string Kind, string Name, string? Site, string Source, bool Heuristic), int> index = [];
     private readonly List<MemoryName> items = [];
+    private readonly List<MemoryPiece> pieces = [];
     private readonly Dictionary<ulong, CodeSite?> sites = [];
     private readonly TableCounts[] counts = [.. native.Tags.Tables.Select(_ => new TableCounts())];
     private (ulong Start, ulong End, string Path)[] images = [];
@@ -64,6 +74,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
     private long stackMismatches;
     private int[] matched = [];                                       // the tag entry of each block, or -1
     private readonly Dictionary<ulong, int> regionTags = [];          // tag entries by allocation address
+    private readonly Dictionary<ulong, long> taggedRegionBytes = [];  // resident bytes that got their name from such an entry
 
     private sealed class TableCounts
     {
@@ -91,7 +102,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
 
         var attribution = new MemoryAttribution(MemoryAttribution.CurrentVersion, Rows(), Coverage(total), Tables(), Stacks(), Unnamed(),
             [.. names.Missing.Take(64).Select(Shorten)], Notes());
-        return (attribution, new([.. items], blockNames));
+        return (attribution, new([.. items], blockNames) { Pieces = pieces, Images = images });
     }
 
     // The memory with a usable tag. changed has an item for each tag entry. Call after Run.
@@ -108,15 +119,9 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
             blocks.Add(i);
         }
 
-        var resident = regionTags.Keys.ToDictionary(address => address, _ => 0L);
-        foreach (var region in native.Regions.Where(region => region.Category is LedgerCategory.Other or LedgerCategory.Private or LedgerCategory.Mapped))
-        {
-            if (resident.TryGetValue(region.Allocation, out var known)) resident[region.Allocation] = checked(known + (long)region.PrivateResidentBytes);
-        }
-
         foreach (var (address, entry) in regionTags)
         {
-            result.Add(new(address, native.Tags.Entries[entry].Bytes, resident[address], Layer(entry), false, changed[entry]));
+            result.Add(new(address, native.Tags.Entries[entry].Bytes, taggedRegionBytes.GetValueOrDefault(address), Layer(entry), false, changed[entry]));
         }
 
         return new([.. result], [.. blocks]);
@@ -184,7 +189,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
             var block = native.Blocks[i];
             if (block.ResidentBytes == 0) continue;
             var name = tagged[i] >= 0 ? TagName(native.Tags.Entries[tagged[i]]) : UntaggedName(block);
-            result[i] = Add(name, (long)block.ResidentBytes, 1);
+            result[i] = Add(name, (long)block.ResidentBytes, 1, i, block.Address, block.RequestedBytes, native.Heaps[block.HeapIndex].Address, BlockModule(block, tagged[i]));
             live[block.HeapIndex] += (long)block.ResidentBytes;
             (layers[block.HeapIndex] ??= []).Add(name.Layer);
         }
@@ -199,21 +204,28 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
                 throw new InvalidDataException($"The blocks of {where} hold more bytes than the heap.");
             }
 
-            AddRegion(Unnamed("Heap memory in use without a block record", where), missing);
+            AddRegion(Unnamed("Heap memory in use without a block record", where), missing, allocation: heap.Address);
             // Free space and headers belong to one layer only if it made every block of the heap.
             var layer = missing == 0 && layers[i] is { Count: 1 } single && single.First() != MemoryAttribution.UnknownLayer
                 ? single.First() : MemoryAttribution.SharedLayer;
-            AddRegion(new(layer, MemoryAttribution.Category, "Heap headers and rounding", where, FromRegion, false), (long)heap.ResidentBytes[3]);
+            AddRegion(new(layer, MemoryAttribution.Category, "Heap headers and rounding", where, FromRegion, false), (long)heap.ResidentBytes[3],
+                allocation: heap.Address);
             AddRegion(new(layer, MemoryAttribution.Category, "Free heap memory in resident pages", where, FromRegion, false),
-                (long)heap.ResidentBytes[4]);
+                (long)heap.ResidentBytes[4], allocation: heap.Address);
         }
 
         foreach (var range in native.Unknown)
         {
-            AddRegion(Unnamed("Unknown heap memory", $"Allocation {Hex(range.Allocation)}"), (long)range.Bytes);
+            AddRegion(Unnamed("Unknown heap memory", $"Allocation {Hex(range.Allocation)}"), (long)range.Bytes, range.Address, range.Length, range.Allocation);
         }
 
         return result;
+    }
+
+    private string? BlockModule(in LedgerBlock block, int tag)
+    {
+        if (tag >= 0) return paths.GetValueOrDefault(native.Tags.Tables[native.Tags.Entries[tag].Table].Module);
+        return Stack(block, count: false) is { } frames && Owner(frames) is >= 0 and var owner ? ImageAt(frames[owner])?.Path : null;
     }
 
     private unsafe MemoryName TagName(in LedgerTagEntry entry)
@@ -352,10 +364,11 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
             var bytes = checked((long)region.PrivateResidentBytes);
             if (bytes == 0) continue;
             var path = paths.GetValueOrDefault(region.Allocation);
+            void AddHere(MemoryName name, string? module) => AddRegion(name, bytes, region.Address, region.Bytes, region.Allocation, module);
             if (ours.Contains(region.Address))
             {
-                AddRegion(new(MemoryLayers.Profiler, MemoryAttribution.Category, "The profiler's own DLLs and threads",
-                    path is null ? null : Path.GetFileName(path), FromRegion, false), bytes);
+                AddHere(new(MemoryLayers.Profiler, MemoryAttribution.Category, "The profiler's own DLLs and threads",
+                    path is null ? null : Path.GetFileName(path), FromRegion, false), path);
                 continue;
             }
 
@@ -365,52 +378,53 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
                     break; // added by block
                 case LedgerCategory.Image or LedgerCategory.Mapped when path is not null:
                     var file = Path.GetFileName(path);
-                    AddRegion(new(MemoryLayers.Of(path), MemoryAttribution.Category, region.Category == LedgerCategory.Image
-                        ? "Private pages of DLLs and EXEs" : "Private pages of mapped files", file, FromRegion, false), bytes);
+                    AddHere(new(MemoryLayers.Of(path), MemoryAttribution.Category, region.Category == LedgerCategory.Image
+                        ? "Private pages of DLLs and EXEs" : "Private pages of mapped files", file, FromRegion, false), path);
                     break;
                 case LedgerCategory.Image:
-                    AddRegion(Unnamed("Image without a file name", Hex(region.Allocation)), bytes);
+                    AddHere(Unnamed("Image without a file name", Hex(region.Allocation)), null);
                     break;
                 case LedgerCategory.Stack or LedgerCategory.ShadowStack:
                     var start = threads[region.Owner].Select(thread => ImageAt(thread.StartAddress)).FirstOrDefault(image => image is not null)?.Path;
                     var stack = region.Category == LedgerCategory.Stack;
-                    AddRegion(new(start is null ? MemoryAttribution.UnknownLayer : MemoryLayers.Of(start), MemoryAttribution.Category, stack ? "Thread stacks" : "Shadow stacks",
+                    AddHere(new(start is null ? MemoryAttribution.UnknownLayer : MemoryLayers.Of(start), MemoryAttribution.Category, stack ? "Thread stacks" : "Shadow stacks",
                         start is null ? stack ? $"Thread {region.Owner}" : null : $"Thread {region.Owner}, started in {Path.GetFileName(start)}",
-                        FromRegion, true), bytes);
+                        FromRegion, true), start);
                     break;
                 case LedgerCategory.Managed:
-                    AddRegion(new(MemoryLayers.DotNet, MemoryAttribution.Category, "Managed heap", null, FromRegion, true), bytes);
+                    AddHere(new(MemoryLayers.DotNet, MemoryAttribution.Category, "Managed heap", null, FromRegion, true), null);
                     break;
                 case LedgerCategory.Teb:
-                    AddRegion(new(MemoryLayers.Windows, MemoryAttribution.Category, "Thread and process blocks (TEB, PEB)", null, FromRegion, false),
-                        bytes);
+                    AddHere(new(MemoryLayers.Windows, MemoryAttribution.Category, "Thread and process blocks (TEB, PEB)", null, FromRegion, false),
+                        null);
                     break;
                 default:
                     if (region.Category != LedgerCategory.Mapped && tables.TryGetValue(region.Allocation, out var table))
                     {
                         counts[table].Memory += bytes;
-                        AddRegion(new(MemoryLayers.Tracking, MemoryAttribution.Category, "Allocation tag tables",
-                            ModuleName(native.Tags.Tables[table].Module), FromRegion, false), bytes);
+                        AddHere(new(MemoryLayers.Tracking, MemoryAttribution.Category, "Allocation tag tables",
+                            ModuleName(native.Tags.Tables[table].Module), FromRegion, false), paths.GetValueOrDefault(native.Tags.Tables[table].Module));
                     }
                     else if (regionTags.TryGetValue(region.Allocation, out var tag))
                     {
                         var entry = native.Tags.Entries[tag];
                         counts[entry.Table].RegionBytes += bytes;
-                        AddRegion(TagName(entry), bytes);
+                        taggedRegionBytes[region.Allocation] = checked(taggedRegionBytes.GetValueOrDefault(region.Allocation) + bytes);
+                        AddHere(TagName(entry), paths.GetValueOrDefault(native.Tags.Tables[entry.Table].Module));
                     }
                     else if (region.Category == LedgerCategory.Other && region.Allocation == textures)
                     {
-                        AddRegion(new(MemoryLayers.DirectX, MemoryAttribution.Inferred, "WARP textures and related memory (inferred)", $"Allocation {Hex(region.Allocation)}",
-                            FromRegion, true), bytes);
+                        AddHere(new(MemoryLayers.DirectX, MemoryAttribution.Inferred, "WARP textures and related memory (inferred)", $"Allocation {Hex(region.Allocation)}",
+                            FromRegion, true), null);
                     }
                     else
                     {
-                        AddRegion(Unnamed(region.Category switch
+                        AddHere(Unnamed(region.Category switch
                         {
                             LedgerCategory.Mapped => "Sections without a file or tag",
                             LedgerCategory.Private => "Heaps and other VirtualAlloc memory, not separated",
                             _ => "VirtualAlloc memory without a tag"
-                        }, $"Allocation {Hex(region.Allocation)}{(unclear.Contains(region.Allocation) ? ", probably WARP textures and related memory" : "")}"), bytes);
+                        }, $"Allocation {Hex(region.Allocation)}{(unclear.Contains(region.Allocation) ? ", probably WARP textures and related memory" : "")}"), null);
                     }
 
                     break;
@@ -423,12 +437,12 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
     private static MemoryName Unnamed(string what, string? where) =>
         new(MemoryAttribution.UnknownLayer, MemoryAttribution.NoName, what, where, FromRegion, false);
 
-    private void AddRegion(MemoryName name, long bytes)
+    private void AddRegion(MemoryName name, long bytes, ulong address = 0, ulong length = 0, ulong allocation = 0, string? module = null)
     {
-        if (bytes != 0) Add(name, bytes, 0);
+        if (bytes != 0) Add(name, bytes, 0, -1, address, length, allocation, module);
     }
 
-    private int Add(MemoryName name, long bytes, long blocks)
+    private int Add(MemoryName name, long bytes, long blocks, int block, ulong address, ulong length, ulong allocation, string? module)
     {
         var key = (name.Layer, name.Kind, name.Name, name.Site, name.Source, name.Heuristic);
         if (!index.TryGetValue(key, out var position))
@@ -440,6 +454,7 @@ internal sealed class MemoryAttributor(NativeLedgerCapture native, IReadOnlyDict
 
         items[position].Bytes = checked(items[position].Bytes + bytes);
         items[position].Blocks += blocks;
+        pieces.Add(new(position, bytes, block, address, length, allocation, module));
         return position;
     }
 

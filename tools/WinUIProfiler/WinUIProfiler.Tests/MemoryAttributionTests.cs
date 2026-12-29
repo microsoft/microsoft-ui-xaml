@@ -11,7 +11,7 @@ using static WinUIProfiler.Engine.Ingestion.NativeMetricAbi;
 // Naming the memory of a ledger from allocation tags and launch call stacks.
 internal static class MemoryAttributionTests
 {
-    private const ulong App = 0x10000000, Xaml = 0x20000000, D3D = 0x30000000, Ntdll = 0x40000000, Combase = 0x50000000, Dcomp = 0x60000000;
+    internal const ulong App = 0x10000000, Xaml = 0x20000000, D3D = 0x30000000, Ntdll = 0x40000000, Combase = 0x50000000, Dcomp = 0x60000000;
     private const ulong Heap = 0x10000, Heap2 = 0x80000;
     private const uint None = LedgerTagEntry.NoSite;
 
@@ -71,20 +71,20 @@ internal static class MemoryAttributionTests
         return heap;
     }
 
-    private static LedgerMapping[] Modules() =>
+    internal static LedgerMapping[] Modules() =>
     [
         Mapping(App, 4, @"C:\app\app.exe"), Mapping(Xaml, 4, @"C:\app\Microsoft.ui.xaml.dll"), Mapping(D3D, 4, @"C:\Windows\System32\d3d11.dll"),
         Mapping(Ntdll, 4, @"C:\Windows\System32\ntdll.dll"), Mapping(Combase, 4, @"C:\Windows\System32\combase.dll"),
         Mapping(Dcomp, 4, @"C:\app\dcompi.dll")
     ];
 
-    private static LedgerRegion[] Images() =>
+    internal static LedgerRegion[] Images() =>
         [.. new[] { App, Xaml, D3D, Ntdll, Combase, Dcomp }.Select(address => Region(address, LedgerCategory.Image, 1))];
 
     internal static MemoryLedgerCapture Build(NativeLedgerCapture capture, HeapStackSnapshot? stacks = null, string? reason = null, ICodeNames? names = null,
-        MemoryObjectCapture? objects = null, string? noObjects = null, WarpRegion[]? warp = null) =>
-        MemoryLedgerCollector.Build(new(capture.Target, MemoryLedger.BeforeInjection, new(@"C:\symbols\ntdll.pdb", "ntdll.pdb/1", null),
-            new DateTime(2026, 1, 1, 0, 0, 3, DateTimeKind.Utc), 1000, capture, null, stacks, reason, objects, noObjects, warp), [], CancellationToken.None, names ?? Code);
+        MemoryObjectCapture? objects = null, string? noObjects = null, WarpRegion[]? warp = null, IReadOnlyList<XamlSnapshotNode>? tree = null, string phase = MemoryLedger.BeforeInjection) =>
+        MemoryLedgerCollector.Build(new(capture.Target, phase, new(@"C:\symbols\ntdll.pdb", "ntdll.pdb/1", null),
+            new DateTime(2026, 1, 1, 0, 0, 3, DateTimeKind.Utc), 1000, capture, null, stacks, reason, objects, noObjects, warp), [], CancellationToken.None, names ?? Code, tree);
 
     private static MemoryAttribution Attribution(MemoryLedgerCapture capture)
     {

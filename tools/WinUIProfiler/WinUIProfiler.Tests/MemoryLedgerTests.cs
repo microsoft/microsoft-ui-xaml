@@ -26,6 +26,7 @@ internal static class MemoryLedgerTests
         PendingMeasurement();
         MemoryMapTests.Run();
         await MemoryAttributionTests.RunAsync();
+        await MemoryBreakdownTests.RunAsync();
         var live = "";
         if (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64)
         {
@@ -166,10 +167,12 @@ internal static class MemoryLedgerTests
             "Without symbols the region ledger must remain, and heap memory must not be guessed.");
     }
 
+    internal static MemoryLedger FailedLedger(string reason) =>
+        MemoryLedgerCollector.Build(new(Target, MemoryLedger.AfterInjection, Symbols, Created, 5, null, reason), [], CancellationToken.None).Ledger;
+
     private static void FailedMeasurement()
     {
-        var ledger = MemoryLedgerCollector.Build(new(Target, MemoryLedger.AfterInjection, Symbols, Created, 5, null, "It broke."),
-            [], CancellationToken.None).Ledger;
+        var ledger = FailedLedger("It broke.");
         MemoryLedgerCodec.Validate(ledger);
         Require(ledger is { Status: MemoryLedger.Failed, Reason: "It broke.", TotalBytes: 0, DifferenceBytes: null, Rows.Count: 0 },
             "A failed measurement must keep its reason and claim no bytes.");
@@ -234,6 +237,10 @@ internal static class MemoryLedgerTests
         Require(older["memoryLedger"]!["attribution"]!["coverage"]!.AsObject().Remove("inferredBytes"), "The coverage must have this field.");
         Require(TreeSnapshotCodec.DecodeSaved(JsonSerializer.SerializeToUtf8Bytes(older)).MemoryLedger!.Attribution!.Coverage is { InferredBytes: 0 } coverage &&
             coverage.LayerPercentWithInferred == coverage.LayerPercent, "A snapshot from before the inferred row must still open.");
+        older = JsonNode.Parse(TreeSnapshotCodec.Encode(TreeSnapshotCodec.WithMemory(version4, MemoryMapTests.Sample().Capture.Ledger)))!;
+        Require(older["memoryLedger"]!.AsObject().Remove("breakdown"), "The ledger must have this field.");
+        Require(TreeSnapshotCodec.DecodeSaved(JsonSerializer.SerializeToUtf8Bytes(older)).MemoryLedger is { Breakdown: null, Attribution: not null },
+            "A snapshot from before the groupings must still open.");
         Throws<InvalidDataException>(() => TreeSnapshotCodec.Decode(saved), "The target must not be able to send a memory ledger.");
         void Reject(Action<JsonObject> change, string message)
         {

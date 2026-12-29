@@ -47,6 +47,15 @@ if (args is ["--metric-integration", var metricTarget, var metricPayloads, var m
     return;
 }
 
+if (args is ["--memory-snapshot-integration", var memoryTarget, var memoryPayloads, var memoryArtifacts, var memoryArguments, .. var memoryOptions] &&
+    memoryOptions is [] or ["--heap-stacks"])
+{
+    if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Memory integration requires Windows.");
+    await MemorySnapshotIntegration.RunAsync(Path.GetFullPath(memoryTarget), Path.GetFullPath(memoryPayloads), Path.GetFullPath(memoryArtifacts),
+        memoryArguments, memoryOptions.Length > 0);
+    return;
+}
+
 if (args is ["--metric-tests"])
 {
     await MetricHistoryTests.RunAsync();

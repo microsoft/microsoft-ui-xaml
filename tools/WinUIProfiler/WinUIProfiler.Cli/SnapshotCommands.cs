@@ -38,7 +38,7 @@ internal static class SnapshotCommands
                 "node" or "matches" => ["--tree", "--node"],
                 "diff" => ["--tree", "--node", "--side", "--changes", "--properties"],
                 "resources" => [],
-                "memory" => ["--element", "--shared", "--unmatched"],
+                "memory" => ["--group-by", "--object", "--element", "--shared", "--unmatched"],
                 "list" => [],
                 "history" => ["--tree", "--node", "--session"],
                 _ => throw new ArgumentException($"Unknown snapshot command '{command}'.")
@@ -57,7 +57,8 @@ internal static class SnapshotCommands
             if (command == "list")
                 return await ListAsync(options.Files[0], options.Json, output, error, cancellationToken).ConfigureAwait(false);
             if (command == "memory")
-                return await SnapshotMemoryCommand.RunAsync(options.Files[0], options.Json, options.Get("--element"),
+                return await SnapshotMemoryCommand.RunAsync(options.Files[0], options.Json, options.Get("--group-by"),
+                    options.Get("--object"), options.Get("--element"),
                     options.Has("--shared"), options.Has("--unmatched"), output, cancellationToken).ConfigureAwait(false);
             var kind = options.Get("--tree") switch
             {
@@ -265,8 +266,10 @@ internal static class SnapshotCommands
             snapshot diff <before.json> <after.json> [--tree xaml|composition] [--node ID --side before|after]
               [--changes all|unchanged|added,removed,properties,moved,reordered] [--properties all|changed] [--json]
             snapshot resources <file.json> [<after.json>] [--json]
-            snapshot memory <file.json|session.sqlite> [--element 0xADDRESS|--shared|--unmatched] [--json]
             snapshot history <file.json> --node ID --session <session.sqlite> [--tree xaml|composition] [--json]
+            snapshot memory <file.json|session.sqlite> [--group-by layer|type|element|dll|region|--object ID|
+              --element 0xADDRESS|--shared|--unmatched] [--json]
+              --group-by lists the rows of the viewer's Memory tab; --object the details of one object in them;
               --element shows what one element uses; --shared lists what several elements can use;
               --unmatched lists memory without an element.
             Node IDs are decimal, local to a capture and tree; diff --node defaults to the after side.

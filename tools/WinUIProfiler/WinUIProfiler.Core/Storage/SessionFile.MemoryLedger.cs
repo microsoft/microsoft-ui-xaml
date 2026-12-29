@@ -125,8 +125,10 @@ internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, Mem
     {
         static long Text(string? value) => value is null ? 0 : Encoding.UTF8.GetByteCount(value);
         // Each table and index can start a page, and the first ledger also adds their definitions. Row ids are also in an index.
-        long RowBytes(MemoryLedger value) => 14 * pageSize + 1024 +
-            value.Rows.Sum(row => 80L + 2 * (Text(row.Id) + Text(row.ParentId) + Text(row.Name)));
+        long RowBytes(MemoryLedger value) => 15 * pageSize + 2048 +
+            value.Rows.Sum(row => 80L + 2 * (Text(row.Id) + Text(row.ParentId) + Text(row.Name))) +
+            (value.Breakdown?.Groupings.Sum(grouping => grouping.Rows.Sum(row => 112L + 2 * (Text(grouping.Id) + Text(row.Id)) + Text(row.ParentId) +
+                Text(row.Name) + (row.Nearby?.Sum(Text) ?? 0))) ?? 0);
         var rows = RowBytes(ledger);
         if (rows > available)
         {
@@ -199,6 +201,7 @@ internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, Mem
             }
         }
 
+        if (Ledger.Breakdown is { } breakdown) InsertBreakdown(connection, transaction, id, breakdown);
         if (Detail is null) return;
         if (Detail.Names is { } list)
         {
@@ -241,6 +244,26 @@ internal sealed record LedgerWrite(MemoryLedger Ledger, string StoredDetail, Mem
                 set(id, (long)block.Address, (long)block.RequestedBytes, (long)block.ResidentBytes,
                     (long)Detail.Heaps[(int)block.HeapIndex].Address, Backend((uint)block.Backend), name < 0 ? null : name,
                     item is null ? null : (long)item.Id, item is null ? null : MemoryObjectMapper.UseOf(item));
+            }
+        }
+    }
+
+    private static void InsertBreakdown(SqliteConnection connection, SqliteTransaction transaction, long ledger, MemoryBreakdown breakdown)
+    {
+        static long? Number(string? address) => address is null ? null : (long)ulong.Parse(address.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        using var insert = new SqliteCommand("""
+            INSERT INTO MemoryBreakdownRows VALUES ($ledger, $grouping, $row, $parent, $position, $kind, $name, $bytes, $count, $inferred, $object,
+                $address, $length, $nearby, $node, $source)
+            """, connection, transaction);
+        var set = Prepare(insert, "$ledger", "$grouping", "$row", "$parent", "$position", "$kind", "$name", "$bytes", "$count", "$inferred", "$object",
+            "$address", "$length", "$nearby", "$node", "$source");
+        foreach (var grouping in breakdown.Groupings)
+        {
+            for (var position = 0; position < grouping.Rows.Count; position++)
+            {
+                var row = grouping.Rows[position];
+                set(ledger, grouping.Id, row.Id, row.ParentId, position, row.Kind, row.Name, row.Bytes, row.Count, row.Inferred ? 1 : 0, Number(row.ObjectId),
+                    Number(row.Address), row.Length, row.Nearby is { } nearby ? string.Join(", ", nearby) : null, (long?)row.TreeNode, row.Source);
             }
         }
     }

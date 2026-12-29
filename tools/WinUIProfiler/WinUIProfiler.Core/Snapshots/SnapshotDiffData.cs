@@ -64,6 +64,7 @@ public sealed class SnapshotDiffData
     public SnapshotTreeDiff Xaml { get; }
     public SnapshotTreeDiff Composition { get; }
     public SnapshotResourceComparison Resources { get; }
+    public SnapshotMemoryComparison Memory { get; }
 
     public SnapshotDiffData(SnapshotViewerData before, SnapshotViewerData after, CancellationToken token = default)
     {
@@ -74,6 +75,7 @@ public sealed class SnapshotDiffData
         Before = before;
         After = after;
         Resources = new(before.Document.ResourceSnapshot, after.Document.ResourceSnapshot);
+        Memory = new(before, after);
         Xaml = CompareTree(before.Xaml, after.Xaml, before.Document.Roots, after.Document.Roots, token);
         Composition = CompareTree(before.Composition, after.Composition, before.Document.Roots, after.Document.Roots, token);
     }

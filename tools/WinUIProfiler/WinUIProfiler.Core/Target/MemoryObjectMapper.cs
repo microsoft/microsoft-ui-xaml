@@ -10,11 +10,14 @@ namespace WinUIProfiler.Engine.Target;
 // What the process said about its objects after a walk. Changed has an item for each tag entry of the walk.
 internal sealed record MemoryObjectCapture(MemoryObjectGraph Graph, bool[] Changed);
 
-// The tagged memory of a walk. The first items are heap blocks, and Blocks has the index of each of these in the walk.
+// The tagged memory of a walk. The first items are heap blocks, and Blocks has the index of each of these in the walk. The
+// others are whole allocations outside the heaps.
 internal sealed record TaggedMemoryList(TaggedMemory[] Items, int[] Blocks);
 
-// Everything known about the objects, for the session recording. BlockObjects has the item of each heap block of the walk.
-internal sealed record MemoryObjectDetail(MemoryObjectGraph Graph, MemoryObjectUse Use, ObjectMemory?[] BlockObjects);
+// Everything known about the objects, for the session recording. BlockObjects has the item of each heap block of the walk,
+// and RegionObjects that of each allocation outside the heaps, by address.
+internal sealed record MemoryObjectDetail(MemoryObjectGraph Graph, MemoryObjectUse Use, ObjectMemory?[] BlockObjects,
+    IReadOnlyDictionary<ulong, ObjectMemory> RegionObjects);
 
 // Puts the objects next to the ledger: joins them to its tagged memory and keeps the largest.
 internal static class MemoryObjectMapper
@@ -34,6 +37,11 @@ internal static class MemoryObjectMapper
         var use = new MemoryObjectJoin(graph, maximumWork).Run(memory.Items, token);
         var owners = new ObjectMemory?[blocks];
         for (var i = 0; i < memory.Blocks.Length; i++) owners[memory.Blocks[i]] = use.Owners[i];
+        var regions = new Dictionary<ulong, ObjectMemory>();
+        for (var i = memory.Blocks.Length; i < memory.Items.Length; i++)
+        {
+            if (use.Owners[i] is { } owner) regions[memory.Items[i].Address] = owner;
+        }
 
         var parts = use.Items.ToLookup(UseOf);
         var items = new List<MemoryObjectItem>();
@@ -74,7 +82,7 @@ internal static class MemoryObjectMapper
                 new MemoryObjectTexture(Hex(texture.TextureId), texture.OwnerId == 0 ? null : Hex(texture.OwnerId), texture.Width, texture.Height,
                     texture.Format, texture.MipLevels, texture.ArraySize, texture.SampleCount))], graph.Textures.Count,
             graph.DroppedLinks, notes);
-        return (map, new(graph, use, owners));
+        return (map, new(graph, use, owners, regions));
     }
 
     internal static string UseOf(ObjectMemory item) => !item.Shared ? MemoryObjectMap.Element : item.Users.Length switch

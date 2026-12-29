@@ -82,7 +82,8 @@ public sealed partial class SnapshotDiffWindow : Window
             ResourceSnapshot.Visibility = Visibility.Visible;
             ResourceSnapshot.Textures.Changed += (_, _) => UpdateNoDifferences();
             UpdateNoDifferences();
-            Viewer.Visibility = Visibility.Visible;
+            Memory.Show(data.Memory);
+            Tabs.Visibility = Visibility.Visible;
             await ResourceSnapshot.Textures.ShowAsync(before, data.Before, after, data.After, token);
         }
         catch (OperationCanceledException) when (closed) { }

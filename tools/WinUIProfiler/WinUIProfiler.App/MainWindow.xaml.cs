@@ -15,6 +15,7 @@ using WinUIProfiler.App.Views;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Ingestion;
 using WinUIProfiler.Engine.Metrics;
+using WinUIProfiler.Engine.Snapshots;
 using WinUIProfiler.Engine.Symbols;
 using WinUIProfiler.Engine.Target;
 using WinUITools.Telemetry;
@@ -156,6 +157,24 @@ public sealed partial class MainWindow : Window
     private PrivateRuntimeLaunch? PrivateRuntime => !TraceMode && commandLine.Kind == Kind &&
         string.Equals(commandLine.Target, TargetText.Text.Trim(), StringComparison.OrdinalIgnoreCase)
             ? commandLine.GetPrivateRuntime(Path.Combine(AppContext.BaseDirectory, "NativeLauncher")) : null;
+
+    // Call stacks must be recorded from the app's first allocation, and the private-DLL launcher can't start that recording.
+    private string? NoHeapStacksReason => Kind == TargetLaunchKind.Packaged ? Text("HeapStacksPackaged")
+        : Kind == TargetLaunchKind.Attach ? Text("HeapStacksAttach")
+        : PrivateRuntime is not null ? Text("HeapStacksPrivate") : null;
+
+    private void UpdateHeapStacks()
+    {
+        var reason = NoHeapStacksReason;
+        if (reason is not null)
+        {
+            HeapStacks.IsChecked = false;
+        }
+
+        HeapStacks.IsEnabled = reason is null && model.CanConnect && !initialSnapshotPending && snapshotOperation is null;
+        HeapStacksNote.Text = reason ?? Text("HeapStacksCost");
+        AutomationProperties.SetHelpText(HeapStacks, HeapStacksNote.Text);
+    }
 
     private async void AppWindow_Closing(Microsoft.UI.Windowing.AppWindow sender, Microsoft.UI.Windowing.AppWindowClosingEventArgs args)
     {
@@ -382,6 +401,7 @@ public sealed partial class MainWindow : Window
                 control.IsEnabled = idle;
             }
 
+            UpdateHeapStacks();
             ArgumentsText.IsEnabled = idle && Kind != TargetLaunchKind.Attach;
             WorkingDirectoryText.IsEnabled = idle && Kind == TargetLaunchKind.Unpackaged;
             TraceProcessList.IsEnabled = idle && traceProcesses.Count > 0;
@@ -566,6 +586,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        UpdateHeapStacks();
         UpdateTargetSummary();
     }
 
@@ -724,7 +745,9 @@ checked((ushort)Endpoint.Value),
 selectedTarget?.CreationTimeFileTime,
 SessionsDirectory,
 LaunchPanel.LoadConfig().Providers,
-PrivateRuntime);
+PrivateRuntime,
+HeapStacks: HeapStacks.IsChecked == true,
+SymbolPath: model.SymbolPath is { } symbolPath ? SymbolPaths.Normalize(symbolPath) : null);
             var progress = new Progress<ConnectionProgress>(value => DispatcherQueue.TryEnqueue(() =>
             {
                 if (closing || generation != connectionGeneration || !model.IsBusy)
@@ -901,7 +924,8 @@ PrivateRuntime);
                 Format(isInitial ? "InitialSnapshotHistoryTitleFormat" : "SnapshotHistoryTitleFormat",
                     savedAt.ToLocalTime().ToString("G", CultureInfo.CurrentCulture),
                     process.ProcessId),
-                Format("SnapshotHistorySummaryFormat", snapshot.XamlNodes, snapshot.CompositionNodes, snapshot.Correlations)));
+                Format("SnapshotHistorySummaryFormat", snapshot.XamlNodes, snapshot.CompositionNodes, snapshot.Correlations),
+                MemorySummary(snapshot.Memory)));
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
         catch (Exception error)
@@ -914,6 +938,11 @@ PrivateRuntime);
             Refresh();
         }
     }
+
+    private string MemorySummary(SavedMemorySummary? memory) => memory is null ? MemoryLedger.NotCaptured
+        : memory.Status == MemoryLedger.Failed ? Format("SnapshotHistoryMemoryFailedFormat", memory.Reason)
+        : Format(memory.Status == MemoryLedger.Partial ? "SnapshotHistoryMemoryPartialFormat" : "SnapshotHistoryMemoryFormat",
+            (SnapshotMemoryData.PrivateWorkingSet(memory.CounterBefore, memory.TotalBytes) / 1024.0).ToString("N0", CultureInfo.CurrentCulture));
 
     private void SnapshotEntry_Click(object sender, ItemClickEventArgs args)
     {
