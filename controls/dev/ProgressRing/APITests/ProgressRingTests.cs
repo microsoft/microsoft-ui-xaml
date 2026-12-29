@@ -530,6 +530,34 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
         }
 
+        // Scenario: read the localized control type of a ring as it is, then with a role that the app gives it, then with
+        //           the app's own AutomationProperties.LocalizedControlType.
+        // Expected: the framework's word for ProgressBar, then its word for the role from the app, then the app's text.
+        // A failure means: screen readers would get a text of the ring's own, for example its class name, instead of
+        //                  the word for the role.
+        [TestMethod]
+        public void LocalizedControlTypeIsTheWordForTheRole()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var progressRing = new ProgressRing() { IsIndeterminate = false, Value = 60 };
+                Content = progressRing;
+                Content.UpdateLayout();
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(progressRing);
+                Verify.IsNotNull(peer);
+                if (peer == null) { return; }
+
+                Verify.AreEqual(GetWordForRole(AutomationControlType.ProgressBar), peer.GetLocalizedControlType(), "The ring uses the word for its role.");
+
+                AutomationProperties.SetAutomationControlType(progressRing, AutomationControlType.Image);
+                Verify.AreEqual(GetWordForRole(AutomationControlType.Image), peer.GetLocalizedControlType(), "The ring uses the word for the role from the app.");
+
+                AutomationProperties.SetLocalizedControlType(progressRing, "progress ring");
+                Verify.AreEqual("progress ring", peer.GetLocalizedControlType(), "The ring uses the text from the app.");
+            });
+        }
+
         // Scenario: three rings use custom IndeterminateSource/DeterminateSource that are cleared and set again; an
         //           active ring with both toggles IsIndeterminate. Brush changes are smoke only.
         // Expected: the LottiePlayer uses the custom source for the current state; clearing one falls back to a
@@ -639,6 +667,17 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var player = progressRing.FindVisualChildByName("LottiePlayer") as AnimatedVisualPlayer;
             Verify.IsNotNull(player, "The ProgressRing template should contain the LottiePlayer.");
             return player;
+        }
+
+        // The framework's word for a role, from a plain peer without a word of its own.
+        private static string GetWordForRole(AutomationControlType role)
+        {
+            var element = new Grid();
+            AutomationProperties.SetAutomationControlType(element, role);
+            var word = new FrameworkElementAutomationPeer(element).GetLocalizedControlType();
+            GC.KeepAlive(element);
+            Verify.IsFalse(string.IsNullOrEmpty(word), $"The framework has a word for the role {role}.");
+            return word;
         }
 
         private static void VerifyDependencyPropertyRoundTrip<T>(DependencyObject owner, DependencyProperty property, Func<T> getClrValue, Action<T> setClrValue, T defaultValue, T newValue)

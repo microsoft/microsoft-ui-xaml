@@ -40,7 +40,7 @@ public:
     winrt::InkToolbarTool ToolKind() { return m_toolKind; }
 
     // UWP IToolButtonDerived::GetLocalizedToolName: leaf buttons supply their localized tool name;
-    // InkToolbarToolButton::OnApplyTemplate applies it as the tooltip + AutomationProperties.Name.
+    // InkToolbarToolButton::OnApplyTemplate applies it as the tooltip, the automation peer as the built-in name.
     virtual winrt::hstring GetLocalizedToolName() { return {}; }
 
     // UWP IToolButtonDerived::GetFlyoutName: leaf buttons supply the accessible name of their
