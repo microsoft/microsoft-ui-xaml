@@ -286,6 +286,8 @@ void RatingControl::UpdateRatingItemsAppearance()
     if (m_foregroundStackPanel)
     {
         // TODO: MSFT 11521414 - complete disabled state functionality
+        const auto stampGeneration = m_stampGeneration;
+        const auto appearanceGeneration = ++m_appearanceGeneration;
 
         const double placeholderValue = PlaceholderValue();
         const double ratingValue = Value();
@@ -334,7 +336,11 @@ void RatingControl::UpdateRatingItemsAppearance()
             CustomizeStackPanel(m_foregroundStackPanel.get(), RatingControlStates::Disabled);
         }
 
-        const auto stampGeneration = m_stampGeneration;
+        if (m_stampGeneration != stampGeneration || m_appearanceGeneration != appearanceGeneration || !m_foregroundStackPanel)
+        {
+            return;
+        }
+
         const auto children = m_foregroundStackPanel.get().Children();
         for (uint32_t i = 0; i < children.Size(); i++)
         {
@@ -365,7 +371,7 @@ void RatingControl::UpdateRatingItemsAppearance()
             rg.Rect(rect);
             uiElement.as<winrt::UIElement>().Clip(rg);
 
-            if (m_stampGeneration != stampGeneration)
+            if (m_stampGeneration != stampGeneration || m_appearanceGeneration != appearanceGeneration)
             {
                 return;
             }

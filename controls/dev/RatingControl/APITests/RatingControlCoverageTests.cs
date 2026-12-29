@@ -338,10 +338,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 
                 rating.ItemInfo = null;
                 double widthWithoutItems = rating.Width;
+                const double expectedDefaultWidth = 112.0; // 5 * 16 DIP stars + 4 * 8 DIP spacings
+                VerifyClose(expectedDefaultWidth, widthWithoutItems, "Width without items matches default 5-star layout");
                 rating.ItemInfo = new RatingItemImageInfo { Image = Bitmap("rating_set.png") };
                 Verify.AreEqual(DefaultMaxRating, ImageItems(rating, BackgroundPanelName).Count, "Background image count after null");
                 Verify.AreEqual(DefaultMaxRating, ImageItems(rating, ForegroundPanelName).Count, "Foreground image count after null");
-                VerifyClose(widthWithoutItems, rating.Width, "Width without items and with images");
+                VerifyClose(expectedDefaultWidth, rating.Width, "Width with images matches default 5-star layout");
 
                 rating.ItemInfo = null;
                 VerifyNoItems(rating, "Null after an image info");
@@ -381,7 +383,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 rating.DataContext = new RatingItemFontInfo { Glyph = "A", UnsetGlyph = "a" };
                 VerifyGlyphs(rating, "A", "a", "The value came");
                 VerifyFilledItems(Panel(rating, ForegroundPanelName).Children.ToList(), 3, "Value 3");
-                Verify.AreEqual(value.Value, valueWithoutItems, "The value string is the same without and with items");
+                Verify.AreEqual("Rating, 3 of 5", valueWithoutItems, "Value string without items");
+                Verify.AreEqual("Rating, 3 of 5", value.Value, "Value string with items");
             });
         }
 

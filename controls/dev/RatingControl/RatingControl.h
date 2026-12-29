@@ -167,6 +167,7 @@ private:
     winrt::event_token m_fontFamilyChangedToken{};
     winrt::FrameworkElement::SizeChanged_revoker m_sizeChangedRevoker{};
     uint64_t m_stampGeneration{ 0 };
+    uint64_t m_appearanceGeneration{ 0 };
 
     DispatcherHelper m_dispatcherHelper{ *this };
 
