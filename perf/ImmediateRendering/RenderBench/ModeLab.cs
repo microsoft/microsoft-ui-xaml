@@ -329,6 +329,7 @@ static class ModeLab
         int total = request.ScenarioIds.Count * request.ModeIds.Count * request.Repeat;
         int index = 0;
         string? stop = null;
+        bool timingsSeen = false, checkedRefresh = false;
         try
         {
             for (int rep = 1; rep <= request.Repeat && stop is null; rep++)
@@ -356,17 +357,39 @@ static class ModeLab
                         {
                             dwmBaseline ??= DwmPrivateMB();
                             await WaitForDwmAsync(dwmBaseline, progress, token);
-                            run = await RunOneAsync(scenario, mode, rep, request, shots, token);
+                            try
+                            {
+                                run = await RunOneAsync(scenario, mode, rep, request, shots, token);
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                // One broken run never ends the lab.
+                                run = new RunResult { Scenario = scenarioId, Mode = modeId, Repeat = rep, Error = "run failed: " + ex.Message };
+                            }
                         }
                         results.Runs.Add(run);
                         progress.Report(run.Ok ? "    " + Summary(scenario, run.Metrics) : "    " + run.Error);
-                        if (SanityCheck(run, scenario, request) is { } problem)
+                        timingsSeen |= run.Metrics.TickMs is not null;
+                        if (MissingTimings(run, scenario))
                         {
-                            stop = problem;
-                            results.Notes.Add("Stopped early: " + problem);
-                            progress.Report("STOPPED: " + problem);
-                            break;
+                            string warning = $"{scenarioId}/{modeId} repeat {rep}: no phase timings (raw logs kept in diag\\)" +
+                                (timingsSeen ? "" : ". No run has phase timings yet: check that app\\Microsoft.UI.Xaml.dll is the branch build.");
+                            results.Notes.Add(warning);
+                            progress.Report("    WARNING: " + warning);
                         }
+                        // Only a wrong refresh rate stops the lab, and only on the first completed run, before hours are spent.
+                        if (!checkedRefresh && run.Ok)
+                        {
+                            checkedRefresh = true;
+                            if (RefreshProblem(run, request) is { } problem)
+                            {
+                                stop = problem;
+                                results.Notes.Add("Stopped early: " + problem);
+                                progress.Report("STOPPED: " + problem);
+                                break;
+                            }
+                        }
+                        SaveCheckpoint(results, request);
                     }
                 }
             }
@@ -385,24 +408,30 @@ static class ModeLab
         return results;
     }
 
-    // Stops a long lab on the first run whose data can't be used, instead of finding out hours later.
-    static string? SanityCheck(RunResult run, Scenario scenario, Request request)
+    static bool MissingTimings(RunResult run, Scenario scenario) =>
+        run.Ok && !scenario.Idle && run.Metrics.Fps > 0 && run.Metrics.TickMs is null;
+
+    static string? RefreshProblem(RunResult run, Request request)
     {
-        if (!run.Ok)
-        {
-            return null;
-        }
         if (!request.AllowLowRefresh && run.RefreshHz is { } hz && hz > 0 && hz < 100)
         {
             return $"the display runs at {hz:0} Hz, not 120 Hz, so fps and frame times are capped and not comparable. " +
                 "Set the display to 120 Hz (and turn off dynamic refresh rate / battery saver), or pass --allow-low-refresh.";
         }
-        if (!scenario.Idle && run.Metrics.Fps > 0 && run.Metrics.TickMs is null)
-        {
-            return $"{run.Mode} produced frames but no per-frame phase timings (WINUI_IMMEDIATE_STATS had no frames inside " +
-                "the interaction). Check that app\\Microsoft.UI.Xaml.dll is the branch build.";
-        }
         return null;
+    }
+
+    // results.json after every run, so a crash or Ctrl+C keeps everything finished so far.
+    static void SaveCheckpoint(LabResults results, Request request)
+    {
+        try
+        {
+            File.WriteAllText(Path.Combine(request.OutDir, "results.json"),
+                JsonSerializer.Serialize(results, new JsonSerializerOptions { WriteIndented = true }));
+        }
+        catch (IOException)
+        {
+        }
     }
 
     static string Summary(Scenario scenario, Metrics m)
@@ -498,13 +527,23 @@ static class ModeLab
             {
                 Console.Error.WriteLine($"stats parse failed: {ex.Message}");
             }
-            File.Delete(stats);
         }
         run.Ok = run.Metrics.Seconds is not null;
         if (!run.Ok)
         {
             run.Error = $"incomplete log (exit code {process.ExitCode})";
         }
+        if (MissingTimings(run, scenario))
+        {
+            // Keep the raw logs so the missing timings can be diagnosed after the lab.
+            string diag = Directory.CreateDirectory(Path.Combine(request.OutDir, "diag")).FullName;
+            File.Copy(log, Path.Combine(diag, Path.GetFileName(log)), true);
+            if (File.Exists(stats))
+            {
+                File.Copy(stats, Path.Combine(diag, Path.GetFileName(stats)), true);
+            }
+        }
+        File.Delete(stats);
         if (rep == 1 && File.Exists(bmp))
         {
             string png = Path.Combine(shots, $"{scenario.Id}-{mode.Id}.png");
