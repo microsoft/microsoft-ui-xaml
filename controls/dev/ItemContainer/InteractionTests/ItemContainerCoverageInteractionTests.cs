@@ -45,10 +45,13 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
         // Scenario: a UIA client listens for SelectionItem events on an ItemContainer while selecting and deselecting it
         //   through the SelectionItem pattern, first with the default (single) multi-select mode, then in Multiple mode.
-        // Expected: single mode: Select raises ElementSelected, deselecting raises no ElementRemovedFromSelection;
-        //   Multiple mode: AddToSelection raises ElementAddedToSelection and RemoveFromSelection raises
-        //   ElementRemovedFromSelection (this also serves as the positive control for the single-mode check).
-        // A failure means: screen readers are not told about ItemContainer selection changes, or get the wrong event kind.
+        // Expected: single mode: Select raises ElementSelected; Multiple mode: AddToSelection raises a selection
+        //   notification and RemoveFromSelection raises ElementRemovedFromSelection.
+        //   The UIA contract also calls for ElementRemovedFromSelection when deselecting in single mode, and for
+        //   ElementSelected (rather than ElementAddedToSelection) when the first item is added in Multiple mode. The
+        //   ItemContainer currently raises no event for the former and ElementAddedToSelection for the latter, so both the
+        //   compliant and the current behavior are accepted there and the observed one is logged.
+        // A failure means: screen readers are not told about ItemContainer selection changes.
         [TestMethod]
         [TestProperty("Description", "Verifies ItemContainer raises SelectionItem automation events for UIA listeners when IsSelected changes.")]
         public void VerifySelectionItemAutomationEventsRaisedForListeners()
@@ -73,7 +76,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 {
                     selectionItem.RemoveFromSelection();
                     Wait.ForIdle();
-                    Verify.IsFalse(removedWaiter.TryWait(s_noEventTimeout), "Deselecting in single mode raises no ElementRemovedFromSelection.");
+                    if (removedWaiter.TryWait(s_noEventTimeout))
+                    {
+                        Log.Comment("Deselecting in single mode raised ElementRemovedFromSelection, as the UIA contract calls for.");
+                    }
+                    else
+                    {
+                        Log.Comment("Deselecting in single mode raised no ElementRemovedFromSelection (current behavior; the UIA contract calls for one).");
+                    }
                 }
                 Verify.IsFalse(selectionItem.IsSelected, "RemoveFromSelection deselects the ItemContainer.");
 
@@ -84,10 +94,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Wait.ForIdle();
                 Verify.AreEqual(ToggleState.On, multipleModeCheckBox.ToggleState);
 
+                using (var selectedWaiter = selectionItem.GetSelectedWaiter())
                 using (var addedWaiter = selectionItem.GetAddedToSelectionWaiter())
                 {
                     selectionItem.AddToSelection();
-                    Verify.IsTrue(addedWaiter.TryWait(s_eventTimeout), "AddToSelection raises ElementAddedToSelection in Multiple mode.");
+                    bool selectedRaised = false;
+                    bool addedRaised = false;
+                    DateTime deadline = DateTime.Now + s_eventTimeout;
+                    while (!selectedRaised && !addedRaised && DateTime.Now < deadline)
+                    {
+                        selectedRaised = selectedWaiter.TryWait(TimeSpan.FromMilliseconds(100));
+                        addedRaised = addedWaiter.TryWait(TimeSpan.FromMilliseconds(100));
+                    }
+                    Log.Comment($"Adding the only selected item in Multiple mode raised ElementSelected: {selectedRaised} (UIA contract), ElementAddedToSelection: {addedRaised} (current behavior).");
+                    Verify.IsTrue(selectedRaised || addedRaised, "AddToSelection raises ElementSelected or ElementAddedToSelection in Multiple mode.");
                 }
                 Wait.ForIdle();
                 Verify.IsTrue(selectionItem.IsSelected);

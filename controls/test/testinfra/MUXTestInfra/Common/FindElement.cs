@@ -102,6 +102,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 source = waiter.Source;
             }
 
+            // If the window opened during the wait, the waiter returns the element that came with the window-opened event.
+            // That element stays incomplete: it never exposes the caption buttons, for example.
+            // Look the window up again to get a complete element.
+            if (UIObject.Root.Children.TryFind(topLevelWindowCondition, out UIObject currentWindow))
+            {
+                source = currentWindow;
+            }
+
             return source;
         }
 

@@ -33,6 +33,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Description", L"The playback rate button opens a menu of rates that marks the current rate (inserting a rate that is not in the list) and choosing an entry sets the playback rate.")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(PlaybackRateMenuOpensAtNegativeRate)
+                TEST_METHOD_PROPERTY(L"Description", L"The playback rate menu opens while the playback rate is negative, lists that rate first and marks it, and choosing 1.00 returns to the normal rate.")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(StopButtonReturnsToStartAndPauses)
                 TEST_METHOD_PROPERTY(L"Description", L"The stop button pauses playback and moves the position back to the start.")
             END_TEST_METHOD()

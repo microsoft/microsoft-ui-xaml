@@ -57,6 +57,10 @@ public:
         int targetIndex,
         const winrt::Size& availableSize,
         const winrt::VirtualizingLayoutContext& context) override;
+    float Algorithm_GetAnchorMinorOffset(
+        int anchorIndex,
+        const winrt::Size& availableSize,
+        const winrt::VirtualizingLayoutContext& context) override;
     winrt::Rect Algorithm_GetExtent(
         const winrt::Size& availableSize,
         const winrt::VirtualizingLayoutContext& context,
