@@ -56,12 +56,21 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         }
 
         public virtual LanguageSpecificString ObjectDeferredAssignmentCodeName => new LanguageSpecificString(() =>
-            // An attached property can share its short name, and even its owner's short type name, with another
-            // property bound on the same element, so it gets the binding's position on the element as well.
-            IsAttachable && ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName)
-                ? string.Format("{0}{1}{2}DeferredValue_{3}", ConnectionIdElement.ObjectCodeName, MemberDeclaringType.UnderlyingType.Name, MemberName,
-                    ConnectionIdElement.BindAssignments.IndexOf(this as BindAssignment))
-                : string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName));
+        {
+            // Bindings on one element can share a property name: an attached property and an instance property,
+            // two attached owners with the same short type name, or one property under several conditional XAML
+            // namespaces. Those get the binding's position on the element as well; other bindings keep main's name.
+            int index = ConnectionIdElement.BindAssignments.IndexOf(this as BindAssignment);
+            if (IsAttachable && ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName))
+            {
+                return string.Format("{0}{1}{2}DeferredValue_{3}", ConnectionIdElement.ObjectCodeName, MemberDeclaringType.UnderlyingType.Name, MemberName, index);
+            }
+            if (ConnectionIdElement.BindAssignments.Any(other => !ReferenceEquals(other, this) && other.MemberName == MemberName && !other.IsAttachable))
+            {
+                return string.Format("{0}{1}DeferredValue_{2}", ConnectionIdElement.ObjectCodeName, MemberName, index);
+            }
+            return string.Format("{0}{1}DeferredValue", ConnectionIdElement.ObjectCodeName, MemberName);
+        });
 
         public string MemberName => bindMember.Member.Name;
 

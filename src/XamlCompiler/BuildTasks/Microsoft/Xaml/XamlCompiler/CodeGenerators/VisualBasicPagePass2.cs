@@ -1140,7 +1140,7 @@ this.Write("\r\n");
 
                      Output_ApiInformationCall_Pop(evt.ApiInformation, Indent.ThreeTabs); 
                  }
-                 if (element.CanBeInstantiatedLater && (element.HasBindAssignments || element.HasBoundEventAssignments))
+                 if (element.CanBeInstantiatedLater && (element.IsLoadDeferred || element.BindUniverse == bindUniverse) && (element.HasBindAssignments || element.HasBoundEventAssignments))
                  {
                      // In Connect() we update non-load assignments first, 
                      // Visual state content can connect before the initial update; its kept value is applied only after it.
