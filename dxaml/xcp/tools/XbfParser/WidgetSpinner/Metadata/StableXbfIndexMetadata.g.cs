@@ -1009,6 +1009,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         CollectionViewStringComparison = 988,
         ValidationError = 989,
         ValidationErrorEventAction = 990,
+        Validation = 991,
     }
 
     // Define the stable XBF property indices
@@ -3510,6 +3511,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         Binding_ValidatesOnExceptions = 2493,
         Binding_ValidatesOnNotifyDataErrors = 2494,
         ValidationError_ErrorContent = 2495,
+        Validation_Errors = 2496,
+        Validation_HasError = 2497,
     }
 
     // Define the stable XBF event indices
@@ -3951,6 +3954,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.ToolTipService, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.ToolTipService", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Typography, new XamlTypeInfo("Microsoft.UI.Xaml.Documents.Typography", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Uri, new XamlTypeInfo("Windows.Foundation.Uri", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.Validation, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.Validation", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.XamlBindingHelper, new XamlTypeInfo("Microsoft.UI.Xaml.Markup.XamlBindingHelper", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.XamlMarkupHelper, new XamlTypeInfo("Microsoft.UI.Xaml.Markup.XamlMarkupHelper", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
             { StableXbfTypeIndex.XamlRenderingBackgroundTask, new XamlTypeInfo("Microsoft.UI.Xaml.Media.Imaging.XamlRenderingBackgroundTask", StableXbfTypeIndex.Object, XamlTypeFlags.None) },
@@ -4874,6 +4878,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.Typography_StylisticSet8, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Typography.StylisticSet8", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Typography, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Typography_StylisticSet9, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Typography.StylisticSet9", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Typography, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.Typography_Variants, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.Typography.Variants", StableXbfTypeIndex.FontVariants, StableXbfTypeIndex.Typography, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.Validation_Errors, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Validation.Errors", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.Validation, XamlPropertyFlags.IsAttached) },
+            { StableXbfPropertyIndex.Validation_HasError, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Validation.HasError", StableXbfTypeIndex.Boolean, StableXbfTypeIndex.Validation, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.XamlBindingHelper_DataTemplateComponent, new XamlPropertyInfo("Microsoft.UI.Xaml.Markup.XamlBindingHelper.DataTemplateComponent", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.XamlBindingHelper, XamlPropertyFlags.IsAttached) },
             { StableXbfPropertyIndex.AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.AppBarButtonTemplateSettings.KeyboardAcceleratorTextMinWidth", StableXbfTypeIndex.Double, StableXbfTypeIndex.AppBarButtonTemplateSettings, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.AppBarTemplateSettings_ClipRect, new XamlPropertyInfo("Microsoft.UI.Xaml.Controls.Primitives.AppBarTemplateSettings.ClipRect", StableXbfTypeIndex.Rect, StableXbfTypeIndex.AppBarTemplateSettings, XamlPropertyFlags.None) },

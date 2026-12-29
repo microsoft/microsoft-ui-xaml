@@ -1009,11 +1009,13 @@ namespace Parser
         KnownTypeIndex::CollectionViewStringComparison,
         KnownTypeIndex::ValidationError,
         KnownTypeIndex::ValidationErrorEventAction,
+        KnownTypeIndex::Validation,
     };
 
     // Map known type indexes to stable Xbf type indexes
     extern const StableXbfTypeIndex c_aKnownTypeToStableXbfType[KnownTypeCount] =
     {
+        StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
@@ -1086,6 +1088,7 @@ namespace Parser
         StableXbfTypeIndex::ToolTipService,
         StableXbfTypeIndex::Typography,
         StableXbfTypeIndex::Uri,
+        StableXbfTypeIndex::Validation,
         StableXbfTypeIndex::XamlBindingHelper,
         StableXbfTypeIndex::XamlMarkupHelper,
         StableXbfTypeIndex::XamlRenderingBackgroundTask,
@@ -4523,6 +4526,8 @@ namespace Parser
         KnownPropertyIndex::Binding_ValidatesOnExceptions,
         KnownPropertyIndex::Binding_ValidatesOnNotifyDataErrors,
         KnownPropertyIndex::ValidationError_ErrorContent,
+        KnownPropertyIndex::Validation_Errors,
+        KnownPropertyIndex::Validation_HasError,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4629,6 +4634,8 @@ namespace Parser
         StableXbfPropertyIndex::Typography_StylisticSet8,
         StableXbfPropertyIndex::Typography_StylisticSet9,
         StableXbfPropertyIndex::Typography_Variants,
+        StableXbfPropertyIndex::Validation_Errors,
+        StableXbfPropertyIndex::Validation_HasError,
         StableXbfPropertyIndex::XamlBindingHelper_DataTemplateComponent,
         StableXbfPropertyIndex::AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth,
         StableXbfPropertyIndex::AppBarTemplateSettings_ClipRect,
@@ -6889,6 +6896,7 @@ namespace Parser
         StableEventIndex::UIElement_LostFocus,
         StableEventIndex::UIElement_DragStarting,
         StableEventIndex::UIElement_DropCompleted,
+        StableEventIndex::UnknownType_UnknownEvent,
         StableEventIndex::UIElement_CharacterReceived,
         StableEventIndex::UIElement_DragEnter,
         StableEventIndex::UIElement_DragLeave,

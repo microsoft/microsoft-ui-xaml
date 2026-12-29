@@ -7967,6 +7967,43 @@ namespace Microsoft.UI.Xaml.Controls
         }
     }
 
+    // WPF's System.Windows.Controls.Validation.
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental, ForcePrimaryInterfaceGeneration = true)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [CodeGen(partial: true)]
+    [FrameworkTypePattern]
+    [Guids(ClassGuid = "52b46b12-b56f-40de-8e9c-980153dc9ab4")]
+    public static class Validation
+    {
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [ReadOnly]
+        public static Windows.Foundation.Boolean AttachedHasError
+        {
+            get;
+            internal set;
+        }
+
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.DependencyObject))]
+        [PropertyFlags(IsExcludedFromVisualTree = true)]
+        [ReadOnly]
+        public static Windows.Foundation.Collections.IVectorView<Microsoft.UI.Xaml.Controls.ValidationError> AttachedErrors
+        {
+            get;
+            internal set;
+        }
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public static void AddErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler)
+        {
+        }
+
+        [CodeGen(CodeGenLevel.IdlAndPartialStub)]
+        public static void RemoveErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler)
+        {
+        }
+    }
+
     [global::System.AttributeUsage(global::System.AttributeTargets.Class, AllowMultiple = false, Inherited = true)]
     [IdlAttributeTarget(global::System.AttributeTargets.Class)]
     public class InputPropertyAttribute : global::System.Attribute

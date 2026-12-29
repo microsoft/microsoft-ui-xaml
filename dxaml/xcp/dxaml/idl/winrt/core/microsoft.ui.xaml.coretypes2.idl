@@ -1940,6 +1940,20 @@ namespace Microsoft.UI.Xaml.Controls
     [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
     [feature(Feature_ExperimentalApi)]
     [webhosthidden]
+    [default_interface]
+    runtimeclass Validation
+    {
+        static Microsoft.UI.Xaml.DependencyProperty HasErrorProperty{ get; };
+        static Boolean GetHasError(Microsoft.UI.Xaml.DependencyObject element);
+        static Microsoft.UI.Xaml.DependencyProperty ErrorsProperty{ get; };
+        static Windows.Foundation.Collections.IVectorView<Microsoft.UI.Xaml.Controls.ValidationError> GetErrors(Microsoft.UI.Xaml.DependencyObject element);
+        static void AddErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler);
+        static void RemoveErrorHandler(Microsoft.UI.Xaml.UIElement element, Windows.Foundation.EventHandler<Microsoft.UI.Xaml.Controls.ValidationErrorEventArgs> handler);
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
     runtimeclass ValidationError
         : Microsoft.UI.Xaml.DependencyObject
     {

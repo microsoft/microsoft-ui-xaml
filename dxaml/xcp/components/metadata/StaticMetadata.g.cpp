@@ -192,6 +192,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::UnknownType, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsInterface)), // Type flags
     },
+    // Windows.Foundation.Collections.IVectorView`1[Microsoft.UI.Xaml.Controls.ValidationError]
+    {
+        KnownTypeIndex::IVectorViewOfValidationError, // Index name
+        KnownTypeIndex::UnknownType, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsInterface)), // Type flags
+    },
     // Windows.Foundation.Byte
     {
         KnownTypeIndex::Byte, // Index name
@@ -563,6 +569,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::Uri, // Index name
         KnownTypeIndex::Object, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter)), // Type flags
+    },
+    // Microsoft.UI.Xaml.Controls.Validation
+    {
+        KnownTypeIndex::Validation, // Index name
+        KnownTypeIndex::Object, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor)), // Type flags
     },
     // Microsoft.UI.Xaml.Markup.XamlBindingHelper
     {
@@ -6245,6 +6257,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         { /* empty string */ }, // Full name
         KnownNamespaceIndex::Windows_Foundation_Collections, // Declaring namespace index
     },
+    // Windows.Foundation.Collections.IVectorView`1[Microsoft.UI.Xaml.Controls.ValidationError]
+    {
+        { /* empty string */ }, // Name
+        { /* empty string */ }, // Full name
+        KnownNamespaceIndex::Windows_Foundation_Collections, // Declaring namespace index
+    },
     // Windows.Foundation.Byte
     {
         XSTRING_PTR_STORAGE(L"Byte"), // Name
@@ -6616,6 +6634,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
         XSTRING_PTR_STORAGE(L"Uri"), // Name
         XSTRING_PTR_STORAGE(L"Windows.Foundation.Uri"), // Full name
         KnownNamespaceIndex::Windows_Foundation, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.Controls.Validation
+    {
+        XSTRING_PTR_STORAGE(L"Validation"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Controls.Validation"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml_Controls, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Markup.XamlBindingHelper
     {
@@ -12328,6 +12352,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         0, // Property slot count
     },
+    // Windows.Foundation.Collections.IVectorView`1[Microsoft.UI.Xaml.Controls.ValidationError]
+    {
+        KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        0, // Property slot count
+    },
     // Windows.Foundation.Byte
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
@@ -12880,6 +12913,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
     // Windows.Foundation.Uri
     {
         KnownPropertyIndex::UnknownType_UnknownProperty, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        0, // Property slot count
+    },
+    // Microsoft.UI.Xaml.Controls.Validation
+    {
+        KnownPropertyIndex::Validation_Errors, // First property
         KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
         0, // First enter property = UnknownObject.UnknownProperty
         0, // First render property = UnknownObject.UnknownProperty
@@ -21139,6 +21181,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Navigation::PageStackEntry*>),
     __uuidof(ABI::Windows::Foundation::Collections::IVector<ABI::Windows::Foundation::DateTime>),
     __uuidof(ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Data::ItemIndexRange*>),
+    __uuidof(ABI::Windows::Foundation::Collections::IVectorView<ABI::Microsoft::UI::Xaml::Controls::ValidationError*>),
     __uuidof(ABI::Windows::Foundation::IReference<BYTE>),
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Windows::Foundation::DateTime>),
@@ -21201,6 +21244,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::IToolTipService),
     __uuidof(ABI::Microsoft::UI::Xaml::Documents::ITypography),
     __uuidof(ABI::Windows::Foundation::IUriRuntimeClass),
+    __uuidof(ABI::Microsoft::UI::Xaml::Controls::IValidation),
     __uuidof(ABI::Microsoft::UI::Xaml::Markup::IXamlBindingHelper),
     __uuidof(ABI::Microsoft::UI::Xaml::Markup::IXamlMarkupHelper),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Imaging::IXamlRenderingBackgroundTask),
@@ -22140,7 +22184,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[950] =
+extern const MetaDataTypeName c_aTypeNames[951] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22300,6 +22344,7 @@ extern const MetaDataTypeName c_aTypeNames[950] =
     { KnownTypeIndex::TimePicker },
     { KnownTypeIndex::Transition },
     { KnownTypeIndex::Typography },
+    { KnownTypeIndex::Validation },
     { KnownTypeIndex::VirtualKey },
     { KnownTypeIndex::Visibility },
     { KnownTypeIndex::Application },
@@ -23904,6 +23949,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Typography, // Declaring type
         KnownTypeIndex::DependencyObject, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsInheritedProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsStorageGroup)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Validation.Errors
+    {
+        KnownPropertyIndex::Validation_Errors, // Index name
+        KnownTypeIndex::IVectorViewOfValidationError, // Property type
+        KnownTypeIndex::Validation, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.Validation.HasError
+    {
+        KnownPropertyIndex::Validation_HasError, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::Validation, // Declaring type
+        KnownTypeIndex::DependencyObject, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsAttached) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsReadOnlyProperty) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsExternalReadOnlyProperty)), // Property flags
     },
     // Microsoft.UI.Xaml.Markup.XamlBindingHelper.DataTemplateComponent
     {
@@ -39011,6 +39072,8 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Typography_StylisticSet9, // Typography_StylisticSet8
     KnownPropertyIndex::Typography_Variants, // Typography_StylisticSet9
     KnownPropertyIndex::UnknownType_UnknownProperty, // Typography_Variants
+    KnownPropertyIndex::Validation_HasError, // Validation_Errors
+    KnownPropertyIndex::UnknownType_UnknownProperty, // Validation_HasError
     KnownPropertyIndex::UnknownType_UnknownProperty, // XamlBindingHelper_DataTemplateComponent
     KnownPropertyIndex::DependencyObject_Column, // AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth
     KnownPropertyIndex::AppBarTemplateSettings_CompactRootMargin, // AppBarTemplateSettings_ClipRect
@@ -40992,6 +41055,8 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     0, // Typography_StylisticSet8
     0, // Typography_StylisticSet9
     0, // Typography_Variants
+    0, // Validation_Errors
+    0, // Validation_HasError
     0, // XamlBindingHelper_DataTemplateComponent
     8, // AppBarButtonTemplateSettings_KeyboardAcceleratorTextMinWidth
     8, // AppBarTemplateSettings_ClipRect
@@ -42973,6 +43038,8 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"StylisticSet8"),
     XSTRING_PTR_STORAGE(L"StylisticSet9"),
     XSTRING_PTR_STORAGE(L"Variants"),
+    XSTRING_PTR_STORAGE(L"Errors"),
+    XSTRING_PTR_STORAGE(L"HasError"),
     XSTRING_PTR_STORAGE(L"DataTemplateComponent"),
     XSTRING_PTR_STORAGE(L"KeyboardAcceleratorTextMinWidth"),
     XSTRING_PTR_STORAGE(L"ClipRect"),
@@ -44877,113 +44944,113 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 120;
             return 91;
         case 10:
-            *pnEndIndex = 160;
+            *pnEndIndex = 161;
             return 120;
         case 11:
-            *pnEndIndex = 193;
-            return 160;
+            *pnEndIndex = 194;
+            return 161;
         case 12:
-            *pnEndIndex = 231;
-            return 193;
+            *pnEndIndex = 232;
+            return 194;
         case 13:
-            *pnEndIndex = 261;
-            return 231;
+            *pnEndIndex = 262;
+            return 232;
         case 14:
-            *pnEndIndex = 299;
-            return 261;
+            *pnEndIndex = 300;
+            return 262;
         case 15:
-            *pnEndIndex = 347;
-            return 299;
+            *pnEndIndex = 348;
+            return 300;
         case 16:
-            *pnEndIndex = 386;
-            return 347;
+            *pnEndIndex = 387;
+            return 348;
         case 17:
-            *pnEndIndex = 420;
-            return 386;
+            *pnEndIndex = 421;
+            return 387;
         case 18:
-            *pnEndIndex = 460;
-            return 420;
+            *pnEndIndex = 461;
+            return 421;
         case 19:
-            *pnEndIndex = 513;
-            return 460;
+            *pnEndIndex = 514;
+            return 461;
         case 20:
-            *pnEndIndex = 561;
-            return 513;
+            *pnEndIndex = 562;
+            return 514;
         case 21:
-            *pnEndIndex = 595;
-            return 561;
+            *pnEndIndex = 596;
+            return 562;
         case 22:
-            *pnEndIndex = 646;
-            return 595;
+            *pnEndIndex = 647;
+            return 596;
         case 23:
-            *pnEndIndex = 686;
-            return 646;
+            *pnEndIndex = 687;
+            return 647;
         case 24:
-            *pnEndIndex = 721;
-            return 686;
+            *pnEndIndex = 722;
+            return 687;
         case 25:
-            *pnEndIndex = 756;
-            return 721;
+            *pnEndIndex = 757;
+            return 722;
         case 26:
-            *pnEndIndex = 785;
-            return 756;
+            *pnEndIndex = 786;
+            return 757;
         case 27:
-            *pnEndIndex = 800;
-            return 785;
+            *pnEndIndex = 801;
+            return 786;
         case 28:
-            *pnEndIndex = 821;
-            return 800;
+            *pnEndIndex = 822;
+            return 801;
         case 29:
-            *pnEndIndex = 841;
-            return 821;
+            *pnEndIndex = 842;
+            return 822;
         case 30:
-            *pnEndIndex = 863;
-            return 841;
+            *pnEndIndex = 864;
+            return 842;
         case 31:
-            *pnEndIndex = 875;
-            return 863;
+            *pnEndIndex = 876;
+            return 864;
         case 32:
-            *pnEndIndex = 892;
-            return 875;
+            *pnEndIndex = 893;
+            return 876;
         case 33:
-            *pnEndIndex = 906;
-            return 892;
+            *pnEndIndex = 907;
+            return 893;
         case 34:
-            *pnEndIndex = 919;
-            return 906;
+            *pnEndIndex = 920;
+            return 907;
         case 35:
-            *pnEndIndex = 925;
-            return 919;
+            *pnEndIndex = 926;
+            return 920;
         case 36:
-            *pnEndIndex = 931;
-            return 925;
+            *pnEndIndex = 932;
+            return 926;
         case 37:
-            *pnEndIndex = 936;
-            return 931;
+            *pnEndIndex = 937;
+            return 932;
         case 38:
-            *pnEndIndex = 939;
-            return 936;
+            *pnEndIndex = 940;
+            return 937;
         case 39:
-            *pnEndIndex = 944;
-            return 939;
-        case 40:
             *pnEndIndex = 945;
-            return 944;
-        case 41:
+            return 940;
+        case 40:
             *pnEndIndex = 946;
             return 945;
-        case 42:
+        case 41:
             *pnEndIndex = 947;
             return 946;
-        case 43:
+        case 42:
             *pnEndIndex = 948;
             return 947;
-        case 49:
+        case 43:
             *pnEndIndex = 949;
             return 948;
-        case 50:
+        case 49:
             *pnEndIndex = 950;
             return 949;
+        case 50:
+            *pnEndIndex = 951;
+            return 950;
         default:
             *pnEndIndex = 0;
             return 0;

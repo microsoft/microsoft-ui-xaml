@@ -371,6 +371,10 @@ namespace DirectUI
             _Check_return_ HRESULT GetDragStartingEventSourceNoRef(_Outptr_ DragStartingEventSourceType** ppEventSource) override;
             //CErrorsChangedEventSource* GetErrorsChangedEventSourceNoRef();
 
+            // For Validation's Error event.
+            bool HasBindingValidationErrorHandlers();
+            _Check_return_ HRESULT RaiseBindingValidationError(_In_ xaml_controls::IValidationErrorEventArgs* args);
+
             _Check_return_ HRESULT StartDragAsyncImpl(
                 _In_ ixp::IPointerPoint* pPointerPoint,
                 _Outptr_ wf::IAsyncOperation<wadt::DataPackageOperation>** ppReturnValue);
