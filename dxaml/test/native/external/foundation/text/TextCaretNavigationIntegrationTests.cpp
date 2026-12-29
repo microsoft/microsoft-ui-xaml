@@ -32,6 +32,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         const wchar_t c_ctrlEnd[] = L"$d$_ctrl#$d$_end#$u$_end#$u$_ctrl";
         const wchar_t c_shiftCtrlEnd[] = L"$d$_shift#$d$_ctrl#$d$_end#$u$_end#$u$_ctrl#$u$_shift";
         const wchar_t c_ctrlHome[] = L"$d$_ctrl#$d$_home#$u$_home#$u$_ctrl";
+        const wchar_t c_home[] = L"$d$_home#$u$_home";
         const wchar_t c_right[] = L"$d$_right#$u$_right";
         const wchar_t c_left[] = L"$d$_left#$u$_left";
         const wchar_t c_up[] = L"$d$_up#$u$_up";
@@ -859,6 +860,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             { L"alpha <obj><obj> beta", { { L"alpha ", c_object, c_object, L" beta" } }, { 0, 6, 7, 9, 13 }, { 13, 9, 7, 6, 0 }, false },
             { L"alpha<b><obj></b>beta gamma", { { L"alpha", c_boldObject, L"beta gamma" } }, { 0, 5, 6, 11, 16 }, { 16, 11, 6, 5, 0 }, false },
             { L"alpha / <obj>beta", { { L"alpha" }, { c_object, L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
+            { L"alpha / <b><obj></b>beta", { { L"alpha" }, { c_boldObject, L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
             { L"alpha<obj> / beta", { { L"alpha", c_object }, { L"beta" } }, { 0, 5, 6, 7, 11 }, { 11, 7, 6, 5, 0 }, false },
             { L"alpha beta gamma", { { L"alpha beta gamma" } }, { 0, 6, 11, 16 }, { 16, 11, 6, 0 }, false },
             { L"alpha, beta. gamma", { { L"alpha, beta. gamma" } }, { 0, 7, 13, 18 }, { 18, 13, 7, 0 }, false },
@@ -1368,6 +1370,106 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             }
         }
         VERIFY_IS_TRUE(allMatch, L"The caret and the selection stay in the displayed text");
+    }
+
+    void TextCaretNavigationIntegrationTests::VerifyCaretPassesObjectFromParagraphStart()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(800, 900), 1.0f);
+
+        // The last paragraph starts with an object. The caret is placed at that paragraph's start: before its open tag
+        // (ElementStart), after it (ContentStart), or by Home.
+        struct ParagraphStartCase
+        {
+            const wchar_t* name;
+            std::vector<std::vector<const wchar_t*>> paragraphs;
+            std::vector<int> rightStops;     // content indices after each Right
+            std::vector<int> ctrlRightStops; // content indices after each Ctrl+Right
+        };
+        const std::vector<ParagraphStartCase> cases =
+        {
+            { L"alpha / <b><obj></b> beta", { { L"alpha" }, { c_boldObject, L" beta" } }, { 7, 8 }, { 8, 12 } },
+            { L"alpha / <b><obj></b>beta", { { L"alpha" }, { c_boldObject, L"beta" } }, { 7, 8 }, { 7, 11 } },
+            { L"alpha / <obj> beta", { { L"alpha" }, { c_object, L" beta" } }, { 7, 8 }, { 8, 12 } },
+            { L"alpha / <b><obj></b>", { { L"alpha" }, { c_boldObject } }, { 7, 7 }, { 7, 7 } },
+            { L"<b><obj></b> beta", { { c_boldObject, L" beta" } }, { 1, 2 }, { 2, 6 } },
+            { L"alpha / beta gamma", { { L"alpha" }, { L"beta gamma" } }, { 7, 8 }, { 11, 16 } },
+        };
+
+        xaml_controls::StackPanel^ root = nullptr;
+        std::vector<xaml_controls::RichTextBlock^> richTextBlocks;
+        std::vector<std::vector<xaml_docs::Paragraph^>> paragraphs(cases.size());
+        std::vector<xaml_docs::InlineUIContainer^> objects;
+        RunOnUIThread([&]()
+        {
+            root = CreateTopLeftPanel();
+            for (size_t i = 0; i < cases.size(); i++)
+            {
+                auto richTextBlock = CreateRichTextBlock(600, 20, L"Segoe UI");
+                richTextBlock->IsTextSelectionEnabled = true;
+                for (const auto& tokens : cases[i].paragraphs)
+                {
+                    auto paragraph = CreateParagraph(tokens, &objects);
+                    richTextBlock->Blocks->Append(paragraph);
+                    paragraphs[i].push_back(paragraph);
+                }
+                root->Children->Append(richTextBlock);
+                richTextBlocks.push_back(richTextBlock);
+            }
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        KeyDownWatcher keys(root);
+        CaretBrowsingScope caretBrowsing;
+
+        // Every row is measured before the check, so each one is logged.
+        bool allMatch = true;
+        for (size_t i = 0; i < cases.size(); i++)
+        {
+            FocusTestHelper::EnsureFocus(richTextBlocks[i], xaml::FocusState::Keyboard);
+            TestServices::WindowHelper->WaitForIdle();
+            for (const wchar_t* start : { L"ElementStart", L"ContentStart", L"Home" })
+            {
+                for (bool isCtrl : { false, true })
+                {
+                    RunOnUIThread([&]()
+                    {
+                        auto paragraph = paragraphs[i].back();
+                        auto position = wcscmp(start, L"ElementStart") == 0 ? paragraph->ElementStart
+                            : wcscmp(start, L"ContentStart") == 0 ? paragraph->ContentStart
+                            : paragraph->ContentEnd;
+                        richTextBlocks[i]->Select(position, position);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    if (wcscmp(start, L"Home") == 0)
+                    {
+                        keys.Press(c_home, VirtualKey::Home);
+                    }
+                    const std::vector<int>& expected = isCtrl ? cases[i].ctrlRightStops : cases[i].rightStops;
+                    std::vector<int> stops;
+                    std::wstring offsets = std::to_wstring(ReadSelection(richTextBlocks[i]).start);
+                    bool isInsideAny = false;
+                    for (size_t step = 0; step < expected.size(); step++)
+                    {
+                        keys.Press(isCtrl ? c_ctrlRight : c_right, VirtualKey::Right);
+                        const Selection selection = ReadSelection(richTextBlocks[i]);
+                        offsets += L" " + std::to_wstring(selection.start);
+                        RunOnUIThread([&]()
+                        {
+                            bool isInside = false;
+                            stops.push_back(CaretContentIndex(paragraphs[i], selection.start, &isInside));
+                            isInsideAny = isInsideAny || isInside;
+                        });
+                    }
+                    const bool match = stops == expected && !isInsideAny;
+                    LOG_OUTPUT(L"%s, %s from %s: stops%s (offsets %s), expected%s%s", cases[i].name, isCtrl ? L"Ctrl+Right" : L"Right", start,
+                        FormatList(stops).c_str(), offsets.c_str(), FormatList(expected).c_str(), match ? L"" : L" MISMATCH");
+                    allMatch = allMatch && match;
+                }
+            }
+        }
+        VERIFY_IS_TRUE(allMatch, L"From a paragraph's start, the caret goes past the object the paragraph starts with");
     }
 
     void TextCaretNavigationIntegrationTests::VerifyRightArrowTreatsCrLfInClusteredLineAsOneStep()

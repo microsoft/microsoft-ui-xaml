@@ -48,6 +48,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifyCaretPassesObjectFromParagraphStart)
+                TEST_METHOD_PROPERTY(L"Description", L"From the start of a paragraph that begins with an inline object, inside a Bold or not, Right goes past the object and Ctrl+Right past the object and the whitespace after it, wherever at the start the caret was placed.")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
             BEGIN_TEST_METHOD(VerifyRightArrowTreatsCrLfInClusteredLineAsOneStep)
                 TEST_METHOD_PROPERTY(L"Description", L"Right/Left move the caret over each accent cluster and over a CR LF line break in one step, and Down/Up move between the lines of a CR LF line break and of a LineBreak element.")
                 TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")

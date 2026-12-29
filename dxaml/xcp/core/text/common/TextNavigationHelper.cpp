@@ -11,7 +11,7 @@
 namespace
 {
     // What a text position holds, as the caret sees it.
-    enum class PositionKind { Character, Whitespace, ObjectStart, ObjectEnd, Tag, LineBreakStart, Break, Barrier };
+    enum class PositionKind { Character, Whitespace, ObjectStart, ObjectEnd, Tag, LineBreakStart, ParagraphStart, Break, Barrier };
 
     PositionKind GetPositionKind(_In_ ITextContainer* textContainer, uint32_t position)
     {
@@ -43,7 +43,7 @@ namespace
         case KnownTypeIndex::InlineUIContainer:
             return nestingType == OpenNesting ? PositionKind::ObjectStart : PositionKind::ObjectEnd;
         case KnownTypeIndex::Paragraph:
-            return nestingType == CloseNesting ? PositionKind::Break : PositionKind::Barrier;
+            return nestingType == CloseNesting ? PositionKind::Break : PositionKind::ParagraphStart;
         case KnownTypeIndex::LineBreak:
             // A LineBreak's open tag holds nothing; its other position holds its character.
             return nestingType == OpenNesting ? PositionKind::LineBreakStart : PositionKind::Tag;
@@ -54,14 +54,15 @@ namespace
     }
 
     // Moves forward, or back, over the tags of inlines such as a Run or a Bold, to sit next to the content. Forward, it
-    // stops before a LineBreak rather than inside it. 'next' receives what lies beyond the stop in that direction.
+    // also goes into the paragraph that starts at the position, and stops before a LineBreak rather than inside it.
+    // 'next' receives what lies beyond the stop in that direction.
     uint32_t SkipTags(_In_ ITextContainer* textContainer, uint32_t position, bool isForward, _Out_opt_ PositionKind* next = nullptr)
     {
         PositionKind kind;
         if (isForward)
         {
             kind = GetPositionKind(textContainer, position);
-            while (kind == PositionKind::Tag)
+            while (kind == PositionKind::Tag || kind == PositionKind::ParagraphStart)
             {
                 kind = GetPositionKind(textContainer, ++position);
             }
@@ -154,7 +155,7 @@ namespace
                     return S_OK;
                 }
             }
-            passedText = passedText || (kind != PositionKind::Tag && kind != PositionKind::LineBreakStart && kind != PositionKind::Barrier);
+            passedText = passedText || (kind != PositionKind::Tag && kind != PositionKind::LineBreakStart && kind != PositionKind::ParagraphStart && kind != PositionKind::Barrier);
         }
         return S_OK;
     }
