@@ -812,8 +812,7 @@ float CGrid::GetDesiredInnerSize(_In_ const CDOCollection* const definitions) co
 //------------------------------------------------------------------------
 void CGrid::ResolveStar(
     _In_ CDefinitionCollectionBase* definitions, //the definitions collection
-    XFLOAT availableSize, //the total available size across this dimension
-    XFLOAT excludedAutoSize //optional auto fill length to exclude from star constraint
+    XFLOAT availableSize //the total available size across this dimension
     )
 {
     XUINT32 cStarDefinitions = 0;
@@ -870,8 +869,6 @@ void CGrid::ResolveStar(
             }
         }
     }
-
-    takenSize = std::max(0.0f, takenSize - excludedAutoSize);
 
     if (GetUseLayoutRounding())
     {
@@ -1171,11 +1168,21 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
         // cells belonging to auto rows.
         IFC_RETURN(MeasureCellsGroup(cellGroups.group1, childrenCount, rowSpacing, columnSpacing, FALSE, FALSE, cellCacheVector));
 
-        // A Slider gives the filled part of its track a share of the track's current length. If the track
-        // counted that length when resolving star definitions or reporting desiredSize, the Slider could
-        // neither shrink nor settle when a star child needs space in a finite-width container.
+        // A Slider gives the filled part of its track a share of the track's current length.
+        // For a content-sized Slider, temporarily exclude that fill excess from the Auto fill
+        // definition while resolving star definitions and measuring star/spanning children, then
+        // restore it before ArrangeOverride. For stretched/fixed-size Sliders, keep measure
+        // constraints unchanged and only strip the fill excess from desiredSize.
         CDependencyObject* templatedParent = GetTemplatedParent();
         const bool isSliderTrack = templatedParent && templatedParent->OfTypeByIndex<KnownTypeIndex::Slider>();
+        const auto* sliderElement = isSliderTrack ? static_cast<CFrameworkElement*>(templatedParent) : nullptr;
+        const bool isSliderContentSizedWidth = sliderElement &&
+            _isnan(sliderElement->m_eWidth) &&
+            sliderElement->m_pLayoutProperties->m_horizontalAlignment != DirectUI::HorizontalAlignment::Stretch;
+        const bool isSliderContentSizedHeight = sliderElement &&
+            _isnan(sliderElement->m_eHeight) &&
+            sliderElement->m_pLayoutProperties->m_verticalAlignment != DirectUI::VerticalAlignment::Stretch;
+
         const auto computeSliderFillExcess = [&](const bool isColumn, _Outptr_result_maybenull_ CDefinitionBase** outFillDefinition = nullptr) -> float
         {
             if (outFillDefinition)
@@ -1307,6 +1314,50 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             return 0.0f;
         };
 
+        CDefinitionBase* loweredColumnFillDef = nullptr;
+        float savedColumnFillMinSize = 0.0f;
+        CDefinitionBase* loweredRowFillDef = nullptr;
+        float savedRowFillMinSize = 0.0f;
+        auto restoreLoweredFillDefs = wil::scope_exit([&]
+        {
+            if (loweredColumnFillDef)
+            {
+                loweredColumnFillDef->SetEffectiveMinSize(
+                    std::max(savedColumnFillMinSize, loweredColumnFillDef->GetEffectiveMinSize()));
+            }
+            if (loweredRowFillDef)
+            {
+                loweredRowFillDef->SetEffectiveMinSize(
+                    std::max(savedRowFillMinSize, loweredRowFillDef->GetEffectiveMinSize()));
+            }
+        });
+
+        const auto lowerContentSizedFillBeforeStar = [&](const bool isColumn)
+        {
+            if (isColumn ? (!isSliderContentSizedWidth || loweredColumnFillDef != nullptr)
+                         : (!isSliderContentSizedHeight || loweredRowFillDef != nullptr))
+            {
+                return;
+            }
+            CDefinitionBase* fillDef = nullptr;
+            const float excess = computeSliderFillExcess(isColumn, &fillDef);
+            if (excess > 0.0f && fillDef)
+            {
+                const float saved = fillDef->GetEffectiveMinSize();
+                fillDef->SetEffectiveMinSize(std::max(0.0f, saved - excess));
+                if (isColumn)
+                {
+                    loweredColumnFillDef = fillDef;
+                    savedColumnFillMinSize = saved;
+                }
+                else
+                {
+                    loweredRowFillDef = fillDef;
+                    savedRowFillMinSize = saved;
+                }
+            }
+        };
+
         // After Group1 is measured, only Group3 may have cells belonging to
         // Auto rows.
         if(!HasGridFlags(GridFlags::HasAutoRowsAndStarColumn))
@@ -1314,7 +1365,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             // We have no cyclic dependency; resolve star row/auto column first.
             if (HasGridFlags(GridFlags::HasStarRows))
             {
-                ResolveStar(m_pRows, innerAvailableSize.height, computeSliderFillExcess(false /* isColumn */));
+                lowerContentSizedFillBeforeStar(false /* isColumn */);
+                ResolveStar(m_pRows, innerAvailableSize.height);
             }
 
             // Measure Group2.
@@ -1322,7 +1374,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
             if (HasGridFlags(GridFlags::HasStarColumns))
             {
-                ResolveStar(m_pColumns, innerAvailableSize.width, computeSliderFillExcess(true /* isColumn */));
+                lowerContentSizedFillBeforeStar(true /* isColumn */);
+                ResolveStar(m_pColumns, innerAvailableSize.width);
             }
 
             // Measure Group3.
@@ -1336,7 +1389,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             {
                 if (HasGridFlags(GridFlags::HasStarColumns))
                 {
-                    ResolveStar(m_pColumns, innerAvailableSize.width, computeSliderFillExcess(true /* isColumn */));
+                    lowerContentSizedFillBeforeStar(true /* isColumn */);
+                    ResolveStar(m_pColumns, innerAvailableSize.width);
                 }
 
                 // Measure Group3.
@@ -1344,7 +1398,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
                 if (HasGridFlags(GridFlags::HasStarRows))
                 {
-                    ResolveStar(m_pRows, innerAvailableSize.height, computeSliderFillExcess(false /* isColumn */));
+                    lowerContentSizedFillBeforeStar(false /* isColumn */);
+                    ResolveStar(m_pRows, innerAvailableSize.height);
                 }
             }
             else
@@ -1355,7 +1410,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
                 if (HasGridFlags(GridFlags::HasStarColumns))
                 {
-                    ResolveStar(m_pColumns, innerAvailableSize.width, computeSliderFillExcess(true /* isColumn */));
+                    lowerContentSizedFillBeforeStar(true /* isColumn */);
+                    ResolveStar(m_pColumns, innerAvailableSize.width);
                 }
 
                 // Measure Group3.
@@ -1363,7 +1419,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
 
                 if (HasGridFlags(GridFlags::HasStarRows))
                 {
-                    ResolveStar(m_pRows, innerAvailableSize.height, computeSliderFillExcess(false /* isColumn */));
+                    lowerContentSizedFillBeforeStar(false /* isColumn */);
+                    ResolveStar(m_pRows, innerAvailableSize.height);
                 }
 
                 // Now, Measure Group2 again for their heights and ignore their widths.
@@ -1381,6 +1438,11 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
         {
             const auto removeFillLength = [&](const bool isColumn, float& desiredLength)
             {
+                // If this axis was already lowered before ResolveStar, desiredLength already excludes it.
+                if (isColumn ? (loweredColumnFillDef != nullptr) : (loweredRowFillDef != nullptr))
+                {
+                    return;
+                }
                 CDefinitionBase* fillDefinition = nullptr;
                 const float excessLength = computeSliderFillExcess(isColumn, &fillDefinition);
                 if (excessLength > 0.0f && fillDefinition)

@@ -1935,6 +1935,58 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TestServices::WindowHelper->WaitForIdle();
             RunOnUIThread([&]() { VERIFY_ARE_EQUAL(160.0, slider->ActualWidth); });
         }
+
+        // Fixed-width Slider at intermediate value keeps exact measure constraints for spanning wrapping text and star trimmed text.
+        LOG_OUTPUT(L"Fixed-width custom Slider preserves wrapping and trimming constraints at intermediate value.");
+        {
+            xaml_controls::Slider^ slider;
+            RunOnUIThread([&]()
+            {
+                const wchar_t* markup =
+                    LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' Width='400' Height='200'>
+                            <Slider x:Name='slider' Value='50' Width='200' HorizontalAlignment='Left' VerticalAlignment='Top'>
+                                <Slider.Template>
+                                    <ControlTemplate TargetType='Slider'>
+                                        <Grid x:Name='SliderContainer'>
+                                            <Grid x:Name='HorizontalTemplate'>
+                                                <Grid.RowDefinitions>
+                                                    <RowDefinition Height='Auto' />
+                                                    <RowDefinition Height='Auto' />
+                                                </Grid.RowDefinitions>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width='Auto' />
+                                                    <ColumnDefinition Width='Auto' />
+                                                    <ColumnDefinition Width='*' />
+                                                </Grid.ColumnDefinitions>
+                                                <Rectangle x:Name='HorizontalDecreaseRect' />
+                                                <Thumb x:Name='HorizontalThumb' Grid.Column='1' Width='10' Height='20' />
+                                                <TextBlock x:Name='StarText' Grid.Column='2' TextTrimming='CharacterEllipsis'
+                                                           Text='Long trimmed label inside the star column of the slider track' />
+                                                <TextBlock x:Name='SpanText' Grid.Row='1' Grid.ColumnSpan='3' TextWrapping='Wrap'
+                                                           Text='Long wrapping text spanning all three columns of the slider track so it must wrap within two hundred pixels' />
+                                            </Grid>
+                                        </Grid>
+                                    </ControlTemplate>
+                                </Slider.Template>
+                            </Slider>
+                        </Grid>)";
+                auto rootPanel = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(ref new Platform::String(markup)));
+                slider = safe_cast<xaml_controls::Slider^>(rootPanel->FindName(L"slider"));
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto track = safe_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(
+                    xaml_media::VisualTreeHelper::GetChild(slider, 0), 0));
+                auto starText = safe_cast<xaml_controls::TextBlock^>(track->FindName(L"StarText"));
+                auto spanText = safe_cast<xaml_controls::TextBlock^>(track->FindName(L"SpanText"));
+                VERIFY_IS_LESS_THAN_OR_EQUAL(starText->DesiredSize.Width, 100.0f);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(spanText->DesiredSize.Width, 200.5f);
+                VERIFY_IS_TRUE(starText->IsTextTrimmed, L"Star-column TextBlock should still trim within the remaining track width.");
+                VERIFY_IS_GREATER_THAN(spanText->ActualHeight, 30.0, L"Spanning TextBlock should wrap to multiple lines within 200px.");
+            });
+        }
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
