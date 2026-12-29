@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -333,7 +334,8 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty IsDefaultShadowEnabledProperty{ get; };
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
-        [constructor_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutPresenterFactory2")]
+        [feature(Feature_ExperimentalApi)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutPresenterFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] DatePickerFlyoutPresenter();
         }
