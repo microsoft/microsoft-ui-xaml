@@ -1642,11 +1642,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RightHeader = new Button() { Content = "Right" },
             }))
             {
-                RunOnUIThread.Execute(() =>
-                {
-                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(host.Window);
-                    SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYOUTRTL);
-                });
+                RunOnUIThread.Execute(() => SetWindowMirrored(host.Window, true));
                 IdleSynchronizer.Wait();
 
                 int width = 800;
@@ -1659,36 +1655,136 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     host.WaitForLayout();
                     width += 100;
 
+                    RunOnUIThread.Execute(() => VerifyPaddingAndRegionsAvoidCaptionButtons(host));
+                }
+            }
+        }
+
+        // Scenario: mirror the window and undo it again after the flow direction was set, and change the Title each time.
+        // Expected: the padding matches the caption insets, the regions are where the elements are, and none of them is on a
+        //           caption button. That's already so before the Title changes.
+        // A failure means: the TitleBar keeps the padding of the other side when its window is mirrored later, so a header is
+        //                  under the caption buttons, and its region makes a button like Maximize unresponsive.
+        [TestMethod]
+        public void VerifyPaddingAndRegionsWhenWindowIsMirroredLater()
+        {
+            foreach (var direction in new[] { FlowDirection.RightToLeft, FlowDirection.LeftToRight })
+            {
+                using (var host = new TitleBarWindowHost(() => new TitleBar()
+                {
+                    IsBackButtonVisible = true,
+                    IconSource = new SymbolIconSource() { Symbol = Symbol.Home },
+                    RightHeader = new Button() { Content = "Right" },
+                }))
+                {
+                    RunOnUIThread.Execute(() => ((FrameworkElement)host.Window.Content).FlowDirection = direction);
+                    host.WaitForLayout();
+
+                    foreach (var isMirrored in new[] { true, false })
+                    {
+                        Log.Comment($"{direction}, mirrored: {isMirrored}");
+                        RunOnUIThread.Execute(() => SetWindowMirrored(host.Window, isMirrored));
+                        host.WaitForLayout();
+                        RunOnUIThread.Execute(() => VerifyPaddingAndRegionsAvoidCaptionButtons(host));
+
+                        RunOnUIThread.Execute(() => host.TitleBar.Title = $"Mirrored: {isMirrored}");
+                        host.WaitForLayout();
+                        RunOnUIThread.Execute(() => VerifyPaddingAndRegionsAvoidCaptionButtons(host));
+                    }
+                }
+            }
+        }
+
+        // Scenario: resize a mirrored window while its left-to-right TitleBar has a fixed width and is aligned to the left.
+        // Expected: the TitleBar's SizeChanged isn't raised, but the regions are still where the elements are. In a mirrored
+        //           window they are counted from the right edge, so they depend on the width of the window.
+        // A failure means: the regions stay at the same distance from the right edge, so they no longer cover the buttons in
+        //                  the TitleBar and can be on top of the caption buttons.
+        [TestMethod]
+        public void VerifyRegionsOfFixedWidthTitleBarInMirroredWindow()
+        {
+            using (var host = new TitleBarWindowHost(() => new TitleBar()
+            {
+                Width = 500,
+                HorizontalAlignment = HorizontalAlignment.Left,
+                IsBackButtonVisible = true,
+                IconSource = new SymbolIconSource() { Symbol = Symbol.Home },
+                RightHeader = new Button() { Content = "Right" },
+            }))
+            {
+                int sizeChangedCount = 0;
+
+                RunOnUIThread.Execute(() => SetWindowMirrored(host.Window, true));
+                host.WaitForLayout();
+                RunOnUIThread.Execute(() => host.Window.AppWindow.Resize(new SizeInt32(800, 400)));
+                host.WaitForLayout();
+                RunOnUIThread.Execute(() =>
+                {
+                    VerifyPaddingAndRegionsAvoidCaptionButtons(host);
+                    host.TitleBar.SizeChanged += (sender, args) => sizeChangedCount++;
+                });
+
+                foreach (int width in new[] { 1000, 700 })
+                {
+                    Log.Comment($"Width {width}");
+                    RunOnUIThread.Execute(() => host.Window.AppWindow.Resize(new SizeInt32(width, 400)));
+                    host.WaitForLayout();
                     RunOnUIThread.Execute(() =>
                     {
-                        var xamlRoot = host.TitleBar.XamlRoot;
-                        int windowWidth = (int)Math.Round(xamlRoot.Size.Width * xamlRoot.RasterizationScale);
-                        Func<string, RectInt32> getExpectedRegion = name =>
-                        {
-                            var rect = GetExpectedRegion(GetTemplatePart(host.TitleBar, name));
-                            return new RectInt32(windowWidth - rect.X - rect.Width, rect.Y, rect.Width, rect.Height);
-                        };
-                        Action<NonClientRegionKind, RectInt32[]> verifyRegions = (kind, expectedRects) =>
-                        {
-                            var actualRects = host.GetRegionRects(kind);
-                            Log.Comment($"{kind} rects: {FormatRects(actualRects)}, expected: {FormatRects(expectedRects)}");
-                            Verify.AreEqual(expectedRects.Length, actualRects.Length, "Region rect count");
-                            Verify.IsTrue(expectedRects.All(expected => actualRects.Any(actual => RegionMatches(actual, expected))), $"The {kind} regions are where the elements are");
-
-                            foreach (var captionKind in new[] { NonClientRegionKind.Close, NonClientRegionKind.Maximize, NonClientRegionKind.Minimize })
-                            {
-                                var captionRects = host.GetRegionRects(captionKind);
-                                Verify.AreEqual(1, captionRects.Length, $"The window has a {captionKind} button");
-                                Verify.IsFalse(actualRects.Any(rect => rect.X < captionRects[0].X + captionRects[0].Width && captionRects[0].X < rect.X + rect.Width),
-                                    $"No {kind} region is on the {captionKind} button {FormatRects(captionRects)}");
-                            }
-                        };
-
-                        verifyRegions(NonClientRegionKind.Passthrough, new[] { getExpectedRegion("PART_BackButton"), getExpectedRegion("PART_RightHeaderPresenter") });
-                        verifyRegions(NonClientRegionKind.Icon, new[] { getExpectedRegion("PART_Icon") });
+                        Verify.AreEqual(0, sizeChangedCount, "The TitleBar keeps its size");
+                        VerifyPaddingAndRegionsAvoidCaptionButtons(host);
                     });
                 }
             }
+        }
+
+        private static void SetWindowMirrored(Window window, bool isMirrored)
+        {
+            var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
+            int style = GetWindowLong(hwnd, GWL_EXSTYLE);
+            SetWindowLong(hwnd, GWL_EXSTYLE, isMirrored ? style | WS_EX_LAYOUTRTL : style & ~WS_EX_LAYOUTRTL);
+        }
+
+        // For a TitleBar with a back button, an icon and a RightHeader, in a window that may be mirrored.
+        private static void VerifyPaddingAndRegionsAvoidCaptionButtons(TitleBarWindowHost host)
+        {
+            var titleBar = host.TitleBar;
+            double scale = titleBar.XamlRoot.RasterizationScale;
+            int windowWidth = (int)Math.Round(titleBar.XamlRoot.Size.Width * scale);
+            bool isMirrored = (GetWindowLong(WinRT.Interop.WindowNative.GetWindowHandle(host.Window), GWL_EXSTYLE) & WS_EX_LAYOUTRTL) != 0;
+
+            var insets = host.Window.AppWindow.TitleBar;
+            Log.Comment($"Insets: {insets.LeftInset}, {insets.RightInset}, scale: {scale}");
+            Verify.AreEqual(isMirrored, insets.LeftInset > insets.RightInset, "The caption buttons are on the left in a mirrored window only");
+            bool isLeftToRight = titleBar.FlowDirection == FlowDirection.LeftToRight;
+            var layoutRoot = GetTemplatePart(titleBar, "PART_LayoutRoot");
+            VerifyColumnWidth((isLeftToRight ? insets.LeftInset : insets.RightInset) / scale, (ColumnDefinition)layoutRoot.FindName("LeftPaddingColumn"));
+            VerifyColumnWidth((isLeftToRight ? insets.RightInset : insets.LeftInset) / scale, (ColumnDefinition)layoutRoot.FindName("RightPaddingColumn"));
+
+            // Client coordinates start at the right edge in a mirrored window.
+            Func<string, RectInt32> getExpectedRegion = name =>
+            {
+                var rect = GetExpectedRegion(GetTemplatePart(titleBar, name));
+                return isMirrored ? new RectInt32(windowWidth - rect.X - rect.Width, rect.Y, rect.Width, rect.Height) : rect;
+            };
+            Action<NonClientRegionKind, RectInt32[]> verifyRegions = (kind, expectedRects) =>
+            {
+                var actualRects = host.GetRegionRects(kind);
+                Log.Comment($"{kind} rects: {FormatRects(actualRects)}, expected: {FormatRects(expectedRects)}");
+                Verify.AreEqual(expectedRects.Length, actualRects.Length, "Region rect count");
+                Verify.IsTrue(expectedRects.All(expected => actualRects.Any(actual => RegionMatches(actual, expected))), $"The {kind} regions are where the elements are");
+
+                foreach (var captionKind in new[] { NonClientRegionKind.Close, NonClientRegionKind.Maximize, NonClientRegionKind.Minimize })
+                {
+                    var captionRects = host.GetRegionRects(captionKind);
+                    Verify.AreEqual(1, captionRects.Length, $"The window has a {captionKind} button");
+                    Verify.IsFalse(actualRects.Any(rect => rect.X < captionRects[0].X + captionRects[0].Width && captionRects[0].X < rect.X + rect.Width),
+                        $"No {kind} region is on the {captionKind} button {FormatRects(captionRects)}");
+                }
+            };
+
+            verifyRegions(NonClientRegionKind.Passthrough, new[] { getExpectedRegion("PART_BackButton"), getExpectedRegion("PART_RightHeaderPresenter") });
+            verifyRegions(NonClientRegionKind.Icon, new[] { getExpectedRegion("PART_Icon") });
         }
 
         // Scenario: read every public static DependencyProperty identifier on TitleBar and TitleBarTemplateSettings.
@@ -2057,7 +2153,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // each required element must have a matching rect. Optional elements may or may not be registered.
         private static void VerifyRegionRectsInclude(RectInt32[] actualRects, FrameworkElement[] requiredElements, FrameworkElement[] optionalElements)
         {
-            Log.Comment("Actual region rects: " + string.Join(", ", actualRects.Select(r => $"({r.X},{r.Y},{r.Width},{r.Height})")));
+            Log.Comment("Actual region rects: " + FormatRects(actualRects));
             Verify.IsFalse(actualRects.Any(r => r.Width <= 0 || r.Height <= 0), "No degenerate region rect should be registered");
             VerifyRegionRectsFor(actualRects, requiredElements);
 

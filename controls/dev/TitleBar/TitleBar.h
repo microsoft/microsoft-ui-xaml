@@ -69,6 +69,8 @@ private:
     void UpdateRegionsAfterLayout();
     bool CanUpdateRegions();
     bool IsVisibleInTree();
+    bool UpdateIfWindowMirroringChanged();
+    void UnregisterRegionsChanged();
     void FindInteractableElements(const winrt::DependencyObject& element, bool parentIsDragRegion);
 
     void LoadBackButton();
@@ -82,6 +84,7 @@ private:
 
     winrt::event_token m_inputActivationChangedToken{};
     winrt::event_token m_windowRectChangedToken{};
+    winrt::event_token m_regionsChangedToken{};
     winrt::hstring m_defaultAppWindowTitle{};
     winrt::Button::Click_revoker m_backButtonClickRevoker{};
     winrt::Button::Click_revoker m_paneToggleButtonClickRevoker{};
@@ -116,6 +119,7 @@ private:
     bool m_hasBeenLoaded{ false };
     bool m_updateRegionsAfterLayout{ false };
     bool m_forceDragRegionUpdate{ false };
+    bool m_isPaddingForMirroredWindow{ false };
     bool m_hasDefaultAppWindowTitle{ false };
 
     static constexpr std::wstring_view s_leftPaddingColumnName{ L"LeftPaddingColumn"sv };

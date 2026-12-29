@@ -47,6 +47,8 @@ TitleBar::~TitleBar()
         m_inputActivationChangedToken.value = 0;
     }
 
+    UnregisterRegionsChanged();
+
     const auto appWindow = TryGetAppWindow();
     if (appWindow)
     {
@@ -297,11 +299,36 @@ bool TitleBar::CanUpdateRegions()
 {
     if (IsLoaded() && IsVisibleInTree())
     {
-        return true;
+        // If the window was mirrored since the last update, this asks for new padding first. The regions have to wait for
+        // it, or a header that is still in its old place gets a region on top of the caption buttons.
+        return !UpdateIfWindowMirroringChanged();
     }
 
     m_updateRegionsAfterLayout = true;
     return false;
+}
+
+// Mirroring a window moves its caption buttons to the other side, but doesn't change the size or the layout of the TitleBar.
+// Returns true if that happened since the last UpdatePadding. The regions are then updated after the next layout pass.
+bool TitleBar::UpdateIfWindowMirroringChanged()
+{
+    if (IsWindowMirrored() == m_isPaddingForMirroredWindow)
+    {
+        return false;
+    }
+
+    UpdatePadding();
+    UpdateRegionsAfterLayout();
+    return true;
+}
+
+void TitleBar::UnregisterRegionsChanged()
+{
+    if (m_inputNonClientPointerSource && m_regionsChangedToken.value)
+    {
+        m_inputNonClientPointerSource.RegionsChanged(m_regionsChangedToken);
+    }
+    m_regionsChangedToken.value = 0;
 }
 
 // True if neither the TitleBar nor any of its ancestors is collapsed.
@@ -571,6 +598,9 @@ void TitleBar::UpdateHeight()
 void TitleBar::UpdatePadding()
 {
     TITLEBAR_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
+
+    // Set this even if the padding is kept below. XamlRoot.Changed refreshes the padding in that case.
+    m_isPaddingForMirroredWindow = IsWindowMirrored();
 
     const auto appWindow = TryGetAppWindow();
     if (appWindow)
@@ -1109,6 +1139,7 @@ winrt::WindowId TitleBar::GetAppWindowId()
     {
         m_lastAppWindowId = appWindowId;
 
+        UnregisterRegionsChanged();
         m_inputNonClientPointerSource = nullptr;
 
         m_appWindow = nullptr;
@@ -1127,6 +1158,23 @@ winrt::InputNonClientPointerSource const& TitleBar::GetInputNonClientPointerSour
     if (!m_inputNonClientPointerSource && appWindowId.Value != 0)
     {
         m_inputNonClientPointerSource = winrt::InputNonClientPointerSource::GetForWindowId(appWindowId);
+
+        // There is no event for a window being mirrored, but the regions of its caption buttons change with it. This is also
+        // raised for the regions that the TitleBar sets itself, and then nothing has to be updated.
+        // InputNonClientPointerSource doesn't support weak references, so auto_revoke can't be used.
+        const auto weakThis = winrt::make_weak(static_cast<winrt::TitleBar>(*this));
+        m_regionsChangedToken = m_inputNonClientPointerSource.RegionsChanged(
+            [weakThis](const winrt::InputNonClientPointerSource&, const winrt::NonClientRegionsChangedEventArgs&)
+            {
+                if (const auto strongThis = weakThis.get())
+                {
+                    const auto titleBar = winrt::get_self<TitleBar>(strongThis);
+                    if (titleBar->IsLoaded())
+                    {
+                        titleBar->UpdateIfWindowMirroringChanged();
+                    }
+                }
+            });
     }
 
     return m_inputNonClientPointerSource;
