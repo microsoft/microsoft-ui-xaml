@@ -35,6 +35,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyFocusChangedRaisedOnWindowForPageWithoutFocusableElement)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that loading a Page without a focusable element raises a UIA focus-changed event on the XAML window when a focus listener exists.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPropertyAndStructureChangedRaisedAsAutomationEvents)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that raising the PropertyChanged and StructureChanged values of AutomationEvents through AutomationPeer.RaiseAutomationEvent while UIA clients are listening succeeds.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -29,6 +29,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyDerivedCarouselPanelInComboBoxReceivesItemChanges)
             TEST_METHOD_PROPERTY(L"Description", L"A CarouselPanel subclass hosting a ComboBox's items receives OnItemsChanged for each insert/remove with the item position and count, and OnClearChildren plus a Reset when the items source is replaced.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCarouselPanelMeasuresAgainAfterItemMeasureFails)
+            TEST_METHOD_PROPERTY(L"Description", L"After an item's measure throws during a CarouselPanel measure, the next measure of the panel succeeds instead of failing with E_UNEXPECTED from a generator left started (#13130).")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -78,6 +78,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyContainerFromItemAfterScrollIntoView)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that ContainerFromItem works correctly after calling ScrollIntoView for that item.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyTabOrderWithLocalTabNavigation)

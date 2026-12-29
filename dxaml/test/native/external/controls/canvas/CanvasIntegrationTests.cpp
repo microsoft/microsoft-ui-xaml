@@ -10,6 +10,8 @@
 #include <XamlTailored.h>
 #include <TestEvent.h>
 #include <TestCleanupWrapper.h>
+#include <DisableErrorReportingScopeGuard.h>
+#include <ControlHelper.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
@@ -95,6 +97,97 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(rect1ExpectedTopLeftCorner, rect1ActualTopLeftCorner);
             VERIFY_ARE_EQUAL(rect2ExpectedTopLeftCorner, rect2ActualTopLeftCorner);
         });
+    }
+
+    void CanvasIntegrationTests::ZIndexAboveMaximumIsRejected()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+
+        Platform::Collections::Vector<xaml::UIElement^>^ elementsVector = nullptr;
+        xaml_shapes::Rectangle^ rect1 = nullptr;
+        xaml_shapes::Rectangle^ rect2 = nullptr;
+        xaml_controls::Canvas^ canvas = nullptr;
+        auto release = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { canvas = nullptr; elementsVector = nullptr; rect1 = nullptr; rect2 = nullptr; }); } catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            // rect2 overlaps the bottom-right quarter of rect1 and is drawn above it as the later child.
+            rect1 = CreateRectangle();
+            rect2 = CreateRectangle();
+            xaml_controls::Canvas::SetLeft(rect2, 50);
+            xaml_controls::Canvas::SetTop(rect2, 50);
+            elementsVector = ref new Platform::Collections::Vector<xaml::UIElement^>();
+            elementsVector->Append(rect1);
+            elementsVector->Append(rect2);
+        });
+
+        canvas = AddCanvasWithElements(elementsVector);
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Returns which rectangle (1 or 2) is the topmost one hit in the overlapping area, 0 if neither is hit.
+        auto topmostRectangle = [&]()
+        {
+            TestServices::WindowHelper->WaitForIdle();
+            int topmost = 0;
+            RunOnUIThread([&]()
+            {
+                const auto point = canvas->TransformToVisual(nullptr)->TransformPoint(wf::Point(75, 75));
+                for (auto element : xaml_media::VisualTreeHelper::FindElementsInHostCoordinates(point, canvas))
+                {
+                    topmost = ControlHelper::AreSameObject(element, rect1) ? 1 : (ControlHelper::AreSameObject(element, rect2) ? 2 : 0);
+                    if (topmost != 0)
+                    {
+                        break;
+                    }
+                }
+            });
+            return topmost;
+        };
+
+        VERIFY_ARE_EQUAL(2, topmostRectangle());
+
+        HRESULT aboveMaximumResult = S_OK;
+        int zIndexAfterRejection = -1;
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                xaml_controls::Canvas::SetZIndex(rect1, 1000001);
+            }
+            catch (Platform::Exception^ e)
+            {
+                aboveMaximumResult = e->HResult;
+            }
+            zIndexAfterRejection = xaml_controls::Canvas::GetZIndex(rect1);
+        });
+        LOG_OUTPUT(L"SetZIndex(1000001) returned 0x%08x; ZIndex is %d.", aboveMaximumResult, zIndexAfterRejection);
+        VERIFY_ARE_EQUAL(E_INVALIDARG, aboveMaximumResult);
+        VERIFY_ARE_EQUAL(0, zIndexAfterRejection);
+        VERIFY_ARE_EQUAL(2, topmostRectangle());
+
+        LOG_OUTPUT(L"The maximum ZIndex 1000000 is accepted and draws rect1 above rect2.");
+        HRESULT atMaximumResult = E_FAIL;
+        int zIndexAtMaximum = -1;
+        RunOnUIThread([&]()
+        {
+            try
+            {
+                xaml_controls::Canvas::SetZIndex(rect1, 1000000);
+                atMaximumResult = S_OK;
+            }
+            catch (Platform::Exception^ e)
+            {
+                atMaximumResult = e->HResult;
+            }
+            zIndexAtMaximum = xaml_controls::Canvas::GetZIndex(rect1);
+        });
+        VERIFY_ARE_EQUAL(S_OK, atMaximumResult);
+        VERIFY_ARE_EQUAL(1000000, zIndexAtMaximum);
+        VERIFY_ARE_EQUAL(1, topmostRectangle());
     }
 
     xaml_controls::Canvas^ CanvasIntegrationTests::AddCanvasWithElements(Platform::Collections::Vector<xaml::UIElement^>^ elementsVector)

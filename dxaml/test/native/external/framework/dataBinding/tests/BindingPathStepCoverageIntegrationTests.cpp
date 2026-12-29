@@ -4,6 +4,7 @@
 #include "pch.h"
 #include "BindingPathStepCoverageIntegrationTests.h"
 #include <XamlTailored.h>
+#include "BindingCoverageTestHelpers.h"
 #include <TestCleanupWrapper.h>
 #include <CustomPropertySupport.h>
 #include <DisableErrorReportingScopeGuard.h>
@@ -14,7 +15,7 @@
 #include <memory>
 #include <string>
 #include <vector>
-
+#include "..\..\FrameworkTestHelpers.h"
 using namespace Platform;
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -23,7 +24,6 @@ using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
 using InteropTypeName = ::Windows::UI::Xaml::Interop::TypeName;
-using InteropTypeKind = ::Windows::UI::Xaml::Interop::TypeKind;
 using ::Windows::Foundation::Collections::PropertySet;
 
 namespace
@@ -71,14 +71,9 @@ namespace
         return reinterpret_cast<Object^>(inspectable);
     }
 
-    InteropTypeName MakeTypeName(String^ name)
-    {
-        InteropTypeName typeName;
-        typeName.Name = name;
-        typeName.Kind = InteropTypeKind::Primitive;
-        return typeName;
-    }
 }
+
+using namespace BindingCoverage;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Framework { namespace DataBinding {
 
@@ -160,39 +155,46 @@ private:
     Platform::Collections::Map<String^, Object^>^ m_items;
 };
 
+// Custom property provider without any property or indexer.
+ref class PathStepNoIndexerSource sealed : public ICustomPropertyProvider
+{
+public:
+    virtual ICustomProperty^ GetCustomProperty(String^) { return nullptr; }
+    virtual ICustomProperty^ GetIndexedProperty(String^, InteropTypeName) { return nullptr; }
+    virtual String^ GetStringRepresentation() { return L"PathStepNoIndexerSource"; }
+    virtual property InteropTypeName Type
+    {
+        InteropTypeName get() { return MakeTypeName(L"PathStepNoIndexerSource"); }
+    }
+};
+
+// String-keyed map that reports the key "k" but fails every Lookup.
+ref class PathStepLookupFailingMap sealed : public ::Windows::Foundation::Collections::IMap<String^, Object^>
+{
+public:
+    virtual Object^ Lookup(String^) { throw ref new Platform::FailureException(L"Lookup failure"); }
+    virtual property unsigned int Size { unsigned int get() { return 1; } }
+    virtual bool HasKey(String^ key) { return String::CompareOrdinal(key, L"k") == 0; }
+    virtual ::Windows::Foundation::Collections::IMapView<String^, Object^>^ GetView() { throw ref new Platform::NotImplementedException(); }
+    virtual bool Insert(String^, Object^) { throw ref new Platform::NotImplementedException(); }
+    virtual void Remove(String^) { throw ref new Platform::NotImplementedException(); }
+    virtual void Clear() { throw ref new Platform::NotImplementedException(); }
+    virtual ::Windows::Foundation::Collections::IIterator<::Windows::Foundation::Collections::IKeyValuePair<String^, Object^>^>^ First()
+    {
+        throw ref new Platform::NotImplementedException();
+    }
+};
+
+// Direct activation of InputValidationError passes a null inner pointer, which InputValidationErrorFactory::CreateInstanceImpl
+// writes the new object through (as for InputValidationContext). A derived class is activated through the aggregated path.
+ref class PathStepValidationError sealed : public InputValidationError
+{
+internal:
+    PathStepValidationError(String^ message) : InputValidationError(message) {}
+};
+
 namespace
 {
-    Object^ BoxString(const wchar_t* value)
-    {
-        return ref new String(value);
-    }
-
-    Binding^ MakeBinding(const wchar_t* path, Object^ source, const wchar_t* fallback)
-    {
-        auto binding = ref new Binding();
-        binding->Path = ref new PropertyPath(ref new String(path));
-        if (source != nullptr)
-        {
-            binding->Source = source;
-        }
-        if (fallback != nullptr)
-        {
-            binding->FallbackValue = BoxString(fallback);
-        }
-        return binding;
-    }
-
-    TextBlock^ BindText(const wchar_t* path, Object^ source, const wchar_t* fallback)
-    {
-        auto textBlock = ref new TextBlock();
-        textBlock->SetBinding(TextBlock::TextProperty, MakeBinding(path, source, fallback));
-        return textBlock;
-    }
-
-    void VerifyText(TextBlock^ textBlock, const wchar_t* expected, const wchar_t* context)
-    {
-        VERIFY_ARE_EQUAL(ref new String(expected), textBlock->Text, context);
-    }
 
     // Raises PropertyChanged; returns whether the notification surfaced a failure to the caller.
     bool RaiseCatchingFailure(PathStepCoverageSource^ source, const wchar_t* name)
@@ -208,85 +210,6 @@ namespace
             return true;
         }
     }
-
-    // Records BindingFailed messages. Restores the tracing state on destruction (UI thread only).
-    class BindingFailedRecorder
-    {
-    public:
-        BindingFailedRecorder()
-            : m_messages(std::make_shared<std::vector<std::wstring>>())
-            , m_debugSettings(Application::Current->DebugSettings)
-        {
-            m_originalTracing = m_debugSettings->IsBindingTracingEnabled;
-            auto messages = m_messages;
-            m_token = m_debugSettings->BindingFailed += ref new BindingFailedEventHandler(
-                [messages](Object^, BindingFailedEventArgs^ args)
-                {
-                    messages->push_back(args->Message ? args->Message->Data() : L"");
-                });
-        }
-
-        ~BindingFailedRecorder()
-        {
-            try
-            {
-                m_debugSettings->BindingFailed -= m_token;
-                m_debugSettings->IsBindingTracingEnabled = m_originalTracing;
-                TestServices::Utilities->SetForceDebugSettingsTracingEvents(FALSE);
-            }
-            catch (Platform::Exception^ e)
-            {
-                LOG_OUTPUT(L"Failed to restore binding tracing: 0x%08X", static_cast<unsigned int>(e->HResult));
-            }
-        }
-
-        BindingFailedRecorder(const BindingFailedRecorder&) = delete;
-        BindingFailedRecorder& operator=(const BindingFailedRecorder&) = delete;
-
-        void ForceTracing()
-        {
-            m_debugSettings->IsBindingTracingEnabled = true;
-            TestServices::Utilities->SetForceDebugSettingsTracingEvents(TRUE);
-        }
-
-        unsigned int Count() const { return static_cast<unsigned int>(m_messages->size()); }
-
-        bool HasMessageSince(unsigned int start, const wchar_t* part1, const wchar_t* part2) const
-        {
-            bool found = false;
-            for (size_t i = start; i < m_messages->size(); ++i)
-            {
-                const auto& message = (*m_messages)[i];
-                LOG_OUTPUT(L"BindingFailed: %s", message.c_str());
-                found = found || (message.find(part1) != std::wstring::npos && message.find(part2) != std::wstring::npos);
-            }
-            return found;
-        }
-
-        // Highest number of occurrences of part within a single message recorded since start.
-        unsigned int MaxOccurrencesSince(unsigned int start, const wchar_t* part) const
-        {
-            unsigned int best = 0;
-            const size_t length = wcslen(part);
-            for (size_t i = start; i < m_messages->size(); ++i)
-            {
-                const auto& message = (*m_messages)[i];
-                unsigned int count = 0;
-                for (size_t pos = message.find(part); pos != std::wstring::npos; pos = message.find(part, pos + length))
-                {
-                    ++count;
-                }
-                best = count > best ? count : best;
-            }
-            return best;
-        }
-
-    private:
-        std::shared_ptr<std::vector<std::wstring>> m_messages;
-        DebugSettings^ m_debugSettings;
-        bool m_originalTracing = false;
-        ::Windows::Foundation::EventRegistrationToken m_token{};
-    };
 
     // Getter failures of a custom property step and a string indexer step, with tracing off and forced.
     void RunGetterFailureScenario()
@@ -527,4 +450,142 @@ void BindingPathStepCoverageIntegrationTests::VerifyBindingToMapAndCollectionVie
     });
 }
 
+void BindingPathStepCoverageIntegrationTests::VerifyIndexerBindingsWithoutIndexerAndWholeIndexerNotification()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    RunOnUIThread([]()
+    {
+        LOG_OUTPUT(L"String and integer indexes on a property provider that has no indexer cannot connect.");
+        auto noIndexer = ref new PathStepNoIndexerSource();
+        auto stringIndexTarget = BindText(L"[k]", noIndexer, L"fbS");
+        auto intIndexTarget = BindText(L"[0]", noIndexer, L"fbI");
+        VerifyText(stringIndexTarget, L"fbS", L"String index without an indexer uses FallbackValue");
+        VerifyText(intIndexTarget, L"fbI", L"Integer index without an indexer uses FallbackValue");
+
+        LOG_OUTPUT(L"Control: the same string index on a provider with an indexer resolves.");
+        auto source = ref new PathStepCoverageSource();
+        source->SetItem(L"k", BoxString(L"v"));
+        auto target = BindText(L"[k]", source, L"fb");
+        VerifyText(target, L"v", L"String indexer value");
+
+        source->SetItem(L"k", BoxString(L"v2"));
+        VERIFY_IS_FALSE(RaiseCatchingFailure(source, L"Item[x]"));
+        VerifyText(target, L"v", L"A change notification for another index does not refresh the binding");
+        VERIFY_IS_FALSE(RaiseCatchingFailure(source, L"Item"));
+        VerifyText(target, L"v", L"A change notification without an index does not refresh the binding");
+
+        VERIFY_IS_FALSE(RaiseCatchingFailure(source, L"Item[]"));
+        VerifyText(target, L"v2", L"A change notification for all indexes refreshes the binding");
+
+        source->SetItem(L"k", BoxString(L"v3"));
+        VERIFY_IS_FALSE(RaiseCatchingFailure(source, L"Item[k]"));
+        VerifyText(target, L"v3", L"A change notification for the bound index refreshes the binding");
+    });
+}
+
+void BindingPathStepCoverageIntegrationTests::VerifyMapLookupFailureReportsBindingFailed()
+{
+    TestCleanupWrapper cleanup;
+    DisableErrorReportingScopeGuard disableErrors;
+
+    RunOnUIThread([]()
+    {
+        BindingFailedRecorder recorder;
+
+        // A failing map lookup is reported through the binding (fallback/last value, BindingFailed), never to the caller.
+        auto setDataContext = [](TextBlock^ target, Object^ dataContext)
+        {
+            VERIFY_ARE_EQUAL(S_OK, Helpers::CaptureHResult([&]() { target->DataContext = dataContext; }));
+        };
+
+        auto goodMap = ref new PropertySet();
+        goodMap->Insert(L"k", BoxString(L"v"));
+        auto target = BindText(L"[k]", nullptr, L"fb");
+        setDataContext(target, goodMap);
+        VerifyText(target, L"v", L"Value from a map");
+
+        LOG_OUTPUT(L"A map that has the key but fails to look it up: no BindingFailed while tracing is off.");
+        auto failingMap = ref new PathStepLookupFailingMap();
+        setDataContext(target, failingMap);
+        VerifyText(target, L"v", L"A failed lookup keeps the last good value");
+        if (!IsDebuggerPresent())
+        {
+            VERIFY_ARE_EQUAL(0u, recorder.Count(), L"No BindingFailed while tracing is not enabled");
+        }
+
+        recorder.ForceTracing();
+        setDataContext(target, goodMap);
+        VerifyText(target, L"v", L"Binding recovers with a working map");
+        unsigned int start = recorder.Count();
+        setDataContext(target, failingMap);
+        VerifyText(target, L"v", L"A traced failed lookup keeps the last good value");
+        VERIFY_IS_TRUE(recorder.HasMessageSince(start, L"[k]", L"PathStepLookupFailingMap"), L"Lookup failure is reported");
+        // The failing map is reported as the source of the failed index and again as the binding's data item.
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(recorder.MaxOccurrencesSince(start, L"PathStepLookupFailingMap"), 2u,
+            L"Lookup failure names the failing map in addition to the binding data item");
+
+        auto newMap = ref new PropertySet();
+        newMap->Insert(L"k", BoxString(L"v3"));
+        setDataContext(target, newMap);
+        VerifyText(target, L"v3", L"Binding recovers once a working map is the DataContext again");
+    });
+}
+
+void BindingPathStepCoverageIntegrationTests::VerifyIntIndexerBindingTracksValidationErrors()
+{
+    TestCleanupWrapper cleanup;
+
+    RunOnUIThread([]()
+    {
+        auto textBox = ref new TextBox();
+        auto errors = safe_cast<IInputValidationControl^>(textBox)->ValidationErrors;
+        VERIFY_IS_NOT_NULL(errors);
+        auto e0 = ref new PathStepValidationError(L"e0");
+        auto e1 = ref new PathStepValidationError(L"e1");
+        auto e2 = ref new PathStepValidationError(L"e2");
+        errors->Append(e1);
+
+        // The integer index binds the target's Tag to the error object at index 0, or to the FallbackValue when there is none.
+        auto target = ref new Border();
+        target->SetBinding(FrameworkElement::TagProperty, MakeBinding(L"[0]", errors, L"none"));
+        auto verifyBoundError = [target](Object^ expectedError, const wchar_t* context)
+        {
+            LOG_OUTPUT(L"%s", context);
+            VERIFY_IS_NOT_NULL(target->Tag);
+            VERIFY_IS_NULL(dynamic_cast<String^>(target->Tag));
+            VERIFY_IS_TRUE(Helpers::AreSameObject(expectedError, target->Tag));
+        };
+        auto verifyFallback = [target](const wchar_t* context)
+        {
+            LOG_OUTPUT(L"%s", context);
+            VERIFY_ARE_EQUAL(ref new String(L"none"), dynamic_cast<String^>(target->Tag));
+        };
+
+        verifyBoundError(e1, L"The binding resolves the first validation error.");
+        errors->InsertAt(0, e0);
+        verifyBoundError(e0, L"An error inserted before the first becomes the bound item.");
+        errors->Append(ref new PathStepValidationError(L"e9"));
+        verifyBoundError(e0, L"An error appended after the first does not change the bound item.");
+        errors->RemoveAt(0);
+        verifyBoundError(e1, L"Removing the first error moves the binding to the next one.");
+        errors->Clear();
+        verifyFallback(L"With no errors the binding uses its FallbackValue.");
+        errors->Append(e2);
+        verifyBoundError(e2, L"An appended error becomes the first error.");
+        VERIFY_ARE_EQUAL(ref new String(L"e2"), safe_cast<InputValidationError^>(target->Tag)->ErrorMessage);
+
+        LOG_OUTPUT(L"After the binding is cleared, later changes no longer reach the target.");
+        target->ClearValue(FrameworkElement::TagProperty);
+        VERIFY_IS_NULL(target->Tag);
+        errors->InsertAt(0, e0);
+        errors->Clear();
+        errors->Append(e1);
+        VERIFY_IS_NULL(target->Tag);
+        VERIFY_ARE_EQUAL(1u, errors->Size);
+        VERIFY_ARE_EQUAL(ref new String(L"e1"), errors->GetAt(0)->ErrorMessage);
+    });
+    TestServices::WindowHelper->WaitForIdle();
+}
 } } } } } }

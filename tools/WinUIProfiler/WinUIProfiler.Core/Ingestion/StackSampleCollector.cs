@@ -149,6 +149,10 @@ internal sealed class StackSampleCollector
     public CpuSamplingSummary Summary => new(IntervalMilliseconds, CompressedStacks, Samples, allModules.ToArray(),
         heldSamples.Unattributed + heldSamples.Count);
 
+    // Stored when a trace's stacks were compressed: the samples are all there, with only their leaf frame.
+    internal const string CompressedNote = "The trace's stacks are compressed (stack keys), which aren't read: its samples have " +
+        "only the sampled function. Record without stack compression.";
+
     // Why a recorded trace's samples are missing or incomplete, stored with them; null when they are complete.
     public static string? TraceNote(CpuSamplingSummary summary)
     {
@@ -161,9 +165,7 @@ internal sealed class StackSampleCollector
                 "The trace has no CPU samples of the process. Record it with a CPU profile, such as WPR's GeneralProfile or CPU.";
         }
 
-        return JoinNotes(summary.CompressedStacks
-            ? "The trace's stacks are compressed (stack keys), which aren't read: its samples have only the sampled function. Record without stack compression."
-            : null, unattributed);
+        return JoinNotes(summary.CompressedStacks ? CompressedNote : null, unattributed);
     }
 
     // Why samples were left out, when the trace didn't name their thread's process in time; null when none were.

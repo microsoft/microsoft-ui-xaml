@@ -40,6 +40,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyCtrlDismissesOnlyAutomaticToolTipNotProgrammaticOne)
             TEST_METHOD_PROPERTY(L"Description", L"Pressing and releasing Ctrl closes only the ToolTip opened by ToolTipService; a ToolTip opened by setting IsOpen stays open, with or without an automatic ToolTip.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyHyperlinkToolTipSetBeforeAttachingCanBeCleared)
+            TEST_METHOD_PROPERTY(L"Description", L"Clearing a ToolTip that was set on a Hyperlink before it had a containing element does not crash; a ToolTip set afterwards shows on keyboard focus, and nothing shows once it is cleared.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

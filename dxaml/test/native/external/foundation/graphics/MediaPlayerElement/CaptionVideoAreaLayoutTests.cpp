@@ -154,7 +154,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 return nullptr;
             }
 
-            void AddCaptionTrack(MediaScene& scene, wmpb::MediaPlaybackItem^ item, wmcore::TimedMetadataTrack^ track)
+            void AddCaptionTrack(wmpb::MediaPlaybackItem^ item, wmcore::TimedMetadataTrack^ track)
             {
                 auto presented = std::make_shared<Event>();
                 auto tracksChangedRegistration = CreateSafeEventRegistration(wmpb::MediaPlaybackItem, TimedMetadataTracksChanged);
@@ -315,7 +315,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto track = ref new wmcore::TimedMetadataTrack(L"AreaCaptions", L"en", wmcore::TimedMetadataKind::Caption);
             track->AddCue(CreateCue(1000, 60000, L"Caption area"));
-            AddCaptionTrack(scene, item, track);
+            AddCaptionTrack(item, track);
             SeekAndWaitForCueAdded(scene, 2000);
 
             double naturalWidth = 0;
@@ -402,7 +402,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
             auto track = ref new wmcore::TimedMetadataTrack(L"OverlapCaptions", L"en", wmcore::TimedMetadataKind::Caption);
             track->AddCue(CreateCue(1000, 60000, L"Above the controls"));
-            AddCaptionTrack(scene, item, track);
+            AddCaptionTrack(item, track);
             SeekAndWaitForCueAdded(scene, 2000);
 
             double naturalWidth = 0;
@@ -520,7 +520,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             auto track = ref new wmcore::TimedMetadataTrack(L"DeviceLostCaptions", L"en", wmcore::TimedMetadataKind::Caption);
             track->AddCue(CreateCue(1000, 3000, L"Before device loss"));
             track->AddCue(CreateCue(6000, 3000, L"After device loss"));
-            AddCaptionTrack(scene, item, track);
+            AddCaptionTrack(item, track);
             SeekAndWaitForCueAdded(scene, 2000);
             VerifyRenderedCaption(scene.mpe, L"Before device loss", L"before the device loss", [](xaml_controls::TextBlock^) {});
 

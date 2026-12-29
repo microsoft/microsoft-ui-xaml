@@ -10,6 +10,10 @@
 #include <TestCleanupWrapper.h>
 #include <XamlTailored.h>
 
+#include <errorcontext.h>
+#include <ErrorContextStructure.h>
+#include <IXamlTestHooks-errors.h>
+
 using namespace test_infra;
 using namespace Microsoft::UI::Xaml::Tests::Common;
 
@@ -153,6 +157,82 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         double ExpectedToggledWidth(int toggles)
         {
             return (toggles % 2 == 0) ? 110.0 : 100.0;
+        }
+
+        // STOWED_EXCEPTION_INFORMATION_V2 nested type of a warning context ('XAMW').
+        constexpr ULONG c_warningContextType = 'X' | ('A' << 8) | ('M' << 16) | (static_cast<ULONG>('W') << 24);
+
+        // Makes a fail-fast happen with IXamlErrorTestHooks::SetRoFailFastMock installed, returns the number of warning
+        // contexts it would have stowed and clears the stowed contexts.
+        size_t CountStowedWarningContexts()
+        {
+            auto hooks = TestServices::WindowHelper->GetErrorHandlingTestHooks();
+            auto nativeHooks = reinterpret_cast<::IXamlErrorTestHooks*>(hooks);
+            auto calls = std::make_shared<int>(0);
+            auto warnings = std::make_shared<size_t>(0);
+            std::function<decltype(RoFailFastWithErrorContextInternal2)> mock =
+                [calls, warnings](HRESULT, ULONG count, _In_reads_opt_(count) PSTOWED_EXCEPTION_INFORMATION_V2 stowed[])
+                {
+                    // A propagating failure can fail-fast again in outer frames; count the first call only.
+                    if ((*calls)++ == 0)
+                    {
+                        for (ULONG i = 0; stowed && i < count; ++i)
+                        {
+                            if (stowed[i] && stowed[i]->NestedExceptionType == c_warningContextType)
+                            {
+                                ++*warnings;
+                            }
+                        }
+                    }
+                };
+            nativeHooks->SetRoFailFastMock(&mock);
+            // The hook has no getter; no mock (nullptr) is its state outside this helper.
+            auto resetMock = wil::scope_exit([nativeHooks]()
+            {
+                try
+                {
+                    nativeHooks->SetRoFailFastMock(nullptr);
+                }
+                catch (...)
+                {
+                }
+            });
+
+            RunOnUIThread([nativeHooks]()
+            {
+                auto debugSettings = xaml::Application::Current->DebugSettings;
+                const bool originalFailFastOnErrors = debugSettings->FailFastOnErrors;
+                debugSettings->FailFastOnErrors = true;
+                auto restore = wil::scope_exit([debugSettings, nativeHooks, originalFailFastOnErrors]()
+                {
+                    try
+                    {
+                        debugSettings->FailFastOnErrors = originalFailFastOnErrors;
+                    }
+                    catch (...)
+                    {
+                    }
+                    try
+                    {
+                        nativeHooks->ClearStowedExceptions();
+                    }
+                    catch (...)
+                    {
+                    }
+                });
+
+                // GetChildrenCount fails for a non-UIElement; with FailFastOnErrors that failure fails fast (mocked).
+                try
+                {
+                    xaml_media::VisualTreeHelper::GetChildrenCount(ref new xaml_media::SolidColorBrush());
+                }
+                catch (Platform::Exception^)
+                {
+                }
+            });
+
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(*calls, 1);
+            return *warnings;
         }
     }
 
@@ -535,6 +615,175 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]()
         {
             VERIFY_ARE_EQUAL(inner->Width, inner->ActualWidth);
+        });
+    }
+
+    void LayoutCycleIntegrationTests::VerifyInvalidationInsideWarningWindowStoresContexts()
+    {
+        TestCleanupWrapper cleanup;
+        DisableErrorReportingScopeGuard disableErrors;
+        ScopedLayoutCycleTracingLevel tracing(xaml::LayoutCycleTracingLevel::None);
+
+        // A layout cycle debug break level other than None would break into the debugger from the invalidations.
+        bool debugBreakDisabled = false;
+        RunOnUIThread([&]()
+        {
+            debugBreakDisabled = xaml::Application::Current->DebugSettings->LayoutCycleDebugBreakLevel == xaml::LayoutCycleDebugBreakLevel::None;
+        });
+        if (!debugBreakDisabled)
+        {
+            WEX::Logging::Log::Comment(L"LayoutCycleDebugBreakLevel is not None in this host; skipping.");
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped);
+            return;
+        }
+
+        // 'target' is the Canvas child the handler invalidates on every call, 'invalidation' says which of its passes.
+        struct CanvasChildInvalidation { bool measure = false; bool arrange = false; };
+        auto state = std::make_shared<CycleState>();
+        auto invalidation = std::make_shared<CanvasChildInvalidation>();
+        xaml_controls::Border^ inner = nullptr;
+        xaml_shapes::Rectangle^ canvasChild = nullptr;
+        xaml_controls::Canvas^ measuredCanvasChild = nullptr;
+        auto innerSizeChanged = CreateSafeEventRegistration(xaml::FrameworkElement, SizeChanged);
+        // On every path: clear the element the layout cycles record (the hook has no getter; the product records an
+        // element only when layout fails) and release the elements on the UI thread.
+        auto cleanupCycle = wil::scope_exit([&]()
+        {
+            try
+            {
+                TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr);
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Clearing the last layout exception element failed.");
+            }
+            try
+            {
+                RunOnUIThread([&]() { inner = nullptr; canvasChild = nullptr; measuredCanvasChild = nullptr; });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Releasing the layout cycle elements failed.");
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            auto tree = CreateCycleTree();
+            inner = tree.inner;
+
+            // Canvas children are outside parent-driven layout. The Rectangle has nothing that makes its Canvas
+            // measure it; the Canvas child is measured because its Border child puts it on the measure path.
+            // Only the measured element keeps layout storage, which an invalidation needs to store a warning context.
+            canvasChild = ref new xaml_shapes::Rectangle();
+            canvasChild->Width = 20;
+            canvasChild->Height = 20;
+            auto measuredContent = ref new xaml_controls::Border();
+            measuredContent->Width = 30;
+            measuredContent->Height = 30;
+            measuredCanvasChild = ref new xaml_controls::Canvas();
+            measuredCanvasChild->Children->Append(measuredContent);
+            auto canvas = ref new xaml_controls::Canvas();
+            canvas->Children->Append(canvasChild);
+            canvas->Children->Append(measuredCanvasChild);
+            tree.root->Children->Append(canvas);
+
+            innerSizeChanged.Attach(inner, ref new xaml::SizeChangedEventHandler(
+                [state, invalidation](Platform::Object^ sender, xaml::SizeChangedEventArgs^)
+                {
+                    if (!state->armed)
+                    {
+                        return;
+                    }
+
+                    ++state->calls;
+                    auto element = safe_cast<xaml::FrameworkElement^>(sender);
+                    element->Width = Toggle(element->Width, 100.0, 110.0);
+                    if (state->target != nullptr)
+                    {
+                        ++state->secondaryCalls;
+                        if (invalidation->measure)
+                        {
+                            state->target->InvalidateMeasure();
+                        }
+                        if (invalidation->arrange)
+                        {
+                            state->target->InvalidateArrange();
+                        }
+                    }
+                }));
+
+            TestServices::WindowHelper->WindowContent = tree.root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Warning contexts accumulate on the UI thread (counting them does not discard them), so each cycle is
+        // measured by how many contexts it adds.
+        size_t storedContexts = 0;
+        auto runCycle = [&](xaml::FrameworkElement^ target, bool measure, bool arrange) -> size_t
+        {
+            HRESULT hr = S_OK;
+            RunOnUIThread([&]()
+            {
+                auto disarm = wil::scope_exit([state, invalidation]()
+                {
+                    state->armed = false;
+                    state->target = nullptr;
+                    invalidation->measure = false;
+                    invalidation->arrange = false;
+                });
+                state->calls = 0;
+                state->secondaryCalls = 0;
+                state->target = target;
+                invalidation->measure = measure;
+                invalidation->arrange = arrange;
+                state->armed = true;
+                inner->Width = Toggle(inner->Width, 100.0, 110.0);
+                hr = TryUpdateLayout(inner);
+            });
+            LOG_OUTPUT(L"UpdateLayout returned 0x%08X after %d SizeChanged events and %d Canvas child invalidations.",
+                static_cast<unsigned int>(hr), state->calls, state->secondaryCalls);
+            VERIFY_IS_TRUE(IsLayoutCycleError(hr));
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(state->calls, c_minimumCycleCalls);
+            VERIFY_ARE_EQUAL(state->calls, state->secondaryCalls);
+
+            const size_t total = CountStowedWarningContexts();
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(total, storedContexts);
+            const size_t added = total - storedContexts;
+            storedContexts = total;
+            LOG_OUTPUT(L"Stowed warning contexts: %u (%u added by this cycle)", static_cast<unsigned int>(total), static_cast<unsigned int>(added));
+
+            RunOnUIThread([&]()
+            {
+                LOG_OUTPUT(L"With the handler disarmed, layout converges.");
+                VERIFY_ARE_EQUAL(S_OK, TryUpdateLayout(inner));
+                VERIFY_ARE_EQUAL(inner->Width, inner->ActualWidth);
+            });
+            return added;
+        };
+
+        LOG_OUTPUT(L"Positive control: without a layout cycle no warning contexts are stowed.");
+        VERIFY_ARE_EQUAL(static_cast<size_t>(0), CountStowedWarningContexts());
+
+        LOG_OUTPUT(L"A layout cycle that invalidates the measure and arrange of the never-measured Rectangle.");
+        const size_t unmeasuredChildContexts = runCycle(canvasChild, true, true);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(unmeasuredChildContexts, static_cast<size_t>(1));
+
+        LOG_OUTPUT(L"The same cycle invalidating the measure of the measured Canvas child stores additional warning contexts.");
+        const size_t measureContexts = runCycle(measuredCanvasChild, true, false);
+        VERIFY_IS_GREATER_THAN(measureContexts, unmeasuredChildContexts);
+
+        LOG_OUTPUT(L"The same cycle invalidating the arrange of the measured Canvas child stores additional warning contexts.");
+        const size_t arrangeContexts = runCycle(measuredCanvasChild, false, true);
+        VERIFY_IS_GREATER_THAN(arrangeContexts, unmeasuredChildContexts);
+
+        TestServices::WindowHelper->SetLastLayoutExceptionElement(nullptr);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(inner->Width, inner->ActualWidth);
+            VERIFY_ARE_EQUAL(20.0, canvasChild->ActualWidth);
         });
     }
 

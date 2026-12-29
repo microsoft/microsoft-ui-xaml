@@ -47,6 +47,11 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"Print preview fills a Rectangle at the page origin with an SvgImageSource ImageBrush whose SVG has the Rectangle's size, and still prints the content after it.")
         TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
     END_TEST_METHOD()
+
+    BEGIN_TEST_METHOD(VerifyPrintPreviewElementClipLayoutClipAndDegenerateBrushClip)
+        TEST_METHOD_PROPERTY(L"Description", L"Print preview clips an element to its UIElement.Clip and a panel arranged smaller than its Width to its layout slot, prints nothing for an ImageBrush scaled to zero width, and prints the content after each of them unclipped.")
+        TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+    END_TEST_METHOD()
 };
 
 } } } } } }

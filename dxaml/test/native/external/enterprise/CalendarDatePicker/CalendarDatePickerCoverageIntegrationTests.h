@@ -36,6 +36,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"The PointerOver state follows the mouse over the picker body and is cleared over the Header and the open calendar.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyNestedPickerInHeaderDoesNotLeakTargetClassification)
+            TEST_METHOD_PROPERTY(L"Description", L"Hovering a CalendarDatePicker hosted inside another CalendarDatePicker's Header sets PointerOver only on the inner picker and keeps the outer picker Normal.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyPointerCaptureLostCancelsPendingOpen)
             TEST_METHOD_PROPERTY(L"Description", L"Losing pointer capture during a mouse press cancels the press, so the release doesn't open the calendar.")
         END_TEST_METHOD()
@@ -46,6 +50,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyAutomationPeerInvokeValueAndPatterns)
             TEST_METHOD_PROPERTY(L"Description", L"The CalendarDatePicker automation peer exposes Invoke and a read-only Value pattern; Invoke opens the calendar and fails when disabled.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRetemplateStopsListeningToOldCalendarView)
+            TEST_METHOD_PROPERTY(L"Description", L"After a second template is applied, selecting a date in the replaced template's CalendarView leaves Date null without DateChanged, while selecting a date in the new template's CalendarView sets Date and raises DateChanged once.")
         END_TEST_METHOD()
     };
 

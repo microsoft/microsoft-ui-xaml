@@ -573,4 +573,79 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         preview.VerifyColor(L"rectangle printed after the SVG fill", 140, 20, c_red);
     }
 
+    // A red 100x100 Border clipped to its top-left 40x40 corner; a red StackPanel with Width=100 arranged in a 50 wide
+    // Border, so its layout clip ends at x = 170; and a Border filled with an ImageBrush scaled to zero width, next to
+    // a Border filled with an unscaled ImageBrush of the same blue image. A blue rectangle is printed after each of the
+    // first three, inside the clipped Border's area, right of the layout clip and below the zero-width brush's Border.
+    void PrintPreviewRenderCoverageIntegrationTests::VerifyPrintPreviewElementClipLayoutClipAndDegenerateBrushClip()
+    {
+        TestCleanupWrapper cleanup;
+        PrintPreviewHarness preview(300.0f, 120.0f);
+        auto image = std::make_shared<ImageLoadState>();
+        auto pngStream = CreateStream(c_bluePng, sizeof(c_bluePng));
+
+        RunOnUIThread([&]()
+        {
+            auto page = CreatePage(300, 120);
+
+            auto clipped = AddBorder(page, 0, 0, 100, 100, Solid(c_red), 1.0);
+            auto clip = ref new xaml_media::RectangleGeometry();
+            clip->Rect = wf::Rect(0, 0, 40, 40);
+            clipped->Clip = clip;
+            AddRectangle(page, 60, 50, 20, 20, Solid(c_blue));
+
+            auto panel = ref new xaml_controls::StackPanel();
+            panel->Width = 100;
+            panel->Height = 50;
+            panel->Background = Solid(c_red);
+            AddBorder(page, 120, 0, 50, 50, nullptr, 1.0)->Child = panel;
+            AddRectangle(page, 180, 10, 20, 20, Solid(c_blue));
+
+            auto bitmap = CreateObservedBitmapImage(image);
+            bitmap->SetSourceAsync(pngStream);
+            auto zeroWidth = ref new xaml_media::ScaleTransform();
+            zeroWidth->ScaleX = 0;
+            auto brush = ref new xaml_media::ImageBrush();
+            brush->ImageSource = bitmap;
+            brush->Transform = zeroWidth;
+            AddBorder(page, 220, 0, 60, 60, brush, 1.0);
+            AddRectangle(page, 240, 70, 20, 20, Solid(c_blue));
+
+            auto unscaledBrush = ref new xaml_media::ImageBrush();
+            unscaledBrush->ImageSource = bitmap;
+            AddBorder(page, 120, 70, 40, 40, unscaledBrush, 1.0);
+
+            HostPage(page);
+            preview.AttachOnUIThread(page);
+        });
+
+        if (!WaitForImageOpened(image))
+        {
+            return;
+        }
+        TestServices::WindowHelper->WaitForIdle();
+
+        if (!preview.Preview())
+        {
+            return;
+        }
+
+        LOG_OUTPUT(L"UIElement.Clip keeps only the top-left 40x40 of the Border.");
+        preview.VerifyColor(L"inside the clip", 20, 20, c_red);
+        preview.VerifyColor(L"right of the clip", 60, 20, c_white);
+        preview.VerifyColor(L"below the clip", 20, 60, c_white);
+        preview.VerifyColor(L"rectangle printed after the clipped Border", 70, 60, c_blue);
+
+        LOG_OUTPUT(L"The StackPanel is clipped to its 50 wide layout slot.");
+        preview.VerifyColor(L"inside the layout slot", 165, 25, c_red);
+        preview.VerifyColor(L"right of the layout slot", 175, 25, c_white);
+        preview.VerifyColor(L"rectangle printed after the layout-clipped panel", 190, 20, c_blue);
+
+        LOG_OUTPUT(L"The zero-width brush prints nothing, while the same image prints through an unscaled brush.");
+        preview.VerifyColor(L"unscaled brush Border center", 140, 90, c_blue);
+        preview.VerifyColor(L"zero-width brush Border center", 250, 30, c_white);
+        preview.VerifyColor(L"zero-width brush Border left edge", 222, 30, c_white);
+        preview.VerifyColor(L"rectangle printed after the zero-width brush", 250, 80, c_blue);
+    }
+
 } } } } } }

@@ -25,6 +25,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"PointCollection inserts at the start, middle and end, reads every point back, finds points only when both coordinates match, and iterates the same sequence; a parsed Polyline.Points reads back its points.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PointCollectionRemovalRemeasuresLivePolyline)
+            TEST_METHOD_PROPERTY(L"Description", L"RemoveAt, RemoveAtEnd, SetAt and Append on the Points of a live Polyline change the points as requested and the next layout pass measures the Polyline to the bounds of the new points; RemoveAt past the end fails with E_BOUNDS and keeps the points.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PointCollectionMarkupItemsMustBePoints)
+            TEST_METHOD_PROPERTY(L"Description", L"A PointCollection object element with an x:Double item fails to load, while Point items load in order.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(DoubleCollectionIteratorAndNullViewOut)
             TEST_METHOD_PROPERTY(L"Description", L"DoubleCollection iterates its values in order (an empty one has no current item), GetView returns the same values and GetView with a null out pointer fails.")
         END_TEST_METHOD()

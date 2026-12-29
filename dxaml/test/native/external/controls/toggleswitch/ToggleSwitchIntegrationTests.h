@@ -65,7 +65,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanToggleUsingSpace)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Space toggles the state of the control.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Space, and the gamepad A button, toggles the state of the control.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DoesNotToggleUsingDirectionalKeys)

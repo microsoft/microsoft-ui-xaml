@@ -32,6 +32,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a derived Control with a translate ManipulationMode receives OnManipulationStarted, OnManipulationDelta and OnManipulationCompleted overrides, in order, for a mouse drag, with a cumulative translation in the drag direction.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ControlSetValueRejectsInvalidValues)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a null FontFamily, a DefaultStyleKey change after the built-in style was applied and non-UIElement UserControl content are rejected with their exact errors and leave the previous values in place, while the same properties accept valid values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyValidationErrorsRaiseEventsForEachValidatingControlType)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that for a TextBox, PasswordBox, ComboBox and AutoSuggestBox in the tree, adding and removing validation errors (also while InputValidationMode is Disabled, and around ErrorTemplate and mode changes) raises one ValidationError event per error, in order, with that error and the control as sender, and keeps HasValidationErrors and the error count in step.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyValidationStatesFollowInputValidationKindAndMode)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that for TextBox, PasswordBox, ComboBox and AutoSuggestBox templates with an ErrorPresenter and the validation visual state groups, adding and removing errors moves the control between InlineErrors or CompactErrors (following InputValidationKind) and ErrorsCleared, that InputValidationMode Disabled goes to ValidationDisabled while keeping the errors and Auto shows them again, and that setting an ErrorTemplate without content while an error exists restores the error states and leaves the ErrorPresenter empty.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ClearingIsTemplateKeyTipTargetResetsKeyTipAnchor)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a control's KeyTip is placed at the template part marked with Control.IsTemplateKeyTipTarget, and at the control itself after the flag is cleared on that part.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

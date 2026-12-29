@@ -72,6 +72,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(GridViewDataItemScrollItemScrollsUnrealizedItemIntoView)
             TEST_METHOD_PROPERTY(L"Description", L"IScrollItemProvider.ScrollIntoView on a GridViewItemDataAutomationPeer for an item outside the viewport scrolls the GridView so the item is realized and visible.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(InternalItemsInterfacesAndUnsupportedViewSourceSweep)
+            TEST_METHOD_PROPERTY(L"Description", L"Calls on internal items interfaces (an item container's drop offset, the Hub's unsupported generator-host members) and a CollectionViewSource source that is iterable but whose iterator fails return the HRESULTs the product defines.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ContainerContentChangingRecycleRegistrationAndLowerPhase)
+            TEST_METHOD_PROPERTY(L"Description", L"A callback registered for a container entering the recycle queue does not stall the list while items are removed, and containers that ask for phases 1 or 3, then for a lower phase 2 from phase 3, get exactly those phases; the items panel answers GetInsertionIndexes from a recycle-queue callback while Items.Clear() recycles its containers; after the last item is removed from the first phase-1 callback the remaining five containers get exactly one phase-1 callback each; a ScrollIntoView plus UpdateLayout from a phase-1 callback after a jump succeeds and realizes the target item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(KeyboardAndGamepadNavigationEdgeCases)
+            TEST_METHOD_PROPERTY(L"Description", L"A gamepad trigger on an element of a ListView template without an ItemsPresenter keeps focus there and Tab (TabNavigation Local) leaves the ListView; Tab into an empty Local-navigation ListView focuses the Button in its Footer; gamepad Up from a focused item scrolled out of view focuses the first visible item; gamepad Up from the first item focuses a Hyperlink in the ListView Header.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UiaDropTargetEffectAndItemPeerRelease)
+            TEST_METHOD_PROPERTY(L"Description", L"With a UIA property-changed listener, keyboard reorder (Alt+Shift+Down) moves the item for named and unnamed items, the item's IDragProvider then reports no grabbed items, and a UIA client can walk and release the item peers of a list whose containers are Raw with a focusable child.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PendingScrollIntoViewSuppliesTabStopCandidate)
+            TEST_METHOD_PROPERTY(L"Description", L"Moving focus with Tab into a ListView right after ScrollIntoView (same UI tick, list never focused) focuses an item of the list, for ungrouped and grouped ItemsStackPanel lists, and focuses an item or group header when the target is a group; ScrollIntoView of the last item, called once from a ViewChanging handler of a jump that leaves the focused first item outside the new window, succeeds, realizes the last item and keeps the item count.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MouseReorderTracksFocusedItemAndItemChangesDuringDrag)
+            TEST_METHOD_PROPERTY(L"Description", L"A mouse reorder of item 0 below item 3 while item 1 is focused moves the item and keeps the other items; an item appended during a drag, and a drag over containers that accept drops, end with a completed drag.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HorizontalReorderDragNearLeftEdgeScrollsBack)
+            TEST_METHOD_PROPERTY(L"Description", L"Dragging an item of a scrolled horizontal ListView next to its left edge scrolls the list back (edge scrolling), and dropping ends the drag.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UiaReorderDragHeldOverItemReportsEffectAndGrabbedItems)
+            TEST_METHOD_PROPERTY(L"Description", L"While a mouse drag of item 0 is held over item 2 (containers accept drops, no UIA listener), the ListView peer's IDropTargetProvider reports a non-empty drop effect and item 0's IDragProvider reports at most one grabbed item; the drag then completes.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GroupedReorderDragOverHeaderAndGroupPadding)
+            TEST_METHOD_PROPERTY(L"Description", L"A mouse drag in a grouped ItemsStackPanel ListView with group padding, held over a group header and then over the padding below a group, raises DragOver, completes, and keeps the item count.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GroupedVirtualizingStackPanelReorderDragWhileScrolling)
+            TEST_METHOD_PROPERTY(L"Description", L"A mouse drag of the first item of a grouped ListView with a VirtualizingStackPanel items panel, during which Down is pressed and the list is scrolled far down and back, completes and keeps the item count.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -9,6 +9,8 @@
 #include <TestCleanupWrapper.h>
 #include <SafeEventRegistration.h>
 
+#include "../InputCoverageTestHelpers.h"
+
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
@@ -17,8 +19,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
     namespace
     {
-        const double c_dragSpeed = 0.3;
-
         // Delay before a deferral taken in a DragLeave handler is completed.
         const int64_t c_deferralDelayTicks = 150 * 10000;
 
@@ -66,6 +66,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             xaml::DragOperationDeferral^ deferral = nullptr;
             Microsoft::UI::Dispatching::DispatcherQueueTimer^ timer = nullptr;
             wf::EventRegistrationToken timerToken{};
+            std::shared_ptr<Event> borderDragEnterEvent = std::make_shared<Event>();
+            std::shared_ptr<Event> borderDragLeaveEvent = std::make_shared<Event>();
+            std::shared_ptr<Event> dragContinuedEvent = std::make_shared<Event>();
             std::shared_ptr<Event> dropCompletedEvent = std::make_shared<Event>();
         };
 
@@ -216,6 +219,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     ++state->borderDragEnterCount;
                     LOG_OUTPUT(L"Border DragEnter (sequence %d).", ++state->sequence);
                     args->AcceptedOperation = ::Windows::ApplicationModel::DataTransfer::DataPackageOperation::Copy;
+                    state->borderDragEnterEvent->Set();
                 }));
 
             borderDragOverRegistration.Attach(border, ref new xaml::DragEventHandler(
@@ -256,7 +260,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                                     state->handlerFailed = true;
                                 }
                             });
-                        state->timer->Start();
+                        state->borderDragLeaveEvent->Set();
                     }
                     catch (...)
                     {
@@ -280,6 +284,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 else
                 {
                     ++state->canvasEventsAfterCompletion;
+                    if (state->canvasDropCount == 0)
+                    {
+                        state->dragContinuedEvent->Set();
+                    }
                 }
                 LOG_OUTPUT(L"Canvas %s at (%f, %f) (sequence %d).", name, position.X, position.Y, sequence);
             };
@@ -320,8 +328,31 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         rectLoadedEvent->WaitForDefault();
         borderLoadedEvent->WaitForDefault();
 
-        LOG_OUTPUT(L"Drag the Rectangle across the Border and drop it on the Canvas.");
-        TestServices::InputHelper->DragFromCenter(rect, 150 /*relX*/, 0 /*relY*/, c_dragSpeed);
+        LOG_OUTPUT(L"Press the Rectangle and drag it onto the Border.");
+        auto releaseMouse = ReleaseMouseOnExit(rect);
+        TestServices::InputHelper->MouseButtonDown(rect, 0, 0, MouseButton::Left);
+        // Windows can take a while to start the first drag on a machine, and drag events are raised as the mouse moves:
+        // keep the mouse moving by one pixel on the Border until the drag has entered it.
+        bool isBorderEntered = false;
+        for (int attempt = 0; attempt < 250 && !isBorderEntered; ++attempt)
+        {
+            TestServices::InputHelper->MoveMouse(border, attempt % 2, 0);
+            isBorderEntered = state->borderDragEnterEvent->WaitForNoThrow(std::chrono::milliseconds(20));
+        }
+        VERIFY_IS_TRUE(isBorderEntered);
+
+        LOG_OUTPUT(L"Drag it onto the Canvas, and further while the DragLeave deferral is pending.");
+        TestServices::InputHelper->MoveMouse(border, 50, 0);
+        VERIFY_IS_TRUE(state->borderDragLeaveEvent->WaitForNoThrow(std::chrono::milliseconds(5000)));
+        TestServices::InputHelper->MoveMouse(border, 80, 0);
+        // Start the timer that completes the deferral only now, so that the mouse always moves while it is pending.
+        RunOnUIThread([&]() { state->timer->Start(); });
+        // Verified below, so that an event that came too early is reported first.
+        const bool isDragContinued = state->dragContinuedEvent->WaitForNoThrow(std::chrono::milliseconds(5000));
+
+        LOG_OUTPUT(L"Drop it on the Canvas.");
+        TestServices::InputHelper->MouseButtonUp(border, 80, 0, MouseButton::Left);
+        releaseMouse.release();
         VERIFY_IS_TRUE(state->dropCompletedEvent->WaitForNoThrow(std::chrono::milliseconds(10000)));
         RestoreForegroundWindowIfAvailable();
         TestServices::WindowHelper->WaitForIdle();
@@ -342,7 +373,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         // Nothing reaches the newly entered Canvas while the DragLeave deferral is pending ...
         VERIFY_ARE_EQUAL(0, result.canvasEventsWhileDeferred);
         // ... and the drag continues on it once the deferral is completed.
-        VERIFY_IS_GREATER_THAN_OR_EQUAL(result.canvasEventsAfterCompletion, 1);
+        VERIFY_IS_TRUE(isDragContinued);
         VERIFY_ARE_EQUAL(1, result.canvasDropCount);
         VERIFY_IS_TRUE(result.isDropCompletedAfterDrop);
         VERIFY_ARE_EQUAL(::Windows::ApplicationModel::DataTransfer::DataPackageOperation::Copy, result.dropResult);

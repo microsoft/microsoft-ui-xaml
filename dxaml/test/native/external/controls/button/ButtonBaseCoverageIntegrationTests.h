@@ -22,6 +22,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a Button whose ClickMode is set to Hover through ButtonBase.ClickModeProperty clicks when the mouse enters it, leaves mouse presses and releases on it unhandled without clicking, and clicks again on the next entry; after switching to Release, presses and releases are handled and click.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(OtherKeyCancelsSpacePress)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing another key while Space is held on a focused Button releases its pressed state, so releasing Space does not click; a plain Space press still clicks.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
     };
 
 } } } } } }

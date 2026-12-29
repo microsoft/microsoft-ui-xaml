@@ -9,6 +9,7 @@
 #include <mutex>
 #include <thread>
 #include <d3d11.h>
+#include <d2derr.h>
 #include <DocumentSource.h>
 #include <PrintPreview.h>
 #include <windows.graphics.printing.h>
@@ -41,12 +42,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             std::vector<UINT32> argb;
         };
 
-        // What the stand-in preview pane received; DrawPage runs on the UI thread.
+        // What the stand-in preview pane received; DrawPage runs on the UI thread. The next 'failDrawsRemaining' DrawPage
+        // calls fail with 'drawFailure' without capturing the page.
         struct PreviewCapture
         {
             std::mutex lock;
             std::condition_variable drawn;
             std::vector<PageImage> pages;
+            int failDrawsRemaining = 0;
+            HRESULT drawFailure = S_OK;
+            int failedDraws = 0;
         };
 
         HRESULT ReadSurface(IDXGISurface* surface, PageImage& image)
@@ -95,6 +100,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             IFACEMETHODIMP DrawPage(UINT32 jobPageNumber, IDXGISurface* pageImage, FLOAT, FLOAT) override
             {
+                {
+                    std::lock_guard<std::mutex> guard(m_capture->lock);
+                    if (m_capture->failDrawsRemaining > 0)
+                    {
+                        --m_capture->failDrawsRemaining;
+                        ++m_capture->failedDraws;
+                        return m_capture->drawFailure;
+                    }
+                }
+
                 PageImage image;
                 image.pageNumber = jobPageNumber;
                 image.readback = pageImage ? ReadSurface(pageImage, image) : E_POINTER;
@@ -494,6 +509,183 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifyPrintedPage(second, c_gray, false, 0, 0);
         // Printing page A again prints its popup again.
         VerifyPrintedPage(third, c_white, true, 66, 48);
+    }
+
+    void PopupPrintPreviewCoverageIntegrationTests::VerifyPrintPreviewRecoversFromLostTargetAndRejectsAssociatedPage()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverride(wf::Size(600, 400));
+
+        struct PageResults
+        {
+            std::vector<int> requestedPages;
+            std::vector<HRESULT> setPreviewPageResults;
+        };
+
+        auto capture = std::make_shared<PreviewCapture>();
+        auto app = std::make_shared<PreviewApp>();
+        auto results = std::make_shared<PageResults>();
+        auto calls = std::make_shared<PrintSystemCalls>();
+        auto packageTarget = Microsoft::WRL::Make<PreviewPackageTarget>(Microsoft::WRL::Make<PreviewDxgiTarget>(capture));
+        auto options = Microsoft::WRL::Make<PrintTaskOptionsDouble>();
+        xaml::Printing::PrintDocument^ document = nullptr;
+        xaml_primitives::Popup^ owner = nullptr;
+
+        auto release = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    owner = nullptr;
+                    app->pages.clear();
+                    calls->pageCollection = nullptr;
+                    calls->pageSource = nullptr;
+                    document = nullptr;
+                });
+            }
+            catch (...)
+            {
+                LOG_OUTPUT(L"Cleanup: releasing the print preview objects failed.");
+            }
+        });
+
+        // Page 1 is a white page in the window. Page 2 is the child of a popup that is neither open nor in the tree, so it
+        // is associated with the popup but not active.
+        HRESULT pageSourceResult = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            auto host = ref new xaml_controls::Canvas();
+            auto page = CreatePage(host, c_white, 0, 0);
+            auto associated = ref new xaml_controls::Border();
+            associated->Width = c_pageWidth;
+            associated->Height = c_pageHeight;
+            associated->Background = Solid(c_gray);
+            owner = ref new xaml_primitives::Popup();
+            owner->Child = associated;
+            app->pages = { page, associated };
+            TestServices::WindowHelper->WindowContent = host;
+
+            document = ref new xaml::Printing::PrintDocument();
+            document->Paginate += ref new xaml::Printing::PaginateEventHandler([app](Platform::Object^ sender, xaml::Printing::PaginateEventArgs^)
+            {
+                ++app->paginateCount;
+                try
+                {
+                    safe_cast<xaml::Printing::PrintDocument^>(sender)->SetPreviewPageCount(2, xaml::Printing::PreviewPageCountType::Final);
+                    app->pageCountResult = S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    app->pageCountResult = e->HResult;
+                }
+            });
+            document->GetPreviewPage += ref new xaml::Printing::GetPreviewPageEventHandler([app, results](Platform::Object^ sender, xaml::Printing::GetPreviewPageEventArgs^ args)
+            {
+                results->requestedPages.push_back(args->PageNumber);
+                HRESULT hr = S_OK;
+                try
+                {
+                    if (args->PageNumber >= 1 && args->PageNumber <= static_cast<int>(app->pages.size()))
+                    {
+                        safe_cast<xaml::Printing::PrintDocument^>(sender)->SetPreviewPage(args->PageNumber, app->pages[args->PageNumber - 1]);
+                    }
+                }
+                catch (Platform::Exception^ e)
+                {
+                    hr = e->HResult;
+                }
+                results->setPreviewPageResults.push_back(hr);
+            });
+
+            Platform::Object^ documentSource = document->DocumentSource;
+            pageSourceResult = reinterpret_cast<IInspectable*>(documentSource)->QueryInterface(IID_PPV_ARGS(&calls->pageSource));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_SUCCEEDED(pageSourceResult);
+        VERIFY_IS_NOT_NULL(calls->pageSource.Get());
+        if (!calls->pageSource)
+        {
+            return;
+        }
+
+        VERIFY_ARE_EQUAL(S_OK, CallFromMta([calls, packageTarget]() { return calls->pageSource->GetPreviewPageCollection(packageTarget.Get(), &calls->pageCollection); }));
+        VERIFY_IS_NOT_NULL(calls->pageCollection.Get());
+        if (!calls->pageCollection)
+        {
+            return;
+        }
+        VERIFY_ARE_EQUAL(S_OK, CallFromMta([calls, options]() { return calls->pageCollection->Paginate(1, options.Get()); }));
+
+        LOG_OUTPUT(L"The preview pane fails the first draw of page 1 with D2DERR_RECREATE_TARGET; the page is drawn again on a new target.");
+        {
+            std::lock_guard<std::mutex> guard(capture->lock);
+            capture->failDrawsRemaining = 1;
+            capture->drawFailure = D2DERR_RECREATE_TARGET;
+        }
+        PageImage recovered;
+        const bool printed = MakePage(calls, capture, 1, &recovered);
+        int failedDraws = 0;
+        {
+            std::lock_guard<std::mutex> guard(capture->lock);
+            failedDraws = capture->failedDraws;
+        }
+        VERIFY_ARE_EQUAL(1, failedDraws);
+        if (printed)
+        {
+            VerifyPrintedPage(recovered, c_white, false, 0, 0);
+        }
+
+        LOG_OUTPUT(L"Page 2 is associated with a popup outside the tree: SetPreviewPage rejects it and nothing is drawn.");
+        size_t pagesBefore = 0;
+        {
+            std::lock_guard<std::mutex> guard(capture->lock);
+            pagesBefore = capture->pages.size();
+        }
+        const HRESULT makeAssociatedPage = CallFromMta([calls]() { return calls->pageCollection->MakePage(2, c_pageWidth, c_pageHeight); });
+        LOG_OUTPUT(L"MakePage(2) returned 0x%08X.", static_cast<unsigned int>(makeAssociatedPage));
+        TestServices::WindowHelper->WaitForIdle();
+
+        // GetPreviewPage(2) runs on the UI thread after MakePage posts it; wait (bounded) for its result.
+        PageResults observed;
+        for (int attempt = 0; attempt < 50; ++attempt)
+        {
+            RunOnUIThread([&]() { observed = *results; });
+            if (observed.setPreviewPageResults.size() >= 2)
+            {
+                break;
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            Sleep(100);
+        }
+        size_t pagesAfter = 0;
+        {
+            std::lock_guard<std::mutex> guard(capture->lock);
+            pagesAfter = capture->pages.size();
+        }
+
+        int paginateCount = 0;
+        HRESULT pageCountResult = E_PENDING;
+        RunOnUIThread([&]()
+        {
+            paginateCount = app->paginateCount;
+            pageCountResult = app->pageCountResult;
+        });
+        VERIFY_ARE_EQUAL(1, paginateCount);
+        VERIFY_ARE_EQUAL(S_OK, pageCountResult);
+        VERIFY_IS_TRUE(observed.requestedPages == std::vector<int>({ 1, 2 }));
+        VERIFY_ARE_EQUAL(static_cast<size_t>(2), observed.setPreviewPageResults.size());
+        if (observed.setPreviewPageResults.size() == 2)
+        {
+            LOG_OUTPUT(L"SetPreviewPage(1) -> 0x%08X, SetPreviewPage(2) -> 0x%08X.",
+                static_cast<unsigned int>(observed.setPreviewPageResults[0]), static_cast<unsigned int>(observed.setPreviewPageResults[1]));
+            VERIFY_ARE_EQUAL(S_OK, observed.setPreviewPageResults[0]);
+            // CPrintPageEventArgs::put_PageVisual rejects an inactive element that is already associated with another
+            // parent with E_NER_INVALID_OPERATION.
+            const HRESULT c_eNerInvalidOperation = static_cast<HRESULT>(0x800F1000);
+            VERIFY_ARE_EQUAL(c_eNerInvalidOperation, observed.setPreviewPageResults[1]);
+        }
+        VERIFY_ARE_EQUAL(pagesBefore, pagesAfter);
     }
 
 } } } } } }
