@@ -945,6 +945,23 @@ namespace Microsoft.UI.Xaml.Controls
         Microsoft.UI.Xaml.Style MenuFlyoutPresenterStyle;
         void ShowAt(Microsoft.UI.Xaml.UIElement targetElement, Windows.Foundation.Point point);
         static Microsoft.UI.Xaml.DependencyProperty MenuFlyoutPresenterStyleProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutFeature_ExperimentalApi")]
+        {
+            Object ItemsSource;
+            Microsoft.UI.Xaml.DataTemplate ItemTemplate;
+            Microsoft.UI.Xaml.Controls.DataTemplateSelector ItemTemplateSelector;
+            Microsoft.UI.Xaml.Style ItemContainerStyle;
+            Microsoft.UI.Xaml.Controls.StyleSelector ItemContainerStyleSelector;
+            static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemTemplateProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemTemplateSelectorProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemContainerStyleProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemContainerStyleSelectorProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -1940,6 +1957,23 @@ namespace Microsoft.UI.Xaml.Controls
         Microsoft.UI.Xaml.Controls.IconElement Icon;
         static Microsoft.UI.Xaml.DependencyProperty TextProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty IconProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutSubItemStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutSubItemFeature_ExperimentalApi")]
+        {
+            Object ItemsSource;
+            Microsoft.UI.Xaml.DataTemplate ItemTemplate;
+            Microsoft.UI.Xaml.Controls.DataTemplateSelector ItemTemplateSelector;
+            Microsoft.UI.Xaml.Style ItemContainerStyle;
+            Microsoft.UI.Xaml.Controls.StyleSelector ItemContainerStyleSelector;
+            static Microsoft.UI.Xaml.DependencyProperty ItemsSourceProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemTemplateProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemTemplateSelectorProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemContainerStyleProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty ItemContainerStyleSelectorProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

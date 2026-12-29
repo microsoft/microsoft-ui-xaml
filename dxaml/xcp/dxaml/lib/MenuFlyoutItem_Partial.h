@@ -54,8 +54,11 @@ namespace DirectUI
 
         bool m_isSettingKeyboardAcceleratorTextOverride = false;
         bool m_ownsKeyboardAcceleratorTextOverride = true;
+        bool m_isDefaultGeneratedContainer = false;
 
     public:
+        bool GetIsDefaultGeneratedContainer() const { return m_isDefaultGeneratedContainer; }
+        void SetIsDefaultGeneratedContainer(bool value) { m_isDefaultGeneratedContainer = value; }
         // Handles the case where right tapped is raised by unhandled.
         _Check_return_ HRESULT OnRightTappedUnhandled(
             _In_ xaml_input::IRightTappedRoutedEventArgs* pArgs) override;
