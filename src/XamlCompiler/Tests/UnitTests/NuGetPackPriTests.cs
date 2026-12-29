@@ -433,6 +433,35 @@ namespace UnitTests
             AssertXamlPagePacked(items);
             Assert.AreEqual(0, PriItems(items).Length, "Items: " + string.Join("; ", items.Select(i => i.TargetPath)));
         }
+
+        // NuGet's pack task appends the file name to a PackagePath whose extension differs from the file's (here ".19041"
+        // versus ".pri"), so a folder without a trailing slash is the same package path.
+        [DataTestMethod]
+        [DataRow("lib/net8.0-windows10.0.19041")]
+        [DataRow("lib\\net8.0-windows10.0.19041")]
+        [DataRow("lib/net8.0-windows10.0.19041/TestLib.pri")]
+        public void PackNoBuild_LibraryPacksPriToFolderWithoutTrailingSlash_DoesNotAddAnother(string packagePath)
+        {
+            string ownPri = "<ItemGroup><None Include='$(TargetDir)TestLib.pri' Pack='true' PackagePath='" + packagePath + "' /></ItemGroup>";
+            PackItem[] items = PackWithProjectXml(new[] { "_GetBuildOutputFilesWithTfm" }, writePri: true, ownPri);
+
+            AssertXamlPagePacked(items);
+            Assert.AreEqual(0, PriItems(items).Length, "The project already packs the .pri at lib/<tfm>/TestLib.pri. Items: " +
+                string.Join("; ", items.Select(i => i.TargetPath)));
+        }
+
+        // A PackagePath with the .pri's extension is a file name, as in NuGet: another name there doesn't take the .pri's place.
+        [TestMethod]
+        public void PackNoBuild_LibraryPacksPriUnderOtherFileName_StillPacksPri()
+        {
+            const string ownPri = "<ItemGroup><None Include='$(TargetDir)TestLib.pri' Pack='true' PackagePath='lib/net8.0-windows10.0.19041/Other.pri' /></ItemGroup>";
+            PackItem[] items = PackWithProjectXml(new[] { "_GetBuildOutputFilesWithTfm" }, writePri: true, ownPri);
+
+            AssertXamlPagePacked(items);
+            PackItem[] pri = PriItems(items);
+            Assert.AreEqual(1, pri.Length, "Items: " + string.Join("; ", items.Select(i => i.TargetPath)));
+            Assert.AreEqual("TestLib.pri", pri[0].TargetPath);
+        }
         // Build output goes to BuildOutputTargetFolder (here runtimes/win-x64/lib); a copy the project packs under lib/ is
         // at another package path, so the library's .pri is still packed beside its DLL.
         [TestMethod]
