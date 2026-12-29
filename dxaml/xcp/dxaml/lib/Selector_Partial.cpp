@@ -3061,22 +3061,22 @@ _Check_return_
                 {
                     if (forward)
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageDown());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageDownImpl());
                     }
                     else
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageUp());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageUpImpl());
                     }
                 }
                 else
                 {
                     if (forward)
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageRight());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageRightImpl());
                     }
                     else
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageLeft());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageLeftImpl());
                     }
                 }
                 IFC(m_tpScrollViewer.Cast<ScrollViewer>()->UpdateLayout());
@@ -3605,34 +3605,34 @@ _Check_return_
             case wsy::VirtualKey_PageUp:
                 if (isVertical)
                 {
-                    IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageUp());
+                    IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageUpImpl());
                 }
                 else
                 {
                     if (invert)
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageRight());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageRightImpl());
                     }
                     else
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageLeft());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageLeftImpl());
                     }
                 }
                 break;
             case wsy::VirtualKey_PageDown:
                 if (isVertical)
                 {
-                    IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageDown());
+                    IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageDownImpl());
                 }
                 else
                 {
                     if (invert)
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageLeft());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageLeftImpl());
                     }
                     else
                     {
-                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageRight());
+                        IFC(m_tpScrollViewer.Cast<ScrollViewer>()->PageRightImpl());
                     }
                 }
                 break;
@@ -3721,11 +3721,11 @@ _Check_return_
         else
         {
             IFC(SelectPrev(newFocusedIndex));
-        }
 
-        if (GetFocusedIndex() == newFocusedIndex && scrollViewport)
-        {
-            IFC(ElementScrollViewerScrollInDirection(wsy::VirtualKey_Up));
+            if (GetFocusedIndex() == newFocusedIndex && scrollViewport)
+            {
+                IFC(ElementScrollViewerScrollInDirection(wsy::VirtualKey_Up));
+            }
         }
         break;
     case wsy::VirtualKey_Right:
@@ -3758,11 +3758,11 @@ _Check_return_
         else
         {
             IFC(SelectNext(newFocusedIndex));
-        }
 
-        if (GetFocusedIndex() == newFocusedIndex && scrollViewport)
-        {
-            IFC(ElementScrollViewerScrollInDirection(wsy::VirtualKey_Down));
+            if (GetFocusedIndex() == newFocusedIndex && scrollViewport)
+            {
+                IFC(ElementScrollViewerScrollInDirection(wsy::VirtualKey_Down));
+            }
         }
         break;
     case wsy::VirtualKey_Home:
