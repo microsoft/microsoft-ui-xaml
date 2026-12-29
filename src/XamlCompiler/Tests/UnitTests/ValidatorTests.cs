@@ -745,6 +745,23 @@ namespace UnitTests
             Assert.IsNull(result, result);
         }
 
+        // #13354 review: no ApplicationDefinition; BaseApp.xaml is a Page whose root is <Application>, and a custom Main
+        // creates a code-only `App : BaseApp, IXamlMetadataProvider`. The runtime gets the metadata from that App, so the
+        // BaseApp.xaml Page isn't reported. CustomApplicationBase stands in for BaseApp, and
+        // DerivedApplicationWithMetadataProvider for the code-only App.
+        [TestMethod]
+        public void WMC1512_NotReportedForBaseClassPageOfDerivedMetadataProviderWithoutApplicationDefinition()
+        {
+            string xaml = @"
+<Application x:Class='LibManagedDll.CustomApplicationBase'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+</Application>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+            string result = _testHelper.MatchErrors(validator, null, null);
+            Assert.IsNull(result, result);
+        }
+
         [TestMethod]
         public void WMC1512_NotReportedForNonApplicationRoot()
         {

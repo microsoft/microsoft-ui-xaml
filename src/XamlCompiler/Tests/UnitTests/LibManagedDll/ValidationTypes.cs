@@ -180,4 +180,12 @@ namespace LibManagedDll
         public IXamlType GetXamlType(string fullName) { return null; }
         public XmlnsDefinition[] GetXmlnsDefinitions() { return new XmlnsDefinition[0]; }
     }
+
+    // A code-only app class that derives from an Application XAML class and supplies the metadata provider itself.
+    public class DerivedApplicationWithMetadataProvider : CustomApplicationBase, IXamlMetadataProvider
+    {
+        public IXamlType GetXamlType(Type type) { return null; }
+        public IXamlType GetXamlType(string fullName) { return null; }
+        public XmlnsDefinition[] GetXmlnsDefinitions() { return new XmlnsDefinition[0]; }
+    }
 }
