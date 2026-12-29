@@ -1749,8 +1749,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         "Generator should keep the inserted row realized after changing selection.");
 
                     // Move selectionBoxOnly into a realized row via Insert+RemoveAt as well.
+                    // Account for index shifts when selectionOnlyIndex was after targetRowIndex.
+                    int removeIndex = selectionOnlyIndex > targetRowIndex ? selectionOnlyIndex + 2 : selectionOnlyIndex;
                     entries.Insert(targetRowIndex + 1, selectionBoxOnly);
-                    entries.RemoveAt(selectionOnlyIndex);
+                    entries.RemoveAt(removeIndex);
                     Content.UpdateLayout();
 
                     Verify.IsGreaterThanOrEqual(comboBox.ItemsPanelRoot.Children.Count, rowCountBefore + 1, "Panel should keep the realized rows including inserted/moved items.");
