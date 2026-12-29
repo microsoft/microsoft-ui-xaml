@@ -1670,14 +1670,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 entries[2] = own1;
                 Content.UpdateLayout();
 
+                // Move an own ListBoxItem via Insert + RemoveAt while visible and verify arranged visual Y order updates.
+                entries.Insert(1, own1);
+                entries.RemoveAt(3);
+                Content.UpdateLayout();
+
                 var realized = listBox.ItemsPanelRoot.Children;
                 Verify.AreEqual(4, realized.Count);
+                double previousY = -1;
                 for (int i = 0; i < entries.Count; i++)
                 {
                     var container = listBox.ContainerFromIndex(i) as ListBoxItem;
                     Verify.IsNotNull(container);
                     Verify.AreEqual(i, listBox.IndexFromContainer(container));
                     Verify.IsTrue(ReferenceEquals(container, realized[i]), $"Row {i} should match generator order.");
+                    double y = container.TransformToVisual(listBox.ItemsPanelRoot).TransformPoint(new global::Windows.Foundation.Point(0, 0)).Y;
+                    Verify.IsGreaterThan(y, previousY, $"Row {i} should be arranged below row {i - 1} after move.");
+                    previousY = y;
                 }
 
                 // Clear resets generator; IndexFromContainer must return -1 for detached containers.
@@ -1755,8 +1764,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     entries.RemoveAt(removeIndex);
                     Content.UpdateLayout();
 
-                    Verify.IsGreaterThanOrEqual(comboBox.ItemsPanelRoot.Children.Count, rowCountBefore + 1, "Panel should keep the realized rows including inserted/moved items.");
-                    canReopen = VerifyRowsMatchEntries(comboBox, entries, comboBox.ItemsPanelRoot.Children.Count, "after inserting selected item and moving selection-box item");
+                    int expectedRowCount = rowCountBefore + 2;
+                    canReopen = VerifyRowsMatchEntries(comboBox, entries, expectedRowCount, "after inserting selected item and moving selection-box item");
                     Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(selectionBoxOnly), "Moved item should remain a row in the panel.");
                 });
 

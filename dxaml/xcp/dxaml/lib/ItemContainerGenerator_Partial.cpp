@@ -1332,6 +1332,7 @@ _Check_return_ HRESULT ItemContainerGenerator::PlaceRealizedChild(
     if (isInPanel)
     {
         IFC_RETURN(spChildren.template Cast<UIElementCollection>()->MoveInternal(previousIndex, childIndex));
+        IFC_RETURN(pPanel->InvalidateMeasure());
     }
     else
     {
@@ -2618,22 +2619,26 @@ ItemContainerGenerator::OnItemCollectionChanged(
 
             // Selection updates between stage 0 and stage 1 (for example ComboBox::SetContentPresenter
             // removing an earlier selection-box-only container) can shift generator positions, so recompute for nIndex.
+            // Reset m_PositionFromNotify before recomputing so a collection shrink in SelectionChanged cannot leave it stuck.
             {
                 xaml_primitives::GeneratorPosition currentPosition = m_PositionFromNotify;
+                m_PositionFromNotify.Index = -1;
+                m_PositionFromNotify.Offset = -1;
+
                 IFC(e->get_Index(&nIndex));
                 if (m_pItemMap)
                 {
-                    IFC(GeneratorPositionFromIndexImpl(static_cast<INT>(nIndex), &currentPosition));
+                    const HRESULT hrPos = GeneratorPositionFromIndexImpl(static_cast<INT>(nIndex), &currentPosition);
+                    if (hrPos == E_INVALIDARG)
+                    {
+                        break;
+                    }
+                    IFC(hrPos);
                 }
 
                 // Tell layout what happened.  This is "stage 1".
                 IFC(RaiseItemsChanged(action, currentPosition, 1, 0));
             }
-
-            // Now m_PositionFromNotify is no longer in use, so set it back to the
-            // "not in use" special value.
-            m_PositionFromNotify.Index = -1;
-            m_PositionFromNotify.Offset = -1;
 
             break;
 
