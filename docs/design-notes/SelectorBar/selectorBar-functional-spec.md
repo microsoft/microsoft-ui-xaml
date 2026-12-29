@@ -341,17 +341,19 @@ Entered when: The default state
 | SelectorBarItemBorderBrushSelected |  SystemControlTransparentBrush  |  ControlFillColorTransparentBrush   |   Defines border brush for item when selected |
 | SelectorBarItemBorderBrushDisabled |  SystemControlTransparentBrush  |   ControlFillColorTransparentBrush  |   Defines border brush for item when disabled |
 | SelectorBarItemForeground  | SystemColorButtonTextColor |    TextFillColorPrimaryBrush  |  Defines foreground for item  |
-| SelectorBarItemForegroundPointerOver  |  SystemColorGrayTextColor  |    TextFillColorSecondaryBrush   |  Defines foreground for item  when hovered |
-| SelectorBarItemForegroundPressed  |  SystemColorGrayTextColor  |    SubtleFillColorTertiaryBrush   |  Defines foreground for item when pressed |
-| SelectorBarItemForegroundSelected  | SystemColorHighlightTextColor  |   TextFillColorPrimaryBrush | Defines foreground for item when selected |
+| SelectorBarItemForegroundPointerOver  |  SystemColorHighlightTextColorBrush  |    TextFillColorSecondaryBrush   |  Defines foreground for item  when hovered |
+| SelectorBarItemForegroundPressed  |  SystemColorHighlightTextColorBrush  |    TextFillColorTertiaryBrush   |  Defines foreground for item when pressed |
+| SelectorBarItemForegroundSelected  | SystemColorButtonTextColor  |   TextFillColorPrimaryBrush | Defines foreground for item when selected |
 | SelectorBarItemForegroundDisabled  | SystemColorGrayTextColor  |   TextFillColorDisabledBrush  | Defines foreground for item when disabled |
 | SelectorBarItemBackground  | SystemControlTransparentBrush |    ControlFillColorTransparentBrush   |  Defines background for item  |
-| SelectorBarItemBackgroundPointerOver | SystemControlTransparentBrush   |   ControlFillColorTransparentBrush  |  Defines background for item when hovered |
-| SelectorBarItemBackgroundPressed  |  SystemControlTransparentBrush  |  ControlFillColorTransparentBrush  | Defines background for item  when pressed |
+| SelectorBarItemBackgroundPointerOver | SystemColorHighlightColorBrush   |   ControlFillColorTransparentBrush  |  Defines background for item when hovered |
+| SelectorBarItemBackgroundPressed  |  SystemColorHighlightColorBrush  |  ControlFillColorTransparentBrush  | Defines background for item  when pressed |
 | SelectorBarItemBackgroundSelected  |  SystemControlTransparentBrush |   ControlFillColorTransparentBrush    |  Defines background for item when selected |
+| SelectorBarItemBackgroundSelectedPointerOver  |  SystemColorHighlightColorBrush |   SystemControlTransparentBrush    |  Defines background for item when selected and hovered or pressed |
 | SelectorBarItemBackgroundDisabled  | SystemControlTransparentBrush  |    ControlFillColorTransparentBrush   | Defines background for item when disabled |
 | SelectorBarItemPillFill  | SystemColorHighlightColor |   AccentFillColorDefaultBrush   |  Defines pill visual fill for item  |
-| SelectorBarItemDisabledPillFill  | AccentFillColorDisabledBrush |   AccentFillColorDisabledBrush   |  Defines pill visual fill for item when disabled  |
+| SelectorBarItemPillPointerOver  | Style with SystemColorHighlightTextColorBrush |   SelectorBarItemPill   |  Defines pill visual style for item when selected and hovered or pressed  |
+| SelectorBarItemDisabledPillFill  | SystemColorGrayTextColorBrush |   AccentFillColorDisabledBrush   |  Defines pill visual fill for item when disabled  |
 
 ## Template settings
 
