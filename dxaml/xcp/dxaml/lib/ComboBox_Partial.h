@@ -590,6 +590,7 @@ namespace DirectUI
         bool HasSearchStringTimedOut();
         bool IsInSearchingMode();
         bool IsTextSearchEnabled();
+        bool IsFirstLetterCyclingEnabled();
         bool IsEditable();
 
         _Check_return_ HRESULT TryGetStringValue(

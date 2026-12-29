@@ -9,6 +9,7 @@ namespace Microsoft.UI.Xaml.Controls
     [InstanceCountTelemetry]
     [Platform("Feature_HeaderPlacement", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
     [Platform("Feature_InputValidation", typeof(Microsoft.UI.Xaml.WinUIContract), 1)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Implements(typeof(Microsoft.Internal.FrameworkUdk.IBackButtonPressedListener))]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IInputValidationControl), Velocity = "Feature_InputValidation")]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.IInputValidationControl2), Velocity = "Feature_InputValidation")]
@@ -82,6 +83,12 @@ namespace Microsoft.UI.Xaml.Controls
         [VelocityFeature("Feature_HeaderPlacement")]
         [NativeStorageType(ValueType.valueEnum)]
         public Microsoft.UI.Xaml.Controls.ControlHeaderPlacement HeaderPlacement { get; set; }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Windows.Foundation.Int32 TextSearchTimeout { get; set; }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Windows.Foundation.Boolean IsFirstLetterCyclingEnabled { get; set; }
 
         #endregion
 

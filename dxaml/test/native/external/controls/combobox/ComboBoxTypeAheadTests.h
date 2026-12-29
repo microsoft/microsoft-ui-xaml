@@ -341,6 +341,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Type 'a' to go to 'Aardvark' then a again to go to 'Arrow Crab'.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyTextSearchTimeoutAndFirstLetterCyclingPropertyDefaultsValidationAndClearValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify default values, validation for typed and boxed SetValue, ClearValue, and default string accumulation for TextSearchTimeout and IsFirstLetterCyclingEnabled.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyCustomShortTextSearchTimeoutResetsSearchBuffer)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify setting a shorter TextSearchTimeout resets the search buffer before the default 1000ms timeout.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFirstLetterCyclingCyclesAndWrapsAround)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify IsFirstLetterCyclingEnabled cycles through matching items on repeated same-letter presses, wraps around, and is case-insensitive.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFirstLetterCyclingPreservesMixedLetterPrefixSearch)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify mixed-letter prefix search and IsTextSearchEnabled=false still work when IsFirstLetterCyclingEnabled is true.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFirstLetterCyclingEdgeCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify single-match list, empty list, and DisplayMemberPath edge cases with IsFirstLetterCyclingEnabled.")
+        END_TEST_METHOD()
+
     private:
         // Test runners:
         void CanChangeSelectionRunner(TypeAheadRunnerParameters* runnerParams, int endingIndex);

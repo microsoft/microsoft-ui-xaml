@@ -45,6 +45,12 @@ HRESULT DirectUI::ComboBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
     {
         *ppObject = static_cast<ABI::Microsoft::Internal::FrameworkUdk::IBackButtonPressedListener*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -156,6 +162,15 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_IsEditable(BOOLEAN value)
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsEditable, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ComboBoxGenerated::get_IsFirstLetterCyclingEnabled(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsFirstLetterCyclingEnabled, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ComboBoxGenerated::put_IsFirstLetterCyclingEnabled(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsFirstLetterCyclingEnabled, value));
+}
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_IsSelectionBoxHighlighted(_Out_ BOOLEAN* pValue)
 {
     RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_IsSelectionBoxHighlighted, pValue));
@@ -263,6 +278,15 @@ IFACEMETHODIMP DirectUI::ComboBoxGenerated::put_TextBoxStyle(_In_opt_ ABI::Micro
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_TextBoxStyle, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ComboBoxGenerated::get_TextSearchTimeout(_Out_ INT* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::ComboBox_TextSearchTimeout, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::ComboBoxGenerated::put_TextSearchTimeout(INT value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::ComboBox_TextSearchTimeout, value));
 }
 IFACEMETHODIMP DirectUI::ComboBoxGenerated::get_ValidationCommand(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Controls::IInputValidationCommand** ppValue)
 {
@@ -811,6 +835,12 @@ HRESULT DirectUI::ComboBoxFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ 
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IComboBoxStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IComboBoxStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IComboBoxStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IComboBoxStaticsFeature_HeaderPlacement)))
     {
@@ -909,6 +939,14 @@ IFACEMETHODIMP DirectUI::ComboBoxFactory::get_DescriptionProperty(_Out_ ABI::Mic
 IFACEMETHODIMP DirectUI::ComboBoxFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_HeaderPlacement, ppValue));
+}
+IFACEMETHODIMP DirectUI::ComboBoxFactory::get_TextSearchTimeoutProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_TextSearchTimeout, ppValue));
+}
+IFACEMETHODIMP DirectUI::ComboBoxFactory::get_IsFirstLetterCyclingEnabledProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::ComboBox_IsFirstLetterCyclingEnabled, ppValue));
 }
 
 
