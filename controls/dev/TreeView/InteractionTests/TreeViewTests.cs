@@ -2261,7 +2261,10 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Verify.IsNotNull(dragUIObject, "Verifying Root.0 is found");
                 UIObject dropUIObject = FindElement.ByName("Root.2");
                 Verify.IsNotNull(dropUIObject, "Verifying Root.2 is found");
-                InputHelper.DragToTarget(dragUIObject, dropUIObject);
+                // Root.1, which is on the way, is also dragged, so a drop onto it does nothing.
+                UIObject dropTarget = FindElement.ByName("AcceptedDropTarget");
+                InputHelper.DragDirectlyToTarget(dragUIObject, dropUIObject, canDrop: () => dropTarget.GetText() == "Root.2");
+                Wait.ForText(FindElement.ByName("Results"), text => text.Contains("NewParent"), "the DragItemsCompleted event");
                 Verify.AreEqual("DragItemsStarting:Root.0|Root.1\nDragItemsCompleted:Root.0|Root.1\nNewParent: Root.2", ReadResult());
             }
         }
@@ -2316,6 +2319,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 // drag draggable into TestTreeView to test TestTreeView2's DragLeave event
                 InputHelper.DragToTarget(dragUIObject, dropUIObject);
 
+                Wait.ForText(FindElement.ByName("Results"), text => text.Contains("DragLeave"), "the DragLeave event");
                 Verify.AreEqual("DragEnter->DragOver->DragLeave", ReadResult());
             }
         }

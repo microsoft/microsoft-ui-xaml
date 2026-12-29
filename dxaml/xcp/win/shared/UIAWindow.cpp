@@ -2207,9 +2207,9 @@ PROPERTYID CUIAWindow::ConvertEnumToId(_In_ UIAXcp::APAutomationProperties eProp
         case UIAXcp::APHasKeyboardFocusProperty:
             return m_pUIAIds->HasKeyboardFocus_Property;
         case UIAXcp::APIsContentElementProperty:
-            return m_pUIAIds->IsControlElement_Property;
-        case UIAXcp::APIsControlElementProperty:
             return m_pUIAIds->IsContentElement_Property;
+        case UIAXcp::APIsControlElementProperty:
+            return m_pUIAIds->IsControlElement_Property;
         case UIAXcp::APIsEnabledProperty:
             return m_pUIAIds->IsEnabled_Property;
         case UIAXcp::APIsKeyboardFocusableProperty:

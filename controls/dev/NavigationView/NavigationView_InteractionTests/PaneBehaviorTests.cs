@@ -958,6 +958,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
             using (var setup = new TestSetupHelper(new[] { "NavigationView Tests", "NavigationView Test" }))
             {
                 var configs = new ControlWidth[] { ControlWidth.Narrow, ControlWidth.Medium };
+                string typedText = string.Empty;
 
                 foreach(var width in configs)
                 {
@@ -990,6 +991,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.NavigationViewTes
                     // Search for something
 
                     autoSuggestBoxEdit.SendKeys("Text");
+
+                    // The page offers the typed text and the text followed by "1", a moment after the last keystroke. If Down
+                    // arrives before that, it picks a suggestion for a part of the text, and the new suggestions then drop it.
+                    typedText += "Text";
+                    Verify.IsNotNull(FindElement.ByName(typedText + "1"), "The suggestions must be for the complete text.");
                     Wait.ForIdle();
 
                     // Select item by clicking a bit lower

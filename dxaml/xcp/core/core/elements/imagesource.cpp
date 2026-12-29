@@ -1143,6 +1143,9 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
             IFC_RETURN(GetAbsoluteUri(*this, strSource, absoluteUriValidated.ReleaseAndGetAddressOf()));
         }
 
+        // An image that was loaded from a stream has no URI, but setting the property to null clears it as well.
+        const bool isSourceChanging = !strSource.IsNull() || !m_strSource.IsNull() || m_imageCache != nullptr;
+
         m_strSource = std::move(strSource);
         m_absoluteUri = std::move(absoluteUriValidated); // it's ok to be nullptr - we'll refresh on demand
 
@@ -1155,6 +1158,12 @@ CImageSource::SetValue(_In_ const SetValueParams& args)
 
         // TODO: MERGE: EXISTING: why not setvalue? is this an "optimization?"
         IFC_RETURN(SetPropertyIsLocal(args.m_pDP));
+
+        // Tell listeners, as the base class does for the other properties. No event reports that an image was cleared.
+        if (isSourceChanging)
+        {
+            IFC_RETURN(NotifyPropertyChanged(PropertyChangedParams(args.m_pDP, CValue::Empty(), args.m_value)));
+        }
     }
     else if (args.m_pDP->GetIndex() == KnownPropertyIndex::BitmapImage_CreateOptions)
     {

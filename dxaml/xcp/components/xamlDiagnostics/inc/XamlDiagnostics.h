@@ -77,6 +77,12 @@ public:
         _In_opt_ IInspectable* root,
         _In_ VisualMutationType type);
 
+    void SignalRootRemoved(
+        _In_ InstanceHandle rootHandle);
+
+    static InstanceHandle GetRootHandle(
+        _In_ IInspectable* root);
+
     void OnWindowActivated(
         _In_ const wrl::ComPtr<xaml::IWindow>& window);
 
@@ -286,7 +292,7 @@ private:
         _In_ const wrl::ComPtr<IVisualTreeServiceCallback>& callback
     );
 
-    void RemoveRootObjectFromLVT(_In_ IInspectable* root);
+    void RemoveRootObjectFromLVT(_In_ InstanceHandle rootHandle);
     void RemoveElementFromLVT(const std::shared_ptr<Diagnostics::RuntimeElement>& removedElement);
     void AddElementToLVT(const std::shared_ptr<Diagnostics::RuntimeElement>& addedElement, const std::shared_ptr<Diagnostics::RuntimeElement>& parentElement);
 

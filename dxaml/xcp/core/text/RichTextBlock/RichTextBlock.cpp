@@ -339,6 +339,7 @@ _Check_return_ HRESULT CRichTextBlock::SetValue(_In_ const SetValueParams& args)
 
         case KnownPropertyIndex::RichTextBlock_LineHeight:
         // Validate LineHeight property setting is > 0.
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateFloatValue after its conversion.
         {
             if (args.m_value.GetType() == valueFloat || args.m_value.GetType() == valueDouble)
             {
@@ -347,7 +348,7 @@ _Check_return_ HRESULT CRichTextBlock::SetValue(_In_ const SetValueParams& args)
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CDouble* pDouble = nullptr;
                 if (FAILED(DoPointerCast(pDouble, args.m_value)) ||
@@ -360,6 +361,7 @@ _Check_return_ HRESULT CRichTextBlock::SetValue(_In_ const SetValueParams& args)
         }
 
         case KnownPropertyIndex::RichTextBlock_MaxLines:
+        // Only a number can be checked here. Text, for example from a key frame, is checked in ValidateSignedValue after its conversion.
         {
             if (args.m_value.GetType() == valueSigned)
             {
@@ -368,7 +370,7 @@ _Check_return_ HRESULT CRichTextBlock::SetValue(_In_ const SetValueParams& args)
                     IFC_RETURN(E_INVALIDARG);
                 }
             }
-            else
+            else if (args.m_value.AsObject())
             {
                 const CInt32* pInt32 = nullptr;
                 if (FAILED(DoPointerCast(pInt32, args.m_value)) ||
@@ -1431,6 +1433,28 @@ _Check_return_ HRESULT CRichTextBlock::MeasureOverride(
     // check the property here to make sure it is current.
     IFC_RETURN(GetValueByIndex(KnownPropertyIndex::UIElement_HighContrastAdjustment, &highContrastAdjustment));
     IFC_RETURN(OnHighContrastAdjustmentChanged(static_cast<DirectUI::ElementHighContrastAdjustment>(highContrastAdjustment.AsEnum())));
+
+    // The host has to reformat the line even when only the inline child's baseline changes. As for a desired size change in
+    // CUIElement::MeasureInternal, don't tell it about changes caused by arrange or by a layout transition.
+    if (auto* container = do_pointer_cast<CInlineUIContainer>(GetLogicalParentNoRef());
+        container && !GetIsMeasureDuringArrange())
+    {
+        auto* parent = GetUIElementParentInternal();
+        if (auto* page = CTextAdapter::GetPageNode(parent))
+        {
+            float cachedWidth, cachedHeight, cachedBaseline;
+            container->GetChildLayoutCache(&cachedWidth, &cachedHeight, &cachedBaseline);
+
+            float baseline;
+            IFC_RETURN(GetBaselineOffset(&baseline));
+            auto* layoutManager = VisualTree::GetLayoutManagerForElement(this);
+            if (baseline != cachedBaseline && (!layoutManager || layoutManager->GetTransitioningElement() != this))
+            {
+                page->InvalidateMeasureKeepingElements();
+                parent->InvalidateMeasure();
+            }
+        }
+    }
 
     return S_OK;
 }

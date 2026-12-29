@@ -123,6 +123,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml::FrameworkElement^ draggedContainer = nullptr;
         Platform::String^ selectedNames[] = { L"Item 1", L"Item 2", L"Item 3" };
 
+        auto dragCompletedEvent = std::make_shared<Event>();
+        auto dragCompletedRegistration = CreateSafeEventRegistration(xaml_controls::ListViewBase, DragItemsCompleted);
+
         RunOnUIThread([&]()
         {
             listView = safe_cast<xaml_controls::ListView^>(xaml_markup::XamlReader::Load(
@@ -147,10 +150,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             draggedContainer = safe_cast<xaml::FrameworkElement^>(listView->ContainerFromIndex(2));
             VERIFY_IS_NOT_NULL(draggedContainer);
+
+            dragCompletedRegistration.Attach(listView, ref new wf::TypedEventHandler<xaml_controls::ListViewBase^, xaml_controls::DragItemsCompletedEventArgs^>(
+                [dragCompletedEvent](xaml_controls::ListViewBase^, xaml_controls::DragItemsCompletedEventArgs^)
+                {
+                    dragCompletedEvent->Set();
+                }));
         });
 
         LOG_OUTPUT(L"Dragging the three selected items further down the list...");
         TestServices::InputHelper->DragFromCenter(draggedContainer, 0, 200, 0.1);
+
+        // The system delivers the drop asynchronously, and WaitForIdle does not wait for it. The items are only moved when
+        // the drop arrives.
+        dragCompletedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
