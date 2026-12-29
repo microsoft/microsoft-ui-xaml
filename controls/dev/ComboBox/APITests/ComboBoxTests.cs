@@ -1726,18 +1726,32 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     var selectionBoxOnly = entries[selectionOnlyIndex];
                     Verify.IsFalse(rows.Contains(selectionBoxOnly), "Selected entry should only be realized for the selection box.");
 
-                    // Move that item into an existing realized row, change selection to clear the faceplate tracking,
-                    // then replace its old non-row slot.
-                    entries[targetRowIndex] = selectionBoxOnly;
-                    comboBox.SelectedIndex = nextSelectionIndex;
+                    // Insert a new selected ComboBoxItem into the realized row window while selectionOnlyIndex is selected
+                    // only for the selection box: SetContentPresenter removes selectionOnlyIndex between stage 0 and stage 1,
+                    // so the generator must recompute the inserted position and place the new item as a row.
+                    var insertedSelected = new ComboBoxItem { Content = "Inserted Selected", IsSelected = true };
+                    entries.Insert(targetRowIndex, insertedSelected);
                     Content.UpdateLayout();
 
-                    entries[selectionOnlyIndex] = new ComboBoxItem { Content = "New selection-only" };
+                    Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(insertedSelected),
+                        "Inserted selected ComboBoxItem must get a row in the panel even when an earlier selection-box-only item was removed.");
+                    Verify.AreEqual(targetRowIndex, comboBox.SelectedIndex);
+
+                    // Changing selection while closed must keep the inserted item realized as a row.
+                    comboBox.SelectedIndex = nextSelectionIndex + 1;
+                    Content.UpdateLayout();
+                    Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(insertedSelected),
+                        "Inserted item should stay a row after changing selection.");
+                    Verify.IsNotNull(comboBox.ContainerFromIndex(targetRowIndex),
+                        "Generator should keep the inserted row realized after changing selection.");
+
+                    // Move selectionBoxOnly into a realized row via Insert+RemoveAt as well.
+                    entries.Insert(targetRowIndex + 1, selectionBoxOnly);
+                    entries.RemoveAt(selectionOnlyIndex);
                     Content.UpdateLayout();
 
-                    canReopen = VerifyRowsMatchEntries(comboBox, entries, rowCountBefore, "after moving selection-box item to a row and replacing old slot");
+                    canReopen = VerifyRowsMatchEntries(comboBox, entries, rowCountBefore + 1, "after inserting selected item and moving selection-box item");
                     Verify.IsTrue(comboBox.ItemsPanelRoot.Children.Contains(selectionBoxOnly), "Moved item should remain a row in the panel.");
-                    Verify.AreEqual(nextSelectionIndex, comboBox.SelectedIndex);
                 });
 
                 if (canReopen)

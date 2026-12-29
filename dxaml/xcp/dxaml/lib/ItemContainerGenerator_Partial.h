@@ -447,6 +447,7 @@ namespace DirectUI
         INT m_iStartIndexForUIFromItem;
         // The container that OnItemReplaced is clearing only to prepare it again.
         xaml::IDependencyObject* m_pContainerToPrepareAgain = nullptr;
+        xaml::IDependencyObject* m_pLastRemovedContainer = nullptr;
         // weak reference to IGroupItem
         ctl::WeakRefPtr m_wrPeer;
         UINT m_nLevel;

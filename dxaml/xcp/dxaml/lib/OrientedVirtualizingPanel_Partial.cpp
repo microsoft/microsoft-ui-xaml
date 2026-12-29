@@ -1852,7 +1852,8 @@ OrientedVirtualizingPanel::OnItemsReplace(
         IFC(ItemContainerGenerator::PlaceRealizedChild(this, realizedIndex, spUIChild.Get()));
     }
 
-    IFC(MeasureChildForItemsChanged(spUIChild.Get()));
+    // Avoid measuring a newly generated container before OnItemReplaced calls PrepareItemContainer.
+    IFC(InvalidateMeasure());
 
 Cleanup:
     RRETURN(hr);

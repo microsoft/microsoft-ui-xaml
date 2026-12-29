@@ -1189,6 +1189,35 @@ ItemContainerGenerator::FindRealizedChildUnknownToGenerator(
     realizedIndex = -1;
     IFC_RETURN(pRealizedChildren->get_Size(&nCount));
 
+    // O(1) fast-path when OnItemRemoved / OnItemReplaced just unlinked a non-own container.
+    if (m_pLastRemovedContainer)
+    {
+        if (generatorPositionIndex >= 0 && generatorPositionIndex < static_cast<INT>(nCount))
+        {
+            ctl::ComPtr<xaml::IUIElement> spChild;
+            ctl::ComPtr<xaml::IDependencyObject> spChildAsDO;
+            IFC_RETURN(pRealizedChildren->GetAt(generatorPositionIndex, &spChild));
+            IFC_RETURN(spChild.As(&spChildAsDO));
+            if (spChildAsDO.Get() == m_pLastRemovedContainer)
+            {
+                realizedIndex = generatorPositionIndex;
+                return S_OK;
+            }
+        }
+        ctl::ComPtr<xaml::IUIElement> spRemovedAsUIE;
+        if (SUCCEEDED(m_pLastRemovedContainer->QueryInterface(IID_PPV_ARGS(&spRemovedAsUIE))) && spRemovedAsUIE)
+        {
+            UINT foundIndex = 0;
+            BOOLEAN found = FALSE;
+            IFC_RETURN(pRealizedChildren->IndexOf(spRemovedAsUIE.Get(), &foundIndex, &found));
+            if (found)
+            {
+                realizedIndex = static_cast<INT>(foundIndex);
+            }
+        }
+        return S_OK;
+    }
+
     for (INT i = MIN(generatorPositionIndex, static_cast<INT>(nCount) - 1); i >= 0; i--)
     {
         ctl::ComPtr<xaml::IUIElement> spChild;
@@ -2587,8 +2616,19 @@ ItemContainerGenerator::OnItemCollectionChanged(
             // isn't equal to the "not in use" special value.
             ASSERT(!(m_PositionFromNotify.Index == -1 && m_PositionFromNotify.Offset == -1));
 
-            // Tell layout what happened.  This is "stage 1".
-            IFC(RaiseItemsChanged(action, m_PositionFromNotify, 1, 0));
+            // Selection updates between stage 0 and stage 1 (for example ComboBox::SetContentPresenter
+            // removing an earlier selection-box-only container) can shift generator positions, so recompute for nIndex.
+            {
+                xaml_primitives::GeneratorPosition currentPosition = m_PositionFromNotify;
+                IFC(e->get_Index(&nIndex));
+                if (m_pItemMap)
+                {
+                    IFC(GeneratorPositionFromIndexImpl(static_cast<INT>(nIndex), &currentPosition));
+                }
+
+                // Tell layout what happened.  This is "stage 1".
+                IFC(RaiseItemsChanged(action, currentPosition, 1, 0));
+            }
 
             // Now m_PositionFromNotify is no longer in use, so set it back to the
             // "not in use" special value.
@@ -2747,7 +2787,13 @@ ItemContainerGenerator::OnItemRemoved(_In_ UINT nIndex)
     }
 
     // tell layout what happened
-    IFC_RETURN(RaiseItemsChanged(wfc::CollectionChange_ItemRemoved, position, 1, containerCount));
+    {
+        auto* const pPreviousRemoved = m_pLastRemovedContainer;
+        const bool isOwnItem = spContainer && ctl::query_interface_cast<xaml::IDependencyObject>(spItem.Get()).Get() == spContainer.Get();
+        m_pLastRemovedContainer = (spContainer && !isOwnItem) ? spContainer.Get() : nullptr;
+        auto resetRemovedGuard = wil::scope_exit([this, pPreviousRemoved]() { m_pLastRemovedContainer = pPreviousRemoved; });
+        IFC_RETURN(RaiseItemsChanged(wfc::CollectionChange_ItemRemoved, position, 1, containerCount));
+    }
 
     // unhook the container.  Do this after layout has (presumably) removed it from
     // the UI, so that it doesn't inherit DataContext falsely.
@@ -2854,7 +2900,13 @@ ItemContainerGenerator::OnItemReplaced(_In_ UINT nIndex)
             }
 
             // tell layout what happened
-            IFC_RETURN(RaiseItemsChanged(wfc::CollectionChange_ItemChanged, position, 1, 1));
+            {
+                auto* const pPreviousRemoved = m_pLastRemovedContainer;
+                const bool isOldOwnItem = spOldContainer && ctl::query_interface_cast<xaml::IDependencyObject>(spOldItem.Get()).Get() == spOldContainer.Get();
+                m_pLastRemovedContainer = (spOldContainer && !isOldOwnItem && spOldContainer.Get() != spNewContainer.Get()) ? spOldContainer.Get() : nullptr;
+                auto resetRemovedGuard = wil::scope_exit([this, pPreviousRemoved]() { m_pLastRemovedContainer = pPreviousRemoved; });
+                IFC_RETURN(RaiseItemsChanged(wfc::CollectionChange_ItemChanged, position, 1, 1));
+            }
 
             IFC_RETURN(UnlinkUnusedContainer(spOldItem.Get(), spOldContainer.Get()));
 
