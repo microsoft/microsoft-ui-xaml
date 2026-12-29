@@ -92,6 +92,8 @@ namespace DirectUI
 
         _Check_return_ HRESULT DisconnectFrameworkPeerCore() override;
 
+        _Check_return_ HRESULT OnPropertyChanged2(_In_ const PropertyChangedParams& args) override;
+
         _Check_return_ HRESULT ChangeVisualState(
             _In_ bool bUseTransitions) override;
 
@@ -134,7 +136,21 @@ namespace DirectUI
 
         _Check_return_ HRESULT RefreshItemsSource();
 
+        _Check_return_ HRESULT ForwardItemPropertiesToPresenter(
+            _In_ MenuFlyoutPresenter* pPresenter);
+
+        _Check_return_ HRESULT ForwardItemPropertyToPresenter(
+            _In_ MenuFlyoutPresenter* pPresenter,
+            _In_ KnownPropertyIndex propertyIndex);
+
+        _Check_return_ HRESULT GetEffectiveItemsSource(
+            _Outptr_result_maybenull_ IInspectable** ppItemsSource);
+
     private:
+        bool m_forwardedItemTemplate{ false };
+        bool m_forwardedItemTemplateSelector{ false };
+        bool m_forwardedItemContainerStyle{ false };
+        bool m_forwardedItemContainerStyleSelector{ false };
         // Collection of the sub menu item
         TrackerPtr<wfc::IVector<xaml_controls::MenuFlyoutItemBase*>> m_tpItems;
 

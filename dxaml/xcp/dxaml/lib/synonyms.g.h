@@ -408,6 +408,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutPresenter2 IMenuFlyoutPresenter2;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSeparator IMenuFlyoutSeparator;
     typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItem IMenuFlyoutSubItem;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IMenuFlyoutSubItemFeature_ExperimentalApi IMenuFlyoutSubItemFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IPage IPage;
     typedef ABI::Microsoft::UI::Xaml::Controls::IPageOverrides IPageOverrides;
     typedef ABI::Microsoft::UI::Xaml::Controls::IPanel IPanel;

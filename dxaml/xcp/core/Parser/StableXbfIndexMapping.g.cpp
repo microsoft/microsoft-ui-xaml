@@ -4519,6 +4519,11 @@ namespace Parser
         KnownPropertyIndex::MenuFlyout_ItemsSource,
         KnownPropertyIndex::MenuFlyout_ItemTemplate,
         KnownPropertyIndex::MenuFlyout_ItemTemplateSelector,
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyle,
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemContainerStyleSelector,
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemsSource,
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplate,
+        KnownPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -6291,7 +6296,12 @@ namespace Parser
         StableXbfPropertyIndex::MenuFlyoutPresenter_SystemBackdrop,
         StableXbfPropertyIndex::MenuFlyoutPresenter_TemplateSettings,
         StableXbfPropertyIndex::MenuFlyoutSubItem_Icon,
+        StableXbfPropertyIndex::MenuFlyoutSubItem_ItemContainerStyle,
+        StableXbfPropertyIndex::MenuFlyoutSubItem_ItemContainerStyleSelector,
         StableXbfPropertyIndex::MenuFlyoutSubItem_Items,
+        StableXbfPropertyIndex::MenuFlyoutSubItem_ItemsSource,
+        StableXbfPropertyIndex::MenuFlyoutSubItem_ItemTemplate,
+        StableXbfPropertyIndex::MenuFlyoutSubItem_ItemTemplateSelector,
         StableXbfPropertyIndex::MenuFlyoutSubItem_Text,
         StableXbfPropertyIndex::OrientedVirtualizingPanel_IsContainerGeneratedForInsert,
         StableXbfPropertyIndex::Page_BottomAppBar,

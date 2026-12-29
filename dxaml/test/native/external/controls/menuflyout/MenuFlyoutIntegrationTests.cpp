@@ -8636,6 +8636,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         };
 
+        ref class TestMenuFlyoutStyleSelector sealed : public xaml_controls::StyleSelector
+        {
+        public:
+            property xaml::Style^ HighlightedStyle;
+
+        protected:
+            xaml::Style^ SelectStyleCore(Platform::Object^ item, xaml::DependencyObject^ container) override
+            {
+                auto str = dynamic_cast<Platform::String^>(item);
+                return (str != nullptr && str == L"First") ? HighlightedStyle : nullptr;
+            }
+        };
+
         Platform::String^ S(const wchar_t* text)
         {
             return ref new Platform::String(text);
@@ -8737,6 +8750,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]() { VERIFY_ARE_EQUAL(S(L"AppOwnedContext"), safe_cast<Platform::String^>(detachedItem->DataContext)); });
     }
 
+    void MenuFlyoutIntegrationTests::ValidateItemsSourceWithItemTemplate()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            auto presenterItemStyle = MakeStyleWithSetter(L"Microsoft.UI.Xaml.Controls.ToggleMenuFlyoutItem", xaml::FrameworkElement::TagProperty, S(L"FromPresenterStyle"));
+            auto presenterStyle = MakeStyleWithSetter(L"Microsoft.UI.Xaml.Controls.MenuFlyoutPresenter", xaml_controls::ItemsControl::ItemContainerStyleProperty, presenterItemStyle);
+
+            auto source = ref new Platform::Collections::Vector<Platform::Object^>();
+            source->Append(S(L"Alpha"));
+            source->Append(S(L"Beta"));
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->MenuFlyoutPresenterStyle = presenterStyle;
+            menuFlyout->ItemTemplate = LoadDataTemplate(L"<ToggleMenuFlyoutItem Text='{Binding}' IsChecked='True' />");
+            menuFlyout->ItemsSource = source;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetCurrentPresenter();
+            VERIFY_IS_NOT_NULL(presenter);
+            VERIFY_ARE_EQUAL(2u, presenter->Items->Size);
+            auto toggle0 = dynamic_cast<xaml_controls::ToggleMenuFlyoutItem^>(presenter->ContainerFromIndex(0));
+            auto toggle1 = dynamic_cast<xaml_controls::ToggleMenuFlyoutItem^>(presenter->ContainerFromIndex(1));
+            VERIFY_IS_NOT_NULL(toggle0);
+            VERIFY_IS_NOT_NULL(toggle1);
+            VERIFY_ARE_EQUAL(S(L"Alpha"), toggle0->Text);
+            VERIFY_IS_TRUE(toggle0->IsChecked);
+            VERIFY_ARE_EQUAL(S(L"FromPresenterStyle"), safe_cast<Platform::String^>(toggle0->Tag));
+            VERIFY_ARE_EQUAL(S(L"Beta"), toggle1->Text);
+            VERIFY_IS_TRUE(toggle1->IsChecked);
+        });
+        FlyoutHelper::HideFlyout(menuFlyout);
+    }
+
     void MenuFlyoutIntegrationTests::ValidateItemsSourceWithItemTemplateSelector()
     {
         TestCleanupWrapper cleanup;
@@ -8790,6 +8845,420 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(3u, presenterPeer->GetChildren()->Size);
         });
         FlyoutHelper::HideFlyout(menuFlyout);
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateItemsSourceWithItemContainerStyleAndSelector()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml::Style^ itemStyle = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            itemStyle = MakeStyleWithSetter(L"Microsoft.UI.Xaml.Controls.MenuFlyoutItem", xaml::FrameworkElement::TagProperty, S(L"ContainerStyled"));
+
+            auto source = ref new Platform::Collections::Vector<Platform::Object^>();
+            source->Append(S(L"First"));
+            source->Append(ref new xaml_controls::MenuFlyoutSeparator());
+            source->Append(S(L"Second"));
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->ItemContainerStyle = itemStyle;
+            menuFlyout->ItemsSource = source;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetCurrentPresenter();
+            auto c0 = safe_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(0));
+            auto c1 = safe_cast<xaml_controls::MenuFlyoutSeparator^>(presenter->ContainerFromIndex(1));
+            auto c2 = safe_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(2));
+            VERIFY_ARE_EQUAL(S(L"ContainerStyled"), safe_cast<Platform::String^>(c0->Tag));
+            VERIFY_IS_NULL(c1->Style);
+            VERIFY_ARE_EQUAL(S(L"ContainerStyled"), safe_cast<Platform::String^>(c2->Tag));
+        });
+        FlyoutHelper::HideFlyout(menuFlyout);
+
+        RunOnUIThread([&]()
+        {
+            auto styleSelector = ref new TestMenuFlyoutStyleSelector();
+            styleSelector->HighlightedStyle = itemStyle;
+            menuFlyout->ItemContainerStyle = nullptr;
+            menuFlyout->ItemContainerStyleSelector = styleSelector;
+        });
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetCurrentPresenter();
+            VERIFY_ARE_EQUAL(itemStyle, safe_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(0))->Style);
+            VERIFY_IS_NULL(safe_cast<xaml_controls::MenuFlyoutItem^>(presenter->ContainerFromIndex(2))->Style);
+        });
+        FlyoutHelper::HideFlyout(menuFlyout);
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateSubItemItemsSourceWithItemTemplateAndDynamicUpdates()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ subItem = nullptr;
+        auto subSource = ref new Platform::Collections::Vector<Platform::Object^>();
+
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            subSource->Append(S(L"Recent 1"));
+            subSource->Append(S(L"Recent 2"));
+
+            subItem = ref new xaml_controls::MenuFlyoutSubItem();
+            subItem->Text = L"Open Recent";
+            subItem->ItemTemplate = LoadDataTemplate(L"<MenuFlyoutItem Text='{Binding}' />");
+            subItem->ItemsSource = subSource;
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Items->Append(subItem);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        TapSubMenuItem(subItem);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto subPresenter = GetCurrentPresenter();
+            VERIFY_IS_NOT_NULL(subPresenter);
+            VERIFY_ARE_EQUAL(2u, subPresenter->Items->Size);
+            VERIFY_ARE_EQUAL(S(L"Recent 1"), safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(0))->Text);
+            subSource->Append(S(L"Recent 3"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto subPresenter = GetCurrentPresenter();
+            VERIFY_ARE_EQUAL(3u, subPresenter->Items->Size);
+            VERIFY_ARE_EQUAL(S(L"Recent 3"), safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(2))->Text);
+        });
+        FlyoutHelper::HideFlyout(menuFlyout);
+
+        // Generated MenuFlyoutSubItem forwards its own row DataContext to its sub-presenter for inline child bindings.
+        xaml_controls::MenuFlyout^ boundMenu = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ generatedSub = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto outerSource = ref new Platform::Collections::Vector<Platform::Object^>();
+            outerSource->Append(S(L"RowContextValue"));
+            boundMenu = ref new xaml_controls::MenuFlyout();
+            boundMenu->ItemTemplate = LoadDataTemplate(
+                L"<MenuFlyoutSubItem Text='{Binding}'>"
+                L"  <MenuFlyoutItem Text='{Binding}' />"
+                L"</MenuFlyoutSubItem>");
+            boundMenu->ItemsSource = outerSource;
+        });
+        ShowMenuFlyout(boundMenu, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            generatedSub = safe_cast<xaml_controls::MenuFlyoutSubItem^>(GetCurrentPresenter()->ContainerFromIndex(0));
+            VERIFY_IS_NOT_NULL(generatedSub);
+        });
+        TapSubMenuItem(generatedSub);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            auto subPresenter = GetCurrentPresenter();
+            VERIFY_ARE_EQUAL(S(L"RowContextValue"), safe_cast<Platform::String^>(subPresenter->DataContext));
+            VERIFY_ARE_EQUAL(S(L"RowContextValue"), safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(0))->Text);
+        });
+        FlyoutHelper::HideFlyout(boundMenu);
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateItemsSourceEdgeCases()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+
+        // 1. Removing a generated MenuFlyoutSubItem while its submenu is open closes the submenu popup.
+        xaml_controls::MenuFlyout^ subMenuFlyout = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ openSub = nullptr;
+        auto subOuterSource = ref new Platform::Collections::Vector<Platform::Object^>();
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            subOuterSource->Append(S(L"SubRow"));
+            subOuterSource->Append(S(L"SiblingRow"));
+            subMenuFlyout = ref new xaml_controls::MenuFlyout();
+            subMenuFlyout->ItemTemplate = LoadDataTemplate(
+                L"<MenuFlyoutSubItem Text='{Binding}'>"
+                L"  <MenuFlyoutItem Text='Child' />"
+                L"</MenuFlyoutSubItem>");
+            subMenuFlyout->ItemsSource = subOuterSource;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(subMenuFlyout, button, 0, 0);
+        RunOnUIThread([&]() { openSub = safe_cast<xaml_controls::MenuFlyoutSubItem^>(GetCurrentPresenter()->ContainerFromIndex(0)); });
+        TapSubMenuItem(openSub);
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(button->XamlRoot)->Size);
+            subOuterSource->RemoveAt(0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(button->XamlRoot)->Size);
+            VERIFY_IS_FALSE(safe_cast<xaml_controls::ISubMenuOwner^>(openSub)->IsSubMenuOpen);
+        });
+        FlyoutHelper::HideFlyout(subMenuFlyout);
+
+        // 2. UIA Invoke whose Click handler removes its own row still dismisses the flyout.
+        xaml_controls::MenuFlyout^ invokeFlyout = nullptr;
+        auto invokeSource = ref new Platform::Collections::Vector<Platform::Object^>();
+        bool clickFired = false;
+        RunOnUIThread([&]()
+        {
+            invokeSource->Append(S(L"SelfRemove"));
+            invokeSource->Append(S(L"Keep"));
+            invokeFlyout = ref new xaml_controls::MenuFlyout();
+            invokeFlyout->ItemsSource = invokeSource;
+        });
+        ShowMenuFlyout(invokeFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto item0 = safe_cast<xaml_controls::MenuFlyoutItem^>(GetCurrentPresenter()->ContainerFromIndex(0));
+            item0->Click += ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                clickFired = true;
+                invokeSource->RemoveAt(0);
+            });
+            auto peer0 = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(item0);
+            auto invokeProvider = safe_cast<Microsoft::UI::Xaml::Automation::Provider::IInvokeProvider^>(peer0->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            invokeProvider->Invoke();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(clickFired);
+            VERIFY_IS_FALSE(invokeFlyout->IsOpen);
+        });
+
+        // 3. Keyboard accelerator on a templated ItemsSource item invokes while the flyout is open.
+        xaml_controls::MenuFlyout^ accelFlyout = nullptr;
+        bool accelInvoked = false;
+        RunOnUIThread([&]()
+        {
+            auto accelSource = ref new Platform::Collections::Vector<Platform::Object^>();
+            accelSource->Append(S(L"Save"));
+            accelFlyout = ref new xaml_controls::MenuFlyout();
+            accelFlyout->ItemTemplate = LoadDataTemplate(
+                L"<MenuFlyoutItem Text='{Binding}'>"
+                L"  <MenuFlyoutItem.KeyboardAccelerators>"
+                L"    <KeyboardAccelerator Key='C' Modifiers='Control' />"
+                L"  </MenuFlyoutItem.KeyboardAccelerators>"
+                L"</MenuFlyoutItem>");
+            accelFlyout->ItemsSource = accelSource;
+        });
+        ShowMenuFlyout(accelFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            auto item0 = safe_cast<xaml_controls::MenuFlyoutItem^>(GetCurrentPresenter()->ContainerFromIndex(0));
+            item0->Click += ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^) { accelInvoked = true; });
+        });
+        TestServices::KeyboardHelper->PressKeySequence(L"$d$_ctrlscan#$d$_c#$u$_c#$u$_ctrlscan");
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(accelInvoked);
+            if (accelFlyout->IsOpen) { accelFlyout->Hide(); }
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateSubItemMixedItemsSourceOpenRecent()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::MenuFlyout^ menuFlyout = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ openRecentSub = nullptr;
+        auto mixedSource = ref new Platform::Collections::Vector<Platform::Object^>();
+        bool clearInvoked = false;
+
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            auto clearItem = ref new xaml_controls::MenuFlyoutItem();
+            clearItem->Text = L"Clear Menu";
+            clearItem->Click += ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                clearInvoked = true;
+                // Remove the two recent-file data items while keeping separator + Clear Menu.
+                mixedSource->RemoveAt(0);
+                mixedSource->RemoveAt(0);
+            });
+
+            mixedSource->Append(S(L"Report.docx"));
+            mixedSource->Append(S(L"Budget.xlsx"));
+            mixedSource->Append(ref new xaml_controls::MenuFlyoutSeparator());
+            mixedSource->Append(clearItem);
+
+            openRecentSub = ref new xaml_controls::MenuFlyoutSubItem();
+            openRecentSub->Text = L"Open Recent";
+            openRecentSub->ItemTemplate = LoadDataTemplate(L"<MenuFlyoutItem Text='{Binding}' />");
+            openRecentSub->ItemsSource = mixedSource;
+
+            menuFlyout = ref new xaml_controls::MenuFlyout();
+            menuFlyout->Items->Append(openRecentSub);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(menuFlyout, button, 0, 0);
+        TapSubMenuItem(openRecentSub);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto subPresenter = GetCurrentPresenter();
+            VERIFY_IS_NOT_NULL(subPresenter);
+            VERIFY_ARE_EQUAL(4u, subPresenter->Items->Size);
+            VERIFY_ARE_EQUAL(S(L"Report.docx"), safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(0))->Text);
+            VERIFY_ARE_EQUAL(S(L"Budget.xlsx"), safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(1))->Text);
+            VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::MenuFlyoutSeparator^>(subPresenter->ContainerFromIndex(2)));
+            auto clearContainer = safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(3));
+            VERIFY_ARE_EQUAL(S(L"Clear Menu"), clearContainer->Text);
+
+            // Insert a new recent file dynamically before invoking Clear Menu.
+            mixedSource->InsertAt(0, S(L"Slides.pptx"));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto subPresenter = GetCurrentPresenter();
+            VERIFY_ARE_EQUAL(5u, subPresenter->Items->Size);
+            VERIFY_ARE_EQUAL(S(L"Slides.pptx"), safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(0))->Text);
+
+            auto clearContainer = safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(4));
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(clearContainer);
+            auto invoke = safe_cast<Microsoft::UI::Xaml::Automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            invoke->Invoke();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(clearInvoked);
+            VERIFY_IS_FALSE(menuFlyout->IsOpen);
+            VERIFY_ARE_EQUAL(3u, mixedSource->Size);
+        });
+    }
+
+    void MenuFlyoutIntegrationTests::ValidateSubMenuSelfRemovalAndSplitItemBinding()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+
+        // 1. Invoking a submenu item inside a data-bound MenuFlyoutSubItem whose handler removes its own parent row dismisses the menu.
+        xaml_controls::MenuFlyout^ subMenuFlyout = nullptr;
+        xaml_controls::MenuFlyoutSubItem^ boundSub = nullptr;
+        auto outerSource = ref new Platform::Collections::Vector<Platform::Object^>();
+        bool deleteClicked = false;
+
+        RunOnUIThread([&]()
+        {
+            button = SetupBindingTestButton();
+            outerSource->Append(S(L"RemovableRow"));
+            outerSource->Append(S(L"OtherRow"));
+
+            subMenuFlyout = ref new xaml_controls::MenuFlyout();
+            subMenuFlyout->ItemTemplate = LoadDataTemplate(
+                L"<MenuFlyoutSubItem Text='{Binding}'>"
+                L"  <MenuFlyoutItem Text='Delete' />"
+                L"</MenuFlyoutSubItem>");
+            subMenuFlyout->ItemsSource = outerSource;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ShowMenuFlyout(subMenuFlyout, button, 0, 0);
+        RunOnUIThread([&]() { boundSub = safe_cast<xaml_controls::MenuFlyoutSubItem^>(GetCurrentPresenter()->ContainerFromIndex(0)); });
+        TapSubMenuItem(boundSub);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto subPresenter = GetCurrentPresenter();
+            auto deleteItem = safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(0));
+            deleteItem->Click += ref new xaml::RoutedEventHandler([&](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                deleteClicked = true;
+                outerSource->RemoveAt(0);
+            });
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(deleteItem);
+            auto invoke = safe_cast<Microsoft::UI::Xaml::Automation::Provider::IInvokeProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Invoke));
+            invoke->Invoke();
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(deleteClicked);
+            VERIFY_IS_FALSE(subMenuFlyout->IsOpen);
+            VERIFY_ARE_EQUAL(0u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(button->XamlRoot)->Size);
+        });
+
+        // 2. Templated SplitMenuFlyoutItem forwards row DataContext to its sub-presenter and closes its submenu popup when removed.
+        xaml_controls::MenuFlyout^ splitFlyout = nullptr;
+        xaml_controls::SplitMenuFlyoutItem^ boundSplit = nullptr;
+        auto splitSource = ref new Platform::Collections::Vector<Platform::Object^>();
+
+        RunOnUIThread([&]()
+        {
+            splitSource->Append(S(L"SplitRowContext"));
+            splitSource->Append(S(L"SecondSplit"));
+
+            splitFlyout = ref new xaml_controls::MenuFlyout();
+            splitFlyout->ItemTemplate = LoadDataTemplate(
+                L"<SplitMenuFlyoutItem Text='{Binding}'>"
+                L"  <MenuFlyoutItem Text='{Binding}' />"
+                L"</SplitMenuFlyoutItem>");
+            splitFlyout->ItemsSource = splitSource;
+        });
+        ShowMenuFlyout(splitFlyout, button, 0, 0);
+        RunOnUIThread([&]()
+        {
+            boundSplit = safe_cast<xaml_controls::SplitMenuFlyoutItem^>(GetCurrentPresenter()->ContainerFromIndex(0));
+            VERIFY_IS_NOT_NULL(boundSplit);
+            safe_cast<xaml_controls::ISubMenuOwner^>(boundSplit)->OpenSubMenu(wf::Point(200.0f, 100.0f));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto popups = xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(button->XamlRoot);
+            VERIFY_ARE_EQUAL(2u, popups->Size);
+            auto subPresenter = dynamic_cast<xaml_controls::MenuFlyoutPresenter^>(popups->GetAt(0)->Child);
+            if (subPresenter == nullptr || subPresenter->Items->Size != 1u)
+            {
+                subPresenter = safe_cast<xaml_controls::MenuFlyoutPresenter^>(popups->GetAt(1)->Child);
+            }
+            VERIFY_ARE_EQUAL(S(L"SplitRowContext"), safe_cast<Platform::String^>(subPresenter->DataContext));
+            VERIFY_ARE_EQUAL(S(L"SplitRowContext"), safe_cast<xaml_controls::MenuFlyoutItem^>(subPresenter->ContainerFromIndex(0))->Text);
+
+            // Removing the SplitMenuFlyoutItem row while its submenu is open closes the submenu popup.
+            splitSource->RemoveAt(0);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1u, xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(button->XamlRoot)->Size);
+            VERIFY_IS_FALSE(safe_cast<xaml_controls::ISubMenuOwner^>(boundSplit)->IsSubMenuOpen);
+        });
+        FlyoutHelper::HideFlyout(splitFlyout);
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::MenuFlyout

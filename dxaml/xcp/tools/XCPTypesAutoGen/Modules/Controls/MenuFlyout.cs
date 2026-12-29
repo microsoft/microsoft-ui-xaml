@@ -181,6 +181,7 @@ namespace Microsoft.UI.Xaml.Controls
     [FrameworkTypePattern]
     [Implements(typeof(Microsoft.UI.Xaml.Controls.ISubMenuOwner))]
     [Guids(ClassGuid = "cb6688cb-2d2c-4270-9a0b-32cf8d447c9c")]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     public sealed class MenuFlyoutSubItem
      : Microsoft.UI.Xaml.Controls.MenuFlyoutItemBase
     {
@@ -201,6 +202,41 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         public Microsoft.UI.Xaml.Controls.IconElement Icon
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Windows.Foundation.Object ItemsSource
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Microsoft.UI.Xaml.DataTemplate ItemTemplate
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Microsoft.UI.Xaml.Controls.DataTemplateSelector ItemTemplateSelector
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Microsoft.UI.Xaml.Style ItemContainerStyle
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        public Microsoft.UI.Xaml.Controls.StyleSelector ItemContainerStyleSelector
         {
             get;
             set;
