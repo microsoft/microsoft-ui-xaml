@@ -300,6 +300,13 @@ also matching legacy manifest events. Snapshot checks cover allocator deltas,
 named graphics resources, untracked versus observed lifetimes, four-group
 classification, missing captures and full-range 64-bit graphics comparisons.
 They also run the Copilot plugin server's checks (see Copilot plugin below).
+
+After building native payloads, run the CPU normalization checks with
+`dotnet run --project .\WinUIProfiler.Tests\WinUIProfiler.Tests.csproj -- --cpu-normalization-tests .\WinUIProfiler.Native\bin\x64\Release\WinUIProfiler.Native.dll`.
+Short-interval disagreement between independently updated kernel, idle and interrupt
+counters produces an explicitly missing **Partial** CPU sample, not a connection
+failure or a clamped percentage. Invalid ABI headers and arithmetic overflow still fail.
+
 DirectX checks cover device/resource event selection, allocation ownership
 (including frees written by System or DWM, late frees after handle reuse,
 out-of-order Starts and allocations shared through rundown),

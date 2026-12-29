@@ -56,7 +56,10 @@ SizeOf<CpuResult>());
             GC.KeepAlive(module);
             if (result != 0)
             {
-                throw new COMException("The native CPU normalizer rejected its ABI input.", unchecked((int)result));
+                throw new COMException(
+                    $"The native CPU normalizer rejected its input (0x{result:X8}; " +
+                    $"status {(uint)current.Snapshot.Status}; groups {current.Snapshot.GroupCount}/" +
+                    $"{current.Snapshot.ExpectedGroupCount}; baseline {hasBaseline}).", unchecked((int)result));
             }
 
             var sample = CpuMetricCodec.Decode(in normalized, target);

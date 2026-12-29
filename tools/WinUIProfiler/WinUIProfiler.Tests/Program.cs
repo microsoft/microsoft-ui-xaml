@@ -47,6 +47,12 @@ if (args is ["--metric-integration", var metricTarget, var metricPayloads, var m
     return;
 }
 
+if (args is ["--cpu-normalization-tests", var cpuLibrary])
+{
+    await CpuNormalizationTests.RunAsync(Path.GetFullPath(cpuLibrary));
+    return;
+}
+
 if (args is ["--metric-tests"])
 {
     await MetricHistoryTests.RunAsync();
