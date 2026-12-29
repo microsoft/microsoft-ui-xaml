@@ -1680,6 +1680,10 @@ OrientedVirtualizingPanel::OnItemsAdd(
     {
         BOOLEAN newlyRealized = FALSE;
         BOOLEAN visualOrderChanged = FALSE;
+        ctl::ComPtr<xaml::IDependencyObject> spExistingContainer;
+        IFC(spGenerator->ContainerFromIndex(itemIndex, &spExistingContainer));
+        const bool wasAlreadyRealized = spExistingContainer != nullptr;
+
         IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
 
         IFC(spGenerator->GenerateNext(&newlyRealized, &spChildAsDO));
@@ -1726,15 +1730,15 @@ OrientedVirtualizingPanel::OnItemsAdd(
             position.Index = realizedIndex;
         }
 
-        bool isItemOfItsOwn = false;
-        IFC(IsItemOfItsOwn(spGenerator.Get(), spChildAsDO.Get(), isItemOfItsOwn));
-        if (!newlyRealized && (isItemOfItsOwn || !InRecyclingMode()))
+        if (wasAlreadyRealized)
         {
+            // The generator already had a prepared container at this index (for example from the selection box).
             IFC(ItemContainerGenerator::PlaceRealizedChild(this, position.Index, spUIChild.Get()));
         }
         else
         {
-            IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized, visualOrderChanged));
+            // Newly generated or recycled for this index: insert and prepare in both Recycling and Standard modes.
+            IFC(AddContainerFromGenerator(NULL, position.Index, spUIChild.Get(), newlyRealized || !InRecyclingMode(), visualOrderChanged));
         }
         m_iFirstVisibleChildIndex = MAX(0, m_iFirstVisibleChildIndex);
 
