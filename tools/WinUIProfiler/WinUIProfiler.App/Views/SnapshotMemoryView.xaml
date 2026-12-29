@@ -81,9 +81,17 @@
             </DataTemplate>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid>
-        <TextBlock x:Name="MissingText" TextWrapping="Wrap" Visibility="Collapsed" />
-        <Grid x:Name="Body" RowSpacing="12" Visibility="Collapsed">
+    <Grid RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <SelectorBar x:Name="Domain" x:Uid="SnapshotMemoryDomain" SelectionChanged="Domain_SelectionChanged">
+            <SelectorBarItem x:Uid="SnapshotMemoryCpu" IsSelected="True" />
+            <SelectorBarItem x:Name="GpuDomain" x:Uid="SnapshotMemoryGpu" />
+        </SelectorBar>
+        <TextBlock x:Name="MissingText" Grid.Row="1" TextWrapping="Wrap" IsTextSelectionEnabled="True" Visibility="Collapsed" />
+        <Grid x:Name="Body" Grid.Row="1" RowSpacing="12" Visibility="Collapsed">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />

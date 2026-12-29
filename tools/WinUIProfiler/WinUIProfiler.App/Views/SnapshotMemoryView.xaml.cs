@@ -36,14 +36,15 @@ public sealed class SnapshotMemoryDetailSection(SnapshotMemorySection section)
     public IReadOnlyList<SnapshotMemoryDetailLine> Lines { get; } = [.. section.Lines.Select(line => new SnapshotMemoryDetailLine(line))];
 }
 
-// Where the private working set of a snapshot went. All figures come from SnapshotMemoryData, as on the command line.
+// Where the private working set and the GPU memory of a snapshot went. All figures come from SnapshotMemoryData, as on the command line.
 public sealed partial class SnapshotMemoryView : UserControl
 {
     private const int Segments = 8;
     private readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader strings = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly Dictionary<SnapshotMemoryItem, TreeViewNode> nodes = [];
-    private SnapshotMemoryData? data;
+    private SnapshotMemoryData? data; // the one that is shown
+    private SnapshotMemoryData? cpu, gpu;
     private SnapshotMemoryGrouping? grouping;
 
     // Asks for an element of the XAML tree, by its ID in the snapshot.
@@ -60,14 +61,93 @@ public sealed partial class SnapshotMemoryView : UserControl
 
     public void Show(SnapshotMemoryData memory)
     {
-        data = memory;
-        if (memory.Missing is { } missing)
+        cpu = memory;
+        ShowDomain();
+    }
+
+    // The session is read in the background, so this comes later.
+    public void ShowGpu(SnapshotMemoryData memory)
+    {
+        gpu = memory;
+        ShowDomain();
+    }
+
+    private void Domain_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        // It is also raised while the view is created.
+        if (cpu is not null) ShowDomain();
+    }
+
+    private void ShowDomain()
+    {
+        var isGpu = Domain.SelectedItem == GpuDomain;
+        var selected = isGpu ? gpu : cpu;
+        if (selected is not null && selected == data) return;
+        Clear();
+        if (selected is null)
         {
-            MissingText.Text = missing;
-            MissingText.Visibility = Visibility.Visible;
+            if (isGpu) ShowMissing(Text("SnapshotMemoryGpuLoading"));
             return;
         }
 
+        data = selected;
+        AutomationProperties.SetItemStatus(Domain, $"domain={(isGpu ? "gpu" : "cpu")};missing={selected.Missing is not null}");
+        if (selected.Missing is { } missing)
+        {
+            ShowMissing(missing);
+            return;
+        }
+
+        if (isGpu) ShowGpuTotals(selected);
+        else ShowCpuTotals(selected);
+        ShowBar(selected);
+        Notes.Header = Format("SnapshotMemoryNotesFormat", selected.Notes.Count);
+        Notes.Visibility = selected.Notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Notes.IsExpanded = selected.Ledger?.Status == MemoryLedger.Partial;
+        NotesText.Text = string.Join(Environment.NewLine, selected.Notes);
+        foreach (var item in selected.Groupings) GroupBy.Items.Add(GroupingItem(item.Id, Text($"SnapshotMemoryGroup_{item.Id}")));
+        Body.Visibility = Visibility.Visible;
+        GroupBy.SelectedIndex = 0;
+    }
+
+    private void ShowMissing(string text)
+    {
+        MissingText.Text = text;
+        MissingText.Visibility = Visibility.Visible;
+    }
+
+    private void Clear()
+    {
+        data = null;
+        grouping = null;
+        MissingText.Visibility = Body.Visibility = Visibility.Collapsed;
+        GroupBy.Items.Clear();
+        nodes.Clear();
+        Rows.RootNodes.Clear();
+        ShowDetails(null);
+        FindStatus.Text = "";
+        Bar.Children.Clear();
+        Bar.ColumnDefinitions.Clear();
+        Legend.Children.Clear();
+        Legend.ColumnDefinitions.Clear();
+        Legend.RowDefinitions.Clear();
+    }
+
+    private void ShowGpuTotals(SnapshotMemoryData memory)
+    {
+        Totals.Text = Format("SnapshotMemoryGpuTotalsFormat", Kilobytes(memory.GpuUsageBytes), Kilobytes(memory.TotalBytes),
+            SignedKilobytes(memory.TotalBytes - memory.GpuUsageBytes));
+        AutomationProperties.SetItemStatus(Totals, $"usage={memory.GpuUsageBytes};total={memory.TotalBytes};unknown={memory.GpuUnknownBytes}");
+        string Part(long bytes) => Format("SnapshotMemoryGpuPartFormat", Kilobytes(bytes),
+            (100.0 * bytes / Math.Max(1, memory.TotalBytes)).ToString("N1", CultureInfo.CurrentCulture));
+        CoverageText.Text = $"{Format("SnapshotMemoryGpuSharesFormat", Part(memory.GpuResourceBytes), Part(memory.GpuDriverBytes), Part(memory.GpuUnknownBytes))} " +
+            string.Join(" ", memory.Gpu!.Usage.Select(usage => Format(usage.SegmentGroup == 0 ? "SnapshotMemoryGpuLocalFormat" : "SnapshotMemoryGpuNonLocalFormat",
+                usage.Adapter, Kilobytes(usage.Bytes))));
+        EarlyText.Visibility = StacksText.Visibility = Visibility.Collapsed;
+    }
+
+    private void ShowCpuTotals(SnapshotMemoryData memory)
+    {
         var ledger = memory.Ledger!;
         Totals.Text = ledger.CounterBefore is { } counter
             ? Format("SnapshotMemoryTotalsFormat", Kilobytes(counter), Kilobytes(ledger.TotalBytes), SignedKilobytes(ledger.TotalBytes - counter))
@@ -79,20 +159,14 @@ public sealed partial class SnapshotMemoryView : UserControl
         StacksText.Visibility = memory.NoStacksReason is null ? Visibility.Collapsed : Visibility.Visible;
         StacksText.Text = memory.NoStacksReason is { } reason ? Format("SnapshotMemoryNoStacksFormat", reason) : "";
         if (memory.StacksWereOff) StacksText.Text += " " + Text("SnapshotMemoryStacksHowTo");
-        ShowBar(memory);
-        Notes.Header = Format("SnapshotMemoryNotesFormat", memory.Notes.Count);
-        Notes.Visibility = memory.Notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        Notes.IsExpanded = ledger.Status == MemoryLedger.Partial;
-        NotesText.Text = string.Join(Environment.NewLine, memory.Notes);
-        foreach (var item in memory.Groupings) GroupBy.Items.Add(GroupingItem(item.Id, Text($"SnapshotMemoryGroup_{item.Id}")));
-        Body.Visibility = Visibility.Visible;
-        GroupBy.SelectedIndex = 0;
     }
 
     // Opens the row of an element of the XAML tree.
     public bool ShowElement(ulong treeNode)
     {
-        if (data?.FindElement(treeNode) is not { } found) return false;
+        if (cpu?.FindElement(treeNode) is not { } found) return false;
+        Domain.SelectedItem = Domain.Items[0];
+        ShowDomain();
         Select(found.Grouping, found.Item);
         return true;
     }

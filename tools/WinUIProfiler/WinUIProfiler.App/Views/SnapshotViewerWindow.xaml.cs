@@ -85,7 +85,7 @@ public sealed partial class SnapshotViewerWindow : Window
             ResourceSnapshot.Visibility = Visibility.Visible;
             Memory.Show(Data.Memory);
             Tabs.Visibility = Visibility.Visible;
-            await Task.WhenAll(ResourceSnapshot.Textures.ShowAsync(null, null, Entry, Data, token),
+            await Task.WhenAll(ShowGpuMemoryAsync(token), ResourceSnapshot.Textures.ShowAsync(null, null, Entry, Data, token),
                 ResourceSnapshot.Composition.ShowAsync(Entry, Data, token));
         }
         catch (OperationCanceledException) when (closed) { }
@@ -95,6 +95,12 @@ public sealed partial class SnapshotViewerWindow : Window
             if (!closed) { LoadError.Message = error.Message; LoadError.IsOpen = true; }
         }
         finally { if (!closed) (Loading.IsActive, Loading.Visibility) = (false, Visibility.Collapsed); }
+    }
+
+    private async Task ShowGpuMemoryAsync(CancellationToken token)
+    {
+        var memory = await Task.Run(() => Data!.ReadGpuMemory(Entry.Saved.SessionPath, token), token);
+        if (!closed) Memory.ShowGpu(memory);
     }
 
     private void AddRoots(TreeView tree, SnapshotTreeKind kind)

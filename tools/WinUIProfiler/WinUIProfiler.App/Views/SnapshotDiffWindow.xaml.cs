@@ -84,11 +84,18 @@ public sealed partial class SnapshotDiffWindow : Window
             UpdateNoDifferences();
             Memory.Show(data.Memory);
             Tabs.Visibility = Visibility.Visible;
-            await ResourceSnapshot.Textures.ShowAsync(before, data.Before, after, data.After, token);
+            await Task.WhenAll(ShowGpuMemoryAsync(token), ResourceSnapshot.Textures.ShowAsync(before, data.Before, after, data.After, token));
         }
         catch (OperationCanceledException) when (closed) { }
         catch (Exception error) { ReportError(error); }
         finally { if (!closed) Loading.IsActive = false; }
+    }
+
+    private async Task ShowGpuMemoryAsync(CancellationToken token)
+    {
+        var comparison = await Task.Run(() => new SnapshotMemoryComparison(data!.Before, data.Before.ReadGpuMemory(before.Saved.SessionPath, token),
+            data.After, data.After.ReadGpuMemory(after.Saved.SessionPath, token)), token);
+        if (!closed) Memory.ShowGpu(comparison);
     }
 
     private void UpdateNoDifferences() =>

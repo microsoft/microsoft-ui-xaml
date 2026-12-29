@@ -23,11 +23,12 @@ public sealed class SnapshotMemoryChangeLabel(SnapshotMemoryChange item, string 
     public override string ToString() => $"{Name}, {Before}, {After}, {Change}{(Count.Length > 0 ? $", {Count}" : "")}";
 }
 
-// What changed in the private working set between two snapshots of one run of the process.
+// What changed in the private working set and the GPU memory between two snapshots of one run of the process.
 public sealed partial class SnapshotMemoryDiffView : UserControl
 {
     private readonly Microsoft.Windows.ApplicationModel.Resources.ResourceLoader strings = new();
-    private SnapshotMemoryComparison? data;
+    private SnapshotMemoryComparison? data; // the one that is shown
+    private SnapshotMemoryComparison? cpu, gpu;
 
     public SnapshotMemoryDiffView() => InitializeComponent();
 
@@ -36,7 +37,41 @@ public sealed partial class SnapshotMemoryDiffView : UserControl
 
     public void Show(SnapshotMemoryComparison comparison)
     {
+        cpu = comparison;
+        ShowDomain();
+    }
+
+    public void ShowGpu(SnapshotMemoryComparison comparison)
+    {
+        gpu = comparison;
+        ShowDomain();
+    }
+
+    private void Domain_SelectionChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
+        // It is also raised while the view is created.
+        if (cpu is not null) ShowDomain();
+    }
+
+    private void ShowDomain()
+    {
+        var isGpu = Domain.SelectedItem == GpuDomain;
+        var comparison = isGpu ? gpu : cpu;
+        if (comparison is not null && comparison == data) return;
+        data = null;
+        MissingText.Visibility = Body.Visibility = Visibility.Collapsed;
+        GroupBy.Items.Clear();
+        Rows.RootNodes.Clear();
+        if (comparison is null)
+        {
+            if (!isGpu) return;
+            MissingText.Text = Text("SnapshotMemoryGpuLoading");
+            MissingText.Visibility = Visibility.Visible;
+            return;
+        }
+
         data = comparison;
+        AutomationProperties.SetItemStatus(Domain, $"domain={(isGpu ? "gpu" : "cpu")};missing={comparison.Missing is not null}");
         if (comparison.Missing is { } missing)
         {
             MissingText.Text = missing;
