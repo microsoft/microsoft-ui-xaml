@@ -62,7 +62,7 @@ internal static class WarpMemoryCheck
             if (!own && ImageOf(words[0]) is null or { Warp: true }) continue;
             for (var i = 0; i < candidates.Length; i++)
             {
-                if (words.IndexOfAnyInRange(candidates[i], candidates[i] + ReservedBytes - 1) < 0) continue;
+                if (!PointsInto(words, candidates[i])) continue;
                 if (own) counts[i].Warp++;
                 else counts[i].Other++;
             }
@@ -76,6 +76,17 @@ internal static class WarpMemoryCheck
 
         // An allocation that was freed in the meantime, and maybe replaced by a smaller one, says nothing.
         return [.. candidates.Select((allocation, i) => new WarpRegion(allocation, reservation(allocation), counts[i].Warp, counts[i].Other))];
+    }
+
+    // Next to a multiple of 4 GB, a small 32-bit number beside the upper half of an old pointer looks like an address. It says nothing.
+    private static bool PointsInto(ReadOnlySpan<ulong> words, ulong allocation)
+    {
+        for (int i; (i = words.IndexOfAnyInRange(allocation, allocation + ReservedBytes - 1)) >= 0; words = words[(i + 1)..])
+        {
+            if ((uint)words[i] > ushort.MaxValue) return true;
+        }
+
+        return false;
     }
 
     private static unsafe bool IsWarp(LedgerMapping mapping) =>

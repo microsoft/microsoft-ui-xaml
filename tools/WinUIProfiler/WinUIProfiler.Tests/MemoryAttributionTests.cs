@@ -251,7 +251,7 @@ internal static class MemoryAttributionTests
     // Memory that the kernel allocated for WARP has no tag or call stack. The WARP objects that point into it show whose it is.
     private static void WarpMemory()
     {
-        const ulong Warp = 0x70000000, First = 0x100000000, Second = 0x200000000, Small = 0x300000000, Tagged = 0x400000000, Header = 0xBAD;
+        const ulong Warp = 0x70000000, First = 0x110000000, Second = 0x210000000, Small = 0x300000000, Tagged = 0x400000000, Header = 0xBAD;
         const int Objects = WarpMemoryCheck.MinimumObjects;
         var blocks = Enumerable.Range(0, 3 * Objects).Select(i => Block(Heap + (ulong)i * 0x40, 48)).ToArray();
         var native = Capture(
@@ -292,6 +292,13 @@ internal static class MemoryAttributionTests
         Require(value.Coverage == without.Coverage with { InferredBytes = 10 * 4096 } && value.Coverage.LayerPercentWithInferred > value.Coverage.LayerPercent &&
             value.Coverage.DetailPercentWithInferred > value.Coverage.DetailPercent, "Inferred memory must change only the second coverage figure.");
         Require(MemoryLedgerCollector.Summarize(Build(native, warp: regions).Ledger).Attribution!.Coverage == value.Coverage, "A cut ledger keeps the inferred bytes.");
+
+        // A small number after the upper half of an old pointer must not count, and must not hide a real pointer behind it.
+        const ulong Boundary = 0x500000000;
+        var atBoundary = Run(native with { Regions = [.. native.Regions, Region(Boundary, LedgerCategory.Other, 10)] },
+            i => i < Objects ? [Header, 0, Warp + 0x500, Boundary + 1, Boundary + 0x20000] : i == Objects ? [D3D + 0x500, Boundary, Boundary + 0x20000] : [D3D + 0x500, Boundary + 0xFFFF]);
+        Require(atBoundary.Single(region => region.Allocation == Boundary) is { WarpObjects: Objects, OtherObjects: 1 } && WarpMemoryCheck.Choose(atBoundary).Found == Boundary,
+            $"Numbers that only look like addresses must not hide WARP's memory: {string.Join("; ", atBoundary)}");
 
         void Unclear(string what, WarpRegion[] found, params ulong[] noted)
         {
