@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -505,7 +506,8 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     {
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
-        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ILoopingSelectorPanelFactory2")]
+        [feature(Feature_ExperimentalApi)]
+        [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ILoopingSelectorPanelFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] LoopingSelectorPanel();
         }
