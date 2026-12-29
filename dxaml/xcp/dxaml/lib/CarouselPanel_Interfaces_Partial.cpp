@@ -73,17 +73,40 @@ Cleanup:
     RRETURN(hr);
 }
 
+namespace
+{
+    DOUBLE GetCoercedCarouselPendingOffset(
+        _In_ DOUBLE pendingOffset,
+        _In_ DOUBLE minOffset,
+        _In_ DOUBLE extent,
+        _In_ DOUBLE viewport,
+        _In_ BOOLEAN clampUpperBound)
+    {
+        const DOUBLE safeMin = (!DoubleUtil::IsNaN(minOffset) && !DoubleUtil::IsInfinity(minOffset)) ? minOffset : 0.0;
+        const DOUBLE safeOffset = (!DoubleUtil::IsNaN(pendingOffset) && !DoubleUtil::IsInfinity(pendingOffset)) ? pendingOffset : safeMin;
+        if (!clampUpperBound)
+        {
+            return DoubleUtil::Max(safeMin, safeOffset);
+        }
+        const DOUBLE safeExtent = (!DoubleUtil::IsNaN(extent) && !DoubleUtil::IsInfinity(extent) && extent > 0.0) ? extent : 0.0;
+        const DOUBLE safeViewport = (!DoubleUtil::IsNaN(viewport) && !DoubleUtil::IsInfinity(viewport) && viewport > 0.0) ? viewport : 0.0;
+        const DOUBLE maxOffset = DoubleUtil::Max(safeMin, safeExtent - safeViewport);
+        return DoubleUtil::Max(safeMin, DoubleUtil::Min(safeOffset, maxOffset));
+    }
+}
+
 // Scroll content by one page to the top.
 // Subclasses can override this method and call SetVerticalOffset to change
 // the behavior of what "page" means.
 _Check_return_ HRESULT CarouselPanel::PageUpImpl()
 {
     HRESULT hr = S_OK;
-    DOUBLE offset = 0.0;
+    DOUBLE extent = 0.0;
     DOUBLE viewport = 0.0;
-    IFC(get_VerticalOffset(&offset));
+    IFC(get_ExtentHeight(&extent));
     IFC(get_ViewportHeight(&viewport));
-    IFC(SetVerticalOffset(offset - viewport));
+    const DOUBLE origin = GetCoercedCarouselPendingOffset(m_ScrollData.get_OffsetY(), m_ScrollData.m_MinOffset.Y, extent, viewport, !m_bShouldCarousel);
+    IFC(SetVerticalOffset(origin - viewport));
 
 Cleanup:
     RRETURN(hr);
@@ -95,11 +118,12 @@ Cleanup:
 _Check_return_ HRESULT CarouselPanel::PageDownImpl()
 {
     HRESULT hr = S_OK;
-    DOUBLE offset = 0.0;
+    DOUBLE extent = 0.0;
     DOUBLE viewport = 0.0;
-    IFC(get_VerticalOffset(&offset));
+    IFC(get_ExtentHeight(&extent));
     IFC(get_ViewportHeight(&viewport));
-    IFC(SetVerticalOffset(offset + viewport));
+    const DOUBLE origin = GetCoercedCarouselPendingOffset(m_ScrollData.get_OffsetY(), m_ScrollData.m_MinOffset.Y, extent, viewport, !m_bShouldCarousel);
+    IFC(SetVerticalOffset(origin + viewport));
 
 Cleanup:
     RRETURN(hr);
@@ -111,11 +135,14 @@ Cleanup:
 _Check_return_ HRESULT CarouselPanel::PageLeftImpl()
 {
     HRESULT hr = S_OK;
-    DOUBLE offset = 0.0;
+    DOUBLE extent = 0.0;
     DOUBLE viewport = 0.0;
-    IFC(get_HorizontalOffset(&offset));
+    xaml_controls::Orientation orientation = xaml_controls::Orientation_Vertical;
+    IFC(get_Orientation(&orientation));
+    IFC(get_ExtentWidth(&extent));
     IFC(get_ViewportWidth(&viewport));
-    IFC(SetHorizontalOffset(offset - viewport));
+    const DOUBLE origin = GetCoercedCarouselPendingOffset(m_ScrollData.get_OffsetX(), m_ScrollData.m_MinOffset.X, extent, viewport, orientation != xaml_controls::Orientation_Horizontal);
+    IFC(SetHorizontalOffset(origin - viewport));
 
 Cleanup:
     RRETURN(hr);
@@ -127,11 +154,14 @@ Cleanup:
 _Check_return_ HRESULT CarouselPanel::PageRightImpl()
 {
     HRESULT hr = S_OK;
-    DOUBLE offset = 0.0;
+    DOUBLE extent = 0.0;
     DOUBLE viewport = 0.0;
-    IFC(get_HorizontalOffset(&offset));
+    xaml_controls::Orientation orientation = xaml_controls::Orientation_Vertical;
+    IFC(get_Orientation(&orientation));
+    IFC(get_ExtentWidth(&extent));
     IFC(get_ViewportWidth(&viewport));
-    IFC(SetHorizontalOffset(offset + viewport));
+    const DOUBLE origin = GetCoercedCarouselPendingOffset(m_ScrollData.get_OffsetX(), m_ScrollData.m_MinOffset.X, extent, viewport, orientation != xaml_controls::Orientation_Horizontal);
+    IFC(SetHorizontalOffset(origin + viewport));
 
 Cleanup:
     RRETURN(hr);
