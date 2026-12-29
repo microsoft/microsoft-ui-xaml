@@ -455,10 +455,10 @@ namespace Microsoft.UI.Xaml.Controls
     [Implements(typeof(Microsoft.UI.Xaml.Data.ICustomPropertyProvider))]
     [Guids(ClassGuid = "50461953-ba4e-4cd8-aea0-1d79215db0bc")]
     [Platform(typeof(WinUIContract), 1)]
-    [Platform(2, typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
+    [Platform("Feature_ExperimentalApi", typeof(WinUIContract), WinUIContract.Experimental, IntroducesComposableActivation = true)]
     public class DatePickerFlyoutItem : DependencyObject
     {
-        [Version(2)]
+        [VelocityFeature("Feature_ExperimentalApi")]
         public DatePickerFlyoutItem() { }
 
         public Windows.Foundation.String PrimaryText
