@@ -3467,6 +3467,133 @@ void XamlWinRTCompInteropUnrestrictedTests::HandoffVisualLTEWUC()
     HandoffVisualLTEInternal();
 }
 
+void XamlWinRTCompInteropUnrestrictedTests::HandOffVisualRoundedCornerClipNotLeaked()
+{
+    WUCRenderingScopeGuard wucGuard(DCompRendering::WUCCompleteSynchronousCompTree);
+    const auto& wh = TestServices::WindowHelper;
+
+    std::function<unsigned int(Visual^)> countDescendants = [&](Visual^ visual) -> unsigned int
+    {
+        unsigned int count = 0;
+        ContainerVisual^ container = dynamic_cast<ContainerVisual^>(visual);
+        if (container != nullptr)
+        {
+            auto iterator = container->Children->First();
+            while (iterator->HasCurrent)
+            {
+                count += 1 + countDescendants(iterator->Current);
+                iterator->MoveNext();
+            }
+        }
+        return count;
+    };
+
+    Grid^ grid = nullptr;
+    Visual^ handOffVisual = nullptr;
+    SpriteVisual^ appVisualBelow = nullptr;
+    SpriteVisual^ appVisualAbove = nullptr;
+    unsigned int initialCount = 0;
+
+    // Returns the position of the target in the descendants of the visual in drawing order, or -1 if not found.
+    std::function<int(Visual^, Visual^, int&)> findInDrawOrder = [&](Visual^ visual, Visual^ target, int& index) -> int
+    {
+        ContainerVisual^ container = dynamic_cast<ContainerVisual^>(visual);
+        if (container != nullptr)
+        {
+            auto iterator = container->Children->First();
+            while (iterator->HasCurrent)
+            {
+                if (iterator->Current == target)
+                {
+                    return index;
+                }
+                index++;
+                const int found = findInDrawOrder(iterator->Current, target, index);
+                if (found >= 0)
+                {
+                    return found;
+                }
+                iterator->MoveNext();
+            }
+        }
+        return -1;
+    };
+
+    auto verifyAppVisualOrder = [&]()
+    {
+        int index = 0;
+        const int belowIndex = findInDrawOrder(handOffVisual, appVisualBelow, index);
+        index = 0;
+        const int aboveIndex = findInDrawOrder(handOffVisual, appVisualAbove, index);
+        LOG_OUTPUT(L"App visuals in drawing order: below=%d above=%d.", belowIndex, aboveIndex);
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(belowIndex, 0);
+        VERIFY_IS_GREATER_THAN(aboveIndex, belowIndex);
+    };
+
+    RunOnUIThread([&]()
+    {
+        grid = ref new Grid();
+        grid->Width = 100;
+        grid->Height = 100;
+        grid->CornerRadius = CornerRadiusHelper::FromUniformRadius(8);
+        grid->Background = ref new xaml_media::SolidColorBrush(mu::Colors::Red);
+
+        xaml_shapes::Rectangle^ child = ref new xaml_shapes::Rectangle();
+        child->Fill = ref new xaml_media::SolidColorBrush(mu::Colors::Blue);
+        grid->Children->Append(child);
+
+        Canvas^ root = ref new Canvas();
+        root->Children->Append(grid);
+        wh->WindowContent = root;
+
+        handOffVisual = ElementCompositionPreview::GetElementVisual(grid);
+        VERIFY_IS_NOT_NULL(handOffVisual);
+
+        // The app can add its own visuals to the hand off visual. This one is added before the rounded corner clip
+        // visual is created, so it ends up under the clip visual.
+        appVisualBelow = handOffVisual->Compositor->CreateSpriteVisual();
+        appVisualBelow->Size = wfn_::float2{ 10.0f, 10.0f };
+        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisualBelow);
+    });
+    wh->WaitForIdle();
+
+    RunOnUIThread([&]()
+    {
+        // Added after the clip visual is created, so it's above the clip visual.
+        appVisualAbove = handOffVisual->Compositor->CreateSpriteVisual();
+        appVisualAbove->Size = wfn_::float2{ 10.0f, 10.0f };
+        safe_cast<ContainerVisual^>(handOffVisual)->Children->InsertAtTop(appVisualAbove);
+
+        initialCount = countDescendants(handOffVisual);
+        LOG_OUTPUT(L"Hand off visual has %u descendant visuals.", initialCount);
+        VERIFY_IS_GREATER_THAN(initialCount, 0u);
+        verifyAppVisualOrder();
+    });
+
+    for (int i = 0; i < 5; i++)
+    {
+        RunOnUIThread([&]() { grid->Visibility = Visibility::Collapsed; });
+        wh->WaitForIdle();
+        RunOnUIThread([&]() { grid->Visibility = Visibility::Visible; });
+        wh->WaitForIdle();
+    }
+
+    RunOnUIThread([&]()
+    {
+        const unsigned int finalCount = countDescendants(handOffVisual);
+        LOG_OUTPUT(L"Hand off visual has %u descendant visuals after toggling Visibility.", finalCount);
+        VERIFY_ARE_EQUAL(initialCount, finalCount);
+        verifyAppVisualOrder();
+
+        appVisualBelow = nullptr;
+        appVisualAbove = nullptr;
+        handOffVisual = nullptr;
+        grid = nullptr;
+        wh->WindowContent = nullptr;
+    });
+    wh->WaitForIdle();
+}
+
 void XamlWinRTCompInteropUnrestrictedTests::HandInClosedByXamlWUC()
 {
     WUCRenderingScopeGuard wuc(DCompRendering::WUCCompleteSynchronousCompTree);
