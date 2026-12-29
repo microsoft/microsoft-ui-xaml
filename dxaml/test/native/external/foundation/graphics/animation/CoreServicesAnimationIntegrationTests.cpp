@@ -895,6 +895,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"> Beginning a valid storyboard inside UnhandledException does not flush a failed frame's throwing callback.");
         error->Reset();
+        bool startedThird = false;
         bool thirdBeginSucceeded = false;
         bool ringCallbackThrew = false;
         Storyboard^ third = nullptr;
@@ -929,7 +930,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             heightAnim->EnableDependentAnimation = true;
             AppendAnimation(third, heightAnim, border, L"Height");
 
-            bool startedThird = false;
             thirdUnhandledToken = xaml::Application::Current->UnhandledException += ref new xaml::UnhandledExceptionEventHandler(
                 [&, error](Platform::Object^, xaml::UnhandledExceptionEventArgs^ args)
                 {
