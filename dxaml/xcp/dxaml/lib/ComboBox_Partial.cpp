@@ -1499,13 +1499,22 @@ _Check_return_ HRESULT ComboBox::OnSelectionChanged(
         if (IsEditable() && !m_restoreIndexSet)
         {
             bool isSameItem = false;
+            bool isOldItemGone = false;
 
-            if (m_isProcessingItemsChanged && oldSelectedIndex >= 0 && newSelectedIndex >= 0)
+            if (m_isProcessingItemsChanged && oldSelectedIndex >= 0)
             {
-                IFC_RETURN(PropertyValue::AreEqual(pOldSelectedItem, pNewSelectedItem, &isSameItem));
+                if (newSelectedIndex >= 0)
+                {
+                    IFC_RETURN(PropertyValue::AreEqual(pOldSelectedItem, pNewSelectedItem, &isSameItem));
+                }
+                else
+                {
+                    // The selected item was removed, replaced or reset, so oldSelectedIndex no longer points at it.
+                    isOldItemGone = true;
+                }
             }
 
-            if (!isSameItem)
+            if (!isSameItem && !isOldItemGone)
             {
                 m_restoreIndexSet = true;
                 m_indexToRestoreOnCancel = oldSelectedIndex;
