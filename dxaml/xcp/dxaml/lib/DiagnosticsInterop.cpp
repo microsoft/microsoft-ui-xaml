@@ -142,6 +142,21 @@ namespace Diagnostics
         }
     }
 
+    void DiagnosticsInterop::SignalRootRemoved(
+        _In_ InstanceHandle rootHandle)
+    {
+        if (m_diagnostics && IsEnabledForThread(GetCurrentThreadId()))
+        {
+            m_diagnostics->SignalRootRemoved(rootHandle);
+        }
+    }
+
+    InstanceHandle DiagnosticsInterop::GetRootHandle(
+        _In_ IInspectable* root)
+    {
+        return XamlDiagnostics::GetRootHandle(root);
+    }
+
     std::vector<wrl::ComPtr<msy::IDispatcherQueue>> DiagnosticsInterop::GetDispatcherQueues()
     {
         std::vector<wrl::ComPtr<msy::IDispatcherQueue>> queues;
@@ -1424,7 +1439,30 @@ _Success_(return != false) bool DiagnosticsInterop::TryGetOwnerFromIsland(
     _In_ xaml_hosting::IXamlIslandRoot* island,
     _COM_Outptr_result_maybenull_ IInspectable** islandOwner)
 {
-    return static_cast<DirectUI::XamlIslandRoot*>(island)->TryGetOwner(islandOwner);
+    if (!static_cast<DirectUI::XamlIslandRoot*>(island)->TryGetOwner(islandOwner))
+    {
+        return false;
+    }
+
+    // Diagnostics can reach the owner here before it signals Add (e.g. a DesktopWindowXamlSource that
+    // isn't connected to a window yet). Capture its identity now, while it's alive, so its Remove
+    // matches even if it's destroyed without ever signaling Add.
+    ctl::ComPtr<IInspectable> owner(*islandOwner);
+    if (!owner)
+    {
+        return true;
+    }
+
+    if (auto xamlSource = owner.AsOrNull<DirectUI::DesktopWindowXamlSource>())
+    {
+        xamlSource->EnsureDiagnosticsRootHandle();
+    }
+    else if (auto xamlIsland = owner.AsOrNull<DirectUI::XamlIsland>())
+    {
+        xamlIsland->EnsureDiagnosticsRootHandle();
+    }
+
+    return true;
 }
 
 /* Notes for TryGetVisualTreeParent()
@@ -1675,6 +1713,7 @@ HRESULT DiagnosticsInterop::GetXamlRoot(
     _In_ IInspectable* element,
     _Outptr_ xaml::IXamlRoot** xamlRoot)
 {
+    *xamlRoot = nullptr;
     ctl::ComPtr<IInspectable> spObject(element);
 
     if (auto xamlSource = spObject.AsOrNull<DirectUI::DesktopWindowXamlSource>())
@@ -1684,6 +1723,7 @@ HRESULT DiagnosticsInterop::GetXamlRoot(
         auto coreIsland = checked_cast<CXamlIslandRoot>(static_cast<DirectUI::XamlIslandRoot*>(xamlSource->GetXamlIslandRootNoRef())->GetHandle());
 
         spXamlRootInspectable = coreIsland->GetVisualTreeNoRef()->GetOrCreateXamlRootNoRef();
+        IFCEXPECT_RETURN(spXamlRootInspectable);
         IFC_RETURN(spXamlRootInspectable.As(&spXamlRoot));
 
         // GetOrCreateXamlRootNoRef didn't add a reference, so we need to Detach here
@@ -1697,6 +1737,7 @@ HRESULT DiagnosticsInterop::GetXamlRoot(
         auto coreIsland = checked_cast<CXamlIslandRoot>(static_cast<DirectUI::XamlIslandRoot *>(xamlIslandSource->GetXamlIslandRootNoRef())->GetHandle());
 
         spXamlRootInspectable = coreIsland->GetVisualTreeNoRef()->GetOrCreateXamlRootNoRef();
+        IFCEXPECT_RETURN(spXamlRootInspectable);
         IFC_RETURN(spXamlRootInspectable.As(&spXamlRoot));
 
         // GetOrCreateXamlRootNoRef didn't add a reference, so we need to Detach here

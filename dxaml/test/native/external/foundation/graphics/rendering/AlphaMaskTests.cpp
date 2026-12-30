@@ -853,5 +853,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void AlphaMaskTests::BackingSurfaceRecreatedAfterDeviceLost()
+    {
+        TestCleanupWrapper cleanup;
+        WUCRenderingScopeGuard wuc(DCompRendering::WUCCompleteSynchronousCompTree);
+
+        auto wh = TestServices::WindowHelper;
+        xaml_shapes::Rectangle^ rect = nullptr;
+        CompositionSurfaceBrush^ surfaceBrush = nullptr;
+        ICompositionSurface^ surfaceBeforeDeviceLost = nullptr;
+
+        RunOnUIThread([&]
+        {
+            auto grid = ref new Grid;
+            rect = ref new xaml_shapes::Rectangle;
+            rect->Width = 100;
+            rect->Height = 100;
+            rect->Fill = ref new SolidColorBrush(Colors::Purple);
+            grid->Children->Append(rect);
+            wh->WindowContent = grid;
+        });
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            surfaceBrush = safe_cast<CompositionSurfaceBrush^>(rect->GetAlphaMask());
+            surfaceBeforeDeviceLost = surfaceBrush->Surface;
+            VERIFY_IS_NOT_NULL(surfaceBeforeDeviceLost);
+        });
+        wh->WaitForIdle();
+
+        LOG_OUTPUT(L"Simulating device lost. The backing surface belongs to the old device after recovery.");
+        wh->SimulateDeviceLost();
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            // Redraw the mask on the new device.
+            rect->Width = 120;
+        });
+        wh->WaitForIdle();
+
+        RunOnUIThread([&]
+        {
+            auto surfaceAfterDeviceLost = surfaceBrush->Surface;
+            VERIFY_IS_NOT_NULL(surfaceAfterDeviceLost);
+            VERIFY_IS_FALSE(surfaceAfterDeviceLost == surfaceBeforeDeviceLost);
+        });
+    }
+
 
 } } } } } }

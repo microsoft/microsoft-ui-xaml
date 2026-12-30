@@ -508,6 +508,8 @@ winrt::Size AnimatedVisualPlayer::MeasureOverride(winrt::Size const& availableSi
         // One of the dimensions is infinite and we can't fill infinite dimensions, so
         // fall back to Uniform so at least the non-infinite dimension will be filled.
         break;
+    case winrt::Stretch::Uniform:
+        break;
     case winrt::Stretch::UniformToFill:
         // Height and width will be scaled by the same amount such that there is no space
         // around the edges.
@@ -582,6 +584,9 @@ winrt::Size AnimatedVisualPlayer::ArrangeOverride(winrt::Size const& finalSize)
 
             switch (stretch)
             {
+            case winrt::Stretch::None:
+            case winrt::Stretch::Fill:
+                break;
             case winrt::Stretch::Uniform:
                 // Scale both dimensions by the same amount.
                 if (scale.x < scale.y)
@@ -696,12 +701,17 @@ winrt::IAsyncAction AnimatedVisualPlayer::PlayAsync(double fromProgress, double 
         fromProgress = 0;
     }
 
+    const auto clampedFromProgress = std::clamp(static_cast<float>(fromProgress), 0.0F, 1.0F);
+
+    // Stop() and a subsequent PlayAsync() return to this progress.
+    m_currentPlayFromProgress = clampedFromProgress;
+
     // Create an AnimationPlay to hold the play information.
     // Keep a copy of the pointer because reentrance may cause the m_nowPlaying
     // value to change.
     auto thisPlay = m_nowPlaying = std::make_shared<AnimationPlay>(
         *this,
-        std::clamp(static_cast<float>(fromProgress), 0.0F, 1.0F),
+        clampedFromProgress,
         std::clamp(static_cast<float>(toProgress), 0.0F, 1.0F),
         looped);
 

@@ -26,6 +26,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="$(MSBuildThisFileDirectory)InkToolbarPenConfigurationPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)InkToolbarPage.xaml.cs">
@@ -39,6 +43,9 @@
     </Compile>
     <Compile Include="$(MSBuildThisFileDirectory)InkToolbarKeyboardNavigationPage.xaml.cs">
       <DependentUpon>InkToolbarKeyboardNavigationPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="$(MSBuildThisFileDirectory)InkToolbarPenConfigurationPage.xaml.cs">
+      <DependentUpon>InkToolbarPenConfigurationPage.xaml</DependentUpon>
     </Compile>
   </ItemGroup>
 </Project>

@@ -110,6 +110,82 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        [TestProperty("Description", "A tab whose header is a string, a TextBlock or an element with a name is named after it and not after the text of its content. A name or a label from the app goes first. The string representation of any other header is only used if the content has no text.")]
+        public void VerifyTabIsNamedAfterHeaderAndNotContent()
+        {
+            TabView tabView = null;
+            TabViewItem stringTab = null;
+            TabViewItem scrollingTab = null;
+            TabViewItem textBlockTab = null;
+            TabViewItem namedTab = null;
+            TabViewItem labeledTab = null;
+            TabViewItem headerlessTab = null;
+            TextBlock label = null;
+
+            RunOnUI(() =>
+            {
+                stringTab = new TabViewItem { Header = "Document 1", Content = new TextBlock { Text = "First text" } };
+                scrollingTab = new TabViewItem { Header = "Document 2", Content = new ScrollViewer { Content = new TextBlock { Text = "Second text" } } };
+                textBlockTab = new TabViewItem { Header = new TextBlock { Text = "Document 3" }, Content = new TextBlock { Text = "Third text" } };
+                namedTab = new TabViewItem { Header = "Document 4", Content = new TextBlock { Text = "Fourth text" } };
+                AutomationProperties.SetName(namedTab, "Name from the app");
+                labeledTab = new TabViewItem { Header = "Document 5", Content = new TextBlock { Text = "Fifth text" } };
+                label = new TextBlock { Text = "Label from the app" };
+                AutomationProperties.SetLabeledBy(labeledTab, label);
+                headerlessTab = new TabViewItem { Content = new TextBlock { Text = "Sixth text" } };
+
+                // Wide enough for all tabs, so that each of them has an item in the automation tree.
+                tabView = new TabView { Width = 800, HorizontalAlignment = HorizontalAlignment.Left };
+                foreach (var tab in new[] { stringTab, scrollingTab, textBlockTab, namedTab, labeledTab, headerlessTab })
+                {
+                    tabView.TabItems.Add(tab);
+                }
+
+                var panel = WrapInPanel(label);
+                panel.Children.Add(tabView);
+                Content = panel;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                VerifyTabName(tabView, stringTab, "Document 1", "string header, TextBlock as content");
+                VerifyTabName(tabView, scrollingTab, "Document 2", "string header, ScrollViewer with a TextBlock as content");
+                VerifyTabName(tabView, textBlockTab, "Document 3", "TextBlock header");
+                VerifyTabName(tabView, namedTab, "Name from the app", "AutomationProperties.Name on the tab");
+                VerifyTabName(tabView, labeledTab, "Label from the app", "AutomationProperties.LabeledBy on the tab");
+                VerifyTabName(tabView, headerlessTab, "Sixth text", "no header");
+
+                label.Text = string.Empty;
+                VerifyTabName(tabView, labeledTab, "Document 5", "label without a text");
+
+                stringTab.Header = "Renamed";
+                VerifyTabName(tabView, stringTab, "Renamed", "changed header");
+
+                textBlockTab.Content = new Grid();
+                VerifyTabName(tabView, textBlockTab, "Document 3", "TextBlock header, content without a text");
+
+                AutomationProperties.SetName((TextBlock)textBlockTab.Header, "Third document");
+                VerifyTabName(tabView, textBlockTab, "Third document", "TextBlock header with AutomationProperties.Name");
+
+                stringTab.Header = new StackPanel();
+                VerifyTabName(tabView, stringTab, "First text", "panel without a name as header");
+
+                stringTab.Header = new Version(1, 2);
+                VerifyTabName(tabView, stringTab, "First text", "object as header");
+                textBlockTab.Header = new Version(1, 2);
+                VerifyTabName(tabView, textBlockTab, "1.2", "object as header, content without a text");
+
+                stringTab.HeaderTemplate = (DataTemplate)XamlReader.Load(
+                    "<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='Template' /></DataTemplate>");
+                stringTab.Header = "Document 1";
+                VerifyTabName(tabView, stringTab, "Document 1", "string header, shown by a HeaderTemplate");
+            });
+        }
+
+        [TestMethod]
         [TestProperty("Description", "The Selection pattern of TabView and the SelectionItem pattern of TabViewItem: empty selection, Select, AddToSelection, RemoveFromSelection and SelectionContainer.")]
         public void VerifySelectionPatternsOfTabViewAndTabViewItemPeers()
         {
@@ -1383,6 +1459,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             var provider = peer?.GetPattern(pattern) as T;
             Verify.IsNotNull(provider, $"{pattern} pattern provider");
             return provider;
+        }
+
+        // Checks both the peer of the TabViewItem and the item for this tab in the automation tree.
+        private static void VerifyTabName(TabView tabView, TabViewItem tab, string expectedName, string scenario)
+        {
+            Verify.AreEqual(expectedName, FrameworkElementAutomationPeer.CreatePeerForElement(tab)?.GetName(), $"Name of the TabViewItem peer ({scenario})");
+
+            var tabStrip = tabView.FindVisualChildByName("TabListView");
+            Verify.IsNotNull(tabStrip, $"TabListView template part ({scenario})");
+            if (tabStrip == null)
+            {
+                return;
+            }
+            var itemPeer = FrameworkElementAutomationPeer.CreatePeerForElement(tabStrip)?.GetChildren()?.OfType<ItemAutomationPeer>()
+                .FirstOrDefault(peer => ReferenceEquals(peer.Item, tab));
+            Verify.IsNotNull(itemPeer, $"The automation tree has an item for the tab ({scenario}).");
+            Verify.AreEqual(expectedName, itemPeer?.GetName(), $"Name of the item in the automation tree ({scenario})");
         }
 
         private DependencyObject GetFocusedElement()

@@ -41,7 +41,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyItemsSourceReplaceUpdatesSelection)
-            TEST_METHOD_PROPERTY(L"Description", L"Replacing ItemsSource entries deselects a replaced selected item, selects a replacing pre-selected container and refreshes a null item.")
+            TEST_METHOD_PROPERTY(L"Description", L"Replacing ItemsSource entries deselects a replaced selected item, selects a replacing pre-selected container (also in the selected slot) and refreshes a null item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifySwitchToSingleModeTrimsMultipleSelection)
+            TEST_METHOD_PROPERTY(L"Description", L"Switching a ListView and a ListBox with three selected items from Multiple to Single raises a SelectionChanged that removes every selected item except the one at SelectedIndex and adds none, with those containers deselected.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyCollectionViewSynchronizationResumesAndStops)

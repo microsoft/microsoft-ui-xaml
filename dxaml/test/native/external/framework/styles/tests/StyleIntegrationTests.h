@@ -196,6 +196,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanUseStyleWithThemeResource)
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CanUseStyleWithCustomResource)
@@ -292,6 +293,41 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ResourceManagerReportsUnresolvedMrtPropertyBagEntryForXUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a missing MRT subtree or resource map preserves authored values, while an existing MRT subtree whose entries are not properties of the element fails the load naming the x:Uid")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ResourceManagerRejectsNonMrtPropertyBagUriForXUid)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies absolute x:Uid URIs that are not ms-resource URIs (ms-appx, http) fail the load with a parse error")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomObjectPropertyMarkupUsesStringSyntax)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a numeric-looking literal assigned to a custom Object-typed XAML property remains a string on the direct text-parser route.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomCollectionPropertyAddsTypedItemsInOrder)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a custom IVector<DependencyObject> property accepts supported XAML objects in source order and preserves them after idle.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomCollectionPropertyRejectsStringItem)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies a valid x:String object cannot be inserted into a custom IVector<DependencyObject> (parse error), while a valid item still loads into the same property afterwards.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomColorAndGridLengthPropertySettersApply)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies code-created Style Setters for app-registered attached properties of type Color and GridLength apply their values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(CustomPropertyValueOfOtherTypeKeepsIdentityInObjectProperty)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Verifies app-implemented IPropertyValue objects of PropertyType OtherType stored in an Object-typed attached property read back as the same object, and that a different object is a change while the same object is not.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(DefaultStyleResourceUriWithEmptyDefaultStyleKey)
             TEST_METHOD_PROPERTY(L"Description",
                 L"Tests a custom control with a valid DefaultStyleResourceUri and an empty DefaultStyleKey")
@@ -304,6 +340,24 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 L"Tests a custom control with a valid DefaultStyleResourceUri and an invalid DefaultStyleKey")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"HasAssociatedMasterFile", L"True")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultStyleResourceUriWithoutStyleForKeyUsesGenericXaml)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Tests that a style in generic.xaml is used when the file of DefaultStyleResourceUri has no style for the DefaultStyleKey")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultStyleResourceUriStyleWinsOverGenericXaml)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Tests that a style in the file of DefaultStyleResourceUri is used even if generic.xaml has one for the same DefaultStyleKey")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(DefaultStyleResourceUriWithUnknownDefaultStyleKey)
+            TEST_METHOD_PROPERTY(L"Description",
+                L"Tests that a control gets no template when neither the file of DefaultStyleResourceUri nor generic.xaml has a style for the DefaultStyleKey")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(PageThemeResourceCustomTargetProperty)

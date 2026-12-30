@@ -283,7 +283,7 @@ namespace winrt::<#=Colonize(ProjectInfo.RootNamespace)#>::implementation
             this->_isInitialized = true;
         }
 
-    private:
+    protected:
         T _dataRoot;
     };
 }

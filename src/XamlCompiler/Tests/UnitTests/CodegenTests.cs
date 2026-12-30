@@ -481,6 +481,54 @@ namespace UnitTests
             DiffCodegen(@"Features\Metadata\MetadataTestbedCppWinRT\Incremental\generated");
         }
 
+        // RemovedXamlItemCppWinRT builds with EmptyPage, then incrementally without it, and separately from
+        // scratch without it (#12105). The XAML compiler's code in the incremental output must match the clean build.
+        [TestMethod]
+        public void Codegen_RemovedXamlItemCppWinRT_IncrementalMatchesClean()
+        {
+            string projectRoot = Path.Combine(CodegenRoot.Value, @"CompilerTests\Features\RemovedXamlItem");
+            string incremental = Path.Combine(projectRoot, @"Incremental\generated");
+            string clean = Path.Combine(projectRoot, @"Clean\generated");
+
+            // Code the XAML compiler writes. cppwinrt's own files (<Class>.g.h/.g.cpp, module.g.cpp) and the edited
+            // .xaml/.xbf of a removed page are not compared.
+            Func<string, bool> isXamlCompilerCode = name =>
+                name.EndsWith(".xaml.g.h", StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith(".xaml.g.hpp", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("XamlTypeInfo", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("XamlBindingInfo", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("XamlMetaDataProvider", StringComparison.OrdinalIgnoreCase) ||
+                name.StartsWith("XamlLibMetadataProvider", StringComparison.OrdinalIgnoreCase);
+            Func<string, List<string>> xamlCompilerCode = dir => Directory.GetFiles(dir)
+                .Select(Path.GetFileName)
+                .Where(isXamlCompilerCode)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            Assert.IsTrue(Directory.Exists(clean) && xamlCompilerCode(clean).Contains("XamlTypeInfo.g.cpp"),
+                $"No clean codegen in '{clean}'. Build RemovedXamlItemCppWinRT before running this test.");
+            Assert.IsTrue(Directory.Exists(incremental) && xamlCompilerCode(incremental).Contains("XamlTypeInfo.g.cpp"),
+                $"No incremental codegen in '{incremental}'. Build RemovedXamlItemCppWinRT before running this test.");
+            Assert.IsTrue(xamlCompilerCode(clean).Contains("MainPage.xaml.g.h"), "Positive control: the clean build should have MainPage's code.");
+
+            List<string> incrementalFiles = xamlCompilerCode(incremental);
+            List<string> stale = incrementalFiles.Where(name => name.StartsWith("EmptyPage.", StringComparison.OrdinalIgnoreCase)).ToList();
+            Assert.AreEqual(0, stale.Count, "The incremental build left the removed page's generated code behind: " + string.Join(", ", stale));
+
+            List<string> typeInfoWithRemovedPage = incrementalFiles
+                .Where(name => name.StartsWith("XamlTypeInfo", StringComparison.OrdinalIgnoreCase) || name.StartsWith("XamlBindingInfo", StringComparison.OrdinalIgnoreCase))
+                .Where(name => File.ReadAllText(Path.Combine(incremental, name)).Contains("EmptyPage"))
+                .ToList();
+            Assert.AreEqual(0, typeInfoWithRemovedPage.Count, "Shared type/binding info still mentions the removed page: " + string.Join(", ", typeInfoWithRemovedPage));
+
+            CollectionAssert.AreEqual(xamlCompilerCode(clean), incrementalFiles, "The incremental build's XAML code files differ from a clean build's.");
+            foreach (string name in incrementalFiles)
+            {
+                Assert.AreEqual(File.ReadAllText(Path.Combine(clean, name)), File.ReadAllText(Path.Combine(incremental, name)),
+                    $"{name} differs between the incremental and the clean build: bcomp \"{Path.Combine(incremental, name)}\" \"{Path.Combine(clean, name)}\"");
+            }
+        }
+
         [TestMethod]
         public void Metadata_ArrayPropertiesCppWinRT()
         {

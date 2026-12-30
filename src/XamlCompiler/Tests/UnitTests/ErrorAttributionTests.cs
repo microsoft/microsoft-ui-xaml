@@ -1,19 +1,19 @@
 ﻿// Copyright (c) Microsoft Corporation.
 // Licensed under the MIT License.
-using Microsoft.Build.Framework;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using Win8Xaml.CompilerProxies;
 
 namespace UnitTests
 {
-    // Runs the CompileXaml MSBuild task in-proc and checks which file and line its errors point at.
-    // An error without a file is shown against Microsoft.UI.Xaml.Markup.Compiler.interop.targets (#10510).
+    // Runs the compiler executable's driver in-proc and checks which file and line its errors point at. The CompileXaml task
+    // logs them with that location (TaskTests.Task_LogsTheCompilerDiagnosticsWithTheirLocation). MSBuild shows an error
+    // without a file against Microsoft.UI.Xaml.Markup.Compiler.interop.targets (#10510).
     [TestClass]
     public class ErrorAttributionTests
     {
@@ -21,16 +21,13 @@ namespace UnitTests
             "xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' " +
             "xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'";
 
-        // MSBuild reports an error that has no file against the file that invoked the task, the compiler's .targets.
-        private const string TaskNodeFile = "Microsoft.UI.Xaml.Markup.Compiler.interop.targets";
-
         private string _projectDir;
 
         [TestInitialize]
         public void CreateProjectDir()
         {
             // Other tests leave compiler caches built from their own type universes in this process. A real build
-            // starts without them, and the task fails on them, so drop them first (they are rebuilt on demand).
+            // starts without them, and the compiler fails on them, so drop them first (they are rebuilt on demand).
             TestHelper.ReleaseCachedUniverses();
 
             _projectDir = Path.Combine(Path.GetTempPath(), "XamlErrorAttribution_" + Guid.NewGuid().ToString("N"));
@@ -56,7 +53,7 @@ namespace UnitTests
         public void InternalError_ClasslessXaml_ReportsXamlFile()
         {
             BlockOutputFolder("Views");
-            BuildErrorEventArgs error = CompileSingleError(
+            CompilerError error = CompileSingleError(
                 @"Views\Dictionary.xaml",
                 "<ResourceDictionary " + XamlNamespaces + "/>");
 
@@ -69,7 +66,7 @@ namespace UnitTests
         public void InternalError_PageWithClass_ReportsXamlFile()
         {
             BlockOutputFolder("Views");
-            BuildErrorEventArgs error = CompileSingleError(
+            CompilerError error = CompileSingleError(
                 @"Views\MainPage.xaml",
                 "<Page x:Class='App1.MainPage' " + XamlNamespaces + "><Grid x:Name='Root'/></Page>");
 
@@ -82,7 +79,7 @@ namespace UnitTests
         [TestMethod]
         public void XmlParsingError_ReportsLineAndColumn()
         {
-            BuildErrorEventArgs error = CompileSingleError(
+            CompilerError error = CompileSingleError(
                 @"Views\Broken.xaml",
                 "<Page " + XamlNamespaces + ">\n  <Grid>\n</Page>");
 
@@ -98,13 +95,13 @@ namespace UnitTests
         public void InternalError_AfterAllXamlFiles_ReportsNoFile()
         {
             Directory.CreateDirectory(Path.Combine(_projectDir, "obj", "XamlTypeInfo.xaml.g.h"));
-            BuildErrorEventArgs error = CompileSingleError(
+            CompilerError error = CompileSingleError(
                 "MainPage.xaml",
                 "<Page x:Class='App1.MainPage' " + XamlNamespaces + "><Grid/></Page>");
 
             Assert.AreEqual("WMC9999", error.Code);
             StringAssert.Contains(error.Message, "XamlTypeInfo.xaml.g.h");
-            Assert.AreEqual(TaskNodeFile, error.File, "A WMC9999 without a file is shown against the file that invoked the task.");
+            Assert.IsTrue(String.IsNullOrEmpty(error.File), "A project-wide WMC9999 must not name a XAML file: " + error.File);
         }
 
         private void BlockOutputFolder(string relativePath)
@@ -112,22 +109,15 @@ namespace UnitTests
             File.WriteAllText(Path.Combine(_projectDir, "obj", relativePath), "A file where the compiler needs a folder.");
         }
 
-        private BuildErrorEventArgs CompileSingleError(string xamlPath, string xaml)
+        private CompilerError CompileSingleError(string xamlPath, string xaml)
         {
             File.WriteAllText(Path.Combine(_projectDir, xamlPath), xaml);
 
             Assembly compiler = Assembly.LoadFrom(ProxyHelper.XamlCompilerPath);
-            Type taskType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.Tasks.CompileXaml", true);
-            ITask task = (ITask)Activator.CreateInstance(taskType);
-            var engine = new ErrorCollectingBuildEngine();
-            task.BuildEngine = engine;
-
-            var references = new TestHelper().GetRuntimeAssemblyPaths(loadNativeRuntime: true)
-                .Select(path => (ITaskItem)new SimpleTaskItem(path))
-                .ToArray();
             string outputPath = Path.Combine(_projectDir, "obj") + Path.DirectorySeparatorChar;
             var inputs = new Dictionary<string, object>
             {
+                { "ContractVersion", 1 },
                 { "ProjectPath", Path.Combine(_projectDir, "App1.vcxproj") },
                 { "ProjectName", "App1" },
                 { "RootNamespace", "App1" },
@@ -135,73 +125,63 @@ namespace UnitTests
                 { "LanguageSourceExtension", ".cpp" },
                 { "OutputPath", outputPath },
                 { "IsPass1", true },
-                { "CompileMode", "RealBuild" },
+                { "CompileMode", "RealBuildPass1" },
                 { "SavedStateFile", Path.Combine(outputPath, "XamlSaveStateFile.xml") },
-                { "ReferenceAssemblies", references },
-                { "XamlPages", new ITaskItem[] { new SimpleTaskItem(xamlPath) } },
+                { "ReferenceAssemblies", new TestHelper().GetRuntimeAssemblyPaths(loadNativeRuntime: true).Select(Item).ToArray() },
+                { "ReferenceAssemblyPaths", new object[0] },
+                { "XamlPages", new[] { Item(xamlPath) } },
             };
-            foreach (var input in inputs)
-            {
-                taskType.GetProperty(input.Key).SetValue(task, input.Value);
-            }
+            string inputFile = Path.Combine(_projectDir, "input.json");
+            string outputFile = Path.Combine(_projectDir, "output.json");
+            File.WriteAllText(inputFile, JsonSerializer.Serialize(inputs));
 
-            // MSBuild runs the task from the project folder, and XamlPages are relative to it.
+            // The task runs the compiler from the project folder, and XamlPages are relative to it.
             string currentDirectory = Environment.CurrentDirectory;
             Environment.CurrentDirectory = _projectDir;
-            bool succeeded;
+            int exitCode;
             try
             {
-                succeeded = task.Execute();
+                Type driverType = compiler.GetType("Microsoft.UI.Xaml.Markup.Compiler.Executable.CompileXaml", true);
+                exitCode = (int)driverType.GetMethod("Run").Invoke(Activator.CreateInstance(driverType), new object[] { new[] { inputFile, outputFile } });
             }
             finally
             {
                 Environment.CurrentDirectory = currentDirectory;
             }
 
-            Assert.IsFalse(succeeded, "The compile was expected to fail.");
-            Assert.AreEqual(1, engine.Errors.Count, String.Join(Environment.NewLine,
-                engine.Errors.Select(e => String.Format("{0}({1},{2}): {3}: {4}", e.File, e.LineNumber, e.ColumnNumber, e.Code, e.Message))));
-            return engine.Errors[0];
+            Assert.AreEqual(1, exitCode, "The compile was expected to fail.");
+            using (JsonDocument output = JsonDocument.Parse(File.ReadAllText(outputFile)))
+            {
+                // MSBuildLogEntry.EntryType.Error
+                CompilerError[] errors = output.RootElement.GetProperty("MSBuildLogEntries").EnumerateArray()
+                    .Where(e => e.GetProperty("Type").GetInt32() == 2)
+                    .Select(e => new CompilerError
+                    {
+                        Code = e.GetProperty("ErrorCode").GetString(),
+                        File = e.GetProperty("File").GetString(),
+                        LineNumber = e.GetProperty("LineNumber").GetInt32(),
+                        ColumnNumber = e.GetProperty("ColumnNumber").GetInt32(),
+                        Message = e.GetProperty("Message").GetString(),
+                    })
+                    .ToArray();
+                Assert.AreEqual(1, errors.Length, String.Join(Environment.NewLine,
+                    errors.Select(e => $"{e.File}({e.LineNumber},{e.ColumnNumber}): {e.Code}: {e.Message}")));
+                return errors[0];
+            }
         }
 
-        private sealed class ErrorCollectingBuildEngine : IBuildEngine
+        private object Item(string itemSpec)
         {
-            public List<BuildErrorEventArgs> Errors { get; } = new List<BuildErrorEventArgs>();
-            public bool ContinueOnError => false;
-            public int LineNumberOfTaskNode => 0;
-            public int ColumnNumberOfTaskNode => 0;
-            public string ProjectFileOfTaskNode => TaskNodeFile;
-            public bool BuildProjectFile(string projectFileName, string[] targetNames, IDictionary globalProperties, IDictionary targetOutputs) => false;
-            public void LogCustomEvent(CustomBuildEventArgs e) { }
-            public void LogErrorEvent(BuildErrorEventArgs e) => Errors.Add(e);
-            public void LogMessageEvent(BuildMessageEventArgs e) { }
-            public void LogWarningEvent(BuildWarningEventArgs e) { }
+            return new { ItemSpec = itemSpec, FullPath = Path.GetFullPath(itemSpec, _projectDir) };
         }
 
-        private sealed class SimpleTaskItem : ITaskItem
+        private sealed class CompilerError
         {
-            private readonly Dictionary<string, string> _metadata = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-            public SimpleTaskItem(string itemSpec)
-            {
-                ItemSpec = itemSpec;
-            }
-
-            public string ItemSpec { get; set; }
-            public ICollection MetadataNames => _metadata.Keys;
-            public int MetadataCount => _metadata.Count;
-            public IDictionary CloneCustomMetadata() => new Dictionary<string, string>(_metadata);
-            public void CopyMetadataTo(ITaskItem destinationItem) { }
-            public string GetMetadata(string metadataName)
-            {
-                if (String.Equals(metadataName, "FullPath", StringComparison.OrdinalIgnoreCase))
-                {
-                    return Path.GetFullPath(ItemSpec);
-                }
-                return _metadata.TryGetValue(metadataName, out string value) ? value : String.Empty;
-            }
-            public void RemoveMetadata(string metadataName) => _metadata.Remove(metadataName);
-            public void SetMetadata(string metadataName, string metadataValue) => _metadata[metadataName] = metadataValue;
+            public string Code { get; set; }
+            public string File { get; set; }
+            public int LineNumber { get; set; }
+            public int ColumnNumber { get; set; }
+            public string Message { get; set; }
         }
     }
 }

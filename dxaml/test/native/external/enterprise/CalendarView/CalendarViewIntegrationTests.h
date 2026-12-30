@@ -680,6 +680,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify that in year view the Next button moves from Showa 64 to Heisei 1 even though both years start in the same row.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyDisplayDimensionsSetBeforeTemplate)
+            TEST_METHOD_PROPERTY(L"Description", L"Verify that dimensions set before the template is applied are used by the year and decade views, also after a new template.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyKeyDownHandledByAppOrFromNonItemIsIgnored)
             TEST_METHOD_PROPERTY(L"Description", L"Verify that CalendarView doesn't navigate dates for a day item key that the app already handled, nor for a key that comes from an element that isn't a calendar item.")
         END_TEST_METHOD()

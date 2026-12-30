@@ -40,6 +40,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyTextRangeWrapperRejectsForeignRangesAndUnsupportedAttributes)
             TEST_METHOD_PROPERTY(L"Description", L"A text range rejects ranges that XAML did not create and fails FindAttribute for the AnnotationObjects/Link attributes (not supported by XAML yet; update once supported), without calling the app.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyProvidersRejectNullOutputsAndMalformedArrayValues)
+            TEST_METHOD_PROPERTY(L"Description", L"The XAML window provider (GetRuntimeId, Navigate, ElementProviderFromPoint, GetFocus) and an element provider (Navigate) reject a null output pointer with E_INVALIDARG, and a text range rejects a FindAttribute value that is a null, two-dimensional or wrongly typed SAFEARRAY with E_INVALIDARG without calling the app; the same calls with valid arguments succeed.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

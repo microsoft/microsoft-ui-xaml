@@ -7,8 +7,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using Windows.Foundation;
+using Windows.Foundation.Collections;
 using Windows.Foundation.Metadata;
 using Windows.System;
+using Windows.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -71,6 +74,273 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             });
 
             CloseFlyout(commandBarFlyout);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a realized CommandBarFlyout overflow follows changes to the command bar theme.")]
+        public void VerifyFlyoutCommandBarThemeChanges()
+        {
+            VerifyFlyoutThemeChanges(changeTargetTheme: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a realized CommandBarFlyout overflow follows changes to its target's theme.")]
+        public void VerifyFlyoutTargetThemeChanges()
+        {
+            VerifyFlyoutThemeChanges(changeTargetTheme: true);
+        }
+
+        private void VerifyFlyoutThemeChanges(bool changeTargetTheme)
+        {
+            CommandBarFlyout flyout;
+            Button target;
+            CommandBarFlyoutCommandBar commandBar = null;
+            Grid primaryContent = null;
+            Grid overflowRoot = null;
+            Grid overflowContent = null;
+            AppBarButton primaryCommand = null;
+            AppBarButton secondaryCommand = null;
+            bool disableLongAnimations = false;
+
+            SetupCommandBarFlyoutTest(out flyout, out target);
+            RunOnUIThread.Execute(() =>
+            {
+                disableLongAnimations = MUXControlsTestApp.App.DisableLongAnimations;
+                MUXControlsTestApp.App.DisableLongAnimations = false;
+                target.Flyout = flyout;
+                target.RequestedTheme = ElementTheme.Light;
+                primaryCommand = (AppBarButton)flyout.PrimaryCommands[0];
+                secondaryCommand = (AppBarButton)flyout.SecondaryCommands[0];
+            });
+
+            try
+            {
+                OpenFlyout(flyout, target);
+                RunOnUIThread.Execute(() =>
+                {
+                    commandBar = VisualTreeHelper.GetOpenPopupsForXamlRoot(target.XamlRoot)
+                        .SelectMany(popup => TestUtilities.FindDescendents<CommandBarFlyoutCommandBar>(popup)).Single();
+
+                    // Use solid theme resources to distinguish brush updates from the system backdrop.
+                    commandBar.SystemBackdrop = null;
+                    foreach (var theme in new[] { ElementTheme.Light, ElementTheme.Dark })
+                    {
+                        var resources = new ResourceDictionary();
+                        resources["CommandBarFlyoutBackground"] = new SolidColorBrush(
+                            theme == ElementTheme.Light ? Colors.White : Colors.Black);
+                        resources["CommandBarFlyoutAppBarButtonForeground"] = new SolidColorBrush(
+                            theme == ElementTheme.Light ? Colors.Blue : Colors.Yellow);
+                        commandBar.Resources.ThemeDictionaries[theme.ToString()] = resources;
+                    }
+
+                    commandBar.IsOpen = true;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var templateRoot = (FrameworkElement)VisualTreeHelper.GetChild(commandBar, 0);
+                    primaryContent = (Grid)templateRoot.FindName("ContentRoot");
+                    overflowRoot = (Grid)templateRoot.FindName("OuterOverflowContentRootV2");
+                    overflowContent = (Grid)templateRoot.FindName("OverflowContentRoot");
+                });
+
+                foreach (var theme in new[] { ElementTheme.Dark, ElementTheme.Light, ElementTheme.Dark })
+                {
+                    if (theme == ElementTheme.Light)
+                    {
+                        RunOnUIThread.Execute(() => commandBar.IsOpen = false);
+                        IdleSynchronizer.Wait();
+                    }
+                    RunOnUIThread.Execute(() =>
+                    {
+                        if (changeTargetTheme)
+                        {
+                            target.RequestedTheme = theme;
+                        }
+                        else
+                        {
+                            commandBar.RequestedTheme = theme;
+                        }
+                    });
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => commandBar.IsOpen = true);
+                    IdleSynchronizer.Wait();
+
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Log.Comment("Verifying open primary and overflow content in " + theme);
+                        Log.Comment("Actual themes: command bar=" + commandBar.ActualTheme +
+                            ", primary=" + primaryCommand.ActualTheme + ", overflow=" + overflowRoot.ActualTheme +
+                            ", secondary=" + secondaryCommand.ActualTheme);
+                        Verify.AreEqual(theme, commandBar.ActualTheme);
+                        Verify.AreEqual(theme, primaryCommand.ActualTheme);
+                        Verify.AreEqual(theme, overflowRoot.ActualTheme);
+                        Verify.AreEqual(theme, secondaryCommand.ActualTheme);
+
+                        var background = theme == ElementTheme.Light ? Colors.White : Colors.Black;
+                        var foreground = theme == ElementTheme.Light ? Colors.Blue : Colors.Yellow;
+                        Verify.AreEqual(background, ((SolidColorBrush)primaryContent.Background).Color);
+                        Verify.AreEqual(background, ((SolidColorBrush)overflowContent.Background).Color);
+                        Verify.AreEqual(foreground, ((SolidColorBrush)primaryCommand.Foreground).Color);
+                        Verify.AreEqual(foreground, ((SolidColorBrush)secondaryCommand.Foreground).Color);
+                        var secondaryLabel = TestUtilities.FindDescendents<TextBlock>(secondaryCommand)
+                            .Single(textBlock => textBlock.Name == "TextLabel");
+                        Verify.AreEqual(foreground, ((SolidColorBrush)secondaryLabel.Foreground).Color);
+
+                        commandBar.IsOpen = false;
+                    });
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() => commandBar.IsOpen = true);
+                    IdleSynchronizer.Wait();
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Verify.AreEqual(theme, overflowRoot.ActualTheme);
+                        Verify.AreEqual(theme, secondaryCommand.ActualTheme);
+                    });
+                }
+            }
+            finally
+            {
+                try
+                {
+                    bool isOpen = false;
+                    RunOnUIThread.Execute(() => isOpen = flyout.IsOpen);
+                    if (isOpen)
+                    {
+                        CloseFlyout(flyout);
+                    }
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() => MUXControlsTestApp.App.DisableLongAnimations = disableLongAnimations);
+                }
+            }
+        }
+
+        // Scenario: open a CommandBarFlyout (6 primary, 3 secondary commands), then, while it is open, replace primary
+        //           command 0 and secondary command 2 (the last) with new buttons through the indexer, remove primary
+        //           command 1 and secondary command 0, and finally remove the new secondary button again.
+        // Expected: after each edit the inner CommandBar's PrimaryCommands and SecondaryCommands hold exactly the flyout's
+        //           commands in the same order: a replaced command is gone and its replacement is at the same index, a
+        //           removed command is gone and the later ones moved up, and the counts follow the flyout's counts. Each removal
+        //           changes the CommandBar's collection with exactly one ItemRemoved at the removed index; each replacement
+        //           reports an ItemChanged at the replaced index; no edit resets the CommandBar's collection.
+        // A failure means: SharedHelpers::ForwardVectorChange no longer forwards ItemChanged/ItemRemoved changes, so an
+        //           open CommandBarFlyout shows stale or missing commands after the app edits its command lists.
+        [TestMethod]
+        [TestProperty("Description", "Verifies replacing and removing commands of an open CommandBarFlyout is propagated to its CommandBar.")]
+        public void VerifyFlyoutCommandReplacementsAndRemovalsArePropagatedToTheCommandBar()
+        {
+            CommandBarFlyout commandBarFlyout = null;
+            Button commandBarFlyoutTarget = null;
+
+            SetupCommandBarFlyoutTest(out commandBarFlyout, out commandBarFlyoutTarget);
+            OpenFlyout(commandBarFlyout, commandBarFlyoutTarget);
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    try
+                    {
+                        Popup flyoutPopup = VisualTreeHelper.GetOpenPopupsForXamlRoot(commandBarFlyout.XamlRoot).Last();
+                        CommandBar commandBar = TestUtilities.FindDescendents<CommandBar>(flyoutPopup).Single();
+                        VerifyCommandsMatch(commandBarFlyout, commandBar, 6, 3, "After opening");
+
+                        // The CommandBar's own collection changes, as "Primary:<CollectionChange>@<Index>" / "Secondary:...".
+                        var commandBarEvents = new List<string>();
+                        VectorChangedEventHandler<ICommandBarElement> onPrimaryChanged = (sender, args) => commandBarEvents.Add("Primary:" + args.CollectionChange + "@" + args.Index);
+                        VectorChangedEventHandler<ICommandBarElement> onSecondaryChanged = (sender, args) => commandBarEvents.Add("Secondary:" + args.CollectionChange + "@" + args.Index);
+                        commandBar.PrimaryCommands.VectorChanged += onPrimaryChanged;
+                        commandBar.SecondaryCommands.VectorChanged += onSecondaryChanged;
+                        void VerifyCommandBarEvents(string expected, string when)
+                        {
+                            Verify.AreEqual(expected, string.Join(",", commandBarEvents), when + ": exactly this change of the CommandBar's commands (no reset, no extra events)");
+                            commandBarEvents.Clear();
+                        }
+
+                        // A replacement may be reported by the CommandBar's collection with more than one event, so only the
+                        // forwarded change itself is required: an ItemChanged at the replaced index, and no reset.
+                        void VerifyCommandBarReplacementEvents(string expectedChange, string when)
+                        {
+                            string events = string.Join(",", commandBarEvents);
+                            Verify.IsTrue(commandBarEvents.Contains(expectedChange), when + ": the CommandBar's commands report " + expectedChange + " (events: " + events + ")");
+                            Verify.IsFalse(commandBarEvents.Any(change => change.Contains(":Reset@")), when + ": the CommandBar's commands are not reset (events: " + events + ")");
+                            commandBarEvents.Clear();
+                        }
+
+                        try
+                        {
+                            var oldPrimary0 = commandBarFlyout.PrimaryCommands[0];
+                            var newPrimary0 = new AppBarButton() { Label = "New primary", Icon = new SymbolIcon(Symbol.Add) };
+                            commandBarFlyout.PrimaryCommands[0] = newPrimary0;
+                            VerifyCommandBarReplacementEvents("Primary:ItemChanged@0", "After replacing primary command 0");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 6, 3, "After replacing primary command 0");
+                            Verify.AreEqual(newPrimary0, commandBar.PrimaryCommands[0], "The replacement is the CommandBar's primary command 0");
+                            Verify.IsFalse(commandBar.PrimaryCommands.Contains(oldPrimary0), "The replaced primary command is no longer in the CommandBar");
+
+                            var oldSecondary2 = commandBarFlyout.SecondaryCommands[2];
+                            var newSecondary2 = new AppBarButton() { Label = "New secondary" };
+                            commandBarFlyout.SecondaryCommands[2] = newSecondary2;
+                            VerifyCommandBarReplacementEvents("Secondary:ItemChanged@2", "After replacing the last secondary command");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 6, 3, "After replacing the last secondary command");
+                            Verify.AreEqual(newSecondary2, commandBar.SecondaryCommands[2], "The replacement is the CommandBar's secondary command 2");
+                            Verify.IsFalse(commandBar.SecondaryCommands.Contains(oldSecondary2), "The replaced secondary command is no longer in the CommandBar");
+
+                            var removedPrimary1 = commandBarFlyout.PrimaryCommands[1];
+                            var primary2 = commandBarFlyout.PrimaryCommands[2];
+                            commandBarFlyout.PrimaryCommands.RemoveAt(1);
+                            VerifyCommandBarEvents("Primary:ItemRemoved@1", "After removing primary command 1");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 5, 3, "After removing primary command 1");
+                            Verify.IsFalse(commandBar.PrimaryCommands.Contains(removedPrimary1), "The removed primary command is no longer in the CommandBar");
+                            Verify.AreEqual(primary2, commandBar.PrimaryCommands[1], "The next primary command moved up to index 1");
+
+                            var removedSecondary0 = commandBarFlyout.SecondaryCommands[0];
+                            commandBarFlyout.SecondaryCommands.RemoveAt(0);
+                            VerifyCommandBarEvents("Secondary:ItemRemoved@0", "After removing secondary command 0");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 5, 2, "After removing secondary command 0");
+                            Verify.IsFalse(commandBar.SecondaryCommands.Contains(removedSecondary0), "The removed secondary command is no longer in the CommandBar");
+                            Verify.AreEqual(newSecondary2, commandBar.SecondaryCommands[1], "The new secondary command moved up to index 1");
+
+                            commandBarFlyout.SecondaryCommands.RemoveAt(1);
+                            VerifyCommandBarEvents("Secondary:ItemRemoved@1", "After removing the new secondary command");
+                            VerifyCommandsMatch(commandBarFlyout, commandBar, 5, 1, "After removing the new secondary command");
+                            Verify.IsFalse(commandBar.SecondaryCommands.Contains(newSecondary2), "The removed replacement is no longer in the CommandBar");
+                        }
+                        finally
+                        {
+                            commandBar.PrimaryCommands.VectorChanged -= onPrimaryChanged;
+                            commandBar.SecondaryCommands.VectorChanged -= onSecondaryChanged;
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        Verify.Fail("Unexpected exception on the UI thread: " + e);
+                    }
+                });
+                IdleSynchronizer.Wait();
+            }
+            finally
+            {
+                CloseFlyout(commandBarFlyout);
+            }
+        }
+
+        private static void VerifyCommandsMatch(CommandBarFlyout flyout, CommandBar commandBar, int expectedPrimaryCount, int expectedSecondaryCount, string when)
+        {
+            Verify.AreEqual(expectedPrimaryCount, flyout.PrimaryCommands.Count, when + ": flyout primary command count");
+            Verify.AreEqual(expectedSecondaryCount, flyout.SecondaryCommands.Count, when + ": flyout secondary command count");
+            Verify.AreEqual(flyout.PrimaryCommands.Count, commandBar.PrimaryCommands.Count, when + ": CommandBar primary command count");
+            Verify.AreEqual(flyout.SecondaryCommands.Count, commandBar.SecondaryCommands.Count, when + ": CommandBar secondary command count");
+            for (int i = 0; i < Math.Min(flyout.PrimaryCommands.Count, commandBar.PrimaryCommands.Count); i++)
+            {
+                Verify.AreEqual(flyout.PrimaryCommands[i], commandBar.PrimaryCommands[i], when + ": primary command " + i);
+            }
+            for (int i = 0; i < Math.Min(flyout.SecondaryCommands.Count, commandBar.SecondaryCommands.Count); i++)
+            {
+                Verify.AreEqual(flyout.SecondaryCommands[i], commandBar.SecondaryCommands[i], when + ": secondary command " + i);
+            }
         }
 
         private enum CommandBarSizingOptions
@@ -362,6 +632,61 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Log.Comment("Having all labels set should not make things any wider or taller than only some labels set.");
                 Verify.AreEqual(Math.Round(finalWidth), Math.Round(commandBar.ActualWidth));
                 Verify.AreEqual(Math.Round(finalHeight), Math.Round(commandBar.ActualHeight));
+            });
+
+            CloseFlyout(flyout);
+        }
+
+        // Scenario: with the usual and the performance styles, open a CommandBarFlyout that has AppBarButtons and an
+        //           AppBarToggleButton with icons in its overflow menu.
+        // Expected: the icon of each command is in the vertical middle of its menu item.
+        // A failure means: the icon of a toggle command sits at the top edge of its menu item, higher than its label and
+        //           the icons of the other commands.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that the icons of secondary commands are vertically centered in the overflow menu.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        [TestProperty("IsolationLevel", "Method")] // This test switches the app's styles, so it's isolated from other tests.
+        public void VerifySecondaryCommandIconsAreVerticallyCentered()
+        {
+            CommandBarFlyout flyout = null;
+            Button flyoutTarget = null;
+            AppBarButton button = null;
+            AppBarToggleButton toggleButton = null;
+
+            SetupCommandBarFlyoutTest(out flyout, out flyoutTarget);
+
+            RunOnUIThread.Execute(() =>
+            {
+                button = (AppBarButton)flyout.SecondaryCommands[0];
+                toggleButton = new AppBarToggleButton() { Label = "Pin", Icon = new SymbolIcon(Symbol.Pin) };
+                flyout.SecondaryCommands.Add(toggleButton);
+                flyout.AlwaysExpanded = true;
+            });
+
+            OpenFlyout(flyout, flyoutTarget);
+
+            RunOnUIThread.Execute(() =>
+            {
+                var styles = Application.Current.Resources.MergedDictionaries.OfType<XamlControlsResources>().First().Source;
+
+                VerifyIconIsCentered(button, button.Icon);
+                VerifyIconIsCentered(toggleButton, toggleButton.Icon);
+
+                void VerifyIconIsCentered(Control command, IconElement icon)
+                {
+                    string commandType = command.GetType().Name;
+
+                    if (!icon.IsLoaded)
+                    {
+                        Verify.Fail($"The icon of the {commandType} should be shown in the overflow menu.");
+                        return;
+                    }
+
+                    Rect bounds = icon.TransformToVisual(command).TransformBounds(new Rect(0, 0, icon.ActualWidth, icon.ActualHeight));
+                    double distance = Math.Abs((bounds.Top + bounds.Bottom) / 2 - command.ActualHeight / 2);
+                    Verify.IsLessThanOrEqual(distance, 1.0,
+                        $"The icon of the {commandType} should be in the middle of its menu item. It goes from {bounds.Top} to {bounds.Bottom} in an item that is {command.ActualHeight} high, with {styles}");
+                }
             });
 
             CloseFlyout(flyout);

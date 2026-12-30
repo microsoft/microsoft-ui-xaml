@@ -110,7 +110,7 @@ namespace CValueDetails
             }
 
             template <>
-            static void TransferToStore<valueString>(
+            STATIC_SPEC void TransferToStore<valueString>(
                 _Out_ CValue& target,
                 _In_ const CValue& source,
                 tag_shallow)
@@ -277,6 +277,41 @@ namespace CValueDetails
                     case valueEnum8:
                         // promote target
                         return target.As<valueEnum>() == source.As<valueEnum>();
+
+                    case valueAny:
+                    case valueNull:
+                    case valueBool:
+                    case valueSigned:
+                    case valueUnsigned:
+                    case valueInt64:
+                    case valueUInt64:
+                    case valueFloat:
+                    case valueDouble:
+                    case valueSignedArray:
+                    case valueFloatArray:
+                    case valueDoubleArray:
+                    case valuePointArray:
+                    case valueString:
+                    case valueColor:
+                    case valuePoint:
+                    case valueSize:
+                    case valueRect:
+                    case valueThickness:
+                    case valueGridLength:
+                    case valueCornerRadius:
+                    case valueDateTime:
+                    case valueTimeSpan:
+                    case valueObject:
+                    case valueInternalHandler:
+                    case valueIUnknown:
+                    case valueIInspectable:
+                    case valueTypeHandle:
+                    case valueThemeResource:
+                    case valuePointer:
+                    case valueVO:
+                    case valueTextRange:
+                    case valueTypeSentinel:
+                        break;
                 }
 
                 return false;
@@ -298,6 +333,41 @@ namespace CValueDetails
                     case valueEnum:
                         // promote source
                         return target.As<valueEnum>() == source.As<valueEnum>();
+
+                    case valueAny:
+                    case valueNull:
+                    case valueBool:
+                    case valueSigned:
+                    case valueUnsigned:
+                    case valueInt64:
+                    case valueUInt64:
+                    case valueFloat:
+                    case valueDouble:
+                    case valueSignedArray:
+                    case valueFloatArray:
+                    case valueDoubleArray:
+                    case valuePointArray:
+                    case valueString:
+                    case valueColor:
+                    case valuePoint:
+                    case valueSize:
+                    case valueRect:
+                    case valueThickness:
+                    case valueGridLength:
+                    case valueCornerRadius:
+                    case valueDateTime:
+                    case valueTimeSpan:
+                    case valueObject:
+                    case valueInternalHandler:
+                    case valueIUnknown:
+                    case valueIInspectable:
+                    case valueTypeHandle:
+                    case valueThemeResource:
+                    case valuePointer:
+                    case valueVO:
+                    case valueTextRange:
+                    case valueTypeSentinel:
+                        break;
                 }
 
                 return false;
@@ -326,6 +396,41 @@ namespace CValueDetails
 
                     case valueDouble:
                         return target.As<valueDouble>() == source.As<valueFloat>();
+
+                    case valueAny:
+                    case valueNull:
+                    case valueBool:
+                    case valueEnum:
+                    case valueSigned:
+                    case valueUnsigned:
+                    case valueInt64:
+                    case valueUInt64:
+                    case valueSignedArray:
+                    case valueFloatArray:
+                    case valueDoubleArray:
+                    case valuePointArray:
+                    case valueString:
+                    case valueColor:
+                    case valuePoint:
+                    case valueSize:
+                    case valueRect:
+                    case valueThickness:
+                    case valueGridLength:
+                    case valueCornerRadius:
+                    case valueDateTime:
+                    case valueTimeSpan:
+                    case valueObject:
+                    case valueInternalHandler:
+                    case valueIUnknown:
+                    case valueIInspectable:
+                    case valueTypeHandle:
+                    case valueThemeResource:
+                    case valuePointer:
+                    case valueVO:
+                    case valueTextRange:
+                    case valueEnum8:
+                    case valueTypeSentinel:
+                        break;
                 }
 
                 return false;
@@ -346,6 +451,41 @@ namespace CValueDetails
                     case valueDouble:
                         // Can do direct comparison, so directly call into Store.
                         return ValueTypeInfo<valueDouble>::Store::Compare(target, source);
+
+                    case valueAny:
+                    case valueNull:
+                    case valueBool:
+                    case valueEnum:
+                    case valueSigned:
+                    case valueUnsigned:
+                    case valueInt64:
+                    case valueUInt64:
+                    case valueSignedArray:
+                    case valueFloatArray:
+                    case valueDoubleArray:
+                    case valuePointArray:
+                    case valueString:
+                    case valueColor:
+                    case valuePoint:
+                    case valueSize:
+                    case valueRect:
+                    case valueThickness:
+                    case valueGridLength:
+                    case valueCornerRadius:
+                    case valueDateTime:
+                    case valueTimeSpan:
+                    case valueObject:
+                    case valueInternalHandler:
+                    case valueIUnknown:
+                    case valueIInspectable:
+                    case valueTypeHandle:
+                    case valueThemeResource:
+                    case valuePointer:
+                    case valueVO:
+                    case valueTextRange:
+                    case valueEnum8:
+                    case valueTypeSentinel:
+                        break;
                 }
 
                 return false;

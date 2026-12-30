@@ -52,7 +52,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(CollectionViewOverBindableSourceGetViewWithMoveNotifications)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that with CollectionMoveNotifications enabled a CollectionViewSource view over a bindable INCC source projects a Move as remove/insert states that the view and a GetView obtained during the notification both report, rejects out-of-range reads and writes during the notification, and keeps GetView consistent afterwards.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that with CollectionMoveNotifications enabled a CollectionViewSource view over a bindable INCC source projects a Move as remove/insert states that the view and a GetView obtained during the notification both report, rejects out-of-range reads and writes and reports an item that is in neither the source nor the moved items as not found during the notification, keeps GetView consistent afterwards, and projects a two-item Add as two insertions during which a missing item is not found.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
             TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{CollectionMoveNotifications:true}")
         END_TEST_METHOD()

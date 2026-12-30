@@ -6,6 +6,8 @@ using System.Threading;
 
 using MUXControlsTestApp.Utilities;
 
+using Microsoft.UI.Xaml.Automation.Peers;
+using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -150,6 +152,51 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 ratingControl.Value = 6.0;
                 Verify.AreEqual(1.0, ratingControl.PlaceholderValue, "Should coerce set PlaceholderValue above MaxRating back to MaxRating");
                 Verify.AreEqual(1.0, ratingControl.Value, "Should coerce set Value above MaxRating back to MaxRating");
+            });
+        }
+
+        // 0 stars divided by 0 votes is NaN. NaN is never equal to itself, so the control used to correct it
+        // again and again, until the stack overflowed and the app ended.
+        [TestMethod]
+        public void VerifyNaNPlaceholderValueMeansNoRating()
+        {
+            VerifyNaNMeansNoRating(RatingControl.PlaceholderValueProperty);
+        }
+
+        [TestMethod]
+        public void VerifyNaNValueMeansNoRating()
+        {
+            VerifyNaNMeansNoRating(RatingControl.ValueProperty);
+        }
+
+        private void VerifyNaNMeansNoRating(DependencyProperty property)
+        {
+            RatingControl ratingControl = null;
+
+            void SetNaN(string when)
+            {
+                ratingControl.SetValue(property, double.NaN);
+                Verify.AreEqual(-1.0, ratingControl.GetValue(property), "NaN should be coerced to the 'unset' sentinel value " + when);
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(ratingControl);
+                Verify.AreEqual("Rating Unset", ((IValueProvider)peer.GetPattern(PatternInterface.Value)).Value, "The peer should report no rating " + when);
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                ratingControl = new RatingControl();
+                SetNaN("before loading");
+
+                Content = ratingControl;
+                Content.UpdateLayout();
+            });
+
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                ratingControl.SetValue(property, 3.0);
+                SetNaN("after loading");
             });
         }
 

@@ -18,5 +18,6 @@ public:
 
 private:
     winrt::InfoBar GetInfoBar();
+    void RaiseNotification(winrt::InfoBarSeverity severity, wstring_view const& displayString, wstring_view const& activityId);
     winrt::Peers::AutomationNotificationProcessing GetProcessingForSeverity(winrt::InfoBarSeverity severity);
 };

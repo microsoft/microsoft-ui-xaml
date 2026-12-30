@@ -4,10 +4,12 @@
 #include "pch.h"
 #include "GeometryCoverageIntegrationTests.h"
 #include "../GraphicsCoverageTestHelpers.h"
+#include "../HitTestCoverageHelpers.h"
 #include <XamlTailored.h>
 #include <TestCleanupWrapper.h>
 #include <cmath>
 #include <collection.h>
+#include <vector>
 
 using namespace Microsoft::UI::Xaml;
 using namespace Microsoft::UI::Xaml::Controls;
@@ -169,18 +171,6 @@ namespace
         VERIFY_IS_TRUE(std::abs(matrix.M11 - m11) <= tolerance && std::abs(matrix.M12) <= tolerance
             && std::abs(matrix.M21) <= tolerance && std::abs(matrix.M22 - m22) <= tolerance
             && std::abs(matrix.OffsetX - offsetX) <= tolerance && std::abs(matrix.OffsetY - offsetY) <= tolerance);
-    }
-
-    bool IsPointHit(UIElement^ subtree, UIElement^ element, float x, float y)
-    {
-        const wf::Point hostPoint = element->TransformToVisual(nullptr)->TransformPoint(wf::Point(x, y));
-        return ContainsElement(VisualTreeHelper::FindElementsInHostCoordinates(hostPoint, subtree), element);
-    }
-
-    bool IsRectHit(UIElement^ subtree, UIElement^ element, float x, float y, float size)
-    {
-        const wf::Point hostPoint = element->TransformToVisual(nullptr)->TransformPoint(wf::Point(x, y));
-        return ContainsElement(VisualTreeHelper::FindElementsInHostCoordinates(wf::Rect(hostPoint.X, hostPoint.Y, size, size), subtree), element);
     }
 
     void VerifyFinite(const wf::Point& point)
@@ -665,6 +655,75 @@ void GeometryCoverageIntegrationTests::VerifyGeneralTransformBetweenSiblingsAndP
         wh->WindowContent = nullptr;
     });
     wh->WaitForIdle();
+}
+
+void GeometryCoverageIntegrationTests::VerifyPathArcRadiiNumberFormats()
+{
+    TestCleanupWrapper cleanup;
+
+    bool parsed = false;
+    unsigned int figureCount = 0;
+    unsigned int segmentCount = 0;
+    unsigned int arcCount = 0;
+    std::vector<wf::Size> sizes;
+    std::vector<wf::Point> points;
+    HRESULT signedRadius = S_OK;
+
+    RunOnUIThread([&]()
+    {
+        // Arc radii are unsigned numbers: a decimal and a negative exponent (2.5, 25e-1), more than nine integer and
+        // fraction digits (1234567890, 0.1234567891) and a three digit exponent (1e030).
+        Geometry^ geometry = nullptr;
+        parsed = TryParsePathData(L"M0,0 A2.5,25e-1 0 0 1 10,0 A1234567890,0.1234567891 0 0 1 20,0 A1e030,5 0 0 1 30,0", geometry);
+        auto pathGeometry = dynamic_cast<PathGeometry^>(geometry);
+        if (pathGeometry)
+        {
+            figureCount = pathGeometry->Figures->Size;
+            if (figureCount == 1)
+            {
+                auto segments = pathGeometry->Figures->GetAt(0)->Segments;
+                segmentCount = segments->Size;
+                for (unsigned int i = 0; i < segmentCount; ++i)
+                {
+                    if (auto arc = dynamic_cast<ArcSegment^>(segments->GetAt(i)))
+                    {
+                        ++arcCount;
+                        sizes.push_back(arc->Size);
+                        points.push_back(arc->Point);
+                    }
+                }
+            }
+        }
+
+        try
+        {
+            xaml_markup::XamlReader::Load(MakePathMarkup(L"M0,0 A-5,5 0 0 1 10,0"));
+        }
+        catch (Platform::Exception^ e)
+        {
+            signedRadius = e->HResult;
+        }
+    });
+
+    LOG_OUTPUT(L"parsed=%d figures=%u segments=%u arcs=%u signedRadius=0x%08X", parsed, figureCount, segmentCount, arcCount, signedRadius);
+    VERIFY_IS_TRUE(parsed);
+    VERIFY_ARE_EQUAL(1u, figureCount);
+    VERIFY_ARE_EQUAL(3u, segmentCount);
+    VERIFY_ARE_EQUAL(3u, arcCount);
+
+    const wf::Size expectedSizes[] = { wf::Size(2.5f, 2.5f), wf::Size(1234567890.0f, 0.1234567891f), wf::Size(1e30f, 5.0f) };
+    for (unsigned int i = 0; i < arcCount && i < ARRAYSIZE(expectedSizes); ++i)
+    {
+        LOG_OUTPUT(L"Arc %u: size (%e, %e), expected (%e, %e)", i, sizes[i].Width, sizes[i].Height, expectedSizes[i].Width, expectedSizes[i].Height);
+        VERIFY_IS_TRUE(IsClose(expectedSizes[i].Width, sizes[i].Width, std::abs(expectedSizes[i].Width) * 1e-6f));
+        VERIFY_IS_TRUE(IsClose(expectedSizes[i].Height, sizes[i].Height, std::abs(expectedSizes[i].Height) * 1e-6f));
+
+        // The flags and end point after each long number are still read from the right position.
+        VerifyPoint(points[i], 10.0f * (i + 1), 0);
+    }
+
+    // A sign is not allowed in front of a radius; XamlReader.Load reports this as E_XAMLPARSEFAILED.
+    VERIFY_ARE_EQUAL(static_cast<HRESULT>(0x802B000A), signedRadius);
 }
 
 } } } } } }

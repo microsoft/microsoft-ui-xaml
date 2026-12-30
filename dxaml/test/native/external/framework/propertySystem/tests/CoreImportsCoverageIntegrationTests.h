@@ -39,6 +39,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyConvertValueRejectsTypesWithoutStringConversion)
             TEST_METHOD_PROPERTY(L"Description", L"XamlBindingHelper.ConvertValue from text to WinRT runtime classes that XAML cannot create from a string (PropertySet, Calendar) fails with E_INVALIDARG, while the same call for a Uri target in the same turn succeeds with the parsed value.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInvalidStructValuesStyleSettersAndTimerRegistrations)
+            TEST_METHOD_PROPERTY(L"Description", L"Markup with a negative CornerRadius or Size and GridLength values with a negative pixel value or an undefined unit type are rejected; a Border Style with a setter for Control.Background applies without setting a background; removing a DispatcherTimer.Tick handler with another timer's token and then with its own token succeeds.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyObjectKeyFrameWithoutValueOnValueTypedTargets)
+            TEST_METHOD_PROPERTY(L"Description", L"Storyboards (one per target) whose ObjectAnimationUsingKeyFrames key frame has no Value and targets one of two enum properties or a Color property begin and stop without throwing, SkipToFill fails with E_NER_ARGUMENT_EXCEPTION for each, and the properties keep their previous values.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyNestedComponentUidLookupValues)
+            TEST_METHOD_PROPERTY(L"Description", L"Application.LoadComponent of markup with x:Uid elements succeeds as a nested component inside a component folder, and fails with E_XAMLPARSEFAILED when the same markup is addressed with an empty first path segment.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

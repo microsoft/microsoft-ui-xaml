@@ -20,6 +20,7 @@ TabViewItem::TabViewItem()
 
     Loaded({ this, &TabViewItem::OnLoaded });
     SizeChanged({ this, &TabViewItem::OnSizeChanged });
+    DropCompleted({ this, &TabViewItem::OnDropCompleted });
 
     RegisterPropertyChangedCallback(winrt::SelectorItem::IsSelectedProperty(), { this, &TabViewItem::OnIsSelectedPropertyChanged });
     RegisterPropertyChangedCallback(winrt::Control::ForegroundProperty(), { this, &TabViewItem::OnForegroundPropertyChanged });
@@ -249,6 +250,13 @@ void TabViewItem::OnTabDragCompleted(const winrt::IInspectable& sender, const wi
     UpdateForeground();
 }
 
+// Neither PointerReleased nor TabDragCompleted is raised for a drag that can only reorder (CanDragTabs is false).
+void TabViewItem::OnDropCompleted(const winrt::UIElement&, const winrt::DropCompletedEventArgs&)
+{
+    StopCheckingForDrag(m_dragPointerId);
+    UpdateDragDropVisualState(false);
+}
+
 winrt::AutomationPeer TabViewItem::OnCreateAutomationPeer()
 {
     return winrt::make<TabViewItemAutomationPeer>(*this);
@@ -338,7 +346,7 @@ void TabViewItem::RequestClose()
 {
     if (auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
     {
-        if (auto internalTabView = winrt::get_self<TabView>(tabView))
+        if (auto internalTabView = TryGetSelf<TabView>(tabView))
         {
             internalTabView->RequestCloseTab(*this, false);
         }

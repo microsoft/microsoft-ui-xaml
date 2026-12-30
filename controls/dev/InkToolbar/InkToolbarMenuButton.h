@@ -56,6 +56,8 @@ public:
     void CloseL3();
     // UIA Toggle: turn the menu button's tool on or off without opening the dropdown.
     void ToggleFromAutomation(bool turnOn);
+    // The localized name of the selected stencil.
+    winrt::hstring GetBuiltInName() const { return m_builtInName; }
 
     // Persistent accessible identity for the button (e.g. "Measuring tools"); the peer prefixes it
     // before the selected tool so the button's purpose is announced, not just the current selection.
@@ -73,4 +75,5 @@ private:
     winrt::InkToolbarMenuKind m_menuKind{ winrt::InkToolbarMenuKind::Stencil };
     winrt::InkToolbarButtonFlyoutPlacement m_direction{ winrt::InkToolbarButtonFlyoutPlacement::Auto };
     winrt::weak_ref<winrt::InkToolbar> m_parentInkToolbar{ nullptr };
+    winrt::hstring m_builtInName;
 };

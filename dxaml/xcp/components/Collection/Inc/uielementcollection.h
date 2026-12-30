@@ -5,9 +5,9 @@
 
 #include "DOCollection.h"
 #include "DependencyObjectTraits.h"
+#include "UIElementStructs.h"
 #include "uielement.h"
 
-enum UnloadCleanup;
 class CTransitionRoot;
 class UIElementCollectionUnloadingStorage;
 struct ICollectionChangeCallback;

@@ -65,6 +65,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(HeaderHeightChangeWhileScrolledShiftsItemsByTheChange)
             TEST_METHOD_PROPERTY(L"Description", L"When the ListView.Header of a scrolled ItemsStackPanel list (KeepItemsInView) grows by 100px, the item that was first visible moves down by exactly 100px in the viewport and stays realized; when the header shrinks back, it is first visible at its original position again.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MutationsAndJumpsAroundTrackedAndEmptyElements)
+            TEST_METHOD_PROPERTY(L"Description", L"A scrolled ItemsWrapGrid keeps working after an insert before the viewport; a jump into a long run of empty groups realizes the headers there; removing the only item of the first visible group (HidesIfEmpty) keeps the next group's header realized; PageDown with two partly visible items taller than the viewport moves focus forward; inserting a non-empty group after a leading empty group at offset 0 realizes its header and items; without a cache, removing the only item of the first realized group (HidesIfEmpty) keeps the next header realized; shrinking the cache and jumping between widely padded empty-group headers keeps the list working; appending an empty group while an app CollectionGroups handler that runs before the panel's adds an item to the first group succeeds, and clearing ItemsSource afterwards empties the list.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

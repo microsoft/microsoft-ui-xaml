@@ -179,6 +179,10 @@ public:
         return S_OK;
     }
 
+    STDMETHOD(GetUiLayerForXamlRoot)(
+        _In_ InstanceHandle xamlRootHandle,
+        _Outptr_ IInspectable** ppLayer) override;
+
     STDMETHOD(GetDispatcher)(
         _Outptr_ IInspectable** ppDispatcher) override;
 
@@ -879,6 +883,19 @@ XamlDiagnosticsTap::HitTestForXamlRoot(
             rect,
             pCount,
             ppInstanceHandles);
+    });
+}
+
+STDMETHODIMP
+XamlDiagnosticsTap::GetUiLayerForXamlRoot(
+    _In_ InstanceHandle xamlRootHandle,
+    _Outptr_ IInspectable** ppLayer)
+{
+    wrl::ComPtr<IXamlDiagnostics2> xamlDiagnostics2;
+    RETURN_IF_FAILED(m_xamlDiagnostics.As(&xamlDiagnostics2));
+
+    return RunOnUIThread(m_mainDispatcherQueue.Get(), [&]() {
+        return xamlDiagnostics2->GetUiLayerForXamlRoot(xamlRootHandle, ppLayer);
     });
 }
 

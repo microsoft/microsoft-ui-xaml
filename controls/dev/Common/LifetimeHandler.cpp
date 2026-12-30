@@ -103,7 +103,7 @@ com_ptr<MaterialHelper> LifetimeHandler::TryGetMaterialHelperInstance()
         auto hr = compositionTarget.as<IUnknown>()->QueryInterface(guid, compositionTargetStatics.put_void());
         if (SUCCEEDED(hr))
         {
-            auto ignorehr = compositionTargetStatics->GetCompositorForCurrentThread(winrt::put_abi(xamlCompositor));
+            static_cast<void>(compositionTargetStatics->GetCompositorForCurrentThread(winrt::put_abi(xamlCompositor)));
         }
 
         if (instance->m_acrylicCompositor != xamlCompositor)
