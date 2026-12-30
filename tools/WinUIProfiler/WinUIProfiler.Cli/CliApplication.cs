@@ -130,7 +130,8 @@ internal static partial class CliApplication
                      attribution --help.
 
           WinUIProfiler.Cli events <session.sqlite> (--frame <id> | --region <id> | --row <start-seq> --thread <id> |
-                                                   --thread <id> --first-seq <seq> --last-seq <seq>)
+                                                   --thread <id> --first-seq <seq> --last-seq <seq> |
+                                                   [--thread <id>] [--from-ms <ms>] [--to-ms <ms>])
                                                   [--bucket Xaml|Composition|Other] [--filter <text>]
                                                   [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli info <session.sqlite> [--json]
@@ -141,6 +142,8 @@ internal static partial class CliApplication
 
           events     Prints a page of a tick's, region's or interesting row's events, with linked objects.
                      --count defaults to 1000; 0 reads all. --row is StartSeq from 'interesting'.
+                     --from-ms and --to-ms select all threads' events in a part of the recording, or one thread's
+                     with --thread, which without them selects all of the thread's events.
           info       Prints session identity, coverage, retention and recording health.
 
           --json prints query results as JSON. Live sessions stream newline-delimited JSON.

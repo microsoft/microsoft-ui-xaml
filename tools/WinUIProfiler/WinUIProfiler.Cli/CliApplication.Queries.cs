@@ -12,8 +12,9 @@ internal static partial class CliApplication
 {
     private sealed record ScopedEvent(ProfilerEvent Event, string Bucket, IReadOnlyList<ObjectMention> Objects);
 
+    // Without a tick, region, row or sequence range, it's for the events of a time range.
     private sealed record EventQuery(string Path, bool Json, long? FrameId, long? RegionId, long? RowStart,
-        int? ThreadId, long? FirstSeq, long? LastSeq, string? Bucket, string? Filter, int Offset, int Count);
+        int? ThreadId, long? FirstSeq, long? LastSeq, SessionTimeRange Range, string? Bucket, string? Filter, int Offset, int Count);
 
     private static int QueryCommands(string[] args, TextWriter output, TextWriter error, CancellationToken token)
     {
@@ -29,7 +30,8 @@ internal static partial class CliApplication
             var options = args[0] == "info"
                 ? CommandArguments.Parse(args.Skip(1), [], ["--json"])
                 : CommandArguments.Parse(args.Skip(1),
-                    ["--frame", "--region", "--row", "--thread", "--first-seq", "--last-seq", "--bucket", "--filter", "--offset", "--count"],
+                    ["--frame", "--region", "--row", "--thread", "--first-seq", "--last-seq", "--from-ms", "--to-ms", "--bucket", "--filter",
+                        "--offset", "--count"],
                     ["--json"]);
             options.RequirePositionals(1);
             var path = Path.GetFullPath(options.Positionals[0]);
@@ -39,16 +41,19 @@ internal static partial class CliApplication
             int? thread = options.Has("--thread") ? options.Integer("--thread", 0, min: 1) : null;
             var first = PositiveLong(options, "--first-seq");
             var last = PositiveLong(options, "--last-seq");
+            var range = options.TimeRange();
             if (args[0] == "events")
             {
                 var selectors = (frame is null ? 0 : 1) + (region is null ? 0 : 1) + (row is null ? 0 : 1) +
-                    (first is null && last is null ? 0 : 1);
-                if (selectors != 1)
+                    (first is null && last is null ? 0 : 1) + (range.IsWhole ? 0 : 1);
+                if (selectors > 1 || (selectors == 0 && thread is null))
                 {
-                    throw new ArgumentException("events requires exactly one of --frame, --region, --row, or --first-seq with --last-seq.");
+                    throw new ArgumentException("events requires exactly one of --frame, --region, --row, --first-seq with --last-seq, " +
+                        "or --from-ms and/or --to-ms; --thread alone selects all of a thread's events.");
                 }
 
-                if ((row is not null || first is not null || last is not null) != (thread is not null))
+                if (selectors == 1 && range.IsWhole &&
+                    (row is not null || first is not null || last is not null) != (thread is not null))
                 {
                     throw new ArgumentException("--row and sequence ranges require --thread; --frame and --region already identify their thread.");
                 }
@@ -64,7 +69,7 @@ internal static partial class CliApplication
                     ?? throw new ArgumentException("--bucket must be Xaml, Composition or Other.")
                 : null;
             var count = options.Integer("--count", 1000);
-            query = new(path, options.Has("--json"), frame, region, row, thread, first, last, bucket, options.Get("--filter"),
+            query = new(path, options.Has("--json"), frame, region, row, thread, first, last, range, bucket, options.Get("--filter"),
                 options.Integer("--offset", 0), count == 0 ? -1 : count);
         }
         catch (ArgumentException exception)
@@ -159,10 +164,13 @@ internal static partial class CliApplication
 
         var total = query.FrameId is { } id
             ? SessionFile.CountFrameEvents(query.Path, id, query.Bucket, query.Filter)
-            : SessionFile.CountSpanEvents(query.Path, thread!.Value, first!.Value, last!.Value, query.Bucket, query.Filter);
+            : first is null ? SessionFile.CountTimeEvents(query.Path, query.Range, thread, query.Bucket, query.Filter)
+            : SessionFile.CountSpanEvents(query.Path, thread!.Value, first.Value, last!.Value, query.Bucket, query.Filter);
         var returned = query.FrameId is { } frameId
             ? SessionFile.ReadFrameEvents(query.Path, frameId, query.Bucket, query.Filter, query.Offset, query.Count, WriteEvent, token)
-            : SessionFile.ReadSpanEvents(query.Path, thread!.Value, first!.Value, last!.Value, query.Bucket, query.Filter,
+            : first is null ? SessionFile.ReadTimeEvents(query.Path, query.Range, thread, query.Bucket, query.Filter,
+                query.Offset, query.Count, WriteEvent, token)
+            : SessionFile.ReadSpanEvents(query.Path, thread!.Value, first.Value, last!.Value, query.Bucket, query.Filter,
                 query.Offset, query.Count, WriteEvent, token);
         if (events is not null)
         {
@@ -175,6 +183,8 @@ internal static partial class CliApplication
                 ThreadId = thread,
                 FirstSeq = first,
                 LastSeq = last,
+                query.Range.FromMilliseconds,
+                query.Range.ToMilliseconds,
                 query.Offset,
                 Returned = returned,
                 Total = total,

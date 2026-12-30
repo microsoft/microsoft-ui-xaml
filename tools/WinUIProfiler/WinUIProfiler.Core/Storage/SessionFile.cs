@@ -521,7 +521,7 @@ public static partial class SessionFile
     // bucket's, those matching a filter (see EventsQuery), and a page of them (count -1 for all).
     public static long ReadFrameEvents(string path, long frameId, string? bucket, string? filter, int offset, int count,
         Action<ProfilerEvent, string, IReadOnlyList<ObjectMention>> sink, CancellationToken cancellationToken = default) =>
-        ReadScopedEvents(path, FrameScope(frameId), bucket, filter, offset, count, sink, cancellationToken);
+        ReadScopedEvents(path, (_, _) => FrameScope(frameId), bucket, filter, offset, count, sink, cancellationToken);
 
     // How many of a tick's events ReadFrameEvents would deliver without a page.
     public static long CountFrameEvents(string path, long frameId, string? bucket, string? filter) =>
@@ -532,7 +532,7 @@ public static partial class SessionFile
     public static long ReadSpanEvents(string path, int threadId, long firstSeq, long lastSeq, string? bucket, string? filter,
         int offset, int count, Action<ProfilerEvent, string, IReadOnlyList<ObjectMention>> sink,
         CancellationToken cancellationToken = default) =>
-        ReadScopedEvents(path, SpanScope(threadId, firstSeq, lastSeq), bucket, filter, offset, count, sink, cancellationToken);
+        ReadScopedEvents(path, (_, _) => SpanScope(threadId, firstSeq, lastSeq), bucket, filter, offset, count, sink, cancellationToken);
 
     // How many events ReadSpanEvents would deliver without a page.
     public static long CountSpanEvents(string path, int threadId, long firstSeq, long lastSeq, string? bucket, string? filter) =>
@@ -543,17 +543,23 @@ public static partial class SessionFile
 
     private static EventScope FrameScope(long frameId) => new("TickEvents d", "d.TickId = $id", [("$id", frameId)]);
 
+    // Kernel DLL events come from a separate reader and can be stored after later regions' events; see DllLoads.
+    private const string NoDllEvents = "d.Provider NOT IN ('KernelProcess', 'KernelImage', 'KernelMemory')";
+
     private static EventScope SpanScope(int threadId, long firstSeq, long lastSeq) =>
-        // Kernel DLL events come from a separate reader and can be stored after later regions' events; see DllLoads.
-        new("EventDetails d", "d.Seq BETWEEN $first AND $last AND d.ThreadId = $thread AND d.Provider NOT IN ('KernelProcess', 'KernelImage', 'KernelMemory')",
+        new("EventDetails d", $"d.Seq BETWEEN $first AND $last AND d.ThreadId = $thread AND {NoDllEvents}",
             [("$first", firstSeq), ("$last", lastSeq), ("$thread", threadId)]);
 
-    private static long ReadScopedEvents(string path, EventScope scope, string? bucket, string? filter, int offset, int count,
-        Action<ProfilerEvent, string, IReadOnlyList<ObjectMention>> sink, CancellationToken cancellationToken)
+    // The scope is made from the session's clock: the time zero of its events, and the ticks per second.
+    private static long ReadScopedEvents(string path, Func<long, long, EventScope> scope, string? bucket, string? filter,
+        int offset, int count, Action<ProfilerEvent, string, IReadOnlyList<ObjectMention>> sink, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(sink);
-        var (where, parameters) = EventsQuery(scope, bucket, filter);
-        return ReadEvents(path, $"""
+        using var connection = Open(path);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var (info, frequency, startQpc) = ReadSession(connection, transaction);
+        var (where, parameters) = EventsQuery(scope(startQpc.GetValueOrDefault(), frequency), bucket, filter);
+        return ReadEvents(connection, transaction, info, frequency, startQpc, (_, _, _) => $"""
             SELECT d.Qpc, d.ThreadId, d.TypeId, d.Payload, d.Bucket, d.Mentions
             {where}
             ORDER BY d.Seq

@@ -1825,6 +1825,7 @@ the app's tick, region and interesting-row selections:
 & $cli interesting session.sqlite --json
 & $cli events session.sqlite --row 3 --thread 100 --json
 & $cli events session.sqlite --thread 100 --first-seq 3 --last-seq 9 --json
+& $cli events session.sqlite --from-ms 1200 --to-ms 1450 --json
 & $cli timeline session.sqlite --object 1 --offset 100 --count 100 --json
 & $cli dump session.sqlite --offset 100 --count 100 --json
 ```
@@ -1838,6 +1839,14 @@ complete fields, object mentions, and pagination metadata; use each mention's
 all matches. `dump`, `timeline`, and `frames --frame` also accept `--offset`
 and `--count`; without them their original limits are unchanged. `dump` accepts
 either the existing `--max` or `--count`, not both.
+
+`events` also reads a part of the recording: `--from-ms` and `--to-ms` are
+milliseconds from its start, as in the events' `RelativeMilliseconds`, and
+either one can be left out. The events are every thread's, or one thread's with
+`--thread`; `--thread` alone reads all of the thread's events. They are in the
+order in which they were recorded, which can differ a little from the order of
+their times. The kernel's DLL events are left out, as in a sequence range;
+`dlls` lists the loads.
 
 `dlls` lists the DLLs that the process loaded during the recording, as the
 **Dlls** tab does: each one's path, when it was mapped (`LoadMilliseconds`) and
