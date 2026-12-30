@@ -10,9 +10,11 @@ using namespace Microsoft::UI::Xaml;
 DependencyProperty^ NullablePropertiesButton::s_nullableDoubleProperty = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullableBooleanProperty = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullableInt32Property = nullptr;
+DependencyProperty^ NullablePropertiesButton::s_NullableUInt32Property = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullableInt64Property = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullableSingleProperty = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullableTimeSpanProperty = nullptr;
+DependencyProperty^ NullablePropertiesButton::s_NullableDateTimeProperty = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullablePointProperty = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullableSizeProperty = nullptr;
 DependencyProperty^ NullablePropertiesButton::s_NullableRectProperty = nullptr;
@@ -41,9 +43,11 @@ DependencyProperty^ NullablePropertiesButton::s_PlainGridLengthProperty = nullpt
 
     REGISTER_NULLABLE_PROPERTY(bool, NullableBoolean)
     REGISTER_NULLABLE_PROPERTY(int, NullableInt32)
+    REGISTER_NULLABLE_PROPERTY(unsigned int, NullableUInt32)
     REGISTER_NULLABLE_PROPERTY(int64, NullableInt64)
     REGISTER_NULLABLE_PROPERTY(float, NullableSingle)
     REGISTER_NULLABLE_PROPERTY(::Windows::Foundation::TimeSpan, NullableTimeSpan)
+    REGISTER_NULLABLE_PROPERTY(::Windows::Foundation::DateTime, NullableDateTime)
     REGISTER_NULLABLE_PROPERTY(::Windows::Foundation::Point, NullablePoint)
     REGISTER_NULLABLE_PROPERTY(::Windows::Foundation::Size, NullableSize)
     REGISTER_NULLABLE_PROPERTY(::Windows::Foundation::Rect, NullableRect)
@@ -71,9 +75,11 @@ DependencyProperty^ NullablePropertiesButton::s_PlainGridLengthProperty = nullpt
     s_nullableDoubleProperty = nullptr;
     s_NullableBooleanProperty = nullptr;
     s_NullableInt32Property = nullptr;
+    s_NullableUInt32Property = nullptr;
     s_NullableInt64Property = nullptr;
     s_NullableSingleProperty = nullptr;
     s_NullableTimeSpanProperty = nullptr;
+    s_NullableDateTimeProperty = nullptr;
     s_NullablePointProperty = nullptr;
     s_NullableSizeProperty = nullptr;
     s_NullableRectProperty = nullptr;

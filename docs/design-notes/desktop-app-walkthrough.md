@@ -204,7 +204,10 @@ a method of **IXamlMetadataProvider**.
 
 ``` cs
 // XamlTypeInfo.g.cs (generated file)
-public partial class App : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
+#if !DISABLE_XAML_GENERATED_PUBLIC_APP
+public
+#endif
+partial class App : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvider
 {
     [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.2501")]
     private global::MyCsApp.MyCsApp_XamlTypeInfo.XamlMetaDataProvider __appProvider;
@@ -233,6 +236,9 @@ public partial class App : global::Microsoft.UI.Xaml.Markup.IXamlMetadataProvide
         return _AppProvider.GetXamlType(type);
     }
 ```
+
+The generated part makes **App** public. To declare **App** as `internal` in App.xaml.cs, add
+`DISABLE_XAML_GENERATED_PUBLIC_APP` to the project's `DefineConstants`.
 
 And we can see in App.xaml that we are indeed putting XamlControlsResources into the App's ResourceDictionary.
 
