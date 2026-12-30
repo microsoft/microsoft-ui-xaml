@@ -1341,6 +1341,33 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void StaticResourceTypeCheckSkipsHiddenResourcesProperty()
+        {
+            // The runtime doesn't look in the property that hides FrameworkElement.Resources; it finds the Page's Thickness.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+  <Page.Resources>
+    <Thickness x:Key='MyMargin'>1</Thickness>
+  </Page.Resources>
+  <dll:HiddenResourcesPanel>
+    <dll:HiddenResourcesPanel.Resources>
+      <ResourceDictionary>
+        <x:Double x:Key='MyMargin'>10</x:Double>
+      </ResourceDictionary>
+    </dll:HiddenResourcesPanel.Resources>
+    <Button Margin='{StaticResource MyMargin}' />
+  </dll:HiddenResourcesPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
         public void StaticResourceTypeCheckStopsAtTheDictionaryOfAnEntry()
         {
             // Keyed entries are created on first lookup; app code may replace a resource of an outer dictionary before then.

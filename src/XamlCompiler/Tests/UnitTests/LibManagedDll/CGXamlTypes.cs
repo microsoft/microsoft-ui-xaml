@@ -19,6 +19,12 @@ namespace LibManagedDll
     {
     }
 
+    // Hides FrameworkElement.Resources, which the runtime still uses for lookups
+    public class HiddenResourcesPanel : Microsoft.UI.Xaml.Controls.StackPanel
+    {
+        public new ResourceDictionary Resources { get; set; }
+    }
+
     // Has a Resources property that isn't FrameworkElement.Resources
     public class CustomResourcesObject : DependencyObject
     {
