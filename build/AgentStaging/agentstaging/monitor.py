@@ -4,7 +4,9 @@
 `reruns` {buildId: count}, `classified` ["buildId:attempt:result"], `reminded`, `escalated`, `promotion`
 (the promotion.on_promotion_failure record), optional `mainStatus`, and `amendments`/`amendedAt` from
 `/promotion amend` (promotion.amend). `pr["approvals"]` holds logins or {login, submittedAt}; after an amendment only
-approvals submitted after it count. Nothing is ever pushed.
+approvals submitted after it count. `pr["unresolvedThreads"]` (None when unreadable), `pr["requiredChecks"]` (from
+pipeline-owners.json `promotionRequiredChecks`) and `pr["draft"]` gate the merge. monitor_step never pushes; the
+caller's refresh with main (cli.cmd_promotion_monitor) is the only push and is recorded as an amendment.
 """
 
 from datetime import timedelta
@@ -175,23 +177,44 @@ def monitor_step(pr, runs, record, now):
 
     # A skipped check did not apply to this PR (e.g. staging-merge-gate, whose job only runs for staging PRs but is
     # also triggered by reviews on main PRs). Any other non-success conclusion, including pending, still blocks.
-    checks = {n: c for n, c in (pr.get("checks") or {}).items() if c != "skipped"}
+    all_checks = pr.get("checks") or {}
+    checks = {n: c for n, c in all_checks.items() if c != "skipped"}
     green = bool(checks) and all(c == "success" for c in checks.values())
+    # main's ruleset is bypassed by the merging identity, so the monitor enforces its rules itself: every configured
+    # required check present and successful on the head, and every review thread resolved (fail closed).
+    required_checks = list(pr.get("requiredChecks") or [])
+    missing = [n for n in required_checks if n not in all_checks]
+    unsuccessful = [f"{n} ({all_checks[n]})" for n in required_checks if n in all_checks and all_checks[n] != "success"]
+    threads = pr.get("unresolvedThreads")
+    threads_read = isinstance(threads, int) and not isinstance(threads, bool)
+    threads_ok = threads_read and threads == 0
     # The pipeline builds refs/pull/N/merge, so a run only counts when it validated the live merge candidate.
     validated = (run is not None and str(run.get("result", "")).lower() == "succeeded"
                  and str(run.get("status", "completed")).lower() == "completed"
                  and bool(candidate) and run.get("sourceVersion") == candidate)
-    if green and validated and len(approvals) >= required and pr.get("mergeable") is not False:
+    if (green and validated and len(approvals) >= required and pr.get("mergeable") is not False
+            and not missing and not unsuccessful and threads_ok and not pr.get("draft")):
         # `candidate` lets the executor re-read the PR and defer if main moved since this read.
         actions.append({"type": "merge", "pr": number, "method": "merge", "candidate": candidate,
                         "expectedHeadSha": expected or pr.get("headSha")})
         notes.append("All checks green; merge requested.")
     else:
+        if pr.get("draft"):
+            notes.append("The PR is a draft (it conflicts with main or awaits an owner); it is not merged until it is "
+                         "marked ready for review.")
         if run is not None and not run_failed and not validated:
             notes.append(f"No completed successful run for merge candidate {candidate or 'unknown'}.")
         pending = sorted(n for n, c in checks.items() if c != "success")
         if pending:
             notes.append("Checks not green: " + ", ".join(pending) + ".")
+        if missing:
+            notes.append("Required check(s) missing: " + ", ".join(missing) + ".")
+        if unsuccessful:
+            notes.append("Required check(s) not successful: " + ", ".join(unsuccessful) + ".")
+        if not threads_read:
+            notes.append("Review threads could not be read; not merging until they can be checked.")
+        elif threads:
+            notes.append(f"{threads} unresolved review thread(s); resolve them before the merge.")
     return finish()
 
 

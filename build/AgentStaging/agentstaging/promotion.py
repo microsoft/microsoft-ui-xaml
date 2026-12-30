@@ -104,6 +104,42 @@ def ejected_in_window(commits, ejected):
     return sorted(set(present))
 
 
+def _reverted_pairs(commits):
+    """{index of a window commit reverted later in the window: index of its revert}. A revert names the PRs it
+    reverts in its title; its own PR number (the trailing `(#N)`) is not one of them."""
+    pairs = {}
+    for j, r in enumerate(commits):
+        if r.kind != "revert":
+            continue
+        for i, c in enumerate(commits[:j]):
+            if c.pr and c.kind != "revert" and c.pr != r.pr and i not in pairs \
+                    and re.search(rf"#{c.pr}\b", r.title):
+                pairs[i] = j
+    return pairs
+
+
+def reverted_in_window(commits):
+    """PRs whose commit is reverted by a later commit of the same window."""
+    commits = [_as(StagingCommit, c) for c in commits]
+    return sorted({commits[i].pr for i in _reverted_pairs(commits)})
+
+
+def promoted_commits(commits, ejected=()):
+    """The window commits a promotion carries: no sync merges (main's own changes), no ejected PR and no PR reverted
+    later in the window. A revert is dropped too when every PR it names was reverted in this window (net no change);
+    a revert of something already on main is promoted."""
+    commits = [_as(StagingCommit, c) for c in commits]
+    ejected = set(ejected or ())
+    pairs = _reverted_pairs(commits)
+    dropped = set(pairs)
+    for j in set(pairs.values()):
+        named = {int(n) for n in re.findall(r"#(\d+)\b", commits[j].title)} - {commits[j].pr}
+        if named <= {commits[i].pr for i, k in pairs.items() if k == j}:
+            dropped.add(j)
+    return [c for i, c in enumerate(commits)
+            if c.kind != "sync" and i not in dropped and not (c.pr and c.pr in ejected)]
+
+
 def build_manifest(lkg, commits, main_reverts, now=None):
     lkg = _as(LkgRecord, lkg)
     cut_at = now or (_dt(lkg.createdAt) if lkg.createdAt else datetime.now(timezone.utc))
@@ -174,6 +210,14 @@ def render_pr_body(manifest):
         )
     if manifest.get("revertedOnMain"):
         lines += ["", "Reverted on main and not re-landed: " + ", ".join(f"#{p}" for p in manifest["revertedOnMain"])]
+    if manifest.get("conflictsWithMain"):
+        lines += ["", "### Conflicts with main", "",
+                  f"Merging `{MAIN_BRANCH}` into this LKG conflicts, so this PR is a draft whose branch is the LKG "
+                  "itself and the Promotion Monitor will not merge it. Conflicting files:", ""]
+        lines += [f"- `{f}`" for f in manifest["conflictsWithMain"]]
+        lines += ["", f"A pipeline owner merges `{MAIN_BRANCH}` into this branch, resolves the conflicts and pushes "
+                      "(never force-push), then comments `/promotion amend <reason>` here and marks the PR ready for "
+                      "review. The amendment needs new approvals and a new validated run."]
     return "\n".join(lines) + "\n"
 
 
@@ -199,11 +243,13 @@ def with_amendments(body, amendments):
     return f"{base}\n\n{AMENDMENTS_MARKER}\n{render_amendments(amendments)}\n"
 
 
-def amend(record, pr, comparison, actor, reason, now):
+def amend(record, pr, comparison, actor, reason, now, since=None):
     """`/promotion amend`: accept the promotion PR's current head when it builds on the cut LKG.
 
-    `pr` is the GitHub pull request and `comparison` GitHub's compare of the LKG sha with that head. Returns the
-    updated promotion record and the new amendment; raises ValueError with the reason the head is refused.
+    `pr` is the GitHub pull request and `comparison` GitHub's compare of the LKG sha with that head. `since`, GitHub's
+    compare of the accepted head with the new one, lists the amendment's commits when the accepted head is not the
+    LKG (the cut or a refresh merged main into the branch, whose commits are not amendments). Returns the updated
+    promotion record and the new amendment; raises ValueError with the reason the head is refused.
     """
     number = record.get("pr")
     head = pr.get("head") or {}
@@ -224,7 +270,7 @@ def amend(record, pr, comparison, actor, reason, now):
                          "amendments must be new commits on top of the cut")
     accepted = {c.get("sha") for a in record.get("amendments") or [] for c in a.get("commits") or []}
     commits = []
-    for c in comparison.get("commits") or []:
+    for c in (since if since is not None else comparison).get("commits") or []:
         if c.get("sha") in accepted:
             continue
         detail = c.get("commit") or {}
@@ -233,14 +279,31 @@ def amend(record, pr, comparison, actor, reason, now):
     at = utc_iso(now)
     amendment = {"at": at, "actor": actor, "reason": reason, "fromSha": previous, "toSha": head_sha,
                  "commits": commits}
+    return _with_amendment(record, amendment), amendment
+
+
+def _with_amendment(record, amendment):
     rec = {k: v for k, v in record.items() if k not in ("stopReason", "reminded", "escalated", "validationRequestedFor",
                                                        "validationRequests", "validationRequestedAt",
-                                                       "validationEscalatedFor")}
+                                                       "validationEscalatedFor", "refreshStopped")}
     # A head-mismatch stop is what an amendment resolves, so monitoring resumes on the accepted head; the review and
-    # validation-request clocks restart with it.
-    rec.update(expectedHeadSha=head_sha, amendedAt=at, amendments=list(record.get("amendments") or []) + [amendment],
-               state="open")
-    return rec, amendment
+    # validation-request clocks restart with it, and so does the monitor's refresh with main (a stopped refresh waits
+    # for an owner's resolution).
+    rec.update(expectedHeadSha=amendment["toSha"], amendedAt=amendment["at"],
+               amendments=list(record.get("amendments") or []) + [amendment], state="open")
+    return rec
+
+
+REFRESH_ACTOR = "promotion-monitor"
+REFRESH_REASON = "refresh with main"
+
+
+def refresh(record, from_sha, to_sha, title, now):
+    """The monitor's automatic amendment after it merged main into the promotion branch: like `/promotion amend`,
+    approvals and runs from before it no longer count."""
+    amendment = {"at": utc_iso(now), "actor": REFRESH_ACTOR, "reason": REFRESH_REASON, "fromSha": from_sha,
+                 "toSha": to_sha, "commits": [{"sha": to_sha, "title": title, "author": REFRESH_ACTOR}]}
+    return _with_amendment(record, amendment), amendment
 
 
 def _test_names(job):

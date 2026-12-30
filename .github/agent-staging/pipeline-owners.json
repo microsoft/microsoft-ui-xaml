@@ -16,6 +16,10 @@
     "promotionIst": "08:00",
     "validationIntervalHours": 6
   },
+  "promotionRequiredChecks": [
+    "license/cla",
+    "WinUI-GitHub-PR (OneBranch)"
+  ],
   "failurePolicy": {
     "bvtAttempts": 3,
     "consecutiveFailuresToStall": 3,

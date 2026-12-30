@@ -11,7 +11,9 @@ from agentstaging.promotion import (  # noqa: E402
     classify_promotion_failure,
     ejected_in_window,
     on_promotion_failure,
+    promoted_commits,
     render_pr_body,
+    reverted_in_window,
     should_cut,
     working_days_since,
 )
@@ -84,6 +86,21 @@ class ShouldCutTests(unittest.TestCase):
                                            {10}), [])
         self.assertEqual(ejected_in_window(window + [c(21, 'Revert "Other (#12)" (#21)', "revert")], {10}), [10])
         self.assertEqual(ejected_in_window(window + [c(22, "Revert #101 (staging-break) (#22)", "revert")], {10}), [10])
+
+    def test_promoted_commits_drop_syncs_reverted_pairs_and_ejected_prs(self):
+        def c(pr, title, kind="agent"):
+            return StagingCommit(sha=f"s{pr}", pr=pr, title=title, kind=kind)
+
+        window = [c(10, "Fix (#10)"), c(0, "Merge main into staging", "sync"), c(11, "Other (#11)"),
+                  c(12, "Ejected (#12)"), c(13, "Kept (#13)"),
+                  c(20, "Revert #10, #12 (staging-break) (#20)", "revert"),
+                  # Reverts a PR promoted earlier: it changes main, so it is promoted.
+                  c(21, 'Revert "Old (#5)" (#21)', "revert"),
+                  # Names an in-window PR and one already on main: kept, only #11 is dropped.
+                  c(22, "Revert #11, #6 (staging-break) (#22)", "revert")]
+        self.assertEqual(reverted_in_window(window), [10, 11, 12])
+        self.assertEqual([x.pr for x in promoted_commits(window, {12, 13})], [21, 22])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [13, 21, 22])
 
 
 class StaleTests(unittest.TestCase):

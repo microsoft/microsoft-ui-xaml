@@ -22,6 +22,7 @@ def pr(**overrides):
         "expectedHeadSha": "h1",
         "openedAt": "2026-12-11T02:30:00Z",
         "checks": {"WinUI-GitHub-PR": "pending"},
+        "unresolvedThreads": 0,
     }
     base.update(overrides)
     return base
@@ -134,6 +135,41 @@ class MonitorTests(unittest.TestCase):
         self.assertNotIn("merge", types(monitor_step(only_skipped, good, {}, OPENED)))
         failing = pr(approvals=["a", "b"], checks=dict(checks, other="failure"))
         self.assertNotIn("merge", types(monitor_step(failing, good, {}, OPENED)))
+
+    def test_unresolved_or_unreadable_review_threads_block_merge(self):
+        good = [{"id": 77, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}]
+        ready = dict(approvals=["a", "b"], checks={"WinUI-GitHub-PR": "success"})
+        self.assertIn("merge", types(monitor_step(pr(**ready), good, {}, OPENED)))
+        open_thread = monitor_step(pr(unresolvedThreads=2, **ready), good, {}, OPENED)
+        self.assertNotIn("merge", types(open_thread))
+        self.assertIn("2 unresolved review thread(s)", open_thread[-1]["summary"])
+        unreadable = monitor_step(pr(unresolvedThreads=None, **ready), good, {}, OPENED)
+        self.assertNotIn("merge", types(unreadable))
+        self.assertIn("Review threads could not be read", unreadable[-1]["summary"])
+
+    def test_required_checks_must_be_present_and_successful(self):
+        good = [{"id": 77, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}]
+        required = ["license/cla", "WinUI-GitHub-PR (OneBranch)"]
+        ready = dict(approvals=["a", "b"], requiredChecks=required)
+        missing = monitor_step(pr(checks={"WinUI-GitHub-PR (OneBranch)": "success"}, **ready), good, {}, OPENED)
+        self.assertNotIn("merge", types(missing))
+        self.assertIn("Required check(s) missing: license/cla.", missing[-1]["summary"])
+        failed = monitor_step(pr(checks={"license/cla": "failure", "WinUI-GitHub-PR (OneBranch)": "success"}, **ready),
+                              good, {}, OPENED)
+        self.assertNotIn("merge", types(failed))
+        self.assertIn("Required check(s) not successful: license/cla (failure).", failed[-1]["summary"])
+        skipped = monitor_step(pr(checks={"license/cla": "skipped", "WinUI-GitHub-PR (OneBranch)": "success"}, **ready),
+                               good, {}, OPENED)
+        self.assertNotIn("merge", types(skipped))
+        ok = monitor_step(pr(checks={"license/cla": "success", "WinUI-GitHub-PR (OneBranch)": "success"}, **ready),
+                          good, {}, OPENED)
+        self.assertIn("merge", types(ok))
+
+    def test_draft_promotion_is_never_merged(self):
+        good = [{"id": 77, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}]
+        actions = monitor_step(pr(approvals=["a", "b"], checks={"c": "success"}, draft=True), good, {}, OPENED)
+        self.assertNotIn("merge", types(actions))
+        self.assertIn("draft", actions[-1]["summary"])
 
     def test_reviewer_reminder_and_escalation(self):
         self.assertNotIn("remind-reviewers", types(monitor_step(pr(), [], {}, OPENED + timedelta(hours=7))))

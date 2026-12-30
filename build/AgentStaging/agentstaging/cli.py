@@ -168,6 +168,51 @@ def window(base: str, head: str, cwd=None) -> list:
     return [parse_commit(sha, cwd) for sha in shas]
 
 
+def _is_ancestor(ancestor: str, sha: str, cwd=None) -> bool:
+    return subprocess.run(["git", "merge-base", "--is-ancestor", ancestor, sha], cwd=cwd or _git_dir(),
+                          env=_git_env(), capture_output=True).returncode == 0
+
+
+def _merge_tree(ours: str, theirs: str, cwd=None):
+    """Merge `theirs` into `ours` without a worktree (`git merge-tree --write-tree`, git >= 2.38), considering every
+    merge base. Returns ("clean", tree, []), ("conflict", tree, conflicting files) or ("unavailable", "", [why]) when
+    git is too old or the history the merge needs is missing (shallow checkout)."""
+    result = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", ours, theirs],
+                            cwd=cwd or _git_dir(), env=_git_env(), capture_output=True, text=True, encoding="utf-8",
+                            errors="replace")
+    lines = [line.strip() for line in (result.stdout or "").splitlines()]
+    if result.returncode in (0, 1) and lines and re.fullmatch(r"[0-9a-f]{40,64}", lines[0]):
+        if result.returncode == 0:
+            return "clean", lines[0], []
+        return "conflict", lines[0], sorted({line for line in lines[1:] if line})
+    return "unavailable", "", [((result.stderr or "").strip() or f"git merge-tree exited {result.returncode}")[:300]]
+
+
+def _adds_to_main(sha: str, main: str, cwd=None) -> bool:
+    """Whether merging `sha` into `main` changes main's tree. True (with a warning) when it can't be told."""
+    status, tree, info = _merge_tree(main, sha, cwd)
+    if status == "unavailable":
+        print(f"##vso[task.logissue type=warning]cannot tell whether {sha} adds changes to {MAIN_BRANCH} "
+              f"(git merge-tree: {info[0]}); treating it as promotable")
+        return True
+    return status == "conflict" or tree != _git("rev-parse", f"{main}^{{tree}}", cwd=cwd).strip()
+
+
+SYNC_ONLY_REASON = "sync-only: no changes beyond main"
+
+
+def _sync_only(sha: str) -> bool:
+    """A green head that adds nothing to the current main (only syncs since the last promotion): its LKG still bounds
+    validation windows but is not promotable. False (with a warning) when main can't be fetched."""
+    try:
+        _git("fetch", "--quiet", "origin", MAIN_BRANCH)
+    except (subprocess.CalledProcessError, OSError) as error:
+        print(f"##vso[task.logissue type=warning]could not fetch {MAIN_BRANCH} to check whether {sha} adds changes "
+              f"({str(error)[:200]}); treating it as promotable")
+        return False
+    return not _adds_to_main(sha, f"origin/{MAIN_BRANCH}")
+
+
 # ---------------------------------------------------------------- actions
 
 
@@ -593,6 +638,9 @@ def _record_validation_run(store, run, state, owners, now):
     new_state, actions = controller.on_run_finished(state, run, owners)
     if run.result == RESULT_PASS and lkg.qualifies(run)[0]:
         record = lkg.make_record(run, parse_iso(run.finishedAt))
+        if _sync_only(record.sha):
+            # Still the LKG for validation windows and culprit search (state.lkgSha); only promotion skips it.
+            record.promotable, record.notPromotableReason = False, SYNC_ONLY_REASON
         store.update("lkg", record.tag, lambda _: record.to_dict(), default={})
         actions = [a for a in actions if a.get("type") != "tag-lkg"] + [
             {"type": "tag-lkg", "tag": record.tag, "sha": record.sha}]
@@ -790,27 +838,59 @@ def cmd_promotion_cut(args):
         _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
         return 0
     _git("fetch", "--quiet", "origin", MAIN_BRANCH, STAGING_BRANCH)
-    base = _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip()
-    commits = [c for c in window(base, latest.sha) if c.kind != "sync"]
-    still_ejected = promotion.ejected_in_window(commits, {p for _, v in promotions for p in v.get("ejectedPrs") or []})
+    main_head = _git("rev-parse", f"origin/{MAIN_BRANCH}").strip()
+    # Merge main into the LKG once: it tells whether the LKG adds anything to main and gives the promotion branch.
+    status, tree, conflicts = _merge_tree(latest.sha, main_head)
+    if status == "unavailable":
+        print(f"##vso[task.logissue type=warning]git merge-tree failed ({conflicts[0]}); the promotion branch is the "
+              f"LKG itself, without {MAIN_BRANCH} merged in")
+        conflicts = []
+    elif status == "clean" and tree == _git("rev-parse", f"{main_head}^{{tree}}").strip():
+        reason = f"nothing to promote: {latest.tag} adds no changes to {MAIN_BRANCH}"
+        print(f"promotion cut: False ({reason})")
+        if not args.dry_run:
+            store.update("lkg", latest.tag, lambda v: dict(v, promotable=False, notPromotableReason=reason))
+        _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
+        return 0
+    # The manifest starts at the last promoted LKG: after a sync and a true-merged promotion main and staging
+    # criss-cross, and merge-base may pick an older base whose window repeats already promoted PRs.
+    base = (last if last and _is_ancestor(last, latest.sha)
+            else _git("merge-base", f"origin/{MAIN_BRANCH}", latest.sha).strip())
+    window_commits = window(base, latest.sha)
+    ejected = {p for _, v in promotions for p in v.get("ejectedPrs") or []}
+    still_ejected = promotion.ejected_in_window([c for c in window_commits if c.kind != "sync"], ejected)
     if still_ejected:
         reason = (f"LKG {latest.tag} still contains ejected PR(s) " + ", ".join(f"#{p}" for p in still_ejected)
                   + f"; revert them on {STAGING_BRANCH} first")
         print(f"promotion cut: False ({reason})")
         _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
         return 0
+    commits = promotion.promoted_commits(window_commits, ejected)
     manifest = promotion.build_manifest(latest, commits, [])
+    # The branch is the LKG with main merged in (first parent the LKG), so the PR diff is exactly what staging adds;
+    # on a conflict it is the LKG itself and the PR a draft until an owner resolves it.
+    head = latest.sha
+    if status == "conflict":
+        manifest["conflictsWithMain"] = conflicts
+    elif status == "clean" and not _is_ancestor(main_head, latest.sha):
+        head = _git("commit-tree", tree, "-p", latest.sha, "-p", main_head, "-m",
+                    f"Merge {MAIN_BRANCH} into promotion of {latest.tag}").strip()
     body = promotion.render_pr_body(manifest)
     record = {"branch": manifest["branch"], "lkgTag": latest.tag, "lkgSha": latest.sha, "state": "open",
               "openedAt": utc_iso(now), "attempts": 0, "manifest": manifest}
+    if conflicts:
+        # The cut already reports these files; the monitor's refresh would only report them again.
+        record.update(conflictsWithMain=conflicts, refreshStopped=True)
     if args.dry_run:
+        print(f"[dry-run] push {head} to refs/heads/{manifest['branch']}")
         print(body)
         return 0
     github, _, _ = _clients(args)
-    github.create_ref(f"refs/heads/{manifest['branch']}", latest.sha)
-    pr = github.create_pr(head=manifest["branch"], base=MAIN_BRANCH, title=manifest["title"], body=body)
+    _git("push", "origin", f"{head}:refs/heads/{manifest['branch']}")
+    pr = github.create_pr(head=manifest["branch"], base=MAIN_BRANCH, title=manifest["title"], body=body,
+                          draft=bool(conflicts))
     record["pr"] = pr["number"]
-    record["expectedHeadSha"] = latest.sha
+    record["expectedHeadSha"] = head
     store.create("promotions", manifest["branch"], record)
     github.add_labels(pr["number"], ["promotion"])
     reviewers = promotion_reviewers(commits, config.load_area_owners(), exclude={github_login(github)})
@@ -851,6 +931,7 @@ def cmd_promotion_monitor(args):
     executor = _executor(args, store, now=now)
     github, ado = executor.github, executor.ado
     main_status = _main_status(ado)
+    refreshed = False
     for key, stored in store.list("promotions"):
         record = stored.value
         if record.get("mergeAlertsPending"):
@@ -874,8 +955,17 @@ def cmd_promotion_monitor(args):
         if record.get("state") == "stopped":
             # Only closing it or `/promotion amend` (which reopens monitoring) moves a stopped promotion on.
             continue
+        if not refreshed and (pr.get("mergeable") is False or pr.get("mergeable_state") == "dirty") \
+                and not record.get("refreshStopped"):
+            # At most one refresh per poll; the next poll monitors the refreshed head.
+            refreshed = True
+            if _refresh_promotion(store, executor, key, record, pr, now, args.dry_run):
+                continue
+            record = store.get("promotions", key).value
         pr_view = {"number": record["pr"], "approvals": github.list_approval_reviews(record["pr"]),
-                   "requiredApprovals": 2,
+                   "requiredApprovals": 2, "draft": bool(pr.get("draft")),
+                   "requiredChecks": list(executor.owners.get("promotionRequiredChecks") or []),
+                   "unresolvedThreads": _unresolved_threads(github, record["pr"]),
                    "mergeable": pr.get("mergeable"), "headSha": pr["head"]["sha"],
                    "mergeCommitSha": pr.get("merge_commit_sha") or "",
                    "expectedHeadSha": record.get("expectedHeadSha", ""), "openedAt": record.get("openedAt", ""),
@@ -911,6 +1001,71 @@ def _commit_parents(github, sha):
     except (clients.ClientError, OSError, ValueError, AttributeError):
         return None
     return parents if isinstance(parents, list) else None
+
+
+def _unresolved_threads(github, number):
+    """Unresolved review threads on a PR, or None when they can't be read (the monitor then does not merge)."""
+    from . import clients
+
+    try:
+        count = github.unresolved_review_threads(number)
+    except (clients.ClientError, OSError, ValueError, AttributeError, TypeError) as error:
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: review threads unreadable ({str(error)[:200]})")
+        return None
+    return count if isinstance(count, int) and not isinstance(count, bool) else None
+
+
+def _refresh_promotion(store, executor, key, record, pr, now, dry_run):
+    """Merge the current main into a promotion branch GitHub reports conflicting (a fast-forward push, never a force
+    push), recorded as an automatic amendment: earlier approvals and runs stop counting. On a real conflict the
+    pipeline owners are told and refreshing stops for the PR. Returns True when the branch moved."""
+    from . import promotion
+
+    number, branch, head = record["pr"], record.get("branch") or key, pr["head"]["sha"]
+    if head != record.get("expectedHeadSha", head):
+        return False  # monitor_step stops on the unexpected head
+    try:
+        if _git("rev-parse", "--is-shallow-repository").strip() == "true":
+            # The monitor's checkout is shallow; the merge needs the merge bases.
+            _git("fetch", "--quiet", "--unshallow", "origin", MAIN_BRANCH)
+        _git("fetch", "--quiet", "origin", MAIN_BRANCH, f"+refs/heads/{branch}:refs/remotes/origin/{branch}")
+        main_head = _git("rev-parse", f"origin/{MAIN_BRANCH}").strip()
+    except (subprocess.CalledProcessError, OSError) as error:
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: cannot fetch to refresh with "
+              f"{MAIN_BRANCH} ({str(error)[:200]})")
+        return False
+    if _is_ancestor(main_head, head):
+        return False
+    status, tree, conflicts = _merge_tree(head, main_head)
+    if status == "unavailable":
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: cannot refresh with {MAIN_BRANCH} "
+              f"({conflicts[0]})")
+        return False
+    if status == "conflict":
+        files = "\n".join(f"- `{f}`" for f in conflicts)
+        executor.run([{"type": "notify", "pr": number, "recipients": ["pipeline-owner"], "severity": "high",
+                       "reason": "promotion-refresh-conflict", "title": "Promotion PR conflicts with main",
+                       "body": f"Promotion PR #{number} conflicts with {MAIN_BRANCH} ({main_head[:12]}) and merging "
+                               f"{MAIN_BRANCH} into `{branch}` conflicts in:\n{files}\n\nThe monitor stopped "
+                               f"refreshing this PR. Merge {MAIN_BRANCH} into `{branch}`, resolve and push (never "
+                               "force-push), then comment `/promotion amend <reason>` on the PR."}])
+        if not dry_run:
+            store.update("promotions", key, lambda v: dict(v, refreshStopped=True, conflictsWithMain=conflicts))
+        return False
+    title = f"Merge {MAIN_BRANCH} into {branch}"
+    new = _git("commit-tree", tree, "-p", head, "-p", main_head, "-m", title).strip()
+    if dry_run:
+        print(f"[dry-run] refresh promotion PR #{number}: push {new} to refs/heads/{branch}")
+        return False
+    _git("push", "origin", f"{new}:refs/heads/{branch}")
+    updated = store.update("promotions", key, lambda v: promotion.refresh(v, head, new, title, now)[0])
+    try:
+        executor.github.update_pr_body(number, promotion.with_amendments(pr.get("body"), updated.get("amendments")))
+    except Exception as error:  # the status comment still lists the amendments
+        print(f"##vso[task.logissue type=warning]promotion PR #{number}: could not update the description: "
+              f"{str(error)[:200]}")
+    print(f"promotion PR #{number} refreshed with {MAIN_BRANCH}: {head} -> {new}")
+    return True
 
 
 def _enrich_runs(ado, runs):
@@ -1492,13 +1647,18 @@ def _amend_promotion(store, github, request, now, dry_run):
         return "skipped: no GitHub client"
     pr = github.get_pr(number)
     lkg_sha = record.get("lkgSha") or record.get("expectedHeadSha", "")
-    comparison = github.compare(lkg_sha, (pr.get("head") or {}).get("sha", "")) if lkg_sha else {}
+    head_sha = (pr.get("head") or {}).get("sha", "")
+    comparison = github.compare(lkg_sha, head_sha) if lkg_sha else {}
+    accepted = record.get("expectedHeadSha", "")
+    since = (github.compare(accepted, head_sha)
+             if accepted and accepted not in (lkg_sha, head_sha) and head_sha else None)
     actor, reason = request.get("actor", ""), request.get("reason", "")
     try:
-        promotion.amend(record, pr, comparison, actor, reason, now)
+        promotion.amend(record, pr, comparison, actor, reason, now, since)
     except ValueError as error:
         return f"failed: {error}"
-    updated = store.update("promotions", key, lambda v: promotion.amend(v, pr, comparison, actor, reason, now)[0])
+    updated = store.update("promotions", key,
+                           lambda v: promotion.amend(v, pr, comparison, actor, reason, now, since)[0])
     amendment = updated["amendments"][-1]
     audit.record(store, AuditEntry(at=utc_iso(now), actor=actor, action="promotion.amend", target=f"#{number}",
                                    reason=reason, source="process-requests",
