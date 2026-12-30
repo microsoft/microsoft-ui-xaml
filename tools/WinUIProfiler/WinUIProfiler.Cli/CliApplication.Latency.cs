@@ -17,6 +17,12 @@ internal static partial class CliApplication
     internal static string SerializeLatencyResult(LatencyResult result) =>
         JsonSerializer.Serialize(result, LatencyJsonOptions);
 
+    internal static string Describe(LatencySegment segment) =>
+        $"{segment.StartMilliseconds:F3}-{segment.EndMilliseconds:F3} ms | {segment.State} | {segment.WaitReason} | " +
+        (segment.ReadyingByInterrupt == true ? "readied by a timer or device"
+            : $"readying PID {segment.ReadyingProcessId} TID {segment.ReadyingThreadId}" +
+                (segment.ReadyingProcessName is { } process ? $" ({process})" : ""));
+
     private const string LatencyUsage = """
         WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
                                  [--markers <file>] [--symbol-path <path>]
@@ -98,9 +104,7 @@ internal static partial class CliApplication
                 output.WriteLine($"CPU Precise: {cpu.Availability}; running {cpu.RunningMilliseconds:F3} ms; " +
                     $"ready {cpu.ReadyMilliseconds:F3} ms; waiting {cpu.WaitingMilliseconds:F3} ms; unknown {cpu.UnknownMilliseconds:F3} ms.");
                 if (cpu.Note is { } note) output.WriteLine(note);
-                foreach (var segment in cpu.Segments)
-                    output.WriteLine($"  {segment.StartMilliseconds:F3}-{segment.EndMilliseconds:F3} ms | {segment.State} | " +
-                        $"{segment.WaitReason} | readying PID {segment.ReadyingProcessId} TID {segment.ReadyingThreadId}");
+                foreach (var segment in cpu.Segments) output.WriteLine($"  {Describe(segment)}");
                 output.WriteLine($"CPA: {result.CriticalPath.Availability}. {result.CriticalPath.Note}");
                 foreach (var node in result.CriticalPath.Nodes) WriteNode(node, 0);
             }

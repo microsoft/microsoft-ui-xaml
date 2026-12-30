@@ -366,10 +366,11 @@ public sealed partial class LatencyView : UserControl
     {
         var details = new List<string>();
         if (!string.IsNullOrEmpty(segment.WaitReason)) details.Add(segment.WaitReason);
-        if (segment.ReadyingThreadId is { } thread)
-            details.Add(segment.ReadyingProcessId is { } process
-                ? Format("LatencyReadyingOwnerFormat", process, thread)
-                : Format("LatencyReadyingThreadFormat", thread));
+        if (segment.ReadyingByInterrupt == true) details.Add(Text("LatencyReadyingInterrupt"));
+        else if (segment.ReadyingThreadId is { } thread)
+            details.Add(segment.ReadyingProcessId is not { } process ? Format("LatencyReadyingThreadFormat", thread)
+                : segment.ReadyingProcessName is { } name ? Format("LatencyReadyingProcessFormat", name, process, thread)
+                : Format("LatencyReadyingOwnerFormat", process, thread));
         return string.Join(" | ", details);
     }
 

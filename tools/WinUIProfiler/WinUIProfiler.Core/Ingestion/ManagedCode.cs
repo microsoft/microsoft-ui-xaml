@@ -82,6 +82,9 @@ internal sealed class ManagedCode(int processId)
     private readonly Dictionary<SampledModule, (uint Start, uint End)[]?> imageFunctions = [];
     private bool foundAssemblies;
 
+    // The providers of the events Read has a use for.
+    internal static IReadOnlyList<Guid> Providers { get; } = [Runtime, Rundown];
+
     internal int ProcessId { get; } = processId;
 
     // The unit of the times given to Read and Find.

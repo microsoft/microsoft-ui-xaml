@@ -43,8 +43,10 @@ public sealed record SampledCpuAttribution(LatencyAvailability Availability, str
     long? Samples, double? OnCpuMilliseconds, double? NotObservedRunningMilliseconds,
     IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive);
 
-// The UI thread's waiting time by wait reason and by the thread that readied it, from CPU Precise.
-public sealed record WaitCause(string? Reason, int? ReadyingProcessId, int? ReadyingThreadId, int Count, double Milliseconds);
+// The UI thread's waiting time by wait reason and by the thread that readied it, from CPU Precise. ReadyingByInterrupt is true
+// for the waits that a timer or device ended, whatever process and thread the CPU happened to run then.
+public sealed record WaitCause(string? Reason, int? ReadyingProcessId, int? ReadyingThreadId, int Count, double Milliseconds,
+    string? ReadyingProcessName = null, bool? ReadyingByInterrupt = null);
 
 // CPU Precise for the interval, read from the original ETL when asked for.
 public sealed record SchedulingAttribution(LatencyAvailability Availability, string? Note, ScheduledTime? Time,
@@ -359,17 +361,24 @@ public static class IntervalAttribution
             return (Unavailable($"CPU Precise couldn't analyze the original ETL: {error.Message}"), null);
         }
 
-        var waits = precise.Segments.Where(segment => segment.State == LatencyState.Waiting)
-            .GroupBy(segment => (segment.WaitReason, segment.ReadyingProcessId, segment.ReadyingThreadId))
-            .Select(group => new WaitCause(group.Key.WaitReason, group.Key.ReadyingProcessId, group.Key.ReadyingThreadId,
-                group.Count(), group.Sum(segment => segment.DurationMilliseconds)))
-            .OrderByDescending(cause => cause.Milliseconds).ThenBy(cause => cause.Reason, StringComparer.Ordinal)
-            .Take(top).ToList();
         return (new(precise.Availability, precise.Note, new(precise.RunningMilliseconds, precise.ReadyMilliseconds,
-            precise.WaitingMilliseconds, precise.UnknownMilliseconds), waits), precise);
+            precise.WaitingMilliseconds, precise.UnknownMilliseconds), WaitCauses(precise.Segments, top)), precise);
 
         static SchedulingAttribution Unavailable(string note) => new(LatencyAvailability.Unavailable, note, null, []);
     }
+
+    internal static List<WaitCause> WaitCauses(IEnumerable<LatencySegment> segments, int top) =>
+        segments.Where(segment => segment.State == LatencyState.Waiting)
+            .Select(segment => segment.ReadyingByInterrupt == true
+                ? segment with { ReadyingProcessId = null, ReadyingThreadId = null }
+                : segment)
+            .GroupBy(segment => (segment.WaitReason, segment.ReadyingProcessId, segment.ReadyingThreadId,
+                segment.ReadyingProcessName, segment.ReadyingByInterrupt))
+            .Select(group => new WaitCause(group.Key.WaitReason, group.Key.ReadyingProcessId, group.Key.ReadyingThreadId,
+                group.Count(), group.Sum(segment => segment.DurationMilliseconds), group.Key.ReadyingProcessName,
+                group.Key.ReadyingByInterrupt))
+            .OrderByDescending(cause => cause.Milliseconds).ThenBy(cause => cause.Reason, StringComparer.Ordinal)
+            .Take(top).ToList();
 
     // The interval's runtime phases and, for each moment of it, the innermost one open.
     private sealed class Timeline

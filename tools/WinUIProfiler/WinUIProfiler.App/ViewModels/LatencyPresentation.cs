@@ -12,9 +12,10 @@ internal static class LatencyPresentation
         LatencyState? state, string query, bool longestFirst)
     {
         var filtered = segments.Where(segment => (state is null || segment.State == state) &&
-            (query.Length == 0 || Contains(segment.WaitReason, query) ||
-                Contains(segment.ReadyingProcessId?.ToString(CultureInfo.InvariantCulture), query) ||
-                Contains(segment.ReadyingThreadId?.ToString(CultureInfo.InvariantCulture), query) ||
+            (query.Length == 0 || Contains(segment.WaitReason, query) || Contains(segment.ReadyingProcessName, query) ||
+                (segment.ReadyingByInterrupt != true &&
+                    (Contains(segment.ReadyingProcessId?.ToString(CultureInfo.InvariantCulture), query) ||
+                        Contains(segment.ReadyingThreadId?.ToString(CultureInfo.InvariantCulture), query))) ||
                 (segment.SwitchInStack?.Any(frame => Contains(frame, query)) ?? false) ||
                 (segment.ReadyingStack?.Any(frame => Contains(frame, query)) ?? false)));
         return (longestFirst ? filtered.OrderByDescending(segment => segment.DurationMilliseconds)

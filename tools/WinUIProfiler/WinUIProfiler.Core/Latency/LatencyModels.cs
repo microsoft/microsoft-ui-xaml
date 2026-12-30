@@ -20,10 +20,13 @@ public sealed record LatencyInterval(string Id, LatencyIntervalKind Kind, string
 public sealed record LatencyCatalog(string SessionPath, string? EtlPath, int ProcessId, string? ProcessName,
     IReadOnlyList<LatencyInterval> Intervals, string? UnavailableReason);
 
-// Times are relative to the selected interval, not the SQLite recording's time zero.
+// Times are relative to the selected interval, not the SQLite recording's time zero. ReadyingByInterrupt is true when a timer
+// or device ended the wait: the readying process and thread are then only what the CPU happened to run, so the process has no
+// name here. It's null when a thread ended it, or when that isn't known.
 public sealed record LatencySegment(LatencyState State, double StartMilliseconds, double EndMilliseconds,
     string? WaitReason = null, int? ReadyingProcessId = null, int? ReadyingThreadId = null,
-    IReadOnlyList<string>? SwitchInStack = null, IReadOnlyList<string>? ReadyingStack = null)
+    IReadOnlyList<string>? SwitchInStack = null, IReadOnlyList<string>? ReadyingStack = null,
+    string? ReadyingProcessName = null, bool? ReadyingByInterrupt = null)
 {
     public double DurationMilliseconds => EndMilliseconds - StartMilliseconds;
 }

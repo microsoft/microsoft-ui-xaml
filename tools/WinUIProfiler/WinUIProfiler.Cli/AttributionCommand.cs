@@ -21,7 +21,7 @@ internal static class AttributionCommand
             The exclusive times and the time outside every phase add up to the elapsed time. Wait phases are those in which
             the runtime says the UI thread waits (UIThreadWaitGPUWork, BlockOnGPU, ...).
           - --scheduling: CPU Precise from the original ETL of an imported trace: running, ready and waiting time, overall and
-            per phase, and the longest waits by reason and readying thread. Live recordings don't keep an ETL.
+            per phase, and the longest waits by reason and by what ended them. Live recordings don't keep an ETL.
         IDs come from 'frames' (tick IDs) and 'frames --list' or 'interesting' (region IDs). --top is how many phases,
         functions and waits are listed (default 10; --json lists every phase). --group-unnamed counts each module's
         functions without a name as one, Module!?.
@@ -92,7 +92,7 @@ internal static class AttributionCommand
         }
     }
 
-    private static void Write(IntervalAttributionResult result, int top, bool scheduling, TextWriter output)
+    internal static void Write(IntervalAttributionResult result, int top, bool scheduling, TextWriter output)
     {
         output.WriteLine($"{result.Scope} {result.Id}{(result.Trigger is { } trigger ? $" ({trigger})" : "")} on UI thread " +
             $"{result.ThreadId}: {Ms(result.StartMilliseconds)}..{Ms(result.EndMilliseconds)} ms, elapsed {Ms(result.ElapsedMilliseconds)} ms");
@@ -147,7 +147,11 @@ internal static class AttributionCommand
             if (precise.Note is { } preciseNote) output.WriteLine($"  {preciseNote}");
             foreach (var wait in precise.Waits)
                 output.WriteLine($"  Waiting {Ms(wait.Milliseconds)} ms ({wait.Count}x): {wait.Reason ?? "unknown reason"}, readied by " +
-                    (wait.ReadyingThreadId is { } thread ? $"PID {wait.ReadyingProcessId?.ToString(CultureInfo.InvariantCulture) ?? "?"} TID {thread}" : "an unknown thread"));
+                    (wait.ReadyingByInterrupt == true ? "a timer or device"
+                        : wait.ReadyingThreadId is { } thread
+                            ? $"PID {wait.ReadyingProcessId?.ToString(CultureInfo.InvariantCulture) ?? "?"} TID {thread}" +
+                                (wait.ReadyingProcessName is { } process ? $" ({process})" : "")
+                            : "an unknown thread"));
         }
 
         output.WriteLine("Notes:");

@@ -5,30 +5,28 @@ using System.Text.Json;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Reflection;
 using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 using Microsoft.Data.Sqlite;
+using Microsoft.Win32.SafeHandles;
 using Microsoft.Windows.EventTracing;
 using Microsoft.Windows.EventTracing.Cpu;
+using Microsoft.Windows.EventTracing.Processes;
 using WinUIProfiler.Cli;
 using WinUIProfiler.App.ViewModels;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Latency;
 using WinUIProfiler.Engine.Storage;
+using WinUIProfiler.Engine.Symbols;
 
 internal static class LatencyTests
 {
     internal static void Run()
     {
         Presentation();
-        using (var image = new PEReader(File.OpenRead(typeof(LatencyTests).Assembly.Location)))
-        {
-            var size = image.PEHeaders.PEHeader!.SizeOfImage;
-            var stamp = unchecked((uint)image.PEHeaders.CoffHeader.TimeDateStamp);
-            var differentStamp = stamp == uint.MaxValue ? 1U : stamp + 1;
-            Check(CpuPreciseAnalysis.ReadImageIdentity(typeof(LatencyTests).Assembly.Location, 0, size) is null &&
-                CpuPreciseAnalysis.ReadImageIdentity(typeof(LatencyTests).Assembly.Location, differentStamp, size) is null,
-                "An unknown zero timestamp or a same-size changed image must not supply a PDB identity for recorded scheduling stacks.");
-        }
+        ImageIdentities();
+        WaitEnds();
         var clipped = CpuPreciseAnalysis.Summarize(10,
         [
             new(LatencyState.Ready, -5, 2), new(LatencyState.Running, 2, 5),
@@ -180,6 +178,16 @@ internal static class LatencyTests
             LatencyPresentation.FilterSegments(segments, LatencyState.Waiting, "81", false).Single() == segments[2] &&
             LatencyPresentation.FilterSegments(segments, LatencyState.Running, "Executive", false).Count == 0,
             "Scheduling search must match readying symbols and process identity while respecting the selected state.");
+        LatencySegment[] ended =
+        [
+            new(LatencyState.Waiting, 0, 4, "Executive", 80, 9, ReadyingProcessName: "service.exe"),
+            new(LatencyState.Waiting, 4, 6, "Executive", 80, 9, ReadyingByInterrupt: true)
+        ];
+        Check(LatencyPresentation.FilterSegments(ended, null, "SERVICE.exe", false).Single() == ended[0] &&
+            LatencyPresentation.FilterSegments(ended, null, "80", false).Single() == ended[0] &&
+            LatencyPresentation.FilterSegments(ended, null, "9", false).Single() == ended[0] &&
+            LatencyPresentation.FilterSegments(ended, null, "Executive", false).Count == 2,
+            "Search must find the process that ended a wait by its name, but not what the CPU ran when a timer or device did.");
 
         CriticalPathNode match = new("CpuActivity", "Worker", 80, 9, -1, 4, ["service!Complete"], []);
         CriticalPathNode sibling = new("Wait", "Other wait", 81, 10, 4, 7, [], []);
@@ -200,6 +208,67 @@ internal static class LatencyTests
             LatencyPresentation.ClampInspectorExtent(600, 550, 120, 220) == 480,
             "Stacked resizing must respect the inspector's actual minimum height without hiding the data pane.");
         Throws<ArgumentOutOfRangeException>(() => LatencyPresentation.ClampInspectorExtent(300, 200, 280, 280));
+    }
+
+    // The PDB of a function on a stack comes from the image's file, when that's still what was loaded. A trace has the path of
+    // the image's volume, and no timestamp for a DLL that was loaded before the recording started.
+    private static void ImageIdentities()
+    {
+        var path = typeof(LatencyTests).Assembly.Location;
+        var written = File.GetLastWriteTimeUtc(path);
+        var later = written.AddTicks(1);
+        var expected = PeIdentity.Read(path);
+        long stamp, size;
+        using (var image = new PEReader(File.OpenRead(path)))
+            (stamp, size) = (unchecked((uint)image.PEHeaders.CoffHeader.TimeDateStamp), image.PEHeaders.PEHeader!.SizeOfImage);
+        var differentStamp = stamp == uint.MaxValue ? 1U : stamp + 1;
+        var buffer = new char[1024];
+        using (var file = File.OpenHandle(path)) GetFinalPathNameByHandleW(file, buffer, buffer.Length, VolumeNameNt);
+        var device = new string(buffer).TrimEnd('\0');
+        Check(device.StartsWith(@"\Device\", StringComparison.Ordinal), $"The test's own file must be on a volume: {device}");
+        foreach (var name in new[] { path, device })
+        {
+            Check(expected is not null && CpuPreciseAnalysis.ReadImageIdentity(name, stamp, size, written) == expected &&
+                CpuPreciseAnalysis.ReadImageIdentity(name, 0, size, later) == expected,
+                $"The image that was loaded must supply the PDB identity for recorded scheduling stacks: {name}");
+            Check(CpuPreciseAnalysis.ReadImageIdentity(name, differentStamp, size, later) is null &&
+                CpuPreciseAnalysis.ReadImageIdentity(name, stamp, size + 1, later) is null &&
+                CpuPreciseAnalysis.ReadImageIdentity(name, 0, size + 1, later) is null &&
+                CpuPreciseAnalysis.ReadImageIdentity(name, 0, size, written) is null,
+                "A changed image, or one without a recorded timestamp that isn't older than the recording, must not supply a PDB identity.");
+        }
+        Check(PeIdentity.LocalPath(@"\Device\Mup\server\share\App.dll") is null && !PeIdentity.IsOnDrive(@"\Device\Mup\server\share\App.dll"),
+            "A server's file must not be read.");
+    }
+
+    // What ended a wait: a thread of a process, or a timer or device, whatever thread the CPU ran then.
+    private static void WaitEnds()
+    {
+        Check(EndedBy("service.exe") == ("service.exe", null) && EndedBy("") == (null, null) && EndedBy(null) == (null, null) &&
+            CpuPreciseAnalysis.Readying(Fake.Of<IReadyThreadEvent2>(("ReadyingThreadId", 9))) == (null, null) &&
+            CpuPreciseAnalysis.Readying(null) == (null, null),
+            "The readying process must have its name, and an unknown one none.");
+        Check(EndedBy("service.exe", interrupt: true) == (null, true) && EndedBy("Idle", thread: 0) == (null, true) &&
+            EndedBy("Idle", process: 0) == (null, true),
+            "A deferred procedure call and the idle thread must count as a timer or device, and blame no process.");
+
+        LatencySegment thread = new(LatencyState.Waiting, -1, 4, "Executive", 80, 9, ReadyingProcessName: "service.exe");
+        LatencySegment interrupt = new(LatencyState.Waiting, 4, 12, "DelayExecution", 81, 10, ReadyingByInterrupt: true);
+        Check(CliApplication.Describe(thread).EndsWith(" | Waiting | Executive | readying PID 80 TID 9 (service.exe)", StringComparison.Ordinal) &&
+            CliApplication.Describe(thread with { ReadyingProcessName = null }).EndsWith(" | readying PID 80 TID 9", StringComparison.Ordinal) &&
+            CliApplication.Describe(interrupt).EndsWith(" | Waiting | DelayExecution | readied by a timer or device", StringComparison.Ordinal),
+            "The CLI must say what ended a wait.");
+        using var json = JsonDocument.Parse(CliApplication.SerializeLatencyResult(new(new("frame:waits", LatencyIntervalKind.Frame, "Waits", 7,
+            0, 10, 10_000, 0, 1, null), 42, "trace.etl", CpuPreciseAnalysis.Summarize(10, [thread, interrupt]),
+            new(LatencyAvailability.Unavailable, null, []))));
+        Check(string.Join('\n', json.RootElement.GetProperty("CpuPrecise").GetProperty("Segments").EnumerateArray().Select(segment =>
+            string.Join(' ', new[] { "ReadyingProcessId", "ReadyingThreadId", "ReadyingProcessName", "ReadyingByInterrupt" }
+                .Select(name => segment.GetProperty(name).GetRawText())))) == "80 9 \"service.exe\" null\n81 10 null true",
+            $"JSON must have what ended each wait: {json.RootElement}");
+
+        static (string?, bool?) EndedBy(string? name, int process = 80, int thread = 9, bool interrupt = false) =>
+            CpuPreciseAnalysis.Readying(Fake.Of<IReadyThreadEvent2>(("IsExecutingDeferredProcedureCall", interrupt), ("ReadyingThreadId", thread),
+                ("ReadyingProcess", Fake.Of<IProcess>(("Id", process), ("ImageName", name)))));
     }
 
     internal static void RunTrace(string etlPath, int processId, bool internalCpa = false)
@@ -245,6 +314,17 @@ internal static class LatencyTests
             spanning.RunningMilliseconds + spanning.UnknownMilliseconds >= expectedSpanRunning - 0.00001 &&
             Math.Abs(spanning.Segments.Sum(item => item.DurationMilliseconds) - span.DurationMilliseconds!.Value) < 0.00001,
             "Multi-dispatch raw-QPC running time must lie within known running plus explicitly Unknown coverage, without double counting.");
+        if (scheduling.Result.ThreadActivity.FirstOrDefault(item => item.Process?.Id == processId && item.StartTime.HasValue &&
+            !item.StartTime.IsPartial && item.StopTime.HasValue && !item.StopTime.IsPartial && item.SwitchIn?.Stack is { } managedStack &&
+            managedStack.Frames.Any(frame => frame.Symbol?.FunctionName.Contains("::", StringComparison.Ordinal) == true)) is { } managed)
+        {
+            var functions = CpuPreciseAnalysis.Analyze(etlPath, processId, interval with { ThreadId = managed.Thread!.Id,
+                StartQpc = managed.StartTime.Value.RawValue, EndQpc = managed.StopTime.Value.RawValue }, null, default).Segments[0].SwitchInStack!;
+            Check(functions.Count == managed.SwitchIn.Stack.Frames.Count && !functions.Any(function =>
+                function.Contains("::", StringComparison.Ordinal) || function.EndsWith(" 0x0", StringComparison.Ordinal)),
+                $"C# functions on a stack must be named as in the CPU samples: {string.Join('\n', functions)}");
+            Console.WriteLine("Passed: C# functions on scheduling stacks have the names they have in the CPU samples.");
+        }
         var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-LatencyNative-{Guid.NewGuid():N}.sqlite");
         var sampledPath = Path.ChangeExtension(path, "samples.sqlite");
         var emptySymbols = Path.ChangeExtension(path, "symbols");
@@ -399,4 +479,27 @@ internal static class LatencyTests
         catch (T) { return; }
         throw new InvalidOperationException($"Expected {typeof(T).Name}.");
     }
+
+    // An object of TraceProcessor's that has only the given properties; the others have their type's default value.
+    private class Fake : DispatchProxy
+    {
+        private Dictionary<string, object?> values = [];
+
+        internal static T Of<T>(params (string Property, object? Value)[] values) where T : class
+        {
+            var fake = Create<T, Fake>();
+            ((Fake)(object)fake).values = values.ToDictionary(item => $"get_{item.Property}", item => item.Value);
+            return fake;
+        }
+
+        protected override object? Invoke(MethodInfo? method, object?[]? arguments) =>
+            values.TryGetValue(method!.Name, out var value) ? value
+                : method.ReturnType.IsValueType ? Activator.CreateInstance(method.ReturnType) : null;
+    }
+
+    private const uint VolumeNameNt = 2;
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle file, [Out] char[] path, int length, uint flags);
 }

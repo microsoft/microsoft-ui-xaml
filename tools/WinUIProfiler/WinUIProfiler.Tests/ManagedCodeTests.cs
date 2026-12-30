@@ -10,10 +10,11 @@ using Microsoft.Data.Sqlite;
 using Microsoft.Diagnostics.Tracing;
 using WinUIProfiler.Cli;
 using WinUIProfiler.Engine.Ingestion;
+using WinUIProfiler.Engine.Latency;
 using WinUIProfiler.Engine.Storage;
 using WinUIProfiler.Engine.Symbols;
 
-// The names of the C# functions in a trace's CPU samples, from the .NET runtime's events.
+// The names of the C# functions in a trace's CPU samples and on the stacks of its waits, from the .NET runtime's events.
 internal static class ManagedCodeTests
 {
     private const int Load = 143, Unload = 144, ModuleLoaded = 152, ModuleAtStart = 153, EntryPoint = 159;
@@ -32,6 +33,7 @@ internal static class ManagedCodeTests
         MethodsLoadedBefore();
         IncompleteEvents();
         PrecompiledCode();
+        WaitStacks();
         AssembliesByMethods();
         StoredNames();
         RecordedTrace();
@@ -270,13 +272,8 @@ internal static class ManagedCodeTests
     // Only the start of a precompiled method is in the trace: the rest of the function comes from its assembly's file.
     private static void PrecompiledCode()
     {
-        var path = typeof(object).Assembly.Location;
-        var (stamp, size) = (0, 0);
-        using (var file = new PEReader(File.OpenRead(path)))
-        {
-            (stamp, size) = (file.PEHeaders.CoffHeader.TimeDateStamp, file.PEHeaders.PEHeader!.SizeOfImage);
-        }
-
+        var library = CoreLibrary();
+        var (path, stamp, size) = (library.FilePath, library.TimeDateStamp, library.ImageSize);
         var functions = ImageFunctions.Read(path, stamp, size)!;
         Check(functions.Length > 1_000 && functions.All(function => function.Start < function.End && function.End <= size) &&
             functions.Zip(functions.Skip(1)).All(pair => pair.First.End <= pair.Second.Start) && ImageFunctions.Read(path, stamp + 1, size) is null &&
@@ -299,6 +296,61 @@ internal static class ManagedCodeTests
             "A precompiled method the rundown lists needs no file.");
 
         SampledModule Loaded(int? other = null, long unloaded = long.MaxValue) => new(1, path, Image, size, other ?? stamp) { UnloadQpc = unloaded };
+    }
+
+    // The functions on the stacks of waits: C# ones as in the CPU samples, native ones with their modules' symbols.
+    private static void WaitStacks()
+    {
+        const string missing = @"C:\WinUIProfilerTests\Missing\", unnamed = "ntdll.dll!0x0000000000001234";
+        var library = CoreLibrary();
+        var precompiled = Image + ImageFunctions.Read(library.FilePath, library.TimeDateStamp, library.ImageSize)![1_000].Start;
+        var ntdll = new SampledModule(1, @"\Device\HarddiskVolume3\Windows\System32\ntdll.dll", Image + 0x1000_0000, 0x10000, 0);
+        // TraceProcessor makes up an image for each compiled method when the trace has its assembly.
+        var made = new SampledModule(1, $"{missing}App.dll", Heap + 0x100, 0x40, 0);
+        var code = new ManagedCode(1);
+        code.Read(Runtime, ModuleLoaded, ModulePayload(1, $"{missing}WinRT.Runtime.dll"), 0);
+        code.Read(Runtime, EntryPoint, EntryPointPayload("App.Precompiled", "Run", precompiled), 0);
+        Method(code, Runtime, Load, 1_000, "First", Heap, 0x40);
+        Method(code, Runtime, Load, 2_000, "Second", Heap, 0x40);
+        Method(code, Runtime, Load, 1_000, "Made", made.ImageBase, 0x40, module: 2);
+
+        var names = new StackNames(code, []);
+        var wait = names.Read([new(ntdll.ImageBase + 0x1234, ntdll), new(Heap + 1, null, "App.Code::First 0x0"),
+            new(made.ImageBase + 1, made, "App.Code::Made 0x0"), new(precompiled + 1, library), new(0x1234, null)], ofProcess: true, 1_500);
+        Check(names.Read([new(Heap + 1, null)], ofProcess: true, 2_500) is ["WinRT.Runtime.dll!App.Code.Second"] && wait is
+            [unnamed, "WinRT.Runtime.dll!App.Code.First", "App.dll!App.Code.Made", "System.Private.CoreLib.dll!App.Precompiled.Run", "unknown!0x0000000000001234"],
+            $"C# functions must have the names they have in the CPU samples: {string.Join(' ', wait)}");
+        var other = names.Read([new(Heap + 1, null, "Other.Table`1[System.Int32]::Fill 0x1F"), new(ntdll.ImageBase + 0x1234, ntdll),
+            new(ntdll.ImageBase + 0x2000, ntdll)], ofProcess: false, 1_500);
+        Check(other is ["unknown!Other.Table<System.Int32>.Fill", unnamed, "ntdll.dll!0x0000000000002000"],
+            $"Another process's C# functions aren't this one's: {string.Join(' ', other)}");
+
+        Check(!names.NameNative(_ => new(SymbolStatus.NotFound, null, null), default) && names.NameNative(_ => new(SymbolStatus.Portable, null, null), default) &&
+            wait[0] == unnamed, "A native function without symbols has no name, and an assembly's code isn't native.");
+        Check(!names.NameNative(module => Symbols(module, 0x1234), default) && wait[0] == "ntdll.dll!Native1234" && other is [_, "ntdll.dll!Native1234", "ntdll.dll!0x0000000000002000"],
+            "A native function is named on all stacks, and one that isn't in the symbols keeps its address.");
+        Check(names.NameNative(module => Symbols(module, 0x1234, 0x2000), default) && other[2] == "ntdll.dll!Native2000", "All of the native functions can have a name.");
+
+        var managed = new StackNames(code, []);
+        managed.Read([new(Heap + 1, null), new(0x1234, null)], ofProcess: true, 1_500);
+        Check(names.HasNative && !managed.HasNative, "Only code in an image has symbols to look for.");
+
+        var foreign = new StackNames(code, []);
+        var precompiledThere = foreign.Read([new(precompiled + 1, library), new(ntdll.ImageBase, ntdll)], ofProcess: false, 1_500)[0];
+        Check(precompiledThere.StartsWith("System.Private.CoreLib.dll!0x", StringComparison.Ordinal),
+            $"Another process's precompiled functions aren't known: {precompiledThere}");
+        Check(!foreign.NameNative(module => new(module == library ? SymbolStatus.NotFound : SymbolStatus.Portable, null, null), default),
+            "One module's functions without a name must not be forgotten after the next module.");
+
+        ModuleSymbols Symbols(SampledModule module, params uint[] functions) => new(SymbolStatus.Resolved, "ntdll.pdb",
+            rva => module == ntdll && functions.Contains(rva) ? $"Native{rva:X}" : null);
+    }
+
+    private static SampledModule CoreLibrary()
+    {
+        var path = typeof(object).Assembly.Location;
+        using var file = new PEReader(File.OpenRead(path));
+        return new(1, path, Image, file.PEHeaders.PEHeader!.SizeOfImage, file.PEHeaders.CoffHeader.TimeDateStamp);
     }
 
     // Without the event of a module's load, its file is the one that has the methods.

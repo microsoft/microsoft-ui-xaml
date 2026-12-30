@@ -5,6 +5,7 @@ using Microsoft.Windows.EventTracing;
 using Microsoft.Windows.EventTracing.Cpu;
 using Microsoft.Windows.EventTracing.Processes;
 using Microsoft.Windows.EventTracing.Symbols;
+using WinUIProfiler.Engine.Ingestion;
 using WinUIProfiler.Engine.Symbols;
 
 namespace WinUIProfiler.Engine.Latency;
@@ -20,7 +21,14 @@ internal static class CpuPreciseAnalysis
             metadata.PerformanceCounterFrequency.Hertz != interval.QpcFrequency)
             throw new InvalidDataException("The original ETL's clock does not match the imported interval.");
         var scheduling = trace.UseCpuSchedulingData();
-        if (symbolPath is not null) trace.UseSymbols();
+        var processes = trace.UseProcesses();
+        var managed = new ManagedCode(processId) { TicksPerSecond = interval.QpcFrequency };
+        trace.Use(ManagedCode.Providers, context =>
+        {
+            var data = context.Event;
+            if (data.ProcessId == processId)
+                managed.Read(data.ProviderId, data.Id, data.Data, data.Timestamp.Value.RawValue);
+        });
         if (token.CanBeCanceled)
         {
             var events = 0;
@@ -32,7 +40,9 @@ internal static class CpuPreciseAnalysis
         token.ThrowIfCancellationRequested();
         trace.Process();
         token.ThrowIfCancellationRequested();
-        using var names = new StackNames(symbolPath, token);
+        var names = new StackNames(managed, processes.Result.Processes.Where(process => process.Id == processId)
+            .SelectMany(process => process.Images).Select(image => image.Path).Where(path => !string.IsNullOrEmpty(path)));
+        var stacks = new StackReader(names, processId);
 
         var origin = interval.StartQpc!.Value;
         var duration = interval.DurationMilliseconds!.Value;
@@ -55,11 +65,11 @@ internal static class CpuPreciseAnalysis
         var result = Summarize(duration, segments, metadata.LostEventCount, metadata.LostBufferCount,
             scheduling.Result.ReadyThreadEvents.Count > 0 &&
                 !segments.Any(item => item.State == LatencyState.Waiting && item.ReadyingThreadId is null));
-        return names.Incomplete ? result with
+        return symbolPath is null || NameNative(names, symbolPath, metadata.StartTime.UtcDateTime, token) ? result : result with
         {
             Note = (result.Note is null ? "" : result.Note + " ") +
                 "Some stack functions could not be named from the explicit symbol path; image/RVA frames are preserved."
-        } : result;
+        };
 
         void Add(LatencyState state, TraceTimestamp begin, TraceTimestamp end, string? reason = null,
             IReadyThreadEvent2? readying = null, IStackSnapshot? switchIn = null)
@@ -68,70 +78,87 @@ internal static class CpuPreciseAnalysis
             var from = Math.Max(0, Relative(begin));
             var to = Math.Min(duration, Relative(end));
             if (to <= from) return;
-            segments.Add(new(state, from, to, reason, readying?.ReadyingProcess?.Id,
-                readying?.ReadyingThreadId, names.Read(switchIn), names.Read(readying?.Stack)));
+            var (process, byInterrupt) = Readying(readying);
+            segments.Add(new(state, from, to, reason, readying?.ReadyingProcess?.Id, readying?.ReadyingThreadId,
+                stacks.Read(switchIn, state == LatencyState.Running ? begin : end),
+                stacks.Read(readying?.Stack, readying is { Timestamp: { HasValue: true, IsPartial: false } time } ? time : end),
+                process, byInterrupt));
         }
 
         double Relative(TraceTimestamp timestamp) =>
             (double)((decimal)timestamp.Value.RawValue - origin) * 1000 / interval.QpcFrequency;
     }
 
-    // The public tracing API's LoadSymbolsAsync has no cancellation contract. Reuse the profiler's
-    // cancellable resolver for only the switch-in/readying frames selected by this analysis.
-    private sealed class StackNames(string? symbolPath, CancellationToken token) : IDisposable
-    {
-        private readonly Dictionary<IImage, ModuleSymbols> modules = new(ReferenceEqualityComparer.Instance);
-        private SymbolResolver? resolver;
-        private bool ownsGate;
-        internal bool Incomplete { get; private set; }
+    // The name of the process that readied the thread, and whether a timer or device did. Those run in a deferred procedure
+    // call, or on the idle thread, and the process and thread are then only what the CPU happened to run.
+    internal static (string? Process, bool? ByInterrupt) Readying(IReadyThreadEvent2? readying) =>
+        readying is null ? (null, null)
+            : readying.IsExecutingDeferredProcedureCall || readying.ReadyingThreadId == 0 || readying.ReadyingProcess?.Id == 0 ? (null, true)
+            : (readying.ReadyingProcess?.ImageName is { Length: > 0 } name ? name : null, null);
 
-        internal IReadOnlyList<string>? Read(IStackSnapshot? stack)
+    // Gives StackNames the stacks of TraceProcessor. A wait, the time ready after it and the running then have the same
+    // switch-in stack.
+    private sealed class StackReader(StackNames names, int processId)
+    {
+        private readonly Dictionary<IImage, SampledModule?> modules = new(ReferenceEqualityComparer.Instance);
+        private readonly Dictionary<IStackSnapshot, string[]> stacks = new(ReferenceEqualityComparer.Instance);
+
+        internal IReadOnlyList<string>? Read(IStackSnapshot? stack, TraceTimestamp time)
         {
             if (stack is null) return null;
-            var frames = new List<string>(stack.Frames.Count);
-            foreach (var frame in stack.Frames)
+            if (!stacks.TryGetValue(stack, out var functions))
             {
-                token.ThrowIfCancellationRequested();
-                var image = frame.Image;
-                var name = frame.Symbol?.FunctionName;
-                if (name is null && symbolPath is not null && image is not null)
-                {
-                    if (!modules.TryGetValue(image, out var symbols))
-                    {
-                        if (resolver is null)
-                        {
-                            SessionSymbolizer.Gate.Wait(token);
-                            ownsGate = true;
-                            resolver = new SymbolResolver(symbolPath,
-                                warning => System.Diagnostics.Trace.TraceWarning(warning), cancellationToken: token);
-                        }
-                        var identity = image.Pdb is { Path: { Length: > 0 } pdbPath, Id: var id, Age: var age } && id != Guid.Empty
-                            ? new PdbIdentity(Path.GetFileName(pdbPath), id, age)
-                            : ReadImageIdentity(image.Path, image.Timestamp, image.Size.Bytes);
-                        symbols = resolver.Open(identity, token);
-                        modules.Add(image, symbols);
-                    }
-
-                    var rva = frame.RelativeVirtualAddress.Value;
-                    name = rva is >= 0 and <= uint.MaxValue ? symbols.FindName?.Invoke((uint)rva) : null;
-                }
-                Incomplete |= symbolPath is not null && name is null;
-                frames.Add(name is not null ? $"{image?.FileName ?? "unknown"}!{name}"
-                    : $"{image?.FileName ?? "unknown"}!{frame.RelativeVirtualAddress}");
+                var frames = stack.Frames.Select(frame => new TraceFrame(unchecked((ulong)frame.Address.Value),
+                    Module(frame.Image), frame.Symbol?.FunctionName)).ToArray();
+                functions = names.Read(frames, stack.ProcessId == processId, time.Value.RawValue);
+                stacks.Add(stack, functions);
             }
-            return frames;
+            return functions;
         }
 
-        public void Dispose()
+        // Null for the image without a path that TraceProcessor makes up for a C# method compiled while the process ran.
+        private SampledModule? Module(IImage? image)
         {
-            try { resolver?.Dispose(); }
-            finally { if (ownsGate) SessionSymbolizer.Gate.Release(); }
+            if (image is null || string.IsNullOrEmpty(image.Path)) return null;
+            if (!modules.TryGetValue(image, out var module))
+            {
+                module = new(image.ProcessId, image.Path, unchecked((ulong)image.AddressRange.BaseAddress.Value),
+                    (int)image.Size.Bytes, unchecked((int)(uint)image.Timestamp))
+                {
+                    LoadQpc = image.LoadTime is { HasValue: true, IsPartial: false } load ? load.Value.RawValue : long.MinValue,
+                    UnloadQpc = image.UnloadTime is { HasValue: true, IsPartial: false } unload ? unload.Value.RawValue : long.MaxValue,
+                    PdbName = image.Pdb?.Path,
+                    PdbGuid = image.Pdb?.Id ?? Guid.Empty,
+                    PdbAge = image.Pdb?.Age ?? 0,
+                };
+                modules.Add(image, module);
+            }
+            return module;
         }
     }
 
-    internal static PdbIdentity? ReadImageIdentity(string path, long timestamp, long imageSize) =>
-        timestamp is > 0 and <= uint.MaxValue && imageSize is > 0 and <= int.MaxValue
-            ? PeIdentity.Read(path, unchecked((int)(uint)timestamp), (int)imageSize)
+    // The public tracing API's LoadSymbolsAsync has no cancellation contract. Reuse the profiler's
+    // cancellable resolver for only the switch-in/readying frames selected by this analysis.
+    private static bool NameNative(StackNames names, string symbolPath, DateTime recordingStartUtc, CancellationToken token)
+    {
+        if (!names.HasNative) return true;
+        SessionSymbolizer.Gate.Wait(token);
+        try
+        {
+            using var resolver = new SymbolResolver(symbolPath,
+                warning => System.Diagnostics.Trace.TraceWarning(warning), cancellationToken: token);
+            return names.NameNative(module => resolver.Open(module.PdbName is { Length: > 0 } pdb && module.PdbGuid != Guid.Empty
+                ? new PdbIdentity(Path.GetFileName(pdb), module.PdbGuid, module.PdbAge)
+                : ReadImageIdentity(module.FilePath, (uint)module.TimeDateStamp, module.ImageSize, recordingStartUtc), token), token);
+        }
+        finally { SessionSymbolizer.Gate.Release(); }
+    }
+
+    // From the image's file, when that's still what was loaded: with the same timestamp and size. The trace has a zero timestamp
+    // for a DLL loaded before the recording started, and then the file must be older than the recording.
+    internal static PdbIdentity? ReadImageIdentity(string path, long timestamp, long imageSize, DateTime recordingStartUtc) =>
+        timestamp is >= 0 and <= uint.MaxValue && imageSize is > 0 and <= int.MaxValue
+            ? PeIdentity.Read(path, unchecked((int)(uint)timestamp), (int)imageSize, recordingStartUtc)
             : null;
 
     internal static CpuPreciseResult Summarize(double duration, IEnumerable<LatencySegment> observations,

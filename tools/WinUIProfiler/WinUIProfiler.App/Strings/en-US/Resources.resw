@@ -728,7 +728,7 @@
   <data name="LatencySegmentOrder.AutomationProperties.Name" xml:space="preserve"><value>Scheduling interval order</value></data>
   <data name="LatencyChronological.Content" xml:space="preserve"><value>Chronological</value></data>
   <data name="LatencyLongestFirst.Content" xml:space="preserve"><value>Longest first</value></data>
-  <data name="LatencySegmentSearch.PlaceholderText" xml:space="preserve"><value>Filter wait reason, PID, TID or function</value></data>
+  <data name="LatencySegmentSearch.PlaceholderText" xml:space="preserve"><value>Filter wait reason, process, PID, TID or function</value></data>
   <data name="LatencySegmentSearch.AutomationProperties.Name" xml:space="preserve"><value>Search scheduling intervals</value></data>
   <data name="LatencyHeaderTime.Text" xml:space="preserve"><value>Relative time</value></data>
   <data name="LatencyHeaderDuration.Text" xml:space="preserve"><value>Duration</value></data>
@@ -747,7 +747,9 @@
   <data name="LatencyTreeSearchFormat" xml:space="preserve"><value>{0:N0} nodes on matching paths. Ancestors and causal order are preserved.</value></data>
   <data name="LatencyOwnerFormat" xml:space="preserve"><value>PID {0} · TID {1}</value></data>
   <data name="LatencyReadyingOwnerFormat" xml:space="preserve"><value>Readying PID {0}, TID {1}</value></data>
+  <data name="LatencyReadyingProcessFormat" xml:space="preserve"><value>Readying {0} (PID {1}), TID {2}</value></data>
   <data name="LatencyReadyingThreadFormat" xml:space="preserve"><value>Readying TID {0}</value></data>
+  <data name="LatencyReadyingInterrupt" xml:space="preserve"><value>Readied by a timer or device</value></data>
   <data name="LatencyDetailsHeading.Text" xml:space="preserve"><value>Selection details</value></data>
   <data name="LatencySelectRow.Text" xml:space="preserve"><value>Select a scheduling interval or dependency</value></data>
   <data name="LatencyCopyDetails.Content" xml:space="preserve"><value>Copy</value></data>

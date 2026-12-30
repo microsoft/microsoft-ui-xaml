@@ -4,6 +4,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Reflection.PortableExecutable;
+using System.Runtime.InteropServices;
 
 namespace WinUIProfiler.Engine.Symbols;
 
@@ -20,11 +21,13 @@ internal sealed record PdbIdentity(string PdbName, Guid Guid, int Age, bool Port
 internal static class PeIdentity
 {
     private const string SystemRootPrefix = @"\SystemRoot\";
+    private const string DevicePrefix = @"\Device\";
 
     // Returns null when the file is missing, is not a PE image or has no CodeView record. Non-zero expected values
-    // must match the image that was loaded, so a binary rebuilt or updated since the trace is not mistaken for it.
-    internal static PdbIdentity? Read(string path, int expectedTimeDateStamp = 0, int expectedSizeOfImage = 0) =>
-        ReadImage(path, expectedTimeDateStamp, expectedSizeOfImage, reader =>
+    // must match the image that was loaded, so a binary rebuilt or updated since the trace is not mistaken for it. Without
+    // a time stamp to compare, writtenBefore, when given, must be later than the file.
+    internal static PdbIdentity? Read(string path, int expectedTimeDateStamp = 0, int expectedSizeOfImage = 0,
+        DateTime? writtenBefore = null) => ReadImage(path, expectedTimeDateStamp, expectedSizeOfImage, reader =>
         {
             foreach (var entry in reader.ReadDebugDirectory())
             {
@@ -36,11 +39,11 @@ internal static class PeIdentity
             }
 
             return null;
-        });
+        }, writtenBefore);
 
     // Reads something from the binary; null as Read, or when it can't be read.
-    internal static T? ReadImage<T>(string path, int expectedTimeDateStamp, int expectedSizeOfImage, Func<PEReader, T?> read)
-        where T : class
+    internal static T? ReadImage<T>(string path, int expectedTimeDateStamp, int expectedSizeOfImage, Func<PEReader, T?> read,
+        DateTime? writtenBefore = null) where T : class
     {
         var file = LocalPath(path);
         if (file is null || !File.Exists(file))
@@ -55,6 +58,7 @@ internal static class PeIdentity
             var headers = reader.PEHeaders;
             if (headers.PEHeader is not { } peHeader ||
                 (expectedTimeDateStamp != 0 && headers.CoffHeader.TimeDateStamp != expectedTimeDateStamp) ||
+                (expectedTimeDateStamp == 0 && File.GetLastWriteTimeUtc(stream.SafeFileHandle) >= writtenBefore) ||
                 (expectedSizeOfImage != 0 && peHeader.SizeOfImage != expectedSizeOfImage))
             {
                 return null;
@@ -72,8 +76,9 @@ internal static class PeIdentity
     // Whether the path names a file on a drive of this PC, rather than on a server.
     internal static bool IsOnDrive(string path) => LocalPath(path) is [_, ':', ..];
 
-    // Maps the kernel's spellings of a path to one the file system opens: \SystemRoot\..., \??\C:\..., \\?\C:\... and
-    // \Windows\... (on the system drive). Gives null for \Device\... paths, which have no drive letter.
+    // Maps the kernel's spellings of a path to one the file system opens: \SystemRoot\..., \??\C:\..., \\?\C:\...,
+    // \Windows\... (on the system drive) and \Device\HarddiskVolume3\.... Gives null for a device that isn't a drive of this
+    // PC, such as a server's share.
     internal static string? LocalPath(string path)
     {
         if (string.IsNullOrEmpty(path))
@@ -95,9 +100,9 @@ internal static class PeIdentity
             }
         }
 
-        if (path.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase))
+        if (path.StartsWith(DevicePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            return null;
+            return OnDrive(path);
         }
 
         if (path.StartsWith('\\') && !path.StartsWith(@"\\", StringComparison.Ordinal))
@@ -107,4 +112,30 @@ internal static class PeIdentity
 
         return path;
     }
+
+    private static string? OnDrive(string devicePath)
+    {
+        var target = new char[1024];
+        foreach (var root in Environment.GetLogicalDrives())
+        {
+            var drive = root[..2];
+            if (QueryDosDeviceW(drive, target, target.Length) == 0)
+            {
+                continue;
+            }
+
+            // The first of the names is the one the drive has now.
+            var device = target.AsSpan(0, Array.IndexOf(target, '\0'));
+            if (devicePath.AsSpan().StartsWith(device, StringComparison.OrdinalIgnoreCase) && devicePath[device.Length..] is ['\\', ..] rest)
+            {
+                return drive + rest;
+            }
+        }
+
+        return null;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint QueryDosDeviceW(string deviceName, [Out] char[] targetPath, int targetPathLength);
 }

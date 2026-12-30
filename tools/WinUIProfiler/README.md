@@ -1609,10 +1609,11 @@ its start to its end (a region's from its trigger):
 - **Scheduling (CLI `--scheduling`):** for a session read from a trace whose
   original ETL still exists, [CPU (Precise)](#cpu-precise-and-optional-critical-path-analysis)
   splits the interval, and each phase's exclusive time, into running, ready
-  and waiting time, with the longest waits by wait reason and readying
-  thread. The Frames tab and the plugin name the CPU (Precise) interval
-  (`frame:<tick>` or `scenario:<region>`) instead; live recordings keep no
-  ETL.
+  and waiting time, with the longest waits by wait reason and by the thread
+  that ended them. The waits [a timer or device](#what-ended-a-wait) ended
+  are one row for each reason. The Frames tab and the plugin name the CPU
+  (Precise) interval (`frame:<tick>` or `scenario:<region>`) instead; live
+  recordings keep no ETL.
 
 Time outside every phase has no runtime event to explain it, such as app code
 that isn't in a runtime callback, or a wait the runtime doesn't mark. A tick's
@@ -2603,8 +2604,8 @@ functions are then named.
 - The left list has the sampled functions, hottest first. **Self** is the share
   of the samples running the function itself (exclusive), **Total** the share
   with it anywhere on the stack (inclusive). The search box filters it by
-  function or module, and the order is by self or total. Addresses the symbol
-  path didn't name (`Module!0xRva`) are dimmed.
+  function or module, and the order is by self or total. Addresses without a
+  name (`Module!0xRva`) are dimmed.
 - The right tree is the **call tree** of all the samples, from the threads'
   outermost frames down, or, for the function selected on the left, its
   **callers** (what called it, out to the thread's start) or **callees** (what
@@ -2639,10 +2640,10 @@ reset. **Wrap** fits long function names to the pane without altering copied
 stack frames. Dragging either separator preserves the chosen split as the
 window resizes.
 Clicking a time card filters scheduling to that state. Scheduling can
-be searched by wait reason, PID/TID or function, and ordered chronologically
-or longest-first. Critical-path search retains matching nodes and their
-ancestors in the engine's original causal order; tree children load as they
-are expanded. **Copy** copies the selected row's details and stacks.
+be searched by wait reason, readying process, PID/TID or function, and ordered
+chronologically or longest-first. Critical-path search retains matching nodes
+and their ancestors in the engine's original causal order; tree children load as
+they are expanded. **Copy** copies the selected row's details and stacks.
 Partial/unavailable evidence remains visible, with full diagnostics in
 **Evidence and scope**. **Focus analysis** hides connection settings and
 recording metadata; entering CPU (Precise) after import enables it automatically.
@@ -2656,10 +2657,31 @@ shows Running, Ready, Waiting and Unknown time, scheduling intervals, and
 switch-in/readying stacks when recorded. Unknown gaps are not called waiting.
 For off-CPU intervals, the switch-in stack belongs to the following dispatch,
 not the beginning of the wait. These are not sampled executing stacks.
-Only the selected scheduling stacks are named using the profiler's existing
+
+A function on these stacks is `module!Function`, or `module!0x<RVA>` while it
+has no name. [C# functions](#c-functions) have the names they have in the
+sampled stacks, without a symbol path. The native ones need a symbol path: only
+those of the selected scheduling stacks are named, using the profiler's existing
 cancellable symbol resolver, matched by recorded PDB identity or a verified
 original image. The tracing SDK's uncancellable whole-trace symbol loader is
-not used. Missing symbols retain image/RVA frames without altering CPU times.
+not used. A note says when the symbol path didn't name all of them, which
+doesn't alter CPU times.
+
+A verified original image has the time stamp and size that the trace recorded.
+Windows records no time stamp for a DLL that was loaded before the recording
+started, as nearly all are when an app is recorded that already runs. Its file
+then has to have the same size and to have been written before the recording
+started.
+
+### What ended a wait
+
+The readying process and thread are those that ended a wait, or made the thread
+ready again. `ReadyingProcessName` is the process's name, when the trace has it.
+When a timer or a device ended it, such as a `Thread.Sleep` or a read from a
+disk, Windows records the process and thread that the processor happened to run
+at the time, which often have nothing to do with it. Then `ReadyingByInterrupt`
+is true and there's no `ReadyingProcessName`, and the App and the CLI's text say
+"a timer or device".
 
 ### Persistence and the existing recording budget
 
@@ -2705,7 +2727,8 @@ temporary session, including its `.sqlite.cpu` sidecar and SQLite journals,
 that is removed when the command finishes; the catalog's
 `SessionPath` is not a persistent recording. SQLite input reads its saved ETL
 provenance and needs no `--pid`. `--markers` applies only to ETL imports.
-`--symbol-path` uses the existing WPA-style explicit symbol-path rules.
+`--symbol-path` uses the existing WPA-style explicit symbol-path rules, and is
+only needed for the names of native functions.
 Analysis times are milliseconds relative to the selected interval.
 Exit codes are 0 for available/partial analysis, 2 for invalid options, 3 for
 an error or unavailable CPU scheduling data, and 4 for cancellation.

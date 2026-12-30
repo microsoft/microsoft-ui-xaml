@@ -60,6 +60,7 @@ internal static class IntervalAttributionTests
             EnclosingFunctions(directory);
             Provisional(directory);
             SchedulingLimits(directory, path, tick);
+            WaitsByCause(path, tick);
             Cli(path, tick, region);
             Presentation(directory, path, tick, boundaryTick);
             Check(Hashes(path).Zip(hashes).All(pair => pair.First.SequenceEqual(pair.Second)),
@@ -510,6 +511,48 @@ internal static class IntervalAttributionTests
         Check(IntervalAttribution.Analyze(live, AttributionScope.Tick, tick, scheduling: true).Scheduling!.Note!
             .Contains("live recordings don't keep an ETL", StringComparison.Ordinal),
             "Live recordings must say why scheduling isn't available.");
+    }
+
+    // The waits are added up by reason and by the thread that ended them. When a timer or device did, the thread is only what
+    // the CPU ran then, and there's one group for each reason.
+    private static void WaitsByCause(string path, long tick)
+    {
+        LatencySegment[] segments =
+        [
+            new(LatencyState.Running, 0, 100),
+            new(LatencyState.Waiting, 100, 103, "Executive", 0, 0, ReadyingByInterrupt: true),
+            new(LatencyState.Ready, 103, 150, null, 0, 0, ReadyingByInterrupt: true),
+            new(LatencyState.Waiting, 150, 154, "Executive", 80, 9, ReadyingByInterrupt: true),
+            new(LatencyState.Waiting, 154, 159, "DelayExecution", 80, 9, ReadyingByInterrupt: true),
+            new(LatencyState.Waiting, 160, 170, "Executive", 80, 9, ReadyingProcessName: "service.exe"),
+            new(LatencyState.Waiting, 170, 172, "Executive", 80, 9, ReadyingProcessName: "service.exe"),
+            new(LatencyState.Waiting, 172, 175, "Executive", 80, 10, ReadyingProcessName: "service.exe"),
+            new(LatencyState.Waiting, 175, 176, "UserRequest"),
+        ];
+        var waits = IntervalAttribution.WaitCauses(segments, 10);
+        Check(waits.SequenceEqual(
+        [
+            new("Executive", 80, 9, 2, 12, "service.exe"),
+            new("Executive", null, null, 2, 7, null, true),
+            new("DelayExecution", null, null, 1, 5, null, true),
+            new("Executive", 80, 10, 1, 3, "service.exe"),
+            new("UserRequest", null, null, 1, 1),
+        ]) && IntervalAttribution.WaitCauses(segments, 2).SequenceEqual(waits.Take(2)),
+            $"A wait must count for what ended it:\n{string.Join('\n', waits)}");
+
+        using var output = new StringWriter();
+        AttributionCommand.Write(IntervalAttribution.Analyze(path, AttributionScope.Tick, tick) with
+        {
+            Scheduling = new(LatencyAvailability.Available, null, new(0, 0, 28, 0), waits)
+        }, 10, scheduling: true, output);
+        Check(string.Join('\n', output.ToString().ReplaceLineEndings("\n").Split('\n').Where(line => line.StartsWith("  Waiting ", StringComparison.Ordinal))) ==
+            """
+              Waiting 12.000 ms (2x): Executive, readied by PID 80 TID 9 (service.exe)
+              Waiting 7.000 ms (2x): Executive, readied by a timer or device
+              Waiting 5.000 ms (1x): DelayExecution, readied by a timer or device
+              Waiting 3.000 ms (1x): Executive, readied by PID 80 TID 10 (service.exe)
+              Waiting 1.000 ms (1x): UserRequest, readied by an unknown thread
+            """.ReplaceLineEndings("\n"), $"The text output must say what ended the waits:\n{output}");
     }
 
     // A function that ran around the whole interval is on nearly all of its samples and on the thread's nearest ones on both
