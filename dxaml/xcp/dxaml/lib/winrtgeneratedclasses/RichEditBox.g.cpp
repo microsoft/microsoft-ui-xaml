@@ -39,6 +39,12 @@ HRESULT DirectUI::RichEditBoxGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Out
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -987,6 +993,47 @@ Cleanup:
     }
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::GetRangeAsBlocks(INT startPosition, INT endPosition, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Block*>** ppReturnValue)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichEditBox_GetRangeAsBlocks", 0);
+    }
+    ARG_VALIDRETURNPOINTER(ppReturnValue);
+    *ppReturnValue={};
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->GetRangeAsBlocksImpl(startPosition, endPosition, ppReturnValue));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_GetRangeAsBlocks", hr);
+    }
+    RRETURN(hr);
+}
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichEditBoxGenerated::ReplaceRangeWithBlocks(INT startPosition, INT endPosition, _In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::Documents::Block*>* pBlocks)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichEditBox_ReplaceRangeWithBlocks", 0);
+    }
+    ARG_NOTNULL(pBlocks, "blocks");
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichEditBox*>(this)->ReplaceRangeWithBlocksImpl(startPosition, endPosition, pBlocks));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichEditBox_ReplaceRangeWithBlocks", hr);
+    }
+    RRETURN(hr);
+}
+#endif
 
 _Check_return_ HRESULT DirectUI::RichEditBoxGenerated::EventAddHandlerByIndex(_In_ KnownEventIndex nEventIndex, _In_ IInspectable* pHandler, _In_ BOOLEAN handledEventsToo)
 {
