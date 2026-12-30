@@ -90,7 +90,7 @@ def monitor_step(pr, runs, record, now):
     expected = pr.get("expectedHeadSha")
 
     def finish():
-        summary = " ".join(notes)
+        summary = promotion.MERGE_METHOD_WARNING + "\n\n" + " ".join(notes)
         if amendments:
             summary += "\n\n" + promotion.render_amendments(amendments)
         actions.append({"type": "update-status-comment", "pr": number, "summary": summary})
@@ -193,3 +193,33 @@ def monitor_step(pr, runs, record, now):
         if pending:
             notes.append("Checks not green: " + ", ".join(pending) + ".")
     return finish()
+
+
+RECONNECT_RUNBOOK = "Reconnect staging after a squash-merged promotion"
+RECONNECT_FIX = ("Reconnect staging: merge main into staging taking main's staging-infrastructure files (runbook: "
+                 f"{RECONNECT_RUNBOOK}, docs/agent-staging/runbooks.md), then push the merge as a fast-forward of "
+                 "staging. Until then every sync from main conflicts.")
+
+
+def on_promotion_merged(number, merge_sha, parents):
+    """(record fields, actions) for a promotion PR found merged; `parents` are its merge commit's parents (None when
+    the commit could not be read).
+
+    Only a true merge (2 parents) keeps main and staging connected. A squash or rebase leaves 1 parent and cuts the
+    history link, so every later sync from main conflicts; the pipeline owners are told how to reconnect.
+    """
+    if parents and len(parents) >= 2:
+        return {"mergedAs": "merge", "mergeCommitSha": merge_sha}, []
+    if parents:
+        fields, reason = {"mergedAs": "squash", "mergeCommitSha": merge_sha}, "promotion-squash-merged"
+        title = "Promotion PR was squash-merged: reconnect staging"
+        body = (f"Promotion PR #{number} was squash- or rebase-merged ({merge_sha} has {len(parents)} parent), not "
+                f"merged with a merge commit. The history link between main and staging is cut. {RECONNECT_FIX}")
+    else:
+        fields, reason = {"mergedAs": "unknown", "mergeCommitSha": merge_sha}, "promotion-merge-unverified"
+        title = "Promotion PR merge method could not be verified"
+        body = (f"Promotion PR #{number} merged, but its merge commit {merge_sha or '(none)'} could not be read to "
+                "verify it is a merge commit with 2 parents. Check it; if it has 1 parent (squash or rebase), "
+                + RECONNECT_FIX[0].lower() + RECONNECT_FIX[1:])
+    return fields, [{"type": "notify", "pr": number, "recipients": ["pipeline-owner"], "severity": "high",
+                     "reason": reason, "mergeCommitSha": merge_sha, "title": title, "body": body}]

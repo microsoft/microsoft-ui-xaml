@@ -41,6 +41,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ListViewItemPresenter/GridViewItemPresenter chrome metadata defaults (selection indicator, disabled opacity, selected border thickness) use the rounded-chrome values when rounded chrome is forced and the classic values when it is denied.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(MetadataDefaultsForCalendarViewFonts)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the GetMetadata defaults of the CalendarView font sizes and of TodayFontWeight are the values of a fresh instance, and that ClearValue gives them back.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(MetadataDefaultForTypeNamePropertyIsEmpty)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the GetMetadata default of the TypeName-typed Frame.SourcePageType property is not a type (empty name) and that a fresh Frame reports an empty SourcePageType.")
         END_TEST_METHOD()

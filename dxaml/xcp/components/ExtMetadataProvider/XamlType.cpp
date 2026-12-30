@@ -8,6 +8,8 @@
 #include "palexports.h"
 
 #include <XamlTypeInfo.h>
+#include <cerrno>
+#include <cwchar>
 #include <regex>
 #include "XcpAllocationDebug.h"
 
@@ -365,14 +367,19 @@ namespace Internal
 
                 if(!found)
                 {
-                    // std::stoi stops at the first non-numeric character when converting. So if there are no integers, it will
-                    // throw an exception that we are unable to catch, resulting in a failfast. This is bad for the designer because
-                    // users can enter the wrong value by accident, and we really shouldn't crash. It's also possible someone could
-                    // pass in a number greater 2^32 which will also throw, but realistically that won't happen.
-                    // This check should be enough for real world scenarios.
-                    if (iswdigit(subMatch.str()[0]))
+                    // Use non-throwing wcstol so invalid or out-of-range input returns E_INVALIDARG without
+                    // unwinding past cleanup in no-EH builds.
+                    const std::wstring token = subMatch.str();
+                    if (iswdigit(token[0]))
                     {
-                        enumValue |= std::stoi(subMatch);
+                        errno = 0;
+                        wchar_t* parseEnd = nullptr;
+                        const long parsed = std::wcstol(token.c_str(), &parseEnd, 10);
+                        if (parseEnd == token.c_str() || errno == ERANGE)
+                        {
+                            IFC_RETURN(E_INVALIDARG);
+                        }
+                        enumValue |= static_cast<UINT32>(parsed);
                     }
                     else
                     {
