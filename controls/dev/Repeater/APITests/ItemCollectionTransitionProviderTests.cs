@@ -23,6 +23,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
     [TestClass]
     public class ItemCollectionTransitionProviderTests : ApiTestBase
     {
+#if MUX_PRERELEASE
         private sealed class DerivedItemCollectionTransition : ItemCollectionTransition
         {
             public DerivedItemCollectionTransition(
@@ -52,8 +53,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual(ItemCollectionTransitionTriggers.CollectionChangeAdd, transition.Triggers);
             });
         }
-
-        
+#endif
         [TestMethod]
         [TestProperty("Ignore", "True")] // Task 35797826: ElementAnimatorTests.ValidateElementAnimator test disabled
         public void ValidateItemCollectionTransitionProvider()
