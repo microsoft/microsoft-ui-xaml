@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.Versioning;
@@ -28,7 +29,9 @@ long? ExpectedCreationTimeFileTime = null,
     string? SessionDirectory = null,
     IReadOnlyList<MarkerProviderSettings>? MarkerProviders = null,
     PrivateRuntimeLaunch? PrivateRuntime = null,
-    bool IsolateLaunchedStandardHandles = false);
+    bool IsolateLaunchedStandardHandles = false,
+    // Tree snapshots only: no ETW session, CPU samples, session file or process metrics, so normal rights are enough.
+    bool SnapshotsOnly = false);
 public sealed record ConnectionProgress(string State, string Detail);
 // FromProcessStart is true when the session was listening before the target was created, so its startup is
 // included; otherwise the counts start when the profiler connected.
@@ -38,6 +41,8 @@ public sealed record EtwStatus(bool FromProcessStart, long XamlEvents, long Prof
 [SupportedOSPlatform("windows")]
 public sealed class TargetConnection : IAsyncDisposable
 {
+    private const int ErrorAccessDenied = 5;
+
     private readonly CancellationTokenSource stop = new();
     private readonly object disposalGate = new();
     private readonly SemaphoreSlim targetCommands = new(1, 1);
@@ -59,6 +64,7 @@ public sealed class TargetConnection : IAsyncDisposable
     private string? startupCatalogError;
     private Task? lifetime;
     private Task? disposal;
+    private bool snapshotTaken;
     private volatile string state = "Preparing";
     private volatile string detail = "";
     private long lastHelloTicks;
@@ -143,6 +149,11 @@ public sealed class TargetConnection : IAsyncDisposable
             throw new ArgumentException("Select another running process using its positive PID.");
         }
 
+        if (options.SnapshotsOnly && (options.SessionDirectory is not null || options.MarkerProviders is { Count: > 0 }))
+        {
+            throw new ArgumentException("A connection for snapshots only records no session and no marker events.");
+        }
+
         if (options.PrivateRuntime is { } runtime)
         {
             if (options.Kind == TargetLaunchKind.Attach)
@@ -212,7 +223,7 @@ public sealed class TargetConnection : IAsyncDisposable
         var token = deadline.Token;
         token.ThrowIfCancellationRequested();
         Report("Launching", options.Target);
-        var launchExecutables = GetLaunchExecutables(options);
+        IReadOnlyList<string> launchExecutables = options.SnapshotsOnly ? [] : GetLaunchExecutables(options);
         var markers = options.MarkerProviders ?? [];
         if (launchExecutables.Count > 0)
         {
@@ -243,14 +254,19 @@ public sealed class TargetConnection : IAsyncDisposable
                 _ => throw new ArgumentOutOfRangeException(nameof(options))
             };
         }
-        Scope = new(Guid.NewGuid(), Identify(target));
+        Scope = new(Guid.NewGuid(), WithAccess(() => Identify(target)));
         if (options.ExpectedCreationTimeFileTime is { } selected && selected != Scope.Process.CreationTimeFileTime)
         {
             throw new InvalidOperationException("The selected PID was reused. Refresh the process list and select again.");
         }
 
-        StartEtw(target, Scope.Process.CreationTimeFileTime, launchExecutables, options.SessionDirectory, markers);
-        var payloads = ConnectionPayloadCatalog.Resolve(options.PayloadDirectory, InjectorResolver.GetArchitecture(Scope.Process));
+        if (!options.SnapshotsOnly)
+        {
+            StartEtw(target, Scope.Process.CreationTimeFileTime, launchExecutables, options.SessionDirectory, markers);
+        }
+
+        var payloads = ConnectionPayloadCatalog.Resolve(options.PayloadDirectory,
+            WithAccess(() => InjectorResolver.GetArchitecture(Scope.Process)));
         Report("Waiting for XAML", $"PID {target.Id}; waiting for the WinUI diagnostics endpoint.");
         string? runtime = null;
         string? udk = null;
@@ -316,6 +332,13 @@ public sealed class TargetConnection : IAsyncDisposable
 
         Interlocked.Exchange(ref lastHelloTicks, DateTime.UtcNow.Ticks);
         Changed?.Invoke(this, EventArgs.Empty);
+        if (options.SnapshotsOnly)
+        {
+            Report("Connected", $"hello received from TAP in PID {target.Id}.");
+            lifetime = MaintainAsync();
+            return;
+        }
+
         History = new(Scope.Process, Stopwatch.Frequency);
         sampling = new(Path.GetFullPath(Path.Combine(options.PayloadDirectory, "..", "WinUIProfiler.Native.dll")),
             Scope.Process, History, reading => recordings?.PostMetric(reading));
@@ -564,6 +587,20 @@ public sealed class TargetConnection : IAsyncDisposable
     public static ProcessInstanceKey Identify(Process process) =>
         new(checked((uint)process.Id), process.StartTime.ToFileTimeUtc(), Guid.NewGuid());
 
+    // Windows says only "Access is denied" about an app that has more rights than the profiler.
+    private static T WithAccess<T>(Func<T> open)
+    {
+        try
+        {
+            return open();
+        }
+        catch (Win32Exception error) when (error.NativeErrorCode == ErrorAccessDenied)
+        {
+            throw new InvalidOperationException(
+                "No access to the app. It runs as administrator or as another user, so the profiler must run that way too.", error);
+        }
+    }
+
     public Task<SavedTreeSnapshot> TakeSnapshotAsync(string directory, CancellationToken cancellationToken = default) =>
         TakeSnapshotCoreAsync(directory, null, cancellationToken);
 
@@ -596,7 +633,11 @@ public sealed class TargetConnection : IAsyncDisposable
         await targetCommands.WaitAsync(token).ConfigureAwait(false);
         try
         {
-            snapshot = await client.TakeSnapshotAsync(TimeSpan.FromSeconds(30), token).ConfigureAwait(false);
+            Task<TreeSnapshotDocument> TakeAsync() => client.TakeSnapshotAsync(TimeSpan.FromSeconds(30), token);
+            // With a named file, don't save the connection's first snapshot while its composition tree is missing.
+            snapshot = outputPath is null || snapshotTaken ? await TakeAsync().ConfigureAwait(false)
+                : await FirstSnapshot.TakeAsync(TakeAsync, token).ConfigureAwait(false);
+            snapshotTaken = true;
         }
         finally
         {
@@ -625,7 +666,7 @@ public sealed class TargetConnection : IAsyncDisposable
                 await group.SaveSnapshotAsync(snapshot, path, token).ConfigureAwait(false);
             }
             return new(path, snapshot.CaptureId, snapshot.Roots.Count, snapshot.XamlNodes.Count,
-                snapshot.CompositionNodes.Count, snapshot.Correlations.Count, sessionPath);
+                snapshot.CompositionNodes.Count, snapshot.Correlations.Count, sessionPath, snapshot.StartQpc, snapshot.EndQpc);
         }
         finally
         {
@@ -646,19 +687,21 @@ public sealed class TargetConnection : IAsyncDisposable
         try
         {
             var exited = target!.WaitForExitAsync(stop.Token);
+            // A connection for snapshots only samples nothing, so it ends with the target.
+            var sampled = sampling?.Completion ?? exited;
             while (!stop.IsCancellationRequested)
             {
                 var delay = Task.Delay(TimeSpan.FromSeconds(5), stop.Token);
-                var completed = await Task.WhenAny(delay, exited, sampling!.Completion).ConfigureAwait(false);
-                if (completed == exited || completed == sampling.Completion && target.HasExited)
+                var completed = await Task.WhenAny(delay, exited, sampled).ConfigureAwait(false);
+                if (completed == exited || completed == sampled && target.HasExited)
                 {
                     await exited.ConfigureAwait(false);
                     targetExited = true;
                     break;
                 }
-                if (completed == sampling.Completion)
+                if (completed == sampled)
                 {
-                    await sampling.Completion.ConfigureAwait(false);
+                    await sampled.ConfigureAwait(false);
                     throw new IOException("Process sampling ended unexpectedly.");
                 }
                 await delay.ConfigureAwait(false);
@@ -695,7 +738,8 @@ public sealed class TargetConnection : IAsyncDisposable
             await stop.CancelAsync().ConfigureAwait(false);
             await CleanupAsync(targetExited).ConfigureAwait(false);
             Report(Failure is null ? "Disconnected" : "Failed",
-                Failure?.Message ?? (targetExited ? "Target exited; process sampling stopped." : "Disconnected; the target was not terminated."));
+                Failure?.Message ?? (!targetExited ? "Disconnected; the target was not terminated."
+                    : History is null ? "Target exited." : "Target exited; process sampling stopped."));
         }
     }
 

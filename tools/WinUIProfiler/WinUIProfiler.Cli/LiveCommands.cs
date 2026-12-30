@@ -23,7 +23,7 @@ internal static class LiveCommands
     };
 
     internal sealed record Options(bool Capture, bool Json, bool Interactive, double? Duration, double? SnapshotInterval,
-        string? OutputPath, string SnapshotDirectory, TargetConnectionOptions Connection);
+        string? OutputPath, string SnapshotDirectory, TargetConnectionOptions Connection, SnapshotSeries? Series = null);
 
     internal static async Task<int> RunAsync(string[] args, TextReader input, TextWriter output, TextWriter error,
         CancellationToken cancellationToken)
@@ -37,6 +37,7 @@ internal static class LiveCommands
                 await output.WriteLineAsync(
                     "live (--pid PID | --exe FULLPATH | --aumid AUMID) --trust-local-binaries [options]\n" +
                     "snapshot capture <same target options> --out NEW.json [--json]\n" +
+                    "  [--no-recording] [--count N --interval SECONDS]\n" +
                     "targets processes|apps [--json]\n" +
                     "Target options: --arguments TEXT --working-directory PATH --payload-directory PATH\n" +
                     "  --creation-time FILETIME --endpoint NUMBER --session-directory PATH --markers JSON\n" +
@@ -45,6 +46,9 @@ internal static class LiveCommands
                     "Live options: --duration SECONDS --snapshot-interval SECONDS --snapshot-directory PATH\n" +
                     "  --interactive (stdin: status, snapshot, stop) --json (NDJSON)\n" +
                     "Live captures an initial snapshot automatically. Stopping never terminates the target.\n" +
+                    "Snapshot options: --no-recording takes the snapshot only, without ETW, CPU samples, metrics or a\n" +
+                    "  session file, so it works with normal rights. --count N (1 to 1000) with --interval SECONDS\n" +
+                    "  (1 to 3600) saves N snapshots over one connection: NEW.json, NEW-2.json, NEW-3.json and so on.\n" +
                     "Exit codes: 0 complete, 2 usage, 3 failed/incomplete, 4 canceled.").ConfigureAwait(false);
                 return 0;
             }
@@ -143,8 +147,8 @@ internal static class LiveCommands
             ["--pid", "--exe", "--aumid", "--working-directory", "--payload-directory",
                 "--session-directory", "--snapshot-directory", "--markers", "--private-runtime", "--runtime-source",
                 "--launch-directory", "--launcher-directory", "--duration", "--snapshot-interval", "--out",
-                "--creation-time", "--endpoint"],
-            ["--trust-local-binaries", "--json", "--interactive", "--redirect-controls"]);
+                "--creation-time", "--endpoint", "--count", "--interval"],
+            ["--trust-local-binaries", "--json", "--interactive", "--redirect-controls", "--no-recording"]);
         options.RequirePositionals(0);
         var selected = new[] { "--pid", "--exe", "--aumid" }.Where(options.Has).ToArray();
         if (selected.Length != 1) throw new ArgumentException("Specify exactly one of --pid, --exe or --aumid.");
@@ -175,6 +179,13 @@ internal static class LiveCommands
         if (outputPath is not null && (!string.Equals(Path.GetExtension(outputPath), ".json", StringComparison.OrdinalIgnoreCase) ||
             File.Exists(outputPath) || Directory.Exists(outputPath)))
             throw new ArgumentException("--out must name a new JSON file.");
+        var snapshotsOnly = options.Has("--no-recording");
+        if (!capture && (snapshotsOnly || options.Has("--count") || options.Has("--interval")))
+            throw new ArgumentException("--no-recording, --count and --interval are only valid for snapshot capture.");
+        if (snapshotsOnly && (options.Has("--session-directory") || options.Has("--markers")))
+            throw new ArgumentException("--no-recording cannot be combined with --session-directory or --markers.");
+        var series = SnapshotSeries.Parse(options);
+        series?.RequireNewFiles(outputPath!);
         var launch = new List<string>();
         if (kind != TargetLaunchKind.Attach) launch.AddRange([kind == TargetLaunchKind.Packaged ? "--launch-aumid" : "--launch-exe", target]);
         foreach (var name in new[] { "--private-runtime", "--runtime-source", "--launch-directory" })
@@ -195,15 +206,16 @@ internal static class LiveCommands
             FullPath(options.Get("--working-directory")), Path.GetFullPath(options.Get("--payload-directory") ??
                 Path.Combine(AppContext.BaseDirectory, "ConnectionPayloads")), true,
             checked((ushort)options.Integer("--endpoint", 1, 1, ushort.MaxValue)), creation,
-            FullPath(options.Get("--session-directory")) ??
+            snapshotsOnly ? null : FullPath(options.Get("--session-directory")) ??
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinUIProfiler", "Sessions"),
-            CliApplication.LoadMarkers(options.Get("--markers"), error ?? Console.Error).Providers,
+            snapshotsOnly ? null : CliApplication.LoadMarkers(options.Get("--markers"), error ?? Console.Error).Providers,
             commandLine.GetPrivateRuntime(Path.GetFullPath(options.Get("--launcher-directory") ??
-                Path.Combine(AppContext.BaseDirectory, "NativeLauncher"))), IsolateLaunchedStandardHandles: true);
+                Path.Combine(AppContext.BaseDirectory, "NativeLauncher"))), IsolateLaunchedStandardHandles: true,
+            SnapshotsOnly: snapshotsOnly);
         if (OperatingSystem.IsWindows()) TargetConnection.ValidateOptions(connection);
         return new(capture, options.Has("--json"), options.Has("--interactive"), duration, interval, outputPath,
             Path.GetFullPath(options.Get("--snapshot-directory") ?? options.Get("--session-directory") ??
-                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinUIProfiler", "Snapshots")), connection);
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinUIProfiler", "Snapshots")), connection, series);
     }
 
     private static string? FullPath(string? path) => path is null ? null : Path.GetFullPath(path);
@@ -234,6 +246,8 @@ internal static class LiveCommands
         var canceled = false;
         var snapshots = 0;
         var snapshotPaths = new List<string>();
+        // False with --no-recording, which has no ETW session or session file to report on.
+        var recorded = !options.Connection.SnapshotsOnly;
         using var sessionStop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         try
         {
@@ -252,7 +266,9 @@ internal static class LiveCommands
             if (options.Duration is { } seconds) sessionStop.CancelAfter(TimeSpan.FromSeconds(seconds));
             if (startupProgress is not null) await startupProgress.ConfigureAwait(false);
             await DrainProgressAsync(progress, options.Json, output, error, sessionStop.Token).ConfigureAwait(false);
-            await CaptureAsync().ConfigureAwait(false);
+            var first = await CaptureAsync().ConfigureAwait(false);
+            if (options.Series is { } remaining)
+                await remaining.ContinueAsync(first, CaptureAsync, connection, sessionStop.Token).ConfigureAwait(false);
             if (!options.Capture)
             {
                 var watch = Stopwatch.StartNew();
@@ -302,24 +318,26 @@ internal static class LiveCommands
                         Task.Delay(100, sessionStop.Token)).ConfigureAwait(false);
                 }
             }
-            async Task CaptureAsync()
+            async Task<SavedTreeSnapshot> CaptureAsync()
             {
                 sessionStop.Token.ThrowIfCancellationRequested();
                 // Stop the connection first: canceling TAP alone can release a queued heartbeat onto a closed pipe.
                 var saved = options.Capture
-                    ? await connection.TakeSnapshotToFileAsync(options.OutputPath!, CancellationToken.None).ConfigureAwait(false)
+                    ? await connection.TakeSnapshotToFileAsync(SnapshotSeries.PathFor(options.OutputPath!, snapshots + 1),
+                        CancellationToken.None).ConfigureAwait(false)
                     : await connection.TakeSnapshotAsync(options.SnapshotDirectory, CancellationToken.None).ConfigureAwait(false);
                 snapshots++;
                 snapshotPaths.Add(saved.Path);
                 await WriteAsync(output, options.Json, "snapshot", saved, sessionStop.Token).ConfigureAwait(false);
                 await WriteStatusAsync().ConfigureAwait(false);
+                return saved;
             }
             Task WriteStatusAsync() => WriteAsync(output, options.Json, "status", new
             {
                 connection.State, connection.Detail, connection.Scope, connection.RuntimePath, connection.LastHelloUtc,
-                etwState = EtwState(connection),
+                etwState = recorded ? EtwState(connection) : "off",
                 etw = connection.Etw, etwError = connection.EtwError,
-                recordingState = RecordingState(connection),
+                recordingState = recorded ? RecordingState(connection) : "off",
                 recording = connection.Recording, recordingError = connection.RecordingError, snapshotPaths
             }, sessionStop.Token);
         }
@@ -367,8 +385,8 @@ internal static class LiveCommands
         var etwError = connection?.EtwError ?? failure?.Data["EtwError"] as string;
         var recordingError = connection?.RecordingError ?? failure?.Data["RecordingError"] as string;
         var incomplete = failure is not null || etwError is not null || recordingError is not null ||
-            connection?.Recording is null || connection?.Recording?.CompleteFromSeconds is not null || snapshots == 0 ||
-            connection?.Etw is { LostEvents: > 0 } or { DroppedEvents: > 0 };
+            recorded && (connection?.Recording is null || connection?.Recording?.CompleteFromSeconds is not null) ||
+            snapshots < (options.Series?.Count ?? 1) || connection?.Etw is { LostEvents: > 0 } or { DroppedEvents: > 0 };
         canceled |= cancellationToken.IsCancellationRequested;
         var exitCode = canceled ? 4 : incomplete ? 3 : 0;
         using var finalOutput = new CancellationTokenSource(TimeSpan.FromSeconds(5));
@@ -383,9 +401,9 @@ internal static class LiveCommands
                 process = connection?.Scope?.Process, samples = connection?.History?.TotalSamples ?? 0,
                 recordingPath = connection?.Recording?.Path ?? failure?.Data["RecordingPath"] as string,
                 recording = connection?.Recording,
-                etwState = EtwState(connection),
+                etwState = recorded ? EtwState(connection) : "off",
                 etw = connection?.Etw, etwError,
-                recordingState = RecordingState(connection),
+                recordingState = recorded ? RecordingState(connection) : "off",
                 recordingError, error = failure?.Message, targetTerminated = false
             }, finalOutput.Token).ConfigureAwait(false);
         }

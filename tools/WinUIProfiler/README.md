@@ -572,6 +572,11 @@ finishes. A failed initial capture is reported without failing the connection;
 **Take tree snapshot** remains available to retry or capture later states.
 Each reconnect takes its own initial snapshot, retaining earlier history.
 
+The very first snapshot of an app can have a single composition node: WinUI connects
+the rest of the composition tree when the app draws its next frame. Take another
+snapshot for the whole tree. `snapshot capture` does that by itself, at most twice,
+before it writes the file.
+
 ### Understand missing capture data
 
 Missing data is not a measured zero. Check which feature supplied the data:
@@ -1947,6 +1952,27 @@ Capture, inspect and compare snapshots without the desktop app:
 & $cli snapshot resources C:\Captures\Before.json C:\Captures\After.json --json
 & $cli snapshot history C:\Captures\After.json --tree xaml --node 1 --session C:\Captures\session.sqlite --json
 ```
+
+`snapshot capture` records a session while it is connected, and returns exit code 3
+when ETW or the recording is unavailable, although the snapshot itself was saved.
+`--no-recording` takes the snapshot only, without ETW, CPU samples, metrics or a
+session file. It works with normal rights and without membership in Performance Log
+Users; only an app that runs as administrator needs an elevated profiler. The result
+then has `off` as `etwState` and `recordingState`.
+
+`--count` (1 to 1000) and `--interval` (1 to 3600 seconds) take several snapshots over
+one connection, for example to find what grows over time:
+
+```powershell
+& $cli snapshot capture --pid 1234 --trust-local-binaries --no-recording `
+    --out C:\Captures\Tree.json --count 5 --interval 10 --json
+```
+
+This writes `Tree.json` and `Tree-2.json` to `Tree-5.json`, which must all be new files.
+The interval is the time from the start of one snapshot to the start of the next. Ctrl+C
+ends the series with exit code 4, and an app that closes ends it with exit code 3; the
+snapshots taken so far are kept in both cases. `startQpc` and `endQpc` of each `snapshot`
+line say when it was taken, on the same clock as a recorded session.
 
 Capture requires a new output file and saves atomically without overwriting an
 existing capture. Node IDs are positive decimal IDs local to a capture and

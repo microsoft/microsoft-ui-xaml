@@ -86,7 +86,11 @@ if (args is ["--latency-cpa-trace-tests", var cpaEtl, var cpaPid])
 
 if (args is ["--cli-tests", var suite])
 {
-    if (suite == "live") await CliLiveTests.RunAsync();
+    if (suite == "live")
+    {
+        await CliLiveTests.RunAsync();
+        await SnapshotCaptureTests.RunAsync();
+    }
     else if (suite == "queries") CliQueryTests.Run();
     else if (suite == "snapshots")
     {
@@ -1574,6 +1578,7 @@ SurfaceTextureTraceIntegration.RunRegressionTests();
 GraphicsIndexTests.Run();
 EventPipelineTests.Run();
 await CliLiveTests.RunAsync();
+await SnapshotCaptureTests.RunAsync();
 CliQueryTests.Run();
 await SnapshotDiffTests.RunAsync();
 await SnapshotStorageTests.RunAsync();
