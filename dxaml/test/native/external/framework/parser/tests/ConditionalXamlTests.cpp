@@ -1143,10 +1143,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LoadXamlHelper<xaml_controls::TextBlock>(
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' DoesNotExist='1'/>",
             true /* errorExpected */);
-        // Unknown markup-extension property, unprefixed property element, and unprefixed custom conditional
-        // predicate without a default namespace must all throw a catchable parse error instead of crashing.
+        // Unknown markup-extension property, nested unprefixed markup extensions, unprefixed property element,
+        // and unprefixed custom conditional predicate without a default namespace must all throw a catchable parse error.
         LoadXamlHelper<xaml_controls::TextBlock>(
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Bogus=1}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Source={StaticResource x}}'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Source={StaticResource x}, w:Bogus=1}'/>",
             true /* errorExpected */);
         LoadXamlHelper<xaml_controls::TextBlock>(
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><Grid.Row>1</Grid.Row></w:TextBlock>",
