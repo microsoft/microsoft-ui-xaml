@@ -59,7 +59,7 @@ public:
 
     _Check_return_ HRESULT ShowPole(RichEditGripperCommon::PoleMode ePoleMode);
 
-    _Check_return_ HRESULT OnManipulation(bool begin, bool end, XINT32 x0, XINT32 y0, INT32 pointerId);
+    _Check_return_ HRESULT OnManipulation(bool begin, bool end, XINT32 x0, XINT32 y0, XUINT32 pointerId);
     _Check_return_ HRESULT OnHitTargetTapped(_In_ CEventArgs* pEventArgs);
     _Check_return_ HRESULT OnHitTargetRightTapped(_In_ CEventArgs* pEventArgs);
     _Check_return_ HRESULT OnHitTargetDoubleTapped(_In_ CEventArgs* pEventArgs);

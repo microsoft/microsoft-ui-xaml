@@ -335,7 +335,7 @@ void ScrollPresenter::EnsureAnchorElementSelection()
 {
     if (!m_isAnchorElementDirty)
     {
-        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_anchorElement.get(), L"Early exit as m_isAnchorElementDirty==False.");
+        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_anchorElement.get()), L"Early exit as m_isAnchorElementDirty==False.");
 
         return;
     }
@@ -350,7 +350,7 @@ void ScrollPresenter::EnsureAnchorElementSelection()
 
     if (!content)
     {
-        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_anchorElement.get(), L"Early exit as Content is null.");
+        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_anchorElement.get()), L"Early exit as Content is null.");
 
         return;
     }
@@ -393,7 +393,7 @@ void ScrollPresenter::EnsureAnchorElementSelection()
         }
 #endif
 
-        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_anchorElement.get(), L"m_anchorElement set from ScrollingAnchorRequestedEventArgs.");
+        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_anchorElement.get()), L"m_anchorElement set from ScrollingAnchorRequestedEventArgs.");
         SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_STR, METH_NAME, this, TypeLogging::RectToString(m_anchorElementBounds).c_str(), L"m_anchorElementBounds set from ScrollingAnchorRequestedEventArgs.");
 
         return;
@@ -449,7 +449,7 @@ void ScrollPresenter::EnsureAnchorElementSelection()
         m_anchorElement.set(bestAnchorCandidate);
         m_anchorElementBounds = bestAnchorCandidateBounds;
 
-        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_anchorElement.get(),
+        SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_anchorElement.get()),
             anchorCandidates ? L"m_anchorElement set from anchorCandidates." : L"m_anchorElement set from m_anchorCandidates.");
         SCROLLPRESENTER_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_STR, METH_NAME, this, TypeLogging::RectToString(m_anchorElementBounds).c_str(),
             anchorCandidates ? L"m_anchorElementBounds set from anchorCandidates." : L"m_anchorElementBounds set from m_anchorCandidates.");

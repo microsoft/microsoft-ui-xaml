@@ -8,6 +8,8 @@
 #include "KeyboardNavigation.h"
 #include "CommandingHelpers.h"
 #include "ElementSoundPlayerService_Partial.h"
+#include "KeyRoutedEventArgs.g.h"
+#include "TextBoxBase.h"
 
 using namespace DirectUI;
 using namespace DirectUISynonyms;
@@ -85,6 +87,8 @@ _Check_return_ HRESULT ButtonBase::OnPropertyChanged2(_In_ const PropertyChanged
         break;
     case KnownPropertyIndex::UIElement_Visibility:
         IFC(OnVisibilityChanged());
+        break;
+    default:
         break;
     }
 
@@ -313,7 +317,6 @@ _Check_return_ HRESULT ButtonBase::UpdateCanExecute()
     HRESULT hr = S_OK;
     ctl::ComPtr<ICommand> spCommand;
     ctl::ComPtr<IInspectable> spCommandParameter;
-    bool suppress;
     BOOLEAN canExecute = TRUE;
 
     IFC(get_Command(&spCommand));
@@ -326,7 +329,6 @@ _Check_return_ HRESULT ButtonBase::UpdateCanExecute()
     }
 
     // If command is present and cannot be executed, disable the button.
-    suppress = !canExecute;
     static_cast<CControl*>(GetHandle())->SuppressIsEnabled(!canExecute);
 
 Cleanup:
@@ -461,6 +463,29 @@ IFACEMETHODIMP ButtonBase::OnKeyDown(
     }
 
     IFC(pArgs->get_Key(&nKey));
+
+    if (nKey == wsy::VirtualKey_Space)
+    {
+        ctl::ComPtr<IInspectable> spOriginalSource;
+        IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalSource(&spOriginalSource));
+
+        auto spOriginalSourceAsDO = spOriginalSource.AsOrNull<DependencyObject>();
+        if (spOriginalSourceAsDO && do_pointer_cast<CTextBoxBase>(spOriginalSourceAsDO->GetHandle()))
+        {
+            xaml_controls::ClickMode nClickMode = xaml_controls::ClickMode_Release;
+            IFC(get_ClickMode(&nClickMode));
+
+            // A space typed in a text box inside the button is text, it must not press the button. Keep marking the
+            // event as handled so that our parents don't act on the key. The text box still gets the character, because
+            // it has set HandledShouldNotImpedeTextInput.
+            if (nClickMode != xaml_controls::ClickMode_Hover)
+            {
+                IFC(pArgs->put_Handled(TRUE));
+            }
+            goto Cleanup;
+        }
+    }
+
     IFC(OnKeyDownInternal(nKey, &bHandled));
     if (bHandled)
     {

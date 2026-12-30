@@ -299,7 +299,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             CustomItemsSource dataSource = null;
             RunOnUIThread.Execute(() => dataSource = new CustomItemsSource(Enumerable.Range(0, 200).ToList()));
 
-            ItemsRepeater itemsRepeater = SetupRepeater(dataSource: null, itemContent: @"<TextBlock Text='{Binding}' Height='24'/>");
+            StackLayout layout = null;
+            RunOnUIThread.Execute(() => layout = new StackLayout());
+            ItemsRepeater itemsRepeater = SetupRepeater(null, layout, @"<TextBlock Text='{Binding}' Height='24'/>", out ScrollViewer scrollViewer);
 
             RunOnUIThread.Execute(() =>
             {
@@ -335,35 +337,48 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 cacheLengths == 0 ? " 0 1 2 3 4 5 6 7 8 9" : " 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17",
                 strRealizedItemsIndices);
 
-            StartBringIndexIntoView(itemsRepeater, index: 99);
+            StartBringIndexIntoView(itemsRepeater, scrollViewer, index: 99);
             strRealizedItemsIndices = LogRealizedIndices(realizedItemsIndices, (int)(2.5 * cacheLengths + 1));
             Verify.AreEqual(
-                cacheLengths == 0 ? " 99 100 98 97 96 95 94 93 92 91 90" : " 99 100 101 102 103 104 105 106 107 108 109 98 97 96 95 94 93 92 91 90 89 88 87 86 85 84 83 82",
+                cacheLengths == 0 ? " 90 91 92 93 94 95 96 97 98 99 100" : " 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109",
                 strRealizedItemsIndices);
 
-            StartBringIndexIntoView(itemsRepeater, index: 199);
+            StartBringIndexIntoView(itemsRepeater, scrollViewer, index: 199);
             strRealizedItemsIndices = LogRealizedIndices(realizedItemsIndices, (int)(2.5 * cacheLengths + 1));
             Verify.AreEqual(
-                cacheLengths == 0 ? " 199 198 197 196 195 194 193 192 191 190" : " 199 198 197 196 195 194 193 192 191 190 189 188 187 186 185 184 183 182",
+                cacheLengths == 0 ? " 190 191 192 193 194 195 196 197 198 199" : " 182 183 184 185 186 187 188 189 190 191 192 193 194 195 196 197 198 199",
                 strRealizedItemsIndices);
 
-            StartBringIndexIntoView(itemsRepeater, index: 49);
+            StartBringIndexIntoView(itemsRepeater, scrollViewer, index: 49);
             strRealizedItemsIndices = LogRealizedIndices(realizedItemsIndices, (int)(2.5 * cacheLengths + 1));
             Verify.AreEqual(
-                cacheLengths == 0 ? " 49 50 51 52 53 54 55 56 57 58 48" : " 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 48 47 46 45 44 43 42 41 40 39",
+                cacheLengths == 0 ? " 48 49 50 51 52 53 54 55 56 57 58" : " 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66",
                 strRealizedItemsIndices);
 
-            StartBringIndexIntoView(itemsRepeater, index: 0);
+            StartBringIndexIntoView(itemsRepeater, scrollViewer, index: 0);
             strRealizedItemsIndices = LogRealizedIndices(realizedItemsIndices, (int)(2.5 * cacheLengths + 1));
             Verify.AreEqual(
                 cacheLengths == 0 ? " 0 1 2 3 4 5 6 7 8 9" : " 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17",
                 strRealizedItemsIndices);
         }
 
-        private void StartBringIndexIntoView(ItemsRepeater itemsRepeater, int index)
+        // Brings the item into view, and waits until the ScrollViewer has moved there. It moves asynchronously, which can take
+        // longer than it takes the app to become idle.
+        private void StartBringIndexIntoView(ItemsRepeater itemsRepeater, ScrollViewer scrollViewer, int index)
         {
+            var viewChanged = new AutoResetEvent(false);
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChanged.Set();
+                }
+            };
+
             RunOnUIThread.Execute(() =>
             {
+                scrollViewer.ViewChanged += onViewChanged;
+
                 Log.Comment("\r\nItemsRepeater.GetOrCreateElement(" + index + ")");
                 var item = itemsRepeater.GetOrCreateElement(index);
 
@@ -376,7 +391,20 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 item.StartBringIntoView();
             });
 
+            bool hasViewChanged = viewChanged.WaitOne(DefaultWaitTimeInMS);
+            RunOnUIThread.Execute(() => scrollViewer.ViewChanged -= onViewChanged);
+            viewChanged.Dispose();
+            Verify.IsTrue(hasViewChanged, "The ScrollViewer must scroll to the item.");
+
             IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var item = (FrameworkElement)itemsRepeater.TryGetElement(index);
+                Verify.IsNotNull(item, "The item must be realized.");
+                double top = item.TransformToVisual(scrollViewer).TransformPoint(new Point(0, 0)).Y;
+                Verify.IsTrue(top >= -0.5 && top + item.ActualHeight <= scrollViewer.ViewportHeight + 0.5, "The item must be entirely in view.");
+            });
         }
 
         private string LogRealizedIndices(List<int> realizedItemsIndices, int ticks)
@@ -389,7 +417,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 {
                     strRealizedItemsIndices = string.Empty;
 
-                    foreach (int i in realizedItemsIndices)
+                    // In index order. The order they are realized in depends on whether the ScrollViewer changes its view before
+                    // or after the next frame, when the repeater stops using the requested item as its anchor.
+                    foreach (int i in realizedItemsIndices.OrderBy(i => i))
                     {
                         strRealizedItemsIndices += " " + i;
                     }

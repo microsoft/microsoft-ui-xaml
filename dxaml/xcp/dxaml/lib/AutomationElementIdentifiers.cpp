@@ -95,7 +95,7 @@ HRESULT DirectUI::AutomationElementIdentifiers::get_ControlTypeProperty(_Out_ xa
 HRESULT DirectUI::AutomationElementIdentifiers::get_HasKeyboardFocusProperty(_Out_ xaml_automation::IAutomationProperty** ppValue)
 {
     IFCPTR_RETURN(ppValue);
-    IFC_RETURN(AutomationProperty::EnsureProperty(m_spHasKeyboardFocusProperty, AutomationPropertiesEnum::ControlTypeProperty));
+    IFC_RETURN(AutomationProperty::EnsureProperty(m_spHasKeyboardFocusProperty, AutomationPropertiesEnum::HasKeyboardFocusProperty));
     m_spHasKeyboardFocusProperty.CopyTo(ppValue);
 
     return S_OK;
@@ -176,8 +176,8 @@ HRESULT DirectUI::AutomationElementIdentifiers::get_IsRequiredForFormProperty(_O
 HRESULT DirectUI::AutomationElementIdentifiers::get_ItemStatusProperty(_Out_ xaml_automation::IAutomationProperty** ppValue)
 {
     IFCPTR_RETURN(ppValue);
-    IFC_RETURN(AutomationProperty::EnsureProperty(m_spIsRequiredForFormProperty, AutomationPropertiesEnum::ItemStatusProperty));
-    m_spIsRequiredForFormProperty.CopyTo(ppValue);
+    IFC_RETURN(AutomationProperty::EnsureProperty(m_spItemStatusProperty, AutomationPropertiesEnum::ItemStatusProperty));
+    m_spItemStatusProperty.CopyTo(ppValue);
 
     return S_OK;
 }

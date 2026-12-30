@@ -545,6 +545,8 @@ CShape::SetValue(_In_ const SetValueParams& args)
         case KnownPropertyIndex::FrameworkElement_MaxHeight:
             m_fIsDefaultHeight = false;
             break;
+        default:
+            break;
         }
     }
 
@@ -559,6 +561,8 @@ CShape::SetValue(_In_ const SetValueParams& args)
             // will be pointing to the freed geometry data and bad things will happen.
         case KnownPropertyIndex::Path_Data:
             ReplaceRenderGeometry(do_pointer_cast<CGeometry>(args.m_value.AsObject()));
+            break;
+        default:
             break;
         }
     }

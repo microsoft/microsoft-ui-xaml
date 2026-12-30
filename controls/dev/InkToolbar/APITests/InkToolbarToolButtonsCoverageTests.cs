@@ -688,7 +688,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.AreEqual(RulerGlyph, GetGlyph(stencil, "Content"), "The button should show the ruler icon.");
                     Verify.AreEqual(RulerGlyph, GetGlyph(stencil, "CheckedContent"), "The checked content should show the ruler icon.");
                     Verify.AreEqual("Ruler", ToolTipService.GetToolTip(stencil) as string, "The tooltip should name the ruler.");
-                    Verify.AreEqual("Ruler", AutomationProperties.GetName(stencil), "The automation name should name the ruler.");
+                    Verify.AreEqual("Measuring tools, Ruler", FrameworkElementAutomationPeer.CreatePeerForElement(stencil)?.GetName(), "The automation name should name the ruler.");
 
                     // PC1 evidence only (not asserted): nothing is selected any more, but the button cannot uncheck
                     // itself through its self try_as.
@@ -797,7 +797,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 // the icon, tooltip or automation name.
                 Log.Comment(Inv("PC4 evidence after leaving the out-of-range value: Content={0}, CheckedContent={1}, ToolTip={2}, Name={3}",
                     GlyphCode(GetGlyph(stencil, "Content")), GlyphCode(GetGlyph(stencil, "CheckedContent")),
-                    ToolTipService.GetToolTip(stencil) as string, AutomationProperties.GetName(stencil)));
+                    ToolTipService.GetToolTip(stencil) as string, FrameworkElementAutomationPeer.CreatePeerForElement(stencil)?.GetName()));
 
                 stencil.SelectedStencil = InkToolbarStencilKind.Ruler;
                 Verify.AreEqual(RulerGlyph, GetGlyph(stencil, "Content"), "A valid selection should show the ruler icon.");

@@ -731,6 +731,11 @@ _Check_return_ HRESULT CHyperlink::OnPropertyChanged(_In_ const PropertyChangedP
             IFC_RETURN(UpdateUnderline());
         }
         break;
+
+    default:
+        {
+            break;
+        }
     }
 
     IFC_RETURN(__super::OnPropertyChanged(args));
@@ -752,6 +757,11 @@ _Check_return_ HRESULT CHyperlink::OnPropertyChanged(_In_ const PropertyChangedP
             }
         }
         break;
+
+    default:
+        {
+            break;
+        }
     }
 
     return S_OK;
@@ -842,12 +852,10 @@ _Check_return_ HRESULT CHyperlink::GetTextContentStart(_Outptr_result_maybenull_
     *ppTextPointerWrapper = nullptr;
 
     CInline *pTempAsIn = static_cast<CInline*>(this);
-    int offset = 0;
     while (pTempAsIn
         && pTempAsIn->OfTypeByIndex<KnownTypeIndex::Span>())
     {
         // Drill into any nested spans to find the start of text after any hidden positions
-        offset++;
         CInlineCollection *pCollection = static_cast<CSpan*>(pTempAsIn)->m_pInlines;
         if (pCollection == nullptr || pCollection->empty())
         {
@@ -868,12 +876,10 @@ _Check_return_ HRESULT CHyperlink::GetTextContentEnd(_Outptr_result_maybenull_ C
     *ppTextPointerWrapper = nullptr;
 
     CInline *pTempAsIn = static_cast<CInline*>(this);
-    int offset = 0;
     while (pTempAsIn
         && pTempAsIn->OfTypeByIndex<KnownTypeIndex::Span>())
     {
         // Drill into any nested spans to find the end of text before any hidden positions
-        offset++;
         CInlineCollection *pCollection = static_cast<CSpan*>(pTempAsIn)->m_pInlines;
         if (pCollection == nullptr || pCollection->empty())
         {
