@@ -106,6 +106,139 @@ wf::Point ToolTipService::s_lastPointerEnteredPoint = {};
 POINT ToolTipService::s_pointerPointWhenSafeZoneTimerStart = {};
 INT64 ToolTipService::s_lastToolTipOpenedTime = 0;
 
+// The input handlers of text ToolTips registered without a ToolTip object. Every such owner shares them, so the
+// registration tokens are the same for every owner and nothing per owner is needed to remove them later.
+struct ToolTipService::DeferredToolTipHandlers
+{
+    ctl::ComPtr<IPointerEventHandler> pointerEntered;
+    ctl::ComPtr<IPointerEventHandler> pointerExited;
+    ctl::ComPtr<IPointerEventHandler> pointerCaptureLost;
+    ctl::ComPtr<IPointerEventHandler> pointerCanceled;
+    ctl::ComPtr<xaml::IRoutedEventHandler> gotFocus;
+    ctl::ComPtr<xaml::IRoutedEventHandler> lostFocus;
+};
+
+namespace
+{
+    // DXaml event sources use the handler pointer as the registration token.
+    template <typename THandler>
+    EventRegistrationToken GetHandlerToken(_In_ THandler* handler)
+    {
+        return EventRegistrationToken{ reinterpret_cast<INT64>(handler) };
+    }
+
+    template <typename THandler, typename TArgs>
+    ctl::ComPtr<THandler> MakeStaticHandler(_In_ HRESULT (*pfnHandler)(IInspectable*, TArgs*))
+    {
+        auto pHandler = new StaticMemberEventHandler<THandler, IInspectable, TArgs>(pfnHandler);
+#if XCP_MONITOR && DBG
+        // The handler lives as long as the process.
+        ::XcpDebugSetLeakDetectionFlag(pHandler, true);
+#endif
+        ctl::ComPtr<THandler> handler;
+        handler.Attach(pHandler);
+        return handler;
+    }
+}
+
+const ToolTipService::DeferredToolTipHandlers& ToolTipService::GetDeferredToolTipHandlers()
+{
+    static const DeferredToolTipHandlers handlers =
+    {
+        MakeStaticHandler<IPointerEventHandler>(&ToolTipService::OnOwnerPointerEntered),
+        MakeStaticHandler<IPointerEventHandler>(&ToolTipService::OnOwnerPointerExitedOrLostOrCanceled),
+        MakeStaticHandler<IPointerEventHandler>(&ToolTipService::OnOwnerPointerExitedOrLostOrCanceled),
+        MakeStaticHandler<IPointerEventHandler>(&ToolTipService::OnOwnerPointerExitedOrLostOrCanceled),
+        MakeStaticHandler<xaml::IRoutedEventHandler>(&ToolTipService::OnOwnerGotFocus),
+        MakeStaticHandler<xaml::IRoutedEventHandler>(&ToolTipService::OnOwnerLostFocus),
+    };
+
+    return handlers;
+}
+
+// Registers a text ToolTip without creating its ToolTip object. The owner gets the same input handlers, in the same
+// order, as for a ToolTip object; GetToolTipObject creates the object when something first needs it.
+_Check_return_ HRESULT ToolTipService::RegisterDeferredToolTip(
+    _In_ FrameworkElement* pOwner)
+{
+    const DeferredToolTipHandlers& handlers = GetDeferredToolTipHandlers();
+    EventRegistrationToken token = {};
+
+    IFC_RETURN(pOwner->add_PointerEntered(handlers.pointerEntered.Get(), &token));
+    IFC_RETURN(pOwner->add_PointerExited(handlers.pointerExited.Get(), &token));
+    IFC_RETURN(pOwner->add_PointerCaptureLost(handlers.pointerCaptureLost.Get(), &token));
+    IFC_RETURN(pOwner->add_PointerCanceled(handlers.pointerCanceled.Get(), &token));
+    IFC_RETURN(pOwner->add_GotFocus(handlers.gotFocus.Get(), &token));
+    IFC_RETURN(pOwner->add_LostFocus(handlers.lostFocus.Get(), &token));
+    ASSERT(token.value == GetHandlerToken(handlers.lostFocus.Get()).value);
+
+    IFC_RETURN(pOwner->SetHasDeferredToolTip(true));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::UnregisterDeferredToolTip(
+    _In_ FrameworkElement* pOwner)
+{
+    const DeferredToolTipHandlers& handlers = GetDeferredToolTipHandlers();
+
+    IFC_RETURN(pOwner->SetHasDeferredToolTip(false));
+    IFC_RETURN(pOwner->remove_PointerEntered(GetHandlerToken(handlers.pointerEntered.Get())));
+    IFC_RETURN(pOwner->remove_PointerExited(GetHandlerToken(handlers.pointerExited.Get())));
+    IFC_RETURN(pOwner->remove_PointerCaptureLost(GetHandlerToken(handlers.pointerCaptureLost.Get())));
+    IFC_RETURN(pOwner->remove_PointerCanceled(GetHandlerToken(handlers.pointerCanceled.Get())));
+    IFC_RETURN(pOwner->remove_GotFocus(GetHandlerToken(handlers.gotFocus.Get())));
+    IFC_RETURN(pOwner->remove_LostFocus(GetHandlerToken(handlers.lostFocus.Get())));
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT ToolTipService::GetToolTipObject(
+    _In_ xaml::IDependencyObject* pOwner,
+    _Outptr_result_maybenull_ xaml_controls::IToolTip** ppValue)
+{
+    IFC_RETURN(ToolTipServiceFactory::GetToolTipObjectStatic(pOwner, ppValue));
+    if (*ppValue)
+    {
+        return S_OK;
+    }
+
+    ctl::ComPtr<IFrameworkElement> ownerAsFE = ctl::query_interface_cast<IFrameworkElement>(pOwner);
+    FrameworkElement* pOwnerAsFENoRef = static_cast<FrameworkElement*>(ownerAsFE.Get());
+    if (!pOwnerAsFENoRef || !pOwnerAsFENoRef->HasDeferredToolTip())
+    {
+        return S_OK;
+    }
+
+    const DeferredToolTipHandlers& handlers = GetDeferredToolTipHandlers();
+    ctl::ComPtr<IInspectable> spToolTipContent;
+    ctl::ComPtr<IToolTip> spIToolTip;
+
+    IFC_RETURN(ToolTipServiceFactory::GetToolTipStatic(pOwner, &spToolTipContent));
+    IFC_RETURN(ConvertToToolTip(spToolTipContent.Get(), &spIToolTip));
+
+    ToolTip* pToolTipNoRef = spIToolTip.Cast<ToolTip>();
+    IFC_RETURN(pToolTipNoRef->SetOwner(pOwner));
+    IFC_RETURN(pToolTipNoRef->SetContainer(ownerAsFE.Get()));
+    // An owner that got a non-null DataContext created its ToolTip then (see FrameworkElement::NotifyOfDataContextChange),
+    // so a ToolTip created here has a null DataContext, as it would have had since it was registered.
+    IFC_RETURN(pToolTipNoRef->put_DataContext(nullptr));
+
+    pToolTipNoRef->m_ownerPointerEnteredToken = GetHandlerToken(handlers.pointerEntered.Get());
+    pToolTipNoRef->m_ownerPointerExitedToken = GetHandlerToken(handlers.pointerExited.Get());
+    pToolTipNoRef->m_ownerPointerCaptureLostToken = GetHandlerToken(handlers.pointerCaptureLost.Get());
+    pToolTipNoRef->m_ownerPointerCanceledToken = GetHandlerToken(handlers.pointerCanceled.Get());
+    pToolTipNoRef->m_ownerGotFocusToken = GetHandlerToken(handlers.gotFocus.Get());
+    pToolTipNoRef->m_ownerLostFocusToken = GetHandlerToken(handlers.lostFocus.Get());
+    pToolTipNoRef->m_bInputEventsHookedUp = TRUE;
+
+    IFC_RETURN(ToolTipServiceFactory::SetToolTipObjectStatic(pOwner, pToolTipNoRef));
+    IFC_RETURN(pOwnerAsFENoRef->SetHasDeferredToolTip(false));
+
+    *ppValue = spIToolTip.Detach();
+    return S_OK;
+}
+
 
 _Check_return_
 HRESULT
@@ -137,12 +270,36 @@ ToolTipService::RegisterToolTip(
     }
     else
     {
-        IFC_RETURN(ToolTipServiceFactory::GetToolTipObjectStatic(pOwner, &spToolTipObject));
+        IFC_RETURN(GetToolTipObject(pOwner, &spToolTipObject));
     }
 
     if (spToolTipObject)
     {
         inputEventsAlreadyHookedUp = spToolTipObject.Cast<ToolTip>()->m_bInputEventsHookedUp;
+    }
+    else if (!isKeyboardAcceleratorToolTip && ctl::are_equal(pOwner, pContainer))
+    {
+        // A text ToolTip on an element without a DataContext gets its ToolTip object when it is first needed. Until
+        // then the object's DataContext would have stayed null, so it is the same whenever it is created.
+        ctl::ComPtr<wf::IPropertyValue> spToolTipAsPropertyValue = ctl::query_interface_cast<wf::IPropertyValue>(pToolTipAsIInspectable);
+        wf::PropertyType toolTipType = wf::PropertyType_Empty;
+
+        if (spToolTipAsPropertyValue)
+        {
+            IFC_RETURN(spToolTipAsPropertyValue->get_Type(&toolTipType));
+        }
+
+        if (toolTipType == wf::PropertyType_String)
+        {
+            ctl::ComPtr<IInspectable> spContainerDataContext;
+            IFC_RETURN(pContainer->get_DataContext(&spContainerDataContext));
+
+            if (!spContainerDataContext)
+            {
+                IFC_RETURN(RegisterDeferredToolTip(static_cast<FrameworkElement*>(pContainer)));
+                return S_OK;
+            }
+        }
     }
 
     // Set the tooltip before applying the delegates, otherwise the owner
@@ -263,6 +420,15 @@ ToolTipService::UnregisterToolTip(
     ctl::ComPtr<IToolTip> spToolTipObject;
     ctl::ComPtr<ToolTip> spToolTipObjectConcrete;
 
+    if (!isKeyboardAcceleratorToolTip && spContainerConcrete->HasDeferredToolTip() && ctl::are_equal(pOwner, pContainer))
+    {
+        IFC_RETURN(UnregisterDeferredToolTip(spContainerConcrete.Get()));
+
+        // As for a ToolTip object, close the ToolTip if it's open, or cancel it from opening.
+        IFC_RETURN(OnOwnerLeaveInternal(pOwner));
+        return S_OK;
+    }
+
     if (isKeyboardAcceleratorToolTip)
     {
         IFC_RETURN(ToolTipServiceFactory::GetKeyboardAcceleratorToolTipObjectStatic(pOwner, &spToolTipObject));
@@ -311,10 +477,7 @@ void ToolTipService::GetActualToolTipObjectStatic(
     _Outptr_result_maybenull_ xaml_controls::IToolTip** ppValue)
 {
     // Try to get the actual public tooltip object
-    IFCFAILFAST(DependencyObject::GetAttachedValueByKnownIndex(
-        static_cast<DirectUI::DependencyObject*>(pElement),
-        KnownPropertyIndex::ToolTipService_ToolTipObject,
-        ppValue));
+    IFCFAILFAST(GetToolTipObject(pElement, ppValue));
 
     // If public tooltip doesn't exist, then look for keyboard accelerator tooltip.
     if (*ppValue == nullptr)

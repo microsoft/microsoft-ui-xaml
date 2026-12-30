@@ -82,6 +82,559 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    namespace
+    {
+        void VerifyText(Platform::String^ expected, Platform::String^ actual)
+        {
+            VERIFY_ARE_EQUAL(0, Platform::String::CompareOrdinal(expected, actual));
+        }
+
+        INT64 GetOutstandingAllocationCount()
+        {
+            return static_cast<INT64>(TestServices::WindowHelper->GetAllocationCount()) -
+                static_cast<INT64>(TestServices::WindowHelper->GetDeallocationCount());
+        }
+
+        Platform::String^ GetButtonsMarkup(int count, bool withToolTips)
+        {
+            std::wstring markup = L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>";
+            for (int i = 0; i < count; ++i)
+            {
+                markup += L"<Button Content='Button " + std::to_wstring(i) + L"'";
+                if (withToolTips)
+                {
+                    markup += L" ToolTipService.ToolTip='Tooltip " + std::to_wstring(i) + L"'";
+                }
+                markup += L"/>";
+            }
+            markup += L"</StackPanel>";
+            return ref new Platform::String(markup.c_str());
+        }
+    }
+
+    xaml_controls::ToolTip^ ToolTipIntegrationTests::FindOpenTextToolTip(xaml::UIElement^ owner)
+    {
+        for (auto popup : xaml_media::VisualTreeHelper::GetOpenPopupsForXamlRoot(owner->XamlRoot))
+        {
+            auto toolTip = dynamic_cast<xaml_controls::ToolTip^>(popup->Child);
+            if (toolTip != nullptr && toolTip->IsOpen)
+            {
+                return toolTip;
+            }
+        }
+        return nullptr;
+    }
+
+    xaml_controls::ToolTip^ ToolTipIntegrationTests::WaitForOpenTextToolTip(xaml::UIElement^ owner)
+    {
+        xaml_controls::ToolTip^ toolTip = nullptr;
+        for (int attempt = 0; attempt < 200 && toolTip == nullptr; ++attempt)
+        {
+            RunOnUIThread([&]() { toolTip = FindOpenTextToolTip(owner); });
+            if (toolTip == nullptr)
+            {
+                Sleep(50);
+            }
+        }
+        VERIFY_IS_NOT_NULL(toolTip);
+        return toolTip;
+    }
+
+    void ToolTipIntegrationTests::HoverTextToolTipOwner(xaml::FrameworkElement^ owner)
+    {
+        // In case the mouse is already over the owner, move it away first.
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::InputHelper->MoveMouse(owner);
+    }
+
+    void ToolTipIntegrationTests::FocusTextToolTipWithKeyboard(xaml_controls::Button^ owner)
+    {
+        RunOnUIThread([&]()
+        {
+            auto anchor = ref new xaml_controls::Button();
+            anchor->Width = 1;
+            anchor->Height = 1;
+            anchor->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+            anchor->VerticalAlignment = xaml::VerticalAlignment::Top;
+            anchor->TabIndex = 0;
+            owner->TabIndex = 1;
+            auto root = safe_cast<xaml_controls::Grid^>(TestServices::WindowHelper->WindowContent);
+            root->Children->Append(anchor);
+            VERIFY_IS_TRUE(anchor->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::KeyboardHelper->Tab();
+    }
+
+    void ToolTipIntegrationTests::TextToolTipOpensOnFirstHover()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetToolTip(button, L"Save"); });
+        HoverTextToolTipOwner(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Save", safe_cast<Platform::String^>(toolTip->Content));
+            VerifyText(L"Save", safe_cast<Platform::String^>(xaml_controls::ToolTipService::GetToolTip(button)));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipOpensOnFirstKeyboardFocus()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetToolTip(button, L"Keyboard");
+        });
+        FocusTextToolTipWithKeyboard(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Keyboard", safe_cast<Platform::String^>(toolTip->Content));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipOpensOnFirstTouch()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]() { xaml_controls::ToolTipService::SetToolTip(button, L"Touch"); });
+        TestServices::InputHelper->DynamicPressCenter(button, 0, 0, PointerFinger::Finger1);
+        auto releaseTouch = wil::scope_exit([]()
+        {
+            TestServices::InputHelper->DynamicRelease(PointerFinger::Finger1);
+        });
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Touch", safe_cast<Platform::String^>(toolTip->Content));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipChangesAndClearsBeforeFirstInput()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetToolTip(button, L"First");
+            xaml_controls::ToolTipService::SetToolTip(button, L"Second");
+            xaml_controls::ToolTipService::SetToolTip(button, nullptr);
+            VERIFY_IS_NULL(xaml_controls::ToolTipService::GetToolTip(button));
+            xaml_controls::ToolTipService::SetToolTip(button, L"Third");
+            auto explicitToolTip = ref new xaml_controls::ToolTip();
+            explicitToolTip->Content = L"Object";
+            xaml_controls::ToolTipService::SetToolTip(button, explicitToolTip);
+            VERIFY_ARE_EQUAL(explicitToolTip, xaml_controls::ToolTipService::GetToolTip(button));
+            xaml_controls::ToolTipService::SetToolTip(button, L"Final");
+            button->DataContext = L"Current context";
+        });
+        FocusTextToolTipWithKeyboard(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Final", safe_cast<Platform::String^>(toolTip->Content));
+            VerifyText(L"Current context", safe_cast<Platform::String^>(toolTip->DataContext));
+            xaml_controls::ToolTipService::SetToolTip(button, nullptr);
+            VERIFY_IS_FALSE(toolTip->IsOpen);
+            VERIFY_IS_NULL(xaml_controls::ToolTipService::GetToolTip(button));
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipObjectIsAvailableToQueries()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetToolTip(button, L"Before input");
+            auto first = TestServices::WindowHelper->TestGetActualToolTip(button);
+            VERIFY_IS_NOT_NULL(first);
+            VerifyText(L"Before input", safe_cast<Platform::String^>(first->Content));
+            VERIFY_ARE_EQUAL(first, TestServices::WindowHelper->TestGetActualToolTip(button));
+            xaml_controls::ToolTipService::SetToolTip(button, L"Changed");
+            auto second = TestServices::WindowHelper->TestGetActualToolTip(button);
+            VERIFY_ARE_NOT_EQUAL(first, second);
+            VerifyText(L"Changed", safe_cast<Platform::String^>(second->Content));
+            xaml_controls::ToolTipService::SetToolTip(button, nullptr);
+            VERIFY_IS_NULL(TestServices::WindowHelper->TestGetActualToolTip(button));
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipPreservesHelpText()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        Platform::String^ defaultHelpText = nullptr;
+        xaml_automation_peers::AutomationPeer^ peer = nullptr;
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetToolTip(button, L"Tooltip text");
+            peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button);
+            defaultHelpText = xaml_automation::AutomationProperties::GetHelpText(button);
+            VerifyText(defaultHelpText, peer->GetHelpText());
+            xaml_automation::AutomationProperties::SetHelpText(button, L"App help");
+            VerifyText(L"App help", xaml_automation::AutomationProperties::GetHelpText(button));
+            VerifyText(L"App help", peer->GetHelpText());
+            button->ClearValue(xaml_automation::AutomationProperties::HelpTextProperty);
+            VerifyText(defaultHelpText, peer->GetHelpText());
+        });
+        FocusTextToolTipWithKeyboard(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(defaultHelpText, xaml_automation::AutomationProperties::GetHelpText(button));
+            VerifyText(defaultHelpText, peer->GetHelpText());
+            xaml_automation::AutomationProperties::SetHelpText(button, L"App help after");
+            VerifyText(L"App help after", peer->GetHelpText());
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipRespectsEarlierHandledPointer()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        auto entered = std::make_shared<Event>();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        RunOnUIThread([&]()
+        {
+            button->PointerEntered += ref new xaml_input::PointerEventHandler(
+                [entered](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    args->Handled = true;
+                    entered->Set();
+                });
+            xaml_controls::ToolTipService::SetToolTip(button, L"Suppressed");
+        });
+        TestServices::InputHelper->MoveMouse(button);
+        entered->WaitForDefault();
+        UINT hoverTime = 400;
+        SystemParametersInfo(SPI_GETMOUSEHOVERTIME, 0, &hoverTime, 0);
+        Sleep(2 * hoverTime + 250);
+        RunOnUIThread([&]() { VERIFY_IS_NULL(FindOpenTextToolTip(button)); });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipPrecedesLaterHandledPointer()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        auto entered = std::make_shared<Event>();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetToolTip(button, L"Still opens");
+            button->PointerEntered += ref new xaml_input::PointerEventHandler(
+                [entered](Platform::Object^, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    args->Handled = true;
+                    entered->Set();
+                });
+        });
+        TestServices::InputHelper->MoveMouse(button);
+        entered->WaitForDefault();
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Still opens", safe_cast<Platform::String^>(toolTip->Content));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipClearsInsidePointerHandler()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        auto entered = std::make_shared<Event>();
+        TestServices::InputHelper->MoveMouse(wf::Point(0, 0));
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetToolTip(button, L"Cleared");
+            button->PointerEntered += ref new xaml_input::PointerEventHandler(
+                [entered](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+                {
+                    auto owner = safe_cast<xaml::UIElement^>(sender);
+                    args->Handled = true;
+                    xaml_controls::ToolTipService::SetToolTip(owner, nullptr);
+                    VERIFY_IS_NULL(TestServices::WindowHelper->TestGetActualToolTip(owner));
+                    entered->Set();
+                });
+        });
+        TestServices::InputHelper->MoveMouse(button);
+        entered->WaitForDefault();
+        RunOnUIThread([&]() { VERIFY_IS_NULL(xaml_controls::ToolTipService::GetToolTip(button)); });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipCoexistsWithKeyboardAccelerator()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]()
+        {
+            auto accelerator = ref new xaml_input::KeyboardAccelerator();
+            accelerator->Key = ::Windows::System::VirtualKey::S;
+            accelerator->Modifiers = ::Windows::System::VirtualKeyModifiers::Control;
+            button->KeyboardAccelerators->Append(accelerator);
+            xaml_controls::ToolTipService::SetToolTip(button, L"Custom help");
+        });
+        FocusTextToolTipWithKeyboard(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Custom help", safe_cast<Platform::String^>(toolTip->Content));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipInControlTemplate()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ContentControl^ host = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                LR"(<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                    <ContentControl x:Name='host' Tag='Template help' HorizontalAlignment='Center' VerticalAlignment='Center'>
+                        <ContentControl.Template>
+                            <ControlTemplate TargetType='ContentControl'>
+                                <Button Content='Owner' ToolTipService.ToolTip='{TemplateBinding Tag}' />
+                            </ControlTemplate>
+                        </ContentControl.Template>
+                    </ContentControl>
+                </Grid>)"));
+            host = safe_cast<xaml_controls::ContentControl^>(root->FindName(L"host"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            host->ApplyTemplate();
+            button = safe_cast<xaml_controls::Button^>(xaml_media::VisualTreeHelper::GetChild(host, 0));
+            VerifyText(L"Template help", safe_cast<Platform::String^>(xaml_controls::ToolTipService::GetToolTip(button)));
+        });
+        HoverTextToolTipOwner(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Template help", safe_cast<Platform::String^>(toolTip->Content));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipInPageWithDataContext()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' DataContext='Page context' HorizontalAlignment='Center' VerticalAlignment='Center'>
+                    <Button x:Name='owner' Content='Owner' ToolTipService.ToolTip='Page help' />
+                </StackPanel>)"));
+            button = safe_cast<xaml_controls::Button^>(root->FindName(L"owner"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        HoverTextToolTipOwner(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Page help", safe_cast<Platform::String^>(toolTip->Content));
+            VerifyText(L"Page context", safe_cast<Platform::String^>(toolTip->DataContext));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipInItemTemplate()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::ItemsControl^ itemsControl = nullptr;
+        xaml_controls::Button^ button = nullptr;
+        RunOnUIThread([&]()
+        {
+            itemsControl = safe_cast<xaml_controls::ItemsControl^>(xaml_markup::XamlReader::Load(
+                LR"(<ItemsControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' HorizontalAlignment='Center' VerticalAlignment='Center'>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content='{Binding}' ToolTipService.ToolTip='Item help' />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>)"));
+            auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+            items->Append(L"First item");
+            items->Append(L"Second item");
+            itemsControl->ItemsSource = items;
+            TestServices::WindowHelper->WindowContent = itemsControl;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            auto container = itemsControl->ContainerFromIndex(0);
+            button = safe_cast<xaml_controls::Button^>(xaml_media::VisualTreeHelper::GetChild(container, 0));
+        });
+        HoverTextToolTipOwner(button);
+        auto toolTip = WaitForOpenTextToolTip(button);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Item help", safe_cast<Platform::String^>(toolTip->Content));
+            VerifyText(L"First item", safe_cast<Platform::String^>(toolTip->DataContext));
+            toolTip->IsOpen = false;
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipDoesNotKeepOwnerAlive()
+    {
+        TestCleanupWrapper cleanup;
+        Platform::WeakReference owner;
+        RunOnUIThread([&]()
+        {
+            auto button = ref new xaml_controls::Button();
+            xaml_controls::ToolTipService::SetToolTip(button, L"Never opened");
+            owner = Platform::WeakReference(button);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_IS_NULL(owner.Resolve<xaml_controls::Button>()); });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipPreservesHandledDataContext()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]()
+        {
+            button->DataContext = L"Original context";
+            xaml_controls::ToolTipService::SetToolTip(button, L"Help");
+            button->DataContextChanged += ref new wf::TypedEventHandler<xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^>(
+                [](xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^ args)
+                {
+                    args->Handled = true;
+                });
+            button->DataContext = L"Suppressed context";
+            auto toolTip = TestServices::WindowHelper->TestGetActualToolTip(button);
+            VerifyText(L"Original context", safe_cast<Platform::String^>(toolTip->DataContext));
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipKeepsNullDataContextWhenPropagationHandled()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]()
+        {
+            xaml_controls::ToolTipService::SetToolTip(button, L"Help");
+            button->DataContextChanged += ref new wf::TypedEventHandler<xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^>(
+                [](xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^ args)
+                {
+                    args->Handled = true;
+                });
+            button->DataContext = L"Suppressed context";
+            auto toolTip = TestServices::WindowHelper->TestGetActualToolTip(button);
+            VERIFY_IS_NOT_NULL(toolTip);
+            VerifyText(L"Help", safe_cast<Platform::String^>(toolTip->Content));
+            VERIFY_IS_NULL(toolTip->DataContext);
+        });
+    }
+
+    void ToolTipIntegrationTests::TextToolTipKeepsDataContextWhenAncestorHandlesPropagation()
+    {
+        TestCleanupWrapper cleanup;
+        auto button = SetupToolTipTest();
+        RunOnUIThread([&]()
+        {
+            auto border = safe_cast<xaml::FrameworkElement^>(button->Parent);
+            xaml_controls::ToolTipService::SetToolTip(button, L"Help");
+            border->DataContext = L"First context";
+            border->DataContextChanged += ref new wf::TypedEventHandler<xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^>(
+                [](xaml::FrameworkElement^, xaml::DataContextChangedEventArgs^ args)
+                {
+                    args->Handled = true;
+                });
+            border->DataContext = L"Second context";
+            VerifyText(L"Second context", safe_cast<Platform::String^>(button->DataContext));
+            auto toolTip = TestServices::WindowHelper->TestGetActualToolTip(button);
+            VerifyText(L"First context", safe_cast<Platform::String^>(toolTip->DataContext));
+        });
+    }
+
+    void ToolTipIntegrationTests::XamlTextToolTipsAreCreatedOnFirstUse()
+    {
+        TestCleanupWrapper cleanup;
+        const int count = 50;
+        Platform::String^ plainMarkup = GetButtonsMarkup(count, false);
+        Platform::String^ toolTipMarkup = GetButtonsMarkup(count, true);
+        xaml_controls::Grid^ host = nullptr;
+        xaml_controls::StackPanel^ toolTipOwners = nullptr;
+        std::vector<xaml_controls::ToolTip^> toolTipObjects;
+
+        RunOnUIThread([&]()
+        {
+            host = ref new xaml_controls::Grid();
+            TestServices::WindowHelper->WindowContent = host;
+            host->Children->Append(safe_cast<xaml::UIElement^>(xaml_markup::XamlReader::Load(toolTipMarkup)));
+            auto warmUpToolTip = ref new xaml_controls::ToolTip();
+            warmUpToolTip->Content = L"Warm up";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { host->Children->Clear(); });
+
+        // Returns the XAML allocations that add leaves outstanding.
+        auto measure = [](std::function<void()> add)
+        {
+            TestServices::WindowHelper->WaitForIdle();
+            const INT64 before = GetOutstandingAllocationCount();
+            RunOnUIThread(add);
+            TestServices::WindowHelper->WaitForIdle();
+            return GetOutstandingAllocationCount() - before;
+        };
+
+        const INT64 buttons = measure([&]()
+        {
+            host->Children->Append(safe_cast<xaml::UIElement^>(xaml_markup::XamlReader::Load(plainMarkup)));
+        });
+        if (buttons == 0)
+        {
+            WEX::Logging::Log::Result(WEX::Logging::TestResults::Skipped, L"Allocation counting is off.");
+            return;
+        }
+        const INT64 buttonsWithToolTips = measure([&]()
+        {
+            toolTipOwners = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(toolTipMarkup));
+            host->Children->Append(toolTipOwners);
+        });
+        const INT64 toolTips = measure([&]()
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                auto toolTip = ref new xaml_controls::ToolTip();
+                toolTip->Content = ref new Platform::String((L"Tooltip " + std::to_wstring(i)).c_str());
+                toolTipObjects.push_back(toolTip);
+            }
+        });
+
+        LOG_OUTPUT(L"Outstanding XAML allocations: %lld for %d Buttons, %lld for %d Buttons with text tooltips, %lld for %d ToolTip objects.",
+            buttons, count, buttonsWithToolTips, count, toolTips, count);
+
+        // Registering a text tooltip costs less than creating its ToolTip object.
+        VERIFY_IS_LESS_THAN(buttonsWithToolTips - buttons, toolTips);
+
+        xaml::FrameworkElement^ owner = nullptr;
+        RunOnUIThread([&]() { owner = safe_cast<xaml::FrameworkElement^>(toolTipOwners->Children->GetAt(0)); });
+        HoverTextToolTipOwner(owner);
+        auto toolTip = WaitForOpenTextToolTip(owner);
+        RunOnUIThread([&]()
+        {
+            VerifyText(L"Tooltip 0", safe_cast<Platform::String^>(toolTip->Content));
+            toolTip->IsOpen = false;
+            toolTipObjects.clear();
+        });
+    }
+
     void ToolTipIntegrationTests::CanSetAndGetOffsetProperties()
     {
         TestCleanupWrapper cleanup;

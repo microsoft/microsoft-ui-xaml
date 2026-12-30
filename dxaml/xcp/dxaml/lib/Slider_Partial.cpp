@@ -981,7 +981,7 @@ IFACEMETHODIMP Slider::OnApplyTemplate()
             IFC(m_tpElementHorizontalThumb->add_DragCompleted(spDragCompletedHandler.Get(), &m_ElementHorizontalThumbDragCompletedToken));
             IFC(m_tpElementHorizontalThumb.Cast<Thumb>()->add_SizeChanged(spThumbSizeChangedHandler.Get(), &m_ElementHorizontalThumbSizeChangedToken));
 
-            IFC(ToolTipServiceFactory::GetToolTipObjectStatic(m_tpElementHorizontalThumb.Cast<Thumb>(), &spHorizontalThumbToolTip));
+            IFC(ToolTipService::GetToolTipObject(m_tpElementHorizontalThumb.Cast<Thumb>(), &spHorizontalThumbToolTip));
             // If no disambiguation UI ToolTip exist for the Thumb, we create one.
             // TODO: Jupiter 101372 - Cannot use RelativeSource={RelativeSource TemplatedParent} in generic.xaml
             // When the bug is fixed, stop creating a ToolTip in code and move this to XAML.
@@ -1004,7 +1004,7 @@ IFACEMETHODIMP Slider::OnApplyTemplate()
             IFC(m_tpElementVerticalThumb->add_DragCompleted(spDragCompletedHandler.Get(), &m_ElementVerticalThumbDragCompletedToken));
             IFC(m_tpElementVerticalThumb.Cast<Thumb>()->add_SizeChanged(spThumbSizeChangedHandler.Get(), &m_ElementVerticalThumbSizeChangedToken));
 
-            IFC(ToolTipServiceFactory::GetToolTipObjectStatic(m_tpElementVerticalThumb.Cast<Thumb>(), &spVerticalThumbToolTip));
+            IFC(ToolTipService::GetToolTipObject(m_tpElementVerticalThumb.Cast<Thumb>(), &spVerticalThumbToolTip));
             // If no disambiguation UI ToolTip exist for the Thumb, we create one.
             // TODO: Jupiter 101372 - Cannot use RelativeSource={RelativeSource TemplatedParent} in generic.xaml
             // When the bug is fixed, stop creating a ToolTip in code and move this to XAML.
@@ -1474,7 +1474,7 @@ _Check_return_ HRESULT Slider::UpdateTrackLayout(
                 rcDockTo.top = static_cast<LONG>(targetTopLeft.Y);
                 rcDockTo.bottom = static_cast<LONG>(targetTopLeft.Y + thumbHeight);
 
-                IFC_RETURN(ToolTipServiceFactory::GetToolTipObjectStatic(m_tpElementHorizontalThumb.Cast<Thumb>(), &spToolTip));
+                IFC_RETURN(ToolTipService::GetToolTipObject(m_tpElementHorizontalThumb.Cast<Thumb>(), &spToolTip));
                 IFCEXPECT_RETURN(spToolTip);
                 IFC_RETURN(spToolTip.Cast<ToolTip>()->PerformPlacement(&rcDockTo));
             }
@@ -1556,7 +1556,7 @@ _Check_return_ HRESULT Slider::UpdateTrackLayout(
                 rcDockTo.top = static_cast<LONG>(targetTopLeft.Y - lengthDelta);
                 rcDockTo.bottom = static_cast<LONG>(targetTopLeft.Y - lengthDelta + thumbHeight);
 
-                IFC_RETURN(ToolTipServiceFactory::GetToolTipObjectStatic(m_tpElementVerticalThumb.Cast<Thumb>(), &spToolTip));
+                IFC_RETURN(ToolTipService::GetToolTipObject(m_tpElementVerticalThumb.Cast<Thumb>(), &spToolTip));
                 IFCEXPECT_RETURN(spToolTip);
                 IFC_RETURN(spToolTip.Cast<ToolTip>()->PerformPlacement(&rcDockTo));
             }
@@ -2150,7 +2150,7 @@ Slider::OnIsThumbToolTipEnabledChanged()
     {
         ctl::ComPtr<IToolTip> spHorizontalThumbToolTip;
 
-        IFC(ToolTipServiceFactory::GetToolTipObjectStatic(m_tpElementHorizontalThumb.Cast<Thumb>(), &spHorizontalThumbToolTip));
+        IFC(ToolTipService::GetToolTipObject(m_tpElementHorizontalThumb.Cast<Thumb>(), &spHorizontalThumbToolTip));
         if (spHorizontalThumbToolTip)
         {
             IFC(spHorizontalThumbToolTip.Cast<ToolTip>()->put_IsEnabled(bIsThumbToolTipEnabled));
@@ -2161,7 +2161,7 @@ Slider::OnIsThumbToolTipEnabledChanged()
     {
         ctl::ComPtr<IToolTip> spVerticalThumbToolTip;
 
-        IFC(ToolTipServiceFactory::GetToolTipObjectStatic(m_tpElementVerticalThumb.Cast<Thumb>(), &spVerticalThumbToolTip));
+        IFC(ToolTipService::GetToolTipObject(m_tpElementVerticalThumb.Cast<Thumb>(), &spVerticalThumbToolTip));
         if (spVerticalThumbToolTip)
         {
             IFC(spVerticalThumbToolTip.Cast<ToolTip>()->put_IsEnabled(bIsThumbToolTipEnabled));
@@ -2254,7 +2254,7 @@ Slider::GetCurrentThumbToolTip(
         ctl::ComPtr<IToolTip> spToolTip;
 
         // Get the ToolTip.
-        IFC(ToolTipServiceFactory::GetToolTipObjectStatic(spCurrentThumb.Get(), &spToolTip));
+        IFC(ToolTipService::GetToolTipObject(spCurrentThumb.Get(), &spToolTip));
 
         *ppThumbToolTip = static_cast<ToolTip*>(spToolTip.Detach());
     }

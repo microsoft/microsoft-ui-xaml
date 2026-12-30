@@ -23,6 +23,7 @@ constexpr INT64 s_safeZoneCheckTimerDuration = 10000000L;   // 1s
 
 namespace DirectUI
 {
+    class FrameworkElement;
     class ToolTip;
 
     class ToolTipServiceMetadata:
@@ -221,8 +222,24 @@ namespace DirectUI
                     _In_ xaml::IDependencyObject* pElement,
                     _Outptr_result_maybenull_ xaml_controls::IToolTip** ppValue);
 
+            // Gets the ToolTip object registered for ToolTipService.ToolTip on pOwner, creating it first if a text
+            // ToolTip was registered without one.
+            static _Check_return_ HRESULT GetToolTipObject(
+                _In_ xaml::IDependencyObject* pOwner,
+                _Outptr_result_maybenull_ xaml_controls::IToolTip** ppValue);
+
         private:
+            struct DeferredToolTipHandlers;
+
             static INT64 s_lastToolTipOpenedTime;    // Ticks since last open.
+
+            static const DeferredToolTipHandlers& GetDeferredToolTipHandlers();
+
+            static _Check_return_ HRESULT RegisterDeferredToolTip(
+                _In_ FrameworkElement* pOwner);
+
+            static _Check_return_ HRESULT UnregisterDeferredToolTip(
+                _In_ FrameworkElement* pOwner);
 
             static _Check_return_ HRESULT OnSafeZoneCheck();
 

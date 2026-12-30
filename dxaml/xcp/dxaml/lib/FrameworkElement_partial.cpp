@@ -606,6 +606,23 @@ void FrameworkElement::NotifyOfDataContextChange(_In_ const DataContextChangedPa
 
             // If there is a ToolTip registered for this element, we need to push the new DataContext to it.
             IFC(ToolTipServiceFactory::GetToolTipObjectStatic(this, &spToolTip));
+            if (spToolTip == nullptr && m_hasDeferredToolTip)
+            {
+                // A text ToolTip registered without its ToolTip object has a null DataContext until now. Create the
+                // object when it would get a non-null one, so it keeps that value if a later change is handled.
+                CValue currentDataContext;
+                const CValue* pNewDataContext = pArgsToForward->m_pNewDataContext;
+                if (!pArgsToForward->m_fResolvedNewDataContext)
+                {
+                    IFC(GetValueByKnownIndex(KnownPropertyIndex::FrameworkElement_DataContext, currentDataContext));
+                    pNewDataContext = &currentDataContext;
+                }
+
+                if (!pNewDataContext->IsNull())
+                {
+                    IFC(ToolTipService::GetToolTipObject(this, &spToolTip));
+                }
+            }
             if (spToolTip != nullptr)
             {
                 if (pArgsToForward->m_fResolvedNewDataContext)
