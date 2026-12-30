@@ -786,6 +786,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_ARE_EQUAL(90.0, border->ActualHeight);
             storyboard->Stop();
+            wh->WindowContent = nullptr;
         });
         wh->WaitForIdle();
         VERIFY_ARE_EQUAL(1, error->TimesFired());
@@ -1036,7 +1037,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_IS_TRUE(stoppedInHandler, L"UnhandledException should have stopped the other storyboard.");
             VERIFY_ARE_EQUAL(12.0, ring->Value, L"A stopped animation must keep its base value instead of being overwritten by the failed frame.");
+            if (refused) { refused->Stop(); }
+            if (other) { other->Stop(); }
+            wh->WindowContent = nullptr;
         });
+        wh->WaitForIdle();
     }
 
     void CoreServicesAnimationIntegrationTests::WindowGetsIdleAfterErrorInLastAnimatedValue()
@@ -1094,7 +1099,13 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         // Storyboard.Stop would hide a window that doesn't get idle, so it comes later.
         wh->WaitForIdle();
-        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(42.0, ring->Value); });
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(42.0, ring->Value);
+            storyboard->Stop();
+            wh->WindowContent = nullptr;
+        });
+        wh->WaitForIdle();
         VERIFY_ARE_EQUAL(1, error->TimesFired());
     }
 
@@ -1233,7 +1244,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             storyboard->Stop();
             VERIFY_ARE_EQUAL(0.0, first->Value, L"Stopping the storyboard restores the first base value.");
             VERIFY_ARE_EQUAL(0.0, second->Value, L"Stopping the storyboard restores the second base value.");
+            wh->WindowContent = nullptr;
         });
+        wh->WaitForIdle();
     }
 
     void CoreServicesAnimationIntegrationTests::StoryboardBegunAgainByThrowingCallbackGoesOn()
