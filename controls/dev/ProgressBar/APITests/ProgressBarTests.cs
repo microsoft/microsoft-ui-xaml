@@ -486,6 +486,40 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(darkFg, indetFill.Color,
                     "Indeterminate indicator fill after IndeterminatePaused -> Indeterminate must match Dark ProgressBarForeground.");
             });
+
+            // Also verify live theme switching on the optimized VSM path (without calling VisualStateManager.GetVisualStateGroups / WaitForState).
+            ProgressBar optPausedBar = null;
+            ProgressBar optErrorBar = null;
+            RunOnUIThread.Execute(() =>
+            {
+                host.RequestedTheme = ElementTheme.Light;
+                optPausedBar = new ProgressBar { Value = 50, ShowPaused = true, Width = 200 };
+                optErrorBar = new ProgressBar { Value = 50, ShowError = true, Width = 200 };
+                host.Children.Add(optPausedBar);
+                host.Children.Add(optErrorBar);
+                host.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var optPausedFill = (SolidColorBrush)((Rectangle)optPausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var optErrorFill = (SolidColorBrush)((Rectangle)optErrorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                Verify.AreEqual(lightPaused, optPausedFill.Color, "Optimized-VSM Paused bar must resolve Light paused color.");
+                Verify.AreEqual(lightError, optErrorFill.Color, "Optimized-VSM Error bar must resolve Light error color.");
+
+                host.RequestedTheme = ElementTheme.Dark;
+                host.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var optPausedFill = (SolidColorBrush)((Rectangle)optPausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var optErrorFill = (SolidColorBrush)((Rectangle)optErrorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                Verify.AreEqual(darkPaused, optPausedFill.Color, "Optimized-VSM Paused bar must update live to Dark paused color.");
+                Verify.AreEqual(darkError, optErrorFill.Color, "Optimized-VSM Error bar must update live to Dark error color.");
+            });
         }
 
         // Scenario: compare GetValue/SetValue/ClearValue with the CLR property for every public DependencyProperty of
