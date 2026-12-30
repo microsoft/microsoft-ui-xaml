@@ -522,6 +522,51 @@ as full paths. Each launch runs the launcher from `<n>\native` in the launch
 directory; see Limits in `WinUIProfiler.Launcher\README.md` for the characters
 that path can have.
 
+### Start an app with private WinUI DLLs from the command line
+
+`private-runtime` in the CLI (see [Headless live profiling and snapshot
+analysis](#headless-live-profiling-and-snapshot-analysis) for how to build it)
+prepares and launches an app the same way, in separate steps. It records
+nothing and leaves the app running, for a script or tool that measures the app
+itself:
+
+```powershell
+$cli = '.\artifacts\cli\win-x64\Release\WinUIProfiler.Cli.exe'
+$prepared = (& $cli private-runtime prepare --exe C:\Apps\MyApp\MyApp.exe --dlls D:\out --json | ConvertFrom-Json).prepared
+& $cli private-runtime launch --prepared $prepared --trust-local-binaries --json
+# Use the app and close it.
+& $cli private-runtime remove --prepared $prepared --json
+```
+
+- **`prepare`** makes the checks in step 3 and the runtime folder in step 5.
+  `--dlls` is the folder with the two private DLLs, `--aumid` selects a
+  packaged app, and `--staging` puts the prepared folder somewhere else. The
+  app's own runtime is found as in step 4, and also for an unpackaged app that
+  uses the Windows App SDK framework package: the app's files name its release,
+  and the newest installed version of that release is used. Pass
+  `--runtime-source` with the runtime's folder when it can't be found or isn't
+  the right one. The folder has copies of the private DLLs, so prepare the app
+  again after building them.
+- **`launch`** starts the app with normal rights, waits up to 30 seconds for the
+  process that loads WinUI, and fails when it loaded other WinUI DLLs. It also
+  fails when the app's own runtime or the prepared folder changed since
+  `prepare`. `--arguments` passes an unpackaged app's command line. `processId`
+  and `creationTimeFileTime` in the result identify the process with the UI,
+  for example for `snapshot capture --pid` and `--creation-time`, and
+  `processes` lists all processes of a startup handoff. An app can still appear
+  after Ctrl+C.
+- **`remove`** deletes the prepared folder of an app that has closed: the links,
+  not the files they point to. While the app runs, or when the folder has a file
+  that isn't from the profiler, it keeps the whole folder and returns exit
+  code 3.
+- **`cleanup`** does this for all prepared folders, and lists the ones it kept
+  with the reason. It keeps a folder that was never launched for an hour.
+
+Only the symbolic links can need administrator rights: turn on Developer Mode
+in Windows Settings to do without. With `--json`, an error says only what is
+wrong and doesn't suggest options of these commands, so that a script or tool can
+show it to its own users.
+
 ## Tree snapshots
 
 Each capture also calls the target's private `IXamlDiagnosticsPrivate::GetResourceSnapShot`
@@ -1922,7 +1967,9 @@ and snapshot paths, connection health and unavailable telemetry. Diagnostics
 remain on stderr; ETW/recording failure is not reported as a successful complete
 capture. Samples include their timestamps, units and unavailable reasons.
 
-For private WinUI DLLs, prepare and launch headlessly using the existing script:
+For private WinUI DLLs, prepare and launch headlessly using the existing script.
+(To launch without recording, see [Start an app with private WinUI DLLs from the
+command line](#start-an-app-with-private-winui-dlls-from-the-command-line).)
 
 ```powershell
 .\scripts\Profile-App.ps1 -MuxPath D:\out\Microsoft.UI.Xaml.dll `
@@ -1935,7 +1982,9 @@ relaunch that loses console I/O. It retains the staged runtime and never
 terminates the target on exit; remove that staging only after the target exits.
 For an already prepared runtime, `live` accepts `--private-runtime`,
 `--runtime-source`, `--launch-directory`, optional `--redirect-controls` and
-`--launcher-directory`. See the private-runtime section for compatibility limits.
+`--launcher-directory`. `private-runtime prepare` returns the first three as
+`runtimeDirectory`, `runtimeSource` and `launchDirectory`. See the
+private-runtime section for compatibility limits.
 
 Capture, inspect and compare snapshots without the desktop app:
 

@@ -4,8 +4,9 @@
 `Microsoft.UI.Xaml.dll` (MUX) and `Microsoft.UI.Xaml.Controls.dll` (MUXC)
 instead of the runtime it ships with or depends on. Installed app and framework
 files are never changed, no `.local` redirection is set up, and no restart is
-needed. The profiler uses it when it is started with `--private-runtime`; see
-"Profile an app with private WinUI DLLs" in the profiler's README.
+needed. The profiler uses it when it is started with `--private-runtime`, and
+its CLI for `private-runtime launch`; see "Profile an app with private WinUI
+DLLs" in the profiler's README.
 
 The launcher builds with the Visual Studio C++ tools and
 [Microsoft Detours](https://github.com/microsoft/Detours), which
@@ -137,8 +138,9 @@ native and real-ETW regressions. It builds only test-owned fixture executables
 and fake runtime DLLs, never installed applications. The cases cover custom
 environments, caller suspension, both API encodings, restricted-token launches,
 transitive children, ambiguity, the eight-process bound, unrelated executables,
-launches through a junction, late-child exclusion, early events from an exited
-parent, and continued child collection after the provider filter changes.
+launches through a junction, launches from a prepared folder, late-child
+exclusion, early events from an exited parent, and continued child collection
+after the provider filter changes.
 The selection-race case uses a test-only launcher barrier to complete a child
 creation after the parent's leaf snapshot; production launchers omit the barrier.
 The test prints its evidence directory.

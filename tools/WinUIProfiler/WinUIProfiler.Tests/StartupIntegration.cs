@@ -132,6 +132,7 @@ internal static class StartupIntegration
         }
 
         await VerifyJunctionAsync(fixture, runtime, root);
+        await VerifyPreparedAsync(fixture, runtime, root);
         await VerifyEtwAsync(fixture, runtime, root);
     }
 
@@ -182,6 +183,62 @@ internal static class StartupIntegration
             launch?.Dispose();
             Directory.Delete(link);
         }
+    }
+
+    // What `private-runtime` does with an app: prepare a folder, launch from it, and remove it once the app has closed.
+    private static async Task VerifyPreparedAsync(string fixture, PrivateRuntimeLaunch runtime, string root)
+    {
+        var directory = Directory.CreateDirectory(Path.Combine(root, "prepared")).FullName;
+        var executable = Path.Combine(directory, "Fixture.exe");
+        File.Copy(fixture, executable);
+        // The fixture loads its original DLLs from beside its own path.
+        var original = Directory.CreateDirectory(Path.Combine(directory, "original")).FullName;
+        foreach (var path in Directory.GetFiles(runtime.SourceDirectory)) File.Copy(path, Path.Combine(original, Path.GetFileName(path)));
+        foreach (var name in new[] { "Microsoft.UI.Xaml.Resources.Common.dll", "Microsoft.UI.Xaml.Resources.19H1.dll" })
+        {
+            File.WriteAllText(Path.Combine(original, name), "");
+        }
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(40));
+        string location;
+        // The fixture's DLLs have no version information.
+        using (var folder = PrivateRuntimePreparation.Prepare(new(TargetLaunchKind.Unpackaged, executable, runtime.RuntimeDirectory,
+            original, Path.Combine(directory, "staging")), PrivateRuntimeSystem.Current with { GetOriginalFileName = Path.GetFileName },
+            timeout.Token))
+        {
+            location = folder.Location;
+            try
+            {
+                var resultPath = Path.Combine(directory, "fixture.json");
+                var launch = await PreparedRuntimeLauncher.LaunchAsync(folder, $"{NativeLaunchProtocol.Quote(resultPath)} runtime",
+                    runtime.LauncherDirectory!, timeout.Token);
+                Check(launch.Modules.Select(module => module.Path).SequenceEqual(
+                    folder.Record.Files.Select(file => Path.Combine(folder.RuntimeDirectory, file.Name)), StringComparer.OrdinalIgnoreCase),
+                    "prepared: the app did not load both DLLs from the prepared folder");
+                using var result = await ReadJsonAsync(resultPath, timeout.Token);
+                Check(result.RootElement.GetProperty("mux").GetInt32() == 2 &&
+                    result.RootElement.GetProperty("muxc").GetInt32() == 2 &&
+                    result.RootElement.GetProperty("pid").GetInt32() == launch.ProcessId,
+                    "prepared: the app did not get the private DLLs");
+                folder.Dispose();
+                try
+                {
+                    PreparedRuntimeRemoval.Remove(location);
+                    throw new InvalidDataException("prepared: the folder of a running app must be kept");
+                }
+                catch (InvalidOperationException kept)
+                {
+                    Check(kept.Message.Contains($"PID {launch.ProcessId}", StringComparison.Ordinal), kept.Message);
+                }
+            }
+            finally
+            {
+                CloseOwned(folder.LaunchDirectory, executable);
+            }
+        }
+        PreparedRuntimeRemoval.Remove(location);
+        Check(!Directory.Exists(location) && Directory.GetFiles(original).Length == 4,
+            "prepared: removing the folder must not change the app's own runtime");
+        Console.WriteLine("Passed native startup: prepared");
     }
 
     private static async Task VerifyEtwAsync(string fixture, PrivateRuntimeLaunch runtime, string root)

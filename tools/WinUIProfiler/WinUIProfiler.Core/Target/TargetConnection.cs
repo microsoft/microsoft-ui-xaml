@@ -423,7 +423,7 @@ public sealed class TargetConnection : IAsyncDisposable
                 else
                 {
                     // The launcher is the process that created the launch, which is not always the profiler.
-                    launcher = FindLauncher(process);
+                    launcher = FindLauncher(nativeLaunch?.Result, process);
                     if (launcher is null)
                     {
                         Trace.TraceWarning("The process that created the target is unknown, so the launch has no launcher events.");
@@ -466,9 +466,9 @@ public sealed class TargetConnection : IAsyncDisposable
     // The process that created the launch. In a startup handoff, the target's parent is the bootstrap, another process of
     // the launch, so the launcher is the parent of the launch's first process. A process of the launch is never the
     // launcher, which ProcessRecordingGroup would otherwise route the launcher's events to.
-    private (int ProcessId, string? Name)? FindLauncher(Process process)
+    internal static (int ProcessId, string? Name)? FindLauncher(NativeLaunchResult? launch, Process process)
     {
-        if (nativeLaunch?.Result is not { ActivationProcessId: { } root } result)
+        if (launch is not { ActivationProcessId: { } root } result)
         {
             return ProcessParent.Find(process);
         }

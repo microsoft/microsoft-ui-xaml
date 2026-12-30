@@ -12,6 +12,7 @@ internal static class Program
     // The commands CliApplication runs. Usage events name only these, never what was typed.
     private static readonly string[] Commands =
     [
+        "private-runtime",
         "processes", "summary", "dump", "record", "launch", "objects", "timeline", "frames", "interesting", "symbolize", "cpu",
         "gpu", "dlls", "events", "info", "live", "targets", "snapshot", "compare-runs", "attribution"
     ];

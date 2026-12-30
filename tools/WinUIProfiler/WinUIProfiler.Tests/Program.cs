@@ -97,7 +97,12 @@ if (args is ["--cli-tests", var suite])
         await SnapshotDiffTests.RunAsync();
         await SnapshotStorageTests.RunAsync();
     }
-    else throw new ArgumentException("Use --cli-tests live|queries|snapshots.");
+    else if (suite == "private-runtime")
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Private WinUI DLLs require Windows.");
+        PrivateRuntimeTests.Run();
+    }
+    else throw new ArgumentException("Use --cli-tests live|queries|snapshots|private-runtime.");
     return;
 }
 
@@ -1579,6 +1584,7 @@ GraphicsIndexTests.Run();
 EventPipelineTests.Run();
 await CliLiveTests.RunAsync();
 await SnapshotCaptureTests.RunAsync();
+if (OperatingSystem.IsWindows()) PrivateRuntimeTests.Run();
 CliQueryTests.Run();
 await SnapshotDiffTests.RunAsync();
 await SnapshotStorageTests.RunAsync();

@@ -20,8 +20,8 @@ public sealed record NativeLauncherManifest(int SchemaVersion, IReadOnlyList<Nat
 [SupportedOSPlatform("windows")]
 public static class NativeLauncher
 {
-    private const string Mux = "Microsoft.UI.Xaml.dll";
-    private const string Muxc = "Microsoft.UI.Xaml.Controls.dll";
+    internal const string Mux = "Microsoft.UI.Xaml.dll";
+    internal const string Muxc = "Microsoft.UI.Xaml.Controls.dll";
     private static readonly TimeSpan OwnerTimeout = TimeSpan.FromSeconds(15);
 
     public static async Task<NativeLaunchSession> LaunchAsync(TargetLaunchKind kind, string target, string arguments,
@@ -68,7 +68,8 @@ public static class NativeLauncher
         var launch = await WaitForResultAsync(result, owner, token).ConfigureAwait(false);
         if (launch.Error != 0)
         {
-            throw new InvalidOperationException(Describe(launch, Path.Combine(directory, NativeLaunchProtocol.LogFileFor(launch))));
+            var launchLog = Path.Combine(directory, NativeLaunchProtocol.LogFileFor(launch));
+            throw new PrivateRuntimeException(Describe(launch, launchLog), $"Log: {launchLog}");
         }
 
         if (applicationId is not null &&
@@ -351,10 +352,10 @@ public static class NativeLauncher
         {
         }
 
-        return $"The private WinUI launch failed at {launch.Stage} with error {launch.Error}: {reason}.{helper} Log: {log}";
+        return $"The private WinUI launch failed at {launch.Stage} with error {launch.Error}: {reason}.{helper}";
     }
 
-    private static bool IsSameFile(string? first, string second)
+    internal static bool IsSameFile(string? first, string second)
     {
         if (string.IsNullOrEmpty(first))
         {

@@ -126,6 +126,7 @@ internal static partial class CliApplication
           WinUIProfiler.Cli live --help
           WinUIProfiler.Cli targets --help
           WinUIProfiler.Cli snapshot --help
+          WinUIProfiler.Cli private-runtime --help
 
           events     Prints a page of a tick's, region's or interesting row's events, with linked objects.
                      --count defaults to 1000; 0 reads all. --row is StartSeq from 'interesting'.
@@ -173,6 +174,10 @@ internal static partial class CliApplication
         if (args is ["attribution", ..])
         {
             return AttributionCommand.Run(args, output, error, cancellationToken);
+        }
+        if (args is ["private-runtime", ..])
+        {
+            return PrivateRuntimeCommand.RunAsync(args, output, error, cancellationToken).GetAwaiter().GetResult();
         }
         if (args is ["--help"] or ["-h"] or ["help"])
         {

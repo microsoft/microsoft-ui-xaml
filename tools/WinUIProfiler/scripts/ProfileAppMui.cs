@@ -1,3 +1,5 @@
+// Compiled by Profile-App.ps1 and by the WinUIProfiler.Core project.
+#nullable disable
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;

@@ -13,6 +13,10 @@
     <EmbeddedResource Include="Launch\markers.json" LogicalName="WinUIProfiler.Engine.Launch.markers.json" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Also compiled by scripts\Profile-App.ps1. -->
+    <Compile Include="..\scripts\ProfileAppMui.cs" Link="Target\ProfileAppMui.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="WinUIProfiler.Tests" />
   </ItemGroup>
 </Project>

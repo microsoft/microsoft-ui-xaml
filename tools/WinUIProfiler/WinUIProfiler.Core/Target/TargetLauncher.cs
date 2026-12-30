@@ -185,7 +185,7 @@ applicationId.Any(char.IsWhiteSpace))
             Path.GetFullPath(Path.Combine(directory, executable)));
     }
 
-    private static XDocument LoadManifest(string packagePath)
+    internal static XDocument LoadManifest(string packagePath)
     {
         using var reader = XmlReader.Create(Path.Combine(packagePath, "AppxManifest.xml"),
             new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit });
@@ -211,7 +211,7 @@ applicationId.Any(char.IsWhiteSpace))
         return new string(name, 0, checked((int)length)).TrimEnd('\0');
     }
 
-    private static string[] GetPackageFullNames(string packageFamilyName)
+    internal static string[] GetPackageFullNames(string packageFamilyName)
     {
         uint count = 0;
         uint length = 0;
@@ -237,7 +237,7 @@ applicationId.Any(char.IsWhiteSpace))
         return new string(buffer, 0, checked((int)length)).Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    private static string GetPackagePath(string packageFullName)
+    internal static string GetPackagePath(string packageFullName)
     {
         uint length = 0;
         var result = GetPackagePathByFullName(packageFullName, ref length, null);
