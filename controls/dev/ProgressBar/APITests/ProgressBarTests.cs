@@ -305,6 +305,81 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             WaitForState(progressBar, "Determinate");
         }
 
+        [TestMethod]
+        public void DeterminateIndicatorUpdatesFillOnThemeChangeAfterPausedAndError()
+        {
+            Grid host = null;
+            ProgressBar pausedBar = null;
+            ProgressBar errorBar = null;
+            ProgressBar referenceBar = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                pausedBar = CreateProgressBar(200);
+                pausedBar.Value = 50;
+                errorBar = CreateProgressBar(200);
+                errorBar.Value = 50;
+                referenceBar = CreateProgressBar(200);
+                referenceBar.Value = 50;
+
+                host = new Grid
+                {
+                    RequestedTheme = ElementTheme.Light,
+                    UseLayoutRounding = false,
+                    Children = { pausedBar, errorBar, referenceBar }
+                };
+            });
+
+            var loaded = new AutoResetEvent(false);
+            RunOnUIThread.Execute(() =>
+            {
+                referenceBar.Loaded += (s, e) => loaded.Set();
+                Content = host;
+                Content.UpdateLayout();
+            });
+            TestUtilities.WaitForEvent(loaded);
+            IdleSynchronizer.Wait();
+
+            global::Windows.UI.Color lightColor = default;
+            RunOnUIThread.Execute(() =>
+            {
+                lightColor = ((SolidColorBrush)((Rectangle)referenceBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill).Color;
+                pausedBar.ShowPaused = true;
+                errorBar.ShowError = true;
+            });
+            WaitForState(pausedBar, "Paused");
+            WaitForState(errorBar, "Error");
+
+            RunOnUIThread.Execute(() =>
+            {
+                pausedBar.ShowPaused = false;
+                errorBar.ShowError = false;
+            });
+            WaitForState(pausedBar, "Determinate");
+            WaitForState(errorBar, "Determinate");
+
+            RunOnUIThread.Execute(() =>
+            {
+                host.RequestedTheme = ElementTheme.Dark;
+                host.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var referenceFill = (SolidColorBrush)((Rectangle)referenceBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var pausedFill = (SolidColorBrush)((Rectangle)pausedBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+                var errorFill = (SolidColorBrush)((Rectangle)errorBar.FindVisualChildByName("DeterminateProgressBarIndicator")).Fill;
+
+                Verify.AreNotEqual(lightColor, referenceFill.Color,
+                    "Dark theme ProgressBarForeground color must differ from Light theme.");
+                Verify.AreEqual(referenceFill.Color, pausedFill.Color,
+                    "Determinate indicator fill after Paused -> Determinate must update to the Dark theme foreground color.");
+                Verify.AreEqual(referenceFill.Color, errorFill.Color,
+                    "Determinate indicator fill after Error -> Determinate must update to the Dark theme foreground color.");
+            });
+        }
+
         // Scenario: compare GetValue/SetValue/ClearValue with the CLR property for every public DependencyProperty of
         //           ProgressBar, on an unparented bar.
         // Expected: identifiers are non-null, distinct (also from RangeBase.ValueProperty) and stable; defaults match;
