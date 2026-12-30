@@ -3,6 +3,8 @@
 
 using Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Infra;
 using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Common;
 
 using WEX.TestExecution;
@@ -50,6 +52,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
         public static void ForMilliseconds(uint time)
         {
             new TimeWaiter(TimeSpan.FromMilliseconds(time)).Wait();
+        }
+
+        // Waits until the UI thread of the app handles messages.
+        public static void ForUIThread()
+        {
+            const uint WM_NULL = 0;
+            const uint SMTO_NORMAL = 0;
+            const uint timeoutInMs = 60000;
+
+            Process process = TestEnvironment.Application.Process;
+            if (process == null || process.HasExited)
+            {
+                return;
+            }
+
+            process.Refresh();
+            var clock = Stopwatch.StartNew();
+            IntPtr window = process.MainWindowHandle;
+            if (window == IntPtr.Zero)
+            {
+                Log.Warning("The app has no main window, so its UI thread can't be asked.");
+            }
+            else if (SendMessageTimeout(window, WM_NULL, IntPtr.Zero, IntPtr.Zero, SMTO_NORMAL, timeoutInMs, out _) == IntPtr.Zero)
+            {
+                Log.Warning("The UI thread of the app didn't answer within {0} ms. Error: {1}.", clock.ElapsedMilliseconds, Marshal.GetLastWin32Error());
+            }
+            else
+            {
+                Log.Comment("The UI thread of the app answered after {0} ms.", clock.ElapsedMilliseconds);
+            }
+        }
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeout, out IntPtr result);
+
+        private static readonly TimeSpan TextTimeout = TimeSpan.FromSeconds(20);
+
+        // Waits until the element shows a text that satisfies the condition. ForIdle doesn't wait for injected input that
+        // the app hasn't received yet. Returns the last text that was read, for the test to verify.
+        public static string ForText(UIObject element, Func<string, bool> condition, string description)
+        {
+            var clock = Stopwatch.StartNew();
+            string text = element.GetText();
+            while (!condition(text) && clock.Elapsed < TextTimeout)
+            {
+                ForMilliseconds(50);
+                text = element.GetText();
+            }
+
+            if (!condition(text))
+            {
+                Log.Warning("Timed out waiting for {0}. The text is '{1}'.", description, text);
+            }
+            return text;
         }
 
         private static bool isRetrying = false;
@@ -133,11 +189,22 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 {
                     // If we got an element-not-available exception, we'll re-initialize our wait helper and try again.
                     // If that doesn't work, then we'll just fail.
+                    // UI Automation also reports this while the UI thread of the app is busy, so wait until that is over. The cache
+                    // has the elements that weren't available, so clear it to really find them again.
+                    ForUIThread();
                     ResetIdleHelper();
+                    ElementCache.Clear();
                     InitializeWaitHelper();
 
                     isRetrying = true;
-                    ForIdle();
+                    try
+                    {
+                        ForIdle();
+                    }
+                    finally
+                    {
+                        isRetrying = false;
+                    }
                 }
                 else
                 {

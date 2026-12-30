@@ -971,7 +971,7 @@ private:
 // To proxy trace messages to somewhere else.
 #if XCP_MONITOR && DBG
     IXcpTraceMessageSink* m_pTraceSink;
-#endif XCP_MONITOR
+#endif // XCP_MONITOR
     XUINT32              *m_pTraceFlags;
 
     IXcpRenderCounters *m_pRenderCounters;
