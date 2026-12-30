@@ -174,6 +174,18 @@ namespace DirectUI
             RRETURN(S_OK);
         }
 
+        // Returns additional horizontal and vertical positioning offsets (default 0, 0).
+        virtual _Check_return_ HRESULT GetPositionOffsets(
+            _Out_ double* pHorizontalOffset,
+            _Out_ double* pVerticalOffset)
+        {
+            *pHorizontalOffset = 0.0;
+            *pVerticalOffset = 0.0;
+            return S_OK;
+        }
+
+        _Check_return_ HRESULT UpdatePositionForOffsetChange();
+
         void SetTargetPosition(
             wf::Point point);
 
