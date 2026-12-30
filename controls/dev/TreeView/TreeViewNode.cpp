@@ -23,8 +23,9 @@ void TreeViewNode::EnsureChildren()
     {
         auto collection = winrt::make_self<TreeViewNodeVector>();
         collection->SetParent(*this);
+        // Subscribe before storing the vector, so a failed subscription doesn't leave a vector without the handler.
+        collection.as<winrt::IObservableVector<winrt::TreeViewNode>>().VectorChanged({ this, &TreeViewNode::ChildVectorChanged });
         m_children.set(*collection);
-        m_children.get().as<winrt::IObservableVector<winrt::TreeViewNode>>().VectorChanged({ this, &TreeViewNode::ChildVectorChanged });
     }
 }
 

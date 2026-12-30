@@ -226,11 +226,7 @@ void TreeViewNodeAllocationTests::NodeMakesChildrenVectorOnFirstRead()
         {
             nodes.push_back(ref new xaml_controls::TreeViewNode());
         }
-        if (allocations() == beforeNodes)
-        {
-            WEX::Logging::Log::Comment(L"Allocation counting is off, so this configuration cannot verify when the vector is made.");
-            return;
-        }
+        const bool allocationCountingIsOn = allocations() != beforeNodes;
 
         // Without the change, every node makes its vector when it is made, and reading Children allocates nothing.
         const auto beforeFirstRead = allocations();
@@ -241,8 +237,15 @@ void TreeViewNodeAllocationTests::NodeMakesChildrenVectorOnFirstRead()
         }
         const auto firstReadAllocations = allocations() - beforeFirstRead;
         VERIFY_ARE_EQUAL(0u, childCount);
-        WEX::Logging::Log::Comment(WEX::Common::String().Format(L"XAML allocations when Children is first read on %d nodes: %lld", nodeCount, firstReadAllocations));
-        VERIFY_IS_GREATER_THAN_OR_EQUAL(firstReadAllocations, static_cast<int64_t>(nodeCount));
+        if (allocationCountingIsOn)
+        {
+            WEX::Logging::Log::Comment(WEX::Common::String().Format(L"XAML allocations when Children is first read on %d nodes: %lld", nodeCount, firstReadAllocations));
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(firstReadAllocations, static_cast<int64_t>(nodeCount));
+        }
+        else
+        {
+            WEX::Logging::Log::Comment(L"Allocation counting is off, so the check of when the vector is made is skipped.");
+        }
 
         // The vector made on the first read works like one made with the node.
         auto parent = nodes[0];
