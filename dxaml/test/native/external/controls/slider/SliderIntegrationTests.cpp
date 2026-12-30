@@ -1807,4 +1807,64 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyPageUpAndPageDownStepByLargeChange()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::StackPanel^ root = nullptr;
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ otherButton = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            root = ref new xaml_controls::StackPanel();
+            root->Padding = xaml::ThicknessHelper::FromUniformLength(40);
+            slider = ref new xaml_controls::Slider();
+            slider->Minimum = 0;
+            slider->Maximum = 100;
+            slider->Value = 40;
+            slider->SmallChange = 1;
+            slider->LargeChange = 10;
+            slider->Width = 200;
+
+            otherButton = ref new xaml_controls::Button();
+            otherButton->Content = L"Other";
+
+            root->Children->Append(slider);
+            root->Children->Append(otherButton);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]() { VERIFY_IS_TRUE(slider->Focus(xaml::FocusState::Keyboard)); });
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Standard direction: PageUp +LargeChange (40 -> 50), PageDown -LargeChange (50 -> 40 -> 30).
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(50.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(40.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(30.0, slider->Value); });
+
+        // Reversed direction: PageUp decreases (30 -> 20), PageDown increases (20 -> 30).
+        RunOnUIThread([&]() { slider->IsDirectionReversed = true; });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->PageUp();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(20.0, slider->Value); });
+
+        TestServices::KeyboardHelper->PageDown();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]() { VERIFY_ARE_EQUAL(30.0, slider->Value); });
+
+        ControlHelper::EnsureFocused(otherButton);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
