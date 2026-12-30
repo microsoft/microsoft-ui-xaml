@@ -58,6 +58,8 @@ class StagingCommit(Record):
     kind: str = "agent"         # agent | revert | sync | fix
     # Sync merges only: files whose merged content matches neither parent (conflict resolutions or combined edits).
     resolvedFiles: list = field(default_factory=list)
+    # Revert commits only: the shas named by "This reverts commit <sha>" lines in the commit message.
+    reverts: list = field(default_factory=list)
 
 
 @dataclass

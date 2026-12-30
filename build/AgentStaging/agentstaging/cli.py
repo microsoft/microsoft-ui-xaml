@@ -133,11 +133,12 @@ def parse_commit(sha: str, cwd=None) -> StagingCommit:
         resolved = sorted(f for f in ours & theirs if f)
     elif subject.startswith("Revert "):
         kind = "revert"
+    reverts = re.findall(r"(?im)^This reverts commit ([0-9a-f]{7,40})", body) if kind == "revert" else []
     return StagingCommit(
         sha=full, pr=int(pr_match.group(1)) if pr_match else 0, title=subject, author=author,
         owner=owner.group(1) if owner else "", agent=agent.group(1).strip() if agent else "",
         model=model.group(1).strip() if model else "", files=files, dependsOn=depends, tests=tests,
-        mergedAt=when.strip(), kind=kind, resolvedFiles=resolved)
+        mergedAt=when.strip(), kind=kind, resolvedFiles=resolved, reverts=reverts)
 
 
 def _upstream_main(sync_head: str, cwd=None) -> str:

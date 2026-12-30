@@ -49,7 +49,10 @@ with `main` are pushed to it.
 - **Manifest:** the PR lists exactly the staging PRs it promotes: the first-parent commits after the LKG of the last
   merged promotion (falling back to the merge base with `main` when that LKG is not an ancestor, e.g. before the first
   promotion), without sync merges (main's own PRs), ejected PRs, or PRs reverted later in the same window (a revert
-  is dropped with them when everything it names was reverted in the window). It is not bounded by `git merge-base`:
+  is dropped with them when everything it reverts was reverted in the window). A revert reverts only what it names
+  explicitly: the commits in its `This reverts commit <sha>` lines, the `#A, #B` list of a pipeline revert
+  (`Revert #A, #B (staging-break)`), or the original PR of a GitHub revert (`Revert "Title (#N)"`), never a PR its
+  title merely mentions. It is not bounded by `git merge-base`:
   after a sync and a true-merged promotion, `main` and staging have several merge bases and the older one would list
   already promoted PRs again.
 - **Branch:** `promote/<ts>` is a merge commit with first parent the LKG and second parent the current `main` head

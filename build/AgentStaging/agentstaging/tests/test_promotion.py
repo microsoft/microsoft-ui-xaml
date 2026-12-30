@@ -13,6 +13,7 @@ from agentstaging.promotion import (  # noqa: E402
     on_promotion_failure,
     promoted_commits,
     render_pr_body,
+    revert_targets,
     reverted_in_window,
     should_cut,
     working_days_since,
@@ -101,6 +102,31 @@ class ShouldCutTests(unittest.TestCase):
         self.assertEqual(reverted_in_window(window), [10, 11, 12])
         self.assertEqual([x.pr for x in promoted_commits(window, {12, 13})], [21, 22])
         self.assertEqual([x.pr for x in promoted_commits(window)], [13, 21, 22])
+
+    def test_a_revert_targets_only_what_it_names_not_every_mentioned_pr(self):
+        def c(pr, title, kind="agent", sha=None, reverts=()):
+            return StagingCommit(sha=f"s{pr}" if sha is None else sha, pr=pr, title=title, kind=kind,
+                                 reverts=list(reverts))
+
+        self.assertEqual(revert_targets('Revert "Follow up #10 (#11)" (#12)'), {11})
+        self.assertEqual(revert_targets("Revert #10, #11 (staging-break) (#20)"), {10, 11})
+        self.assertEqual(revert_targets("Revert staging incident INC-1 (#30)"), set())
+        # #10 is only mentioned by #11's title; reverting #11 must not drop #10 from the manifest.
+        window = [c(10, "Fix (#10)"), c(11, "Follow up #10 (#11)"),
+                  c(12, 'Revert "Follow up #10 (#11)" (#12)', "revert")]
+        self.assertEqual(reverted_in_window(window), [11])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [10])
+        self.assertEqual(ejected_in_window(window, {10}), [10])
+        # A revert found by sha ("This reverts commit ..."), with no target in its title.
+        window = [c(10, "Fix (#10)", sha="abc1234def"), c(30, "Revert staging incident INC-1 (#30)", "revert",
+                                                            reverts=["abc1234"])]
+        self.assertEqual(reverted_in_window(window), [10])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [])
+        # It also reverts a commit outside the window, so it changes main and is promoted.
+        window[1] = c(30, "Revert staging incident INC-1 (#30)", "revert", reverts=["abc1234", "fff9999"])
+        self.assertEqual([x.pr for x in promoted_commits(window)], [30])
+        # A commit without a sha never matches a sha-based revert.
+        self.assertEqual(reverted_in_window([c(10, "Fix (#10)", sha=""), window[1]]), [])
 
 
 class StaleTests(unittest.TestCase):

@@ -91,29 +91,53 @@ def should_cut(state, lkg, open_promotion, now, owners, last_promoted_sha=None, 
     return True, f"daily promotion from {lkg.tag}"
 
 
+def revert_targets(title):
+    """PR numbers a revert's title explicitly reverts, never every `#N` it mentions:
+    `Revert #A, #B (staging-break)` (the pipeline's revert PRs) -> {A, B};
+    `Revert "Original title (#N)"` (GitHub's revert button) -> {N}, the original title's own trailing PR number.
+    The revert PR's own `(#M)` that a squash merge appends is never a target."""
+    title = title or ""
+    quoted = re.match(r'^Revert "(.*)"', title)
+    if quoted:
+        own = re.search(r"\(#(\d+)\)\s*$", quoted.group(1))
+        return {int(own.group(1))} if own else set()
+    listed = re.match(r"^Revert\s+((?:#\d+\s*,\s*)*#\d+)\b", title)
+    return {int(n) for n in re.findall(r"#(\d+)", listed.group(1))} if listed else set()
+
+
+def _sha_match(a, b):
+    return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+
+
+def _reverts(revert, commit):
+    """Whether `revert` reverts `commit`: by sha (`This reverts commit <sha>`) or by an explicit title target."""
+    if any(_sha_match(commit.sha, s) for s in revert.reverts or ()):
+        return True
+    return bool(commit.pr) and commit.pr in revert_targets(revert.title)
+
+
 def ejected_in_window(commits, ejected):
     """Ejected PRs (`/eject`) still in a promotion window: present and not reverted by a later window commit
-    (a revert names the PR in its title, e.g. `Revert #N (staging-break)` or `Revert "Title (#N)"`)."""
+    (see `revert_targets` for how a revert names what it reverts)."""
     ejected = set(ejected or ())
     present = []
     commits = [_as(StagingCommit, c) for c in commits]
     for i, c in enumerate(commits):
         if c.pr in ejected and c.kind != "revert" and not any(
-                r.kind == "revert" and re.search(rf"#{c.pr}\b", r.title) for r in commits[i + 1:]):
+                r.kind == "revert" and _reverts(r, c) for r in commits[i + 1:]):
             present.append(c.pr)
     return sorted(set(present))
 
 
 def _reverted_pairs(commits):
-    """{index of a window commit reverted later in the window: index of its revert}. A revert names the PRs it
-    reverts in its title; its own PR number (the trailing `(#N)`) is not one of them."""
+    """{index of a window commit reverted later in the window: index of its revert}. A revert names what it reverts
+    by sha in its message or explicitly in its title (`revert_targets`); a PR merely mentioned is not reverted."""
     pairs = {}
     for j, r in enumerate(commits):
         if r.kind != "revert":
             continue
         for i, c in enumerate(commits[:j]):
-            if c.pr and c.kind != "revert" and c.pr != r.pr and i not in pairs \
-                    and re.search(rf"#{c.pr}\b", r.title):
+            if c.kind != "revert" and c.pr != r.pr and i not in pairs and _reverts(r, c):
                 pairs[i] = j
     return pairs
 
@@ -133,8 +157,10 @@ def promoted_commits(commits, ejected=()):
     pairs = _reverted_pairs(commits)
     dropped = set(pairs)
     for j in set(pairs.values()):
-        named = {int(n) for n in re.findall(r"#(\d+)\b", commits[j].title)} - {commits[j].pr}
-        if named <= {commits[i].pr for i, k in pairs.items() if k == j}:
+        # Net zero only when everything the revert targets was reverted inside this window.
+        paired = [commits[i] for i, k in pairs.items() if k == j]
+        outside_shas = [s for s in commits[j].reverts or () if not any(_sha_match(c.sha, s) for c in paired)]
+        if not outside_shas and revert_targets(commits[j].title) <= {c.pr for c in paired}:
             dropped.add(j)
     return [c for i, c in enumerate(commits)
             if c.kind != "sync" and i not in dropped and not (c.pr and c.pr in ejected)]
