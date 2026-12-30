@@ -197,7 +197,10 @@ namespace Microsoft.UI.Xaml.Controls
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    unsealed runtimeclass DatePickerFlyoutItem
+    #ifdef MUX_PRERELEASE
+    unsealed
+    #endif
+    runtimeclass DatePickerFlyoutItem
         : Microsoft.UI.Xaml.DependencyObject
         , [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         Microsoft.UI.Xaml.Data.ICustomPropertyProvider
@@ -207,12 +210,14 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty PrimaryTextProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty SecondaryTextProperty{ get; };
     
+    #ifdef MUX_PRERELEASE
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         [feature(Feature_ExperimentalApi)]
         [constructor_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutItemFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] DatePickerFlyoutItem();
         }
+    #endif
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
