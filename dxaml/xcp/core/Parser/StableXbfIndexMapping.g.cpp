@@ -1007,6 +1007,8 @@ namespace Parser
         KnownTypeIndex::PropertyGroupDescription,
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
+        KnownTypeIndex::DatePickerFieldOrder,
+        KnownTypeIndex::TimePickerFieldOrder,
     };
 
     // Map known type indexes to stable Xbf type indexes
@@ -1889,6 +1891,7 @@ namespace Parser
         StableXbfTypeIndex::ControlHeaderPlacement,
         StableXbfTypeIndex::CoreCursorType,
         StableXbfTypeIndex::DataPackageOperation,
+        StableXbfTypeIndex::DatePickerFieldOrder,
         StableXbfTypeIndex::DayOfWeek,
         StableXbfTypeIndex::DecodePixelType,
         StableXbfTypeIndex::DisabledFormattingAccelerators,
@@ -2000,6 +2003,7 @@ namespace Parser
         StableXbfTypeIndex::TextTrimming,
         StableXbfTypeIndex::TextWrapping,
         StableXbfTypeIndex::TickPlacement,
+        StableXbfTypeIndex::TimePickerFieldOrder,
         StableXbfTypeIndex::ToggleState,
         StableXbfTypeIndex::TypeKind,
         StableXbfTypeIndex::UnderlineStyle,
@@ -4514,6 +4518,8 @@ namespace Parser
         KnownPropertyIndex::PropertyGroupDescription_StringComparison,
         KnownPropertyIndex::GroupDescription_GroupNames,
         KnownPropertyIndex::CollectionViewSource_Culture,
+        KnownPropertyIndex::DatePicker_FieldOrder,
+        KnownPropertyIndex::TimePicker_FieldOrder,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -5808,6 +5814,7 @@ namespace Parser
         StableXbfPropertyIndex::DatePicker_Date,
         StableXbfPropertyIndex::DatePicker_DayFormat,
         StableXbfPropertyIndex::DatePicker_DayVisible,
+        StableXbfPropertyIndex::DatePicker_FieldOrder,
         StableXbfPropertyIndex::DatePicker_Header,
         StableXbfPropertyIndex::DatePicker_HeaderPlacement,
         StableXbfPropertyIndex::DatePicker_HeaderTemplate,
@@ -6076,6 +6083,7 @@ namespace Parser
         StableXbfPropertyIndex::Thumb_IsDragging,
         StableXbfPropertyIndex::TickBar_Fill,
         StableXbfPropertyIndex::TimePicker_ClockIdentifier,
+        StableXbfPropertyIndex::TimePicker_FieldOrder,
         StableXbfPropertyIndex::TimePicker_Header,
         StableXbfPropertyIndex::TimePicker_HeaderPlacement,
         StableXbfPropertyIndex::TimePicker_HeaderTemplate,

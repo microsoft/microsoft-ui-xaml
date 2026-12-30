@@ -389,6 +389,21 @@ XamlRuntimeType::SetValue(
             IFC(obj->put_YearFormat(prop.Get()));
             break;
         }
+        case put_DatePickerFlyout_FieldOrder:
+        {
+            wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutFeature_ExperimentalApi> obj;
+            wrl::ComPtr<ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>> propertyValue;
+            ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder fieldOrder;
+            IFC(instance->QueryInterface(
+                __uuidof(ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutFeature_ExperimentalApi),
+                &obj));
+            IFC(value->QueryInterface(
+                __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>),
+                &propertyValue));
+            IFC(propertyValue->get_Value(&fieldOrder));
+            IFC(obj->put_FieldOrder(fieldOrder));
+            break;
+        }
         case put_DatePickerFlyoutItem_PrimaryText:
         {
             wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutItem> obj;
@@ -1017,6 +1032,21 @@ XamlRuntimeType::SetValue(
             IFC(obj->put_MinuteIncrement(prop));
             break;
         }
+        case put_TimePickerFlyout_FieldOrder:
+        {
+            wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFeature_ExperimentalApi> obj;
+            wrl::ComPtr<ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>> propertyValue;
+            ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder fieldOrder;
+            IFC(instance->QueryInterface(
+                __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFeature_ExperimentalApi),
+                &obj));
+            IFC(value->QueryInterface(
+                __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>),
+                &propertyValue));
+            IFC(propertyValue->get_Value(&fieldOrder));
+            IFC(obj->put_FieldOrder(fieldOrder));
+            break;
+        }
         case put_TimePickerFlyoutPresenter_IsDefaultShadowEnabled:
         {
             wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutPresenter> obj;
@@ -1275,6 +1305,19 @@ XamlRuntimeType::GetValue(
             IFC(obj->get_YearFormat(prop.GetAddressOf()));
                 IFC(Private::ValueBoxer::CreateString(prop.Get(), &propertyValue));
                 IFC(propertyValue.CopyTo(value));
+            break;
+        }
+        case get_DatePickerFlyout_FieldOrder:
+        {
+            wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutFeature_ExperimentalApi> obj;
+            wrl::ComPtr<ABI::Windows::Foundation::IPropertyValue> propertyValue;
+            ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder prop;
+            IFC(instance->QueryInterface(
+                __uuidof(ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutFeature_ExperimentalApi),
+                &obj));
+            IFC(obj->get_FieldOrder(&prop));
+            IFC(Private::ValueBoxer::CreateReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>(prop, &propertyValue));
+            IFC(propertyValue.CopyTo(value));
             break;
         }
         case get_DatePickerFlyoutItem_PrimaryText:
@@ -1861,6 +1904,19 @@ XamlRuntimeType::GetValue(
                 &obj));
             IFC(obj->get_MinuteIncrement(&prop));
             IFC(Private::ValueBoxer::CreateInt32(prop, &propertyValue));
+            IFC(propertyValue.CopyTo(value));
+            break;
+        }
+        case get_TimePickerFlyout_FieldOrder:
+        {
+            wrl::ComPtr<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFeature_ExperimentalApi> obj;
+            wrl::ComPtr<ABI::Windows::Foundation::IPropertyValue> propertyValue;
+            ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder prop;
+            IFC(instance->QueryInterface(
+                __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFeature_ExperimentalApi),
+                &obj));
+            IFC(obj->get_FieldOrder(&prop));
+            IFC(Private::ValueBoxer::CreateReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>(prop, &propertyValue));
             IFC(propertyValue.CopyTo(value));
             break;
         }

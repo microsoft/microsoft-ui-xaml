@@ -1506,6 +1506,12 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC_RETURN(UpdateVisualState());
             break;
 #endif
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        case KnownPropertyIndex::DatePicker_FieldOrder:
+            IFC_RETURN(UpdateOrderAndLayout());
+            break;
+#endif
         default:
             break;
         }
@@ -2009,6 +2015,49 @@ DatePicker::GetOrder(
         }
 
     }
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    {
+        xaml_controls::DatePickerFieldOrder fieldOrder = xaml_controls::DatePickerFieldOrder_Default;
+        IFC(get_FieldOrder(&fieldOrder));
+        switch (fieldOrder)
+        {
+            case xaml_controls::DatePickerFieldOrder_MonthDayYear:
+                *monthOrder = 0;
+                *dayOrder = 1;
+                *yearOrder = 2;
+                break;
+            case xaml_controls::DatePickerFieldOrder_DayMonthYear:
+                *dayOrder = 0;
+                *monthOrder = 1;
+                *yearOrder = 2;
+                break;
+            case xaml_controls::DatePickerFieldOrder_YearMonthDay:
+                *yearOrder = 0;
+                *monthOrder = 1;
+                *dayOrder = 2;
+                break;
+            case xaml_controls::DatePickerFieldOrder_YearDayMonth:
+                *yearOrder = 0;
+                *dayOrder = 1;
+                *monthOrder = 2;
+                break;
+            case xaml_controls::DatePickerFieldOrder_MonthYearDay:
+                *monthOrder = 0;
+                *yearOrder = 1;
+                *dayOrder = 2;
+                break;
+            case xaml_controls::DatePickerFieldOrder_DayYearMonth:
+                *dayOrder = 0;
+                *yearOrder = 1;
+                *monthOrder = 2;
+                break;
+            case xaml_controls::DatePickerFieldOrder_Default:
+            default:
+                break;
+        }
+    }
+#endif
 
 Cleanup:
     RRETURN(hr);

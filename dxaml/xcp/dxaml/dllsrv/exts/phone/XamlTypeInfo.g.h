@@ -53,120 +53,123 @@
 #define IDS_Microsoft_UI_Xaml_Controls_ContentControl 2066
 #define IDS_Microsoft_UI_Xaml_Controls_Control 2109
 #define IDS_Microsoft_UI_Xaml_DataTemplate 2145
-#define IDS_Windows_Foundation_DateTime 2177
-#define IDS_Microsoft_UI_Xaml_DependencyObject 2206
-#define IDS_Microsoft_UI_Xaml_EventArgs 2242
-#define IDS_Microsoft_UI_Xaml_Controls_Primitives_FlyoutBase 2271
-#define IDS_Int32 2321
-#define IDS_Microsoft_UI_Xaml_Controls_ItemCollection 2328
-#define IDS_Microsoft_UI_Xaml_Controls_ItemsControl 2371
-#define IDS_Microsoft_UI_Xaml_Media_Animation_NavigationTransitionInfo 2412
-#define IDS_Object 2472
-#define IDS_Microsoft_UI_Xaml_Controls_Panel 2480
-#define IDS_String 2514
-#define IDS_Windows_Foundation_TimeSpan 2522
-#define IDS_Microsoft_UI_Xaml_Media_Animation_Transition 2551
-#define IDS_Microsoft_UI_Xaml_UIElement 2597
-#define IDS_CommonNavigationTransitionInfo 2626
-#define IDS_ContinuumNavigationTransitionInfo 2658
-#define IDS_DatePickedEventArgs 2693
-#define IDS_DatePickerFlyout 2714
-#define IDS_DatePickerFlyoutItem 2732
-#define IDS_DatePickerFlyoutPresenter 2754
-#define IDS_DrillInNavigationTransitionInfo 2781
-#define IDS_EntranceNavigationTransitionInfo 2814
-#define IDS_ItemsPickedEventArgs 2848
-#define IDS_JumpListItemBackgroundConverter 2870
-#define IDS_JumpListItemForegroundConverter 2903
-#define IDS_ListPickerFlyout 2936
-#define IDS_ListPickerFlyoutPresenter 2954
-#define IDS_ListPickerFlyoutSelectionMode 2981
-#define IDS_LoopingSelector 3012
-#define IDS_LoopingSelectorItem 3029
-#define IDS_LoopingSelectorPanel 3050
-#define IDS_NavigationThemeTransition 3072
-#define IDS_PickerConfirmedEventArgs 3099
-#define IDS_PickerFlyout 3125
-#define IDS_PickerFlyoutBase 3139
-#define IDS_PickerFlyoutPresenter 3157
-#define IDS_Pivot 3180
-#define IDS_PivotHeaderFocusVisualPlacement 3187
-#define IDS_PivotHeaderItem 3220
-#define IDS_PivotHeaderPanel 3237
-#define IDS_PivotItem 3255
-#define IDS_PivotItemEventArgs 3266
-#define IDS_PivotPanel 3286
-#define IDS_PivotSlideInAnimationGroup 3298
-#define IDS_SlideNavigationTransitionEffect 3326
-#define IDS_SlideNavigationTransitionInfo 3359
-#define IDS_SuppressNavigationTransitionInfo 3390
-#define IDS_TimePickedEventArgs 3424
-#define IDS_TimePickerFlyout 3445
-#define IDS_TimePickerFlyoutPresenter 3463
-#define IDS_IsStaggeringEnabled 3490
-#define IDS_IsStaggerElement 3511
-#define IDS_IsEntranceElement 3529
-#define IDS_ExitElement 3548
-#define IDS_IsExitElement 3561
-#define IDS_ExitElementContainer 3576
-#define IDS_CalendarIdentifier 3598
-#define IDS_Date 3618
-#define IDS_DayVisible 3624
-#define IDS_MonthVisible 3636
-#define IDS_YearVisible 3650
-#define IDS_MinYear 3663
-#define IDS_MaxYear 3672
-#define IDS_DayFormat 3681
-#define IDS_MonthFormat 3692
-#define IDS_YearFormat 3705
-#define IDS_PrimaryText 3717
-#define IDS_SecondaryText 3730
-#define IDS_IsDefaultShadowEnabled 3745
-#define IDS_IsTargetElement 3769
-#define IDS_Enabled 3786
-#define IDS_Disabled 3795
-#define IDS_ItemsSource 3805
-#define IDS_ItemTemplate 3818
-#define IDS_DisplayMemberPath 3832
-#define IDS_SelectionMode 3851
-#define IDS_SelectedIndex 3866
-#define IDS_SelectedItem 3881
-#define IDS_SelectedValue 3895
-#define IDS_SelectedValuePath 3910
-#define IDS_ShouldLoop 3929
-#define IDS_Items 3941
-#define IDS_ItemWidth 3948
-#define IDS_ItemHeight 3959
-#define IDS_DefaultNavigationTransitionInfo 3971
-#define IDS_Content 4004
-#define IDS_ConfirmationButtonsVisible 4013
-#define IDS_Title 4041
-#define IDS_TitleTemplate 4048
-#define IDS_LeftHeader 4063
-#define IDS_LeftHeaderTemplate 4075
-#define IDS_RightHeader 4095
-#define IDS_RightHeaderTemplate 4108
-#define IDS_HeaderTemplate 4129
-#define IDS_IsLocked 4145
-#define IDS_HeaderFocusVisualPlacement 4155
-#define IDS_SlideInAnimationGroup 4183
-#define IDS_IsHeaderItemsCarouselEnabled 4206
-#define IDS_Header 4236
-#define IDS_Effect 4244
-#define IDS_ClockIdentifier 4252
-#define IDS_Time 4269
-#define IDS_MinuteIncrement 4275
-#define IDS_Single 4292
-#define IDS_Multiple 4300
-#define IDS_ItemHeaders 4310
-#define IDS_SelectedItemHeader 4323
-#define IDS_Default 4343
-#define IDS_GroupOne 4352
-#define IDS_GroupTwo 4362
-#define IDS_GroupThree 4372
-#define IDS_FromBottom 4384
-#define IDS_FromLeft 4396
-#define IDS_FromRight 4406
+#define IDS_Microsoft_UI_Xaml_Controls_DatePickerFieldOrder 2177
+#define IDS_Windows_Foundation_DateTime 2226
+#define IDS_Microsoft_UI_Xaml_DependencyObject 2255
+#define IDS_Microsoft_UI_Xaml_EventArgs 2291
+#define IDS_Microsoft_UI_Xaml_Controls_Primitives_FlyoutBase 2320
+#define IDS_Int32 2370
+#define IDS_Microsoft_UI_Xaml_Controls_ItemCollection 2377
+#define IDS_Microsoft_UI_Xaml_Controls_ItemsControl 2420
+#define IDS_Microsoft_UI_Xaml_Media_Animation_NavigationTransitionInfo 2461
+#define IDS_Object 2521
+#define IDS_Microsoft_UI_Xaml_Controls_Panel 2529
+#define IDS_String 2563
+#define IDS_Microsoft_UI_Xaml_Controls_TimePickerFieldOrder 2571
+#define IDS_Windows_Foundation_TimeSpan 2620
+#define IDS_Microsoft_UI_Xaml_Media_Animation_Transition 2649
+#define IDS_Microsoft_UI_Xaml_UIElement 2695
+#define IDS_CommonNavigationTransitionInfo 2724
+#define IDS_ContinuumNavigationTransitionInfo 2756
+#define IDS_DatePickedEventArgs 2791
+#define IDS_DatePickerFlyout 2812
+#define IDS_DatePickerFlyoutItem 2830
+#define IDS_DatePickerFlyoutPresenter 2852
+#define IDS_DrillInNavigationTransitionInfo 2879
+#define IDS_EntranceNavigationTransitionInfo 2912
+#define IDS_ItemsPickedEventArgs 2946
+#define IDS_JumpListItemBackgroundConverter 2968
+#define IDS_JumpListItemForegroundConverter 3001
+#define IDS_ListPickerFlyout 3034
+#define IDS_ListPickerFlyoutPresenter 3052
+#define IDS_ListPickerFlyoutSelectionMode 3079
+#define IDS_LoopingSelector 3110
+#define IDS_LoopingSelectorItem 3127
+#define IDS_LoopingSelectorPanel 3148
+#define IDS_NavigationThemeTransition 3170
+#define IDS_PickerConfirmedEventArgs 3197
+#define IDS_PickerFlyout 3223
+#define IDS_PickerFlyoutBase 3237
+#define IDS_PickerFlyoutPresenter 3255
+#define IDS_Pivot 3278
+#define IDS_PivotHeaderFocusVisualPlacement 3285
+#define IDS_PivotHeaderItem 3318
+#define IDS_PivotHeaderPanel 3335
+#define IDS_PivotItem 3353
+#define IDS_PivotItemEventArgs 3364
+#define IDS_PivotPanel 3384
+#define IDS_PivotSlideInAnimationGroup 3396
+#define IDS_SlideNavigationTransitionEffect 3424
+#define IDS_SlideNavigationTransitionInfo 3457
+#define IDS_SuppressNavigationTransitionInfo 3488
+#define IDS_TimePickedEventArgs 3522
+#define IDS_TimePickerFlyout 3543
+#define IDS_TimePickerFlyoutPresenter 3561
+#define IDS_IsStaggeringEnabled 3588
+#define IDS_IsStaggerElement 3609
+#define IDS_IsEntranceElement 3627
+#define IDS_ExitElement 3646
+#define IDS_IsExitElement 3659
+#define IDS_ExitElementContainer 3674
+#define IDS_CalendarIdentifier 3696
+#define IDS_Date 3716
+#define IDS_DayVisible 3722
+#define IDS_MonthVisible 3734
+#define IDS_YearVisible 3748
+#define IDS_MinYear 3761
+#define IDS_MaxYear 3770
+#define IDS_DayFormat 3779
+#define IDS_MonthFormat 3790
+#define IDS_YearFormat 3803
+#define IDS_FieldOrder 3815
+#define IDS_PrimaryText 3827
+#define IDS_SecondaryText 3840
+#define IDS_IsDefaultShadowEnabled 3855
+#define IDS_IsTargetElement 3879
+#define IDS_Enabled 3896
+#define IDS_Disabled 3905
+#define IDS_ItemsSource 3915
+#define IDS_ItemTemplate 3928
+#define IDS_DisplayMemberPath 3942
+#define IDS_SelectionMode 3961
+#define IDS_SelectedIndex 3976
+#define IDS_SelectedItem 3991
+#define IDS_SelectedValue 4005
+#define IDS_SelectedValuePath 4020
+#define IDS_ShouldLoop 4039
+#define IDS_Items 4051
+#define IDS_ItemWidth 4058
+#define IDS_ItemHeight 4069
+#define IDS_DefaultNavigationTransitionInfo 4081
+#define IDS_Content 4114
+#define IDS_ConfirmationButtonsVisible 4123
+#define IDS_Title 4151
+#define IDS_TitleTemplate 4158
+#define IDS_LeftHeader 4173
+#define IDS_LeftHeaderTemplate 4185
+#define IDS_RightHeader 4205
+#define IDS_RightHeaderTemplate 4218
+#define IDS_HeaderTemplate 4239
+#define IDS_IsLocked 4255
+#define IDS_HeaderFocusVisualPlacement 4265
+#define IDS_SlideInAnimationGroup 4293
+#define IDS_IsHeaderItemsCarouselEnabled 4316
+#define IDS_Header 4346
+#define IDS_Effect 4354
+#define IDS_ClockIdentifier 4362
+#define IDS_Time 4379
+#define IDS_MinuteIncrement 4385
+#define IDS_Single 4402
+#define IDS_Multiple 4410
+#define IDS_ItemHeaders 4420
+#define IDS_SelectedItemHeader 4433
+#define IDS_Default 4453
+#define IDS_GroupOne 4462
+#define IDS_GroupTwo 4472
+#define IDS_GroupThree 4482
+#define IDS_FromBottom 4494
+#define IDS_FromLeft 4506
+#define IDS_FromRight 4516
 
 #define INDEX_COMMONNAVIGATIONTRANSITIONINFO 0
 #define INDEX_CONTINUUMNAVIGATIONTRANSITIONINFO 1
@@ -210,22 +213,24 @@
 #define INDEX_CONTENTCONTROL 39
 #define INDEX_CONTROL 40
 #define INDEX_DATATEMPLATE 41
-#define INDEX_DATETIME 42
-#define INDEX_DEPENDENCYOBJECT 43
-#define INDEX_EVENTARGS 44
-#define INDEX_FLYOUTBASE 45
-#define INDEX_INT32 46
-#define INDEX_ITEMCOLLECTION 47
-#define INDEX_ITEMSCONTROL 48
-#define INDEX_NAVIGATIONTRANSITIONINFO 49
-#define INDEX_OBJECT 50
-#define INDEX_PANEL 51
-#define INDEX_STRING 52
-#define INDEX_TIMESPAN 53
-#define INDEX_TRANSITION 54
-#define INDEX_UIELEMENT 55
+#define INDEX_DATEPICKERFIELDORDER 42
+#define INDEX_DATETIME 43
+#define INDEX_DEPENDENCYOBJECT 44
+#define INDEX_EVENTARGS 45
+#define INDEX_FLYOUTBASE 46
+#define INDEX_INT32 47
+#define INDEX_ITEMCOLLECTION 48
+#define INDEX_ITEMSCONTROL 49
+#define INDEX_NAVIGATIONTRANSITIONINFO 50
+#define INDEX_OBJECT 51
+#define INDEX_PANEL 52
+#define INDEX_STRING 53
+#define INDEX_TIMEPICKERFIELDORDER 54
+#define INDEX_TIMESPAN 55
+#define INDEX_TRANSITION 56
+#define INDEX_UIELEMENT 57
 
-#define XamlTypeNameTableSize 56
+#define XamlTypeNameTableSize 58
 
 #define activate_CommonNavigationTransitionInfo 1
 #define activate_ContinuumNavigationTransitionInfo 2
@@ -317,183 +322,191 @@
 
 #define get_DatePickerFlyout_YearFormat 16
 
-#define put_DatePickerFlyoutItem_PrimaryText 17
+#define put_DatePickerFlyout_FieldOrder 17
 
-#define get_DatePickerFlyoutItem_PrimaryText 17
+#define get_DatePickerFlyout_FieldOrder 17
 
-#define put_DatePickerFlyoutItem_SecondaryText 18
+#define put_DatePickerFlyoutItem_PrimaryText 18
 
-#define get_DatePickerFlyoutItem_SecondaryText 18
+#define get_DatePickerFlyoutItem_PrimaryText 18
 
-#define put_DatePickerFlyoutPresenter_IsDefaultShadowEnabled 19
+#define put_DatePickerFlyoutItem_SecondaryText 19
 
-#define get_DatePickerFlyoutPresenter_IsDefaultShadowEnabled 19
-#define put_EntranceNavigationTransitionInfo_AttachedIsTargetElement 20
-#define get_EntranceNavigationTransitionInfo_AttachedIsTargetElement 20
+#define get_DatePickerFlyoutItem_SecondaryText 19
 
-#define put_JumpListItemBackgroundConverter_Enabled 21
+#define put_DatePickerFlyoutPresenter_IsDefaultShadowEnabled 20
 
-#define get_JumpListItemBackgroundConverter_Enabled 21
+#define get_DatePickerFlyoutPresenter_IsDefaultShadowEnabled 20
+#define put_EntranceNavigationTransitionInfo_AttachedIsTargetElement 21
+#define get_EntranceNavigationTransitionInfo_AttachedIsTargetElement 21
 
-#define put_JumpListItemBackgroundConverter_Disabled 22
+#define put_JumpListItemBackgroundConverter_Enabled 22
 
-#define get_JumpListItemBackgroundConverter_Disabled 22
+#define get_JumpListItemBackgroundConverter_Enabled 22
 
-#define put_JumpListItemForegroundConverter_Enabled 23
+#define put_JumpListItemBackgroundConverter_Disabled 23
 
-#define get_JumpListItemForegroundConverter_Enabled 23
+#define get_JumpListItemBackgroundConverter_Disabled 23
 
-#define put_JumpListItemForegroundConverter_Disabled 24
+#define put_JumpListItemForegroundConverter_Enabled 24
 
-#define get_JumpListItemForegroundConverter_Disabled 24
+#define get_JumpListItemForegroundConverter_Enabled 24
 
-#define put_ListPickerFlyout_ItemsSource 25
+#define put_JumpListItemForegroundConverter_Disabled 25
 
-#define get_ListPickerFlyout_ItemsSource 25
+#define get_JumpListItemForegroundConverter_Disabled 25
 
-#define put_ListPickerFlyout_ItemTemplate 26
+#define put_ListPickerFlyout_ItemsSource 26
 
-#define get_ListPickerFlyout_ItemTemplate 26
+#define get_ListPickerFlyout_ItemsSource 26
 
-#define put_ListPickerFlyout_DisplayMemberPath 27
+#define put_ListPickerFlyout_ItemTemplate 27
 
-#define get_ListPickerFlyout_DisplayMemberPath 27
+#define get_ListPickerFlyout_ItemTemplate 27
 
-#define put_ListPickerFlyout_SelectionMode 28
+#define put_ListPickerFlyout_DisplayMemberPath 28
 
-#define get_ListPickerFlyout_SelectionMode 28
+#define get_ListPickerFlyout_DisplayMemberPath 28
 
-#define put_ListPickerFlyout_SelectedIndex 29
+#define put_ListPickerFlyout_SelectionMode 29
 
-#define get_ListPickerFlyout_SelectedIndex 29
+#define get_ListPickerFlyout_SelectionMode 29
 
-#define put_ListPickerFlyout_SelectedItem 30
+#define put_ListPickerFlyout_SelectedIndex 30
 
-#define get_ListPickerFlyout_SelectedItem 30
+#define get_ListPickerFlyout_SelectedIndex 30
 
-#define put_ListPickerFlyout_SelectedValue 31
+#define put_ListPickerFlyout_SelectedItem 31
 
-#define get_ListPickerFlyout_SelectedValue 31
+#define get_ListPickerFlyout_SelectedItem 31
 
-#define put_ListPickerFlyout_SelectedValuePath 32
+#define put_ListPickerFlyout_SelectedValue 32
 
-#define get_ListPickerFlyout_SelectedValuePath 32
+#define get_ListPickerFlyout_SelectedValue 32
 
-#define put_LoopingSelector_ShouldLoop 33
+#define put_ListPickerFlyout_SelectedValuePath 33
 
-#define get_LoopingSelector_ShouldLoop 33
+#define get_ListPickerFlyout_SelectedValuePath 33
 
-#define put_LoopingSelector_Items 34
+#define put_LoopingSelector_ShouldLoop 34
 
-#define get_LoopingSelector_Items 34
+#define get_LoopingSelector_ShouldLoop 34
 
-#define put_LoopingSelector_SelectedIndex 35
+#define put_LoopingSelector_Items 35
 
-#define get_LoopingSelector_SelectedIndex 35
+#define get_LoopingSelector_Items 35
 
-#define put_LoopingSelector_SelectedItem 36
+#define put_LoopingSelector_SelectedIndex 36
 
-#define get_LoopingSelector_SelectedItem 36
+#define get_LoopingSelector_SelectedIndex 36
 
-#define put_LoopingSelector_ItemWidth 37
+#define put_LoopingSelector_SelectedItem 37
 
-#define get_LoopingSelector_ItemWidth 37
+#define get_LoopingSelector_SelectedItem 37
 
-#define put_LoopingSelector_ItemHeight 38
+#define put_LoopingSelector_ItemWidth 38
 
-#define get_LoopingSelector_ItemHeight 38
+#define get_LoopingSelector_ItemWidth 38
 
-#define put_LoopingSelector_ItemTemplate 39
+#define put_LoopingSelector_ItemHeight 39
 
-#define get_LoopingSelector_ItemTemplate 39
+#define get_LoopingSelector_ItemHeight 39
 
-#define put_NavigationThemeTransition_DefaultNavigationTransitionInfo 40
+#define put_LoopingSelector_ItemTemplate 40
 
-#define get_NavigationThemeTransition_DefaultNavigationTransitionInfo 40
+#define get_LoopingSelector_ItemTemplate 40
 
-#define put_PickerFlyout_Content 41
+#define put_NavigationThemeTransition_DefaultNavigationTransitionInfo 41
 
-#define get_PickerFlyout_Content 41
+#define get_NavigationThemeTransition_DefaultNavigationTransitionInfo 41
 
-#define put_PickerFlyout_ConfirmationButtonsVisible 42
+#define put_PickerFlyout_Content 42
 
-#define get_PickerFlyout_ConfirmationButtonsVisible 42
-#define put_PickerFlyoutBase_AttachedTitle 43
-#define get_PickerFlyoutBase_AttachedTitle 43
+#define get_PickerFlyout_Content 42
 
-#define put_Pivot_Title 44
+#define put_PickerFlyout_ConfirmationButtonsVisible 43
 
-#define get_Pivot_Title 44
+#define get_PickerFlyout_ConfirmationButtonsVisible 43
+#define put_PickerFlyoutBase_AttachedTitle 44
+#define get_PickerFlyoutBase_AttachedTitle 44
 
-#define put_Pivot_TitleTemplate 45
+#define put_Pivot_Title 45
 
-#define get_Pivot_TitleTemplate 45
+#define get_Pivot_Title 45
 
-#define put_Pivot_LeftHeader 46
+#define put_Pivot_TitleTemplate 46
 
-#define get_Pivot_LeftHeader 46
+#define get_Pivot_TitleTemplate 46
 
-#define put_Pivot_LeftHeaderTemplate 47
+#define put_Pivot_LeftHeader 47
 
-#define get_Pivot_LeftHeaderTemplate 47
+#define get_Pivot_LeftHeader 47
 
-#define put_Pivot_RightHeader 48
+#define put_Pivot_LeftHeaderTemplate 48
 
-#define get_Pivot_RightHeader 48
+#define get_Pivot_LeftHeaderTemplate 48
 
-#define put_Pivot_RightHeaderTemplate 49
+#define put_Pivot_RightHeader 49
 
-#define get_Pivot_RightHeaderTemplate 49
+#define get_Pivot_RightHeader 49
 
-#define put_Pivot_HeaderTemplate 50
+#define put_Pivot_RightHeaderTemplate 50
 
-#define get_Pivot_HeaderTemplate 50
+#define get_Pivot_RightHeaderTemplate 50
 
-#define put_Pivot_SelectedIndex 51
+#define put_Pivot_HeaderTemplate 51
 
-#define get_Pivot_SelectedIndex 51
+#define get_Pivot_HeaderTemplate 51
 
-#define put_Pivot_SelectedItem 52
+#define put_Pivot_SelectedIndex 52
 
-#define get_Pivot_SelectedItem 52
+#define get_Pivot_SelectedIndex 52
 
-#define put_Pivot_IsLocked 53
+#define put_Pivot_SelectedItem 53
 
-#define get_Pivot_IsLocked 53
+#define get_Pivot_SelectedItem 53
 
-#define put_Pivot_HeaderFocusVisualPlacement 54
+#define put_Pivot_IsLocked 54
 
-#define get_Pivot_HeaderFocusVisualPlacement 54
-#define put_Pivot_AttachedSlideInAnimationGroup 55
-#define get_Pivot_AttachedSlideInAnimationGroup 55
+#define get_Pivot_IsLocked 54
 
-#define put_Pivot_IsHeaderItemsCarouselEnabled 56
+#define put_Pivot_HeaderFocusVisualPlacement 55
 
-#define get_Pivot_IsHeaderItemsCarouselEnabled 56
+#define get_Pivot_HeaderFocusVisualPlacement 55
+#define put_Pivot_AttachedSlideInAnimationGroup 56
+#define get_Pivot_AttachedSlideInAnimationGroup 56
 
-#define put_PivotItem_Header 57
+#define put_Pivot_IsHeaderItemsCarouselEnabled 57
 
-#define get_PivotItem_Header 57
+#define get_Pivot_IsHeaderItemsCarouselEnabled 57
 
-#define put_SlideNavigationTransitionInfo_Effect 58
+#define put_PivotItem_Header 58
 
-#define get_SlideNavigationTransitionInfo_Effect 58
+#define get_PivotItem_Header 58
 
-#define put_TimePickerFlyout_ClockIdentifier 59
+#define put_SlideNavigationTransitionInfo_Effect 59
 
-#define get_TimePickerFlyout_ClockIdentifier 59
+#define get_SlideNavigationTransitionInfo_Effect 59
 
-#define put_TimePickerFlyout_Time 60
+#define put_TimePickerFlyout_ClockIdentifier 60
 
-#define get_TimePickerFlyout_Time 60
+#define get_TimePickerFlyout_ClockIdentifier 60
 
-#define put_TimePickerFlyout_MinuteIncrement 61
+#define put_TimePickerFlyout_Time 61
 
-#define get_TimePickerFlyout_MinuteIncrement 61
+#define get_TimePickerFlyout_Time 61
 
-#define put_TimePickerFlyoutPresenter_IsDefaultShadowEnabled 62
+#define put_TimePickerFlyout_MinuteIncrement 62
 
-#define get_TimePickerFlyoutPresenter_IsDefaultShadowEnabled 62
+#define get_TimePickerFlyout_MinuteIncrement 62
+
+#define put_TimePickerFlyout_FieldOrder 63
+
+#define get_TimePickerFlyout_FieldOrder 63
+
+#define put_TimePickerFlyoutPresenter_IsDefaultShadowEnabled 64
+
+#define get_TimePickerFlyoutPresenter_IsDefaultShadowEnabled 64
 
 #define PROPERTYINDEX_COMMONNAVIGATIONTRANSITIONINFO_ISSTAGGERINGENABLED 0
 #define PROPERTYINDEX_COMMONNAVIGATIONTRANSITIONINFO_ISSTAGGERELEMENT 1
@@ -511,52 +524,54 @@
 #define PROPERTYINDEX_DATEPICKERFLYOUT_DAYFORMAT 13
 #define PROPERTYINDEX_DATEPICKERFLYOUT_MONTHFORMAT 14
 #define PROPERTYINDEX_DATEPICKERFLYOUT_YEARFORMAT 15
-#define PROPERTYINDEX_DATEPICKERFLYOUTITEM_PRIMARYTEXT 16
-#define PROPERTYINDEX_DATEPICKERFLYOUTITEM_SECONDARYTEXT 17
-#define PROPERTYINDEX_DATEPICKERFLYOUTPRESENTER_ISDEFAULTSHADOWENABLED 18
-#define PROPERTYINDEX_ENTRANCENAVIGATIONTRANSITIONINFO_ISTARGETELEMENT 19
-#define PROPERTYINDEX_JUMPLISTITEMBACKGROUNDCONVERTER_ENABLED 20
-#define PROPERTYINDEX_JUMPLISTITEMBACKGROUNDCONVERTER_DISABLED 21
-#define PROPERTYINDEX_JUMPLISTITEMFOREGROUNDCONVERTER_ENABLED 22
-#define PROPERTYINDEX_JUMPLISTITEMFOREGROUNDCONVERTER_DISABLED 23
-#define PROPERTYINDEX_LISTPICKERFLYOUT_ITEMSSOURCE 24
-#define PROPERTYINDEX_LISTPICKERFLYOUT_ITEMTEMPLATE 25
-#define PROPERTYINDEX_LISTPICKERFLYOUT_DISPLAYMEMBERPATH 26
-#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTIONMODE 27
-#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDINDEX 28
-#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDITEM 29
-#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDVALUE 30
-#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDVALUEPATH 31
-#define PROPERTYINDEX_LOOPINGSELECTOR_SHOULDLOOP 32
-#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMS 33
-#define PROPERTYINDEX_LOOPINGSELECTOR_SELECTEDINDEX 34
-#define PROPERTYINDEX_LOOPINGSELECTOR_SELECTEDITEM 35
-#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMWIDTH 36
-#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMHEIGHT 37
-#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMTEMPLATE 38
-#define PROPERTYINDEX_NAVIGATIONTHEMETRANSITION_DEFAULTNAVIGATIONTRANSITIONINFO 39
-#define PROPERTYINDEX_PICKERFLYOUT_CONTENT 40
-#define PROPERTYINDEX_PICKERFLYOUT_CONFIRMATIONBUTTONSVISIBLE 41
-#define PROPERTYINDEX_PICKERFLYOUTBASE_TITLE 42
-#define PROPERTYINDEX_PIVOT_TITLE 43
-#define PROPERTYINDEX_PIVOT_TITLETEMPLATE 44
-#define PROPERTYINDEX_PIVOT_LEFTHEADER 45
-#define PROPERTYINDEX_PIVOT_LEFTHEADERTEMPLATE 46
-#define PROPERTYINDEX_PIVOT_RIGHTHEADER 47
-#define PROPERTYINDEX_PIVOT_RIGHTHEADERTEMPLATE 48
-#define PROPERTYINDEX_PIVOT_HEADERTEMPLATE 49
-#define PROPERTYINDEX_PIVOT_SELECTEDINDEX 50
-#define PROPERTYINDEX_PIVOT_SELECTEDITEM 51
-#define PROPERTYINDEX_PIVOT_ISLOCKED 52
-#define PROPERTYINDEX_PIVOT_HEADERFOCUSVISUALPLACEMENT 53
-#define PROPERTYINDEX_PIVOT_SLIDEINANIMATIONGROUP 54
-#define PROPERTYINDEX_PIVOT_ISHEADERITEMSCAROUSELENABLED 55
-#define PROPERTYINDEX_PIVOTITEM_HEADER 56
-#define PROPERTYINDEX_SLIDENAVIGATIONTRANSITIONINFO_EFFECT 57
-#define PROPERTYINDEX_TIMEPICKERFLYOUT_CLOCKIDENTIFIER 58
-#define PROPERTYINDEX_TIMEPICKERFLYOUT_TIME 59
-#define PROPERTYINDEX_TIMEPICKERFLYOUT_MINUTEINCREMENT 60
-#define PROPERTYINDEX_TIMEPICKERFLYOUTPRESENTER_ISDEFAULTSHADOWENABLED 61
+#define PROPERTYINDEX_DATEPICKERFLYOUT_FIELDORDER 16
+#define PROPERTYINDEX_DATEPICKERFLYOUTITEM_PRIMARYTEXT 17
+#define PROPERTYINDEX_DATEPICKERFLYOUTITEM_SECONDARYTEXT 18
+#define PROPERTYINDEX_DATEPICKERFLYOUTPRESENTER_ISDEFAULTSHADOWENABLED 19
+#define PROPERTYINDEX_ENTRANCENAVIGATIONTRANSITIONINFO_ISTARGETELEMENT 20
+#define PROPERTYINDEX_JUMPLISTITEMBACKGROUNDCONVERTER_ENABLED 21
+#define PROPERTYINDEX_JUMPLISTITEMBACKGROUNDCONVERTER_DISABLED 22
+#define PROPERTYINDEX_JUMPLISTITEMFOREGROUNDCONVERTER_ENABLED 23
+#define PROPERTYINDEX_JUMPLISTITEMFOREGROUNDCONVERTER_DISABLED 24
+#define PROPERTYINDEX_LISTPICKERFLYOUT_ITEMSSOURCE 25
+#define PROPERTYINDEX_LISTPICKERFLYOUT_ITEMTEMPLATE 26
+#define PROPERTYINDEX_LISTPICKERFLYOUT_DISPLAYMEMBERPATH 27
+#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTIONMODE 28
+#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDINDEX 29
+#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDITEM 30
+#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDVALUE 31
+#define PROPERTYINDEX_LISTPICKERFLYOUT_SELECTEDVALUEPATH 32
+#define PROPERTYINDEX_LOOPINGSELECTOR_SHOULDLOOP 33
+#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMS 34
+#define PROPERTYINDEX_LOOPINGSELECTOR_SELECTEDINDEX 35
+#define PROPERTYINDEX_LOOPINGSELECTOR_SELECTEDITEM 36
+#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMWIDTH 37
+#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMHEIGHT 38
+#define PROPERTYINDEX_LOOPINGSELECTOR_ITEMTEMPLATE 39
+#define PROPERTYINDEX_NAVIGATIONTHEMETRANSITION_DEFAULTNAVIGATIONTRANSITIONINFO 40
+#define PROPERTYINDEX_PICKERFLYOUT_CONTENT 41
+#define PROPERTYINDEX_PICKERFLYOUT_CONFIRMATIONBUTTONSVISIBLE 42
+#define PROPERTYINDEX_PICKERFLYOUTBASE_TITLE 43
+#define PROPERTYINDEX_PIVOT_TITLE 44
+#define PROPERTYINDEX_PIVOT_TITLETEMPLATE 45
+#define PROPERTYINDEX_PIVOT_LEFTHEADER 46
+#define PROPERTYINDEX_PIVOT_LEFTHEADERTEMPLATE 47
+#define PROPERTYINDEX_PIVOT_RIGHTHEADER 48
+#define PROPERTYINDEX_PIVOT_RIGHTHEADERTEMPLATE 49
+#define PROPERTYINDEX_PIVOT_HEADERTEMPLATE 50
+#define PROPERTYINDEX_PIVOT_SELECTEDINDEX 51
+#define PROPERTYINDEX_PIVOT_SELECTEDITEM 52
+#define PROPERTYINDEX_PIVOT_ISLOCKED 53
+#define PROPERTYINDEX_PIVOT_HEADERFOCUSVISUALPLACEMENT 54
+#define PROPERTYINDEX_PIVOT_SLIDEINANIMATIONGROUP 55
+#define PROPERTYINDEX_PIVOT_ISHEADERITEMSCAROUSELENABLED 56
+#define PROPERTYINDEX_PIVOTITEM_HEADER 57
+#define PROPERTYINDEX_SLIDENAVIGATIONTRANSITIONINFO_EFFECT 58
+#define PROPERTYINDEX_TIMEPICKERFLYOUT_CLOCKIDENTIFIER 59
+#define PROPERTYINDEX_TIMEPICKERFLYOUT_TIME 60
+#define PROPERTYINDEX_TIMEPICKERFLYOUT_MINUTEINCREMENT 61
+#define PROPERTYINDEX_TIMEPICKERFLYOUT_FIELDORDER 62
+#define PROPERTYINDEX_TIMEPICKERFLYOUTPRESENTER_ISDEFAULTSHADOWENABLED 63
 
 #define UserSlideNavigationTransitionEffectEnumValues 100
 #define UserListPickerFlyoutSelectionModeEnumValues 101

@@ -499,4 +499,15 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT
+TimePickerFlyout::GetDefaultFieldOrder(_Outptr_ IInspectable** ppDefaultFieldOrderValue)
+{
+    *ppDefaultFieldOrderValue = nullptr;
+
+    IFC_RETURN(Private::ValueBoxer::CreateReference<xaml_controls::TimePickerFieldOrder>(
+        xaml_controls::TimePickerFieldOrder_Default,
+        ppDefaultFieldOrderValue));
+    return S_OK;
+}
+
 } } } } XAML_ABI_NAMESPACE_END

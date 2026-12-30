@@ -32,6 +32,12 @@ HRESULT DirectUI::TimePickerGenerated::QueryInterfaceImpl(_In_ REFIID iid, _Outp
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITimePicker*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_ExperimentalApi>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerFeature_HeaderPlacement)) && Feature_HeaderPlacement::IsEnabled())
     {
@@ -56,6 +62,15 @@ IFACEMETHODIMP DirectUI::TimePickerGenerated::put_ClockIdentifier(_In_opt_ HSTRI
 {
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TimePicker_ClockIdentifier, value));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TimePickerGenerated::get_FieldOrder(_Out_ ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::TimePicker_FieldOrder, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::TimePickerGenerated::put_FieldOrder(ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::TimePicker_FieldOrder, value));
 }
 IFACEMETHODIMP DirectUI::TimePickerGenerated::get_Header(_Outptr_result_maybenull_ IInspectable** ppValue)
 {
@@ -337,6 +352,12 @@ HRESULT DirectUI::TimePickerFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITimePickerStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::ITimePickerStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
     else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerStaticsFeature_HeaderPlacement)))
     {
@@ -410,6 +431,10 @@ IFACEMETHODIMP DirectUI::TimePickerFactory::get_SelectedTimeProperty(_Out_ ABI::
 IFACEMETHODIMP DirectUI::TimePickerFactory::get_HeaderPlacementProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TimePicker_HeaderPlacement, ppValue));
+}
+IFACEMETHODIMP DirectUI::TimePickerFactory::get_FieldOrderProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::TimePicker_FieldOrder, ppValue));
 }
 
 // Attached properties.

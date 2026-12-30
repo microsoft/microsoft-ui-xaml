@@ -465,6 +465,19 @@ _Check_return_ HRESULT TimePickerFlyoutPresenter::PullPropertiesFromOwner(
     IFC(spPickerFlyoutBaseStatics->GetTitle(spOwnerAsDO.Get(), title.GetAddressOf()));
     IFC(spOwner->get_MinuteIncrement(&minuteIncrement));
     IFC(spOwner->get_Time(&time));
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    xaml_controls::TimePickerFieldOrder fieldOrder = xaml_controls::TimePickerFieldOrder_Default;
+    {
+        wrl::ComPtr<xaml_controls::ITimePickerFlyoutFeature_ExperimentalApi> spOwnerExperimental;
+        if (SUCCEEDED(spOwner.As(&spOwnerExperimental)))
+        {
+            IFC(spOwnerExperimental->get_FieldOrder(&fieldOrder));
+        }
+    }
+    const bool fieldOrderChanged = fieldOrder != _fieldOrder;
+#else
+    const bool fieldOrderChanged = false;
+#endif
 
     // Check which values have changed
     IFC(WindowsCompareStringOrdinal(oldClockID.Get(), clockIdentifier.Get(), &clockIDCompareResult));
@@ -480,11 +493,18 @@ _Check_return_ HRESULT TimePickerFlyoutPresenter::PullPropertiesFromOwner(
         IFC(_tpTitlePresenter->put_Text(_title.Get()));
     }
     _minuteIncrement = minuteIncrement;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    _fieldOrder = fieldOrder;
+#endif
 
     // Perform updates
     if (clockIDCompareResult != 0)
     {
         IFC(OnClockIdentifierChanged(oldClockID.Get()));
+    }
+    else if (fieldOrderChanged)
+    {
+        IFC(UpdateOrderAndLayout());
     }
 
     if (oldMinuteIncrement != _minuteIncrement)
@@ -1235,6 +1255,54 @@ TimePickerFlyoutPresenter::GetOrder(
             std::swap(*hourOrder, *minuteOrder);
         }
     }
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    {
+        bool hasExplicitOrder = true;
+        switch (_fieldOrder)
+        {
+            case xaml_controls::TimePickerFieldOrder_HourMinutePeriod:
+                *hourOrder = 0;
+                *minuteOrder = 1;
+                *periodOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_PeriodHourMinute:
+                *periodOrder = 0;
+                *hourOrder = 1;
+                *minuteOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_MinuteHourPeriod:
+                *minuteOrder = 0;
+                *hourOrder = 1;
+                *periodOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_PeriodMinuteHour:
+                *periodOrder = 0;
+                *minuteOrder = 1;
+                *hourOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_HourPeriodMinute:
+                *hourOrder = 0;
+                *periodOrder = 1;
+                *minuteOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_MinutePeriodHour:
+                *minuteOrder = 0;
+                *periodOrder = 1;
+                *hourOrder = 2;
+                break;
+            case xaml_controls::TimePickerFieldOrder_Default:
+            default:
+                hasExplicitOrder = false;
+                break;
+        }
+
+        if (hasExplicitOrder && *isRTL)
+        {
+            std::swap(*hourOrder, *minuteOrder);
+        }
+    }
+#endif
 
 Cleanup:
     RRETURN(hr);

@@ -18,7 +18,26 @@
 #else
 #define FEATURE_HEADERPLACEMENT_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __DatePicker_GUID "5f8e05c8-4ea3-4ee1-a5a0-a35719a32671"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->template This_helper<impl_type>(); }
+        IFACEMETHOD(get_FieldOrder)(_Out_ ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder* pValue) override { return This()->get_FieldOrder(pValue); }
+        IFACEMETHOD(put_FieldOrder)(ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder value) override { return This()->put_FieldOrder(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -28,6 +47,9 @@ namespace DirectUI
     class __declspec(novtable) DatePickerGenerated:
         public DirectUI::Control
         , public ABI::Microsoft::UI::Xaml::Controls::IDatePicker
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_ExperimentalApi, DatePickerGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_HeaderPlacement
 #endif
@@ -38,6 +60,9 @@ namespace DirectUI
 
         BEGIN_INTERFACE_MAP(DatePickerGenerated, DirectUI::Control)
             INTERFACE_ENTRY(DatePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::IDatePicker)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(DatePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(DatePickerGenerated, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFeature_HeaderPlacement)
 #endif
@@ -70,6 +95,8 @@ namespace DirectUI
         IFACEMETHOD(put_DayFormat)(_In_opt_ HSTRING value) override;
         IFACEMETHOD(get_DayVisible)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_DayVisible)(BOOLEAN value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_FieldOrder(_Out_ ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_FieldOrder(ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder value);
         IFACEMETHOD(get_Header)(_Outptr_result_maybenull_ IInspectable** ppValue) override;
         IFACEMETHOD(put_Header)(_In_opt_ IInspectable* pValue) override;
         IFACEMETHOD(get_HeaderPlacement)(_Out_ ABI::Microsoft::UI::Xaml::Controls::ControlHeaderPlacement* pValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
@@ -131,6 +158,9 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IDatePickerFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IDatePickerStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IDatePickerStaticsFeature_ExperimentalApi
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IDatePickerStaticsFeature_HeaderPlacement
 #endif
@@ -138,6 +168,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(DatePickerFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(DatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFactory)
             INTERFACE_ENTRY(DatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::IDatePickerStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(DatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::IDatePickerStaticsFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(DatePickerFactory, ABI::Microsoft::UI::Xaml::Controls::IDatePickerStaticsFeature_HeaderPlacement)
 #endif
@@ -166,6 +199,7 @@ namespace DirectUI
         IFACEMETHOD(get_LightDismissOverlayModeProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_SelectedDateProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_HeaderPlacementProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_HEADERPLACEMENT_OVERRIDE;
+        IFACEMETHOD(get_FieldOrderProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Attached properties.
 

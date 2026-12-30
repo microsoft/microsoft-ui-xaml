@@ -1626,6 +1626,10 @@ HRESULT OnCoreCreateDataPackageOperation(_Outptr_ CDependencyObject **ppObject, 
 {
     RRETURN(CDataPackageOperation::Create(ppObject, pCreate));
 }
+HRESULT OnCoreCreateDatePickerFieldOrder(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CDatePickerFieldOrder::Create(ppObject, pCreate));
+}
 HRESULT OnCoreCreateDayOfWeek(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CDayOfWeek::Create(ppObject, pCreate));
@@ -2069,6 +2073,10 @@ HRESULT OnCoreCreateTextWrapping(_Outptr_ CDependencyObject **ppObject, _In_ CRE
 HRESULT OnCoreCreateTickPlacement(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CTickPlacement::Create(ppObject, pCreate));
+}
+HRESULT OnCoreCreateTimePickerFieldOrder(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CTimePickerFieldOrder::Create(ppObject, pCreate));
 }
 HRESULT OnCoreCreateToggleState(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
