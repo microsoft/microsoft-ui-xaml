@@ -353,7 +353,7 @@ _Check_return_ HRESULT ObjectWriterRuntime::AddToDictionaryImpl(
     IFC_RETURN(m_spErrorService->WrapErrorWithParserErrorAndRethrow(xr, lineInfo));
     if (FAILED(xr))
     {
-        if (xr == E_DO_RESOURCE_KEYCONFLICT)
+        if (xr == static_cast<HRESULT>(E_DO_RESOURCE_KEYCONFLICT))
         {
             // Raise an error like "The dictionary key '%0' is already used.
             // Key attributes are used as keys when inserting objects into a
@@ -865,9 +865,10 @@ _Check_return_ HRESULT ObjectWriterRuntime::DeferTemplateContentImpl(
     HRESULT hr = S_OK;
     CTemplateContent *pTemplateContent = nullptr;
     std::shared_ptr<XamlSchemaContext> spSchemaContext;
+    CCoreServices* pCore = nullptr;
 
     IFC(m_spContext->get_SchemaContext(spSchemaContext));
-    CCoreServices* pCore = spSchemaContext->GetCore();
+    pCore = spSchemaContext->GetCore();
 
     // TODO:
     // HACK.  There is a mechanism for defining what the

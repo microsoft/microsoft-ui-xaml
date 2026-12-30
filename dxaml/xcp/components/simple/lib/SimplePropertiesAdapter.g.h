@@ -60,175 +60,175 @@ namespace SimpleProperty
         // Sparse table picker specializations.
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::BrushTransition_Duration>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::BrushTransition_Duration>(sparsetables& tables)
         {
             return tables.m_BrushTransition_Duration;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::ScalarTransition_Duration>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::ScalarTransition_Duration>(sparsetables& tables)
         {
             return tables.m_ScalarTransition_Duration;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedCenterPoint>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedCenterPoint>(sparsetables& tables)
         {
             return tables.m_UIElement_AnimatedCenterPoint;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedRotation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedRotation>(sparsetables& tables)
         {
             return tables.m_UIElement_AnimatedRotation;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedRotationAxis>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedRotationAxis>(sparsetables& tables)
         {
             return tables.m_UIElement_AnimatedRotationAxis;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedScale>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedScale>(sparsetables& tables)
         {
             return tables.m_UIElement_AnimatedScale;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedTransformMatrix>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedTransformMatrix>(sparsetables& tables)
         {
             return tables.m_UIElement_AnimatedTransformMatrix;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedTranslation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_AnimatedTranslation>(sparsetables& tables)
         {
             return tables.m_UIElement_AnimatedTranslation;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_CenterPoint>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_CenterPoint>(sparsetables& tables)
         {
             return tables.m_UIElement_CenterPoint;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_KeepAliveCount>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_KeepAliveCount>(sparsetables& tables)
         {
             return tables.m_UIElement_KeepAliveCount;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_RasterizationScale>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_RasterizationScale>(sparsetables& tables)
         {
             return tables.m_UIElement_RasterizationScale;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_Rotation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_Rotation>(sparsetables& tables)
         {
             return tables.m_UIElement_Rotation;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_RotationAxis>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_RotationAxis>(sparsetables& tables)
         {
             return tables.m_UIElement_RotationAxis;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_Scale>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_Scale>(sparsetables& tables)
         {
             return tables.m_UIElement_Scale;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_ThemeShadowReceiverCount>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_ThemeShadowReceiverCount>(sparsetables& tables)
         {
             return tables.m_UIElement_ThemeShadowReceiverCount;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_TransformMatrix>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_TransformMatrix>(sparsetables& tables)
         {
             return tables.m_UIElement_TransformMatrix;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::UIElement_Translation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::UIElement_Translation>(sparsetables& tables)
         {
             return tables.m_UIElement_Translation;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::Vector3Transition_Components>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::Vector3Transition_Components>(sparsetables& tables)
         {
             return tables.m_Vector3Transition_Components;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::Vector3Transition_Duration>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::Vector3Transition_Duration>(sparsetables& tables)
         {
             return tables.m_Vector3Transition_Duration;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedCenterPoint>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedCenterPoint>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_AnimatedCenterPoint;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedRotation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedRotation>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_AnimatedRotation;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedScale>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedScale>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_AnimatedScale;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTransformMatrix>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTransformMatrix>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_AnimatedTransformMatrix;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTranslation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTranslation>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_AnimatedTranslation;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_CenterPoint>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_CenterPoint>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_CenterPoint;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_Rotation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_Rotation>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_Rotation;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_Scale>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_Scale>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_Scale;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_TransformMatrix>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_TransformMatrix>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_TransformMatrix;
         }
 
         template <>
-        static auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_Translation>(sparsetables& tables)
+        auto& PickSparseTable<KnownPropertyIndex::LinearGradientBrush_Translation>(sparsetables& tables)
         {
             return tables.m_LinearGradientBrush_Translation;
         }
@@ -236,175 +236,175 @@ namespace SimpleProperty
         // Change handlers picker specializations.
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::BrushTransition_Duration>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::BrushTransition_Duration>(changehandlerstables& handlers)
         {
             return handlers.m_BrushTransition_Duration;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::ScalarTransition_Duration>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::ScalarTransition_Duration>(changehandlerstables& handlers)
         {
             return handlers.m_ScalarTransition_Duration;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedCenterPoint>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedCenterPoint>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_AnimatedCenterPoint;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedRotation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedRotation>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_AnimatedRotation;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedRotationAxis>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedRotationAxis>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_AnimatedRotationAxis;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedScale>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedScale>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_AnimatedScale;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedTransformMatrix>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedTransformMatrix>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_AnimatedTransformMatrix;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedTranslation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_AnimatedTranslation>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_AnimatedTranslation;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_CenterPoint>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_CenterPoint>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_CenterPoint;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_KeepAliveCount>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_KeepAliveCount>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_KeepAliveCount;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_RasterizationScale>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_RasterizationScale>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_RasterizationScale;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_Rotation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_Rotation>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_Rotation;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_RotationAxis>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_RotationAxis>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_RotationAxis;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_Scale>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_Scale>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_Scale;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_ThemeShadowReceiverCount>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_ThemeShadowReceiverCount>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_ThemeShadowReceiverCount;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_TransformMatrix>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_TransformMatrix>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_TransformMatrix;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::UIElement_Translation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::UIElement_Translation>(changehandlerstables& handlers)
         {
             return handlers.m_UIElement_Translation;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::Vector3Transition_Components>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::Vector3Transition_Components>(changehandlerstables& handlers)
         {
             return handlers.m_Vector3Transition_Components;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::Vector3Transition_Duration>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::Vector3Transition_Duration>(changehandlerstables& handlers)
         {
             return handlers.m_Vector3Transition_Duration;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedCenterPoint>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedCenterPoint>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_AnimatedCenterPoint;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedRotation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedRotation>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_AnimatedRotation;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedScale>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedScale>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_AnimatedScale;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTransformMatrix>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTransformMatrix>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_AnimatedTransformMatrix;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTranslation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_AnimatedTranslation>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_AnimatedTranslation;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_CenterPoint>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_CenterPoint>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_CenterPoint;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_Rotation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_Rotation>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_Rotation;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_Scale>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_Scale>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_Scale;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_TransformMatrix>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_TransformMatrix>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_TransformMatrix;
         }
 
         template <>
-        static auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_Translation>(changehandlerstables& handlers)
+        auto& PickHandlersTable<KnownPropertyIndex::LinearGradientBrush_Translation>(changehandlerstables& handlers)
         {
             return handlers.m_LinearGradientBrush_Translation;
         }
@@ -527,12 +527,6 @@ namespace SimpleProperty
         id<KnownPropertyIndex::LinearGradientBrush_TransformMatrix>::DestroyInstance(obj);
         id<KnownPropertyIndex::LinearGradientBrush_Translation>::DestroyInstance(obj);
     }
-
-    template void Property::NotifyDestroyed<CBrushTransition>(objid_t);
-    template void Property::NotifyDestroyed<CScalarTransition>(objid_t);
-    template void Property::NotifyDestroyed<CUIElement>(objid_t);
-    template void Property::NotifyDestroyed<CVector3Transition>(objid_t);
-    template void Property::NotifyDestroyed<CLinearGradientBrush>(objid_t);
 
     void Property::DestroyAllProperties()
     {

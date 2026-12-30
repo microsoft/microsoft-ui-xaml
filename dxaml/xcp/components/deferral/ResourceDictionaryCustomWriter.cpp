@@ -75,6 +75,14 @@ _Check_return_ HRESULT ResourceDictionaryCustomWriter::WriteObject(
 
         switch (currentOperation)
         {
+            case Operation::WritingResourceDictionary:
+            case Operation::WritingResource:
+            case Operation::WritingResourceXKey:
+            case Operation::WritingResourceXName:
+            case Operation::WritingResourceImplicitKey:
+            case Operation::Miscellaneous:
+                break;
+
             case Operation::WritingImplicitItems:
             {
                 auto typeToken = spXamlType->get_TypeToken();
@@ -141,6 +149,13 @@ _Check_return_ HRESULT ResourceDictionaryCustomWriter::WriteEndObject(_Out_ bool
 
     switch (currentOperation)
     {
+        case Operation::WritingImplicitItems:
+        case Operation::WritingResourceXKey:
+        case Operation::WritingResourceXName:
+        case Operation::WritingResourceImplicitKey:
+        case Operation::Miscellaneous:
+            break;
+
         case Operation::WritingResourceDictionary:
         {
             if (currentOperationDepth == m_stackDepth)
@@ -230,6 +245,14 @@ _Check_return_ HRESULT ResourceDictionaryCustomWriter::WriteMember(
 
     switch (currentOperation)
     {
+        case Operation::WritingImplicitItems:
+        case Operation::WritingResourceXKey:
+        case Operation::WritingResourceXName:
+        case Operation::WritingResourceImplicitKey:
+        case Operation::Miscellaneous:
+        case Operation::Pass:
+            break;
+
         case Operation::WritingResource:
         {
             Operation operation = Operation::Miscellaneous;
@@ -304,6 +327,14 @@ _Check_return_ HRESULT ResourceDictionaryCustomWriter::WriteEndMember(_Out_ bool
     {
         switch (currentOperation)
         {
+            case Operation::WritingResourceDictionary:
+            case Operation::WritingResource:
+            case Operation::WritingResourceXKey:
+            case Operation::WritingResourceXName:
+            case Operation::WritingResourceImplicitKey:
+            case Operation::Miscellaneous:
+                break;
+
             case Operation::Pass:
             {
                 RDLOG(L"[RDCW]: Finished skipped top level property. Resuming processing of nodes.");
@@ -371,6 +402,13 @@ _Check_return_ HRESULT ResourceDictionaryCustomWriter::WriteValue(
 
     switch (currentOperation)
     {
+        case Operation::WritingResourceDictionary:
+        case Operation::WritingImplicitItems:
+        case Operation::WritingResource:
+        case Operation::Miscellaneous:
+        case Operation::Pass:
+            break;
+
         case Operation::WritingResourceXKey:
         {
             m_currentResourceXKey.second = QualifiedObjectToStringKey(spValue);

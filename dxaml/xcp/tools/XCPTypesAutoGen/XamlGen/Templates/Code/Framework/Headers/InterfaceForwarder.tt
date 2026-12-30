@@ -10,7 +10,7 @@ template<typename impl_type>
 class interface_forwarder< <#= AsCppType(Model.IdlClassInfo.FullInterfaceName) #>, impl_type> final
     : public ctl::iinspectable_forwarder_base< <#= AsCppType(Model.IdlClassInfo.FullInterfaceName) #>, impl_type>
 {
-    impl_type* This() { return this->This_helper<impl_type>(); }
+    impl_type* This() { return this->template This_helper<impl_type>(); }
 <#     foreach (PropertyDefinition prop in Model.IdlClassInfo.PublicInstanceProperties.OrderBy(prop => prop.Name)) {
             if(!prop.VersionedAccessors || prop.GetterVersion == Model.Version){
                 MethodDefinition getter = prop.GetGetMethod(); #>
@@ -35,7 +35,7 @@ template<typename impl_type>
 class interface_forwarder< <#= AsCppType(Model.IdlClassInfo.FullProtectedMembersInterfaceName) #>, impl_type> final
     : public ctl::iinspectable_forwarder_base< <#= AsCppType(Model.IdlClassInfo.FullProtectedMembersInterfaceName) #>, impl_type>
 {
-    impl_type* This() { return this->This_helper<impl_type>(); }
+    impl_type* This() { return this->template This_helper<impl_type>(); }
 <#     foreach (PropertyDefinition prop in Model.IdlClassInfo.ProtectedProperties.OrderBy(prop => prop.Name)) {
            MethodDefinition getter = prop.GetGetMethod(); #>
     <#= IncludeTemplate<MethodForwarder>(ForwarderMethodModel.Protected(getter)) #>
@@ -58,7 +58,7 @@ template<typename impl_type>
 class interface_forwarder< <#= AsCppType(Model.IdlClassInfo.FullVirtualMembersInterfaceName) #>, impl_type> final
     : public ctl::iinspectable_forwarder_base< <#= AsCppType(Model.IdlClassInfo.FullVirtualMembersInterfaceName) #>, impl_type>
 {
-    impl_type* This() { return this->This_helper<impl_type>(); }
+    impl_type* This() { return this->template This_helper<impl_type>(); }
 <#     foreach (PropertyDefinition prop in Model.IdlClassInfo.VirtualProperties.OrderBy(prop => prop.Name)) {
            MethodDefinition getter = prop.GetGetMethod(); #>
     <#= IncludeTemplate<MethodForwarder>(ForwarderMethodModel.Virtual(getter)) #>

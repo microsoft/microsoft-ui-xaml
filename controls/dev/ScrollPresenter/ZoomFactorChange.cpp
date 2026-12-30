@@ -12,9 +12,9 @@ ZoomFactorChange::ZoomFactorChange(
     winrt::IReference<winrt::float2> centerPoint,
     ScrollPresenterViewKind zoomFactorKind,
     winrt::IInspectable const& options) :
+        ViewChange(zoomFactorKind, options),
         m_zoomFactor(zoomFactor),
-        m_centerPoint(centerPoint),
-        ViewChange(zoomFactorKind, options)
+        m_centerPoint(centerPoint)
 {
     SCROLLPRESENTER_TRACE_VERBOSE(nullptr, TRACE_MSG_METH_STR_FLT, METH_NAME, this,
         TypeLogging::NullableFloat2ToString(centerPoint).c_str(), zoomFactor);

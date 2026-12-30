@@ -1,130 +1,60 @@
 ﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
-#include "pch.h"    // This is a direct (non-PCH) compile
-#include "common.h"
-#include "TypeLogging.h"
-#include "ScrollPresenterTypeLogging.h"
-#include "ScrollPresenter.h"
-#include "ScrollView.h"
-#include "RuntimeProfiler.h"
-#include "FocusHelper.h"
-#include "RegUtil.h"
-#ifdef DBG
-#include "ScrollViewTestHooks.h"
+#include "pch-base.h"    // This is a direct (non-PCH) compile
+#ifdef __clang__
+// Generated C++/WinRT memset in com_array, same as CppWinRTIncludes.h (Clang 20+ only).
+#pragma clang diagnostic push
+#if __has_warning("-Wnontrivial-memcall")
+#pragma clang diagnostic ignored "-Wnontrivial-memcall"
 #endif
+#endif
+#include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.UI.ViewManagement.h>
+#ifdef __clang__
+#pragma clang diagnostic pop
+#endif
+#include "UISettingsAutoHideScrollBars.h"
 
-
-// explicitly instantiate deletion of ScrollView::AutoHideScrollBarsState in this translation unit
-template void std::default_delete<ScrollView::AutoHideScrollBarsState>::operator()(ScrollView::AutoHideScrollBarsState*) const noexcept;
-template void std::default_delete<const ScrollView::AutoHideScrollBarsState>::operator()(const ScrollView::AutoHideScrollBarsState*) const noexcept;
-
-struct ScrollView::AutoHideScrollBarsState
+struct UISettingsAutoHideScrollBars::State
 {
-    winrt::IUISettings5 m_uiSettings5{ nullptr };
-    winrt::IUISettings5::AutoHideScrollBarsChanged_revoker m_autoHideScrollBarsChangedRevoker{};
-
-    void HookUISettingsEvent(ScrollView* scrollView)
-    {
-        // Introduced in 19H1, IUISettings5 exposes the AutoHideScrollBars property and AutoHideScrollBarsChanged event.
-        if (!m_uiSettings5)
-        {
-            winrt::UISettings uiSettings;
-
-            m_uiSettings5 = uiSettings.try_as<winrt::IUISettings5>();
-            if (m_uiSettings5)
-            {
-                m_autoHideScrollBarsChangedRevoker = m_uiSettings5.AutoHideScrollBarsChanged(
-                    winrt::auto_revoke,
-                    { scrollView, &ScrollView::OnAutoHideScrollBarsChanged });
-            }
-        }
-    }
+    winrt::Windows::UI::ViewManagement::IUISettings5 m_uiSettings5{ nullptr };
+    winrt::Windows::UI::ViewManagement::IUISettings5::AutoHideScrollBarsChanged_revoker m_autoHideScrollBarsChangedRevoker{};
 };
-    
-std::unique_ptr<ScrollView::AutoHideScrollBarsState> ScrollView::MakeAutoHideScrollBarsState()
+
+UISettingsAutoHideScrollBars::UISettingsAutoHideScrollBars() :
+    m_state(std::make_unique<State>())
 {
-    return std::make_unique<AutoHideScrollBarsState>();
 }
 
-void ScrollView::OnAutoHideScrollBarsChanged(
-    winrt::UISettings const& uiSettings,
-    winrt::UISettingsAutoHideScrollBarsChangedEventArgs const& args)
+UISettingsAutoHideScrollBars::~UISettingsAutoHideScrollBars() = default;
+
+void UISettingsAutoHideScrollBars::HookChanged(void (*callback)(void*), void* context)
 {
-    // OnAutoHideScrollBarsChanged is called on a non-UI thread, process notification on the UI thread using a dispatcher.
-    m_dispatcherQueue.TryEnqueue(winrt::DispatcherQueueHandler(
-        [strongThis = get_strong()]()
+    // Introduced in 19H1, IUISettings5 exposes the AutoHideScrollBars property and AutoHideScrollBarsChanged event.
+    if (!m_state->m_uiSettings5)
     {
-        strongThis->m_autoHideScrollControllersValid = false;
-        strongThis->UpdateVisualStates(
-            true  /*useTransitions*/,
-            false /*showIndicators*/,
-            false /*hideIndicators*/,
-            true  /*scrollControllersAutoHidingChanged*/);
-    }));
-}
+        winrt::Windows::UI::ViewManagement::UISettings uiSettings;
 
-void ScrollView::HookUISettingsEvent()
-{
-    m_autoHideScrollBarsState->HookUISettingsEvent(this);
-}
-
-bool ScrollView::AreScrollControllersAutoHiding()
-{
-    // Use the cached value unless it was invalidated.
-    if (m_autoHideScrollControllersValid)
-    {
-        return m_autoHideScrollControllers;
-    }
-
-    m_autoHideScrollControllersValid = true;
-
-#ifdef DBG
-    if (auto globalTestHooks = ScrollViewTestHooks::GetGlobalTestHooks())
-    {
-        winrt::IReference<bool> autoHideScrollControllers = globalTestHooks->GetAutoHideScrollControllers(*this);
-
-        if (autoHideScrollControllers)
+        m_state->m_uiSettings5 = uiSettings.try_as<winrt::Windows::UI::ViewManagement::IUISettings5>();
+        if (m_state->m_uiSettings5)
         {
-            // Test hook takes precedence over UISettings and registry key settings.
-            m_autoHideScrollControllers = autoHideScrollControllers.Value();
-            return m_autoHideScrollControllers;
-        }
-    }
-#endif
-
-    if (m_autoHideScrollBarsState->m_uiSettings5)
-    {
-        m_autoHideScrollControllers = m_autoHideScrollBarsState->m_uiSettings5.AutoHideScrollBars();
-    }
-    else
-    {
-        m_autoHideScrollControllers = RegUtil::UseDynamicScrollbars();
-    }
-
-    return m_autoHideScrollControllers;
-}
-
-// On RS4 and RS5, update m_autoHideScrollControllers based on the DynamicScrollbars registry key value
-// and update the visual states if the value changed.
-void ScrollView::UpdateScrollControllersAutoHiding(
-    bool forceUpdate)
-{
-    if ((forceUpdate || !m_autoHideScrollBarsState->m_uiSettings5) && m_autoHideScrollControllersValid)
-    {
-        m_autoHideScrollControllersValid = false;
-
-        const bool oldAutoHideScrollControllers = m_autoHideScrollControllers;
-        const bool newAutoHideScrollControllers = AreScrollControllersAutoHiding();
-
-        if (oldAutoHideScrollControllers != newAutoHideScrollControllers)
-        {
-            UpdateVisualStates(
-                true  /*useTransitions*/,
-                false /*showIndicators*/,
-                false /*hideIndicators*/,
-                true  /*scrollControllersAutoHidingChanged*/);
+            m_state->m_autoHideScrollBarsChangedRevoker = m_state->m_uiSettings5.AutoHideScrollBarsChanged(
+                winrt::auto_revoke,
+                [callback, context](auto const&, auto const&)
+                {
+                    callback(context);
+                });
         }
     }
 }
 
+bool UISettingsAutoHideScrollBars::IsSupported() const noexcept
+{
+    return m_state->m_uiSettings5 != nullptr;
+}
+
+bool UISettingsAutoHideScrollBars::AutoHideScrollBars() const
+{
+    return m_state->m_uiSettings5.AutoHideScrollBars();
+}
