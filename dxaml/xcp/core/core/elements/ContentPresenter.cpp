@@ -4,6 +4,7 @@
 #include "precomp.h"
 #include "MetadataAPI.h"
 #include "DeferredMapping.h"
+#include <StructPropertyValue.h>
 
 using namespace DirectUI;
 
@@ -215,6 +216,8 @@ _Check_return_ HRESULT CContentPresenter::OnPropertyChanged(_In_ const PropertyC
         break;
     case KnownPropertyIndex::ContentPresenter_ContentTemplateSelector:
         IFC_RETURN(OnContentTemplateSelectorChanged(args));
+        break;
+    default:
         break;
     }
 
@@ -542,7 +545,7 @@ CContentPresenter::SetDataContext()
 
     // If the content of the content presenter is NULL or UI element
     // clear the DataContext
-    if (m_content.IsNull() || pObject && pObject->OfTypeByIndex<KnownTypeIndex::UIElement>())
+    if (m_content.IsNull() || (pObject && pObject->OfTypeByIndex<KnownTypeIndex::UIElement>()))
     {
         // Need to clear the data context on this object to allow the content
         // to inherit from the parent
@@ -1303,23 +1306,17 @@ xref_ptr<CBrush> CContentPresenter::GetBackgroundBrush() const
 
 XTHICKNESS CContentPresenter::GetBorderThickness() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_BorderThickness, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_BorderThickness);
 }
 
 XTHICKNESS CContentPresenter::GetPadding() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_Padding, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::ContentPresenter_Padding);
 }
 
 XCORNERRADIUS CContentPresenter::GetCornerRadius() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::ContentPresenter_CornerRadius, &result));
-    return *(result.AsCornerRadius());
+    return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::ContentPresenter_CornerRadius);
 }
 
 DirectUI::BackgroundSizing CContentPresenter::GetBackgroundSizing() const

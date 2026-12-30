@@ -40,6 +40,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(CanGetSetTitle)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that we can get and set the window title.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         //
@@ -152,6 +153,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(WindowPlacementActivateRestoresAfterAppWindowShow)
             TEST_METHOD_PROPERTY(L"Description", L"Window.Activate restores saved bounds even when AppWindow.Show has already shown the window.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(WindowPlacementSavesOnlyConfirmedSessionEnd)

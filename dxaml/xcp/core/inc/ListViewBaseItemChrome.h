@@ -15,7 +15,7 @@ class IContentRenderer;
 // the layers present in the Grid/ListViewItem and in the secondary chrome.
 // So we can let the chrome know which layer to render, we have this enum
 // (in order of lowest layer to highest layer).
-enum ListViewBaseItemChromeLayerPosition
+enum ListViewBaseItemChromeLayerPosition : int
 {
     ListViewBaseItemChromeLayerPosition_Base_Pre,
     ListViewBaseItemChromeLayerPosition_PrimaryChrome_Pre,
@@ -813,10 +813,11 @@ private:
         _In_ XRECTF bounds
         );
 
-    // Draws the above-content layer
+    // Draws the above-content layer, or only the item's BorderBrush/BorderThickness when controlBorderOnly is true.
     _Check_return_ HRESULT DrawOverContentLayerNewStyle(
         _In_ IContentRenderer* pContentRenderer,
-        _In_ XRECTF bounds
+        _In_ XRECTF bounds,
+        _In_ bool controlBorderOnly
         );
 
     // Sets/clears content's foreground brush in Common visual states.

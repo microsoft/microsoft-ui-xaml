@@ -140,7 +140,7 @@ _Check_return_ HRESULT CDependencyObject::AddParent(
 
 _Check_return_ HRESULT CDependencyObject::RemoveParent(_In_ CDependencyObject *pDO)
 {
-    (pDO); // Ignore the parameter.
+    UNREFERENCED_PARAMETER(pDO);
     RRETURN(SetParent(NULL));
 }
 
@@ -1348,6 +1348,8 @@ _Check_return_ HRESULT CDependencyObject::InvokeImpl(_In_ const CDependencyPrope
             hr = S_OK;
         }
         IFC(hr);
+        break;
+    default:
         break;
     }
 

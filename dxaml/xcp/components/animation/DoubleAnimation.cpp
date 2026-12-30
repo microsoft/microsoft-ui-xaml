@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <XamlProfilerTracing.h>
 #include "DoubleAnimation.h"
 #include "DCompAnimationConversionContext.h"
 #include "Duration.h"
@@ -127,6 +128,8 @@ void static ForceUnsetDCompAnimation(KnownPropertyIndex propertyIndex, CDependen
         case KnownPropertyIndex::CompositeTransform3D_TranslateZ:
             // These transforms no longer use legacy DComp transforms.
             // There's nothing to unset and no static values to push to legacy DComp.
+            break;
+        default:
             break;
     }
 }
@@ -636,6 +639,8 @@ void CDoubleAnimation::ApplyDCompAnimationInstanceToTarget(_In_opt_ IUnknown* pD
                     CTransform3D::NWSetRenderDirty(pTransform, DirtyFlags::Render);
                     break;
                 }
+                default:
+                    break;
             }
 
             // If the target object is not participating in the visual tree it will never be walked.
@@ -675,7 +680,12 @@ void CDoubleAnimation::DetachDCompAnimationInstancesFromTarget()
         // Called from FinalizeIteration when the animation stops. Unset the animation on the current target.
         // Note that if this animation no longer controls its target, we don't want to detach the target's animations. Otherwise
         // we could unintentionally remove the animation that has taken over control of the target.
+        const bool animationWasApplied = m_fAnimationApplied;
         ApplyDCompAnimationInstanceToTarget(nullptr);
+        if (animationWasApplied)
+        {
+            TraceAnimationActivity(XamlAnimationOperation::WucDetached);
+        }
     }
 
     if (ShouldDiscardDCompAnimationOnDetach())
@@ -711,14 +721,18 @@ void CDoubleAnimation::ResolvePendingDCompAnimationOperations()
         if (m_hasPendingPauseForDComp)
         {
             FAIL_FAST_ASSERT(!m_hasPendingResumeForDComp);
-            IFCFAILFAST(helper.Pause(m_wucAnimator.Get()));
+            const HRESULT result = helper.Pause(m_wucAnimator.Get());
+            TraceAnimationActivity(XamlAnimationOperation::WucPaused, result);
+            IFCFAILFAST(result);
             m_hasPendingPauseForDComp = false;
         }
 
         if (m_hasPendingResumeForDComp)
         {
             FAIL_FAST_ASSERT(!m_hasPendingPauseForDComp);
-            IFCFAILFAST(helper.Start(m_wucAnimator.Get()));    // Start is the resume API for WUC.
+            const HRESULT result = helper.Start(m_wucAnimator.Get());    // Start is the resume API for WUC.
+            TraceAnimationActivity(XamlAnimationOperation::WucResumed, result);
+            IFCFAILFAST(result);
             m_hasPendingResumeForDComp = false;
         }
     }
@@ -738,12 +752,14 @@ void CDoubleAnimation::SeekDCompAnimationInstances(double globalSeekTime)
         if (DirectUI::DoubleUtil::IsInfinity(globalSeekTime)
             || globalSeekTime > CAnimation::s_maxWUCKeyFrameAnimationDurationInSeconds)
         {
-            helper.Seek(m_wucAnimator.Get(), CAnimation::s_maxWUCKeyFrameAnimationDurationInTicks);
+            const HRESULT result = helper.Seek(m_wucAnimator.Get(), CAnimation::s_maxWUCKeyFrameAnimationDurationInTicks);
+            TraceAnimationActivity(XamlAnimationOperation::WucSeek, result);
         }
         else
         {
             UINT64 offset100ns = static_cast<UINT64>(globalSeekTime * 10000000);
-            helper.Seek(m_wucAnimator.Get(), offset100ns);
+            const HRESULT result = helper.Seek(m_wucAnimator.Get(), offset100ns);
+            TraceAnimationActivity(XamlAnimationOperation::WucSeek, result);
         }
     }
 
@@ -758,7 +774,9 @@ void CDoubleAnimation::PauseDCompAnimationsOnSuspend()
     if (m_wucAnimator)
     {
         CompositionAnimationHelper helper;
-        IFCFAILFAST(helper.Pause(m_wucAnimator.Get()));
+        const HRESULT result = helper.Pause(m_wucAnimator.Get());
+        TraceAnimationActivity(XamlAnimationOperation::Suspended, result);
+        IFCFAILFAST(result);
     }
 }
 
@@ -770,7 +788,9 @@ void CDoubleAnimation::ResumeDCompAnimationsOnResume()
     if (m_wucAnimator)
     {
         CompositionAnimationHelper helper;
-        IFCFAILFAST(helper.Start(m_wucAnimator.Get()));    // Start is the resume API for WUC.
+        const HRESULT result = helper.Start(m_wucAnimator.Get());    // Start is the resume API for WUC.
+        TraceAnimationActivity(XamlAnimationOperation::ResumedFromSuspend, result);
+        IFCFAILFAST(result);
         m_shouldSynchronizeDCompAnimationAfterResume = true;
     }
 }

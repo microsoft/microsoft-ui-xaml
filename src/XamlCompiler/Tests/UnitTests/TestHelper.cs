@@ -80,10 +80,10 @@ namespace UnitTests
 
             CompilerDomRootToken compilerDomRootToken = new CompilerDomRootToken(null);
 
-            Assembly[] currentAssemblies = AppDomain.CurrentDomain.GetAssemblies();
-            DirectUISchemaContext directUISchemaContext = new DirectUISchemaContext(currentAssemblies, null, null, null, true);
+            // The .NET build of the compiler only reflects over the assemblies it reads from metadata (like the Native AOT one, which
+            // shares its code), which is all the product ever gives it (see CompileXamlInternal), not over runtime assemblies
+            DirectUISchemaContext directUISchemaContext = LoadSchema(SchemaMode.ManagedRuntime);
 
-            CompileXaml compileXaml = new CompileXaml();
             EventAssignment eventAssignment = new EventAssignment(null);
             FieldDefinition fieldDefinition = new FieldDefinition(null);
             InternalTypeEntry internalTypeEntry = new InternalTypeEntry(null);
@@ -569,7 +569,7 @@ namespace UnitTests
             return xamlEditor;
         }
 
-        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang, IList<string> rewrittenXaml = null)
+        public List<FileNameAndContentPair> GenerateCodeBehind(CodeGeneratorProjectContext cpx, List<string> xamlStrings, DirectUISchemaContext schema, CodeGenLanguage lang, IList<string> rewrittenXaml = null, Action<XamlFileCodeInfo> configureFileInfo = null)
         {
             XamlProjectInfo projectInfo = cpx.ProjectInfo;
             XamlClassCodeInfo sharedCodeInfo = null;
@@ -600,6 +600,7 @@ namespace UnitTests
                 fileInfo.FullPathToXamlFile = dummyFilePath;
                 fileInfo.RelativePathFromGeneratedCodeToXamlFile = dummyFileName;
                 fileInfo.SourceXamlGivenPath = dummyFilePath;
+                configureFileInfo?.Invoke(fileInfo);
                 sharedCodeInfo.AddXamlFileInfo(fileInfo);
                 fileInfos.Add(fileInfo);
             }

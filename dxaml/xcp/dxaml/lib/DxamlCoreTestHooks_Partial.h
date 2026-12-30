@@ -311,6 +311,10 @@ namespace DirectUI
         IFACEMETHOD_(size_t, GetAllocationSize)() override;
         IFACEMETHOD_(size_t, GetDeallocationCount)() override;
 
+        // Core event listener registration/unregistration counting test hooks
+        IFACEMETHOD_(void, SetCoreEventListenerCountingTarget)(_In_opt_ xaml::IDependencyObject* target) override;
+        IFACEMETHOD_(void, GetCoreEventListenerCounts)(_Out_ UINT32* addCount, _Out_ UINT32* removeCount) override;
+
     protected:
         _Check_return_ HRESULT QueryInterfaceImpl(_In_ REFIID riid, _Outptr_ void **ppvObject) override;
 

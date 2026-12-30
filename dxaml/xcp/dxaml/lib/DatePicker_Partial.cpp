@@ -66,16 +66,6 @@ DatePicker::~DatePicker()
         VERIFYHR(m_tpAsyncSelectionInfo->Cancel());
     }
 
-    if (m_loadedEventHandler)
-    {
-        IGNOREHR(m_loadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
-
-    if (m_unloadedEventHandler)
-    {
-        IGNOREHR(m_unloadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
-
     if (DXamlCore::GetCurrent() != nullptr)
     {
         DetachActivationHandler();
@@ -1186,6 +1176,8 @@ Cleanup:
         case KnownPropertyIndex::DatePicker_YearFormat:
             VERIFYHR(put_YearFormat(strOldValue));
             break;
+        default:
+            break;
         }
     }
     RRETURN(hr);
@@ -1447,6 +1439,8 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             }
         }
         break;
+    default:
+        break;
     }
 
     // Except for the interaction between Date and SelectedDate, every other property change can wait
@@ -1512,6 +1506,8 @@ DatePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC_RETURN(UpdateVisualState());
             break;
 #endif
+        default:
+            break;
         }
     }
 

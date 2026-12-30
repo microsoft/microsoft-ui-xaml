@@ -670,7 +670,7 @@ public:
 
     virtual _Check_return_ HRESULT RaiseIsEnabledChangedEvent(_In_ CValue *pValue)
     {
-        (pValue); // Ignore the parameter.
+        UNREFERENCED_PARAMETER(pValue);
         return S_OK;
     }
 
@@ -2443,6 +2443,11 @@ public:
 
     _Check_return_ HRESULT GetInnerBounds(
         _In_opt_ HitTestParams *hitTestParams,
+        _Out_ XRECTF_RB* pBounds
+        );
+
+    // GetInnerBounds leaves out the descendants with 3D depth. This also includes them if their depth is only a Z translation or Z scale.
+    _Check_return_ HRESULT GetInnerBoundsWith3DDescendants(
         _Out_ XRECTF_RB* pBounds
         );
 

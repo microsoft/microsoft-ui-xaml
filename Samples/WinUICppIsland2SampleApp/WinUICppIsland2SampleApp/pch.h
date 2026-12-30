@@ -14,8 +14,6 @@
 // conflict with Storyboard::GetCurrentTime
 #undef GetCurrentTime
 
-#include <windowsx.h>
-
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.ApplicationModel.Activation.h>
@@ -38,6 +36,12 @@
 #include <winrt/Microsoft.UI.Input.h>
 #include <winrt/Microsoft.UI.Interop.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
+
+#include <windowsx.h>
+// Undefine windowsx.h window-state macros to prevent conflicts with Microsoft.UI.Windowing projections.
+#undef IsMinimized
+#undef IsMaximized
+#undef IsRestored
 
 #include <vector>
 #include <functional>

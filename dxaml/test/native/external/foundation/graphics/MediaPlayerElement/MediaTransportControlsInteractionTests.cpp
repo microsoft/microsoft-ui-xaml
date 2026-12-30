@@ -622,6 +622,45 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         }
 
         //------------------------------------------------------------------------
+        // Test case: playback rate menu at a negative rate
+        //------------------------------------------------------------------------
+        void MediaTransportControlsInteractionTests::PlaybackRateMenuOpensAtNegativeRate()
+        {
+            TestCleanupWrapper cleanup;
+            MediaScene scene;
+            CreateMediaScene(scene, 860, 360, true /*transportControls*/, [](MediaScene& s)
+            {
+                s.mtc->IsPlaybackRateButtonVisible = true;
+                s.mtc->IsPlaybackRateEnabled = true;
+            });
+            OpenSource(scene, []() { return CreateMediaItem(L"blueframe_video.mp4"); });
+
+            LOG_OUTPUT(L"The player is paused, so it takes the rate without having to play the video backwards.");
+            auto player = scene.player;
+            RunOnUIThread([player]() { player->PlaybackSession->PlaybackRate = -2.0; });
+            WaitUntil([player]() { return player->PlaybackSession->PlaybackRate == -2.0; }, L"the player to take the rate -2");
+
+            xaml_controls::Button^ rateButton = nullptr;
+            RunOnUIThread([&]() { rateButton = FindPart<xaml_controls::Button>(scene.mpe, L"PlaybackRateButton"); });
+            InvokeButton(rateButton);
+            xaml_controls::MenuFlyout^ menu = nullptr;
+            WaitUntil([&]()
+            {
+                menu = dynamic_cast<xaml_controls::MenuFlyout^>(rateButton->Flyout);
+                return menu != nullptr && menu->IsOpen;
+            }, L"the playback rate menu to open");
+            RunOnUIThread([&]() { VerifyMenuItemTexts({ L"-2.00 (On)", L"0.25", L"0.50", L"1.00", L"1.50", L"2.00" }, GetMenuItemTexts(menu)); });
+
+            LOG_OUTPUT(L"Choosing '1.00' returns to the normal rate.");
+            RunOnUIThread([&]()
+            {
+                safe_cast<xaml_automation_peers::MenuFlyoutItemAutomationPeer^>(
+                    xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(menu->Items->GetAt(3)))->Invoke();
+            });
+            WaitUntil([player, menu]() { return player->PlaybackSession->PlaybackRate == 1.0 && !menu->IsOpen; }, L"playback rate 1.0 and the menu to close");
+        }
+
+        //------------------------------------------------------------------------
         // Test case: stop button
         //------------------------------------------------------------------------
         void MediaTransportControlsInteractionTests::StopButtonReturnsToStartAndPauses()

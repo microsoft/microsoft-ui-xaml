@@ -340,6 +340,9 @@ _Check_return_ HRESULT BaseContentRenderer::GetBrushParameters(
             brushMask = pXamlCompositionBrush->m_fallbackColor;
         }
         break;
+
+        default:
+            break;
     }
 
     *pLocalOpacity = ClampOpacity(pBrush->m_eOpacity);

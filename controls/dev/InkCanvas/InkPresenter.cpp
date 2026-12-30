@@ -1,4 +1,4 @@
-// Copyright (c) Microsoft Corporation. All rights reserved.
+﻿// Copyright (c) Microsoft Corporation. All rights reserved.
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "pch.h"
@@ -638,6 +638,53 @@ void InkPresenter::Start()
             self->InitializeOsPresenter(inkPresenterDesktop.as<inking::InkPresenter>());
         });
     winrt::check_hresult(m_inkHost->QueueWorkItem(callback.get()));
+
+    // UWP's InkCanvas forwards system high-contrast changes to the presenter; do the same so ink
+    // recolors live. Best effort: a missing settings object must not fail canvas creation.
+    try
+    {
+        m_accessibilitySettings = winrt::Windows::UI::ViewManagement::AccessibilitySettings();
+        m_highContrastChangedToken = m_accessibilitySettings.HighContrastChanged(
+            [weakSelf](auto const&, auto const&)
+            {
+                if (auto strong = weakSelf.get())
+                {
+                    winrt::get_self<::InkPresenter>(strong)->OnHighContrastChanged();
+                }
+            });
+    }
+    catch (...)
+    {
+        m_accessibilitySettings = nullptr;
+    }
+}
+
+InkPresenter::~InkPresenter()
+{
+    if (m_accessibilitySettings && m_highContrastChangedToken)
+    {
+        try
+        {
+            m_accessibilitySettings.HighContrastChanged(m_highContrastChangedToken);
+        }
+        catch (...)
+        {
+        }
+    }
+}
+
+void InkPresenter::OnHighContrastChanged()
+{
+    try
+    {
+        QueueInkPresenterWorkItem([](inking::InkPresenter const& presenter)
+            {
+                winrt::check_hresult(presenter.as<IInkPresenterDesktop>()->OnHighContrastChanged());
+            });
+    }
+    catch (...)
+    {
+    }
 }
 
 winrt::CoreInputDeviceTypes InkPresenter::InputDeviceTypes() const noexcept
@@ -1285,12 +1332,13 @@ void InkPresenter::RaiseStrokesErased(winrt::Windows::Foundation::Collections::I
 
 // Shows/hides the ruler stencil. The InkPresenterRuler is constructed against the OS presenter, so it is
 // created on first enable on the ink thread; m_inkRuler is only assigned inside these serialized
-// ink-thread work items.
+// ink-thread work items. The stencil-state cache is updated here, on the caller's thread, so a read right after
+// this call (InkToolbar's button state) sees it without waiting for the queued work.
 void InkPresenter::SetRulerEnabled(bool enabled)
 {
     // Capture a strong ref to this proxy (rather than raw 'this') so the m_inkRuler member
     // stays alive for the duration of the async ink-thread work item.
-    QueueInkPresenterWorkItem(
+    QueueStencilVisibility(&InkPresenter::m_rulerCache, enabled,
         [strongThis = get_strong(), enabled](inking::InkPresenter const& presenter)
         {
             if (enabled && !strongThis->m_inkRuler)
@@ -1307,7 +1355,7 @@ void InkPresenter::SetRulerEnabled(bool enabled)
 // Shows/hides the protractor stencil. Mirrors SetRulerEnabled.
 void InkPresenter::SetProtractorEnabled(bool enabled)
 {
-    QueueInkPresenterWorkItem(
+    QueueStencilVisibility(&InkPresenter::m_protractorCache, enabled,
         [strongThis = get_strong(), enabled](inking::InkPresenter const& presenter)
         {
             if (enabled && !strongThis->m_inkProtractor)
@@ -1321,42 +1369,207 @@ void InkPresenter::SetProtractorEnabled(bool enabled)
         });
 }
 
-inking::InkPresenterRuler InkPresenter::EnsureRuler()
+void InkPresenter::QueueStencilVisibility(
+    StencilCache InkPresenter::* cache,
+    bool enabled,
+    std::function<void(inking::InkPresenter const&)> workItem)
 {
-    inking::InkPresenterRuler ruler{ nullptr };
-    RunInkPresenterWorkItemSync(
-        [&ruler, strongThis = get_strong()](inking::InkPresenter const& presenter)
+    {
+        std::lock_guard lock(m_stencilCacheLock);
+        auto& entry = this->*cache;
+        if (enabled)
         {
-            if (!strongThis->m_inkRuler)
+            entry.exists = true;
+        }
+        if (entry.exists)
+        {
+            entry.isVisible = enabled;
+        }
+        ++entry.pendingRequests;
+    }
+
+    // Counts the request as done once its work item has run on the ink thread, or when the work item is dropped
+    // without running (no OS presenter, or the queue rejected it), so a mirror's later IsVisible is not ignored.
+    struct PendingRequest
+    {
+        winrt::com_ptr<InkPresenter> owner;
+        StencilCache InkPresenter::* cache;
+        bool completed{};
+
+        void Complete() noexcept
+        {
+            if (!completed)
             {
-                strongThis->m_inkRuler = inking::InkPresenterRuler(presenter);
+                completed = true;
+                std::lock_guard lock(owner->m_stencilCacheLock);
+                --((owner.get())->*cache).pendingRequests;
             }
-            ruler = strongThis->m_inkRuler;
-        },
-        /* pumpMessages */ false);
-    return ruler;
+        }
+        ~PendingRequest() { Complete(); }
+    };
+    auto pending = std::make_shared<PendingRequest>();
+    pending->owner = get_strong();
+    pending->cache = cache;
+
+    QueueInkPresenterWorkItem(
+        [workItem = std::move(workItem), pending = std::move(pending)](inking::InkPresenter const& presenter)
+        {
+            auto complete = wil::scope_exit([&pending]() noexcept { pending->Complete(); });
+            workItem(presenter);
+        });
 }
 
-inking::InkPresenterProtractor InkPresenter::EnsureProtractor()
+void InkPresenter::OnInkThreadStencilVisibilitySet(StencilCache& cache, bool isVisible) noexcept
 {
-    inking::InkPresenterProtractor protractor{ nullptr };
-    RunInkPresenterWorkItemSync(
-        [&protractor, strongThis = get_strong()](inking::InkPresenter const& presenter)
-        {
-            if (!strongThis->m_inkProtractor)
-            {
-                strongThis->m_inkProtractor = inking::InkPresenterProtractor(presenter);
-            }
-            protractor = strongThis->m_inkProtractor;
-        },
-        /* pumpMessages */ false);
-    return protractor;
+    std::lock_guard lock(m_stencilCacheLock);
+    cache.exists = true;
+    if (cache.pendingRequests == 0)
+    {
+        cache.isVisible = isVisible;
+    }
 }
 
-// CoreWetStrokeUpdateSource has a static (Create), so it needs an activation factory.
+void InkPresenter::OnInkThreadRulerVisibilitySet(bool isVisible) noexcept
+{
+    OnInkThreadStencilVisibilitySet(m_rulerCache, isVisible);
+}
+
+void InkPresenter::OnInkThreadProtractorVisibilitySet(bool isVisible) noexcept
+{
+    OnInkThreadStencilVisibilitySet(m_protractorCache, isVisible);
+}
+
+bool InkPresenter::EnsureRuler()
+{
+    bool created = false;
+    try
+    {
+        RunInkPresenterWorkItemSync(
+            [&created, strongThis = get_strong()](inking::InkPresenter const& presenter)
+            {
+                if (!strongThis->m_inkRuler)
+                {
+                    // A new OS stencil starts hidden, which the cache already says, so only record that it exists.
+                    // Leaving the visibility alone keeps a newer SetRulerEnabled's cached value.
+                    strongThis->m_inkRuler = inking::InkPresenterRuler(presenter);
+                    std::lock_guard lock(strongThis->m_stencilCacheLock);
+                    strongThis->m_rulerCache.exists = true;
+                }
+                created = true;
+            },
+            /* pumpMessages */ false);
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        // False when there is no OS presenter.
+        if (e.code() != E_ILLEGAL_METHOD_CALL && e.code() != RO_E_CLOSED)
+        {
+            throw;
+        }
+    }
+    return created;
+}
+
+bool InkPresenter::EnsureProtractor()
+{
+    bool created = false;
+    try
+    {
+        RunInkPresenterWorkItemSync(
+            [&created, strongThis = get_strong()](inking::InkPresenter const& presenter)
+            {
+                if (!strongThis->m_inkProtractor)
+                {
+                    strongThis->m_inkProtractor = inking::InkPresenterProtractor(presenter);
+                    std::lock_guard lock(strongThis->m_stencilCacheLock);
+                    strongThis->m_protractorCache.exists = true;
+                }
+                created = true;
+            },
+            /* pumpMessages */ false);
+    }
+    catch (winrt::hresult_error const& e)
+    {
+        if (e.code() != E_ILLEGAL_METHOD_CALL && e.code() != RO_E_CLOSED)
+        {
+            throw;
+        }
+    }
+    return created;
+}
+
+muxc::InkPresenterRuler InkPresenter::GetRulerMirror()
+{
+    if (!m_rulerMirror && m_inkHost)
+    {
+        m_rulerMirror = winrt::make<::InkPresenterRuler>(*this, InkStencilMirrorNoWait{});
+    }
+    return m_rulerMirror;
+}
+
+muxc::InkPresenterProtractor InkPresenter::GetProtractorMirror()
+{
+    if (!m_protractorMirror && m_inkHost)
+    {
+        m_protractorMirror = winrt::make<::InkPresenterProtractor>(*this, InkStencilMirrorNoWait{});
+    }
+    return m_protractorMirror;
+}
+
+InkPresenter::StencilState InkPresenter::GetStencilState() const noexcept
+{
+    std::lock_guard lock(m_stencilCacheLock);
+    StencilState state;
+    state.hasRuler = m_rulerCache.exists;
+    state.isRulerVisible = m_rulerCache.isVisible;
+    state.isProtractorVisible = m_protractorCache.isVisible;
+    return state;
+}
+
+// ---------------------------------------------------------------------------
+// InkPresenterRuler / InkPresenterProtractor
+// ---------------------------------------------------------------------------
+
+namespace
+{
+    ::InkPresenter* RequirePresenter(muxc::InkPresenter const& inkPresenter)
+    {
+        if (!inkPresenter)
+        {
+            throw winrt::hresult_invalid_argument(L"inkPresenter cannot be null.");
+        }
+        return winrt::get_self<::InkPresenter>(inkPresenter);
+    }
+}
+
+// Every mirror constructed for a presenter fronts the same OS stencil (one per presenter), so the toolbar's
+// ruler and one the app creates stay in sync, as with UWP's single per-presenter stencil instance.
+InkPresenterRuler::InkPresenterRuler(muxc::InkPresenter const& inkPresenter)
+    : InkStencilMirror(inkPresenter)
+{
+    if (!RequirePresenter(inkPresenter)->EnsureRuler())
+    {
+        throw winrt::hresult_illegal_method_call(L"The InkPresenter is not active (its InkCanvas has not been loaded).");
+    }
+}
+
+InkPresenterProtractor::InkPresenterProtractor(muxc::InkPresenter const& inkPresenter)
+    : InkStencilMirror(inkPresenter)
+{
+    if (!RequirePresenter(inkPresenter)->EnsureProtractor())
+    {
+        throw winrt::hresult_illegal_method_call(L"The InkPresenter is not active (its InkCanvas has not been loaded).");
+    }
+}
+
 namespace winrt::Microsoft::UI::Xaml::Controls
 {
+    // CoreWetStrokeUpdateSource has a static (Create); the others are app-constructible (UWP parity).
     CppWinRTActivatableClassWithBasicFactory(CoreWetStrokeUpdateSource)
+    CppWinRTActivatableClassWithBasicFactory(InkPresenterRuler)
+    CppWinRTActivatableClassWithBasicFactory(InkPresenterProtractor)
 }
 
 #include "CoreWetStrokeUpdateSource.g.cpp"
+#include "InkPresenterRuler.g.cpp"
+#include "InkPresenterProtractor.g.cpp"

@@ -7,6 +7,8 @@
 #include "Events.h"
 #include "XcpList.h"
 
+#include <optional>
+
 class CInputManager;
 
 class CDependencyObject;
@@ -42,8 +44,9 @@ namespace ContentRootInput
 
         bool IsProcessingPointerInput() const { return m_messageBeingProcessed != nullptr; }
 
-        XINT32 GetPrimaryPointerId() const { return m_iPrimaryPointerId; }
-        void SetPrimaryPointerId(_In_ XINT32 value) { m_iPrimaryPointerId = value; }
+        std::optional<XUINT32> GetPrimaryPointerId() const { return m_primaryPointerId; }
+        void SetPrimaryPointerId(_In_ XUINT32 value) { m_primaryPointerId = value; }
+        void ClearPrimaryPointerId() { m_primaryPointerId.reset(); }
 
         xref_ptr<CPointerEventArgs>& GetPendingPointerEventArgs() { return m_pPendingPointerEventArgs; }
         void ResetPendingPointerEventArgs();
@@ -96,7 +99,7 @@ namespace ContentRootInput
         _Check_return_ HRESULT SetPointerFromPointerMessage(_In_ InputMessage *pMsg, _In_ CPointerEventArgs* pPointerEventArgs);
 
         _Check_return_ HRESULT ProcessPointerExitedState(
-            _In_ XINT32 pointerId,
+            _In_ XUINT32 pointerId,
             _In_ CPointerEventArgs* pPointerEventArgs);
 
         _Check_return_ HRESULT ProcessPointerCaptureEnterLeave(
@@ -106,7 +109,7 @@ namespace ContentRootInput
             _In_ XUINT32 pointerId,
             _In_ CPointerEventArgs *pArgs);
 
-        _Check_return_ HRESULT ReleasePointerCaptureById(_In_ XINT32 releasePointerId, _In_ ixp::IPointerPoint* pointerPoint);
+        _Check_return_ HRESULT ReleasePointerCaptureById(_In_ XUINT32 releasePointerId, _In_ ixp::IPointerPoint* pointerPoint);
 
         CInputManager& m_inputManager;
 
@@ -120,8 +123,8 @@ namespace ContentRootInput
         // This is only set when the InputMessage is being held by a stack variable, so a raw pointer is OK here.
         InputMessage* m_messageBeingProcessed = nullptr;
 
-        XINT32 m_iPrimaryPointerId = -1;
-        XINT32 m_iRightButtonPointerId = -1;
+        std::optional<XUINT32> m_primaryPointerId;
+        std::optional<XUINT32> m_rightButtonPointerId;
 
         bool m_fSawMouseLeave = true;
 

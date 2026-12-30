@@ -663,8 +663,8 @@ DCompSurface::Ensure32BitSource(
         {
             0,
             0,
-            validRgnWidth,
-            validRgnHeight
+            static_cast<XINT32>(validRgnWidth),
+            static_cast<XINT32>(validRgnHeight)
         };
 
         TextureTrace(
@@ -715,8 +715,8 @@ DCompSurface::CopySubresource(
         {
             0,
             0,
-            GetWidthWithGutters(),
-            GetHeightWithGutters()
+            static_cast<XINT32>(GetWidthWithGutters()),
+            static_cast<XINT32>(GetHeightWithGutters())
         };
 
         TextureTrace(

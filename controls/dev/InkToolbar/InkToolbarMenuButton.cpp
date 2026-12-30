@@ -125,7 +125,8 @@ void InkToolbarMenuButton::UpdateStates(bool useTransitions)
     winrt::VisualStateManager::GoToState(*this, directionState, false);
 }
 
-// UWP: set tooltip and automation name based on a localized name for the tool button.
+// UWP: set tooltip and automation name based on a localized name for the tool button. Here the name is only kept, and
+// InkToolbarMenuButtonAutomationPeer falls back to it.
 void InkToolbarMenuButton::UpdateMenuButtonToolTip()
 {
     // Guard the resource lookup (UWP used the non-throwing LOG_IF_FAILED) so a failure to load the
@@ -142,7 +143,7 @@ void InkToolbarMenuButton::UpdateMenuButtonToolTip()
     if (!localizedToolName.empty())
     {
         winrt::ToolTipService::SetToolTip(*this, winrt::box_value(localizedToolName));
-        winrt::AutomationProperties::SetName(*this, localizedToolName);
+        m_builtInName = localizedToolName;
     }
 }
 
