@@ -37,6 +37,7 @@
         <ClCompile Include="..\StickyHeaderWrapper.cpp"/>
         <ClCompile Include="..\TextBlock_Partial.cpp"/>
         <ClCompile Include="..\RichTextBlock_Partial.cpp"/>
+        <ClCompile Include="..\RichTextDocumentBridge.cpp"/>
         <ClCompile Include="..\RichTextBlockOverflow_Partial.cpp"/>
         <ClCompile Include="..\TextPointer_Partial.cpp"/>
         <ClCompile Include="..\TextElement_Partial.cpp"/>
