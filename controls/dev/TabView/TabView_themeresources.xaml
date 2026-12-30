@@ -78,6 +78,27 @@
           <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
         </LinearGradientBrush.GradientStops>
       </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushBottom" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,4">
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushLeft" MappingMode="Absolute" StartPoint="0,0" EndPoint="4,0">
+        <LinearGradientBrush.RelativeTransform>
+          <ScaleTransform ScaleX="-1" CenterX="0.5" />
+        </LinearGradientBrush.RelativeTransform>
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushRight" MappingMode="Absolute" StartPoint="0,0" EndPoint="4,0">
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Default">
       <StaticResource x:Key="TabViewBackground" ResourceKey="SubtleFillColorTransparentBrush" />
@@ -151,6 +172,27 @@
         <LinearGradientBrush.RelativeTransform>
           <ScaleTransform ScaleY="-1" CenterY="0.5" />
         </LinearGradientBrush.RelativeTransform>
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushBottom" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,4">
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushLeft" MappingMode="Absolute" StartPoint="0,0" EndPoint="4,0">
+        <LinearGradientBrush.RelativeTransform>
+          <ScaleTransform ScaleX="-1" CenterX="0.5" />
+        </LinearGradientBrush.RelativeTransform>
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushRight" MappingMode="Absolute" StartPoint="0,0" EndPoint="4,0">
         <LinearGradientBrush.GradientStops>
           <GradientStop Offset="1.0" Color="Transparent" />
           <GradientStop Offset="1.0" Color="{ThemeResource CardStrokeColorDefault}" />
@@ -234,6 +276,27 @@
           <GradientStop Offset="1.0" Color="{ThemeResource SystemColorHighlightColor}" />
         </LinearGradientBrush.GradientStops>
       </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushBottom" MappingMode="Absolute" StartPoint="0,0" EndPoint="0,4">
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource SystemColorHighlightColor}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushLeft" MappingMode="Absolute" StartPoint="0,0" EndPoint="4,0">
+        <LinearGradientBrush.RelativeTransform>
+          <ScaleTransform ScaleX="-1" CenterX="0.5" />
+        </LinearGradientBrush.RelativeTransform>
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource SystemColorHighlightColor}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
+      <LinearGradientBrush x:Key="TabViewSelectedItemBorderBrushRight" MappingMode="Absolute" StartPoint="0,0" EndPoint="4,0">
+        <LinearGradientBrush.GradientStops>
+          <GradientStop Offset="1.0" Color="Transparent" />
+          <GradientStop Offset="1.0" Color="{ThemeResource SystemColorHighlightColor}" />
+        </LinearGradientBrush.GradientStops>
+      </LinearGradientBrush>
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
   <Thickness x:Key="TabViewHeaderPadding">0,8,0,0</Thickness>
@@ -258,13 +321,24 @@
   <Thickness x:Key="TabViewItemScrollButtonPadding">7,3,7,3</Thickness>
   <Thickness x:Key="TabViewItemLeftScrollButtonContainerPadding">8,0,3,3</Thickness>
   <Thickness x:Key="TabViewItemRightScrollButtonContainerPadding">3,0,8,3</Thickness>
+  <Thickness x:Key="TabViewItemTopScrollButtonContainerPadding">0,4,0,3</Thickness>
+  <Thickness x:Key="TabViewItemBottomScrollButtonContainerPadding">0,3,0,4</Thickness>
   <x:Double x:Key="TabViewItemAddButtonWidth">32</x:Double>
   <x:Double x:Key="TabViewItemAddButtonHeight">24</x:Double>
   <x:Double x:Key="TabViewItemAddButtonFontSize">12</x:Double>
   <Thickness x:Key="TabViewItemAddButtonContainerPadding">3,0,0,3</Thickness>
+  <Thickness x:Key="TabViewItemAddButtonContainerPaddingBottom">3,3,0,0</Thickness>
+  <Thickness x:Key="TabViewItemAddButtonContainerPaddingVertical">4,3,4,3</Thickness>
   <x:Double x:Key="TabViewShadowDepth">16</x:Double>
   <Thickness x:Key="TabViewItemSeparatorMargin">0,8,0,8</Thickness>
+  <Thickness x:Key="TabViewItemVerticalSeparatorMargin">8,0,8,0</Thickness>
   <Thickness x:Key="TabViewItemBorderThickness">1</Thickness>
   <Thickness x:Key="TabViewSelectedItemBorderThickness">1,1,1,0</Thickness>
+  <Thickness x:Key="TabViewSelectedItemBorderThicknessBottom">1,0,1,1</Thickness>
+  <Thickness x:Key="TabViewSelectedItemBorderThicknessLeft">1,1,0,1</Thickness>
+  <Thickness x:Key="TabViewSelectedItemBorderThicknessRight">0,1,1,1</Thickness>
   <Thickness x:Key="TabViewSelectedItemHeaderMargin">-1,0,-1,1</Thickness>
+  <Thickness x:Key="TabViewSelectedItemHeaderMarginBottom">-1,1,-1,0</Thickness>
+  <Thickness x:Key="TabViewSelectedItemHeaderMarginLeft">0,-1,1,-1</Thickness>
+  <Thickness x:Key="TabViewSelectedItemHeaderMarginRight">1,-1,0,-1</Thickness>
 </ResourceDictionary>

@@ -19,6 +19,7 @@ public:
     winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface);
     hstring GetClassNameCore();
     winrt::AutomationControlType GetAutomationControlTypeCore();
+    winrt::AutomationOrientation GetOrientationCore();
 
     // ISelectionProvider
     bool CanSelectMultiple();

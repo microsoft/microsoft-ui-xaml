@@ -60,28 +60,22 @@ void TabViewListView::PrepareContainerForItemOverride(const winrt::DependencyObj
     const auto itemContainer = element.as<winrt::TabViewItem>();
     const auto tvi = winrt::get_self<TabViewItem>(itemContainer);
 
-    // Due to virtualization, a TabViewItem might be recycled to display a different tab data item.
-    // In that case, there is no need to set the TabWidthMode of the TabViewItem or its parent TabView
-    // as they are already set correctly here.
-    //
-    // We know we are currently looking at a TabViewItem being recycled if its parent TabView has already been set.
-    auto parentTabView = tvi->GetParentTabView();
-
-    if (!parentTabView)
+    // Always resolve the current TabView owner so tabs moved between live TabViews or
+    // reinserted after owner property changes receive up-to-date modes and placement.
+    if (const auto currentTabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
     {
-        if (const auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
+        auto currentTabViewImpl = winrt::get_self<TabView>(currentTabView);
+        if (tvi->GetParentTabView() != currentTabView)
         {
-            tvi->OnTabViewWidthModeChanged(tabView.TabWidthMode());
-            tvi->SetParentTabView(tabView);
-
-            parentTabView = tabView;
+            tvi->SetParentTabView(currentTabView);
         }
-    }
 
-    if (parentTabView)
-    {
-        auto parentTabViewImpl = winrt::get_self<TabView>(parentTabView);
-        parentTabViewImpl->UpdateTabWidths();
+        tvi->OnTabViewWidthModeChanged(currentTabView.TabWidthMode());
+        tvi->OnCloseButtonOverlayModeChanged(currentTabView.CloseButtonOverlayMode());
+        tvi->OnTabStripPlacementChanged(currentTabViewImpl->GetTabStripPlacement());
+
+        currentTabViewImpl->UpdateItemsPanelOrientation();
+        currentTabViewImpl->UpdateTabWidths();
     }
 
     __super::PrepareContainerForItemOverride(element, item);
@@ -98,13 +92,19 @@ void TabViewListView::OnContainerContentChanging(const winrt::IInspectable& send
 
 void TabViewListView::UpdateBottomBorderVisualState()
 {
+    bool isVertical = false;
+    if (const auto tabView = SharedHelpers::GetAncestorOfType<winrt::TabView>(winrt::VisualTreeHelper::GetParent(*this)))
+    {
+        isVertical = winrt::get_self<TabView>(tabView)->IsVerticalTabStrip();
+    }
+
     winrt::VisualStateManager::GoToState(
         *this,
-        (SelectedIndex() == 0) ? L"LeftBottomBorderLineShort" : L"LeftBottomBorderLineNormal",
+        (!isVertical && SelectedIndex() == 0) ? L"LeftBottomBorderLineShort" : L"LeftBottomBorderLineNormal",
         false /*useTransitions*/);
 
     winrt::VisualStateManager::GoToState(
         *this,
-        (SelectedIndex() == (int)(Items().Size() - 1)) ? L"RightBottomBorderLineShort" : L"RightBottomBorderLineNormal",
+        (!isVertical && SelectedIndex() == (int)(Items().Size() - 1)) ? L"RightBottomBorderLineShort" : L"RightBottomBorderLineNormal",
         false /*useTransitions*/);
 }

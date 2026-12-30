@@ -48,6 +48,7 @@ public:
     void RaiseRequestClose(TabViewTabCloseRequestedEventArgs const& args);
     void OnTabViewWidthModeChanged(winrt::TabViewWidthMode const& mode);
     void OnCloseButtonOverlayModeChanged(winrt::TabViewCloseButtonOverlayMode const& mode);
+    void OnTabStripPlacementChanged(winrt::TabViewTabStripPlacement const& placement);
 
     winrt::TabView GetParentTabView();
     void SetParentTabView(winrt::TabView const& tabView);
@@ -64,6 +65,9 @@ private:
     void OnHeaderChanged();
     void OnIconSourceChanged();
     void UpdateWidthModeVisualState();
+    void UpdateTabStripPlacementVisualState();
+    void UpdateSelectedBorderVisualState();
+    void UpdateCornerRadius();
     void UpdateDragDropVisualState(bool isVisible);
 
     void OnSizeChanged(const winrt::IInspectable&, const winrt::SizeChangedEventArgs& args);
@@ -73,6 +77,7 @@ private:
 
     void OnIsSelectedPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
     void OnForegroundPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
+    void OnCornerRadiusPropertyChanged(const winrt::DependencyObject&, const winrt::DependencyProperty&);
 
     void OnTabDragStarting(const winrt::IInspectable& sender, const winrt::TabViewTabDragStartingEventArgs& args);
     void OnTabDragCompleted(const winrt::IInspectable& sender, const winrt::TabViewTabDragCompletedEventArgs& args);
@@ -95,14 +100,17 @@ private:
     bool m_isPointerOver = false;
     bool m_isCheckingforDrag = false;
     bool m_firstTimeSettingToolTip{ true };
+    bool m_hasCustomCornerRadius{ false };
 
     tracker_ref<winrt::Path> m_selectedBackgroundPath{ this };
     tracker_ref<winrt::Button> m_closeButton{ this };
     tracker_ref<winrt::ToolTip> m_toolTip{ this };
     tracker_ref<winrt::ContentPresenter> m_headerContentPresenter{ this };
+    tracker_ref<winrt::Grid> m_tabContainer{ this };
 
     winrt::TabViewWidthMode m_tabViewWidthMode{ winrt::TabViewWidthMode::Equal };
     winrt::TabViewCloseButtonOverlayMode m_closeButtonOverlayMode{ winrt::TabViewCloseButtonOverlayMode::Auto };
+    winrt::TabViewTabStripPlacement m_tabStripPlacement{ winrt::TabViewTabStripPlacement::Top };
 
     winrt::FrameworkElement::SizeChanged_revoker m_selectedBackgroundPathSizeChangedRevoker{};
     winrt::ButtonBase::Click_revoker m_closeButtonClickRevoker{};
@@ -133,5 +141,13 @@ private:
     static constexpr std::wstring_view s_selectedBackgroundPathName{ L"SelectedBackgroundPath" };
     static constexpr std::wstring_view s_contentPresenterName{ L"ContentPresenter" };
     static constexpr std::wstring_view s_closeButtonName{ L"CloseButton" };
+    static constexpr std::wstring_view s_tabContainerName{ L"TabContainer" };
     static constexpr std::wstring_view s_tabDragVisualContainer{ L"TabDragVisualContainer" };
+    static constexpr std::wstring_view s_tabStripTopStateName{ L"TabStripTop"sv };
+    static constexpr std::wstring_view s_tabStripBottomStateName{ L"TabStripBottom"sv };
+    static constexpr std::wstring_view s_tabStripLeftStateName{ L"TabStripLeft"sv };
+    static constexpr std::wstring_view s_tabStripRightStateName{ L"TabStripRight"sv };
+    static constexpr std::wstring_view s_unselectedBorderStateName{ L"UnselectedBorder"sv };
+    static constexpr std::wstring_view s_selectedBorderTopStateName{ L"SelectedBorderTop"sv };
+    static constexpr std::wstring_view s_selectedBorderNonTopStateName{ L"SelectedBorderNonTop"sv };
 };
