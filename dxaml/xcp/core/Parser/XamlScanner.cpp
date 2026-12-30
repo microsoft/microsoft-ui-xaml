@@ -867,7 +867,11 @@ _Check_return_ HRESULT XamlScanner::PreProcessAttributes()
     // conditional namespace.
     for (auto& xamlNamespace : m_unresolvedConditionalNamespaces)
     {
-        xamlNamespace->ResolveConditionalPredicate(m_ParserContext);
+        try
+        {
+            xamlNamespace->ResolveConditionalPredicate(m_ParserContext);
+        }
+        CATCH_RETURN();
     }
     m_unresolvedConditionalNamespaces.clear();
 
