@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (c) Microsoft Corporation.
+ Licensed under the MIT License. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <Sdk Name="Microsoft.Build.CentralPackageVersions" Version="2.0.1" />
+  <Import Project="$(CommonFilesPath)ClassLibraryPreamble.cs.props" />
+
+  <!-- EnumLibCS compiled with EnableTypedEnumCreateFromString. The normal test build compiles its generated
+       XamlTypeInfo.g.cs; CodegenTests.Codegen_CSharpTypedEnumProvider runs the built provider. -->
+  <PropertyGroup>
+    <RootNamespace>EnumLibCS</RootNamespace>
+    <AssemblyName>TypedEnumLibCS</AssemblyName>
+    <!-- GH #7633: the opt-in under test. -->
+    <EnableTypedEnumCreateFromString>true</EnableTypedEnumCreateFromString>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\EnumLib\EnumHolder.cs" Link="EnumHolder.cs" />
+    <Compile Include="..\EnumLib\EnumPage.xaml.cs" Link="EnumPage.xaml.cs" />
+  </ItemGroup>
+
+</Project>
