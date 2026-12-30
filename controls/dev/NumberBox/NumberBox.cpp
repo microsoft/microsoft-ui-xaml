@@ -10,7 +10,6 @@
 #include "ResourceAccessor.h"
 #include "Utils.h"
 #include "winnls.h"
-#include <cwctype>
 
 static constexpr wstring_view c_numberBoxHeaderName{ L"HeaderContentPresenter"sv };
 static constexpr wstring_view c_numberBoxDownButtonName{ L"DownSpinButton"sv };
@@ -433,21 +432,28 @@ void NumberBox::UpdateLimitTexts()
     });
     m_updatingLimitTexts = true;
 
+    auto formatPlainLimit = [](double limit) -> winrt::hstring
+    {
+        auto text = winrt::to_hstring(limit);
+        return (!text.empty() && ::IsCharAlphaW(text.front())) ? L" " + text : text;
+    };
+
     constexpr int c_maxPasses = 4;
+    bool converged = false;
     for (int pass = 0; pass < c_maxPasses; ++pass)
     {
         m_limitTextsDirty = false;
 
         const double min = Minimum();
         winrt::hstring minText = min == -std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(min);
-        if (m_limitTextsDirty && pass + 1 < c_maxPasses)
+        if (m_limitTextsDirty)
         {
             continue;
         }
 
         const double max = Maximum();
         winrt::hstring maxText = max == std::numeric_limits<double>::max() ? winrt::hstring{} : FormatLimit(max);
-        if (m_limitTextsDirty && pass + 1 < c_maxPasses)
+        if (m_limitTextsDirty)
         {
             continue;
         }
@@ -457,8 +463,20 @@ void NumberBox::UpdateLimitTexts()
         ReevaluateForwardedUIAProperties();
         if (!m_limitTextsDirty)
         {
+            converged = true;
             break;
         }
+    }
+
+    if (!converged)
+    {
+        // Retries exhausted while formatting kept mutating limits; publish a formatter-free
+        // snapshot of the current limits rather than committing a superseded pass.
+        const double min = Minimum();
+        const double max = Maximum();
+        m_minimumText = min == -std::numeric_limits<double>::max() ? winrt::hstring{} : formatPlainLimit(min);
+        m_maximumText = max == std::numeric_limits<double>::max() ? winrt::hstring{} : formatPlainLimit(max);
+        ReevaluateForwardedUIAProperties();
     }
 }
 
@@ -483,7 +501,7 @@ winrt::hstring NumberBox::FormatLimit(double limit)
     }
 
     // Keep a text like "kr 5,00" apart from the word before it.
-    return std::iswalpha(text.front()) ? L" " + text : text;
+    return ::IsCharAlphaW(text.front()) ? L" " + text : text;
 }
 
 void NumberBox::UpdateVisualStateForIsEnabledChange()

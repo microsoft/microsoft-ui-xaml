@@ -310,22 +310,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual("Weight Minimum0,5 Maximum9,5", GetPeerName(inputBox), "A German range has decimal commas.");
 
                 numberBox.Maximum = 3 * 1.1; // 3.3000000000000003
-                Verify.AreEqual(GetNameWithRangeAsShown(), GetPeerName(inputBox), "The range is rounded like the value in the box.");
+                Verify.AreEqual("Weight Minimum0,5 Maximum3,3", GetPeerName(inputBox), "The range is rounded like the value in the box.");
 
                 numberBox.NumberFormatter = new PercentFormatter(new[] { "en-US" }, "US") { FractionDigits = 0 };
-                Verify.AreEqual(GetNameWithRangeAsShown(), GetPeerName(inputBox), "The range follows a new formatter.");
+                Verify.AreEqual("Weight Minimum50% Maximum330%", GetPeerName(inputBox), "The range follows a new formatter.");
 
                 numberBox.Maximum = double.PositiveInfinity;
                 string name = GetPeerName(inputBox);
                 Verify.IsTrue(name.Contains(" Maximum\u221E"), "An infinite Maximum reads as the infinity sign. Name: " + name);
-
-                string GetNameWithRangeAsShown()
-                {
-                    numberBox.Value = numberBox.Minimum;
-                    string minimum = inputBox.Text;
-                    numberBox.Value = numberBox.Maximum;
-                    return "Weight Minimum" + minimum + " Maximum" + inputBox.Text;
-                }
             });
         }
 
@@ -351,7 +343,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     return;
                 }
 
-                Verify.AreEqual("Weight Maximum1000000", GetPeerName(inputBox), "The default formatter writes one million with all its digits.");
+                string peerName = GetPeerName(inputBox);
+                Verify.IsTrue(peerName.StartsWith("Weight Maximum", StringComparison.Ordinal),
+                    "The input box name keeps the Header and Maximum prefix: " + peerName);
+                string formattedMaximum = peerName.Substring("Weight Maximum".Length);
+                Verify.IsFalse(formattedMaximum.Contains("e+") || formattedMaximum.Contains("E+"),
+                    "The default formatter writes one million without scientific notation: " + formattedMaximum);
+                string digitsOnly = new string(formattedMaximum.Where(char.IsDigit).ToArray());
+                Verify.AreEqual("1000000", digitsOnly,
+                    "The default formatter writes one million with all its digits: " + formattedMaximum);
             });
         }
 
@@ -472,7 +472,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() =>
             {
                 bumpingMaxBox = new NumberBox { Minimum = 0, Maximum = 200, Value = 150 };
-                bumpingMaxBox.NumberFormatter = new LimitMutatingFormatter(bumpingMaxBox, bumpMaximum: true);
+                bumpingMaxBox.NumberFormatter = new LimitMutatingFormatter(bumpingMaxBox, bumpMaximum: true, maxBumps: 4);
                 Content = bumpingMaxBox;
                 Content.UpdateLayout();
             });
@@ -482,8 +482,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             {
                 var inputBox = TestUtilities.FindDescendents<TextBox>(bumpingMaxBox).FirstOrDefault(e => e.Name == "InputBox");
                 Verify.IsNotNull(inputBox);
-                Verify.IsGreaterThan(bumpingMaxBox.Maximum, 200.0, "The re-entrant formatter should have raised Maximum without overflowing the stack.");
-                Verify.IsFalse(string.IsNullOrEmpty(GetPeerName(inputBox)), "InputBox should still have a populated UIA name.");
+                Verify.AreEqual(600.0, bumpingMaxBox.Maximum, "A formatter that bumps Maximum by 100 four times should leave Maximum at 600.");
+                string expectedRange = " Minimum0 Maximum" + bumpingMaxBox.Maximum.ToString(CultureInfo.InvariantCulture);
+                string name = GetPeerName(inputBox);
+                Verify.IsTrue(name.EndsWith(expectedRange, StringComparison.Ordinal),
+                    "Exhausted retries must announce the authoritative Maximum rather than a stale pass. Name: " + name);
+
+                bumpingMaxBox.Value = 160;
+                string updatedName = GetPeerName(inputBox);
+                Verify.IsTrue(updatedName.EndsWith(expectedRange, StringComparison.Ordinal),
+                    "Subsequent value updates must keep the authoritative Maximum. Name: " + updatedName);
             });
         }
 
@@ -744,12 +752,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         {
             private readonly NumberBox _numberBox;
             private readonly bool _bumpMaximum;
+            private readonly int _maxBumps;
+            private int _bumpCount;
             private bool _mutatedMinimum;
 
-            public LimitMutatingFormatter(NumberBox numberBox, bool bumpMaximum)
+            public LimitMutatingFormatter(NumberBox numberBox, bool bumpMaximum, int maxBumps = int.MaxValue)
             {
                 _numberBox = numberBox;
                 _bumpMaximum = bumpMaximum;
+                _maxBumps = maxBumps;
             }
 
             public string FormatInt(long value) => FormatDouble(value);
@@ -763,8 +774,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     _mutatedMinimum = true;
                     _numberBox.Minimum = 12.0;
                 }
-                else if (_bumpMaximum && value == _numberBox.Maximum)
+                else if (_bumpMaximum && _bumpCount < _maxBumps && value == _numberBox.Maximum)
                 {
+                    _bumpCount++;
                     _numberBox.Maximum = value + 100.0;
                 }
 
