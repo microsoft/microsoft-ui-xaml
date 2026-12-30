@@ -131,6 +131,22 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that SelectedValuePath property behaves as expected")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxTextShowsDisplayMemberOfClickedItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking an item of an Editable ComboBox whose items do not implement ICustomPropertyProvider shows the item's DisplayMemberPath value in the TextBox right away.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxCommitsTypedDisplayMemberText)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that typing the DisplayMemberPath value of an item that does not implement ICustomPropertyProvider and pressing Enter selects that item.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxTextShowsDisplayMemberOfCustomPropertyProviderItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking an item of an Editable ComboBox whose items implement ICustomPropertyProvider shows the item's DisplayMemberPath value in the TextBox.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableComboBoxTextIgnoresDisplayMemberPathOfComboBoxItem)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking a ComboBoxItem item of an Editable ComboBox with DisplayMemberPath set shows the item's content in the TextBox, as the drop-down does.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateCustomizedPaddingWithTouch)
             TEST_METHOD_PROPERTY(L"Description", L"Validates the customized padding on the ComboBoxItem with touch.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
@@ -460,6 +476,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void DoValidateDropdownPlacement(xaml::VerticalAlignment verticalAlignment, xaml::HorizontalAlignment horizontalAlignment, bool useWideItems, int rotationAngle, xaml::FlowDirection flowDirection, bool expectOutside);
 
         xaml_controls::ComboBox^ SetupComboBoxCustomizedPaddingTest();
+
+        void ClickItemAndVerifyEditableText(xaml_controls::ComboBox^ comboBox, int index, Platform::String^ expectedText, Platform::String^ expectedValue);
 
         void ValidateComboBoxItemPadding(xaml_controls::ComboBox^ comboBox, ComboBoxHelper::OpenMethod openMethod);
 
