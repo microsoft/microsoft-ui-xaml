@@ -114,6 +114,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"The same unknown member in a false conditional namespace on two elements is ignored for both, on both parser routes.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyPrefixedXamlWithoutDefaultNamespace)
+            TEST_METHOD_PROPERTY(L"Description", L"Prefixed XAML without a default xmlns parses valid attributes and throws a catchable error on unknown attributes instead of crashing.")
+        END_TEST_METHOD()
+
     };
 
 } } } } } }

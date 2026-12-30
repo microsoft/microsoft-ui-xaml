@@ -817,7 +817,7 @@ _Check_return_ HRESULT XamlPullParser::Logic_StartMember(
     // retrieve the conditional predicate so it can be stored on the resulting XamlNode
     std::shared_ptr<Parser::XamlPredicateAndArgs> conditionalPredicate;
     std::shared_ptr<XamlNamespace> xamlNamespace = m_ParserContext->FindNamespaceByPrefix(xmlnsPrefix);
-    if (xamlNamespace->IsConditional())
+    if (xamlNamespace && xamlNamespace->IsConditional())
     {
         conditionalPredicate = xamlNamespace->get_XamlPredicateAndArgs();
         m_ParserContext->set_CurrentInConditionalProperty(true);
@@ -962,7 +962,7 @@ _Check_return_ HRESULT XamlPullParser::Logic_StartObject(
     // emit a XamlNode containing the associated conditional predicate
     std::shared_ptr<Parser::XamlPredicateAndArgs> conditionalPredicate;
     std::shared_ptr<XamlNamespace> xamlNamespace = m_ParserContext->FindNamespaceByPrefix(xmlnsPrefix);
-    if (xamlNamespace->IsConditional())
+    if (xamlNamespace && xamlNamespace->IsConditional())
     {
         conditionalPredicate = xamlNamespace->get_XamlPredicateAndArgs();
         m_ParserContext->set_CurrentInConditionalElement(true);

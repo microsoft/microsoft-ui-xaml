@@ -1103,4 +1103,46 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         VerifyPanelOfTextBlocks(results, expectedStrings);
     }
 
+    void ConditionalXamlTests::VerifyPrefixedXamlWithoutDefaultNamespace()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Valid element with unprefixed attribute and no default xmlns must parse cleanly on both routes.
+        auto textBlocks = LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='Hello'/>");
+        VERIFY_ARE_EQUAL(2u, textBlocks.size());
+        RunOnUIThread([&]()
+        {
+            for (const auto& tb : textBlocks)
+            {
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"Hello"), tb->Text);
+            }
+        });
+
+        // Nested element with prefixed attached property and unprefixed property must also parse cleanly.
+        auto grids = LoadXamlHelper<xaml_controls::Grid>(
+            L"<w:Grid xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+            L"  <w:TextBlock w:Grid.Row='1' Text='Nested'/>"
+            L"</w:Grid>");
+        VERIFY_ARE_EQUAL(2u, grids.size());
+        RunOnUIThread([&]()
+        {
+            for (const auto& grid : grids)
+            {
+                VERIFY_ARE_EQUAL(1u, grid->Children->Size);
+                auto tb = safe_cast<xaml_controls::TextBlock^>(grid->Children->GetAt(0));
+                VERIFY_ARE_EQUAL(1, xaml_controls::Grid::GetRow(tb));
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"Nested"), tb->Text);
+            }
+        });
+
+        // Unprefixed attached property without a default namespace or unknown attribute must throw, not crash.
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Grid.Row='1'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' DoesNotExist='1'/>",
+            true /* errorExpected */);
+    }
+
 } } } } } }
