@@ -37,6 +37,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         public static void Setup(TestContext context) { }
 
         [TestMethod]
+        public void VerifyActualThemeCallbackAfterSubtreeEnter()
+        {
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var root = new Grid();
+                    MUXControlsTestApp.App.TestContentRoot = root;
+                    var child = new Grid();
+                    var descendant = new Border();
+                    child.Children.Add(descendant);
+                    var expected = child.ActualTheme == ElementTheme.Dark ? ElementTheme.Light : ElementTheme.Dark;
+                    root.RequestedTheme = expected;
+                    var notified = false;
+                    var token = child.RegisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, (sender, property) =>
+                    {
+                        notified = true;
+                        Verify.AreEqual(expected, descendant.ActualTheme);
+                        child.Children.Remove(descendant);
+                        Verify.IsNull(VisualTreeHelper.GetParent(descendant));
+                    });
+                    try
+                    {
+                        root.Children.Add(child);
+                        Verify.IsTrue(notified);
+                    }
+                    finally
+                    {
+                        child.UnregisterPropertyChangedCallback(FrameworkElement.ActualThemeProperty, token);
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() => MUXControlsTestApp.App.TestContentRoot = null);
+                IdleSynchronizer.TryWait();
+            }
+        }
+
+        [TestMethod]
         public void VerifyActualThemeOneWayXBindUpdates()
         {
             MUXControlsTestApp.ActualThemeBindingPage page = null;
