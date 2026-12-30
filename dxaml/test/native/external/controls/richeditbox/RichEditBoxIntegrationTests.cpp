@@ -749,6 +749,39 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             auto rtBlankPara = safe_cast<xaml_docs::Paragraph^>(rtb->Blocks->GetAt(1));
             VERIFY_ARE_EQUAL(0u, rtBlankPara->Inlines->Size);
             VERIFY_IS_TRUE(std::abs(rtBlankPara->FontSize - 32.0) < 0.5);
+
+            // 8) Inserting blocks ending in an empty paragraph into bold/colored text preserves the next char's format (#5100330165)
+            editBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"LineA\rLineB");
+            auto extractedWithBreak = editBox->GetRangeAsBlocks(0, 6); // "LineA\r" -> [Paragraph("LineA"), empty Paragraph]
+            VERIFY_ARE_EQUAL(2u, extractedWithBreak->Size);
+
+            editBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"TargetText");
+            auto styledRange = editBox->Document->GetRange(0, 10);
+            styledRange->CharacterFormat->Bold = Microsoft::UI::Text::FormatEffect::On;
+            styledRange->CharacterFormat->Size = 18.0f;
+            styledRange->CharacterFormat->ForegroundColor = Microsoft::UI::ColorHelper::FromArgb(255, 210, 40, 60);
+
+            editBox->ReplaceRangeWithBlocks(6, 6, extractedWithBreak);
+            // "TargetLineA\rText": 'T' of "Text" is at offset 12
+            auto afterEmptyChar = editBox->Document->GetRange(12, 13);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::FormatEffect::On, afterEmptyChar->CharacterFormat->Bold);
+            VERIFY_IS_TRUE(std::abs(afterEmptyChar->CharacterFormat->Size - 18.0f) < 0.5f);
+            VERIFY_ARE_EQUAL(210, afterEmptyChar->CharacterFormat->ForegroundColor.R);
+            VERIFY_ARE_EQUAL(40, afterEmptyChar->CharacterFormat->ForegroundColor.G);
+            VERIFY_ARE_EQUAL(60, afterEmptyChar->CharacterFormat->ForegroundColor.B);
+
+            // 9) RTL paragraph inside an LTR RichEditBox preserves Right alignment on round-trip (#5100330179)
+            editBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"RtlInLtr");
+            auto rtlInLtrRange = editBox->Document->GetRange(0, 8);
+            rtlInLtrRange->ParagraphFormat->RightToLeft = Microsoft::UI::Text::FormatEffect::On;
+            rtlInLtrRange->ParagraphFormat->Alignment = Microsoft::UI::Text::ParagraphAlignment::Right;
+
+            auto rtlInLtrBlocks = editBox->GetRangeAsBlocks(0, 8);
+            VERIFY_ARE_EQUAL(1u, rtlInLtrBlocks->Size);
+            VERIFY_ARE_EQUAL(xaml::TextAlignment::Right, safe_cast<xaml_docs::Paragraph^>(rtlInLtrBlocks->GetAt(0))->TextAlignment);
+
+            editBox->ReplaceRangeWithBlocks(0, 8, rtlInLtrBlocks);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::ParagraphAlignment::Right, editBox->Document->GetRange(0, 8)->ParagraphFormat->Alignment);
         });
     }
 

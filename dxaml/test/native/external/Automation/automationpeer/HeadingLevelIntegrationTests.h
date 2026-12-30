@@ -37,6 +37,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validate the case where UIA asks for HeadingLevel on an element not providing a value for HeadingLevel")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyContentPresenterForwardsHeadingLevelToDefaultTextBlock)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that HeadingLevel set on a ContentPresenter reaches the TextBlock it creates for string content, including later changes")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyContentPresenterDoesNotForwardHeadingLevelToAppTemplateTextBlock)
+            TEST_METHOD_PROPERTY(L"Description", L"Validate that a ContentPresenter's HeadingLevel never reaches a TextBlock from an app ContentTemplate, also while that ContentTemplate is being cleared")
+        END_TEST_METHOD()
+
     private:
         enum TestCase
         {
@@ -91,6 +99,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         private:
             CustomButtonAP^ m_ap;
             TestCase m_tc;
+        };
+
+        // Changes the container's HeadingLevel from inside SelectTemplate, then picks the default template.
+        [wf::Metadata::WebHostHidden]
+        ref class HeadingLevelChangingSelector sealed : public xaml_controls::DataTemplateSelector
+        {
+        public:
+            xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item) override
+            {
+                return nullptr;
+            }
+
+            xaml::DataTemplate^ SelectTemplateCore(Platform::Object^ item, xaml::DependencyObject^ container) override
+            {
+                if (container != nullptr)
+                {
+                    xaml_automation::AutomationProperties::SetHeadingLevel(container, xaml_automation_peers::AutomationHeadingLevel::Level5);
+                }
+                return nullptr;
+            }
         };
 
         void VerifyAutomationPropertiesMarkup(TestCase test);

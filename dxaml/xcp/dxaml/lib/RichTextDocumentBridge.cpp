@@ -310,15 +310,11 @@ namespace
         _In_ bool isControlRtl,
         _In_ DirectUI::Paragraph* pParagraph)
     {
-        mut::FormatEffect rtlEffect = mut::FormatEffect_Undefined;
-        const bool isRtl = isControlRtl ||
-            (SUCCEEDED(pParaFormat->get_RightToLeft(&rtlEffect)) && rtlEffect == mut::FormatEffect_On);
-
         mut::ParagraphAlignment alignment = mut::ParagraphAlignment_Undefined;
         if (SUCCEEDED(pParaFormat->get_Alignment(&alignment)) &&
             alignment != mut::ParagraphAlignment_Undefined)
         {
-            IFC_RETURN(pParagraph->put_TextAlignment(MapParagraphAlignmentToTextAlignment(alignment, isRtl)));
+            IFC_RETURN(pParagraph->put_TextAlignment(MapParagraphAlignmentToTextAlignment(alignment, isControlRtl)));
         }
 
         FLOAT firstLineIndent = 0.0f;
@@ -1319,9 +1315,9 @@ namespace DirectUI
                 IFC_RETURN(spCursorRange->get_EndPosition(&paraEnd));
                 if (paraStart > paraEnd) { paraStart = paraEnd; }
 
-                // If the final block is empty (blank paragraph), apply its character formatting
-                // to the trailing EOP so font size / line height survive round trips.
-                if (isLast && paraStart == paraEnd)
+                // If the final block is empty (blank paragraph) and sits at a paragraph break,
+                // apply its character formatting to that EOP without touching following text.
+                if (isLast && paraStart == paraEnd && endsAtParaBoundary && IsCharParagraphBreak(pDocument, paraEnd))
                 {
                     ctl::ComPtr<mut::ITextRange> spEopRange;
                     IFC_RETURN(pDocument->GetRange(paraEnd, paraEnd + 1, &spEopRange));
