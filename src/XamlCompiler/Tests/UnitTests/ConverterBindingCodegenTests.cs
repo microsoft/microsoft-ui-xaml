@@ -282,6 +282,17 @@ namespace UnitTests
                 @"\}");
         }
 
+        // ConvertBack can clear or replace an object on the path, so the object to write to is read before the call.
+        [TestMethod]
+        [DataRow(nameof(CodeGenLanguage.CSharp), @"var (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource) = this\.dataRoot;\s*object \w+ = this\.LookupConverter\([^;]*ConvertBack\([^{]*\{\s*\1\.StringProperty = ")]
+        [DataRow(nameof(CodeGenLanguage.VisualBasic), @"Dim (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource) As [\w.]+ = Me\.dataRoot\s*Dim \w+ As Object = Me\.LookupConverter\([^\r\n]*ConvertBack\([^\r\n]*\s*If [^\r\n]* Then\s*\1\.StringProperty = ")]
+        [DataRow(nameof(CodeGenLanguage.Cpp), @"auto (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource) = this->GetDataRoot\(\);\s*::Platform::Object\^ \w+ = this->LookupConverter\([^;]*ConvertBack\([^{]*\{\s*\1->StringProperty = ")]
+        [DataRow(nameof(CodeGenLanguage.CppWinRT), @"auto (obj\d+_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource) = GetDataRoot\(\);\s*::winrt::Windows::Foundation::IInspectable \w+ = LookupConverter\([^;]*ConvertBack\([^;]*;\s*if \([^{]*\{\s*\1\.StringProperty\(")]
+        public void ConvertBack_SourceObjectIsReadBeforeTheCall(string language, string pattern)
+        {
+            AssertGenerated(GenerateBindings(TwoWayText, Enum.Parse<CodeGenLanguage>(language)), pattern);
+        }
+
         [TestMethod]
         public void ConvertBack_UnsetValueIsNotWrittenToObjectSource()
         {
