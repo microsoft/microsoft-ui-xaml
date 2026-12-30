@@ -6,7 +6,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading;
 using Windows.Foundation;
+using Windows.Foundation.Collections;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -14,6 +16,7 @@ using Microsoft.UI.Xaml.Automation.Provider;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Markup;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests.Common;
 using Common;
 
 using WEX.TestExecution;
@@ -24,7 +27,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
 {
     // PipsPager behaviors that need no real input: MaxVisiblePips and pip style changes after the template is applied,
     // selection clamping, re-templated pagers (no repeater / no usable pip template / always-enabled navigation
-    // buttons), replacing the repeater layout and the automation peer's name and selection.
+    // buttons), replacing the repeater layout, the automation peer's name and selection, and the reuse and lifetime of pips
+    // when NumberOfPages changes.
     [TestClass]
     public partial class PipsPagerCoverageTests : ApiTestBase
     {
@@ -572,6 +576,215 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 Verify.AreEqual(2, noPeerPipsPager.SelectedPageIndex, "Precondition: page 3 is selected.");
                 VerifySelectionIsEmpty(noPeerPipsPager, "A selected pip without an automation peer cannot be reported as the UIA selection.");
             });
+        }
+
+        // Scenario: show a PipsPager, change NumberOfPages, then remove the pager from the tree and release it.
+        // Expected: the pager, its ItemsRepeater and all the pips are destroyed without a garbage collection.
+        // The regression this catches: the RecyclePool of the pager's item template keeps the pips of the removed pages alive,
+        //           and with them the ItemsRepeater. A garbage collection can break that reference cycle, but an app without a
+        //           garbage collector, for example a C++ app, leaks them.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a PipsPager and all its pips are destroyed without a garbage collection after NumberOfPages was lowered.")]
+        public void VerifyPipsAreDestroyedAfterNumberOfPagesIsLowered()
+        {
+            VerifyPipsAreDestroyed(8);
+            VerifyPipsAreDestroyed(8, 2);
+            VerifyPipsAreDestroyed(8, 0);
+            VerifyPipsAreDestroyed(8, 2, 5);
+        }
+
+        private void VerifyPipsAreDestroyed(params int[] numberOfPages)
+        {
+            const int maxAttempts = 5;
+            string description = "NumberOfPages " + string.Join(", ", numberOfPages);
+            Log.Comment(description);
+
+            for (int attempt = 1; attempt <= maxAttempts; attempt++)
+            {
+                string aliveElements = GetAliveElementsAfterRemovingPager(numberOfPages, out bool garbageCollectionRan);
+                Verify.AreEqual(string.Empty, aliveElements, $"{description}: no element should be alive after the pager is removed.");
+
+                // Something else in the process can start a garbage collection, and that could hide the leak. Then try again.
+                if (!garbageCollectionRan || aliveElements.Length > 0)
+                {
+                    return;
+                }
+            }
+
+            Verify.Fail($"{description}: a garbage collection ran in all {maxAttempts} attempts.");
+        }
+
+        private string GetAliveElementsAfterRemovingPager(int[] numberOfPages, out bool garbageCollectionRan)
+        {
+            var markers = new List<LifetimeMarker>();
+
+            string GetAliveElements()
+            {
+                string alive = string.Empty;
+                RunOnUI(() => alive = string.Join(", ", markers.Where(marker => marker.IsElementAlive).Select(marker => marker.Name)));
+                return alive;
+            }
+
+            try
+            {
+                RunOnUI(() =>
+                {
+                    Content = new PipsPager() { NumberOfPages = numberOfPages[0], MaxVisiblePips = numberOfPages[0] };
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUI(() =>
+                {
+                    AttachLifetimeMarkers((PipsPager)Content, markers);
+                    ChangeNumberOfPages((PipsPager)Content, numberOfPages.Skip(1));
+                });
+                IdleSynchronizer.Wait();
+
+                // Release the managed wrappers now, so that only native references are left when the pager is removed.
+                CollectGarbage();
+                CollectGarbage();
+                Verify.AreEqual(string.Join(", ", markers.Select(marker => marker.Name)), GetAliveElements(), "All elements should be alive while the pager is in the tree.");
+
+                int collectionCount = GC.CollectionCount(0);
+                RunOnUI(() => Content = null);
+                IdleSynchronizer.Wait();
+
+                string aliveElements = GetAliveElements();
+                for (int i = 0; i < 20 && aliveElements.Length > 0; i++)
+                {
+                    Thread.Sleep(100);
+                    aliveElements = GetAliveElements();
+                }
+
+                garbageCollectionRan = GC.CollectionCount(0) != collectionCount;
+                return aliveElements;
+            }
+            finally
+            {
+                RunOnUI(() => markers.ForEach(marker => marker.Dispose()));
+            }
+        }
+
+        // Scenario: lower NumberOfPages below the selected page, let a garbage collection run, then raise it again.
+        // Expected: the last remaining page is selected. The removed pips are reused for the new pages, and look and behave
+        //           like new ones. For example, the pip that was selected before isn't shown as selected.
+        // It doesn't lower to 0 pages. The viewport of the pips is empty then, and raising the number again after that fails an
+        // assertion about it in debug builds of the XAML framework.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that lowering and raising NumberOfPages reuses the pips and shows them with the right selection.")]
+        public void VerifyPipsAfterNumberOfPagesIsLoweredAndRaised()
+        {
+            RunOnUI(() =>
+            {
+                var pager = new PipsPager() { NumberOfPages = 8, MaxVisiblePips = 8, SelectedPageIndex = 5 };
+                Content = pager;
+                Content.UpdateLayout();
+                VerifyPips(pager, expectedCount: 8, expectedSelection: 5);
+
+                // Identify the pips without references to them, so that the garbage collection below can release their wrappers.
+                var repeater = GetPart<ItemsRepeater>(pager, "PipsPagerItemsRepeater");
+                for (int i = 0; i < 8; i++)
+                {
+                    ((Button)repeater.TryGetElement(i)).Tag = i;
+                }
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                ChangeNumberOfPages((PipsPager)Content, new[] { 3 });
+                VerifyPips((PipsPager)Content, expectedCount: 3, expectedSelection: 2);
+            });
+            CollectGarbage();
+
+            RunOnUI(() =>
+            {
+                var pager = (PipsPager)Content;
+                ChangeNumberOfPages(pager, new[] { 8 });
+                VerifyPips(pager, expectedCount: 8, expectedSelection: 2);
+
+                var repeater = GetPart<ItemsRepeater>(pager, "PipsPagerItemsRepeater");
+                var tags = Enumerable.Range(0, 8).Select(i => ((Button)repeater.TryGetElement(i)).Tag as int? ?? -1);
+                Verify.AreEqual("0,1,2,3,4,5,6,7", Join(tags.OrderBy(tag => tag).ToList()), "The same pips should be reused.");
+
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(repeater.TryGetElement(6));
+                ((IInvokeProvider)peer.GetPattern(PatternInterface.Invoke)).Invoke();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUI(() =>
+            {
+                VerifyPips((PipsPager)Content, expectedCount: 8, expectedSelection: 6);
+                Content = null;
+            });
+        }
+
+        private static void VerifyPips(PipsPager pager, int expectedCount, int expectedSelection)
+        {
+            Verify.AreEqual(expectedSelection, pager.SelectedPageIndex);
+
+            var repeater = GetPart<ItemsRepeater>(pager, "PipsPagerItemsRepeater");
+            Verify.IsNull(repeater.TryGetElement(expectedCount));
+            for (int i = 0; i < expectedCount; i++)
+            {
+                var pip = (Button)repeater.TryGetElement(i);
+                Verify.IsNotNull(pip, $"Pip {i} should be shown.");
+                Verify.AreSame(i == expectedSelection ? pager.SelectedPipStyle : pager.NormalPipStyle, pip.Style, $"Pip {i} should have the right style.");
+                Verify.AreEqual($"Page {i + 1}", AutomationProperties.GetName(pip));
+                Verify.AreEqual(i + 1, AutomationProperties.GetPositionInSet(pip));
+                Verify.AreEqual(expectedCount, AutomationProperties.GetSizeOfSet(pip));
+            }
+        }
+
+        private static void ChangeNumberOfPages(PipsPager pager, IEnumerable<int> numberOfPages)
+        {
+            foreach (int count in numberOfPages)
+            {
+                pager.NumberOfPages = count;
+                pager.UpdateLayout();
+            }
+        }
+
+        private static void AttachLifetimeMarkers(PipsPager pager, List<LifetimeMarker> markers)
+        {
+            var repeater = GetPart<ItemsRepeater>(pager, "PipsPagerItemsRepeater");
+            markers.Add(new LifetimeMarker("PipsPager", pager));
+            markers.Add(new LifetimeMarker("ItemsRepeater", repeater));
+            for (int i = 0; i < pager.NumberOfPages; i++)
+            {
+                markers.Add(new LifetimeMarker($"pip {i}", (FrameworkElement)repeater.TryGetElement(i)));
+            }
+        }
+
+        private static void CollectGarbage()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            GC.Collect();
+            IdleSynchronizer.Wait();
+        }
+
+        // Tells whether a native element is destroyed. A weak reference to the element itself can't: a garbage collection can
+        // clear it while the native element is still alive. So this puts a PropertySet in the Tag of the element. That is a
+        // native object that XAML doesn't track, and once its managed wrapper is gone, only the element keeps it alive.
+        private sealed class LifetimeMarker : IDisposable
+        {
+            private readonly NativeWeakReference _reference;
+
+            public LifetimeMarker(string name, FrameworkElement element)
+            {
+                Name = name;
+                var target = new PropertySet();
+                element.Tag = target;
+                _reference = new NativeWeakReference(target);
+            }
+
+            public string Name { get; }
+
+            public bool IsElementAlive => _reference.IsAlive;
+
+            public void Dispose() => _reference.Dispose();
         }
 
         // A pip element that opts out of UI Automation (it creates no automation peer).
