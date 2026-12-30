@@ -125,16 +125,21 @@ Visual Studio is stil used for C++ projects, but this will be used for .NET proj
       <_WinUIProjectPackFile Include="@(AndroidAsset)" Condition="'%(AndroidAsset.Pack)'=='true'" />
       <_WinUIProjectPackFile Include="@(AndroidResource)" Condition="'%(AndroidResource.Pack)'=='true'" />
       <_WinUIProjectPackFile Include="@(BundleResource)" Condition="'%(BundleResource.Pack)'=='true'" />
-      <_WinUIProjectPackFile>
-        <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackFile.PackagePath)').Replace('\','/').TrimStart('/'))</_WinUIPackageFile>
-      </_WinUIProjectPackFile>
-      <_WinUIProjectPackFile>
-        <_WinUIPackageFileExtension>$([System.IO.Path]::GetExtension('%(_WinUIProjectPackFile._WinUIPackageFile)'))</_WinUIPackageFileExtension>
-      </_WinUIProjectPackFile>
-      <_WinUIProjectPackFile Condition="'%(_WinUIProjectPackFile.Extension)'=='' or '%(_WinUIProjectPackFile._WinUIPackageFileExtension)'!='%(_WinUIProjectPackFile.Extension)'">
-        <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackFile._WinUIPackageFile)').TrimEnd('/'))/%(_WinUIProjectPackFile.Filename)%(_WinUIProjectPackFile.Extension)</_WinUIPackageFile>
-      </_WinUIProjectPackFile>
-      <_WinUIPriPackedByProject Include="@(_WinUIProjectPackFile)"
+      <!-- One item per destination: NuGet splits PackagePath on ';' and trims each entry. -->
+      <_WinUIProjectPackDestination Include="%(_WinUIProjectPackFile.PackagePath)" Condition="'%(_WinUIProjectPackFile.PackagePath)'!=''">
+        <_WinUISourceFileName>%(_WinUIProjectPackFile.Filename)%(_WinUIProjectPackFile.Extension)</_WinUISourceFileName>
+        <_WinUISourceExtension>%(_WinUIProjectPackFile.Extension)</_WinUISourceExtension>
+      </_WinUIProjectPackDestination>
+      <_WinUIProjectPackDestination>
+        <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackDestination.Identity)').Replace('\','/').TrimStart('/'))</_WinUIPackageFile>
+      </_WinUIProjectPackDestination>
+      <_WinUIProjectPackDestination>
+        <_WinUIPackageFileExtension>$([System.IO.Path]::GetExtension('%(_WinUIProjectPackDestination._WinUIPackageFile)'))</_WinUIPackageFileExtension>
+      </_WinUIProjectPackDestination>
+      <_WinUIProjectPackDestination Condition="'%(_WinUIProjectPackDestination._WinUISourceExtension)'=='' or '%(_WinUIProjectPackDestination._WinUIPackageFileExtension)'!='%(_WinUIProjectPackDestination._WinUISourceExtension)'">
+        <_WinUIPackageFile>$([System.String]::Copy('%(_WinUIProjectPackDestination._WinUIPackageFile)').TrimEnd('/'))/%(_WinUIProjectPackDestination._WinUISourceFileName)</_WinUIPackageFile>
+      </_WinUIProjectPackDestination>
+      <_WinUIPriPackedByProject Include="@(_WinUIProjectPackDestination)"
                                 Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(_WinUIPackageFile)', '$(_WinUIPriPackagePathPattern)'))" />
     </ItemGroup>
     <!--
