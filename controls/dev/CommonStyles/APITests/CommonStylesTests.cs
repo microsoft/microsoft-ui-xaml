@@ -1135,11 +1135,60 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                         ((SolidColorBrush)tickBar.Fill).Color, name + " fill");
                 }
 
+                double decreaseRectHeight = ((Rectangle)GetVisualChildByName(slider, "VerticalDecreaseRect")).ActualHeight;
                 slider.Value = 70;
                 Content.UpdateLayout();
-                Verify.IsGreaterThan(((Rectangle)GetVisualChildByName(slider, "VerticalDecreaseRect")).ActualHeight, 0.0, "VerticalDecreaseRect follows Value");
+                Verify.IsGreaterThan(((Rectangle)GetVisualChildByName(slider, "VerticalDecreaseRect")).ActualHeight, decreaseRectHeight, "VerticalDecreaseRect follows Value");
             });
         }
+
+        // Fetches the other orientation's root by name after the template is applied, which realizes it when deferred.
+        class SliderFetchingHorizontalTemplate : Slider
+        {
+            public FrameworkElement HorizontalTemplate { get; private set; }
+
+            protected override void OnApplyTemplate()
+            {
+                base.OnApplyTemplate();
+                HorizontalTemplate = GetTemplateChild("HorizontalTemplate") as FrameworkElement;
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "A Slider orientation that app code realizes by name stays hidden until Orientation switches to it, then gets the current visual states.")]
+        [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]
+        public void VerifySliderOrientationRealizedByNameStaysHiddenUntilUsed()
+        {
+            RunOnUIThread.Execute(() =>
+            {
+                var slider = new SliderFetchingHorizontalTemplate
+                {
+                    Width = 200,
+                    Height = 200,
+                    Maximum = 100,
+                    Value = 40,
+                    IsEnabled = false,
+                    Orientation = Orientation.Vertical,
+                };
+                Content = new Grid { Children = { slider } };
+                Content.UpdateLayout();
+
+                Verify.IsNotNull(slider.HorizontalTemplate, "HorizontalTemplate is found by name");
+                Verify.AreEqual(Visibility.Collapsed, slider.HorizontalTemplate.Visibility, "HorizontalTemplate visibility while vertical");
+
+                // The Disabled state was applied before the lookup realized the horizontal parts.
+                slider.Orientation = Orientation.Horizontal;
+                Content.UpdateLayout();
+
+                Verify.AreEqual(Visibility.Visible, slider.HorizontalTemplate.Visibility, "HorizontalTemplate visibility");
+                Verify.AreEqual(Visibility.Collapsed, GetVisualChildByName(slider, "VerticalTemplate").Visibility, "VerticalTemplate visibility");
+                Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderThumbBackgroundDisabled"]).Color,
+                    ((SolidColorBrush)((Thumb)GetVisualChildByName(slider, "HorizontalThumb")).Background).Color, "Thumb background");
+                Verify.AreEqual(((SolidColorBrush)Application.Current.Resources["SliderTrackValueFillDisabled"]).Color,
+                    ((SolidColorBrush)((Rectangle)GetVisualChildByName(slider, "HorizontalDecreaseRect")).Fill).Color, "Decrease rect fill");
+            });
+        }
+
         [TestMethod]
         [TestProperty("Description", "An app's ScrollBar template with x:Load parts keeps having them realized by its visual states.")]
         [TestProperty("Data:XamlOptionalChanges", "{DefaultStyleOptimizations:false,DefaultStyleOptimizations:true}")]

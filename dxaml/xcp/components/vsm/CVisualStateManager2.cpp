@@ -782,6 +782,9 @@ _Check_return_ HRESULT CVisualStateManager2::ReapplyCurrentStates(_In_ CControl 
     VisualStateManagerActuator actuator(
         static_cast<CFrameworkElement*>(pControl->GetFirstChildNoAddRef()), dataSource.get());
 
+    // Each group ends up in the state it was in, so don't report the reset and re-entry as state changes.
+    dataSource->SetSuppressStateChangeNotifications(true);
+
     for (int groupIndex = 0; groupIndex < dataSource->GetGroupCount(); groupIndex++)
     {
         const int currentStateIndex = dataSource->GetGroupContext(groupIndex).CurrentVisualStateIndex();

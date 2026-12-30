@@ -969,7 +969,7 @@ bool Slider::IsOrientationDeferred(_In_ bool horizontal, _In_ bool markRealizedB
 
 // Fetches the template parts of the active orientation and, unless its root is still deferred (x:Load="False"),
 // of the inactive orientation. Fetching a deferred part realizes it. pRealizedDeferredParts is set to true when
-// parts were realized for an orientation that had been deferred.
+// parts were fetched for an orientation that was deferred when the template was applied.
 _Check_return_ HRESULT Slider::EnsureOrientationParts(_Out_opt_ bool* pRealizedDeferredParts)
 {
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Horizontal;
@@ -1001,7 +1001,9 @@ _Check_return_ HRESULT Slider::EnsureOrientationParts(_Out_opt_ bool* pRealizedD
         IFC_RETURN(FetchOrientationParts(horizontal));
         fetched = true;
 
-        if (isDeferred && pRealizedDeferredParts)
+        // After the template is applied, an orientation is only left unfetched because it was deferred, even if
+        // something else (for example a name lookup) has realized it since.
+        if ((isDeferred || !m_isApplyingTemplate) && pRealizedDeferredParts)
         {
             *pRealizedDeferredParts = true;
         }

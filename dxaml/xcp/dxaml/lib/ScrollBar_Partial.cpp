@@ -202,31 +202,48 @@ Cleanup:
 }
 
 // With XamlOptionalChanges DefaultStyleOptimizations, the ScrollBar template marks each orientation's roots
-// x:Load="False". Returns the named part if it is such a part and hasn't been realized yet.
-CDeferredElement* ScrollBar::GetUnrealizedTemplatePart(_In_ const xstring_ptr_view& strName)
+// x:Load="False". Returns true if the template has an unrealized x:Load root for the orientation and no root for it
+// that is already created; a root the template doesn't have is ignored. Otherwise the orientation is fetched as usual,
+// which realizes any deferred root. When markRealizedByControl is true, the deferred roots are also marked so that
+// visual states don't realize them; the ScrollBar realizes them on orientation change.
+bool ScrollBar::IsOrientationDeferred(_In_ bool horizontal, _In_ bool markRealizedByControl)
 {
     if (!OptionalChangeState::AreOptimizedStylesEnabled())
     {
-        return nullptr;
+        return false;
     }
 
-    CDeferredElement* deferredElement = DXamlCore::GetCurrent()->GetHandle()->GetDeferredElementIfExists(
-        strName, GetHandle(), Jupiter::NameScoping::NameScopeType::TemplateNameScope);
-    return (deferredElement && !deferredElement->IsRealized()) ? deferredElement : nullptr;
-}
+    auto& nameScopeRoot = DXamlCore::GetCurrent()->GetHandle()->GetNameScopeRoot();
 
-// Returns true if a root of the orientation is still deferred. When markRealizedByControl is true, the deferred
-// roots are also marked so that visual states don't realize them; the ScrollBar realizes them on orientation change.
-bool ScrollBar::IsOrientationDeferred(_In_ bool horizontal, _In_ bool markRealizedByControl)
-{
-    CDeferredElement* deferredRoot = GetUnrealizedTemplatePart(
-        horizontal ? XSTRING_PTR_EPHEMERAL(L"HorizontalRoot") : XSTRING_PTR_EPHEMERAL(L"VerticalRoot"));
-    CDeferredElement* deferredPanningRoot = GetUnrealizedTemplatePart(
-        horizontal ? XSTRING_PTR_EPHEMERAL(L"HorizontalPanningRoot") : XSTRING_PTR_EPHEMERAL(L"VerticalPanningRoot"));
+    // Returns true if the template doesn't have the root, or has it as an unrealized x:Load part (returned in
+    // deferredRoot). Looking it up this way doesn't realize it.
+    auto isAbsentOrUnrealized = [&](_In_ const xstring_ptr_view& name, _Inout_ xref_ptr<CDeferredElement>* deferredRoot)
+    {
+        auto instance = nameScopeRoot.GetNamedObjectIfExists(name, GetHandle(), Jupiter::NameScoping::NameScopeType::TemplateNameScope);
+        if (!instance)
+        {
+            return true;
+        }
+
+        if (instance->OfTypeByIndex<KnownTypeIndex::DeferredElement>())
+        {
+            IGNOREHR(DoPointerCast(*deferredRoot, instance));
+        }
+        return *deferredRoot && !(*deferredRoot)->IsRealized();
+    };
+
+    xref_ptr<CDeferredElement> deferredRoot;
+    xref_ptr<CDeferredElement> deferredPanningRoot;
+    if (!isAbsentOrUnrealized(horizontal ? XSTRING_PTR_EPHEMERAL(L"HorizontalRoot") : XSTRING_PTR_EPHEMERAL(L"VerticalRoot"), &deferredRoot) ||
+        !isAbsentOrUnrealized(horizontal ? XSTRING_PTR_EPHEMERAL(L"HorizontalPanningRoot") : XSTRING_PTR_EPHEMERAL(L"VerticalPanningRoot"), &deferredPanningRoot) ||
+        (!deferredRoot && !deferredPanningRoot))
+    {
+        return false;
+    }
 
     if (markRealizedByControl)
     {
-        for (CDeferredElement* deferredElement : { deferredRoot, deferredPanningRoot })
+        for (CDeferredElement* deferredElement : { deferredRoot.get(), deferredPanningRoot.get() })
         {
             if (deferredElement)
             {
@@ -235,12 +252,12 @@ bool ScrollBar::IsOrientationDeferred(_In_ bool horizontal, _In_ bool markRealiz
         }
     }
 
-    return deferredRoot || deferredPanningRoot;
+    return true;
 }
 
 // Fetches the template parts of the active orientation and, unless its roots are still deferred (x:Load="False"),
 // of the inactive orientation. Fetching a deferred part realizes it. pRealizedDeferredParts is set to true when
-// parts were realized for an orientation that had been deferred.
+// parts were fetched for an orientation that was deferred when the template was applied.
 _Check_return_ HRESULT ScrollBar::EnsureOrientationParts(_Out_opt_ bool* pRealizedDeferredParts)
 {
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Vertical;
@@ -272,7 +289,9 @@ _Check_return_ HRESULT ScrollBar::EnsureOrientationParts(_Out_opt_ bool* pRealiz
         IFC_RETURN(FetchOrientationParts(horizontal));
         fetched = true;
 
-        if (isDeferred && pRealizedDeferredParts)
+        // After the template is applied, an orientation is only left unfetched because it was deferred, even if
+        // something else (for example a name lookup) has realized it since.
+        if ((isDeferred || !m_isApplyingTemplate) && pRealizedDeferredParts)
         {
             *pRealizedDeferredParts = true;
         }

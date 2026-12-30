@@ -60,6 +60,10 @@ public:
 
     _Check_return_ HRESULT TransitionToNullState(_In_ int groupIndex);
 
+    // When set, transitions update the group's state index without notifying the group (no CurrentStateChanging or
+    // CurrentStateChanged, and the group's CurrentState is left as is). Used to re-apply a state the group is in.
+    void SetSuppressStateChangeNotifications(_In_ bool value) { m_suppressStateChangeNotifications = value; }
+
     bool IsAnimationEnabled() const;
 
     virtual ~VisualStateManagerDataSource() {};
@@ -110,6 +114,8 @@ protected:
     CVisualStateGroupCollection* m_pGroupCollection = nullptr;
 
 private:
+    bool m_suppressStateChangeNotifications = false;
+
     _Check_return_ HRESULT ApplyPropertySetters(_In_ int groupIndex, _In_ const VisualStateSetterHelper::ResolvedVisualStateSetterCollection& propertySetters, _In_ const bool forceDeferOperation = false);
 };
 

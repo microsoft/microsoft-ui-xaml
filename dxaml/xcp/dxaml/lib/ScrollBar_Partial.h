@@ -301,7 +301,6 @@ namespace DirectUI
             bool RoundWithLayoutRound(
                 _Inout_ double* value);
 
-            CDeferredElement* GetUnrealizedTemplatePart(_In_ const xstring_ptr_view& strName);
             bool IsOrientationDeferred(_In_ bool horizontal, _In_ bool markRealizedByControl);
             _Check_return_ HRESULT EnsureOrientationParts(_Out_opt_ bool* pRealizedDeferredParts);
             _Check_return_ HRESULT FetchOrientationParts(_In_ bool horizontal);

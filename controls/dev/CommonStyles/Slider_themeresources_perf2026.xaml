@@ -331,7 +331,7 @@
             <!-- This border exists only to draw the correct focus rect with rounded corners when element is focused.-->
             <Border x:Name="FocusBorder" Grid.Row="1" CornerRadius="{ThemeResource ControlCornerRadius}" Control.IsTemplateFocusTarget="True" />
             <Grid x:Name="SliderContainer" Grid.Row="1" Background="{ThemeResource SliderContainerBackground}">
-              <Grid x:Name="HorizontalTemplate" x:Load="False" MinHeight="{ThemeResource SliderHorizontalHeight}">
+              <Grid x:Name="HorizontalTemplate" x:Load="False" MinHeight="{ThemeResource SliderHorizontalHeight}" Visibility="Collapsed">
                 <Grid.ColumnDefinitions>
                   <ColumnDefinition Width="Auto" />
                   <ColumnDefinition Width="Auto" />
