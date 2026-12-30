@@ -102,6 +102,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyEditableModeDefaultAndToggle)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates IsEditable defaults to false with deferred parts unrealized, and toggles cleanly.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyEditableTextParsingAndKeyboarding)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Text/Date parsing, Enter commit, Escape revert, Alt+Down mid-text, and nested F4 toggle.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDateValidationErrorInvalidAndOutOfRange)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates DateValidationError fires for invalid and out-of-range dates and supports ThrowException.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyNonGregorianIsoAndUmAlQuraClamping)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ISO-8601 Gregorian conversion in non-Gregorian calendars and UmAlQuraCalendar MaxDate clamping.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDateFormatOrderAndReentrancy)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates DateFormat DMY parsing order and re-entrant Text/Date updates from callbacks.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyEditableFocusRoutingAndReverseTab)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Tab focuses EditableText directly and Shift+Tab escapes backward cleanly.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }

@@ -260,4 +260,63 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void CalendarDatePickerAutomationIntegrationTests::VerifyEditableCalendarDatePickerUIAValuePattern()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::CalendarDatePicker^ cdp = nullptr;
+        RunOnUIThread([&]()
+        {
+            cdp = ref new xaml_controls::CalendarDatePicker();
+            cdp->Header = L"Start date";
+            TestServices::WindowHelper->WindowContent = cdp;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(cdp);
+            VERIFY_IS_NOT_NULL(peer);
+            auto valueProvider = safe_cast<xaml_automation::Provider::IValueProvider^>(peer->GetPattern(xaml_automation_peers::PatternInterface::Value));
+            VERIFY_IS_NOT_NULL(valueProvider);
+            VERIFY_IS_TRUE(valueProvider->IsReadOnly);
+
+            // Enable IsEditable: IsReadOnly becomes false and EditableText receives forwarded Header label.
+            cdp->IsEditable = true;
+            VERIFY_IS_FALSE(valueProvider->IsReadOnly);
+
+            auto editableText = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(cdp, L"EditableText"));
+            VERIFY_IS_NOT_NULL(editableText);
+            auto editablePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(editableText);
+            VERIFY_IS_NOT_NULL(editablePeer);
+            VERIFY_ARE_EQUAL(std::wstring(editablePeer->GetName()->Data()), std::wstring(L"Start date"));
+
+            // SetValue updates Date and Value.
+            valueProvider->SetValue(L"2025-07-04");
+            VERIFY_IS_NOT_NULL(cdp->Date);
+
+            ::Windows::Globalization::Calendar^ cal = ref new ::Windows::Globalization::Calendar();
+            cal->SetDateTime(cdp->Date->Value);
+            VERIFY_ARE_EQUAL(cal->Year, 2025);
+            VERIFY_ARE_EQUAL(cal->Month, 7);
+            VERIFY_ARE_EQUAL(cal->Day, 4);
+            VERIFY_ARE_EQUAL(std::wstring(valueProvider->Value->Data()), std::wstring(cdp->Text->Data()));
+
+            // SetValue matching an uncommitted draft in EditableText must still commit and update Date.
+            editableText->Text = L"2026-09-10";
+            valueProvider->SetValue(L"2026-09-10");
+            VERIFY_IS_NOT_NULL(cdp->Date);
+            cal->SetDateTime(cdp->Date->Value);
+            VERIFY_ARE_EQUAL(cal->Year, 2026);
+            VERIFY_ARE_EQUAL(cal->Month, 9);
+            VERIFY_ARE_EQUAL(cal->Day, 10);
+
+            // SetValue(L"") must clear Date to nullptr (not fail ARG_NOTNULL).
+            valueProvider->SetValue(L"");
+            VERIFY_IS_NULL(cdp->Date);
+            VERIFY_ARE_EQUAL(std::wstring(cdp->Text->Data()), std::wstring(L""));
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::CalendarDatePicker
