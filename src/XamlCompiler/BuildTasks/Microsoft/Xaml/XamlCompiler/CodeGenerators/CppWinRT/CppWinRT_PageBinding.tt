@@ -1001,10 +1001,13 @@
 <#+         PushIndent(); #>
 <#+     } #>
 <#+     if (convertBackAssignment != null) { #>
+<#+         if (convertBackAssignment.ConvertBackSourceDeclaration != null) { #>
+                <#=convertBackAssignment.ConvertBackSourceDeclaration#>;
+<#+         } #>
                 <#=convertBackAssignment.ConvertBackResultDeclaration#>;
                 if (<#=convertBackAssignment.ConverterResultIsSetCondition#>)
                 {
-                    <#=step.CodeGen().PathSetExpression(convertBackAssignment.GetConverterResultCast(true))#>;
+                    <#=convertBackAssignment.ConvertBackSetExpression#>;
                 }
 <#+     } else if (value != null) { #>
                 <#=step.CodeGen().PathSetExpression(value)#>;

@@ -303,6 +303,69 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             get { return GetConverterResultDeclaration(this.ConnectionIdElement.GetMemberGetExpression(this), true); }
         }
 
+        // ConvertBack is app code that can clear or replace an object on the path after the null checks. The object that
+        // receives the value is therefore read before the call, as in a plain assignment. Structs are skipped because a
+        // local would be a copy.
+        private BindPathStep ConvertBackSourceStep
+        {
+            get
+            {
+                BindPathStep step = this.PathStep.Parent;
+                while (step != null && step.ValueType.UnderlyingType.IsValueType)
+                {
+                    step = step.Parent;
+                }
+                return step == null || step is StaticRootStep || step.IsElementRoot ? null : step;
+            }
+        }
+
+        private string ConvertBackSourceName
+        {
+            get { return $"{this.CodeName}_{this.MemberDeclaringType.MemberFriendlyName()}_ConverterSource"; }
+        }
+
+        // Null if there is no object to keep, for example for a static property.
+        public LanguageSpecificString ConvertBackSourceDeclaration
+        {
+            get
+            {
+                BindPathStep step = this.ConvertBackSourceStep;
+                if (step == null)
+                {
+                    return null;
+                }
+                string name = this.ConvertBackSourceName;
+                ICodeGenOutput source = step.CodeGen().PathExpression;
+                return new LanguageSpecificString(
+                    () => $"auto {name} = {source.CppCXName()}",
+                    () => $"auto {name} = {source.CppWinRTName()}",
+                    () => $"var {name} = {source.CSharpName()}",
+                    () => $"Dim {name} As {step.ValueType.VBName()} = {source.VBName()}");
+            }
+        }
+
+        public LanguageSpecificString ConvertBackSetExpression
+        {
+            get
+            {
+                ICodeGenOutput set = this.PathStep.CodeGen().PathSetExpression(GetConverterResultCast(true));
+                ICodeGenOutput source = this.ConvertBackSourceStep?.CodeGen().PathExpression;
+                string name = this.ConvertBackSourceName;
+                return new LanguageSpecificString(
+                    () => ReplaceSource(set.CppCXName(), source?.CppCXName(), name),
+                    () => ReplaceSource(set.CppWinRTName(), source?.CppWinRTName(), name),
+                    () => ReplaceSource(set.CSharpName(), source?.CSharpName(), name),
+                    () => ReplaceSource(set.VBName(), source?.VBName(), name));
+            }
+        }
+
+        // The set expression contains the expression of each step it goes through, ahead of the value.
+        private static string ReplaceSource(string setExpression, string source, string name)
+        {
+            int index = source == null ? -1 : setExpression.IndexOf(source, StringComparison.Ordinal);
+            return index < 0 ? setExpression : setExpression.Substring(0, index) + name + setExpression.Substring(index + source.Length);
+        }
+
         private LanguageSpecificString GetConverterResultDeclaration(LanguageSpecificString objectExpression, bool convertBack)
         {
             LanguageSpecificString call = GetConverterCallExpression(objectExpression, convertBack);

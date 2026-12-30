@@ -668,10 +668,11 @@ namespace winrt::BindTestbed::implementation
                                     {
                                         if (GetDataRoot().Model() != nullptr)
                                         {
+                                            auto obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource = GetDataRoot().Model();
                                             ::winrt::Windows::Foundation::IInspectable obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = LookupConverter(L"ColorToStringConverter").ConvertBack(::winrt::box_value(obj14.Text()), ::winrt::xaml_typename<::winrt::Windows::UI::Color>(), nullptr, ::winrt::hstring{});
                                             if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != ::winrt::Microsoft::UI::Xaml::DependencyProperty::UnsetValue())
                                             {
-                                                GetDataRoot().Model().ColorPropWithINPC(::winrt::unbox_value<::winrt::Windows::UI::Color>(obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult));
+                                                obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource.ColorPropWithINPC(::winrt::unbox_value<::winrt::Windows::UI::Color>(obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult));
                                             }
                                         }
                                     }

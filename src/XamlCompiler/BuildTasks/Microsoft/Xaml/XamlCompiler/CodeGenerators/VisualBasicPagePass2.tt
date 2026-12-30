@@ -1426,9 +1426,12 @@ End Namespace
 <#+         PushIndent(); #>
 <#+     } #>
 <#+     if (convertBackAssignment != null) { #>
+<#+         if (convertBackAssignment.ConvertBackSourceDeclaration != null) { #>
+            <#=convertBackAssignment.ConvertBackSourceDeclaration#>
+<#+         } #>
             <#=convertBackAssignment.ConvertBackResultDeclaration#>
             If <#=convertBackAssignment.ConverterResultIsSetCondition#> Then
-                <#=step.CodeGen().PathSetExpression(convertBackAssignment.GetConverterResultCast(true))#>
+                <#=convertBackAssignment.ConvertBackSetExpression#>
             End If
 <#+     } else if (value != null) { #>
             <#=step.CodeGen().PathSetExpression(value)#>

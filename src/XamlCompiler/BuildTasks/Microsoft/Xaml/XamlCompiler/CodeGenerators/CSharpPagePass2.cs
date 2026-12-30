@@ -2954,6 +2954,14 @@ this.Write(" != null)\r\n            {\r\n");
          PushIndent(); 
      } 
      if (convertBackAssignment != null) { 
+         if (convertBackAssignment.ConvertBackSourceDeclaration != null) { 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConvertBackSourceDeclaration));
+
+this.Write(";\r\n");
+
+         } 
 this.Write("            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConvertBackResultDeclaration));
@@ -2964,7 +2972,7 @@ this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.Convert
 
 this.Write(")\r\n            {\r\n                ");
 
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeGen().PathSetExpression(convertBackAssignment.GetConverterResultCast(true))));
+this.Write(this.ToStringHelper.ToStringWithCulture(convertBackAssignment.ConvertBackSetExpression));
 
 this.Write(";\r\n            }\r\n");
 

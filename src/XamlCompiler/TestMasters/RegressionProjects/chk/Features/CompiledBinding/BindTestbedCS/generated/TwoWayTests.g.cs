@@ -1394,10 +1394,11 @@ namespace BindTestbed
                     {
                         if (this.dataRoot.Model != null)
                         {
+                            var obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource = this.dataRoot.Model;
                             object obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult = this.LookupConverter("ColorToStringConverter").ConvertBack(this.obj14.Text, typeof(global::Windows.UI.Color), null, null);
                             if (obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult != global::Microsoft.UI.Xaml.DependencyProperty.UnsetValue)
                             {
-                                this.dataRoot.Model.ColorPropWithINPC = (global::Windows.UI.Color)obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult;
+                                obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterSource.ColorPropWithINPC = (global::Windows.UI.Color)obj14_Text_Microsoft_UI_Xaml_Controls_TextBox_ConverterResult;
                             }
                         }
                     }
