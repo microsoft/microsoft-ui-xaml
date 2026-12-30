@@ -499,18 +499,23 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [default_interface]
-    unsealed runtimeclass LoopingSelectorPanel
+    #ifdef MUX_PRERELEASE
+    unsealed
+    #endif
+    runtimeclass LoopingSelectorPanel
         : Microsoft.UI.Xaml.Controls.Canvas
         , [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
         Microsoft.UI.Xaml.Controls.Primitives.IScrollSnapPointsInfo
     {
     
+    #ifdef MUX_PRERELEASE
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         [feature(Feature_ExperimentalApi)]
         [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ILoopingSelectorPanelFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] LoopingSelectorPanel();
         }
+    #endif
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
