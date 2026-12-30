@@ -984,14 +984,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(Platform::StringReference(L"Select date"), dateText->Text);
 
             // When Date is set, changing PlaceholderText must keep showing the formatted date, then use the new placeholder once cleared.
-            auto cal = ref new ::Windows::Globalization::Calendar();
-            cal->SetToNow();
-            picker->Date = ref new Platform::Box<wf::DateTime>(cal->GetDateTime());
-            auto formattedDate = dateText->Text;
-            VERIFY_ARE_NOT_EQUAL(Platform::StringReference(L"Select date"), formattedDate);
+            picker->Language = L"en-US";
+            picker->CalendarIdentifier = L"GregorianCalendar";
+            picker->DateFormat = L"{year.full}-{month.integer(2)}-{day.integer(2)}";
+            picker->Date = ref new Platform::Box<wf::DateTime>(MakeEnUsGregorianDate(2026, 6, 15));
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"2026-06-15"), dateText->Text);
 
             picker->PlaceholderText = L"Updated after clear";
-            VERIFY_ARE_EQUAL(formattedDate, dateText->Text);
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"2026-06-15"), dateText->Text);
 
             picker->Date = nullptr;
             VERIFY_ARE_EQUAL(Platform::StringReference(L"Updated after clear"), dateText->Text);
