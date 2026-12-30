@@ -745,6 +745,10 @@ public:
         TEST_METHOD_PROPERTY(L"Description", L"An implicit Hide animation set on an element that is not in the tree does not keep an unrelated removed child visible (the child unloads), and still keeps that element visible once it is added and removed.")
     END_TEST_METHOD()
 
+    BEGIN_TEST_METHOD(ClearedAnimationIsCanceledWhenElementLeavesScene)
+        TEST_METHOD_PROPERTY(L"Description", L"The app clears an implicit Show or Hide animation while it runs. Then the element is removed, collapsed, culled or rendered by a transition, which cancels the animation without failing. (#13648)")
+    END_TEST_METHOD()
+
 private:
     Platform::String^ GetResourcesPath() const;
 

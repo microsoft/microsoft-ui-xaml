@@ -437,19 +437,23 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                     break;
                 }
 
-                if (!string.IsNullOrWhiteSpace(obj.AutomationId) && !objectFromIdCache.ContainsKey(obj.AutomationId))
+                // Read each property only once. Every read asks the app, and the answer changes to null when the element goes away.
+                string automationId = obj.AutomationId;
+                if (!string.IsNullOrWhiteSpace(automationId) && !objectFromIdCache.ContainsKey(automationId))
                 {
-                    objectFromIdCache.Add(obj.AutomationId, obj);
+                    objectFromIdCache.Add(automationId, obj);
                 }
 
-                if (!string.IsNullOrWhiteSpace(obj.Name) && !objectFromNameCache.ContainsKey(obj.Name))
+                string name = obj.Name;
+                if (!string.IsNullOrWhiteSpace(name) && !objectFromNameCache.ContainsKey(name))
                 {
-                    objectFromNameCache.Add(obj.Name, obj);
+                    objectFromNameCache.Add(name, obj);
                 }
 
-                if (!string.IsNullOrWhiteSpace(obj.ClassName) && !objectFromClassNameCache.ContainsKey(obj.ClassName))
+                string className = obj.ClassName;
+                if (!string.IsNullOrWhiteSpace(className) && !objectFromClassNameCache.ContainsKey(className))
                 {
-                    objectFromClassNameCache.Add(obj.ClassName, obj);
+                    objectFromClassNameCache.Add(className, obj);
                 }
             }
         }

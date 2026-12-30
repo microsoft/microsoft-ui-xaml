@@ -12,7 +12,6 @@
 #include "SharedHelpers.h"
 #include <Vector.h>
 #include <algorithm>
-#include <Windowsx.h>
 #include <winuser.h>
 
 // This needs to be here instead of in CppWinRTIncludes.h because it includes Microsoft.UI.h,

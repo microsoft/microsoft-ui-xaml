@@ -592,8 +592,9 @@
                 <Grid>
                   <!-- The default ComboBoxDropDownBackground is in-app acrylic, which has nothing to blur in the dropdown's
                        popup window. ComboBoxHelper shows this backdrop over it while PopupBorder draws the brush in
-                       Tag, and keeps the backdrop's CornerRadius in sync with PopupBorder. -->
-                  <controls:SystemBackdropElement x:Name="PopupBackdrop" Visibility="Collapsed" Tag="{ThemeResource AcrylicInAppFillColorDefaultBrush}" SystemBackdrop="{ThemeResource ComboBoxDropDownSystemBackdrop}" CornerRadius="{ThemeResource OverlayCornerRadius}" />
+                       Tag, and keeps the backdrop's CornerRadius in sync with PopupBorder. x:Load="False": its GetTemplateChild
+                       creates the backdrop when the dropdown first opens. -->
+                  <controls:SystemBackdropElement x:Name="PopupBackdrop" Visibility="Collapsed" Tag="{ThemeResource AcrylicInAppFillColorDefaultBrush}" SystemBackdrop="{ThemeResource ComboBoxDropDownSystemBackdrop}" CornerRadius="{ThemeResource OverlayCornerRadius}" x:Load="False" />
                   <ScrollViewer x:Name="ScrollViewer" Margin="{ThemeResource ComboBoxDropdownBorderPadding}" Foreground="{ThemeResource ComboBoxDropDownForeground}" MinWidth="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=TemplateSettings.DropDownContentMinWidth}" VerticalSnapPointsType="OptionalSingle" VerticalSnapPointsAlignment="Near" HorizontalScrollMode="{TemplateBinding ScrollViewer.HorizontalScrollMode}" HorizontalScrollBarVisibility="{TemplateBinding ScrollViewer.HorizontalScrollBarVisibility}" VerticalScrollMode="{TemplateBinding ScrollViewer.VerticalScrollMode}" VerticalScrollBarVisibility="{TemplateBinding ScrollViewer.VerticalScrollBarVisibility}" IsHorizontalRailEnabled="{TemplateBinding ScrollViewer.IsHorizontalRailEnabled}" IsVerticalRailEnabled="{TemplateBinding ScrollViewer.IsVerticalRailEnabled}" IsDeferredScrollingEnabled="{TemplateBinding ScrollViewer.IsDeferredScrollingEnabled}" BringIntoViewOnFocusChange="{TemplateBinding ScrollViewer.BringIntoViewOnFocusChange}" ZoomMode="Disabled" AutomationProperties.AccessibilityView="Raw">
                     <ItemsPresenter Margin="{ThemeResource ComboBoxDropdownContentMargin}" />
                   </ScrollViewer>
