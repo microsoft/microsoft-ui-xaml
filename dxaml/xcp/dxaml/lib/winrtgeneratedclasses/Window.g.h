@@ -48,8 +48,16 @@ namespace ctl
         IFACEMETHOD(put_MinWidth)(DOUBLE value) override { return This()->put_MinWidth(value); }
         IFACEMETHOD(get_PlacementId)(_Out_ HSTRING* pValue) override { return This()->get_PlacementId(pValue); }
         IFACEMETHOD(put_PlacementId)(_In_opt_ HSTRING value) override { return This()->put_PlacementId(value); }
+        IFACEMETHOD(get_ShowActivated)(_Out_ BOOLEAN* pValue) override { return This()->get_ShowActivated(pValue); }
+        IFACEMETHOD(put_ShowActivated)(BOOLEAN value) override { return This()->put_ShowActivated(value); }
+        IFACEMETHOD(get_ShowInTaskbar)(_Out_ BOOLEAN* pValue) override { return This()->get_ShowInTaskbar(pValue); }
+        IFACEMETHOD(put_ShowInTaskbar)(BOOLEAN value) override { return This()->put_ShowInTaskbar(value); }
+        IFACEMETHOD(get_Topmost)(_Out_ BOOLEAN* pValue) override { return This()->get_Topmost(pValue); }
+        IFACEMETHOD(put_Topmost)(BOOLEAN value) override { return This()->put_Topmost(value); }
         IFACEMETHOD(get_Width)(_Out_ DOUBLE* pValue) override { return This()->get_Width(pValue); }
         IFACEMETHOD(put_Width)(DOUBLE value) override { return This()->put_Width(value); }
+        IFACEMETHOD(get_WindowStyle)(_Out_ ABI::Microsoft::UI::Xaml::WindowStyle* pValue) override { return This()->get_WindowStyle(pValue); }
+        IFACEMETHOD(put_WindowStyle)(ABI::Microsoft::UI::Xaml::WindowStyle value) override { return This()->put_WindowStyle(value); }
     };
 }
 #pragma endregion
@@ -123,15 +131,23 @@ namespace DirectUI
         _Check_return_ HRESULT STDMETHODCALLTYPE put_MinWidth(DOUBLE value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_PlacementId(_Out_ HSTRING* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_PlacementId(_In_opt_ HSTRING value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ShowActivated(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ShowActivated(BOOLEAN value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ShowInTaskbar(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ShowInTaskbar(BOOLEAN value);
         _Check_return_ HRESULT STDMETHODCALLTYPE get_SystemBackdrop(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop** ppValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_SystemBackdrop(_In_opt_ ABI::Microsoft::UI::Xaml::Media::ISystemBackdrop* pValue);
         IFACEMETHOD(get_Title)(_Out_ HSTRING* pValue) override;
         IFACEMETHOD(put_Title)(_In_opt_ HSTRING value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Topmost(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_Topmost(BOOLEAN value);
         IFACEMETHOD(get_TransparentBackground)(_Out_ BOOLEAN* pValue) override;
         IFACEMETHOD(put_TransparentBackground)(BOOLEAN value) override;
         IFACEMETHOD(get_Visible)(_Out_ BOOLEAN* pValue) override;
         _Check_return_ HRESULT STDMETHODCALLTYPE get_Width(_Out_ DOUBLE* pValue);
         _Check_return_ HRESULT STDMETHODCALLTYPE put_Width(DOUBLE value);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_WindowStyle(_Out_ ABI::Microsoft::UI::Xaml::WindowStyle* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_WindowStyle(ABI::Microsoft::UI::Xaml::WindowStyle value);
 
         // Events.
         IFACEMETHOD(add_Activated)(_In_ ABI::Windows::Foundation::ITypedEventHandler<IInspectable*, ABI::Microsoft::UI::Xaml::WindowActivatedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken) = 0;
@@ -203,7 +219,11 @@ namespace DirectUI
         
         
         
-
+        
+        
+        
+        
+        
 
         // Attached properties.
 

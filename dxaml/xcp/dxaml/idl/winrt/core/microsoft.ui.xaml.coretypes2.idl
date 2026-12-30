@@ -310,6 +310,17 @@ namespace Microsoft.UI.Xaml
         Wrap,
         WrapWholeWords,
     };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    enum WindowStyle
+    {
+        None,
+        SingleBorderWindow,
+        ThreeDBorderWindow,
+        ToolWindow,
+    };
 }
 namespace Microsoft.UI.Xaml.Media
 {
@@ -627,6 +638,7 @@ namespace Microsoft.UI.Xaml
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextReadingOrder>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextTrimming>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextWrapping>;
+        interface Windows.Foundation.IReference<Microsoft.UI.Xaml.WindowStyle>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationActiveEnd>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationAnimationStyle>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.Automation.AutomationBulletStyle>;
@@ -918,6 +930,10 @@ namespace Microsoft.UI.Xaml
             Double MaxWidth;
             Double MaxHeight;
             String PlacementId;
+            Boolean ShowInTaskbar;
+            Boolean Topmost;
+            Boolean ShowActivated;
+            Microsoft.UI.Xaml.WindowStyle WindowStyle;
         }
     };
 

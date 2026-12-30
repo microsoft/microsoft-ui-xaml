@@ -346,6 +346,13 @@ HRESULT WindowPlacement::TryLoadAndApply(HWND hwnd, _Out_ PlacementResult* resul
     }
 
     placement.RestoreIfMinimized();
+    // On Windows 10 (without ApplyWindowAction), PlacementEx::SetPlacement passes showCmd directly to
+    // SetWindowPlacement, where SW_NORMAL activates the HWND before KeepHidden hides it. Use
+    // SW_SHOWNOACTIVATE for normal placements so Window.ShowActivated=false is honored throughout placement.
+    if (placement.showCmd == SW_NORMAL)
+    {
+        placement.showCmd = SW_SHOWNOACTIVATE;
+    }
     placement.flags |= PlacementFlags::KeepHidden | PlacementFlags::NoActivate;
     if (GetWindowLongPtr(hwnd, GWL_STYLE) & WS_THICKFRAME)
     {
