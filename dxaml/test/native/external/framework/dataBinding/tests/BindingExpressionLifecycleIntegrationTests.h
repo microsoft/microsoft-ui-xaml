@@ -25,6 +25,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
 
         BEGIN_TEST_METHOD(ClearedTwoWayTextBoxBindingNoLongerUpdatesSource)
             TEST_METHOD_PROPERTY(L"Description", L"A TwoWay TextBox.Text binding (default LostFocus trigger) and a TwoWay CheckBox.IsChecked binding with UpdateSourceTrigger=LostFocus write back only when focus leaves; after ClearValue (TextBox) or replacement by a OneWay binding (CheckBox), pending and later target edits are no longer written to the source when focus leaves, and the replacement binding still flows source changes to the target.")
+            TEST_METHOD_PROPERTY(L"Data:XamlOptionalChanges", L"{BindingValidation:true;BindingValidation:false}")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ClearingPendingElementNameBindingBeforeLoadDetachesIt)

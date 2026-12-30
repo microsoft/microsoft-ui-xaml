@@ -62,6 +62,8 @@ StringIndexerPathStep::ReConnect(_In_ IInspectable *pSource)
     ctl::ComPtr<IInspectable> spInsp;
     ctl::ComPtr<xaml_data::ICollectionView> spSourceAsCV;
 
+    UpdateSourceVersion();
+
     // First cleanup ourselves
     Disconnect();
 
@@ -114,6 +116,8 @@ StringIndexerPathStep::InitializeFromSource(_In_ IInspectable *pRawSource)
     ctl::ComPtr<PropertyAccess> spPropertyAccess;
     ctl::ComPtr<IInspectable> spSource;
     spSource.Attach(ValueWeakReference::get_value_as<IInspectable>(pRawSource));
+
+    UpdateSourceVersion();
 
     spMap = spSource.AsOrNull<wfc::IMap<HSTRING, IInspectable *>>();
     if (spMap)
@@ -179,6 +183,18 @@ Cleanup:
     return;
 }
 
+
+_Check_return_
+HRESULT
+StringIndexerPathStep::GetSource(_Outptr_result_maybenull_ IInspectable **ppSource)
+{
+    *ppSource = nullptr;
+    if (IsConnected())
+    {
+        IFC_RETURN(m_tpPropertyAccess->GetSource(ppSource));
+    }
+    return S_OK;
+}
 
 _Check_return_
 HRESULT

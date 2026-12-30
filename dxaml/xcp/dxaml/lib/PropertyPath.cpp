@@ -149,6 +149,28 @@ Cleanup:
 
 _Check_return_ 
 HRESULT 
+PropertyPathListener::GetLeafSource(_Outptr_result_maybenull_ IInspectable **ppSource)
+{
+    IFCEXPECT_RETURN(m_tpLast);
+    return m_tpLast->GetSource(ppSource);
+}
+
+_Check_return_
+HRESULT
+PropertyPathListener::GetLeafPropertyName(_Out_ std::wstring *pName)
+{
+    IFCEXPECT_RETURN(m_tpLast);
+    return m_tpLast->GetSourcePropertyName(pName);
+}
+
+UINT32
+PropertyPathListener::GetLeafSourceVersion() const
+{
+    return m_tpLast ? m_tpLast->GetSourceVersion() : 0;
+}
+
+_Check_return_
+HRESULT
 PropertyPathListener::GetTraceString(_Outptr_ const WCHAR **pszTraceString)
 {
     HRESULT hr = S_OK;

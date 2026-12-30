@@ -16,6 +16,11 @@ _Check_return_ HRESULT PropertyPathStep::Initialize(PropertyPathListener *pListe
 }
 
 
+void PropertyPathStep::ResolveSource(_In_opt_ IInspectable *pSource, _Outptr_result_maybenull_ IInspectable **ppSource)
+{
+    *ppSource = pSource ? ValueWeakReference::get_value_as<IInspectable>(pSource) : nullptr;
+}
+
 void PropertyPathStep::Disconnect()
 {
     if (m_epCurrentChangedHandler)
