@@ -60,9 +60,21 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
                 return S_OK;
             }
 
+            HRESULT get_Value(double* pfValue)
+            {
+                *pfValue = m_value;
+                return S_OK;
+            }
+
             HRESULT put_Value(double pfValue)
             {
                 m_value = pfValue;
+                return S_OK;
+            }
+
+            HRESULT put_IntermediateValue(double pfValue)
+            {
+                m_intermediateValue = pfValue;
                 return S_OK;
             }
 
@@ -79,6 +91,7 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests {
             double m_min;
             double m_max;
             double m_value;
+            double m_intermediateValue{ 0 };
         };
 
         void SliderUnitTests::ValidateKeyDownWithNavigationOrGamepad()

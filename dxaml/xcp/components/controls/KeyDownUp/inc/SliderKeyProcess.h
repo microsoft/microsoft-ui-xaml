@@ -61,14 +61,18 @@ namespace KeyPress {
             {
                 IFC_RETURN(control->get_Minimum(&delta));
                 IFC_RETURN(control->put_Value(delta));
-                IFC_RETURN(control->put_IntermediateValue(delta));
+                double currentValue = 0.0;
+                IFC_RETURN(control->get_Value(&currentValue));
+                IFC_RETURN(control->put_IntermediateValue(currentValue));
                 *pbHandled = true;
             }
             else if (key == wsy::VirtualKey_End || key == wsy::VirtualKey_GamepadRightShoulder)
             {
                 IFC_RETURN(control->get_Maximum(&delta));
                 IFC_RETURN(control->put_Value(delta));
-                IFC_RETURN(control->put_IntermediateValue(delta));
+                double currentValue = 0.0;
+                IFC_RETURN(control->get_Value(&currentValue));
+                IFC_RETURN(control->put_IntermediateValue(currentValue));
                 *pbHandled = true;
             }
 
