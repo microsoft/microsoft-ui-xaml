@@ -13,6 +13,9 @@ namespace WinUIProfiler.Engine.Symbols;
 public sealed record SymbolizeResult(string SymbolPath, int Modules, int Resolved, int NotFound, int NoIdentity, int Portable,
     int Failed, int Skipped, long Named, long Addresses);
 
+// A module whose symbols were looked up, as the Done-th of the Total that aren't skipped, and what was found for it.
+public sealed record SymbolizedModule(int Done, int Total, string Name, string Result);
+
 // Names the functions in a session file's sampled call stacks (CodeAddresses.Function), from the PDBs of their modules,
 // searching only the given symbol path. A module's PDB identity is the one the trace recorded, or else the one read from
 // its binary when that is still the image that was loaded. Run it on a finished session file; run it again with another
@@ -30,9 +33,10 @@ public static class SessionSymbolizer
     internal readonly record struct StoredAddress(long AddressId, long Rva, bool Named);
 
     // Throws ArgumentException for a malformed symbol path, FileNotFoundException and InvalidDataException for a file that
-    // is not a session file with CPU samples. Progress gets a line per module; warn gets problems with the symbol path.
+    // is not a session file with CPU samples. Progress gets each module once its names are stored; warn gets problems with the
+    // symbol path.
     public static SymbolizeResult Symbolize(string sessionPath, string symbolPath, bool force = false,
-        Action<string>? progress = null, Action<string>? warn = null, TextWriter? log = null,
+        Action<SymbolizedModule>? progress = null, Action<string>? warn = null, TextWriter? log = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrEmpty(sessionPath);
@@ -49,7 +53,7 @@ public static class SessionSymbolizer
     }
 
     private static SymbolizeResult SymbolizeFile(string sessionPath, string symbolPath, string normalized, bool force,
-        Action<string>? progress, Action<string>? warn, TextWriter? log, CancellationToken cancellationToken)
+        Action<SymbolizedModule>? progress, Action<string>? warn, TextWriter? log, CancellationToken cancellationToken)
     {
         using var connection = Open(sessionPath);
         var addresses = ReadAddresses(connection);
@@ -57,6 +61,7 @@ public static class SessionSymbolizer
             .OrderByDescending(module => addresses[module.ModuleId].Count).ToList();
 
         var counts = new Dictionary<SymbolStatus, int>();
+        var lookups = modules.Count(module => !Skips(module));
         int skipped = 0;
         long named = 0, total = 0;
         string searched;
@@ -68,7 +73,7 @@ public static class SessionSymbolizer
                 cancellationToken.ThrowIfCancellationRequested();
                 var stored = addresses[module.ModuleId];
                 total += stored.Count;
-                if (!force && module.Status == nameof(SymbolStatus.Resolved))
+                if (Skips(module))
                 {
                     skipped++;
                     named += stored.Count(address => address.Named);
@@ -79,7 +84,7 @@ public static class SessionSymbolizer
                 var (status, moduleNamed, message) = Symbolize(connection, resolver, module, stored, cancellationToken);
                 counts[status] = counts.GetValueOrDefault(status) + 1;
                 named += moduleNamed;
-                progress?.Invoke($"{module.Name}: {message}");
+                progress?.Invoke(new(counts.Values.Sum(), lookups, module.Name, message));
             }
 
             // Stored and returned without what its URLs may carry as credentials, such as a SAS token.
@@ -95,6 +100,8 @@ public static class SessionSymbolizer
         return new SymbolizeResult(searched, modules.Count, counts.GetValueOrDefault(SymbolStatus.Resolved),
             counts.GetValueOrDefault(SymbolStatus.NotFound), counts.GetValueOrDefault(SymbolStatus.NoIdentity),
             counts.GetValueOrDefault(SymbolStatus.Portable), counts.GetValueOrDefault(SymbolStatus.Error), skipped, named, total);
+
+        bool Skips(StoredModule module) => !force && module.Status == nameof(SymbolStatus.Resolved);
     }
 
     // Symbolizes one module in one transaction. A cancel rolls it back promptly, so the file is never left mid-write: a
@@ -180,9 +187,7 @@ public static class SessionSymbolizer
         var connection = SessionFile.Open(path, includeCpu: true, mode: SqliteOpenMode.ReadWrite);
         try
         {
-            if (Sql.Scalar(connection, """
-                SELECT COUNT(*) FROM pragma_table_list WHERE schema IN ('main', 'cpu') AND type = 'table' AND name = 'CodeAddresses'
-                """) == 0)
+            if (!CpuSchema.HasTable(connection, "CodeAddresses"))
             {
                 throw new InvalidDataException($"'{path}' was written by an earlier WinUI Profiler, without CPU samples.");
             }

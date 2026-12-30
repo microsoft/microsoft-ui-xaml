@@ -633,7 +633,11 @@ internal static class FrameTools
                 ? "Couldn't attribute CPU samples to it; sampledCpu.note says why."
                 : $"Read the thread's {EventJson.Count(sampleCount, "CPU sample", "CPU samples")} between them from the " +
                     "session's CPU database, counted them by the phase open at each, multiplied them by the sampling interval, " +
-                    $"and ranked the functions they ran (self) and were in (total), the {limit} with the most listed.");
+                    $"and ranked the functions they ran (self) and were in (total), the {limit} with the most listed." +
+                    (sampleCount > 0
+                        ? " Marked a total function enclosing if it's on at least 95% of these samples and on every one of the " +
+                            "thread's nearest samples around them, up to 5 on each side."
+                        : ""));
         return new(new
         {
             session = SessionCatalog.Header(path, info),
@@ -689,6 +693,7 @@ internal static class FrameTools
             module = frame.Module,
             samples = frame.Samples,
             ms = EventJson.Ms(frame.Ms),
+            enclosing = frame.Enclosing == true ? true : (bool?)null,
         };
     }
 

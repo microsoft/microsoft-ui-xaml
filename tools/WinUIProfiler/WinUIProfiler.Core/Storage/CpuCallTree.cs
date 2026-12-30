@@ -5,8 +5,12 @@ namespace WinUIProfiler.Engine.Storage;
 
 // A sampled function (a frame: Module!Function, or Module!0xRva while Named is false) and its samples: Self is the samples
 // it was the frame that ran, Total the samples it was anywhere on the stack, once per sample when it recursed. FrameIndex
-// identifies it to CpuStacks.Callers and CpuStacks.Callees.
-public sealed record CpuFunctionSamples(string Module, string Frame, int FrameIndex, bool Named, long Self, long Total);
+// identifies it to CpuStacks.Callers and CpuStacks.Callees. All of a module's functions without a name together are Module!?.
+public sealed record CpuFunctionSamples(string Module, string Frame, int FrameIndex, bool Named, long Self, long Total)
+{
+    // The frame without its module; null for all of the module's functions without a name.
+    public string? Function => CpuStacks.FunctionOf(Module, Frame, Named);
+}
 
 // The call stacks of a session's CPU samples, of all its threads or of ThreadId, as call trees: from the stacks' root frames
 // (TopDown), or around one function, up to its callers (Callers) or down to the functions it called (Callees). Samples counts
@@ -49,6 +53,14 @@ public sealed class CpuStacks
     public double? Ms(long samples) => samples * Sampling.IntervalMs;
 
     internal (string Module, string Frame, bool Named) Frame(int frameIndex) => frames[frameIndex];
+
+    // The frame of all of a module's functions without a name.
+    internal static string UnnamedFrame(string module) => module + "!?";
+
+    // A frame without its module; null for UnnamedFrame.
+    internal static string? FunctionOf(string module, string frame, bool named) =>
+        !named && frame == UnnamedFrame(module) ? null
+            : frame.StartsWith(module + "!", StringComparison.Ordinal) ? frame[(module.Length + 1)..] : frame;
 
     // A code address of a frame (its lowest CodeAddresses.AddressId), which finds the frame again in a later read
     // (FrameOfAddress), where its index differs and, once its function is named, its text; null for an unknown frame.
@@ -99,6 +111,32 @@ public sealed class CpuStacks
             .ThenBy(frame => frames[frame].Frame, StringComparer.Ordinal)
             .Select(frame => new CpuFunctionSamples(frames[frame].Module, frames[frame].Frame, frame, frames[frame].Named,
                 self[frame], total[frame]))];
+    }
+
+    // The sampled functions whose name contains the text, or whose Module!Function does if the text has a '!', without case;
+    // only those with exactly that name if there are any. module keeps the functions of the modules whose name contains it.
+    // Those with the most samples are first (by Total, then Self). All of a module's functions without a name together
+    // don't match.
+    public IReadOnlyList<CpuFunctionSamples> Find(string text, string? module = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(text);
+        var matches = Functions()
+            .Where(function => function.Function is { } name &&
+                (text.Contains('!') ? function.Frame : name).Contains(text, StringComparison.OrdinalIgnoreCase) &&
+                (module is null || function.Module.Contains(module, StringComparison.OrdinalIgnoreCase)))
+            .OrderByDescending(function => function.Total).ThenByDescending(function => function.Self)
+            .ThenBy(function => function.Frame, StringComparer.Ordinal)
+            .ToList();
+        foreach (var comparison in new[] { StringComparison.Ordinal, StringComparison.OrdinalIgnoreCase })
+        {
+            if (matches.FindAll(function => function.Function!.Equals(text, comparison) || function.Frame.Equals(text, comparison))
+                is { Count: > 0 } exact)
+            {
+                return exact;
+            }
+        }
+
+        return matches;
     }
 
     // Every sample (the root, with FrameIndex -1 and no frame) by the root frames of their stacks, then by the functions
@@ -175,6 +213,9 @@ public sealed class CpuCallTreeNode
     public string Module { get; }
 
     public string Frame { get; }
+
+    // The frame without its module; null for all of the module's functions without a name.
+    public string? Function => CpuStacks.FunctionOf(Module, Frame, Named);
 
     // The function's index for CpuStacks.Callers and CpuStacks.Callees; -1 for the root of all samples.
     public int FrameIndex { get; }

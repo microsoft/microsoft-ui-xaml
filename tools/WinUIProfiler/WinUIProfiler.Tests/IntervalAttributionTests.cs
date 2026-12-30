@@ -57,6 +57,7 @@ internal static class IntervalAttributionTests
             Invalid(path);
             CpuLimits(directory, path, tick, region);
             CpuNotes(directory);
+            EnclosingFunctions(directory);
             Provisional(directory);
             SchedulingLimits(directory, path, tick);
             Cli(path, tick, region);
@@ -511,6 +512,81 @@ internal static class IntervalAttributionTests
             "Live recordings must say why scheduling isn't available.");
     }
 
+    // A function that ran around the whole interval is on nearly all of its samples and on the thread's nearest ones on both
+    // sides. The tick (100-120 ms) has 20 samples, and what's on them only, such as Tick, isn't.
+    private static void EnclosingFunctions(string directory)
+    {
+        var path = Path.Combine(directory, "enclosing.sqlite");
+        using (var writer = SessionWriter.Create(path, new(ProcessId, "AttributionTests", null, Frequency, 0, SessionCoverage.Trace)))
+        {
+            Tick(1, 100, true);
+            Tick(2, 120, false);
+            var module = new SampledModule(ProcessId, @"C:\WinUIProfilerTests\Missing\Test.dll", ModuleBase, 0x10000, 0);
+            const ulong Main = 0x1000, Loop = 0x1100, Dispatch = 0x1200, Before = 0x1300, After = 0x1400, OnTick = 0x1500, Other = 0x1600;
+            // The sixth nearest one before the tick doesn't count, nor do another thread's.
+            Sample(80, UiThread, Other);
+            foreach (var ms in new[] { 90, 92, 94, 96, 98.0 }) Sample(ms, UiThread, Main, Loop, Dispatch, Before);
+            Sample(99.5, OtherThread, Other);
+            Sample(100.5, UiThread, Main, Before, After, OnTick);
+            Sample(101.5, UiThread, Main, Loop, Before, After, OnTick);
+            for (var ms = 102.5; ms < 120; ms++) Sample(ms, UiThread, Main, Loop, Dispatch, Before, After, OnTick);
+            Sample(121, OtherThread, Other);
+            foreach (var ms in new[] { 125.0, 130 }) Sample(ms, UiThread, Main, Loop, Dispatch, After);
+            writer.SetCpuSampling(new(1.0, false, 30, [module]), null);
+            writer.Close("End of trace", 0, 0);
+            Check(writer.Failure is null, $"Fixture writing failed: {writer.Failure}");
+
+            void Tick(long sequence, double ms, bool starts) => writer.Process(sequence, new(Q(ms), ms, ProcessId, UiThread, XamlProvider.Xaml,
+                true, "CoreServices_Frame", 0, [new("IsStart", starts), new("FrameNumber", 0u)]));
+            // From the outermost function to the one that ran.
+            void Sample(double ms, int thread, params ulong[] stack) => writer.PostSample(new(Q(ms), ProcessId, thread,
+                [.. stack.Reverse().Select(rva => new CodeFrame(module, ModuleBase + rva))]), wait: true);
+        }
+
+        foreach (var (rva, name) in new[] { (0x1000, "Main"), (0x1100, "Loop"), (0x1200, "Dispatch"), (0x1300, "Before"), (0x1400, "After"), (0x1500, "OnTick") })
+            Update(SessionFile.CpuDatabasePath(path), $"UPDATE CodeAddresses SET Function = '{name}' WHERE Rva = {rva}");
+        var tick = SessionFile.ReadFrames(path).Single().FrameId;
+        Expect(path, "After=20, Before=20, Main=20 enclosing, OnTick=20, Loop=19 enclosing, Dispatch=18",
+            "a function on 95% of the tick's samples and on all of the nearest ones runs around it");
+        var trimmed = Copy(directory, path, "enclosing-trimmed");
+        Update(trimmed, $"UPDATE SessionInfo SET CompleteFromQpc = {Q(99)}");
+        Expect(trimmed, "After=20 enclosing, Before=20, Main=20 enclosing, OnTick=20, Loop=19 enclosing, Dispatch=18",
+            "trimmed samples before the tick don't count");
+        var last = Copy(directory, path, "enclosing-last");
+        Update(SessionFile.CpuDatabasePath(last), $"DELETE FROM CpuSamples WHERE Qpc > {Q(120)}");
+        Expect(last, "After=20, Before=20 enclosing, Main=20 enclosing, OnTick=20, Loop=19 enclosing, Dispatch=18",
+            "one side is enough");
+        var only = Copy(directory, last, "enclosing-only");
+        Update(SessionFile.CpuDatabasePath(only), $"DELETE FROM CpuSamples WHERE Qpc < {Q(100)}");
+        Expect(only, "After=20, Before=20, Main=20, OnTick=20, Loop=19, Dispatch=18", "without other samples it isn't known");
+
+        // Neither Before nor After is on every nearest sample, but one of the module's functions without a name always is.
+        var unnamed = Copy(directory, path, "enclosing-unnamed");
+        Update(SessionFile.CpuDatabasePath(unnamed), "UPDATE CodeAddresses SET Function = NULL WHERE Function NOT IN ('Main', 'OnTick')");
+        Expect(unnamed, "0x1300=20 -, 0x1400=20 -, Main=20 enclosing, OnTick=20, 0x1100=19 - enclosing, 0x1200=18 -", "each address is a function");
+        Expect(unnamed, "?=20 - enclosing, Main=20 enclosing, OnTick=20", "functions without a name can be one", "--group-unnamed");
+        var text = Invoke(["attribution", unnamed, "--tick", Id(tick), "--group-unnamed"], 0);
+        Check(text.Contains("  Test.dll!?  (ran around the interval)", StringComparison.Ordinal) &&
+            text.Contains("  Test.dll!Main  (ran around the interval)", StringComparison.Ordinal) &&
+            text.Split("(ran around the interval)").Length == 3 && !text.Contains("0x1", StringComparison.Ordinal),
+            $"The text marks the functions that ran around the interval:\n{text}");
+
+        // Each inclusive function with its samples, a - without a name, and whether it's enclosing.
+        void Expect(string session, string functions, string because, params string[] options)
+        {
+            using var json = JsonDocument.Parse(Invoke(["attribution", session, "--tick", Id(tick), "--json", .. options], 0));
+            var cpu = json.RootElement.GetProperty("cpu");
+            var actual = string.Join(", ", cpu.GetProperty("inclusive").EnumerateArray().Select(row =>
+                $"{row.GetProperty("frame").GetString()?.Replace("Test.dll!", "", StringComparison.Ordinal) ?? "?"}=" +
+                $"{row.GetProperty("samples")}{(row.GetProperty("named").GetBoolean() ? "" : " -")}" +
+                (row.GetProperty("enclosing").GetBoolean() ? " enclosing" : "")));
+            Check(actual == functions, $"{Path.GetFileName(session)} must have {functions}, as {because}, not {actual}.");
+            Check(cpu.GetProperty("exclusive").EnumerateArray().Single() is var self && self.GetProperty("named").GetBoolean() &&
+                self.GetProperty("samples").GetInt64() == 20 && !self.TryGetProperty("enclosing", out _),
+                "Only the inclusive functions can run around the interval.");
+        }
+    }
+
     private static void Cli(string path, long tick, long region)
     {
         var text = Invoke(["attribution", path, "--tick", Id(tick)], 0);
@@ -599,6 +675,8 @@ internal static class IntervalAttributionTests
         McpExpect.Equal(9L, cpu.Long("samples"), "The tick's CPU samples");
         McpExpect.Equal(31.0, cpu.Double("notObservedRunningMs"), "The time not observed running");
         McpExpect.Equal(Work, cpu.Items("selfFunctions")[0].Text("function"), "The hottest function");
+        McpExpect.True(cpu.Items("totalFunctions")[0].Bool("enclosing"), "The function the tick ran in");
+        McpExpect.True(cpu.Items("totalFunctions")[1].IsNull("enclosing"), "A function that's on some of its samples");
         var phase = result.Items("listedPhases")[0];
         McpExpect.Equal("UIThreadWaitGPUWork", phase.Text("name"), "The longest phase");
         McpExpect.Equal("Wait", phase.Text("kind"), "Its kind");

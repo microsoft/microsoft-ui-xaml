@@ -16,8 +16,6 @@ internal static partial class CliApplication
 {
     private const int DefaultDumpLimit = 1000;
 
-    private const int DefaultCpuTop = 30;
-
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -38,8 +36,11 @@ internal static partial class CliApplication
           WinUIProfiler.Cli frames <session.sqlite> [--frame <id> [--bucket Xaml|Composition|Other] [--filter <text>]]
                                                     [--list [--show interesting|slow]] [--json]
           WinUIProfiler.Cli interesting <session.sqlite> [--region <id>] [--json]
-          WinUIProfiler.Cli symbolize <session.sqlite> --symbol-path <path> [--force]
-          WinUIProfiler.Cli cpu <session.sqlite> [--thread <tid>] [--top <count>] [--json]
+          WinUIProfiler.Cli symbolize <session.sqlite> --symbol-path <path> [--force] [--json]
+          WinUIProfiler.Cli cpu <session.sqlite> [--thread <tid>] [--from-ms <ms>] [--to-ms <ms>] [--top <count>] [--group-unnamed]
+                                                 [--functions [--sort self|inclusive] [--offset <count>] [--count <count>]]
+                                                 [--tree [--depth <levels>] [--min-percent <percent>]]
+                                                 [--function <text> [--module <text>] [--depth <levels>]] [--json]
           WinUIProfiler.Cli composition <session.sqlite> [--view winui|native] [--resource <native-resource-id>]
                                                          [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli gpu <session.sqlite> [--view ElementTextures|ElementSurfaces|TextureElements]
@@ -52,7 +53,8 @@ internal static partial class CliApplication
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
           WinUIProfiler.Cli compare-runs <session.sqlite> --list [--json]
           WinUIProfiler.Cli compare-runs <before.sqlite> <after.sqlite> --before-region ID[,ID...] --after-region ID[,ID...] [--json]
-          WinUIProfiler.Cli attribution <session.sqlite> (--tick <id> | --region <id>) [--scheduling] [--top <count>] [--json]
+          WinUIProfiler.Cli attribution <session.sqlite> (--tick <id> | --region <id>) [--scheduling] [--top <count>]
+                                                         [--group-unnamed] [--json]
 
           processes  Counts the events of each process with XAML events, to find the target PID.
                      A session file shows its process.
@@ -85,10 +87,19 @@ internal static partial class CliApplication
                      only --symbol-path, written as for WPA: directories, shares, symbol server URLs and
                      srv*<cache>*<server> elements, separated by ';' (for example
                      srv*C:\Symbols*https://msdl.microsoft.com/download/symbols). _NT_SYMBOL_PATH is not read.
-                     Modules named before are skipped; --force names them again.
+                     Modules named before are skipped; --force names them again. Prints each module as it's done;
+                     with --json these lines go to the error output, as [3/120] ntdll.dll: ...
           cpu        Prints a session file's CPU samples: the threads by samples, the functions with the most
                      samples, exclusive (running) and inclusive (anywhere on the stack), and each sampled module's
                      symbols. --thread keeps one thread; --top is how many functions each list has (default 30).
+                     --from-ms and --to-ms keep the samples in a part of the recording, in milliseconds from its
+                     start. --group-unnamed counts each module's functions without a name as one, Module!?.
+                     Three options print something else instead (--json adds it): --functions lists every
+                     function, by exclusive samples or --sort inclusive, with --count at a time (default 100; 0 reads
+                     all). --tree prints the call tree from the threads' first functions, --depth levels of it (default
+                     12) and without the functions that have less than --min-percent of the samples (default 1).
+                     --function prints who called one function and what it called, or the functions that match when
+                     <text> is part of several names; --module narrows them.
           composition  Shows native resource/proxy generations and matching observed releases, or WinUI creation
                      counters with inferred sequence associations (the default winui view). --resource filters by
                      NativeResourceId, not a COM or XAML ID. --count defaults to 1000; 0 reads all.
@@ -154,7 +165,7 @@ internal static partial class CliApplication
     private sealed record Options(string Command, string InputPath, int? ProcessId, string? NameFilter, int Max,
         string? OutputPath, long LimitBytes, string? TypeFilter, long? ObjectId, long? Address, long? FrameId, string? Bucket,
         string? EventFilter, ObjectKind? Kind, long? RegionId, bool Json, bool List, string? Show, string? MarkersPath,
-        MarkerConfig? Markers = null, string? SymbolPath = null, bool Force = false, int? ThreadId = null, int Top = DefaultCpuTop)
+        MarkerConfig? Markers = null, string? SymbolPath = null, bool Force = false)
     {
         public bool IsSessionFile => InputPath.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase);
         public int Offset { get; init; }
@@ -220,6 +231,11 @@ internal static partial class CliApplication
             return Dlls(args, output, error, cancellationToken);
         }
 
+        if (args.Length > 0 && args[0] == "cpu")
+        {
+            return Cpu(args, output, error, cancellationToken);
+        }
+
         if (args.Length > 0 && args[0] == "animations")
         {
             return Animations(args, output, error, cancellationToken);
@@ -264,7 +280,6 @@ internal static partial class CliApplication
                 "frames" => Frames(options, output, cancellationToken),
                 "interesting" => Interesting(options, output),
                 "symbolize" => Symbolize(options, output, error, cancellationToken),
-                "cpu" => Cpu(options, output, cancellationToken),
                 _ => Dump(options, output, cancellationToken)
             };
         }
@@ -288,7 +303,7 @@ internal static partial class CliApplication
     private static Options Parse(string[] args)
     {
         if (args.Length < 2 || args[0] is not ("processes" or "summary" or "dump" or "record" or "launch" or "objects" or "timeline" or
-            "frames" or "interesting" or "symbolize" or "cpu"))
+            "frames" or "interesting" or "symbolize"))
         {
             throw new ArgumentException("Expected a command and a trace or session file path.");
         }
@@ -310,8 +325,6 @@ internal static partial class CliApplication
         string? markersPath = null;
         string? symbolPath = null;
         var force = false;
-        int? threadId = null;
-        var top = DefaultCpuTop;
         var limitBytes = SessionWriter.DefaultLimitBytes;
         DateTime? createdUtc = null;
         int? launcherProcessId = null;
@@ -431,14 +444,6 @@ internal static partial class CliApplication
 
                     symbolPath = value;
                     break;
-                case "--thread" when args[0] == "cpu":
-                    threadId = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var thread) && thread > 0
-                        ? thread : throw new ArgumentException("--thread must be a thread ID from 'cpu'.");
-                    break;
-                case "--top" when args[0] == "cpu":
-                    top = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var cpuTop) && cpuTop > 0
-                        ? cpuTop : throw new ArgumentException("--top must be a positive count.");
-                    break;
                 default:
                     throw new ArgumentException($"Unknown option {args[i]}.");
             }
@@ -453,14 +458,14 @@ internal static partial class CliApplication
 
         var options = new Options(args[0], Path.GetFullPath(args[1]), processId, nameFilter, max, outputPath, limitBytes,
             typeFilter, objectId, address, frameId, bucket, eventFilter, kind, regionId, json, list, show, markersPath,
-            SymbolPath: symbolPath, Force: force, ThreadId: threadId, Top: top)
+            SymbolPath: symbolPath, Force: force)
         {
             Offset = offset,
             Count = count,
             CreatedUtc = createdUtc,
             LauncherProcessId = launcherProcessId
         };
-        if (options.Command is "objects" or "timeline" or "frames" or "interesting" or "symbolize" or "cpu" && !options.IsSessionFile)
+        if (options.Command is "objects" or "timeline" or "frames" or "interesting" or "symbolize" && !options.IsSessionFile)
         {
             throw new ArgumentException($"{args[0]} reads a session file (.sqlite); use 'record' to make one from a trace.");
         }
@@ -778,7 +783,7 @@ internal static partial class CliApplication
         if (options.SymbolPath is { } symbolPath && sampling is { Samples: > 0 })
         {
             symbolization = SessionSymbolizer.Symbolize(writer.Path, symbolPath, options.Force,
-                options.Json ? null : output.WriteLine, warning => error.WriteLine($"Warning: {warning}"),
+                module => WriteSymbolized(module, options, output, error), warning => error.WriteLine($"Warning: {warning}"),
                 cancellationToken: cancellationToken);
         }
         if (options.Json)
@@ -1211,13 +1216,47 @@ internal static partial class CliApplication
         var sampling = CpuProfileReader.ReadSampling(options.InputPath);
         if (sampling is not { Samples: > 0 })
         {
-            WriteCpuSampling(sampling, output);
+            if (options.Json)
+            {
+                WriteJson(new SymbolizeResult(SymbolPaths.Redact(SymbolPaths.Normalize(options.SymbolPath!)), 0, 0, 0, 0, 0, 0, 0, 0, 0), output);
+            }
+            else
+            {
+                WriteCpuSampling(sampling, output);
+            }
+
             return 0;
         }
 
-        WriteSymbolized(SessionSymbolizer.Symbolize(options.InputPath, options.SymbolPath!, options.Force, output.WriteLine,
-            warning => error.WriteLine($"Warning: {warning}"), cancellationToken: cancellationToken), output);
+        var result = SessionSymbolizer.Symbolize(options.InputPath, options.SymbolPath!, options.Force,
+            module => WriteSymbolized(module, options, output, error), warning => error.WriteLine($"Warning: {warning}"),
+            cancellationToken: cancellationToken);
+        if (options.Json)
+        {
+            WriteJson(result, output);
+        }
+        else
+        {
+            WriteSymbolized(result, output);
+        }
+
         return 0;
+    }
+
+    // A module as soon as it's done, since downloading the PDBs can take minutes. With --json it goes to the error output, which a
+    // program can read meanwhile, with how many modules are done.
+    private static void WriteSymbolized(SymbolizedModule module, Options options, TextWriter output, TextWriter error)
+    {
+        var line = $"{module.Name}: {module.Result}";
+        if (options.Json)
+        {
+            error.WriteLine($"[{module.Done}/{module.Total}] {line}");
+            error.Flush();
+        }
+        else
+        {
+            output.WriteLine(line);
+        }
     }
 
     private static void WriteSymbolized(SymbolizeResult result, TextWriter output)
@@ -1241,79 +1280,6 @@ internal static partial class CliApplication
             ? $", every {milliseconds.ToString("0.###", CultureInfo.InvariantCulture)} ms" : "";
         var dropped = sampling.Dropped == 0 ? "" : $", {sampling.Dropped} dropped";
         output.WriteLine($"CPU samples: {sampling.Samples}{interval}{dropped}." + (sampling.Note is null ? "" : $" {sampling.Note}"));
-    }
-
-    private static int Cpu(Options options, TextWriter output, CancellationToken cancellationToken)
-    {
-        var profile = CpuProfileReader.Read(options.InputPath, options.ThreadId, options.Top, cancellationToken);
-        if (options.Json)
-        {
-            output.WriteLine(JsonSerializer.Serialize(profile, JsonOptions));
-            return 0;
-        }
-
-        if (profile is null)
-        {
-            WriteCpuSampling(null, output);
-            return 0;
-        }
-
-        var sampling = profile.Sampling;
-        WriteCpuSampling(sampling, output);
-        output.WriteLine(sampling.SymbolizedUtc is { } symbolized
-            ? $"Symbolized {symbolized.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)} from {sampling.SymbolPath}."
-            : "Not symbolized: frames are Module!0xOffset. Run 'symbolize <session.sqlite> --symbol-path <path>' to name them.");
-        if (profile.Samples == 0)
-        {
-            // Without --thread the sampling line said why; with it, the threads that have samples are listed.
-            if (profile.ThreadId is { } thread && profile.Threads.Count > 0)
-            {
-                output.WriteLine($"No samples of thread {thread}.");
-                WriteCpuThreads(profile, output);
-            }
-
-            return 0;
-        }
-
-        WriteCpuThreads(profile, output);
-        var of = profile.ThreadId is { } threadId ? $"thread {threadId}'s {profile.Samples}" : $"all {profile.Samples}";
-        WriteCpuFrames($"Exclusive: where the samples ran (top {profile.Exclusive.Count} of {of} samples)", profile.Exclusive,
-            profile.Samples, output);
-        WriteCpuFrames($"Inclusive: on the sampled stacks (top {profile.Inclusive.Count} of {of} samples)", profile.Inclusive,
-            profile.Samples, output);
-
-        output.WriteLine();
-        output.WriteLine($"Modules ({profile.Modules.Count}):");
-        output.WriteLine($"{"Addresses",9} {"Symbols",-10} {"Module",-32} PDB");
-        foreach (var module in profile.Modules)
-        {
-            output.WriteLine($"{module.Addresses,9} {module.Status ?? "-",-10} {module.Name,-32} {module.SymbolFile ?? module.Pdb ?? ""}");
-        }
-
-        return 0;
-    }
-
-    private static void WriteCpuThreads(CpuProfile profile, TextWriter output)
-    {
-        output.WriteLine();
-        output.WriteLine($"Threads ({profile.Threads.Count}):");
-        output.WriteLine($"{"Thread",7} {"Samples",9} {"Ms",12}");
-        foreach (var thread in profile.Threads)
-        {
-            output.WriteLine($"{thread.ThreadId,7} {thread.Samples,9} {Milliseconds(thread.Ms),12}" + (thread.UiThread ? "  UI thread" : ""));
-        }
-    }
-
-    private static void WriteCpuFrames(string title, IReadOnlyList<CpuFrameSamples> frames, long total, TextWriter output)
-    {
-        output.WriteLine();
-        output.WriteLine(title + ":");
-        output.WriteLine($"{"Samples",9} {"Ms",12} {"%",6}  Frame");
-        foreach (var frame in frames)
-        {
-            output.WriteLine($"{frame.Samples,9} {Milliseconds(frame.Ms),12} " +
-                $"{(100.0 * frame.Samples / total).ToString("F1", CultureInfo.InvariantCulture),6}  {frame.Frame}");
-        }
     }
 
     private static void WriteSessionInfo(SessionFileInfo info, TextWriter output)

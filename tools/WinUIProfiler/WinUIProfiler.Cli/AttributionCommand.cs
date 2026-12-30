@@ -11,10 +11,11 @@ namespace WinUIProfiler.Cli;
 internal static class AttributionCommand
 {
     internal const string Usage = """
-        attribution <session.sqlite> (--tick <id> | --region <id>) [--scheduling] [--top <count>] [--json]
+        attribution <session.sqlite> (--tick <id> | --region <id>) [--scheduling] [--top <count>] [--group-unnamed] [--json]
         Explains where a slow tick's or region's elapsed time went on its UI thread:
           - Sampled CPU: the UI thread's CPU samples in the interval, the time they stand for, the time it wasn't observed
-            running, and the functions with the most samples in it.
+            running, and the functions with the most samples in it, as the one that ran (self) and anywhere on the stack
+            (total). A total function that ran around the whole interval, such as Main or the message loop, is marked.
           - Runtime phases: the runtime's Start/Stop tasks on the UI thread (Measure, ApplyTemplate, ParseXaml, ...) and
             PerfXamlEvent operations, each with its exclusive time (innermost open), its CPU samples and its inclusive time.
             The exclusive times and the time outside every phase add up to the elapsed time. Wait phases are those in which
@@ -22,7 +23,8 @@ internal static class AttributionCommand
           - --scheduling: CPU Precise from the original ETL of an imported trace: running, ready and waiting time, overall and
             per phase, and the longest waits by reason and readying thread. Live recordings don't keep an ETL.
         IDs come from 'frames' (tick IDs) and 'frames --list' or 'interesting' (region IDs). --top is how many phases,
-        functions and waits are listed (default 10; --json lists every phase).
+        functions and waits are listed (default 10; --json lists every phase). --group-unnamed counts each module's
+        functions without a name as one, Module!?.
         """;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -43,11 +45,11 @@ internal static class AttributionCommand
         string path;
         AttributionScope scope;
         long id;
-        bool scheduling, json;
+        bool scheduling, groupUnnamed, json;
         int top;
         try
         {
-            var options = CommandArguments.Parse(args.Skip(1), ["--tick", "--region", "--top"], ["--scheduling", "--json"]);
+            var options = CommandArguments.Parse(args.Skip(1), ["--tick", "--region", "--top"], ["--scheduling", "--group-unnamed", "--json"]);
             options.RequirePositionals(1);
             path = options.Positionals[0];
             if (!path.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase))
@@ -60,6 +62,7 @@ internal static class AttributionCommand
                 ? parsed : throw new ArgumentException($"{option} must be a positive ID.");
             top = options.Integer("--top", IntervalAttribution.DefaultTop, min: 1, max: 1000);
             scheduling = options.Has("--scheduling");
+            groupUnnamed = options.Has("--group-unnamed");
             json = options.Has("--json");
         }
         catch (ArgumentException failure)
@@ -71,7 +74,7 @@ internal static class AttributionCommand
 
         try
         {
-            var result = IntervalAttribution.Analyze(path, scope, id, scheduling, top, token);
+            var result = IntervalAttribution.Analyze(path, scope, id, scheduling, top, token, groupUnnamed);
             if (json) output.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
             else Write(result, top, scheduling, output);
             return 0;
@@ -131,7 +134,8 @@ internal static class AttributionCommand
             if (frames.Count == 0) continue;
             output.WriteLine($"Functions with the most samples in this interval ({title}):");
             foreach (var frame in frames)
-                output.WriteLine($"  {frame.Samples,6} {(frame.Ms is { } ms ? $"{Ms(ms),10} ms" : "")}  {frame.Frame}");
+                output.WriteLine($"  {frame.Samples,6} {(frame.Ms is { } ms ? $"{Ms(ms),10} ms" : "")}  {frame.Frame ?? frame.Module + "!?"}" +
+                    (frame.Enclosing == true ? "  (ran around the interval)" : ""));
         }
 
         if (result.Scheduling is { } precise)

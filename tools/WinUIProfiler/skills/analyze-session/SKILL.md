@@ -150,7 +150,10 @@ Rules:
   trimmed), the CPU time and every `samples` count are null: unknown, not
   zero. Say so. `Partial` means some of the interval's samples may be missing
   (trimmed, dropped or lost, as `note` says): treat its CPU time as a lower
-  bound. A phase's `exclusiveMs` is the time it was the innermost
+  bound. A `totalFunctions` item with `enclosing: true` ran around the whole
+  interval, such as `Main` or the message loop: that says nothing about the
+  interval, so leave it out when you say what took the time.
+  A phase's `exclusiveMs` is the time it was the innermost
   runtime Start/Stop phase open; the phases' `exclusiveMs` and
   `outsidePhases.ms` add up to the elapsed time, so never add `inclusiveMs`
   values together. A phase's exclusive time minus its `sampledCpuMs` is time

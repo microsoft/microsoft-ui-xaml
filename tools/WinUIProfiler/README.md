@@ -1564,7 +1564,11 @@ its start to its end (a region's from its trigger):
   left out or sampling that stopped early, since any interval may be missing
   some; compressed stacks keep every sample, with only its leaf frame. While
   the session is still being recorded, the sampling interval isn't stored
-  yet, so the CPU time is Partial until the recording ends.
+  yet, so the CPU time is Partial until the recording ends. The CLI and the
+  plugin mark the functions that **ran around the interval**, such as the
+  app's `Main` or the message loop, which don't explain where its time went:
+  those on at least 95% of the interval's samples and on every one of the
+  thread's nearest samples outside it, up to five before and five after.
 - **Runtime phases:** the runtime's Start/Stop tasks on the UI thread, such
   as `Layout`, `Measure`, `Arrange`, `ApplyTemplate`, `ParseXaml`,
   `EventCallback` or `RenderWalk` (opcodes 1 and 2 of the XAML providers and
@@ -1628,14 +1632,18 @@ either, and stores nothing.
 ```powershell
 & $cli attribution session.sqlite --tick <tick-id>
 & $cli attribution session.sqlite --region <region-id> --json
+& $cli attribution session.sqlite --tick <tick-id> --group-unnamed --top 20
 & $cli attribution imported.sqlite --tick <tick-id> --scheduling
 ```
 
 `--top` sets how many phases, functions and waits the text lists (10);
-`--json` lists every phase. Exit codes are 0 for a result (including
-unavailable CPU or scheduling, which the result explains), 2 for invalid
-options, 3 for a missing or unattributable interval or an unreadable file,
-and 4 for cancellation.
+`--json` lists every phase. `--group-unnamed` counts all of a module's
+functions without a name as one, `Module!?`. In the JSON, `named` says whether
+a function has a name (`frame` is null for such a group), and `enclosing`, in
+the `inclusive` list, whether it ran around the interval. Exit codes are 0 for
+a result (including unavailable CPU or scheduling, which the result explains),
+2 for invalid options, 3 for a missing or unattributable interval or an
+unreadable file, and 4 for cancellation.
 
 Focused checks, the second with a real trace's scheduling:
 
@@ -1699,6 +1707,7 @@ numbers returned by your own recording, not the placeholders below:
 & $cli events session.sqlite --frame <tick-id> --filter ApplyTemplate --json
 & $cli timeline session.sqlite --object <object-id>
 & $cli cpu session.sqlite --thread <ui-thread-id> --json
+& $cli cpu session.sqlite --thread <ui-thread-id> --from-ms <start> --to-ms <end> --tree
 & $cli latency imported.sqlite --interval frame:<tick-id> --json
 & $cli attribution imported.sqlite --tick <tick-id> --scheduling
 ```
@@ -1792,6 +1801,7 @@ $cli = '.\WinUIProfiler.Cli\bin\Release\net10.0\WinUIProfiler.Cli.exe'
 & $cli launch session.sqlite                   # the same, from a session file
 & $cli symbolize session.sqlite --symbol-path <path> [--force]   # names the functions in the CPU call stacks
 & $cli cpu session.sqlite [--thread <tid>] [--top 30] [--json]   # the hottest functions, per thread and in all
+& $cli cpu session.sqlite [--from-ms 0] [--to-ms 500] [--functions | --tree | --function <text>]   # every function, the call tree, or one function's callers and callees, in a part of the recording
 & $cli dlls session.sqlite [--from-ms 0] [--to-ms 500] [--filter xaml] [--sort faults]   # the DLLs the process loaded, with their hard page faults
 ```
 
@@ -2461,13 +2471,62 @@ To name the functions:
 - **CLI:** `record --symbol-path <path>` names them once the session file is
   written. `symbolize session.sqlite --symbol-path <path>` names them in an
   existing session file. Run again, it skips the modules already named, so
-  another path can fill in the rest; `--force` names them all again.
-  `cpu session.sqlite` prints the threads by samples, the functions with the
-  most samples, exclusive (running) and inclusive (anywhere on the stack), and
-  each module's PDB: its name, GUID and age, or, once symbols were looked up,
-  the PDB used or why none was found. The UI thread, the one XAML ticked
-  frames on, is marked. `--thread <tid>` keeps one thread,
-  `--top <count>` sets the length of each list (30), and `--json` prints JSON.
+  another path can fill in the rest; `--force` names them all again. Both
+  print a line for each module as soon as it's done. With `--json` these lines
+  go to standard error, with how many of the modules to look up are done, so a
+  program can show the progress while it waits:
+  `[3/120] ntdll.dll: named 355 of 355 addresses from ...`. It has to read both
+  outputs at the same time. The `cpu` command shows the functions (see
+  [CPU samples in the CLI](#cpu-samples-in-the-cli)).
+
+### CPU samples in the CLI
+
+`cpu session.sqlite` prints the threads by samples, the functions with the
+most samples, exclusive (running) and inclusive (anywhere on the stack), and
+each module's PDB: its name, GUID and age, or, once symbols were looked up, the
+PDB used or why none was found. The UI thread, the one XAML ticked frames on,
+is marked. `--thread <tid>` keeps one thread, and `--top <count>` sets the
+length of each list (30). `--from-ms` and `--to-ms` keep the samples in a part
+of the recording, such as one tick, in milliseconds from its start; either can
+be left out. Three options print something else instead:
+
+```powershell
+& $cli cpu session.sqlite --functions --sort inclusive --count 50
+& $cli cpu session.sqlite --thread <tid> --from-ms 1366.9 --to-ms 1958.6 --tree --depth 20 --min-percent 2
+& $cli cpu session.sqlite --function MeasureOverride --module MyApp.dll
+```
+
+- `--functions` lists every sampled function with its exclusive and inclusive
+  samples, `--count` at a time (100; 0 reads all) from `--offset`, by exclusive
+  samples or with `--sort inclusive`.
+- `--tree` prints the call tree from the threads' first functions down, as the
+  App's CPU tab shows it: `--depth` levels of it (12, at most 1000), without
+  the functions that have less than `--min-percent` of the samples (1).
+- `--function` prints what called a function, out to the thread's start, and
+  what it called, up to `--depth` levels each. The text is any part of the
+  function's name, in any case, or `Module!Function`; a function with exactly
+  that name wins. When it fits several functions, they are listed instead, most
+  samples first: name one of them, or its module with `--module`. A recursive
+  function's callers and callees are those of its outermost call.
+
+A function counts once per sample in inclusive numbers, also when it calls
+itself. `--group-unnamed` counts all of a module's functions without a name as
+one, `Module!?`, or `?!?` for code outside any module; in the trees, those that
+called each other are then one level. The totals stay the same.
+
+`--json` always has the lists that `cpu` prints without these options, for the
+same thread and range (`Sampling` and `Modules` describe the whole recording),
+and `Functions`, `Tree` and `Function`, which are null when not asked for.
+Their rows have the `Module` and the function (`Frame`) apart, while the lists'
+`Frame` is `Module!Function`. `Named` is false for a function without a name:
+`Frame` is then its offset in the module, or null with `--group-unnamed`.
+`Function.Selected` is null when none or several functions match, which
+`Function.Matches` lists. `Truncated` marks a call when `--depth` or
+`--min-percent` left out some of what it called. First functions with too few
+samples are left out without a mark; the difference between `Samples` and the
+sum of the `Tree`'s shows their share. Each level of calls takes two levels of
+JSON: a reader that allows 64, such as .NET's `JsonDocument` by default, needs
+a higher limit to read more than about 30 levels of calls.
 
 ### CPU tab
 

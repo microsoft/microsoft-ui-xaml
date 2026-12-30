@@ -37,7 +37,8 @@ public sealed record UnphasedTime(double Milliseconds, long? Samples, double? Sa
 // The UI thread's CPU samples in the interval (CPU Usage (Sampled)). OnCpuMilliseconds is the time the samples stand for, and
 // NotObservedRunningMilliseconds the rest of the elapsed time: waiting, ready to run or between samples. Both are null when
 // the sampling interval isn't known. Unavailable means the samples aren't known (none recorded, unreadable or trimmed),
-// not that there were none. Exclusive and Inclusive are the frames with the most samples in the interval.
+// not that there were none. Exclusive and Inclusive are the frames with the most samples in the interval; an inclusive one
+// is Enclosing when it's on at least 95% of them and on the thread's nearest samples around the interval, up to 5 on each side.
 public sealed record SampledCpuAttribution(LatencyAvailability Availability, string? Note, double? SampleIntervalMilliseconds,
     long? Samples, double? OnCpuMilliseconds, double? NotObservedRunningMilliseconds,
     IReadOnlyList<CpuFrameSamples> Exclusive, IReadOnlyList<CpuFrameSamples> Inclusive);
@@ -73,9 +74,9 @@ public static class IntervalAttribution
     };
 
     // A tick by its Ticks.TickId, or a completed region by its RegionId. top bounds the hot frames and wait causes; every
-    // phase is returned.
+    // phase is returned. groupUnnamed counts a module's functions without a name as one frame.
     public static IntervalAttributionResult Analyze(string path, AttributionScope scope, long id, bool scheduling = false,
-        int top = DefaultTop, CancellationToken cancellationToken = default)
+        int top = DefaultTop, CancellationToken cancellationToken = default, bool groupUnnamed = false)
     {
         if (!Enum.IsDefined(scope)) throw new ArgumentOutOfRangeException(nameof(scope));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(id);
@@ -95,7 +96,7 @@ public static class IntervalAttribution
             interval = SessionFile.ReadRegionInterval(path, row);
         }
 
-        return Analyze(path, scope, id, interval, scheduling, top, cancellationToken);
+        return Analyze(path, scope, id, interval, scheduling, top, groupUnnamed, cancellationToken);
     }
 
     // A region a caller already read from the InterestingRows view, such as the Frames tab's selected row. Its endpoints are
@@ -109,11 +110,11 @@ public static class IntervalAttribution
         path = Path.GetFullPath(path);
         var interval = SessionFile.ReadRegionInterval(path, region);
         return Analyze(path, AttributionScope.Region, region.RegionId ?? region.StartSeq, interval, scheduling, top,
-            cancellationToken);
+            groupUnnamed: false, cancellationToken);
     }
 
     private static IntervalAttributionResult Analyze(string path, AttributionScope scope, long id, AttributionInterval interval,
-        bool scheduling, int top, CancellationToken cancellationToken)
+        bool scheduling, int top, bool groupUnnamed, CancellationToken cancellationToken)
     {
         var info = SessionFile.ReadInfo(path);
         double Relative(long qpc) => (double)((decimal)qpc - interval.StartQpc) * 1000 / interval.Frequency;
@@ -122,7 +123,7 @@ public static class IntervalAttribution
         var timeline = Timeline.Read(path, interval, duration, Relative, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var (cpu, sampleQpcs) = ReadCpu(path, interval, duration, top, info.EndedUtc is not null, FromZero, cancellationToken);
+        var (cpu, sampleQpcs) = ReadCpu(path, interval, duration, top, groupUnnamed, info.EndedUtc is not null, FromZero, cancellationToken);
         var phaseSamples = new long[timeline.Phases.Count + 1];
         foreach (var qpc in sampleQpcs)
         {
@@ -224,7 +225,7 @@ public static class IntervalAttribution
     private static string Scope(AttributionScope scope) => scope == AttributionScope.Tick ? "tick" : "region";
 
     private static (SampledCpuAttribution Cpu, IReadOnlyList<long> Qpcs) ReadCpu(string path, AttributionInterval interval,
-        double duration, int top, bool ended, Func<long, double> fromZero, CancellationToken cancellationToken)
+        double duration, int top, bool groupUnnamed, bool ended, Func<long, double> fromZero, CancellationToken cancellationToken)
     {
         const string NoSamples = "The session has no CPU samples. A live session samples CPU only while the profiler runs " +
             "elevated; a trace needs a CPU profile with stacks (see 'CPU sampling and symbols' in the README).";
@@ -232,7 +233,7 @@ public static class IntervalAttribution
         try
         {
             read = CpuProfileReader.ReadInterval(path, interval.ThreadId, interval.StartQpc, interval.EndQpc, top,
-                cancellationToken);
+                groupUnnamed, cancellationToken);
         }
         catch (Exception error) when (error is FileNotFoundException or InvalidDataException or SqliteException or IOException
             or UnauthorizedAccessException)

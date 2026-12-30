@@ -15,6 +15,16 @@ internal static class CpuSchema
     internal static void Attach(SqliteConnection connection, string path) =>
         Sql.Execute(connection, "ATTACH DATABASE $path AS cpu", null, ("$path", path));
 
+    internal static bool IsAttached(SqliteConnection connection, SqliteTransaction? transaction = null) =>
+        Sql.Scalar(connection, "SELECT COUNT(*) FROM pragma_database_list WHERE name = 'cpu'", transaction) != 0;
+
+    // Whether the CPU database, or an older session file, has the table. pragma_table_list would tell too, but it works out the
+    // columns of every view first, which takes most of a second.
+    internal static bool HasTable(SqliteConnection connection, string name, SqliteTransaction? transaction = null) =>
+        Sql.Scalar(connection, $"""
+            SELECT COUNT(*) FROM {(IsAttached(connection, transaction) ? "cpu" : "main")}.sqlite_master WHERE type = 'table' AND name = $name
+            """, transaction, ("$name", name)) != 0;
+
     internal const string Create = """
         CREATE TABLE CpuSessionInfo (
             SessionId TEXT NOT NULL,
