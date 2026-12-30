@@ -2750,6 +2750,54 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void SelectorCoverageIntegrationTests::VerifyPendingSelectedIndexWinsOverPendingSelectedValueWithSelectionInfoSource()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ListView^ list = nullptr;
+        ObservableSelectionSource^ source = nullptr;
+        auto releaseSource = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { source = nullptr; list = nullptr; }); } catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            list = ref new xaml_controls::ListView();
+            list->Width = 200;
+            list->Height = 300;
+            TestServices::WindowHelper->WindowContent = list;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Both are set before the items; the index waits for item 5, as it does without a pending value.
+            list->SelectedIndex = 5;
+            list->SelectedValue = Str(L"b");
+            source = ref new ObservableSelectionSource();
+            source->Append(Str(L"a"));
+            source->Append(Str(L"b"));
+            source->Append(Str(L"c"));
+            list->ItemsSource = source;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"With 3 items: SelectedIndex=%d, source selects item 1: %d", list->SelectedIndex, source->IsSelected(1));
+            VERIFY_ARE_EQUAL(-1, list->SelectedIndex, L"The pending index 5 keeps priority over the pending value.");
+            VERIFY_IS_FALSE(source->IsSelected(1));
+
+            source->Append(Str(L"d"));
+            source->Append(Str(L"e"));
+            source->Append(Str(L"f"));
+            LOG_OUTPUT(L"With 6 items: SelectedIndex=%d, source selects item 5: %d", list->SelectedIndex, source->IsSelected(5));
+            VERIFY_ARE_EQUAL(5, list->SelectedIndex, L"The pending index is selected once item 5 exists.");
+            VERIFY_IS_TRUE(source->IsSelected(5));
+        });
+    }
+
     void SelectorCoverageIntegrationTests::VerifySelectionInfoPathSelectionClearsPendingSelectedValue()
     {
         TestCleanupWrapper cleanup;

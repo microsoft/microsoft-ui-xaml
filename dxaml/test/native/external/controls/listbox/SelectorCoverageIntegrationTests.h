@@ -136,6 +136,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A SelectedValue set on a ListView before its first ItemsSource, an ISelectionInfo source, selects the matching item through the source: SelectedRanges and the source report it, not only SelectedIndex.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyPendingSelectedIndexWinsOverPendingSelectedValueWithSelectionInfoSource)
+            TEST_METHOD_PROPERTY(L"Description", L"With both SelectedIndex and SelectedValue set on a ListView before its ISelectionInfo ItemsSource, the pending index keeps priority: the value doesn't select its item, and the index is selected once the source has enough items.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifySelectionInfoPathSelectionClearsPendingSelectedValue)
             TEST_METHOD_PROPERTY(L"Description", L"With an ISelectionInfo ItemsSource, a SelectedValue set before the items and resolved by a later SelectedValuePath change no longer moves the selection when another item with that value is added to the source.")
         END_TEST_METHOD()
