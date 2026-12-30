@@ -1814,7 +1814,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::Button^ templateHeaderButton = nullptr;
         xaml_controls::Slider^ templateSlider = nullptr;
 
-        TestServices::WindowHelper->SetWindowContentAndWaitForIdle([&]() -> xaml::UIElement^
+        RunOnUIThread([&]()
         {
             auto panel = ref new xaml_controls::StackPanel();
 
@@ -1841,8 +1841,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             panel->Children->Append(slider);
             panel->Children->Append(templateSlider);
-            return panel;
+            TestServices::WindowHelper->WindowContent = panel;
         });
+        TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
         {
