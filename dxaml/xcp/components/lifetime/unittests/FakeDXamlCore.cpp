@@ -15,7 +15,7 @@ IDXamlCore* FakeDXamlCore::s_currentDXamlCore = nullptr;
 FakeDXamlCore::FakeDXamlCore()
 {
     InitializeSRWLock(&m_peerReferenceLock);
-    ASSERT(SUCCEEDED(ReferenceTrackerManager::RegisterCore(this)));
+    VERIFYHR(ReferenceTrackerManager::RegisterCore(this));
     ASSERT(s_currentDXamlCore == nullptr);
     s_currentDXamlCore = this;
     m_threadId = ::GetCurrentThreadId();
@@ -23,8 +23,8 @@ FakeDXamlCore::FakeDXamlCore()
 
 FakeDXamlCore::~FakeDXamlCore()
 {
-    ASSERT(SUCCEEDED(ShutdownAllPeers()));
-    ASSERT(SUCCEEDED(ReferenceTrackerManager::UnregisterCore(this)));
+    VERIFYHR(ShutdownAllPeers());
+    VERIFYHR(ReferenceTrackerManager::UnregisterCore(this));
     s_currentDXamlCore = nullptr;
 }
 

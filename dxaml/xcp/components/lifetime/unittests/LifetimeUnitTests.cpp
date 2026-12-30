@@ -16,6 +16,7 @@
 #include <ReferenceTrackerManager.h>
 
 #include <list>
+#include <thread>
 #include <unordered_map>
 
 using namespace ctl;
@@ -189,6 +190,139 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         VERIFY_IS_NULL(itemReferences.get());
         VERIFY_ARE_EQUAL(3, releasedEntries);
         VERIFY_ARE_EQUAL(0, reentrantReleasedEntries);
+    }
+
+    void LifetimeUnitTests::GarbageCollectionFinishesWhileObjectIsAsked()
+    {
+        ctl::ComPtr<DirectUI::WuxTracker> owner;
+        wrl::ComPtr<DirectUI::ManagedTrackerTarget> control;
+
+        THROW_IF_FAILED(ctl::ComObject<DirectUI::WuxTracker>::CreateInstance(owner.GetAddressOf()));
+        THROW_IF_FAILED(wrl::MakeAndInitialize<DirectUI::ManagedTrackerTarget>(control.GetAddressOf()));
+        THROW_IF_FAILED(owner->SetTrackerReference(control.Get()));
+
+        // In an app, the C# side keeps the inner object reachable. Nothing does that here, so make it a root of its own.
+        // Otherwise the collection below gives it up, and the control is never asked.
+        control->GetInner()->SetReferenceTrackerPeg();
+
+        // A new reference pegs the control until the first collection. Run that one now, so that the peg doesn't change
+        // the count below.
+        auto manager = ReferenceTrackerManager::GetNoRef();
+        THROW_IF_FAILED(manager->ReferenceTrackingStarted());
+        THROW_IF_FAILED(manager->ReferenceTrackingCompleted());
+
+        // This asks the control too, so do it before the callback is set.
+        wrl::ComPtr<IInspectable> expected;
+        THROW_IF_FAILED(control.As(&expected));
+
+        const ULONG referencesBefore = control->CountReferences();
+        ULONG referencesWhileAsked = 0;
+        control->ResetWasReleasedUnderLock();
+
+        // A collection starts on another thread while the control is asked, and the control answers when the collection
+        // is done. With the time limit the test fails, and doesn't hang, when the collection can't finish.
+        std::thread collection;
+        wil::unique_event_nothrow collectionDone;
+        THROW_IF_FAILED(collectionDone.create());
+        bool collectionFinished = false;
+        bool wasLocked = true;
+
+        auto endCollection = wil::scope_exit([&]()
+        {
+            control->SetNextQueryCallback(nullptr);
+            if (collection.joinable())
+            {
+                collection.join();
+            }
+        });
+
+        control->SetNextQueryCallback([&]()
+        {
+            wasLocked = AutoReentrantReferenceLock::IsEntered();
+            referencesWhileAsked = control->CountReferences();
+            collection = std::thread([&]()
+            {
+                THROW_IF_FAILED(manager->ReferenceTrackingStarted());
+                THROW_IF_FAILED(manager->ReferenceTrackingCompleted());
+                collectionDone.SetEvent();
+            });
+            collectionFinished = collectionDone.wait(10000);
+        });
+
+        ctl::ComPtr<IInspectable> reference;
+        const bool hasReference = owner->TryGetSafeReference(&reference);
+        const bool wasAsked = collection.joinable();
+        endCollection.reset();
+
+        VERIFY_IS_TRUE(wasAsked, L"The control is reachable, so it's asked.");
+        VERIFY_IS_TRUE(collectionFinished, L"The garbage collection finishes while the control is asked.");
+        VERIFY_IS_FALSE(wasLocked, L"The control is asked without the lock that the garbage collection needs.");
+        VERIFY_IS_FALSE(control->WasReleasedUnderLock(), L"The control isn't released under the lock either.");
+
+        // The collection in between didn't take the control away.
+        VERIFY_IS_TRUE(hasReference);
+        VERIFY_ARE_EQUAL(expected.Get(), reference.Get());
+
+        reference.Reset();
+        VERIFY_ARE_EQUAL(referencesBefore + 1, referencesWhileAsked, L"A reference keeps the control alive while it's asked.");
+        VERIFY_ARE_EQUAL(referencesBefore, control->CountReferences(), L"That reference is gone afterwards.");
+    }
+
+    void LifetimeUnitTests::UnreachableObjectIsNotAsked()
+    {
+        ctl::ComPtr<DirectUI::WuxTracker> owner;
+        wrl::ComPtr<DirectUI::ManagedTrackerTarget> control;
+
+        THROW_IF_FAILED(ctl::ComObject<DirectUI::WuxTracker>::CreateInstance(owner.GetAddressOf()));
+        THROW_IF_FAILED(wrl::MakeAndInitialize<DirectUI::ManagedTrackerTarget>(control.GetAddressOf()));
+        THROW_IF_FAILED(owner->SetTrackerReference(control.Get()));
+
+        // Nothing keeps the inner object reachable, so this collection gives it up.
+        auto manager = ReferenceTrackerManager::GetNoRef();
+        THROW_IF_FAILED(manager->ReferenceTrackingStarted());
+        THROW_IF_FAILED(manager->ReferenceTrackingCompleted());
+        VERIFY_IS_FALSE(control->GetInner()->IsReachable());
+
+        bool wasAsked = false;
+        control->SetNextQueryCallback([&]() { wasAsked = true; });
+        const unsigned addRefsBefore = control->GetAddRefCount();
+
+        ctl::ComPtr<IInspectable> reference;
+        const bool hasReference = owner->TryGetSafeReference(&reference);
+
+        const unsigned addRefsAfter = control->GetAddRefCount();
+        control->SetNextQueryCallback(nullptr);
+
+        VERIFY_IS_FALSE(hasReference);
+        VERIFY_IS_NULL(reference.Get());
+        VERIFY_IS_FALSE(wasAsked, L"The C# side may be gone, so the control isn't asked.");
+        VERIFY_ARE_EQUAL(addRefsBefore, addRefsAfter, L"No reference is taken on it either.");
+    }
+
+    void LifetimeUnitTests::NativeObjectIsAskedWithoutExtraReference()
+    {
+        ctl::ComPtr<DirectUI::WuxTracker> owner;
+        wrl::ComPtr<DirectUI::NativeTrackerOuter> control;
+
+        THROW_IF_FAILED(ctl::ComObject<DirectUI::WuxTracker>::CreateInstance(owner.GetAddressOf()));
+        THROW_IF_FAILED(wrl::MakeAndInitialize<DirectUI::NativeTrackerOuter>(control.GetAddressOf()));
+        THROW_IF_FAILED(owner->SetTrackerReference(control.Get()));
+
+        control->SetRejectQueries(true);
+        const unsigned queriesBefore = control->GetQueryCount();
+        const unsigned addRefsBefore = control->GetAddRefCount();
+
+        ctl::ComPtr<IInspectable> reference;
+        const bool hasReference = owner->TryGetSafeReference(&reference);
+
+        const unsigned queriesAfter = control->GetQueryCount();
+        const unsigned addRefsAfter = control->GetAddRefCount();
+        control->SetRejectQueries(false);
+
+        VERIFY_IS_FALSE(hasReference);
+        VERIFY_IS_NULL(reference.Get());
+        VERIFY_ARE_EQUAL(queriesBefore + 1, queriesAfter, L"The control is reachable, so it's asked once.");
+        VERIFY_ARE_EQUAL(addRefsBefore, addRefsAfter, L"AddRef of the app's object isn't called under the lock.");
     }
 
     // Coordination between LockingTest and LockingTestGCThread
