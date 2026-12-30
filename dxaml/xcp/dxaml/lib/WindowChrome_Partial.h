@@ -29,6 +29,7 @@ namespace DirectUI
         ctl::ComPtr<ixp::IAppWindow> GetAppWindow() const;
         bool CanDrag() const;
         bool ShouldPaintTopRowOfClientArea();
+        _Check_return_ HRESULT SetShowsWindowBehind(bool showsWindowBehind);
         void UpdateCanDragStatus(bool enabled);
 
         template <typename T>

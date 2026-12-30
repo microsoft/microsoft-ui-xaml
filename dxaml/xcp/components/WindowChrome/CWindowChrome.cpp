@@ -294,6 +294,17 @@ bool CWindowChrome::IsTitlebarVisible() const
     return IsChromeActive();
 }
 
+// Tells the chrome whether whatever is behind the window shows through the client area.
+_Check_return_ HRESULT CWindowChrome::SetShowsWindowBehind(bool showsWindowBehind)
+{
+    m_showsWindowBehind = showsWindowBehind;
+    if (DesktopUtility::IsPriorToWindows11())
+    {
+        IFC_RETURN(UpdateDwmFrameMargins());
+    }
+    return S_OK;
+}
+
 // Work around the missing Windows 10 top border by calling DwmExtendFrameIntoClientArea.
 // Clear WinUI-owned margins when the native frame or reserved top row is removed.
 _Check_return_ HRESULT CWindowChrome::UpdateDwmFrameMargins()
@@ -319,7 +330,11 @@ _Check_return_ HRESULT CWindowChrome::UpdateDwmFrameMargins()
         // caption/resize-frame height, not just the visible row. On Windows 10
         // 1809, a one-pixel extension leaves the inactive row untinted. XAML
         // still starts at y=1 and covers the rest of this extended frame.
-        topFrameMargin = static_cast<int>(std::max<LONG>(-frame.top, topBorderVisibleHeight));
+        //
+        // DWM fills the extended frame with an opaque color. A transparent window doesn't cover it, so extend only the
+        // visible row there.
+        topFrameMargin = m_showsWindowBehind ? topBorderVisibleHeight :
+            static_cast<int>(std::max<LONG>(-frame.top, topBorderVisibleHeight));
     }
 
     if ((!m_appliedDwmTopFrameMargin && topFrameMargin == 0) ||

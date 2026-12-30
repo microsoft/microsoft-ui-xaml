@@ -167,6 +167,14 @@ bool WindowChrome::IsChromeActive() const
     return false;
 }
 
+_Check_return_ HRESULT WindowChrome::SetShowsWindowBehind(bool showsWindowBehind)
+{
+    auto pCoreWindowChrome = static_cast<CWindowChrome*>(GetHandle());
+    IFCPTR_RETURN(pCoreWindowChrome);
+    IFC_RETURN(pCoreWindowChrome->SetShowsWindowBehind(showsWindowBehind));
+    return S_OK;
+}
+
 _Check_return_ HRESULT WindowChrome::SetIsChromeActive(bool value)
 {
     auto pCoreWindowChrome = static_cast<CWindowChrome*>(GetHandle());
