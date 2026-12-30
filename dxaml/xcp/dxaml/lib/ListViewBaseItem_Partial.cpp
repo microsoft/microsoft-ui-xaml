@@ -1995,7 +1995,7 @@ _Check_return_ HRESULT ListViewBaseItem::OnPropertyChanged2(_In_ const PropertyC
 
                 if (pChrome)
                 {
-                    pChrome->InvalidateRender();
+                    IFC(pChrome->OnBackgroundChanged());
                 }
             }
             break;

@@ -1769,4 +1769,68 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
     }
 
+    void ListViewItemChromeCoverageIntegrationTests::RuntimeBackgroundUpdatesRoundedChromeBackplate()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        for (const wchar_t* type : { L"ListView", L"GridView" })
+        {
+            auto list = LoadList(type, L"SelectionMode='Single'", L"<Setter Property='Height' Value='60'/><Setter Property='Width' Value='120'/>");
+            VERIFY_IS_NOT_NULL(list);
+            if (!list)
+            {
+                return;
+            }
+
+            xaml_primitives::SelectorItem^ item = nullptr;
+            RunOnUIThread([&]() { item = ItemAt(list, 0); });
+            VERIFY_IS_NOT_NULL(item);
+            if (!item)
+            {
+                return;
+            }
+
+            // Initially no custom Background: rendered item does not contain bright red.
+            {
+                auto before = CaptureElement(item);
+                VERIFY_IS_FALSE(FrameContainsColor(*before, 220, 20, 60, 5));
+            }
+
+            // Setting Background at runtime updates the rounded backplate immediately.
+            RunOnUIThread([&]()
+            {
+                item->Background = Solid(255, 220, 20, 60);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            {
+                auto redFrame = CaptureElement(item);
+                VERIFY_IS_TRUE(FrameContainsColor(*redFrame, 220, 20, 60, 5));
+            }
+
+            // Updating Background again replaces the rendered fill.
+            RunOnUIThread([&]()
+            {
+                item->Background = Solid(255, 20, 80, 220);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            {
+                auto blueFrame = CaptureElement(item);
+                VERIFY_IS_FALSE(FrameContainsColor(*blueFrame, 220, 20, 60, 5));
+                VERIFY_IS_TRUE(FrameContainsColor(*blueFrame, 20, 80, 220, 5));
+            }
+
+            // Clearing Background removes the custom fill from the backplate.
+            RunOnUIThread([&]()
+            {
+                item->ClearValue(xaml_controls::Control::BackgroundProperty);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            {
+                auto clearedFrame = CaptureElement(item);
+                VERIFY_IS_FALSE(FrameContainsColor(*clearedFrame, 20, 80, 220, 5));
+            }
+        }
+    }
+
 } } } } } }

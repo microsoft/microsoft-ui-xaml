@@ -532,6 +532,7 @@ public:
         }
     }
     void InvalidateRender();
+    _Check_return_ HRESULT OnBackgroundChanged();
 
     static _Check_return_ HRESULT AddRectangle(
         _In_ IContentRenderer* pContentRenderer,
