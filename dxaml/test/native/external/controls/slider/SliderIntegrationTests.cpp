@@ -1809,6 +1809,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void SliderIntegrationTests::VerifyHeaderButtonKeysDoNotModifySliderOrStealFocus()
     {
+        TestCleanupWrapper cleanup;
+
         xaml_controls::Slider^ slider = nullptr;
         xaml_controls::Button^ headerButton = nullptr;
         xaml_controls::Button^ templateHeaderButton = nullptr;
@@ -1900,6 +1902,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(xaml::FocusState::Keyboard, templateHeaderButton->FocusState);
             VERIFY_ARE_EQUAL(xaml::FocusState::Unfocused, templateSlider->FocusState);
         });
+
+        // Also verify unhandled arrow/Home/End keys bubbling from a transient Flyout opened on a header button.
+        xaml_controls::Flyout^ transientFlyout = nullptr;
+        xaml_controls::Button^ flyoutButton = nullptr;
+        RunOnUIThread([&]()
+        {
+            flyoutButton = ref new xaml_controls::Button();
+            flyoutButton->Content = L"FlyoutAction";
+            transientFlyout = ref new xaml_controls::Flyout();
+            transientFlyout->Content = flyoutButton;
+            auto options = ref new xaml_primitives::FlyoutShowOptions();
+            options->ShowMode = xaml_primitives::FlyoutShowMode::Transient;
+            transientFlyout->ShowAt(headerButton, options);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(flyoutButton->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Right();
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->End();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(41.0, slider->Value);
+            VERIFY_ARE_EQUAL(xaml::FocusState::Unfocused, slider->FocusState);
+            transientFlyout->Hide();
+        });
+        TestServices::WindowHelper->WaitForIdle();
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
