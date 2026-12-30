@@ -840,7 +840,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
                 // A use inside a merged, theme or root dictionary is first looked up in that dictionary.
                 if (resourceDictionaryType.IsAssignableFrom(currentType.UnderlyingType) &&
-                    (current.Parent == null || current.Parent.Member.Name != "Resources"))
+                    (current.Parent == null || !IsFrameworkElementResources(current.Parent.Member)))
                 {
                     return null;
                 }
@@ -919,6 +919,18 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                             return null;  // MergedDictionaries, ThemeDictionaries or Source may define the key.
                         }
                     }
+
+                    // A keyed entry is created on first lookup, after app code may have replaced a resource of an outer dictionary.
+                    if (dictionaryEntry != null)
+                    {
+                        return null;
+                    }
+                }
+
+                // An app or library type can fill its Resources in its constructor or its own XAML.
+                if (!Equals(currentType.UnderlyingType.Assembly, fe.Assembly))
+                {
+                    return null;
                 }
 
                 XamlDomMember parentMember = current.Parent;
@@ -1673,6 +1685,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             }
 
             return resolvedObject;
+        }
+
+        private bool IsFrameworkElementResources(XamlMember member)
+        {
+            return member.Name == "Resources" && member.DeclaringType != null &&
+                _schemaContext.DirectUISystem.FrameworkElement.Equals(member.DeclaringType.UnderlyingType);
         }
 
         private bool IsAnItemInAResourceDictionary(XamlDomObject item)
