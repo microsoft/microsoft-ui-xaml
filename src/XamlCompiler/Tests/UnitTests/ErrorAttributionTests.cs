@@ -100,7 +100,7 @@ namespace UnitTests
                 "<Page x:Class='App1.MainPage' " + XamlNamespaces + "><Grid/></Page>");
 
             Assert.AreEqual("WMC9999", error.Code);
-            StringAssert.Contains(error.Message, "XamlTypeInfo.xaml.g.h");
+            Assert.IsTrue(File.Exists(Path.Combine(_projectDir, "obj", "MainPage.xaml.g.h")), "The page's own output is written first: " + error.Message);
             Assert.IsTrue(String.IsNullOrEmpty(error.File), "A project-wide WMC9999 must not name a XAML file: " + error.File);
         }
 
