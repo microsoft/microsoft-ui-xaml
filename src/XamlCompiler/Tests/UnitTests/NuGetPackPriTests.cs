@@ -502,6 +502,35 @@ namespace UnitTests
                 string.Join("; ", items.Select(i => i.TargetPath)));
         }
 
+        // NuGet splits PackagePath on ';' and packs the file at each destination, so a project that packs its .pri to
+        // lib/<tfm>/ and somewhere else already has it at lib/<tfm>/TestLib.pri.
+        [DataTestMethod]
+        [DataRow("lib/net8.0-windows10.0.19041/;content/")]
+        [DataRow("content/;lib/net8.0-windows10.0.19041")]
+        [DataRow(" contentFiles/any/any/ ; lib\\net8.0-windows10.0.19041\\TestLib.pri ")]
+        public void PackNoBuild_LibraryPacksPriToSeveralDestinations_DoesNotAddAnother(string packagePath)
+        {
+            string ownPri = "<ItemGroup><None Include='$(TargetDir)TestLib.pri' Pack='true' PackagePath='" + packagePath + "' /></ItemGroup>";
+            PackItem[] items = PackWithProjectXml(new[] { "_GetBuildOutputFilesWithTfm" }, writePri: true, ownPri);
+
+            AssertXamlPagePacked(items);
+            Assert.AreEqual(0, PriItems(items).Length, "One of the project's destinations is lib/<tfm>/TestLib.pri. Items: " +
+                string.Join("; ", items.Select(i => i.TargetPath)));
+        }
+
+        // Several destinations, none of them lib/<tfm>/: the library's .pri is still packed there.
+        [TestMethod]
+        public void PackNoBuild_LibraryPacksPriToSeveralOtherDestinations_StillPacksPri()
+        {
+            const string ownPri = "<ItemGroup><None Include='$(TargetDir)TestLib.pri' Pack='true' PackagePath='content/;tools/' /></ItemGroup>";
+            PackItem[] items = PackWithProjectXml(new[] { "_GetBuildOutputFilesWithTfm" }, writePri: true, ownPri);
+
+            AssertXamlPagePacked(items);
+            PackItem[] pri = PriItems(items);
+            Assert.AreEqual(1, pri.Length, "Items: " + string.Join("; ", items.Select(i => i.TargetPath)));
+            Assert.AreEqual("TestLib.pri", pri[0].TargetPath);
+        }
+
         // A PackagePath with the .pri's extension is a file name, as in NuGet: another name there doesn't take the .pri's place.
         [TestMethod]
         public void PackNoBuild_LibraryPacksPriUnderOtherFileName_StillPacksPri()
