@@ -1809,10 +1809,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void SliderIntegrationTests::VerifyOutOfRangeIntermediateValueClampsTrackFillWithinRail()
     {
+        TestCleanupWrapper cleanup;
         xaml_controls::Slider^ horizontalSlider = nullptr;
         xaml_controls::Slider^ verticalSlider = nullptr;
 
-        TestServices::WindowHelper->SetWindowContentAndWaitForIdle([&]() -> xaml::UIElement^
+        RunOnUIThread([&]()
         {
             auto panel = ref new xaml_controls::StackPanel();
             panel->Spacing = 12;
@@ -1832,41 +1833,75 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             panel->Children->Append(horizontalSlider);
             panel->Children->Append(verticalSlider);
-            return panel;
-        });
-
-        // Setting IntermediateValue far above Maximum must clamp decrease length to at most track length (rail - thumb).
-        RunOnUIThread([&]()
-        {
-            horizontalSlider->IntermediateValue = 300;
-            verticalSlider->IntermediateValue = 300;
+            TestServices::WindowHelper->WindowContent = panel;
         });
         TestServices::WindowHelper->WaitForIdle();
 
-        RunOnUIThread([&]()
+        // Setting IntermediateValue above Maximum (or +Infinity) must clamp decrease length to full track (rail - thumb)
+        // and keep the thumb inside the 200px rail. Reset to 50 before each case so +Infinity cannot pass vacuously.
+        for (double highValue : { 300.0, std::numeric_limits<double>::infinity() })
         {
-            auto hDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalDecreaseRect"));
-            auto hThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalThumb"));
-            auto vDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalDecreaseRect"));
-            auto vThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalThumb"));
+            RunOnUIThread([&]()
+            {
+                horizontalSlider->IntermediateValue = 50.0;
+                verticalSlider->IntermediateValue = 50.0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
 
-            VERIFY_IS_LESS_THAN_OR_EQUAL(hDecrease->Width, horizontalSlider->ActualWidth - hThumb->ActualWidth + 1.0);
-            VERIFY_IS_LESS_THAN_OR_EQUAL(vDecrease->Height, verticalSlider->ActualHeight - vThumb->ActualHeight + 1.0);
+            RunOnUIThread([&]()
+            {
+                horizontalSlider->IntermediateValue = highValue;
+                verticalSlider->IntermediateValue = highValue;
+            });
+            TestServices::WindowHelper->WaitForIdle();
 
-            // Setting IntermediateValue below Minimum must clamp decrease length to 0.
-            horizontalSlider->IntermediateValue = -50;
-            verticalSlider->IntermediateValue = -50;
-        });
-        TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto hDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalDecreaseRect"));
+                auto hThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalThumb"));
+                auto vDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalDecreaseRect"));
+                auto vThumb = safe_cast<xaml_primitives::Thumb^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalThumb"));
 
-        RunOnUIThread([&]()
+                const double expectedH = 200.0 - hThumb->ActualWidth;
+                const double expectedV = 200.0 - vThumb->ActualHeight;
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(hDecrease->Width - expectedH), 1.0);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(std::abs(vDecrease->Height - expectedV), 1.0);
+
+                auto hThumbPos = hThumb->TransformToVisual(horizontalSlider)->TransformPoint(wf::Point(0.0f, 0.0f));
+                auto vThumbPos = vThumb->TransformToVisual(verticalSlider)->TransformPoint(wf::Point(0.0f, 0.0f));
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(hThumbPos.X, -1.0f);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(hThumbPos.X + hThumb->ActualWidth, 201.0);
+                VERIFY_IS_GREATER_THAN_OR_EQUAL(vThumbPos.Y, -1.0f);
+                VERIFY_IS_LESS_THAN_OR_EQUAL(vThumbPos.Y + vThumb->ActualHeight, 201.0);
+            });
+        }
+
+        // Setting IntermediateValue below Minimum, -Infinity, or NaN must clamp decrease length to 0.
+        for (double lowOrNan : { -50.0, -std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN() })
         {
-            auto hDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalDecreaseRect"));
-            auto vDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalDecreaseRect"));
+            RunOnUIThread([&]()
+            {
+                horizontalSlider->IntermediateValue = 50.0;
+                verticalSlider->IntermediateValue = 50.0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
 
-            VERIFY_ARE_EQUAL(0.0, hDecrease->Width);
-            VERIFY_ARE_EQUAL(0.0, vDecrease->Height);
-        });
+            RunOnUIThread([&]()
+            {
+                horizontalSlider->IntermediateValue = lowOrNan;
+                verticalSlider->IntermediateValue = lowOrNan;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                auto hDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(horizontalSlider, L"HorizontalDecreaseRect"));
+                auto vDecrease = safe_cast<xaml_shapes::Rectangle^>(TreeHelper::GetVisualChildByName(verticalSlider, L"VerticalDecreaseRect"));
+
+                VERIFY_ARE_EQUAL(0.0, hDecrease->Width);
+                VERIFY_ARE_EQUAL(0.0, vDecrease->Height);
+            });
+        }
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
