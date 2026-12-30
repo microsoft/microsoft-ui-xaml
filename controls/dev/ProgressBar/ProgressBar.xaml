@@ -68,29 +68,17 @@
                 <VisualState x:Name="Updating" />
                 <VisualState x:Name="UpdatingError">
                   <VisualState.Setters>
-                    <Setter Target="DeterminateProgressBarIndicator.Fill">
-                      <Setter.Value>
-                        <SolidColorBrush Color="{ThemeResource ProgressBarErrorForegroundColor}" />
-                      </Setter.Value>
-                    </Setter>
+                    <Setter Target="DeterminateProgressBarIndicator.Fill" Value="{ThemeResource ProgressBarErrorForegroundColor}" />
                   </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="Error">
                   <VisualState.Setters>
-                    <Setter Target="DeterminateProgressBarIndicator.Fill">
-                      <Setter.Value>
-                        <SolidColorBrush Color="{ThemeResource ProgressBarErrorForegroundColor}" />
-                      </Setter.Value>
-                    </Setter>
+                    <Setter Target="DeterminateProgressBarIndicator.Fill" Value="{ThemeResource ProgressBarErrorForegroundColor}" />
                   </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="Paused">
                   <VisualState.Setters>
-                    <Setter Target="DeterminateProgressBarIndicator.Fill">
-                      <Setter.Value>
-                        <SolidColorBrush Color="{ThemeResource ProgressBarPausedForegroundColor}" />
-                      </Setter.Value>
-                    </Setter>
+                    <Setter Target="DeterminateProgressBarIndicator.Fill" Value="{ThemeResource ProgressBarPausedForegroundColor}" />
                   </VisualState.Setters>
                 </VisualState>
                 <VisualState x:Name="Indeterminate">
@@ -117,11 +105,7 @@
                     <Setter Target="IndeterminateProgressBarIndicator.Opacity" Value="0" />
                     <Setter Target="DeterminateProgressBarIndicator.Opacity" Value="0" />
                     <Setter Target="IndeterminateProgressBarIndicator2.Opacity" Value="1" />
-                    <Setter Target="IndeterminateProgressBarIndicator2.Fill">
-                      <Setter.Value>
-                        <SolidColorBrush Color="{ThemeResource ProgressBarErrorForegroundColor}" />
-                      </Setter.Value>
-                    </Setter>
+                    <Setter Target="IndeterminateProgressBarIndicator2.Fill" Value="{ThemeResource ProgressBarErrorForegroundColor}" />
                     <Setter Target="ProgressBarTrack.Opacity" Value="0" />
                   </VisualState.Setters>
                   <Storyboard>
@@ -141,11 +125,7 @@
                     <Setter Target="IndeterminateProgressBarIndicator.Opacity" Value="0" />
                     <Setter Target="DeterminateProgressBarIndicator.Opacity" Value="0" />
                     <Setter Target="IndeterminateProgressBarIndicator2.Opacity" Value="1" />
-                    <Setter Target="IndeterminateProgressBarIndicator2.Fill">
-                      <Setter.Value>
-                        <SolidColorBrush Color="{ThemeResource ProgressBarPausedForegroundColor}" />
-                      </Setter.Value>
-                    </Setter>
+                    <Setter Target="IndeterminateProgressBarIndicator2.Fill" Value="{ThemeResource ProgressBarPausedForegroundColor}" />
                     <Setter Target="ProgressBarTrack.Opacity" Value="0" />
                   </VisualState.Setters>
                   <Storyboard>
