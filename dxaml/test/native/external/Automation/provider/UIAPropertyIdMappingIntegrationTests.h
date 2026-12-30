@@ -27,6 +27,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that RaisePropertyChangedEvent for every element and pattern automation property reaches a UIA client with the matching UIA property id and the new value.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyItemStatusAndIsRequiredForFormWhenItemStatusIsReadFirst)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that ItemStatus and IsRequiredForForm changes each reach a UIA client as their own property when the ItemStatus identifier is read first.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyItemStatusAndIsRequiredForFormWhenIsRequiredForFormIsReadFirst)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that ItemStatus and IsRequiredForForm changes each reach a UIA client as their own property when the IsRequiredForForm identifier is read first.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyAnnotationsPropertyChangedRaisesAnnotationTypesAndObjects)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a change of the Annotations property is reported as both the AnnotationTypes and the AnnotationObjects UIA property changes.")
         END_TEST_METHOD()

@@ -220,7 +220,7 @@ _Check_return_ HRESULT CTouchableRectangle::OnPointerReleased(_In_ CEventArgs* p
 
     bool bCaptureReleased = false;
 
-    if (pPointerEventArgs->m_pPointer->m_uiPointerId == m_uiCapturePointerId)
+    if (m_hasPointerCapture && pPointerEventArgs->m_pPointer->m_uiPointerId == m_uiCapturePointerId)
     {
         // Checks if the pointer is captured, then releases it if so
         // If the pointer is no longer captured (because gripper was hidden)
@@ -254,7 +254,7 @@ _Check_return_ HRESULT CTouchableRectangle::OnPointerReleased(_In_ CEventArgs* p
 //      CRichEditGripper::OnHitTargetHolding.
 //
 //-------------------------------------------------------------------------
-_Check_return_ HRESULT CTouchableRectangle::DoFinalManipulation(_In_ XPOINT ptGlobal, _In_ bool captureReleased, _In_ INT32 pointerId)
+_Check_return_ HRESULT CTouchableRectangle::DoFinalManipulation(_In_ XPOINT ptGlobal, _In_ bool captureReleased, _In_ XUINT32 pointerId)
 {
     CRichEditGripper* const pGripper = GetParentGripper();
     m_ptGlobLast = ptGlobal;
@@ -276,7 +276,7 @@ XPOINT CTouchableRectangle::ConvertToIntPoint(_In_ const XPOINTF& coordinate)
     return pixels;
 }
 
-_Check_return_ HRESULT CTouchableRectangle::ReleaseTouchRectPointerCapture(_Out_opt_ bool *pbReleased, _Out_opt_ XINT32 *pPointerId)
+_Check_return_ HRESULT CTouchableRectangle::ReleaseTouchRectPointerCapture(_Out_opt_ bool *pbReleased, _Out_opt_ XUINT32 *pPointerId)
 {
     if (pbReleased)
     {
@@ -298,7 +298,7 @@ _Check_return_ HRESULT CTouchableRectangle::ReleaseTouchRectPointerCapture(_Out_
             *pPointerId = m_uiCapturePointerId;
         }
 
-        m_uiCapturePointerId = -1;
+        m_uiCapturePointerId = 0;
     }
 
     return S_OK;

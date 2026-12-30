@@ -111,6 +111,92 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return run;
         }
 
+        struct InlinePages
+        {
+            xaml_controls::StackPanel^ panel;
+            xaml::FrameworkElement^ page;
+            xaml_controls::RichTextBlockOverflow^ nextPage;
+            xaml_controls::RichTextBlock^ trigger;
+            xaml_controls::RichTextBlock^ neighbor;
+            xaml_controls::RichTextBlock^ wrapped;
+            xaml_docs::Paragraph^ paragraph;
+        };
+
+        // Creates a page with two inlines on its first line, followed by a narrower page. The page is a RichTextBlock or one of
+        // its overflows. Moving the trigger's 20 pixels of padding from top to bottom makes the first line 20 pixels shorter.
+        // The inline on the second line wraps to the width of the page that hosts it.
+        InlinePages CreateInlinePages(double pageHeight, float triggerTopPadding, bool isOverflowPage)
+        {
+            InlinePages pages;
+            pages.panel = ref new xaml_controls::StackPanel();
+            auto createOverflow = [&](double width, double height)
+            {
+                auto overflow = ref new xaml_controls::RichTextBlockOverflow();
+                overflow->Width = width;
+                overflow->Height = height;
+                overflow->UseLayoutRounding = false;
+                pages.panel->Children->Append(overflow);
+                return overflow;
+            };
+
+            auto master = CreateRichTextBlock(240, 14, L"Segoe UI");
+            master->UseLayoutRounding = false;
+            master->Height = isOverflowPage ? 20 : pageHeight;
+            pages.panel->Children->Append(master);
+            pages.page = master;
+            if (isOverflowPage)
+            {
+                AppendParagraphWithRun(master, L"First page");
+                auto overflow = createOverflow(240, pageHeight);
+                master->OverflowContentTarget = overflow;
+                pages.page = overflow;
+                pages.nextPage = createOverflow(100, 300);
+                overflow->OverflowContentTarget = pages.nextPage;
+            }
+            else
+            {
+                pages.nextPage = createOverflow(100, 300);
+                master->OverflowContentTarget = pages.nextPage;
+            }
+
+            pages.trigger = CreateRichTextBlock(48, 14, L"Segoe UI");
+            pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, triggerTopPadding, 0, 20 - triggerTopPadding);
+            AppendParagraphWithRun(pages.trigger, L"Ag");
+            // Its bottom padding is larger than the trigger's, so the line's descent never changes.
+            pages.neighbor = CreateRichTextBlock(48, 14, L"Segoe UI");
+            pages.neighbor->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 28);
+            AppendParagraphWithRun(pages.neighbor, L"Ag");
+            pages.wrapped = ref new xaml_controls::RichTextBlock();
+            pages.wrapped->FontSize = 14;
+            pages.wrapped->FontFamily = ref new xaml_media::FontFamily(L"Segoe UI");
+            AppendParagraphWithRun(pages.wrapped, L"Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag");
+
+            auto paragraph = ref new xaml_docs::Paragraph();
+            master->Blocks->Append(paragraph);
+            for (auto child : { pages.trigger, pages.neighbor, pages.wrapped })
+            {
+                if (child == pages.wrapped)
+                {
+                    paragraph->Inlines->Append(ref new xaml_docs::LineBreak());
+                }
+                child->UseLayoutRounding = false;
+                auto container = ref new xaml_docs::InlineUIContainer();
+                container->Child = child;
+                paragraph->Inlines->Append(container);
+            }
+            pages.paragraph = paragraph;
+            return pages;
+        }
+
+        void VerifySharedBaseline(const InlinePages& pages)
+        {
+            auto baseline = [&](xaml_controls::RichTextBlock^ child)
+            {
+                return child->TransformToVisual(pages.page)->TransformPoint(wf::Point(0, 0)).Y + static_cast<float>(child->BaselineOffset);
+            };
+            VerifyAreClose(baseline(pages.neighbor), baseline(pages.trigger), L"Baseline of two inlines on the same line");
+        }
+
         xaml_docs::TextPointer^ PositionAt(xaml_docs::TextPointer^ start, int offset)
         {
             auto position = start->GetPositionAtOffset(offset, xaml_docs::LogicalDirection::Forward);
@@ -473,6 +559,332 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"Linked baseline %f, overflow baseline %f", linked->BaselineOffset, overflow->BaselineOffset);
             VerifyAreClose(static_cast<float>(smallFontBaseline), static_cast<float>(linked->BaselineOffset), L"Same first line, same baseline");
             VerifyAreClose(static_cast<float>(overflow->BaselineOffset), static_cast<float>(linked->BaselineOffset), L"RichTextBlock and its overflow report the same first-line baseline");
+        });
+    }
+
+    void RichTextBlockIntegrationTests::VerifyInlineRichTextBlockRealignsWhenBaselineChanges()
+    {
+        TestCleanupWrapper cleanup;
+        constexpr float padding = 20.0f;
+        xaml_controls::RichTextBlock^ host = nullptr;
+        xaml_controls::RichTextBlock^ child = nullptr;
+        xaml_controls::RichTextBlock^ sibling = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            host = CreateRichTextBlock(300, 14, L"Segoe UI");
+            host->UseLayoutRounding = false;
+            child = CreateRichTextBlock(50, 14, L"Segoe UI");
+            child->UseLayoutRounding = false;
+            child->Padding = xaml::ThicknessHelper::FromLengths(0, padding, 0, 0);
+            AppendParagraphWithRun(child, L"Ag");
+
+            auto paragraph = ref new xaml_docs::Paragraph();
+            auto run = ref new xaml_docs::Run();
+            run->Text = L"Ag ";
+            paragraph->Inlines->Append(run);
+            auto container = ref new xaml_docs::InlineUIContainer();
+            container->Child = child;
+            paragraph->Inlines->Append(container);
+            sibling = CreateRichTextBlock(140, 14, L"Segoe UI");
+            AppendParagraphWithRun(sibling, L"Selected");
+            auto siblingContainer = ref new xaml_docs::InlineUIContainer();
+            siblingContainer->Child = sibling;
+            paragraph->Inlines->Append(siblingContainer);
+            host->Blocks->Append(paragraph);
+
+            // The second line has only text, and it never fits on the host.
+            AppendParagraphWithRun(host, L"Next page");
+            host->Height = 45;
+            auto overflow = ref new xaml_controls::RichTextBlockOverflow();
+            host->OverflowContentTarget = overflow;
+
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(host);
+            root->Children->Append(overflow);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        wf::Size initialSize;
+        Platform::String^ selectedText = nullptr;
+        auto verifyPlacement = [&]()
+        {
+            const auto offset = child->TransformToVisual(host)->TransformPoint(wf::Point(0, 0));
+            const auto size = child->DesiredSize;
+            VerifyAreClose(initialSize.Width, size.Width, L"Inline child desired width");
+            VerifyAreClose(initialSize.Height, size.Height, L"Inline child desired height");
+            VerifyAreClose(static_cast<float>(host->BaselineOffset),
+                offset.Y + static_cast<float>(child->BaselineOffset), L"Inline child baseline in host coordinates");
+            VERIFY_ARE_EQUAL(selectedText, sibling->SelectedText);
+        };
+        RunOnUIThread([&]()
+        {
+            sibling->SelectAll();
+            selectedText = sibling->SelectedText;
+            VERIFY_IS_GREATER_THAN(selectedText->Length(), 0u);
+            initialSize = child->DesiredSize;
+            VERIFY_IS_GREATER_THAN(initialSize.Height, padding);
+            verifyPlacement();
+        });
+
+        for (const float topPadding : { 0.0f, padding })
+        {
+            RunOnUIThread([&]()
+            {
+                child->Padding = xaml::ThicknessHelper::FromLengths(0, topPadding, 0, padding - topPadding);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread(verifyPlacement);
+        }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyInlineBaselineChangeKeepsOverflowInline()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (const bool isOverflowPage : { false, true })
+        {
+            InlinePages pages;
+            RunOnUIThread([&]()
+            {
+                // The second line doesn't fit on the page for either padding.
+                pages = CreateInlinePages(75, 20, isOverflowPage);
+                // An inline that wraps differently on the two pages would make the page do a full layout.
+                pages.wrapped->Width = 60;
+                auto root = CreateTopLeftPanel();
+                root->Children->Append(pages.panel);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            wf::Size initialSize;
+            Platform::String^ selectedText = nullptr;
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(AreSameObject(pages.page, xaml_media::VisualTreeHelper::GetParent(pages.trigger)));
+                VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                initialSize = pages.wrapped->DesiredSize;
+                pages.wrapped->SelectAll();
+                pages.neighbor->SelectAll();
+                selectedText = pages.wrapped->SelectedText;
+                VERIFY_IS_GREATER_THAN(selectedText->Length(), 0u);
+            });
+
+            for (const float topPadding : { 0.0f, 20.0f, 0.0f })
+            {
+                RunOnUIThread([&]()
+                {
+                    pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, topPadding, 0, 20 - topPadding);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    VerifySharedBaseline(pages);
+                    VERIFY_IS_GREATER_THAN(pages.neighbor->SelectedText->Length(), 0u);
+                    VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                    VerifyAreClose(initialSize.Width, pages.wrapped->DesiredSize.Width, L"Next page inline width");
+                    VerifyAreClose(initialSize.Height, pages.wrapped->DesiredSize.Height, L"Next page inline height");
+                    VERIFY_ARE_EQUAL(selectedText, pages.wrapped->SelectedText);
+                });
+            }
+
+            // A size change formats the second line on the page again, which takes its inline from the next page for a moment.
+            RunOnUIThread([&]()
+            {
+                pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 10);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                VerifyAreClose(initialSize.Width, pages.wrapped->DesiredSize.Width, L"Next page inline width after a size change");
+                VerifyAreClose(initialSize.Height, pages.wrapped->DesiredSize.Height, L"Next page inline height after a size change");
+
+                // Change the trigger's size and baseline together, and make the second line short enough to fit.
+                pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 5, 0, 0);
+                pages.wrapped->Height = 10;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(AreSameObject(pages.page, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+            });
+        }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyInlineBaselineChangeMovesInlineBetweenPages()
+    {
+        TestCleanupWrapper cleanup;
+
+        for (const bool isOverflowPage : { false, true })
+        {
+            InlinePages pages;
+            xaml_controls::StackPanel^ root = nullptr;
+            RunOnUIThread([&]()
+            {
+                pages = CreateInlinePages(95, 20, isOverflowPage);
+                root = CreateTopLeftPanel();
+                root->Children->Append(pages.panel);
+                TestServices::WindowHelper->WindowContent = root;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            for (const float topPadding : { 0.0f, 20.0f, 0.0f })
+            {
+                InlinePages expected;
+                RunOnUIThread([&]()
+                {
+                    pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, topPadding, 0, 20 - topPadding);
+                    expected = CreateInlinePages(95, topPadding, isOverflowPage);
+                    root->Children->Append(expected.panel);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]()
+                {
+                    for (const auto& current : { pages, expected })
+                    {
+                        // The second line fits only when the padding is at the bottom.
+                        auto host = topPadding == 0 ? current.page : current.nextPage;
+                        VERIFY_IS_TRUE(AreSameObject(host, xaml_media::VisualTreeHelper::GetParent(current.wrapped)));
+                        VerifySharedBaseline(current);
+                    }
+                    VerifyAreClose(expected.wrapped->DesiredSize.Width, pages.wrapped->DesiredSize.Width, L"Moved inline width");
+                    VerifyAreClose(expected.wrapped->DesiredSize.Height, pages.wrapped->DesiredSize.Height, L"Moved inline height");
+                    root->Children->RemoveAtEnd();
+                });
+            }
+        }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyInlineBaselineChangeTakesInlineThatShrankOnNextPage()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Each change makes the second line shorter on the page. On the next page, the inline only gets a smaller height, only
+        // gets another baseline, or doesn't change at all because it wraps to more lines there.
+        enum class Change { Height, Baseline, LineCount };
+        auto setText = [](xaml_controls::RichTextBlock^ block, Platform::String^ text)
+        {
+            block->Blocks->Clear();
+            AppendParagraphWithRun(block, text);
+        };
+
+        for (const auto change : { Change::Height, Change::Baseline, Change::LineCount })
+        {
+            for (const bool isOverflowPage : { false, true })
+            {
+                for (const bool isChangedTogether : { false, true })
+                {
+                    InlinePages pages;
+                    RunOnUIThread([&]()
+                    {
+                        pages = CreateInlinePages(change == Change::Baseline ? 95 : 75, 20, isOverflowPage);
+                        if (change == Change::Height)
+                        {
+                            pages.wrapped->Width = 60;
+                        }
+                        else if (change == Change::LineCount)
+                        {
+                            // Two lines on the page and three on the next page.
+                            setText(pages.wrapped, L"Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag");
+                        }
+                        else
+                        {
+                            // Make the second line the same as the first one.
+                            setText(pages.wrapped, L"Ag");
+                            pages.wrapped->Width = 48;
+                            pages.wrapped->Padding = xaml::ThicknessHelper::FromLengths(0, 20, 0, 0);
+                            auto neighbor = CreateRichTextBlock(48, 14, L"Segoe UI");
+                            neighbor->UseLayoutRounding = false;
+                            neighbor->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 28);
+                            AppendParagraphWithRun(neighbor, L"Ag");
+                            auto container = ref new xaml_docs::InlineUIContainer();
+                            container->Child = neighbor;
+                            pages.paragraph->Inlines->Append(container);
+                        }
+                        auto root = CreateTopLeftPanel();
+                        root->Children->Append(pages.panel);
+                        TestServices::WindowHelper->WindowContent = root;
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+
+                    RunOnUIThread([&]()
+                    {
+                        VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                    });
+
+                    // The second line fits after both changes, because both lines are shorter.
+                    auto shrinkSecondLine = [&]()
+                    {
+                        if (change == Change::Height)
+                        {
+                            pages.wrapped->Height = 10;
+                        }
+                        else if (change == Change::LineCount)
+                        {
+                            // One line on the page and still three on the next page.
+                            setText(pages.wrapped, L"Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag Ag");
+                        }
+                        else
+                        {
+                            pages.wrapped->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
+                        }
+                    };
+                    if (!isChangedTogether)
+                    {
+                        RunOnUIThread(shrinkSecondLine);
+                        TestServices::WindowHelper->WaitForIdle();
+                    }
+                    RunOnUIThread([&]()
+                    {
+                        if (isChangedTogether)
+                        {
+                            shrinkSecondLine();
+                        }
+                        pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
+                    });
+                    TestServices::WindowHelper->WaitForIdle();
+                    RunOnUIThread([&]()
+                    {
+                        VERIFY_IS_TRUE(AreSameObject(pages.page, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+                        VerifySharedBaseline(pages);
+                    });
+                }
+            }
+        }
+    }
+
+    void RichTextBlockIntegrationTests::VerifyInlineBaselineChangeAfterNextPageLeavesTree()
+    {
+        TestCleanupWrapper cleanup;
+
+        InlinePages pages;
+        RunOnUIThread([&]()
+        {
+            pages = CreateInlinePages(75, 20, false /* isOverflowPage */);
+            auto nextPageParent = ref new xaml_controls::StackPanel();
+            pages.panel->Children->RemoveAtEnd();
+            nextPageParent->Children->Append(pages.nextPage);
+            pages.panel->Children->Append(nextPageParent);
+            auto root = CreateTopLeftPanel();
+            root->Children->Append(pages.panel);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(AreSameObject(pages.nextPage, xaml_media::VisualTreeHelper::GetParent(pages.wrapped)));
+
+            // Remove the next page's parent. The next page is still the overflow target, but its inline has no layout any more.
+            pages.panel->Children->RemoveAtEnd();
+            pages.trigger->Padding = xaml::ThicknessHelper::FromLengths(0, 0, 0, 20);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VerifySharedBaseline(pages);
         });
     }
 

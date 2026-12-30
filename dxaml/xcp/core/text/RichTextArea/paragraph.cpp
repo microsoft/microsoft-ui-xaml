@@ -16,9 +16,18 @@ bool CBlock::ValidateMargin(
 
     if (pValue->GetType() == valueObject)
     {
-        CThickness *pThickness = do_pointer_cast<CThickness>(pValue->AsObject());
-        thickness = pThickness->m_thickness;
-        validateValue = TRUE;
+        if (CThickness *pThickness = do_pointer_cast<CThickness>(pValue->AsObject()))
+        {
+            thickness = pThickness->m_thickness;
+            validateValue = TRUE;
+        }
+        else if (CString *pString = do_pointer_cast<CString>(pValue->AsObject()))
+        {
+            if (SUCCEEDED(ThicknessFromString(pString->m_strString, &thickness)))
+            {
+                validateValue = TRUE;
+            }
+        }
     }
     else if (pValue->GetType() == valueString)
     {

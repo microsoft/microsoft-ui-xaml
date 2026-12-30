@@ -27,6 +27,10 @@ winrt::CornerRadius CornerRadiusFilterConverter::Convert(winrt::CornerRadius con
         result.TopRight = 0;
         result.BottomRight = 0;
         break;
+    case winrt::CornerRadiusFilterKind::None:
+    case winrt::CornerRadiusFilterKind::TopLeftValue:
+    case winrt::CornerRadiusFilterKind::BottomRightValue:
+        break;
     }
 
     return result;
@@ -40,6 +44,12 @@ double CornerRadiusFilterConverter::GetDoubleValue(winrt::CornerRadius const& ra
         return radius.TopLeft;
     case winrt::CornerRadiusFilterKind::BottomRightValue:
         return radius.BottomRight;
+    case winrt::CornerRadiusFilterKind::None:
+    case winrt::CornerRadiusFilterKind::Top:
+    case winrt::CornerRadiusFilterKind::Right:
+    case winrt::CornerRadiusFilterKind::Bottom:
+    case winrt::CornerRadiusFilterKind::Left:
+        break;
     }
     return 0;
 }

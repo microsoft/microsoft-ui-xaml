@@ -50,7 +50,7 @@ void DesktopAcrylicBackdropProperties::OnKindPropertyChanged(
 
 void DesktopAcrylicBackdropProperties::Kind(winrt::DesktopAcrylicKind const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<DesktopAcrylicBackdrop*>(this)->SetValue(s_KindProperty, ValueHelper<winrt::DesktopAcrylicKind>::BoxValueIfNecessary(value));
     }

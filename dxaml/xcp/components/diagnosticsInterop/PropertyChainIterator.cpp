@@ -91,6 +91,8 @@ namespace Diagnostics {
             case BaseValueSourceDefault:
                 GoToNextProperty();
                 break;
+            default:
+                IFCFAILFAST(E_UNEXPECTED);
             }
         }
 
