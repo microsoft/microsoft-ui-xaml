@@ -22,7 +22,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IPathIconSource, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IPathIconSource, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Data)(_Outptr_result_maybenull_ ABI::Microsoft::UI::Xaml::Media::IGeometry** ppValue) override { return This()->get_Data(ppValue); }
         IFACEMETHOD(put_Data)(_In_opt_ ABI::Microsoft::UI::Xaml::Media::IGeometry* pValue) override { return This()->put_Data(pValue); }
     };

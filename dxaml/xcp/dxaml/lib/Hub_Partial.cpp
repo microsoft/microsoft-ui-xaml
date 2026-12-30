@@ -468,6 +468,9 @@ Hub::OnPropertyChanged2(
     case KnownPropertyIndex::Hub_HeaderTemplate:
         IFC(UpdateVisualState());
         break;
+
+    default:
+        break;
     }
 
 Cleanup:

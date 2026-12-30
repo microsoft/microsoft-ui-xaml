@@ -39,7 +39,8 @@ void InkToolbarToolButton::OnApplyTemplate()
     // Push initial visual states now that the template parts (extension glyph, etc.) exist.
     UpdateStates(false);
 
-    // UWP OnApplyTemplateImpl: set the tooltip + automation name from the leaf's localized tool name.
+    // UWP OnApplyTemplateImpl: set the tooltip from the leaf's localized tool name. UWP also wrote it into
+    // AutomationProperties.Name, over a name from the app. Here the automation peer gives it when the app gives none.
     // UWP used the non-throwing LOG_IF_FAILED; guard the resource lookup so a failure to load the
     // localized string degrades gracefully (empty name) instead of propagating out of OnApplyTemplate.
     winrt::hstring localizedToolName;
@@ -54,7 +55,6 @@ void InkToolbarToolButton::OnApplyTemplate()
     if (!localizedToolName.empty())
     {
         winrt::ToolTipService::SetToolTip(*this, winrt::box_value(localizedToolName));
-        winrt::AutomationProperties::SetName(*this, localizedToolName);
     }
 
     // UWP InkToolbarToolButton also names the attached flyout; without it Narrator announces the

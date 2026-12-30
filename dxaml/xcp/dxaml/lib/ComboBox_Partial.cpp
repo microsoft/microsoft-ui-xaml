@@ -1380,6 +1380,8 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
         IFC_RETURN(UpdateVisualState());
         break;
 #endif
+    default:
+        break;
     }
 
     return S_OK;
@@ -4120,7 +4122,7 @@ _Check_return_ HRESULT ComboBox::SearchItemSourceIndex(_In_ WCHAR keyCode, _In_ 
             IFC_RETURN(strItem.TrimStart(wrl_wrappers::HStringReference(L" "), strItem));
 
             // On Editable mode Backspace should only search for exact matches. This prevents auto-complete from stopping backspacing.
-            if (searchExactMatch || IsEditable() && keyCode == VK_BACK)
+            if (searchExactMatch || (IsEditable() && keyCode == VK_BACK))
             {
                 // With IsTextSearchEnabled=False the exact match replaces the language-aware prefix match, so it keeps
                 // ignoring linguistic case, width and kana type differences.
