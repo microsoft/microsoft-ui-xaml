@@ -23,6 +23,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
     [TestClass]
     public class ItemCollectionTransitionProviderTests : ApiTestBase
     {
+#if MUX_PRERELEASE
         private sealed class DerivedItemCollectionTransitionProgress : ItemCollectionTransitionProgress
         {
             public DerivedItemCollectionTransitionProgress(ItemCollectionTransition transition)
@@ -30,7 +31,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             {
             }
         }
-
+#endif
         [TestMethod]
         [TestProperty("Ignore", "True")] // Task 35797826: ElementAnimatorTests.ValidateElementAnimator test disabled
         public void ValidateItemCollectionTransitionProvider()
@@ -223,11 +224,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 Verify.AreEqual("Microsoft.UI.Xaml.Controls.ItemCollectionTransition", SharedHelpers.GetNativeRuntimeClassName(transition));
                 Verify.AreEqual("Microsoft.UI.Xaml.Controls.ItemCollectionTransitionCompletedEventArgs", SharedHelpers.GetNativeRuntimeClassName(add));
 
+#if MUX_PRERELEASE
                 // Use a real transition from the repeater to exercise the composable factory.
                 var derivedProgress = new DerivedItemCollectionTransitionProgress(transition);
                 Verify.AreSame(transition, derivedProgress.Transition);
                 Verify.AreSame(element, derivedProgress.Element);
-
+#endif
                 var progress = transition.Start();
                 Verify.IsTrue(transition.HasStarted);
                 Verify.AreSame(transition, progress.Transition);
