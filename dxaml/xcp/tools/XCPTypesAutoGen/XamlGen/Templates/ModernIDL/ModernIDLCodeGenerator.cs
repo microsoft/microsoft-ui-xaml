@@ -742,11 +742,28 @@ namespace XamlGen.Templates.ModernIDL
         }
 
         // Starts a new version of the class.
+        private static bool IsPreviewActivation(ClassDefinition model)
+        {
+            return model.VelocityVersion != 0 &&
+                model.Version == model.IdlClassInfo.ComposableActivationVersion &&
+                VelocityFeatures.GetFeatureName(model.VelocityVersion) == "Feature_ExperimentalApi";
+        }
+
         protected void StartVersion(ClassDefinition model)
         {
+            if (model.Version == 1 && model.IdlClassInfo.PreserveDefaultActivation)
+            {
+                WriteLine("#ifndef MUX_PRERELEASE");
+                WriteLine($"    {model.IdlClassInfo.Name}();");
+                WriteLine("#endif");
+            }
             if (VersionNeedsNewGroup(model))
             {
                 Write(Environment.NewLine); // Start a new line for a contract
+                if (IsPreviewActivation(model))
+                {
+                    WriteLine("#ifdef MUX_PRERELEASE");
+                }
                 PushIndent(Tab);
                 if (Helper.ShouldGenerateContracts())
                 {
@@ -767,6 +784,10 @@ namespace XamlGen.Templates.ModernIDL
             {
                 WriteLine("}");
                 PopIndent();
+                if (IsPreviewActivation(model))
+                {
+                    WriteLine("#endif");
+                }
             }
         }
 
