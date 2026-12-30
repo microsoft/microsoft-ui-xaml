@@ -131,6 +131,11 @@ ID2D1SolidColorBrush* CD3D11Device::GetD2DSolidColorBrush(_In_ const CD3D11Share
     return m_deviceInstance->GetD2DSolidColorBrush(guard, this);
 }
 
+_Check_return_ HRESULT CD3D11Device::ReleaseColorGlyphResources(_In_ const CD3D11SharedDeviceGuard* guard)
+{
+    return m_deviceInstance->ReleaseColorGlyphResources(guard);
+}
+
 _Check_return_ HRESULT CD3D11Device::TakeLockAndCheckDeviceLost(_In_ CD3D11SharedDeviceGuard* guard)
 {
     return m_deviceInstance->TakeLockAndCheckDeviceLost(guard);

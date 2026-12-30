@@ -13,9 +13,11 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
     struct __declspec(uuid("401D86E9-6DAE-400E-B508-BBDF7F3EB545")) IMockD3D11DeviceContext : public ID3D11DeviceContext
     {
         // Put Mock specific functions here
+        virtual UINT GetFlushCount() = 0;
     };
 
     HRESULT CreateMockD3D11DeviceContext(_In_ ID3D11Device * device, _Out_ IMockD3D11DeviceContext ** context);
+    HRESULT CreateMockD3D11Query(_In_ ID3D11Device* device, _In_ const D3D11_QUERY_DESC* desc, _Out_ ID3D11Query** query);
 
     //  CreateD3D11DeviceDetour - Class used to mock the D3D Device and other objects.  It will use Detours to
     //                            detour the CreateDevice call to return a mock D3D device that can be manipulated

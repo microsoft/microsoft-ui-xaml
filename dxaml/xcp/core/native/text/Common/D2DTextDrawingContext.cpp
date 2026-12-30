@@ -1823,12 +1823,13 @@ D2DTextDrawingContext::HWBuildGlyphRunTextures(
     // and clears it under the same lock during device-lost recovery, so releasing the guard before
     // we are done with the pointer creates a use-after-free window. Hold the guard for the entire
     // duration of pSharedD2DDeviceContextNoRef use, including the batching loop below that calls
-    // GetGlyphRunTransformAndBounds (which calls SetTransform on the context).
+    // GetGlyphRunTransformAndBounds (which calls SetTransform on the context). The same applies to the shared brush.
     CD3D11Device *pDeviceNoRef = pHWRenderParams->pRenderTarget->GetGraphicsDeviceManager()->GetGraphicsDevice();
     IFC_RETURN(pDeviceNoRef->EnsureD2DResources());
     CD3D11SharedDeviceGuard guard;
     IFC_RETURN(pDeviceNoRef->TakeLockAndCheckDeviceLost(&guard));
     pSharedD2DDeviceContextNoRef = pDeviceNoRef->GetD2DDeviceContext(&guard);
+    ID2D1SolidColorBrush *pSharedD2DSolidColorBrushNoRef = pDeviceNoRef->GetD2DSolidColorBrush(&guard);
 
     // Apply DPI settings to ID2D1DeviceContext in order to benefit from D2D rendering optimizations.
     m_pTextCore->GetWinTextCore()->ApplyLogicalDpiSettings(pSharedD2DDeviceContextNoRef);
@@ -1858,8 +1859,13 @@ D2DTextDrawingContext::HWBuildGlyphRunTextures(
             XRECTF_RB glyphRunBounds;
             CMILMatrix glyphRunRealizationTransform;
 
+            InitializeD2DBrush(pBrushNoRef, pSharedD2DSolidColorBrushNoRef);
+
             IFC_RETURN(GetGlyphRunTransformAndBounds(
+                pDeviceNoRef,
+                &guard,
                 pSharedD2DDeviceContextNoRef,
+                pSharedD2DSolidColorBrushNoRef,
                 pGlyphRunDataNoRef,
                 pRealizationTransform,
                 true, // snapToPixel
@@ -2150,7 +2156,10 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
 //---------------------------------------------------------------------------
 _Check_return_ HRESULT
 D2DTextDrawingContext::GetGlyphRunTransformAndBounds(
+    _In_ CD3D11Device *pDeviceNoRef,
+    _In_ const CD3D11SharedDeviceGuard *pGuard,
     _In_ ID2D1DeviceContext *pSharedD2DDeviceContextNoRef,
+    _In_ ID2D1SolidColorBrush *pSharedD2DSolidColorBrushNoRef,
     _In_ const GlyphRunData *pGlyphRunDataNoRef,
     _In_ const CMILMatrix *pRealizationTransform,
     bool snapToPixel,
@@ -2211,12 +2220,14 @@ D2DTextDrawingContext::GetGlyphRunTransformAndBounds(
             pSharedD2DDeviceContextNoRef->SetTarget(commandList.Get());
             pSharedD2DDeviceContextNoRef->BeginDraw();
 
+            // Use the brush that the glyphs are drawn with later. D2D doesn't reuse the color glyph images it
+            // caches here if they were made without a brush, so it would rasterize every glyph twice.
             RasterizeImageFormatGlyphRun(
                 deviceContext4.Get(),
                 glyphRun,
                 pGlyphRunDataNoRef->GlyphImageFormat,
                 m_colorFontPaletteIndex,
-                nullptr // default foreground ID2D1Brush may be nullptr for bitmaps and SVG.
+                pSharedD2DSolidColorBrushNoRef
                 );
 
             // Restore the old target, and finish the command list to get the bounds, using 'local' and not
@@ -2224,6 +2235,12 @@ D2DTextDrawingContext::GetGlyphRunTransformAndBounds(
             pSharedD2DDeviceContextNoRef->SetTarget(originalTarget.Get());
             IFC_RETURN(pSharedD2DDeviceContextNoRef->EndDraw());
             IFC_RETURN(commandList->Close());
+
+            if (pGlyphRunDataNoRef->GlyphImageFormat == DWRITE_GLYPH_IMAGE_FORMATS_COLR_PAINT_TREE)
+            {
+                IFC_RETURN(pDeviceNoRef->ReleaseColorGlyphResources(pGuard));
+            }
+
             IFC_RETURN(pSharedD2DDeviceContextNoRef->GetImageLocalBounds(commandList.Get(), /*out*/ &d2dBrushBounds));
         }
         else

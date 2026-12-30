@@ -7,6 +7,7 @@
 #include "d3d11_4.h"
 #include "MockDXGI.h"
 #include "MockComObjectBase.h"
+#include "MockD3D11.h"
 
 struct IGraphicsUnknown;
 
@@ -678,9 +679,7 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
 
         virtual HRESULT STDMETHODCALLTYPE CreateQuery(_In_ const D3D11_QUERY_DESC* pQueryDesc, _Out_opt_ ID3D11Query** ppQuery)
         {
-            UNREFERENCED_PARAMETER(pQueryDesc);
-            UNREFERENCED_PARAMETER(ppQuery);
-            return E_NOTIMPL;
+            return CreateMockD3D11Query(static_cast<ID3D11Device4*>(this), pQueryDesc, ppQuery);
         }
 
         virtual HRESULT STDMETHODCALLTYPE CreatePredicate(_In_ const D3D11_QUERY_DESC* pPredicateDesc, _Out_opt_ ID3D11Predicate** ppPredicate)
@@ -1109,12 +1108,13 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         //
         virtual void STDMETHODCALLTYPE Enter(void)
         {
-            VERIFY_FAIL();
+            ++m_lockCount;
         }
 
         virtual void STDMETHODCALLTYPE Leave(void)
         {
-            VERIFY_FAIL();
+            VERIFY_IS_TRUE(m_lockCount > 0);
+            --m_lockCount;
         }
 
         virtual BOOL STDMETHODCALLTYPE SetMultithreadProtected(_In_ BOOL bMTProtect)
@@ -1133,6 +1133,7 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
         D3D_DRIVER_TYPE m_driverType;
         UINT m_flags;
         BOOL m_multithreadProtected;
+        UINT m_lockCount = 0;
         HRESULT m_deviceLostReason;
     };
 

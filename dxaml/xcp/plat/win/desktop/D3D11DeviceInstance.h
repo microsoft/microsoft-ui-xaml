@@ -136,6 +136,10 @@ public:
 
     _Ret_maybenull_ ID2D1SolidColorBrush* GetD2DSolidColorBrush(_In_ const CD3D11SharedDeviceGuard* guard, _In_ const CD3D11Device* deviceWrapper) const;
 
+    // Call after rasterizing a color glyph, so the driver can free the temporary textures D2D made for it.
+    // Must not be called between a DComp surface's BeginDraw and EndDraw.
+    _Check_return_ HRESULT ReleaseColorGlyphResources(_In_ const CD3D11SharedDeviceGuard* guard);
+
     _Ret_maybenull_ CD2DFactory* GetD2DFactory() const;
 
     _Check_return_  HRESULT InitializeVideoDevice();
@@ -228,6 +232,9 @@ private:
     bool m_fIsHardwareOutput : 1;
     bool m_fUseIntermediateUploadSurface : 1;
     bool m_isSharedDevice : 1;
+
+    // Color glyphs rasterized since the last flush. Protected by the shared device lock.
+    uint32_t m_colorGlyphsSinceFlush {0};
 
     // Written on the render thread, read on the UI thread
     xinit_cross_thread<LUID> m_adapterLuid;

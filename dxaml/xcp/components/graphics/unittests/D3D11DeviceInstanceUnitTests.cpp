@@ -488,6 +488,37 @@ void D3D11DeviceInstanceUnitTests::EnsureD2DResources()
     VERIFY_SUCCEEDED(deviceInstance->EnsureD2DResources());
 }
 
+void D3D11DeviceInstanceUnitTests::FlushesColorGlyphResourcesInBatches()
+{
+    PlatformServicesMocksHelper platformMock;
+    CreateDXGIFactoryDetour DXGIMock;
+    CreateD3D11DeviceDetour D3DMock;
+
+    DXGIMock.InvalidateCurrentFactory();
+    DXGIMock.Factory->AddAdapter(MockDXGIAdapterType::HardwareAdapter);
+
+    std::shared_ptr<CD3D11DeviceInstance> deviceInstance;
+    VERIFY_SUCCEEDED(CD3D11DeviceInstance::GetInstance(deviceInstance, false));
+    VERIFY_SUCCEEDED(deviceInstance->EnsureResources());
+
+    Microsoft::WRL::ComPtr<IMockD3D11DeviceContext> mockContext;
+    {
+        CD3D11SharedDeviceGuard guard;
+        VERIFY_SUCCEEDED(deviceInstance->TakeLockAndCheckDeviceLost(&guard));
+        VERIFY_SUCCEEDED(deviceInstance->GetLockedDeviceContext(&guard)->QueryInterface(IID_PPV_ARGS(&mockContext)));
+    }
+
+    // Each glyph is reported under its own lock, as it is when every TextBlock holds one emoji. The count has to carry over.
+    const UINT expectedFlushes[] = { 0, 0, 0, 1, 1, 1, 1, 2, 2 };
+    for (UINT expected : expectedFlushes)
+    {
+        CD3D11SharedDeviceGuard guard;
+        VERIFY_SUCCEEDED(deviceInstance->TakeLockAndCheckDeviceLost(&guard));
+        VERIFY_SUCCEEDED(deviceInstance->ReleaseColorGlyphResources(&guard));
+        VERIFY_ARE_EQUAL(expected, mockContext->GetFlushCount());
+    }
+}
+
 void D3D11DeviceInstanceUnitTests::InitializeVideoDevice()
 {
     // Create our Mocks
