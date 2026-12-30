@@ -13,6 +13,7 @@
 //------------------------------------------------------------------------
 
 #include "sdkddkver.h"
+#include <FeatureFlags.h>
 
 import "oaidl.idl";
 import "eventtoken.idl";
@@ -264,6 +265,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty DayFormatProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MonthFormatProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty YearFormatProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IDatePickerFlyoutFeature_ExperimentalApi")]
+        {
+            Microsoft.UI.Xaml.Controls.DatePickerFieldOrder FieldOrder;
+            static Microsoft.UI.Xaml.DependencyProperty FieldOrderProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
@@ -322,6 +332,15 @@ namespace Microsoft.UI.Xaml.Controls
         static Microsoft.UI.Xaml.DependencyProperty ClockIdentifierProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty TimeProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty MinuteIncrementProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.ITimePickerFlyoutStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.ITimePickerFlyoutFeature_ExperimentalApi")]
+        {
+            Microsoft.UI.Xaml.Controls.TimePickerFieldOrder FieldOrder;
+            static Microsoft.UI.Xaml.DependencyProperty FieldOrderProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

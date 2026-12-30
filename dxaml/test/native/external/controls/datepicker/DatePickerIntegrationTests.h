@@ -131,6 +131,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies DatePicker.FieldOrder interacts cleanly with DayVisible, MonthVisible, and YearVisible.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateFieldOrderPropagatesToFlyout)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies DatePicker.FieldOrder propagates to DatePickerFlyout and reorders flyout looping selectors.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
     private:
         static Microsoft::UI::Xaml::Controls::DatePicker^ SetupDatePickerTest();
 

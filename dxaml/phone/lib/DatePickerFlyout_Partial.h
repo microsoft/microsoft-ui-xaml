@@ -28,6 +28,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         static _Check_return_ HRESULT GetDefaultDayFormat(_Outptr_ IInspectable** ppDefaultDayFormat);
         static _Check_return_ HRESULT GetDefaultMonthFormat(_Outptr_ IInspectable** ppDefaultMonthFormat);
         static _Check_return_ HRESULT GetDefaultYearFormat(_Outptr_ IInspectable** ppDefaultYearFormat);
+        static _Check_return_ HRESULT GetDefaultFieldOrder(_Outptr_ IInspectable** ppDefaultFieldOrder);
 
 
     private:

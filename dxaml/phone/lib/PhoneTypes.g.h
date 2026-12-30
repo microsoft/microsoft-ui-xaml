@@ -19,6 +19,7 @@ typedef Private::ReferenceTrackerRuntimeClass<
 
 typedef Private::ReferenceTrackerRuntimeClass<
     ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyout,
+    ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutFeature_ExperimentalApi,
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IPickerFlyoutBaseOverrides,
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBaseOverrides,
     wrl::ComposableBase<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPickerFlyoutBaseFactory>>
@@ -104,6 +105,7 @@ typedef Private::ReferenceTrackerRuntimeClass<
 
 typedef Private::ReferenceTrackerRuntimeClass<
     ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyout,
+    ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutFeature_ExperimentalApi,
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IPickerFlyoutBaseOverrides,
     ABI::Microsoft::UI::Xaml::Controls::Primitives::IFlyoutBaseOverrides,
     wrl::ComposableBase<ABI::Microsoft::UI::Xaml::Controls::Primitives::IPickerFlyoutBaseFactory>>
@@ -221,7 +223,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class DatePickerFlyoutFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutStatics>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::IDatePickerFlyoutStaticsFeature_ExperimentalApi>
     {
 
     friend class DatePickerFlyoutGenerated;
@@ -247,6 +249,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         IFACEMETHOD(get_DayFormatProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
         IFACEMETHOD(get_MonthFormatProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
         IFACEMETHOD(get_YearFormatProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
+        IFACEMETHOD(get_FieldOrderProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
 
         // Attached properties.
 
@@ -265,6 +268,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_DayFormatProperty;
         static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_MonthFormatProperty;
         static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_YearFormatProperty;
+        static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_FieldOrderProperty;
 
         // Properties' initializers.
         _Check_return_ static HRESULT InitializeCalendarIdentifierProperty();
@@ -277,6 +281,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         _Check_return_ static HRESULT InitializeDayFormatProperty();
         _Check_return_ static HRESULT InitializeMonthFormatProperty();
         _Check_return_ static HRESULT InitializeYearFormatProperty();
+        _Check_return_ static HRESULT InitializeFieldOrderProperty();
 
     };
     
@@ -314,6 +319,8 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         IFACEMETHOD(put_MonthFormat)(_In_opt_ HSTRING value) ;
         IFACEMETHOD(get_YearFormat)(_Out_ HSTRING* pValue) ;
         IFACEMETHOD(put_YearFormat)(_In_opt_ HSTRING value) ;
+        IFACEMETHOD(get_FieldOrder)(_Out_ ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder* pValue) ;
+        IFACEMETHOD(put_FieldOrder)(ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder value) ;
 
         // Virtual properties.
 
@@ -1801,7 +1808,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class TimePickerFlyoutFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutStatics>
+        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::ITimePickerFlyoutStaticsFeature_ExperimentalApi>
     {
 
     friend class TimePickerFlyoutGenerated;
@@ -1820,6 +1827,7 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         IFACEMETHOD(get_ClockIdentifierProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
         IFACEMETHOD(get_TimeProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
         IFACEMETHOD(get_MinuteIncrementProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
+        IFACEMETHOD(get_FieldOrderProperty)(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue);
 
         // Attached properties.
 
@@ -1831,11 +1839,13 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_ClockIdentifierProperty;
         static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_TimeProperty;
         static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_MinuteIncrementProperty;
+        static wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> s_FieldOrderProperty;
 
         // Properties' initializers.
         _Check_return_ static HRESULT InitializeClockIdentifierProperty();
         _Check_return_ static HRESULT InitializeTimeProperty();
         _Check_return_ static HRESULT InitializeMinuteIncrementProperty();
+        _Check_return_ static HRESULT InitializeFieldOrderProperty();
 
     };
     
@@ -1859,6 +1869,8 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
         IFACEMETHOD(put_Time)(ABI::Windows::Foundation::TimeSpan value) ;
         IFACEMETHOD(get_MinuteIncrement)(_Out_ INT* pValue) ;
         IFACEMETHOD(put_MinuteIncrement)(INT value) ;
+        IFACEMETHOD(get_FieldOrder)(_Out_ ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder* pValue) ;
+        IFACEMETHOD(put_FieldOrder)(ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder value) ;
 
         // Virtual properties.
 

@@ -513,6 +513,14 @@ _Check_return_ HRESULT DatePickerFlyout::GetDefaultYearFormat(_Outptr_ IInspecta
     return Private::ValueBoxer::CreateString(wrl_wrappers::HStringReference(L"year.full").Get(), ppDefaultYearFormatValue);
 }
 
+_Check_return_ HRESULT DatePickerFlyout::GetDefaultFieldOrder(_Outptr_ IInspectable** ppDefaultFieldOrderValue)
+{
+    IFC_RETURN(Private::ValueBoxer::CreateReference<xaml_controls::DatePickerFieldOrder>(
+        xaml_controls::DatePickerFieldOrder_Default,
+        ppDefaultFieldOrderValue));
+    return S_OK;
+}
+
 _Check_return_ HRESULT DatePickerFlyout::EnsureCalendar()
 {
     HRESULT hr = S_OK;

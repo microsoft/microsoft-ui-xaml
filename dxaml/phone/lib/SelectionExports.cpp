@@ -121,6 +121,19 @@ XamlControls_GetDatePickerSelectionImpl(
     IFC(spDatePickerFlyout->put_DayFormat(dayFormat.Get()));
     IFC(spDatePickerFlyout->put_MonthFormat(monthFormat.Get()));
     IFC(spDatePickerFlyout->put_YearFormat(yearFormat.Get()));
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    {
+        wrl::ComPtr<xaml_controls::IDatePickerFeature_ExperimentalApi> spDatePickerExperimental;
+        wrl::ComPtr<xaml_controls::IDatePickerFlyoutFeature_ExperimentalApi> spDatePickerFlyoutExperimental;
+        if (SUCCEEDED(spDatePicker.As(&spDatePickerExperimental)) &&
+            SUCCEEDED(spDatePickerFlyout.As(&spDatePickerFlyoutExperimental)))
+        {
+            xaml_controls::DatePickerFieldOrder fieldOrder = xaml_controls::DatePickerFieldOrder_Default;
+            IFC(spDatePickerExperimental->get_FieldOrder(&fieldOrder));
+            IFC(spDatePickerFlyoutExperimental->put_FieldOrder(fieldOrder));
+        }
+    }
+#endif
     IFC(spFlyoutBase->put_LightDismissOverlayMode(overlayMode));
     IFC(spFlyoutBase->put_ElementSoundMode(soundMode));
 
@@ -207,6 +220,19 @@ XamlControls_GetTimePickerSelectionImpl(
     IFC(spTimePickerFlyout->put_ClockIdentifier(clockIdentifier.Get()));
     IFC(spTimePickerFlyout->put_MinuteIncrement(minuteInterval));
     IFC(spTimePickerFlyout->put_Time(ts));
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    {
+        wrl::ComPtr<xaml_controls::ITimePickerFeature_ExperimentalApi> spTimePickerExperimental;
+        wrl::ComPtr<xaml_controls::ITimePickerFlyoutFeature_ExperimentalApi> spTimePickerFlyoutExperimental;
+        if (SUCCEEDED(spTimePicker.As(&spTimePickerExperimental)) &&
+            SUCCEEDED(spTimePickerFlyout.As(&spTimePickerFlyoutExperimental)))
+        {
+            xaml_controls::TimePickerFieldOrder fieldOrder = xaml_controls::TimePickerFieldOrder_Default;
+            IFC(spTimePickerExperimental->get_FieldOrder(&fieldOrder));
+            IFC(spTimePickerFlyoutExperimental->put_FieldOrder(fieldOrder));
+        }
+    }
+#endif
     IFC(spFlyoutBase->put_LightDismissOverlayMode(overlayMode));
     IFC(spFlyoutBase->put_ElementSoundMode(soundMode));
 

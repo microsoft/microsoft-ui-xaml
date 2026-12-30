@@ -1291,4 +1291,85 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void DatePickerIntegrationTests::ValidateFieldOrderPropagatesToFlyout()
+    {
+        TestCleanupWrapper cleanup([]()
+        {
+            wg::ApplicationLanguages::PrimaryLanguageOverride = nullptr;
+            TestServices::WindowHelper->ResetWindowContentAndWaitForIdle();
+        });
+
+        wg::ApplicationLanguages::PrimaryLanguageOverride = L"en-US";
+        auto datePicker = SetupDatePickerTest();
+
+        RunOnUIThread([&]()
+        {
+            // Verify standalone DatePickerFlyout.FieldOrder DP default and round-trip
+            VERIFY_IS_NOT_NULL(xaml_controls::DatePickerFlyout::FieldOrderProperty);
+            auto standaloneFlyout = ref new xaml_controls::DatePickerFlyout();
+            VERIFY_ARE_EQUAL(xaml_controls::DatePickerFieldOrder::Default, standaloneFlyout->FieldOrder);
+            standaloneFlyout->FieldOrder = xaml_controls::DatePickerFieldOrder::YearMonthDay;
+            VERIFY_ARE_EQUAL(xaml_controls::DatePickerFieldOrder::YearMonthDay, standaloneFlyout->FieldOrder);
+
+            datePicker->FieldOrder = xaml_controls::DatePickerFieldOrder::YearMonthDay;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        DateTimePickerHelper::OpenDateTimePicker(datePicker);
+
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetDatePickerFlyoutPresenter();
+            VERIFY_IS_NOT_NULL(presenter);
+
+            auto daySelector = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(presenter, L"DayLoopingSelector"));
+            auto monthSelector = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(presenter, L"MonthLoopingSelector"));
+            auto yearSelector = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(presenter, L"YearLoopingSelector"));
+            VERIFY_IS_NOT_NULL(daySelector);
+            VERIFY_IS_NOT_NULL(monthSelector);
+            VERIFY_IS_NOT_NULL(yearSelector);
+
+            VERIFY_ARE_EQUAL(0, xaml_controls::Grid::GetColumn(yearSelector));
+            VERIFY_ARE_EQUAL(2, xaml_controls::Grid::GetColumn(monthSelector));
+            VERIFY_ARE_EQUAL(4, xaml_controls::Grid::GetColumn(daySelector));
+            VERIFY_ARE_EQUAL(0, yearSelector->TabIndex);
+            VERIFY_ARE_EQUAL(1, monthSelector->TabIndex);
+            VERIFY_ARE_EQUAL(2, daySelector->TabIndex);
+        });
+
+        ControlHelper::ClickFlyoutCloseButton(datePicker, false /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            datePicker->FieldOrder = xaml_controls::DatePickerFieldOrder::DayMonthYear;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        DateTimePickerHelper::OpenDateTimePicker(datePicker);
+
+        RunOnUIThread([&]()
+        {
+            auto presenter = GetDatePickerFlyoutPresenter();
+            VERIFY_IS_NOT_NULL(presenter);
+
+            auto daySelector = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(presenter, L"DayLoopingSelector"));
+            auto monthSelector = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(presenter, L"MonthLoopingSelector"));
+            auto yearSelector = safe_cast<xaml::FrameworkElement^>(TreeHelper::GetVisualChildByName(presenter, L"YearLoopingSelector"));
+            VERIFY_IS_NOT_NULL(daySelector);
+            VERIFY_IS_NOT_NULL(monthSelector);
+            VERIFY_IS_NOT_NULL(yearSelector);
+
+            VERIFY_ARE_EQUAL(0, xaml_controls::Grid::GetColumn(daySelector));
+            VERIFY_ARE_EQUAL(2, xaml_controls::Grid::GetColumn(monthSelector));
+            VERIFY_ARE_EQUAL(4, xaml_controls::Grid::GetColumn(yearSelector));
+            VERIFY_ARE_EQUAL(0, daySelector->TabIndex);
+            VERIFY_ARE_EQUAL(1, monthSelector->TabIndex);
+            VERIFY_ARE_EQUAL(2, yearSelector->TabIndex);
+        });
+
+        ControlHelper::ClickFlyoutCloseButton(datePicker, false /* isAccept */);
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::DatePicker
