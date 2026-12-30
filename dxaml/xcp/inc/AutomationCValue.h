@@ -402,6 +402,18 @@ namespace Automation
                     return m_piValue;
                 case valueDoubleArray:
                     return m_pdfValue;
+
+                case valueUnsigned:
+                case valueUInt64:
+                case valueDateTime:
+                case valueTimeSpan:
+                case valueIInspectable:
+                case valueTypeHandle:
+                case valueThemeResource:
+                case valueVO:
+                case valueTextRange:
+                case valueTypeSentinel:
+                    return nullptr;
             }
 
             return nullptr;

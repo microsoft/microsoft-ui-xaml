@@ -27,6 +27,21 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing another key while Space is held on a focused Button releases its pressed state, so releasing Space does not click; a plain Space press still clicks.")
             TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SpaceTypedInInnerTextBoxDoesNotClick)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a space typed in a TextBox, PasswordBox or RichEditBox inside a Button or RepeatButton is entered as text and does not click the button, while Space on the button itself still clicks it.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(EnterTypedInInnerTextBoxClicksOnlyWithoutAcceptsReturn)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that Enter in a single-line TextBox inside a Button clicks the Button, and that Enter in a TextBox with AcceptsReturn adds a line and does not click.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SpacePressStartedOnButtonEndsInInnerTextBox)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a Space press that starts on a Button still clicks and releases it when focus moves to a TextBox inside the Button before the key goes up.")
+            TEST_METHOD_PROPERTY(L"TestPass:ExcludeOn", L"WindowsCore")
+        END_TEST_METHOD()
     };
 
 } } } } } }

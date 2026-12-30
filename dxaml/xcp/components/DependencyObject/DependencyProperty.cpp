@@ -460,6 +460,21 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->Set(xaml_controls::CalendarViewDisplayMode_Month, typeIndex);
         return S_OK;
 
+    // The CCalendarView constructor gives the fields of these properties the same values.
+    case KnownPropertyIndex::CalendarView_DayItemFontSize:
+    case KnownPropertyIndex::CalendarView_MonthYearItemFontSize:
+        defaultValue->SetFloat(20.0f);
+        return S_OK;
+
+    case KnownPropertyIndex::CalendarView_FirstOfMonthLabelFontSize:
+    case KnownPropertyIndex::CalendarView_FirstOfYearDecadeLabelFontSize:
+        defaultValue->SetFloat(12.0f);
+        return S_OK;
+
+    case KnownPropertyIndex::CalendarView_TodayFontWeight:
+        defaultValue->Set(DirectUI::CoreFontWeight::SemiBold, typeIndex);
+        return S_OK;
+
     case KnownPropertyIndex::AppBar_ClosedDisplayMode:
         defaultValue->Set(xaml_controls::AppBarClosedDisplayMode_Compact, typeIndex);
         return S_OK;
@@ -1026,6 +1041,8 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled:
         defaultValue->SetBool(TRUE);
         return S_OK;
+    default:
+        break;
     }
 
     if (GetPropertyType()->IsEnum())

@@ -60,7 +60,6 @@ private:
     event_source<winrt::TypedEventHandler<winrt::TreeViewNode, winrt::DependencyPropertyChangedEventArgs>> m_propertyChangedEventSource{ this };
     winrt::ItemsSourceView::CollectionChanged_revoker m_itemItemsSourceViewChangedRevoker{};
     bool m_HasUnrealizedChildren{ false };
-    bool m_isExpanded{ false };
     tracker_ref<winrt::IVector<winrt::TreeViewNode>> m_children{ this };
     tracker_ref<winrt::IInspectable> m_itemsSource{ this };
     winrt::ItemsSourceView m_itemsDataSource{ nullptr };
@@ -82,7 +81,7 @@ public:
     void RaiseChildrenChanged(winrt::CollectionChange CC, unsigned int index);
 };
 
-typedef typename VectorOptionsFromFlag<winrt::TreeViewNode, MakeVectorParam<VectorFlag::Observable, VectorFlag::DependencyObjectBase>()> TreeViewNodeVectorOptions;
+typedef VectorOptionsFromFlag<winrt::TreeViewNode, MakeVectorParam<VectorFlag::Observable, VectorFlag::DependencyObjectBase>()> TreeViewNodeVectorOptions;
 
 class TreeViewNodeVector :
     public ReferenceTracker<

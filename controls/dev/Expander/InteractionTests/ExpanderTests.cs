@@ -167,6 +167,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        public void TypingSpaceInHeaderTextBoxDoesNotToggle()
+        {
+            using (var setup = new TestSetupHelper("Expander Tests"))
+            {
+                Expander expander = FindElement.ByName<Expander>("ExpanderWithTextBox");
+                Edit textBox = FindElement.ByName<Edit>("ExpanderHeaderTextBox");
+                Verify.AreEqual(ExpandCollapseState.Collapsed, expander.ExpandCollapseState);
+
+                Log.Comment("Type text with one space in the header's text box.");
+                KeyboardHelper.EnterText(textBox, "a b", useKeyboard: true);
+                Verify.AreEqual("a b", textBox.Value);
+                Verify.AreEqual(ExpandCollapseState.Collapsed, expander.ExpandCollapseState, "A space typed in the header's text box should not expand the Expander");
+
+                Log.Comment("Space on the header itself still expands it.");
+                expander.SetFocus();
+                Wait.ForIdle();
+                KeyboardHelper.PressKey(Key.Space);
+                Verify.AreEqual(ExpandCollapseState.Expanded, expander.ExpandCollapseState);
+            }
+        }
+
+        [TestMethod]
         public void AutomationPeerTest()
         {
             using (var setup = new TestSetupHelper("Expander Tests"))

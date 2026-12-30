@@ -803,11 +803,11 @@ namespace DirectUI
                 _In_ IInspectable* pCandidate,
                 _Out_  ctl::ComPtr<xaml::IUIElement>* pUIElementCandidate);
 
-            _Check_return_ HRESULT STDMETHODCALLTYPE add_PreviewKeyDown(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken) final;
-            _Check_return_ HRESULT STDMETHODCALLTYPE remove_PreviewKeyDown(EventRegistrationToken token) final;
+            IFACEMETHOD(add_PreviewKeyDown)(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken) final;
+            IFACEMETHOD(remove_PreviewKeyDown)(EventRegistrationToken token) final;
 
-            _Check_return_ HRESULT STDMETHODCALLTYPE add_PreviewKeyUp(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken) final;
-            _Check_return_ HRESULT STDMETHODCALLTYPE remove_PreviewKeyUp(EventRegistrationToken token) final;
+            IFACEMETHOD(add_PreviewKeyUp)(_In_ xaml_input::IKeyEventHandler* pValue, _Out_ EventRegistrationToken* pToken) final;
+            IFACEMETHOD(remove_PreviewKeyUp)(EventRegistrationToken token) final;
 
 #if WI_IS_FEATURE_PRESENT(Feature_XamlMotionSystemHoldbacks)
             _Check_return_ HRESULT STDMETHODCALLTYPE add_Shown(_In_ wf::IEventHandler<IInspectable*>* pValue, _Out_ EventRegistrationToken* pToken) final;

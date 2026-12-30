@@ -28,7 +28,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Data::IBindingFeature_ExperimentalApi, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_NotifyOnValidationError)(_Out_ BOOLEAN* pValue) override { return This()->get_NotifyOnValidationError(pValue); }
         IFACEMETHOD(put_NotifyOnValidationError)(BOOLEAN value) override { return This()->put_NotifyOnValidationError(value); }
         IFACEMETHOD(get_ValidatesOnExceptions)(_Out_ BOOLEAN* pValue) override { return This()->get_ValidatesOnExceptions(pValue); }

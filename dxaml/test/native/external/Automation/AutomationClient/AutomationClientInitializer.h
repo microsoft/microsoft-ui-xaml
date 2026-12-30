@@ -45,9 +45,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                         new AutomationStructureChangeHandler(
                             automationClientManager,
                             structureChangeEvent,
-                            TreeScope_Subtree));
-                    automationStructureChangeHandler->Init(
-                        StructureChangeType::StructureChangeType_ChildAdded);
+                            TreeScope_Subtree,
+                            StructureChangeType::StructureChangeType_ChildAdded));
                     automationStructureChangeHandler->AttachEventHandler();
                     automationStructureChangeHandler->Confirm();
                 }
@@ -84,9 +83,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                         new AutomationStructureChangeHandler(
                             automationClientManager,
                             structureChangeEvent,
-                            TreeScope_Subtree));
-                    automationStructureChangeHandler->Init(
-                        StructureChangeType::StructureChangeType_ChildAdded);
+                            TreeScope_Subtree,
+                            StructureChangeType::StructureChangeType_ChildAdded));
                     automationStructureChangeHandler->AttachEventHandler();
                     automationStructureChangeHandler->Confirm();
                 }

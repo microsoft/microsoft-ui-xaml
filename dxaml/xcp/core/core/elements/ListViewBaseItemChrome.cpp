@@ -2231,6 +2231,9 @@ CListViewBaseItemChrome::ComputeReorderHintOffset(_In_ ReorderHintStates state, 
 
     switch(state)
     {
+        case ReorderHintStates_NoReorderHint:
+            break;
+
         case ReorderHintStates_BottomReorderHint:
             pOffset->y = reorderHintOffset;
             break;
@@ -2259,6 +2262,9 @@ CListViewBaseItemChrome::ComputeSwipeHintOffset(_In_ SelectionHintStates state, 
 
     switch(state)
     {
+        case SelectionHintStates_NoSelectionHint:
+            break;
+
         case SelectionHintStates_VerticalSelectionHint:
             pOffset->y = s_swipeHintOffset.y;
             break;
@@ -4978,6 +4984,9 @@ _Check_return_ HRESULT CListViewBaseItemChrome::GetValue(
             return GetValue(DirectUI::MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ContentPresenter_Padding), pValue);
         }
         break;
+
+        default:
+            break;
     }
 
     return(__super::GetValue(pdp, pValue));
@@ -5025,6 +5034,9 @@ _Check_return_ HRESULT CListViewBaseItemChrome::SetValue(_In_ const SetValuePara
                 args.m_pValueOuterNoRef));
         }
         break;
+
+        default:
+            break;
     }
 
     return(__super::SetValue(args));
