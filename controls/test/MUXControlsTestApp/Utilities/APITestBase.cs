@@ -21,7 +21,7 @@ namespace MUXControlsTestApp.Utilities
 
         public const int DefaultWaitTimeInMS = 5000;
 
-        // TAEF will set a value on this, where we can read out the Data:XamlOptionalChanges
+        // TAEF supplies test data and command-line runtime parameters here.
         public TestContext TestContext { get; set; }
 
         // Set this content instead of using App.CurrentWindow.Content
@@ -67,6 +67,7 @@ namespace MUXControlsTestApp.Utilities
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.GamepadKeyRouting));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.CollectionMoveNotifications));
             Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.SymbolIconNoGridOptimization));
+            Verify.IsTrue(XamlOptionalChanges.EnableChange(XamlChangeId.ControlsUseLoaded2));
         }
 
         public void UpdateXamlOptionalChanges()
@@ -131,9 +132,12 @@ namespace MUXControlsTestApp.Utilities
             var xamlOptionalChanges = new Dictionary<XamlChangeId, bool>();
             var xamlOptInString = string.Empty;
 
-            if (testContext.DataRow.Table.Columns.Contains("XamlOptionalChanges"))
+            if (testContext.DataRow.Table.Columns.Contains("XamlOptionalChanges") ||
+                testContext.Properties.Contains("XamlOptionalChanges"))
             {
-                xamlOptInString = testContext.DataRow["XamlOptionalChanges"].ToString();
+                xamlOptInString = testContext.DataRow.Table.Columns.Contains("XamlOptionalChanges")
+                    ? testContext.DataRow["XamlOptionalChanges"].ToString()
+                    : testContext.Properties["XamlOptionalChanges"].ToString();
                 if (!string.IsNullOrEmpty(xamlOptInString))
                 {
                     // Parse format: "{Name:true|Name2:false}"
@@ -184,6 +188,10 @@ namespace MUXControlsTestApp.Utilities
                         else if (string.Equals(name, "SymbolIconNoGridOptimization", StringComparison.OrdinalIgnoreCase))
                         {
                             changeId = XamlChangeId.SymbolIconNoGridOptimization;
+                        }
+                        else if (string.Equals(name, "ControlsUseLoaded2", StringComparison.OrdinalIgnoreCase))
+                        {
+                            changeId = XamlChangeId.ControlsUseLoaded2;
                         }
 
                         Verify.AreNotEqual(changeId, XamlChangeId._Reserved, "Unknown XamlChangeId: " + name);
