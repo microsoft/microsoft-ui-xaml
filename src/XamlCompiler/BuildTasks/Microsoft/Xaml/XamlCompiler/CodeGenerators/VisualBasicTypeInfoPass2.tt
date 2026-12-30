@@ -1028,7 +1028,11 @@ End Namespace
 
 <#+         private void Output_AppMetadataProvider()  #>
 <#+         {                                       #>
+#If DISABLE_XAML_GENERATED_PUBLIC_APP Then
+    Partial Class <#=Model.AppXamlInfo.ShortName#>
+#Else
     Partial Public Class <#=Model.AppXamlInfo.ShortName#>
+#End If
         Implements <#=Globalize(KnownNamespaces.XamlMarkup)#>.IXamlMetadataProvider
         
         <#=GeneratedCodeAttribute#>

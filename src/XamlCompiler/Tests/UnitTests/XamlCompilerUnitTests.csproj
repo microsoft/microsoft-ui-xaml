@@ -45,6 +45,10 @@
       <Link>Targets\Microsoft.WinUI.targets</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Include="..\..\Targets\Microsoft.WinUI.NET.Markup.Compiler.targets">
+      <Link>Targets\Microsoft.WinUI.NET.Markup.Compiler.targets</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

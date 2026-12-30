@@ -1120,7 +1120,10 @@ namespace <#=ProjectInfo.XamlTypeInfoNamespace#>
 
 <#+         private void Output_AppMetadataProvider()  #>
 <#+         {                                       #>
-    public partial class <#=Model.AppXamlInfo.ShortName#> : <#=Globalize(KnownTypes.IXamlMetadataProvider)#>
+#if !DISABLE_XAML_GENERATED_PUBLIC_APP
+    public
+#endif
+    partial class <#=Model.AppXamlInfo.ShortName#> : <#=Globalize(KnownTypes.IXamlMetadataProvider)#>
     {
         <#=GeneratedCodeAttribute#>
         private <#=Globalize(ProjectInfo.XamlTypeInfoNamespace)#>.XamlMetaDataProvider __appProvider;

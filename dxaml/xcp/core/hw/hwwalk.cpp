@@ -1682,6 +1682,14 @@ HWWalk::PopupRenderChild(
                     // The CListViewBaseItemChrome's inner/outer borders and backplate apply the CornerRadius instead of the parent ContentPresenter
                     // so the BorderLikeElementPostChildrenRender call is skipped.
                     ASSERT(typeIndex == KnownTypeIndex::ListViewItemPresenter || typeIndex == KnownTypeIndex::GridViewItemPresenter);
+
+                    // The chrome still draws the item's BorderBrush/BorderThickness over the content.
+                    // CListViewBaseItemChrome::RenderLayer checks RequiresCompNodeForRoundedCorners() again and, for
+                    // this layer, draws only that border (controlBorderOnly); keep the two conditions in sync.
+                    IFC_RETURN(pContentRenderer->ListViewBaseItemChromeRenderLayer(
+                        static_cast<CListViewBaseItemChrome *>(pUIElement),
+                        ListViewBaseItemChromeLayerPosition_PrimaryChrome_Post
+                        ));
                 }
             }
             else

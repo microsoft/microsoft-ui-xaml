@@ -194,9 +194,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                 var parentMemberAccessOperator = Instance.Parent.CodeGen().MemberAccessOperator;
                 string fieldName = Instance.FieldName;
 
+                // In C++/WinRT the named element accessor is generated on the implementation type, and is
+                // only on the projected root type if the app also declares it in IDL.
                 return new LanguageSpecificString(
                     () => parentPathExpression.CppCXName() + parentMemberAccessOperator.CppCXName() + fieldName,
-                    () => $"{parentPathExpression.CppWinRTName()}{parentMemberAccessOperator.CppWinRTName()}{fieldName}()",
+                    () => $"::winrt::get_self<{Instance.Parent.ValueType.CppWinRTLocalElseRef()}>({parentPathExpression.CppWinRTName()})->{fieldName}()",
                     () => parentPathExpression.CSharpName() + "." + fieldName,
                     () => parentPathExpression.VBName() + "." + fieldName);
             }
@@ -351,6 +353,41 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
                     () => parentPathExpression.CSharpName() + "." + Instance.FieldName,
                     () => parentPathExpression.VBName() + "." + Instance.FieldName);
             }
+        }
+
+        public override ICodeGenOutput PathSetExpression(ICodeGenOutput value)
+        {
+            // A field is assigned rather than called like a C++/WinRT property setter. GetDataRoot()
+            // returns a copy of a struct data root, so, like C# does with this.dataRoot, the field is
+            // written into the copy that the bindings store.
+            var baseSetExpression = base.PathSetExpression(value);
+            string cppWinRTTarget = CppWinRTAssignableExpression();
+            if (cppWinRTTarget == null)
+            {
+                // The struct is reached through a property or cast that returns a copy, so there is
+                // nothing to write the field back into. Assigning would compile for some field types
+                // and silently drop the value, so keep the existing output.
+                return baseSetExpression;
+            }
+            return new LanguageSpecificString(
+                () => baseSetExpression.CppCXName(),
+                () => $"{cppWinRTTarget} = {value.CppWinRTName()}",
+                () => baseSetExpression.CSharpName(),
+                () => baseSetExpression.VBName());
+        }
+
+        private string CppWinRTAssignableExpression()
+        {
+            if (Instance.Parent is RootStep root && !root.IsElementRoot && root.ValueType.UnderlyingType.IsValueType)
+            {
+                return $"this->_dataRoot.{Instance.FieldName}";
+            }
+            if (Instance.Parent is FieldStep parentField && parentField.ValueType.UnderlyingType.IsValueType)
+            {
+                string parentTarget = ((FieldStepCodeGenerator)parentField.CodeGen()).CppWinRTAssignableExpression();
+                return parentTarget == null ? null : $"{parentTarget}.{Instance.FieldName}";
+            }
+            return null;
         }
 
         public override ICodeGenOutput UpdateCallParam

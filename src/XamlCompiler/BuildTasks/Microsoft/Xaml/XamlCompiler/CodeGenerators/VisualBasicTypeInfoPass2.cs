@@ -1446,11 +1446,15 @@ this.Write("        End Sub\r\n");
          }            
          private void Output_AppMetadataProvider()  
          {                                       
-this.Write("    Partial Public Class ");
+this.Write("#If DISABLE_XAML_GENERATED_PUBLIC_APP Then\r\n    Partial Class ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Model.AppXamlInfo.ShortName));
 
-this.Write("\r\n        Implements ");
+this.Write("\r\n#Else\r\n    Partial Public Class ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Model.AppXamlInfo.ShortName));
+
+this.Write("\r\n#End If\r\n        Implements ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(KnownNamespaces.XamlMarkup)));
 

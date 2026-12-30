@@ -1175,6 +1175,109 @@ namespace UnitTests
             Assert.IsFalse(pairs[0].Contents.Contains("target == null ? null :"));
         }
 
+        [TestMethod]
+        public void CodeGenerator_CSharpXStringDataTypeIsGloballyQualified()
+        {
+            // GH #6088: a project namespace such as 'WinUIExtensions.System' must not capture the
+            // System.String that x:DataType="x:String" produces in the generated x:Bind code.
+            string xaml = @"
+<Page x:Class='LibManagedDll.BindPathParserClass'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <ListView x:Name='ListViewCtrl'>
+        <ListView.ItemTemplate>
+            <DataTemplate x:DataType='x:String'>
+                <TextBlock Text='{x:Bind}' />
+            </DataTemplate>
+        </ListView.ItemTemplate>
+    </ListView>
+</Page>";
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime | SchemaMode.LoadUserDll);
+            foreach (bool usingCSWinRT in new[] { true, false })
+            {
+                var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "WinUIExtensions");
+                context.ProjectInfo.UsingCSWinRT = usingCSWinRT;
+                string code = string.Join(Environment.NewLine, _testHelper.GenerateCodeBehind(
+                    context, new List<string> { xaml }, schema, CodeGenLanguage.CSharp).Select(p => p.Contents));
+
+                StringAssert.Contains(code, "private global::System.String dataRoot;");
+                StringAssert.Contains(code, "private void Update_(global::System.String obj, int phase)");
+
+                AssertNoNamespaceCapturableNames(code, $"UsingCSWinRT={usingCSWinRT}");
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpXPropertyNamesAreGloballyQualified()
+        {
+            // An x:Property's changed event was declared with a bare System.ComponentModel/Microsoft.UI.Xaml.Data
+            // name, which a project namespace such as 'App1.System' captures (CS0234, same failure as GH #6088).
+            foreach (bool usingCSWinRT in new[] { true, false })
+            {
+                string code = GenerateXPropertyPass1(CodeGenLanguage.CSharp, usingCSWinRT);
+
+                string eventArgsType = usingCSWinRT
+                    ? "global::System.ComponentModel.PropertyChangedEventArgs"
+                    : "global::Microsoft.UI.Xaml.Data.PropertyChangedEventArgs";
+                StringAssert.Contains(code, "public global::System.String Title");
+                StringAssert.Contains(code, "public event " + eventArgsType.Replace("EventArgs", "EventHandler") + " TitleChanged;");
+                StringAssert.Contains(code, "TitleChanged(this, new " + eventArgsType + "(\"Title\"));");
+                AssertNoNamespaceCapturableNames(code, $"UsingCSWinRT={usingCSWinRT}");
+            }
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualBasicXPropertyNamesAreGloballyQualified()
+        {
+            string code = GenerateXPropertyPass1(CodeGenLanguage.VisualBasic, false);
+
+            StringAssert.Contains(code, "Public Property Title() As Global.System.String");
+            StringAssert.Contains(code, "Public Event TitleChanged As Global.Microsoft.UI.Xaml.Data.PropertyChangedEventHandler");
+            StringAssert.Contains(code, "RaiseEvent TitleChanged(Me, New Global.Microsoft.UI.Xaml.Data.PropertyChangedEventArgs(\"Title\"))");
+        }
+
+        private string GenerateXPropertyPass1(CodeGenLanguage language, bool usingCSWinRT)
+        {
+            string xaml = @"
+<Page x:Class='App1.MainPage'
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <Grid />
+</Page>";
+            DirectUISchemaContext schema = _testHelper.LoadSchema(SchemaMode.ManagedRuntime);
+            var context = new CodeGeneratorProjectContext(new Version(KnownVersions.Latest), "App1");
+            context.IsPass1 = true;
+            context.ProjectInfo.UsingCSWinRT = usingCSWinRT;
+
+            // <x:Property Name="Title" Type="x:String" /> and <x:Property Name="Count" Type="x:Int32" IsReadOnly="True" />
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateCodeBehind(
+                context, new List<string> { xaml }, schema, language,
+                configureFileInfo: fileInfo =>
+                {
+                    fileInfo.AddXProperty("Title", "System.String");
+                    fileInfo.AddXProperty("Count", "System.Int32", isReadOnly: true);
+                });
+            return string.Join(Environment.NewLine, pairs.Select(pair => pair.Contents));
+        }
+
+        // Generated code sits inside the project's namespaces, so C# looks up the first identifier of a
+        // qualified name there before the global namespace: 'System.String' binds to 'App1.System' if the
+        // project has one. Names written into generated code must therefore start with 'global::'.
+        private static void AssertNoNamespaceCapturableNames(string code, string context)
+        {
+            var roots = new HashSet<string> { "System", "Microsoft", "Windows", "WinRT" };
+            string[] unqualified = CSharpSyntaxTree.ParseText(code).GetRoot().DescendantNodes()
+                .OfType<IdentifierNameSyntax>()
+                .Where(id => roots.Contains(id.Identifier.ValueText)
+                    && !id.Ancestors().OfType<UsingDirectiveSyntax>().Any()
+                    && ((id.Parent is QualifiedNameSyntax qn && qn.Left == id)
+                        || (id.Parent is MemberAccessExpressionSyntax ma && ma.Expression == id)))
+                .Select(id => id.Parent.Parent.ToString())
+                .ToArray();
+            Assert.AreEqual(0, unqualified.Length,
+                $"{context}: names not qualified with global:: : " + string.Join(" | ", unqualified));
+        }
+
         private void AssertCppWinRTNamedStrings(string content, string projectName)
         {
             // Check field declarations in pass 1 and connection callbacks in pass 2.
@@ -1535,6 +1638,145 @@ namespace UnitTests
             Assert.IsNull(
                 ExtractXamlMetadataProviderPublicSurface(pass2[0].Contents),
                 "Pass 2 generated XamlMetaDataProvider without local types.");
+        }
+
+        // The generated App partial is public by default, which gives an App declared without a modifier
+        // public access. An app that wants an internal App opts out with this compilation symbol.
+        private const string DisablePublicAppSymbol = "DISABLE_XAML_GENERATED_PUBLIC_APP";
+
+        [TestMethod]
+        public void CodeGenerator_CSharpInternalAppCompilesWithOptOut()
+        {
+            INamedTypeSymbol app = CompileAppParts(
+                "namespace MyNamespace { internal partial class App { } }",
+                GenerateAppTypeInfo(CodeGenLanguage.CSharp),
+                DisablePublicAppSymbol);
+
+            Assert.AreEqual(Accessibility.Internal, app.DeclaredAccessibility);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpAppWithoutModifierIsInternalOnlyWithOptOut()
+        {
+            string otherPart = "namespace MyNamespace { sealed partial class App { } }";
+            string typeInfo = GenerateAppTypeInfo(CodeGenLanguage.CSharp);
+
+            Assert.AreEqual(Accessibility.Public, CompileAppParts(otherPart, typeInfo).DeclaredAccessibility,
+                "An App without a modifier must stay public by default: other assemblies can reference it.");
+            Assert.AreEqual(Accessibility.Internal,
+                CompileAppParts(otherPart, typeInfo, DisablePublicAppSymbol).DeclaredAccessibility,
+                "The opt-out didn't give an App without a modifier the default access.");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpPublicAppStaysPublic()
+        {
+            string otherPart = "namespace MyNamespace { public partial class App { } }";
+            string typeInfo = GenerateAppTypeInfo(CodeGenLanguage.CSharp);
+
+            Assert.AreEqual(Accessibility.Public, CompileAppParts(otherPart, typeInfo).DeclaredAccessibility);
+            Assert.AreEqual(Accessibility.Public,
+                CompileAppParts(otherPart, typeInfo, DisablePublicAppSymbol).DeclaredAccessibility);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpAppWithoutCodeBehindIsInternalOnlyWithOptOut()
+        {
+            // The only other part of App is the one generated from App.xaml.
+            string appXaml = @"
+<Application
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    x:Class='MyNamespace.App' />";
+
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "AppWithoutCodeBehind");
+            context.IsApplication = true;
+            List<FileNameAndContentPair> appPairs = _testHelper.GenerateCodeBehind(
+                context,
+                new List<string> { appXaml },
+                _testHelper.LoadSchema(SchemaMode.ManagedRuntime),
+                CodeGenLanguage.CSharp);
+            Assert.AreEqual(1, appPairs.Count);
+
+            string typeInfo = GenerateAppTypeInfo(CodeGenLanguage.CSharp);
+            Assert.AreEqual(Accessibility.Public,
+                CompileAppParts(appPairs[0].Contents, typeInfo).DeclaredAccessibility,
+                "A generated-only App must stay public by default.");
+            Assert.AreEqual(Accessibility.Internal,
+                CompileAppParts(appPairs[0].Contents, typeInfo, DisablePublicAppSymbol).DeclaredAccessibility,
+                "The opt-out didn't give a generated-only App the default access.");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualBasicAppPartialOmitsPublicWithOptOut()
+        {
+            string code = GenerateAppTypeInfo(CodeGenLanguage.VisualBasic);
+
+            // Without the opt-out, a Friend App in App.xaml.vb conflicts with the generated part (BC30925).
+            Assert.IsTrue(
+                Regex.IsMatch(code,
+                    @"^#If " + DisablePublicAppSymbol + @" Then\r?\n" +
+                    @"\s*Partial Class App\r?\n" +
+                    @"#Else\r?\n" +
+                    @"\s*Partial Public Class App\r?\n" +
+                    @"#End If\r?\n" +
+                    @"\s*Implements ",
+                    RegexOptions.Multiline),
+                "The generated Visual Basic App partial can't omit Public." + Environment.NewLine + code);
+        }
+
+        private string GenerateAppTypeInfo(CodeGenLanguage language)
+        {
+            // Type info, and with it the App partial, is only generated when the XAML uses a type that needs it.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <ScrollView />
+</Page>";
+
+            TypeInfoCollector collector = _testHelper.CollectTypes(
+                xaml, _testHelper.LoadSchema(SchemaMode.ManagedRuntime));
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "AppAccessibility");
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                language);
+
+            Assert.AreEqual(1, pairs.Count);
+            return pairs[0].Contents;
+        }
+
+        private static INamedTypeSymbol CompileAppParts(
+            string otherPart, string typeInfo, params string[] preprocessorSymbols)
+        {
+            // Accessibility needs no references; errors about missing types are expected and ignored.
+            var options = new CSharpParseOptions(preprocessorSymbols: preprocessorSymbols);
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "AppAccessibility",
+                new[]
+                {
+                    CSharpSyntaxTree.ParseText(otherPart, options),
+                    CSharpSyntaxTree.ParseText(typeInfo, options),
+                });
+
+            INamedTypeSymbol app = compilation.GetTypeByMetadataName("MyNamespace.App");
+            Assert.IsNotNull(app, "The App class was not found.");
+            Assert.AreEqual(2, app.DeclaringSyntaxReferences.Length, "App must have both partial declarations.");
+
+            string[] conflicts = compilation.GetDeclarationDiagnostics()
+                .Where(diagnostic => diagnostic.Id == "CS0262")
+                .Select(diagnostic => diagnostic.ToString())
+                .ToArray();
+            Assert.AreEqual(0, conflicts.Length, string.Join(Environment.NewLine, conflicts));
+            return app;
         }
 
         private static List<string> ExtractXamlMetadataProviderPublicSurface(string source)
