@@ -124,6 +124,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyArrowKeysOnSliderWithoutUsableStep)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the arrow keys leave Value as it is, also at Maximum, when the step is 0 (SnapsTo=Ticks without TickFrequency, or SmallChange=0), NaN, infinity or too small to change it, and that a subnormal step still works from 0.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPointerInputOnSliderWithZeroStep)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking the track and dragging the thumb move a Slider without snapping when StepFrequency is 0 or SnapsTo=Ticks has no TickFrequency, and that a click does so when StepFrequency is infinity or too small to divide by.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyThumbToolTipConverterAndFormattingOfSlider)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that setting ThumbToolTipValueConverter after the template is applied replaces the default ToolTips of both thumbs and that the keyboard thumb ToolTip then shows the converter output, and that the default formatting shows as many decimals as StepFrequency (at most 4).")
         END_TEST_METHOD()

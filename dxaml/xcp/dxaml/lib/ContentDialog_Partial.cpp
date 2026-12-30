@@ -57,8 +57,6 @@ using namespace Microsoft::WRL::Wrappers;
 
 ULONG ContentDialog::z_ulUniqueAsyncActionId = 1;
 
-static const DOUBLE ContentDialog_SIP_Bottom_Margin = 12.0;
-
 ContentDialog::~ContentDialog()
 {
     VERIFYHR(DetachEventHandlers());
@@ -76,6 +74,15 @@ _Check_return_ HRESULT
 ContentDialog::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 {
     IFC_RETURN(__super::OnPropertyChanged2(args));
+
+    // ShowAsync copies the name to the popup that hosts the dialog. A name can still come later, for example from an x:Bind,
+    // which sets it in Loading. The check below would miss it before the content is prepared, or in a closing that the app cancels.
+    if (args.m_pDP->GetIndex() == KnownPropertyIndex::AutomationProperties_Name && m_tpPopup && m_isShowing && m_placementMode != PlacementMode::InPlace)
+    {
+        wrl_wrappers::HString automationName;
+        IFC_RETURN(DirectUI::AutomationProperties::GetNameStatic(this, automationName.GetAddressOf()));
+        IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpPopup.Cast<Popup>(), automationName.Get()));
+    }
 
     // We only react to property changes in a ContentDialog is currently visible or in design mode
     if ((!m_tpCurrentAsyncOperation && !DesignerInterop::GetDesignerMode(DesignerMode::V2Only)) || // or no active ShowAsync operation and not under the designer
@@ -154,6 +161,8 @@ ContentDialog::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
 
     case KnownPropertyIndex::AutomationProperties_AutomationId:
         IFC_RETURN(SetPopupAutomationProperties());
+        break;
+    default:
         break;
     }
 
@@ -1594,6 +1603,9 @@ _Check_return_ HRESULT ContentDialog::GetButtonHelper(xaml_controls::ContentDial
 
     switch (buttonType)
     {
+    case xaml_controls::ContentDialogButton_None:
+        break;
+
     case xaml_controls::ContentDialogButton_Primary:
         IFC_RETURN(m_tpPrimaryButtonPart.CopyTo(button));
         break;
@@ -1825,6 +1837,8 @@ ContentDialog::ProcessLayoutRootKey(
             }
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;

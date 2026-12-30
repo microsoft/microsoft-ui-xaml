@@ -373,10 +373,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         RunOnUIThread([&]() { maxLines = overflow2->MaxLines; });
         VERIFY_ARE_EQUAL(0, maxLines);
 
-        // Known product issue: an animated MaxLines value that is not an Int32 object (for example an x:String key frame)
-        // reaches CRichTextBlockOverflow::SetValue, whose object cast yields a null pointer that is then dereferenced, so
-        // the process terminates. Only an Int32 key frame is used; once fixed, also animate a string key frame and expect
-        // it to be rejected or converted.
         LOG_OUTPUT(L"An object key frame with an Int32 value animates overflow1's MaxLines to 1.");
         RunOnUIThread([&]()
         {

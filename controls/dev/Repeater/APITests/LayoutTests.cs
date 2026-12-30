@@ -2816,6 +2816,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             ContextCapturingNonVirtualizingLayout nonVirtualizingLayout = null;
             WeakReference virtualizingRepeaterRef = null;
             WeakReference nonVirtualizingRepeaterRef = null;
+            var nativeRepeaterRefs = new List<NativeWeakReference>();
 
             RunOnUIThread.Execute(() =>
             {
@@ -2830,6 +2831,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                         Layout = layout
                     };
                     panel.Children.Add(repeater);
+                    nativeRepeaterRefs.Add(new NativeWeakReference(repeater));
                     if (layout == virtualizingLayout)
                     {
                         virtualizingRepeaterRef = new WeakReference(repeater);
@@ -2852,7 +2854,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             RunOnUIThread.Execute(() => Content = null);
             IdleSynchronizer.Wait();
 
-            for (int i = 0; i < 10 && (virtualizingRepeaterRef.IsAlive || nonVirtualizingRepeaterRef.IsAlive); i++)
+            // The contexts look at the native repeaters, so wait until those are gone and not only their C# wrappers. A GC while
+            // the repeaters are still in the tree collects the wrappers early, and then nothing has released the native tree yet.
+            bool AreNativeRepeatersAlive()
+            {
+                bool alive = false;
+                RunOnUIThread.Execute(() => alive = nativeRepeaterRefs.Any(repeaterRef => repeaterRef.IsAlive));
+                return alive;
+            }
+
+            for (int i = 0; i < 10 && (virtualizingRepeaterRef.IsAlive || nonVirtualizingRepeaterRef.IsAlive || AreNativeRepeatersAlive()); i++)
             {
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
@@ -2861,6 +2872,8 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
 
             Verify.IsFalse(virtualizingRepeaterRef.IsAlive, "The ItemsRepeater with the virtualizing layout was collected.");
             Verify.IsFalse(nonVirtualizingRepeaterRef.IsAlive, "The ItemsRepeater with the non-virtualizing layout was collected.");
+            Verify.IsFalse(AreNativeRepeatersAlive(), "The native ItemsRepeaters were destroyed.");
+            RunOnUIThread.Execute(() => nativeRepeaterRefs.ForEach(repeaterRef => repeaterRef.Dispose()));
 
             RunOnUIThread.Execute(() =>
             {

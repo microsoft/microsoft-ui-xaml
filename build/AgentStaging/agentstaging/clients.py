@@ -90,6 +90,9 @@ class GitHub:
     def get_pr(self, number):
         return self.http.request("GET", f"{self.base}/pulls/{number}")
 
+    def get_commit(self, sha):
+        return self.http.request("GET", f"{self.base}/commits/{quote(sha, safe='')}")
+
     def list_pr_files(self, number):
         return self._paged(f"{self.base}/pulls/{number}/files")
 

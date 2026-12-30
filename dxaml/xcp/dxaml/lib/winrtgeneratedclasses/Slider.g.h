@@ -32,7 +32,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ISliderFeature_ExperimentalApi, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Ticks)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>** ppValue) override { return This()->get_Ticks(ppValue); }
         IFACEMETHOD(put_Ticks)(_In_opt_ ABI::Windows::Foundation::Collections::IVector<DOUBLE>* pValue) override { return This()->put_Ticks(pValue); }
     };

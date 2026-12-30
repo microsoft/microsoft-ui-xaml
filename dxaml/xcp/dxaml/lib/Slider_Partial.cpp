@@ -221,6 +221,9 @@ Slider::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
             IFC_RETURN(UpdateVisualState());
             break;
 #endif
+
+        default:
+            break;
     }
 
     return S_OK;
@@ -1926,6 +1929,7 @@ Slider::Step(
     {
         goto Cleanup;
     }
+
     IFC(get_Value(&value));
 
     // At the max end of the Slider, subtracting stepDelta and then rounding to the closest step may cause the
@@ -1934,6 +1938,7 @@ Slider::Step(
     // the Slider and then go to the last stepDelta multiple before the end of the Slider.
     IFC(get_Maximum(&max));
     if (!bForward &&
+        std::isfinite(value / stepDelta) &&
         DoubleUtil::AreClose(value, max) &&
         !DoubleUtil::AreClose(DoubleUtil::Fractional(value / stepDelta), 0))
     {
@@ -1977,6 +1982,14 @@ Slider::GetClosestStep(
     }
 
     numSteps = fromValue / stepDelta;
+
+    // There is nothing to snap to if the step is 0, NaN or infinity, or so small that the number of steps overflows.
+    if (!std::isfinite(stepDelta) || !std::isfinite(numSteps))
+    {
+        *pValue = DoubleUtil::Max(min, DoubleUtil::Min(max, fromValue));
+        goto Cleanup;
+    }
+
     nextStep = DoubleUtil::Min(max, DoubleUtil::Ceil(numSteps) * stepDelta);
     prevStep = DoubleUtil::Max(min, DoubleUtil::Floor(numSteps) * stepDelta);
     if (DoubleUtil::LessThan(nextStep - fromValue, fromValue - prevStep))
@@ -2642,6 +2655,8 @@ Slider::OnTickPlacementChanged()
         break;
     case xaml_primitives::TickPlacement_Inline:
         inlineVisibility = xaml::Visibility_Visible;
+        break;
+    case xaml_primitives::TickPlacement_None:
         break;
     }
 

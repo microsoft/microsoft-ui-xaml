@@ -129,6 +129,77 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void AppBarButtonAutomationIntegrationTests::VerifyAutomationNameWithLabelAndContent()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::TextBlock^ labeledBy = nullptr;
+        xaml_controls::AppBarButton^ withTextBlock = nullptr;
+        xaml_controls::AppBarButton^ withString = nullptr;
+        xaml_controls::AppBarButton^ withNumber = nullptr;
+        xaml_controls::AppBarButton^ withAll = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                LR"(<StackPanel xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                        <TextBlock x:Name="labeledBy" Text="Name from LabeledBy" />
+                        <CommandBar DefaultLabelPosition="Right" IsOpen="True">
+                            <AppBarButton x:Name="withTextBlock" Label="Bold"><TextBlock Text="B" /></AppBarButton>
+                            <AppBarButton x:Name="withNumber" Label="Unread" />
+                            <AppBarButton x:Name="withAll" AutomationProperties.Name="Name from the app" Label="Label" Content="Content" />
+                            <CommandBar.SecondaryCommands>
+                                <AppBarButton x:Name="withString" Label="Zoom" Content="100%" />
+                            </CommandBar.SecondaryCommands>
+                        </CommandBar>
+                    </StackPanel>)"));
+
+            labeledBy = safe_cast<xaml_controls::TextBlock^>(rootPanel->FindName(L"labeledBy"));
+            withTextBlock = safe_cast<xaml_controls::AppBarButton^>(rootPanel->FindName(L"withTextBlock"));
+            withString = safe_cast<xaml_controls::AppBarButton^>(rootPanel->FindName(L"withString"));
+            withNumber = safe_cast<xaml_controls::AppBarButton^>(rootPanel->FindName(L"withNumber"));
+            withAll = safe_cast<xaml_controls::AppBarButton^>(rootPanel->FindName(L"withAll"));
+
+            withNumber->Content = 3;
+            xaml_automation::AutomationProperties::SetLabeledBy(withAll, labeledBy);
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto getName = [](xaml_controls::AppBarButton^ button)
+            {
+                return xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(button)->GetName();
+            };
+
+            LOG_OUTPUT(L"A Label goes before the text of Content.");
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Bold"), getName(withTextBlock));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Zoom"), getName(withString));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Unread"), getName(withNumber));
+
+            LOG_OUTPUT(L"AutomationProperties.Name goes before LabeledBy, and both go before Label and Content.");
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Name from the app"), getName(withAll));
+            withAll->ClearValue(xaml_automation::AutomationProperties::NameProperty);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Name from LabeledBy"), getName(withAll));
+
+            LOG_OUTPUT(L"A LabeledBy element without a name counts as none.");
+            labeledBy->Text = L"";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Label"), getName(withAll));
+
+            LOG_OUTPUT(L"Without a Label, the text of Content is the name.");
+            withTextBlock->Label = L"";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"B"), getName(withTextBlock));
+            withNumber->ClearValue(xaml_controls::AppBarButton::LabelProperty);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"3"), getName(withNumber));
+
+            LOG_OUTPUT(L"A Label that comes later is the name again.");
+            withTextBlock->Label = L"Italic";
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Italic"), getName(withTextBlock));
+        });
+    }
+
     void AppBarButtonAutomationIntegrationTests::VerifyHasNoUIAControlChildren()
     {
         TestCleanupWrapper cleanup;

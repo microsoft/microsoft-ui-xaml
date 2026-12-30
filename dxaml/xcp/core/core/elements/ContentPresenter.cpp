@@ -217,6 +217,8 @@ _Check_return_ HRESULT CContentPresenter::OnPropertyChanged(_In_ const PropertyC
     case KnownPropertyIndex::ContentPresenter_ContentTemplateSelector:
         IFC_RETURN(OnContentTemplateSelectorChanged(args));
         break;
+    default:
+        break;
     }
 
     if (textBlockPropertyIndex != KnownPropertyIndex::UnknownType_UnknownProperty)
@@ -543,7 +545,7 @@ CContentPresenter::SetDataContext()
 
     // If the content of the content presenter is NULL or UI element
     // clear the DataContext
-    if (m_content.IsNull() || pObject && pObject->OfTypeByIndex<KnownTypeIndex::UIElement>())
+    if (m_content.IsNull() || (pObject && pObject->OfTypeByIndex<KnownTypeIndex::UIElement>()))
     {
         // Need to clear the data context on this object to allow the content
         // to inherit from the parent
