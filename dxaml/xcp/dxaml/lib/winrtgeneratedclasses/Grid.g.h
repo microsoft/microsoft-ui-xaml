@@ -14,8 +14,27 @@
 #include "Panel.g.h"
 #include "CornerRadius.g.h"
 #include "Thickness.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __Grid_GUID "e23a1571-80e7-4fb5-a754-3e513559137a"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_ShowGridLines)(_Out_ BOOLEAN* pValue) override { return This()->get_ShowGridLines(pValue); }
+        IFACEMETHOD(put_ShowGridLines)(BOOLEAN value) override { return This()->put_ShowGridLines(value); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -27,12 +46,18 @@ namespace DirectUI
     class __declspec(novtable) __declspec(uuid(__Grid_GUID)) Grid:
         public DirectUI::Panel
         , public ABI::Microsoft::UI::Xaml::Controls::IGrid
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi, Grid >
+#endif
     {
 
         INSPECTABLE_CLASS(L"Microsoft.UI.Xaml.Controls.Grid");
 
         BEGIN_INTERFACE_MAP(Grid, DirectUI::Panel)
             INTERFACE_ENTRY(Grid, ABI::Microsoft::UI::Xaml::Controls::IGrid)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(Grid, ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(Grid, DirectUI::Panel)
 
     public:
@@ -68,6 +93,8 @@ namespace DirectUI
         IFACEMETHOD(get_RowDefinitions)(_Outptr_result_maybenull_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Controls::RowDefinition*>** ppValue) override;
         IFACEMETHOD(get_RowSpacing)(_Out_ DOUBLE* pValue) override;
         IFACEMETHOD(put_RowSpacing)(DOUBLE value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_ShowGridLines(_Out_ BOOLEAN* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_ShowGridLines(BOOLEAN value);
 
         // Events.
 
@@ -99,10 +126,16 @@ namespace DirectUI
        public ctl::BetterAggregableCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IGridFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IGridStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IGridStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(GridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
             INTERFACE_ENTRY(GridFactory, ABI::Microsoft::UI::Xaml::Controls::IGridFactory)
             INTERFACE_ENTRY(GridFactory, ABI::Microsoft::UI::Xaml::Controls::IGridStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(GridFactory, ABI::Microsoft::UI::Xaml::Controls::IGridStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(GridFactory, ctl::BetterAggregableCoreObjectActivationFactory)
 
     public:
@@ -121,6 +154,7 @@ namespace DirectUI
         IFACEMETHOD(get_PaddingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_RowSpacingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_ColumnSpacingProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        IFACEMETHOD(get_ShowGridLinesProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
 
         // Attached properties.
         static _Check_return_ HRESULT GetRowStatic(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue);

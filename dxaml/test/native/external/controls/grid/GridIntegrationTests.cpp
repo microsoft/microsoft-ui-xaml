@@ -1470,4 +1470,248 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    void GridIntegrationTests::VerifyShowGridLinesPropertyAndResources()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ grid = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto defaultGrid = ref new xaml_controls::Grid();
+            VERIFY_IS_FALSE(defaultGrid->ShowGridLines);
+            defaultGrid->ShowGridLines = true;
+            VERIFY_IS_TRUE(defaultGrid->ShowGridLines);
+            defaultGrid->ShowGridLines = false;
+            VERIFY_IS_FALSE(defaultGrid->ShowGridLines);
+
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <StackPanel.Resources>"
+                L"    <x:Boolean x:Key='GridLinesTrue'>True</x:Boolean>"
+                L"    <x:Boolean x:Key='GridLinesFalse'>False</x:Boolean>"
+                L"  </StackPanel.Resources>"
+                L"  <Grid x:Name='GStaticTrue' ShowGridLines='{StaticResource GridLinesTrue}' Width='200' Height='100'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition Width='100'/><ColumnDefinition Width='100'/></Grid.ColumnDefinitions>"
+                L"    <Grid.RowDefinitions><RowDefinition Height='50'/><RowDefinition Height='50'/></Grid.RowDefinitions>"
+                L"  </Grid>"
+                L"  <Grid x:Name='GThemeTrue' ShowGridLines='{ThemeResource GridLinesTrue}' Width='200' Height='100' CornerRadius='8' ColumnSpacing='8' RowSpacing='6'>"
+                L"    <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>"
+                L"    <Grid.RowDefinitions><RowDefinition Height='*'/><RowDefinition Height='*'/></Grid.RowDefinitions>"
+                L"  </Grid>"
+                L"  <Grid x:Name='GStaticFalse' ShowGridLines='{StaticResource GridLinesFalse}' Width='200' Height='100'/>"
+                L"</StackPanel>"));
+
+            auto gStaticTrue = safe_cast<xaml_controls::Grid^>(root->FindName(L"GStaticTrue"));
+            auto gThemeTrue = safe_cast<xaml_controls::Grid^>(root->FindName(L"GThemeTrue"));
+            auto gStaticFalse = safe_cast<xaml_controls::Grid^>(root->FindName(L"GStaticFalse"));
+
+            VERIFY_IS_TRUE(gStaticTrue->ShowGridLines);
+            VERIFY_IS_TRUE(gThemeTrue->ShowGridLines);
+            VERIFY_IS_FALSE(gStaticFalse->ShowGridLines);
+
+            grid = gThemeTrue;
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        // Runtime toggling must not crash or alter Grid dimensions.
+        RunOnUIThread([&]()
+        {
+            const double widthBefore = grid->ActualWidth;
+            const double heightBefore = grid->ActualHeight;
+
+            grid->ShowGridLines = false;
+            grid->UpdateLayout();
+            VERIFY_ARE_EQUAL(widthBefore, grid->ActualWidth);
+            VERIFY_ARE_EQUAL(heightBefore, grid->ActualHeight);
+
+            grid->ShowGridLines = true;
+            grid->UpdateLayout();
+            VERIFY_ARE_EQUAL(widthBefore, grid->ActualWidth);
+            VERIFY_ARE_EQUAL(heightBefore, grid->ActualHeight);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifyDefinitionOffset()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::Grid^ grid = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto detachedCol = ref new xaml_controls::ColumnDefinition();
+            auto detachedRow = ref new xaml_controls::RowDefinition();
+            VERIFY_ARE_EQUAL(0.0, detachedCol->Offset);
+            VERIFY_ARE_EQUAL(0.0, detachedRow->Offset);
+
+            grid = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='300' Height='180'>"
+                L"  <Grid.ColumnDefinitions>"
+                L"    <ColumnDefinition Width='60'/>"
+                L"    <ColumnDefinition Width='90'/>"
+                L"    <ColumnDefinition Width='*'/>"
+                L"  </Grid.ColumnDefinitions>"
+                L"  <Grid.RowDefinitions>"
+                L"    <RowDefinition Height='40'/>"
+                L"    <RowDefinition Height='*'/>"
+                L"    <RowDefinition Height='50'/>"
+                L"  </Grid.RowDefinitions>"
+                L"</Grid>"));
+
+            TestServices::WindowHelper->WindowContent = grid;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0.0, grid->ColumnDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(60.0, grid->ColumnDefinitions->GetAt(1)->Offset);
+            VERIFY_ARE_EQUAL(150.0, grid->ColumnDefinitions->GetAt(2)->Offset);
+
+            VERIFY_ARE_EQUAL(0.0, grid->RowDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(40.0, grid->RowDefinitions->GetAt(1)->Offset);
+            VERIFY_ARE_EQUAL(130.0, grid->RowDefinitions->GetAt(2)->Offset);
+
+            // Change column 0 width and verify offsets update.
+            grid->ColumnDefinitions->GetAt(0)->Width = xaml::GridLengthHelper::FromPixels(100);
+            grid->UpdateLayout();
+
+            VERIFY_ARE_EQUAL(0.0, grid->ColumnDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(100.0, grid->ColumnDefinitions->GetAt(1)->Offset);
+            VERIFY_ARE_EQUAL(190.0, grid->ColumnDefinitions->GetAt(2)->Offset);
+
+            // Verify Offset includes BorderThickness, Padding, and ColumnSpacing/RowSpacing (Grid-relative cell start).
+            auto spacedGrid = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"      Width='300' Height='200' ColumnSpacing='10' RowSpacing='8'"
+                L"      BorderThickness='2,3,2,3' Padding='4,5,4,5'>"
+                L"  <Grid.ColumnDefinitions>"
+                L"    <ColumnDefinition Width='60'/>"
+                L"    <ColumnDefinition Width='60'/>"
+                L"  </Grid.ColumnDefinitions>"
+                L"  <Grid.RowDefinitions>"
+                L"    <RowDefinition Height='40'/>"
+                L"    <RowDefinition Height='50'/>"
+                L"  </Grid.RowDefinitions>"
+                L"</Grid>"));
+            TestServices::WindowHelper->WindowContent = spacedGrid;
+            spacedGrid->UpdateLayout();
+
+            // Left inset = BorderThickness.Left(2) + Padding.Left(4) = 6; col 1 = 6 + 60 + 10 = 76.
+            VERIFY_ARE_EQUAL(6.0, spacedGrid->ColumnDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(76.0, spacedGrid->ColumnDefinitions->GetAt(1)->Offset);
+            // Top inset = BorderThickness.Top(3) + Padding.Top(5) = 8; row 1 = 8 + 40 + 8 = 56.
+            VERIFY_ARE_EQUAL(8.0, spacedGrid->RowDefinitions->GetAt(0)->Offset);
+            VERIFY_ARE_EQUAL(56.0, spacedGrid->RowDefinitions->GetAt(1)->Offset);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
+    void GridIntegrationTests::VerifyDefinitionOffsetAndArrangeAtFractionalScale()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 400), 1.75f);
+
+        xaml_controls::Grid^ paddedGrid = nullptr;
+        xaml_controls::Grid^ spacedGrid = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto root = safe_cast<xaml_controls::StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"            xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Grid x:Name='PaddedGrid' Padding='2' UseLayoutRounding='True' HorizontalAlignment='Left' Height='40'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='30'/>"
+                L"      <ColumnDefinition Width='30'/>"
+                L"      <ColumnDefinition Width='30'/>"
+                L"      <ColumnDefinition Width='30'/>"
+                L"      <ColumnDefinition Width='30'/>"
+                L"      <ColumnDefinition Width='30'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Border x:Name='Col0' Grid.Column='0'/>"
+                L"    <Border x:Name='Col1' Grid.Column='1'/>"
+                L"    <Border x:Name='Col2' Grid.Column='2'/>"
+                L"    <Border x:Name='Col3' Grid.Column='3'/>"
+                L"    <Border x:Name='Col4' Grid.Column='4'/>"
+                L"    <Border x:Name='Col5' Grid.Column='5'/>"
+                L"  </Grid>"
+                L"  <Grid x:Name='SpacedGrid' Width='240' Height='140' UseLayoutRounding='True'"
+                L"        ColumnSpacing='10' RowSpacing='8' BorderThickness='2,3,2,3' Padding='4,5,4,5'>"
+                L"    <Grid.ColumnDefinitions>"
+                L"      <ColumnDefinition Width='60'/>"
+                L"      <ColumnDefinition Width='60'/>"
+                L"    </Grid.ColumnDefinitions>"
+                L"    <Grid.RowDefinitions>"
+                L"      <RowDefinition Height='40'/>"
+                L"      <RowDefinition Height='50'/>"
+                L"    </Grid.RowDefinitions>"
+                L"    <Border x:Name='Cell00' Grid.Row='0' Grid.Column='0'/>"
+                L"    <Border x:Name='Cell11' Grid.Row='1' Grid.Column='1'/>"
+                L"  </Grid>"
+                L"</StackPanel>"));
+
+            paddedGrid = safe_cast<xaml_controls::Grid^>(root->FindName(L"PaddedGrid"));
+            spacedGrid = safe_cast<xaml_controls::Grid^>(root->FindName(L"SpacedGrid"));
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // Verify original float32 arrange accumulation is preserved at 175% scale:
+            // Padding=2 with six 30px columns places the third column (index 2) at device pixel X = 110
+            // (folding Padding into m_finalOffset changes float32 rounding and moves it to device pixel 109).
+            // ColumnDefinition.Offset holds the exact Grid-relative arrangeRect.X before CUIElement::Arrange
+            // applies UseLayoutRounding (double-precision XcpRound in LayoutRoundHelper) to LayoutSlot.
+            auto toDevicePx = [](float dips) -> int
+            {
+                return static_cast<int>(std::floor(static_cast<double>(dips) * 1.75 + 0.5));
+            };
+
+            for (unsigned int i = 0; i < 6; ++i)
+            {
+                auto child = safe_cast<xaml::FrameworkElement^>(paddedGrid->Children->GetAt(i));
+                const wf::Rect slot = xaml_primitives::LayoutInformation::GetLayoutSlot(child);
+                const float publicOffset = static_cast<float>(paddedGrid->ColumnDefinitions->GetAt(i)->Offset);
+                const int slotDeviceX = toDevicePx(slot.X);
+                const int offsetDeviceX = toDevicePx(publicOffset);
+                VERIFY_ARE_EQUAL(slotDeviceX, offsetDeviceX);
+
+                if (i == 0)
+                {
+                    VERIFY_ARE_EQUAL(2.0f, publicOffset);
+                }
+                else if (i == 2)
+                {
+                    VERIFY_ARE_EQUAL(110, slotDeviceX);
+                    VERIFY_ARE_EQUAL(110, offsetDeviceX);
+
+                    auto pt = child->TransformToVisual(paddedGrid)->TransformPoint(wf::Point(0.0f, 0.0f));
+                    VERIFY_ARE_EQUAL(110, toDevicePx(pt.X));
+                }
+            }
+
+            // Verify Grid-relative Offset with BorderThickness, Padding, and Spacing matches LayoutSlot
+            // at 175% scale (after layout rounding).
+            auto cell00 = safe_cast<xaml::FrameworkElement^>(spacedGrid->FindName(L"Cell00"));
+            auto cell11 = safe_cast<xaml::FrameworkElement^>(spacedGrid->FindName(L"Cell11"));
+            const wf::Rect slot00 = xaml_primitives::LayoutInformation::GetLayoutSlot(cell00);
+            const wf::Rect slot11 = xaml_primitives::LayoutInformation::GetLayoutSlot(cell11);
+
+            VERIFY_ARE_EQUAL(toDevicePx(slot00.X), toDevicePx(static_cast<float>(spacedGrid->ColumnDefinitions->GetAt(0)->Offset)));
+            VERIFY_ARE_EQUAL(toDevicePx(slot00.Y), toDevicePx(static_cast<float>(spacedGrid->RowDefinitions->GetAt(0)->Offset)));
+            VERIFY_ARE_EQUAL(toDevicePx(slot11.X), toDevicePx(static_cast<float>(spacedGrid->ColumnDefinitions->GetAt(1)->Offset)));
+            VERIFY_ARE_EQUAL(toDevicePx(slot11.Y), toDevicePx(static_cast<float>(spacedGrid->RowDefinitions->GetAt(1)->Offset)));
+        });
+
+        TestServices::WindowHelper->WaitForIdle();
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Grid

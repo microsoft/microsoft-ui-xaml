@@ -164,6 +164,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that a RowDefinition/ColumnDefinition can be constructed by assigning Height/Width using content property syntax.")
         END_TEST_METHOD();
 
+        BEGIN_TEST_METHOD(VerifyShowGridLinesPropertyAndResources)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Grid.ShowGridLines defaults, XAML markup, StaticResource/ThemeResource, runtime toggling, and rendering.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifyDefinitionOffset)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ColumnDefinition.Offset and RowDefinition.Offset before and after Grid layout.")
+        END_TEST_METHOD();
+
+        BEGIN_TEST_METHOD(VerifyDefinitionOffsetAndArrangeAtFractionalScale)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Grid arrange math preserves exact device-pixel placement and Grid-relative Offset at 175% fractional scale.")
+        END_TEST_METHOD();
+
     private:
         static const double s_rectSize;
         static const double s_gridSize;

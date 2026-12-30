@@ -12,8 +12,26 @@
 #pragma once
 
 #include "GridLength.g.h"
-
+#include <FeatureFlags.h>
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __RowDefinition_GUID "e74b21a7-8081-4f19-bade-3fb9abda1ce5"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(get_Offset)(_Out_ DOUBLE* pValue) override { return This()->get_Offset(pValue); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -22,12 +40,18 @@ namespace DirectUI
     class __declspec(novtable) __declspec(uuid(__RowDefinition_GUID)) RowDefinition:
         public DirectUI::DependencyObject
         , public ABI::Microsoft::UI::Xaml::Controls::IRowDefinition
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFeature_ExperimentalApi, RowDefinition >
+#endif
     {
 
         INSPECTABLE_CLASS(L"Microsoft.UI.Xaml.Controls.RowDefinition");
 
         BEGIN_INTERFACE_MAP(RowDefinition, DirectUI::DependencyObject)
             INTERFACE_ENTRY(RowDefinition, ABI::Microsoft::UI::Xaml::Controls::IRowDefinition)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(RowDefinition, ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(RowDefinition, DirectUI::DependencyObject)
 
     public:
@@ -54,6 +78,7 @@ namespace DirectUI
         IFACEMETHOD(put_MaxHeight)(DOUBLE value) override;
         IFACEMETHOD(get_MinHeight)(_Out_ DOUBLE* pValue) override;
         IFACEMETHOD(put_MinHeight)(DOUBLE value) override;
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_Offset(_Out_ DOUBLE* pValue);
 
         // Events.
 
@@ -98,6 +123,7 @@ namespace DirectUI
         IFACEMETHOD(get_HeightProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_MaxHeightProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_MinHeightProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
+        
         
 
         // Attached properties.

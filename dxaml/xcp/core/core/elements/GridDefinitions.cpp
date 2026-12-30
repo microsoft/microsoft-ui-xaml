@@ -24,12 +24,42 @@ _Check_return_ HRESULT CDefinitionBase::ActualSize(
     return S_OK;
 }
 
+_Check_return_ HRESULT CDefinitionBase::Offset(
+    _In_ CDependencyObject *pObject,
+    _In_ XUINT32 cArgs,
+    _In_reads_(cArgs) CValue *pArgs,
+    _In_opt_ IInspectable* pValueOuter,
+    _Out_ CValue *pResult
+)
+{
+    if (!cArgs && !pArgs && pResult)
+    {
+        auto def = static_cast<CDefinitionBase*>(pObject);
+        pResult->SetFloat(def->GetOffset());
+    }
+    else
+    {
+        IFC_RETURN(E_INVALIDARG);
+    }
+
+    return S_OK;
+}
+
 float CDefinitionBase::GetActualSize() const
 {
     CDependencyObject* parent = GetParentInternal(false);
 
     return (parent && parent->OfTypeByIndex<KnownTypeIndex::Grid>())
         ? m_measureArrangeSize
+        : 0.0f;
+}
+
+float CDefinitionBase::GetOffset() const
+{
+    CDependencyObject* parent = GetParentInternal(false);
+
+    return (parent && parent->OfTypeByIndex<KnownTypeIndex::Grid>())
+        ? m_publicFinalOffset
         : 0.0f;
 }
 
