@@ -16,6 +16,8 @@ public:
 
     // IFrameworkElementOverrides
     void OnApplyTemplate();
+    // IUIElementOverrides
+    winrt::AutomationPeer OnCreateAutomationPeer();
 
     winrt::InkToolbarToggle ToggleKind() { return m_toggleKind; }
 

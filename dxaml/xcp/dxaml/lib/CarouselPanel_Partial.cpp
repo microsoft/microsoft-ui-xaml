@@ -138,7 +138,7 @@ IFACEMETHODIMP CarouselPanel::ArrangeOverride(
     IFC_RETURN(m_tpOrderedChildrenList->get_Size(&nCount));
     for (UINT i = 0; i < nCount; )
     {
-        if (m_bShouldCarousel && !bNullItemArranged && m_iNullItemPosition == i)
+        if (m_bShouldCarousel && !bNullItemArranged && static_cast<UINT>(m_iNullItemPosition) == i)
         {
             bNullItemArranged = TRUE;
             if (i == 0) // For the case Separator item is 1st to be arranged.
@@ -514,6 +514,7 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInBuffer(
     HRESULT hr = S_OK;
     xaml_primitives::GeneratorPosition startPos = {};
     ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
+    bool isGeneratorStarted = false;
     wf::Size childDesiredSize = {0,0};
     BOOLEAN visualOrderChanged = FALSE;
     BOOLEAN bNullItemAdded = FALSE;
@@ -570,6 +571,7 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInBuffer(
 
     IFC(get_ItemContainerGenerator(&spGenerator));
     IFC(spGenerator->StartAt(startPos, xaml_primitives::GeneratorDirection_Forward, TRUE));
+    isGeneratorStarted = true;
     while (DoubleUtil::GreaterThan(unusedBuffer-childDesiredSize.Height,0)
         && newRealizedCount < maxItemsLeftToGenerateOrRealize
         && m_iVisibleCount + m_iBeforeTrail < maxNumOfItemsToGenerateInCurrentMeasureCycle)
@@ -577,11 +579,13 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInBuffer(
         if (firstUnrealizedContainerIndex >= m_nItemsCount)
         {
             firstUnrealizedContainerIndex = 0;
+            isGeneratorStarted = false;
             IFC(spGenerator->Stop());
             INT newChildIndex = -1;
             IFC(IndexToGeneratorPositionForStart(firstUnrealizedContainerIndex, newChildIndex, startPos));
             childIndex = 0; /// start inserting in the beginning.
             IFC(spGenerator->StartAt(startPos, xaml_primitives::GeneratorDirection_Forward, TRUE));
+            isGeneratorStarted = true;
         }
 
         DOUBLE childLogicalSize = 0.0;
@@ -665,6 +669,7 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInBuffer(
         // Loop around and generate another item
         firstUnrealizedContainerIndex++;
     }
+    isGeneratorStarted = false;
     IFC(spGenerator->Stop());
 
 #if DBG
@@ -672,6 +677,11 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInBuffer(
 #endif
 
 Cleanup:
+    // Leave the generator stopped on every exit, or the next StartAt fails with E_UNEXPECTED.
+    if (isGeneratorStarted)
+    {
+        VERIFYHR(spGenerator->Stop());
+    }
     RRETURN(hr);
 }
 
@@ -691,6 +701,7 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInViewport(
     HRESULT hr = S_OK;
     xaml_primitives::GeneratorPosition startPos = {};
     ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
+    bool isGeneratorStarted = false;
     wf::Size childDesiredSize = {};
     BOOLEAN visualOrderChanged = FALSE;
     INT childIndex = m_iFirstVisibleChildIndex;
@@ -719,17 +730,20 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInViewport(
     IFC(get_ItemContainerGenerator(&spGenerator));
     IFC(IndexToGeneratorPositionForStart(currentItemIndex, childIndex, startPos));
     IFC(spGenerator->StartAt(startPos, xaml_primitives::GeneratorDirection_Forward, TRUE));
+    isGeneratorStarted = true;
 
     while (numOfItemsGenerated < m_nItemsCount && numOfItemsGenerated < maxNumOfItemsToGenerateInCurrentMeasureCycle)
     {
         if (isScrolling && m_bShouldCarousel && currentItemIndex >= m_nItemsCount)
         {
             currentItemIndex = 0;
+            isGeneratorStarted = false;
             IFC(spGenerator->Stop());
             INT newChildIndex = -1;
             IFC(IndexToGeneratorPositionForStart(currentItemIndex, newChildIndex, startPos));
             childIndex = 0; // start inserting in the beginning.
             IFC(spGenerator->StartAt(startPos, xaml_primitives::GeneratorDirection_Forward, TRUE));
+            isGeneratorStarted = true;
         }
 
         DOUBLE childLogicalSize = 0.0;
@@ -816,6 +830,7 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInViewport(
         // Loop around and generate another item
         currentItemIndex++;
     }
+    isGeneratorStarted = false;
     IFC(spGenerator->Stop());
 
 #if DBG
@@ -823,6 +838,11 @@ _Check_return_ HRESULT CarouselPanel::GenerateAndMeasureItemsInViewport(
 #endif
 
 Cleanup:
+    // Leave the generator stopped on every exit, or the next StartAt fails with E_UNEXPECTED.
+    if (isGeneratorStarted)
+    {
+        VERIFYHR(spGenerator->Stop());
+    }
     RRETURN(hr);
 }
 
@@ -923,9 +943,9 @@ _Check_return_ HRESULT CarouselPanel::CleanupContainers(
         performCleanup = TRUE;
 
         if (IsOutOfVisibleRange(itemIndex) &&
-            childIndex != focusedChild &&
-            childIndex != previousFocusable &&
-            childIndex != nextFocusable)
+            childIndex != static_cast<UINT>(focusedChild) &&
+            childIndex != static_cast<UINT>(previousFocusable) &&
+            childIndex != static_cast<UINT>(nextFocusable))
         {
             ctl::ComPtr<IInspectable> spItem;
 
@@ -1824,6 +1844,7 @@ _Check_return_ HRESULT CarouselPanel::ComputeUnrealizedChildrenEstimatedDimensio
     HRESULT hr = S_OK;
     UINT nCount = 0;
     FLOAT cumulatedChildDim = 0.0;
+    INT numOfUnrealizedChildren = 0;
 
     dimension = 0.0;
 
@@ -1834,7 +1855,7 @@ _Check_return_ HRESULT CarouselPanel::ComputeUnrealizedChildrenEstimatedDimensio
 #endif
 
     // m_iVisibleStart - m_iBeforeTrail is the number of actual unrealized children ahead of realized ones.
-    INT numOfUnrealizedChildren = m_iVisibleStart - m_iBeforeTrail;
+    numOfUnrealizedChildren = m_iVisibleStart - m_iBeforeTrail;
     if (numOfUnrealizedChildren > 0)
     {
         IFC(ComputeTotalRealizedChildDimension(cumulatedChildDim, nCount));
@@ -1943,11 +1964,11 @@ _Check_return_ HRESULT CarouselPanel::debug_CheckRealizedChildrenCount()
 {
     HRESULT hr = S_OK;
     UINT nCount = 0;
+    UINT oCount = 0;
     ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spRealizedChildren;
     IFC(get_RealizedChildren(&spRealizedChildren));
     IFC(spRealizedChildren->get_Size(&nCount));
 
-    UINT oCount = 0;
     IFC(m_tpOrderedChildrenList->get_Size(&oCount));
 
 Cleanup:
@@ -2327,6 +2348,7 @@ _Check_return_ HRESULT CarouselPanel::CorrectOffsetForScrollIntoView(
 {
     HRESULT hr = S_OK;
     ctl::ComPtr<xaml_controls::IItemContainerGenerator> spGenerator;
+    bool isGeneratorStarted = false;
     xaml_primitives::GeneratorPosition position = {};
     wf::Size childDesiredSize = {};
     INT currentIndex=0;
@@ -2349,6 +2371,7 @@ _Check_return_ HRESULT CarouselPanel::CorrectOffsetForScrollIntoView(
         // We generate forward because backward generation has issues.
         // This should be changed to backward generation to improve performance alongside GeneratePerviousChild method.
         IFC(spGenerator->StartAt(position, xaml_primitives::GeneratorDirection_Forward, TRUE));
+        isGeneratorStarted = true;
         IFC(spGenerator->GenerateNext(&newlyRealized, &spChildAsDO));
 
         if (!ctl::is<xaml::IUIElement>(spChildAsDO))
@@ -2356,6 +2379,8 @@ _Check_return_ HRESULT CarouselPanel::CorrectOffsetForScrollIntoView(
             ASSERT(!newlyRealized, L"The generator realized a null value.");
             spChildAsDO.Reset();
             // We reached the end of the items (because of a group)
+            isGeneratorStarted = false;
+            IFC(spGenerator->Stop());
             break;
         }
 
@@ -2372,6 +2397,7 @@ _Check_return_ HRESULT CarouselPanel::CorrectOffsetForScrollIntoView(
         }
 
         currentIndex--;
+        isGeneratorStarted = false;
         IFC(spGenerator->Stop());
     }
 
@@ -2392,6 +2418,11 @@ _Check_return_ HRESULT CarouselPanel::CorrectOffsetForScrollIntoView(
     }
 
 Cleanup:
+    // Leave the generator stopped on every exit, or the next StartAt fails with E_UNEXPECTED.
+    if (isGeneratorStarted)
+    {
+        VERIFYHR(spGenerator->Stop());
+    }
     RRETURN(hr);
 }
 

@@ -7,6 +7,9 @@
 #include <WeakReferenceSource.h>
 #include <TrackerPtr.h>
 
+#include <functional>
+#include <utility>
+
 namespace DirectUI
 {
     class WuxTracker
@@ -90,6 +93,93 @@ namespace DirectUI
         unsigned m_pegCount = 0;
         unsigned m_unpegCount = 0;
         WuxTracker* m_inner = nullptr; // PREfast C26495 - initialize member
+    };
+
+    // Represents a control written in C#. It answers QueryInterface in managed code, and the callback stands for what
+    // happens there. Release can be managed code too, so it must not be called under the lock.
+    class ManagedTrackerTarget
+        : public ReferenceTrackerTarget
+    {
+    public:
+
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, _Outptr_result_nullonfailure_ void** ppvObject) override
+        {
+            if (auto callback = std::exchange(m_nextQueryCallback, nullptr))
+            {
+                callback();
+            }
+
+            return ReferenceTrackerTarget::QueryInterface(riid, ppvObject);
+        }
+
+        ULONG STDMETHODCALLTYPE AddRef() override
+        {
+            ++m_addRefCount;
+            return ReferenceTrackerTarget::AddRef();
+        }
+
+        ULONG STDMETHODCALLTYPE Release() override
+        {
+            if (AutoReentrantReferenceLock::IsEntered())
+            {
+                m_wasReleasedUnderLock = true;
+            }
+
+            return ReferenceTrackerTarget::Release();
+        }
+
+        void SetNextQueryCallback(std::function<void()> callback) { m_nextQueryCallback = std::move(callback); }
+
+        bool WasReleasedUnderLock() const { return m_wasReleasedUnderLock; }
+        void ResetWasReleasedUnderLock() { m_wasReleasedUnderLock = false; }
+
+        unsigned GetAddRefCount() const { return m_addRefCount; }
+
+        ULONG CountReferences()
+        {
+            AddRef();
+            return ReferenceTrackerTarget::Release();
+        }
+
+    private:
+        std::function<void()> m_nextQueryCallback;
+        unsigned m_addRefCount = 0;
+        bool m_wasReleasedUnderLock = false;
+    };
+
+    // Represents a control written in C++: it isn't an IReferenceTrackerTarget. It can also turn down every interface.
+    class NativeTrackerOuter
+        : public ReferenceTrackerTarget
+    {
+    public:
+
+        HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, _Outptr_result_nullonfailure_ void** ppvObject) override
+        {
+            ++m_queryCount;
+            if (m_rejectQueries || InlineIsEqualGUID(riid, __uuidof(IReferenceTrackerTarget)))
+            {
+                *ppvObject = nullptr;
+                return E_NOINTERFACE;
+            }
+
+            return ReferenceTrackerTarget::QueryInterface(riid, ppvObject);
+        }
+
+        ULONG STDMETHODCALLTYPE AddRef() override
+        {
+            ++m_addRefCount;
+            return ReferenceTrackerTarget::AddRef();
+        }
+
+        void SetRejectQueries(bool rejectQueries) { m_rejectQueries = rejectQueries; }
+
+        unsigned GetQueryCount() const { return m_queryCount; }
+        unsigned GetAddRefCount() const { return m_addRefCount; }
+
+    private:
+        unsigned m_queryCount = 0;
+        unsigned m_addRefCount = 0;
+        bool m_rejectQueries = false;
     };
 
 }

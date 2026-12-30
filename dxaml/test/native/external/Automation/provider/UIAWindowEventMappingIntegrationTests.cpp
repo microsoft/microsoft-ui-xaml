@@ -540,4 +540,116 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void UIAWindowEventMappingIntegrationTests::VerifyPropertyAndStructureChangedRaisedAsAutomationEvents()
+    {
+        TestCleanupWrapper cleanup;
+        std::vector<xaml_controls::Button^> senders;
+        wrl::ComPtr<IUIAutomation> automation;
+        wrl::ComPtr<IUIAutomationElement> host;
+        auto handler = RecordingUiaEventHandler::Create();
+
+        auto releaseObjects = wil::scope_exit([&]()
+        {
+            UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+            {
+                if (automation)
+                {
+                    automation->RemoveAllEventHandlers();
+                }
+                host = nullptr;
+                automation = nullptr;
+            });
+            RunOnUIThread([&]()
+            {
+                senders.clear();
+            });
+        });
+
+        struct Raised
+        {
+            const wchar_t* name;
+            AutomationEvents xamlEvent;
+            bool listening;
+            HRESULT result;
+        };
+        Raised raised[] =
+        {
+            { L"PropertyChanged", AutomationEvents::PropertyChanged, false, E_PENDING },
+            { L"StructureChanged", AutomationEvents::StructureChanged, false, E_PENDING },
+        };
+
+        RunOnUIThread([&]()
+        {
+            std::vector<std::wstring> ids;
+            for (const auto& entry : raised)
+            {
+                ids.push_back(entry.name);
+            }
+            senders = CreateSenderButtons(ids);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"A UIA client subscribes to property-changed and structure-changed events, so XAML reports listeners for both.");
+        UIAutomationHelper::RunOnCorrectThreadForUIA([&]()
+        {
+            automation = CreateUiaClient();
+            host = GetHostElement(automation.Get());
+            if (!host)
+            {
+                return;
+            }
+            PROPERTYID nameProperty = UIA_NamePropertyId;
+            VERIFY_SUCCEEDED(automation->AddPropertyChangedEventHandlerNativeArray(host.Get(), TreeScope_Subtree, nullptr, handler.Get(), &nameProperty, 1));
+            VERIFY_SUCCEEDED(automation->AddStructureChangedEventHandler(host.Get(), TreeScope_Subtree, nullptr, handler.Get()));
+        });
+        if (!host)
+        {
+            return;
+        }
+
+        // UIA notifies XAML about added subscriptions asynchronously to the client call; wait (bounded) for both.
+        const auto deadline = std::chrono::steady_clock::now() + c_listenerTimeout;
+        for (;;)
+        {
+            bool allListening = true;
+            RunOnUIThread([&]()
+            {
+                for (auto& entry : raised)
+                {
+                    entry.listening = xaml_automation_peers::AutomationPeer::ListenerExists(entry.xamlEvent);
+                    allListening = allListening && entry.listening;
+                }
+            });
+            if (allListening || std::chrono::steady_clock::now() > deadline)
+            {
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+
+        RunOnUIThread([&]()
+        {
+            for (size_t i = 0; i < ARRAYSIZE(raised); ++i)
+            {
+                auto peer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(senders[i]);
+                try
+                {
+                    peer->RaiseAutomationEvent(raised[i].xamlEvent);
+                    raised[i].result = S_OK;
+                }
+                catch (Platform::Exception^ e)
+                {
+                    raised[i].result = e->HResult;
+                }
+            }
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        for (const auto& entry : raised)
+        {
+            LOG_OUTPUT(L"%s: listener reported %d; RaiseAutomationEvent returned 0x%08X.", entry.name, entry.listening, static_cast<unsigned int>(entry.result));
+            VERIFY_IS_TRUE(entry.listening, entry.name);
+            VERIFY_ARE_EQUAL(S_OK, entry.result, entry.name);
+        }
+    }
 } } } } } }

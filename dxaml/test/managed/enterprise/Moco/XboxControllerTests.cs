@@ -258,7 +258,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
                 // bottom should be 20 pixels above the edge
                 var distance = GetFocusedElementDistanceFromEdges(rootGrid);
                 Log.Comment("DistanceFromEdges=" + distance.ToString());
-                Verify.IsGreaterThanOrEqual(distance.Bottom, 20.0);
+                VerifyIsPaddedFromEdge(distance.Bottom);
             });
 
             Log.Comment("Pressing Right Key:");
@@ -274,7 +274,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
                 // bottom should be 20 pixels left of the edge
                 var distance = GetFocusedElementDistanceFromEdges(rootGrid);
                 Log.Comment("DistanceFromEdges=" + distance.ToString());
-                Verify.IsGreaterThanOrEqual(distance.Right, 20.0);
+                VerifyIsPaddedFromEdge(distance.Right);
             });
 
             Log.Comment("Pressing Left Key:");
@@ -287,7 +287,7 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
                 // bottom should be 20 pixels right of the edge
                 var distance = GetFocusedElementDistanceFromEdges(rootGrid);
                 Log.Comment("DistanceFromEdges=" + distance.ToString());
-                Verify.IsGreaterThanOrEqual(distance.Left, 20.0);
+                VerifyIsPaddedFromEdge(distance.Left);
             });
 
 
@@ -301,8 +301,17 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
                 // bottom should be 20 pixels below of the edge
                 var distance = GetFocusedElementDistanceFromEdges(rootGrid);
                 Log.Comment("DistanceFromEdges=" + distance.ToString());
-                Verify.IsGreaterThanOrEqual(distance.Top, 20.0);
+                VerifyIsPaddedFromEdge(distance.Top);
             });
+        }
+
+        private static void VerifyIsPaddedFromEdge(double distance)
+        {
+            // XAML computes the scroll offset with floats. For an item whose padded edge is at 284, a float step is
+            // 2^-15 = 0.00003, so the distance can be 19.99997 instead of 20. The tolerance covers that rounding only:
+            // about three float steps, far less than a pixel.
+            const double floatRounding = 0.0001;
+            Verify.IsGreaterThanOrEqual(distance, 20.0 - floatRounding);
         }
 
         private Thickness GetFocusedElementDistanceFromEdges(FrameworkElement parent)
@@ -2360,6 +2369,11 @@ namespace Microsoft.UI.Xaml.Tests.Enterprise.Moco
 
             {
                 TestServices.WindowHelper.SetWindowSizeOverride(new Size(400, 400));
+
+                // Move the pointer off the top-left 'before' button so leftover cursor position
+                // does not put it in PointerOver state during the MockDComp visual tree dump.
+                TestServices.InputHelper.MoveMouse(new Point(350, 350));
+                TestServices.WindowHelper.WaitForIdle();
 
                 ListBox lb = null;
                 Button before = null;

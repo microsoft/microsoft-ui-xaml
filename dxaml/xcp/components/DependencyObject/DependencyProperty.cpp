@@ -131,6 +131,13 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::CalendarView_CalendarIdentifier:
     case KnownPropertyIndex::CalendarView_NumberOfWeeksInView:
     case KnownPropertyIndex::Hub_SectionHeaders:
+    case KnownPropertyIndex::CollectionViewSource_SortDescriptions:
+    case KnownPropertyIndex::CollectionViewSource_GroupDescriptions:
+    case KnownPropertyIndex::CollectionViewSource_LiveSortingProperties:
+    case KnownPropertyIndex::CollectionViewSource_LiveFilteringProperties:
+    case KnownPropertyIndex::CollectionViewSource_LiveGroupingProperties:
+    case KnownPropertyIndex::GroupDescription_SortDescriptions:
+    case KnownPropertyIndex::GroupDescription_GroupNames:
     case KnownPropertyIndex::ToggleSwitch_OnContent:
     case KnownPropertyIndex::ToggleSwitch_OffContent:
     {
@@ -452,6 +459,21 @@ CDependencyProperty::GetDefaultValue(
         defaultValue->Set(xaml_controls::CalendarViewDisplayMode_Month, typeIndex);
         return S_OK;
 
+    // The CCalendarView constructor gives the fields of these properties the same values.
+    case KnownPropertyIndex::CalendarView_DayItemFontSize:
+    case KnownPropertyIndex::CalendarView_MonthYearItemFontSize:
+        defaultValue->SetFloat(20.0f);
+        return S_OK;
+
+    case KnownPropertyIndex::CalendarView_FirstOfMonthLabelFontSize:
+    case KnownPropertyIndex::CalendarView_FirstOfYearDecadeLabelFontSize:
+        defaultValue->SetFloat(12.0f);
+        return S_OK;
+
+    case KnownPropertyIndex::CalendarView_TodayFontWeight:
+        defaultValue->Set(DirectUI::CoreFontWeight::SemiBold, typeIndex);
+        return S_OK;
+
     case KnownPropertyIndex::AppBar_ClosedDisplayMode:
         defaultValue->Set(xaml_controls::AppBarClosedDisplayMode_Compact, typeIndex);
         return S_OK;
@@ -482,6 +504,11 @@ CDependencyProperty::GetDefaultValue(
 
     case KnownPropertyIndex::Slider_Orientation:
         defaultValue->Set(SLIDER_DEFAULT_ORIENTATION, typeIndex);
+        return S_OK;
+
+    // WPF's PropertyGroupDescription.StringComparison defaults to Ordinal.
+    case KnownPropertyIndex::PropertyGroupDescription_StringComparison:
+        defaultValue->Set(xaml_data::CollectionViewStringComparison_Ordinal, typeIndex);
         return S_OK;
 
     case KnownPropertyIndex::Slider_SnapsTo:
@@ -1013,6 +1040,8 @@ CDependencyProperty::GetDefaultValue(
     case KnownPropertyIndex::MenuFlyoutPresenter_IsDefaultShadowEnabled:
         defaultValue->SetBool(TRUE);
         return S_OK;
+    default:
+        break;
     }
 
     if (GetPropertyType()->IsEnum())

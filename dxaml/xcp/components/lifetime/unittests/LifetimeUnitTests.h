@@ -31,6 +31,26 @@ namespace Windows { namespace UI { namespace Xaml { namespace Tests { namespace 
             TEST_METHOD_PROPERTY(L"Description", L"Description")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(PropertyReferenceCleanupDetachesBeforeRelease)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that property reference cleanup is detached before reentrant release callbacks.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ItemReferenceCleanupDetachesBeforeRelease)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that item reference cleanup is detached before reentrant release callbacks.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GarbageCollectionFinishesWhileObjectIsAsked)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a garbage collection can finish while TryGetSafeReference asks an object for an interface. An object written in C# waits for the collection before it answers.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(UnreachableObjectIsNotAsked)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that TryGetSafeReference returns nothing for an object that a garbage collection gave up, and calls nothing on it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(NativeObjectIsAskedWithoutExtraReference)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that TryGetSafeReference takes no extra reference on a composed object that isn't written in C#.")
+        END_TEST_METHOD()
+
     private:
 
         DirectUI::FakeDXamlCore* m_dxamlCore;

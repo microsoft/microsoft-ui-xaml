@@ -142,7 +142,7 @@ function Install-MSBuild
         }
         foreach ($products in $productGroups)
         {
-            $vswhereArguments = @('-products') + $products + @('-version', '17.0', '-prerelease', '-format', 'json')
+            $vswhereArguments = @('-products') + $products + @('-version', '18.0', '-prerelease', '-format', 'json')
             if (!$useLocalBuildTools)
             {
                 $vswhereArguments += '-latest'
@@ -204,8 +204,8 @@ function Install-MSBuild
     }
     else
     {
-        Write-Host 'No supported Visual Studio installation found. Installing Visual Studio 2022 Build Tools.'
-        Download -Uri https://aka.ms/vs/17/release/vs_BuildTools.exe -OutFile vs_buildtools.exe
+        Write-Host 'No supported Visual Studio installation found. Installing Visual Studio 2026 Build Tools.'
+        Download -Uri https://aka.ms/vs/stable/vs_BuildTools.exe -OutFile vs_buildtools.exe
         $installed = LaunchSetupAndWait vs_buildtools.exe -WorkingDirectory $repoRoot -ArgumentList "--add Microsoft.VisualStudio.Workload.MSBuildTools --config `"$configPath`" --wait"
     }
 

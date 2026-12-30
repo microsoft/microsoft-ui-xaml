@@ -685,6 +685,374 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: scroll a 3-column UniformGridLayout so that the scroll anchor is in the middle of the realized rows, then
+        //           insert an item at index 0 (the anchor's row start moves out of the realized range).
+        // Expected: every element realized before the insert moves to its item's new index (ElementIndexChanged i -> i+1)
+        //           and keeps its data; after layout every realized element shows the item at its index and the realized
+        //           range is contiguous. Cell placement after this insert is not asserted here: it is covered by
+        //           ValidateGridPlacementAfterInsertBeforeScrolledAnchor (product concern PC-GRID-ANCHOR-INSERT).
+        // A failure means: items would show the wrong data after an insert above a scrolled grid.
+        [TestMethod]
+        [TestProperty("Description", "Verifies a scrolled UniformGridLayout keeps every realized element bound to the item at its index after an insert before the scroll anchor.")]
+        public void ValidateGridInsertBeforeScrolledAnchorKeepsItemDataMapping()
+        {
+            const int columns = 3;
+            const double cellSize = 100.0;
+            CustomItemsSource dataSource = null;
+            RunOnUIThread.Execute(() => dataSource = new CustomItemsSource(Enumerable.Range(0, 60).ToList()));
+            ScrollViewer scrollViewer = null;
+            ItemsRepeater repeater = null;
+            var viewChangedEvent = new ManualResetEvent(false);
+            var indexChanges = new List<Tuple<UIElement, int, int>>();
+            var realizedBefore = new Dictionary<UIElement, Tuple<int, string>>();
+            global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementIndexChangedEventArgs> onIndexChanged = (sender, args) => indexChanges.Add(Tuple.Create(args.Element, args.OldIndex, args.NewIndex));
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChangedEvent.Set();
+                }
+            };
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var elementFactory = new RecyclingElementFactory() { RecyclePool = new RecyclePool() };
+                    elementFactory.Templates["Item"] = SharedHelpers.GetDataTemplate(@"<TextBlock Text='{Binding}' Width='100' Height='100' />");
+                    repeater = new ItemsRepeater() {
+                        ItemsSource = dataSource,
+                        ItemTemplate = elementFactory,
+                        Layout = new UniformGridLayout() { MinItemWidth = cellSize, MinItemHeight = cellSize, MaximumRowsOrColumns = columns },
+                        VerticalCacheLength = 0,
+                        HorizontalCacheLength = 0
+                    };
+                    scrollViewer = new ScrollViewer() {
+                        Content = repeater,
+                        Width = columns * cellSize,
+                        Height = 300,
+                        VerticalAnchorRatio = 0.0
+                    };
+                    scrollViewer.ViewChanged += onViewChanged;
+                    Content = scrollViewer;
+                    Content.UpdateLayout();
+                    scrollViewer.ChangeView(null, 1050, null, disableAnimation: true);
+                });
+
+                Verify.IsTrue(viewChangedEvent.WaitOne(DefaultWaitTime), "Waiting for ViewChanged.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsNull(repeater.TryGetElement(0), "Item 0 is scrolled out of the realized range.");
+                    VerifyGridDataMapping(repeater, dataSource);
+                    for (int i = 0; i < dataSource.Inner.Count; i++)
+                    {
+                        var element = repeater.TryGetElement(i) as TextBlock;
+                        if (element != null)
+                        {
+                            realizedBefore[element] = Tuple.Create(i, element.Text);
+                        }
+                    }
+
+                    repeater.ElementIndexChanged += onIndexChanged;
+                    Log.Comment("Insert one item at index 0.");
+                    dataSource.Insert(index: 0, count: 1, reset: false);
+
+                    Log.Comment("Index changes: " + string.Join(",", indexChanges.Select(c => $"{c.Item2}->{c.Item3}")));
+                    Verify.AreEqual(realizedBefore.Count, indexChanges.Count, "Every realized element gets a new index.");
+                    foreach (var entry in realizedBefore)
+                    {
+                        var change = indexChanges.Single(c => c.Item1 == entry.Key);
+                        Verify.AreEqual(entry.Value.Item1, change.Item2);
+                        Verify.AreEqual(entry.Value.Item1 + 1, change.Item3, "The element moves with its item.");
+                        Verify.AreEqual(entry.Value.Item1 + 1, repeater.GetElementIndex(entry.Key));
+                    }
+
+                    repeater.UpdateLayout();
+                });
+
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => repeater.UpdateLayout());
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Log.Comment($"VerticalOffset after insert: {scrollViewer.VerticalOffset}");
+                    int realized = VerifyGridDataMapping(repeater, dataSource);
+                    Verify.IsGreaterThanOrEqual(realized, columns, "At least one row is realized.");
+                    Verify.AreEqual("1000", dataSource.GetAt(0).ToString(), "The inserted item is at index 0.");
+                    foreach (var entry in realizedBefore)
+                    {
+                        int index = repeater.GetElementIndex(entry.Key);
+                        if (index >= 0 && entry.Key == repeater.TryGetElement(index))
+                        {
+                            Verify.AreEqual(dataSource.GetAt(index).ToString(), ((TextBlock)entry.Key).Text, $"The element at index {index} shows its item.");
+                        }
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (repeater != null)
+                    {
+                        repeater.ElementIndexChanged -= onIndexChanged;
+                    }
+                    if (scrollViewer != null)
+                    {
+                        scrollViewer.ViewChanged -= onViewChanged;
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        // Scenario: a 3-column FlowLayout (100px items in a 300px wide ScrollViewer) whose GetAnchorForTargetElement
+        //           returns the first item of the target's line (the anchor FlowLayout expects). Scroll down so that the
+        //           viewport (1050..1350) shows lines 10..13 (items 30..41), make item 30's element the scroll anchor, then
+        //           insert two items at index 0: the anchor element moves to index 32, whose line starts at index 30,
+        //           and index 30 is not realized any more.
+        // Expected: the layout realizes the missing start of the anchor's line and keeps every element that stays in
+        //           view: the anchor element and every other element realized before the insert that is realized after
+        //           it is still the element of its item's new index, and none of them is cleared or prepared again. Only
+        //           elements whose item's new index is outside the realized range are cleared, and only items that had no
+        //           element before the insert are prepared (with a new element or one cleared earlier in this layout).
+        //           Every realized element shows the item at its index. Placement is not asserted (see
+        //           PC-GRID-ANCHOR-INSERT).
+        // A failure means: an insert above a scrolled flow layout would throw away and re-create every visible container
+        //                  (losing container state such as focus or selection visuals, and causing flicker).
+        [TestMethod]
+        [TestProperty("Description", "Verifies a scrolled FlowLayout keeps its visible containers after an insert moves the start of the anchor's line out of the realized range.")]
+        public void ValidateFlowInsertBeforeLineStartAnchorKeepsVisibleElements()
+        {
+            const int columns = 3;
+            const double cellSize = 100.0;
+            const int insertCount = 2;
+            const int anchorItem = 30;
+            const int firstVisibleItem = 30;
+            const int lastVisibleItem = 41;
+            CustomItemsSource dataSource = null;
+            RunOnUIThread.Execute(() => dataSource = new CustomItemsSource(Enumerable.Range(0, 60).ToList()));
+            ScrollViewer scrollViewer = null;
+            ItemsRepeater repeater = null;
+            UIElement anchorElement = null;
+            var viewChangedEvent = new ManualResetEvent(false);
+            var anchorTargets = new List<int>();
+            var realizedBefore = new Dictionary<UIElement, int>();
+            // Clearing and preparing events in the order they were raised: (isPrepared, element, index when prepared).
+            var elementEvents = new List<Tuple<bool, UIElement, int>>();
+            global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementClearingEventArgs> onClearing = (sender, args) => elementEvents.Add(Tuple.Create(false, args.Element, -1));
+            global::Windows.Foundation.TypedEventHandler<ItemsRepeater, ItemsRepeaterElementPreparedEventArgs> onPrepared = (sender, args) => elementEvents.Add(Tuple.Create(true, args.Element, args.Index));
+            global::Windows.Foundation.TypedEventHandler<ScrollViewer, AnchorRequestedEventArgs> onAnchorRequested = (sender, args) =>
+            {
+                if (anchorElement != null)
+                {
+                    args.Anchor = anchorElement;
+                }
+            };
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChangedEvent.Set();
+                }
+            };
+
+            try
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    var elementFactory = new RecyclingElementFactory() { RecyclePool = new RecyclePool() };
+                    elementFactory.Templates["Item"] = SharedHelpers.GetDataTemplate(@"<TextBlock Text='{Binding}' Width='100' Height='100' />");
+                    var layout = new FlowLayoutDerived() {
+                        GetAnchorForTargetElementFunc = (targetIndex, availableSize, context, defaultAnchor) =>
+                        {
+                            anchorTargets.Add(targetIndex);
+                            return new FlowLayoutAnchorInfo() { Index = targetIndex - targetIndex % columns, Offset = defaultAnchor.Offset };
+                        }
+                    };
+                    repeater = new ItemsRepeater() {
+                        ItemsSource = dataSource,
+                        ItemTemplate = elementFactory,
+                        Layout = layout,
+                        VerticalCacheLength = 0,
+                        HorizontalCacheLength = 0
+                    };
+                    scrollViewer = new ScrollViewer() {
+                        Content = repeater,
+                        Width = columns * cellSize,
+                        Height = 300,
+                        HorizontalAnchorRatio = 0.0,
+                        VerticalAnchorRatio = 0.0
+                    };
+                    scrollViewer.ViewChanged += onViewChanged;
+                    Content = scrollViewer;
+                    Content.UpdateLayout();
+                    scrollViewer.ChangeView(null, 1050, null, disableAnimation: true);
+                });
+
+                Verify.IsTrue(viewChangedEvent.WaitOne(DefaultWaitTime), "Waiting for ViewChanged.");
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(1050.0, scrollViewer.VerticalOffset);
+                    Verify.IsNull(repeater.TryGetElement(0), "Item 0 is scrolled out of the realized range.");
+
+                    anchorElement = repeater.TryGetElement(anchorItem);
+                    Verify.IsNotNull(anchorElement, "Item 30 is realized.");
+                    scrollViewer.AnchorRequested += onAnchorRequested;
+                    // Let the ScrollViewer select its anchor again, now through the AnchorRequested handler.
+                    scrollViewer.InvalidateArrange();
+                    Content.UpdateLayout();
+                    Verify.AreEqual(1050.0, scrollViewer.VerticalOffset);
+                    Verify.AreSame(anchorElement, repeater.TryGetElement(anchorItem));
+                    Verify.AreSame(anchorElement, scrollViewer.CurrentAnchor, "Item 30's element is the scroll anchor.");
+
+                    VerifyGridDataMapping(repeater, dataSource);
+                    for (int i = firstVisibleItem; i <= lastVisibleItem; i++)
+                    {
+                        Verify.IsNotNull(repeater.TryGetElement(i), $"Visible item {i} is realized before the insert.");
+                    }
+                    for (int i = 0; i < dataSource.Inner.Count; i++)
+                    {
+                        var element = repeater.TryGetElement(i);
+                        if (element != null)
+                        {
+                            realizedBefore[element] = i;
+                        }
+                    }
+                    Log.Comment("Realized before the insert: " + string.Join(",", realizedBefore.Values.OrderBy(index => index)));
+
+                    repeater.ElementClearing += onClearing;
+                    repeater.ElementPrepared += onPrepared;
+                    anchorTargets.Clear();
+                    Log.Comment("Insert two items at index 0.");
+                    dataSource.Insert(index: 0, count: insertCount, reset: false);
+                    Verify.AreEqual(anchorItem + insertCount, repeater.GetElementIndex(anchorElement), "The anchor element moves with its item.");
+                    Verify.IsNull(repeater.TryGetElement(anchorItem), "Right after the insert, the start of the anchor's line (index 30) has no element.");
+                    Verify.AreEqual(0, elementEvents.Count, "The insert itself clears and prepares no element.");
+                    repeater.UpdateLayout();
+                });
+
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => repeater.UpdateLayout());
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    var cleared = elementEvents.Where(e => !e.Item1).Select(e => e.Item2).ToList();
+                    var prepared = elementEvents.Where(e => e.Item1).ToList();
+                    Log.Comment(string.Format(global::System.Globalization.CultureInfo.InvariantCulture, "VerticalOffset after insert: {0}", scrollViewer.VerticalOffset));
+                    Log.Comment("Anchor targets: " + string.Join(",", anchorTargets));
+                    Log.Comment("Element events (C = cleared, by pre-insert index; P = prepared, by index): " + string.Join(",", elementEvents.Select(e => e.Item1
+                        ? "P" + e.Item3.ToString(global::System.Globalization.CultureInfo.InvariantCulture)
+                        : "C" + (realizedBefore.TryGetValue(e.Item2, out int old) ? old.ToString(global::System.Globalization.CultureInfo.InvariantCulture) : "new"))));
+                    Verify.IsTrue(anchorTargets.Contains(anchorItem + insertCount), "The layout asked for the anchor of the scroll anchor's new index.");
+
+                    Verify.AreEqual(1000, dataSource.Inner[0], "The inserted items are at the start.");
+                    Verify.AreEqual(1000 + insertCount - 1, dataSource.Inner[insertCount - 1]);
+                    int realized = VerifyGridDataMapping(repeater, dataSource);
+                    Verify.IsGreaterThanOrEqual(realized, columns, "At least one line is realized.");
+                    int firstRealized = Enumerable.Range(0, dataSource.Inner.Count).First(i => repeater.TryGetElement(i) != null);
+                    int lastRealized = Enumerable.Range(0, dataSource.Inner.Count).Last(i => repeater.TryGetElement(i) != null);
+                    Log.Comment($"Realized after the insert: [{firstRealized}, {lastRealized}]");
+
+                    Verify.AreSame(anchorElement, repeater.TryGetElement(anchorItem + insertCount), "The anchor element is still the element of its item.");
+                    Verify.IsFalse(cleared.Contains(anchorElement), "The anchor element is not cleared.");
+                    Verify.IsNotNull(repeater.TryGetElement(anchorItem), "The start of the anchor's line is realized.");
+                    Verify.AreEqual(anchorItem - insertCount, dataSource.Inner[anchorItem], "Item 28 is now at index 30.");
+
+                    int kept = 0;
+                    foreach (var entry in realizedBefore)
+                    {
+                        int newIndex = entry.Value + insertCount;
+                        if (repeater.TryGetElement(newIndex) == null)
+                        {
+                            continue;
+                        }
+
+                        Verify.AreSame(entry.Key, repeater.TryGetElement(newIndex), $"The element of item {entry.Value} is still the element of its new index {newIndex}.");
+                        Verify.IsFalse(cleared.Contains(entry.Key), $"The element of item {entry.Value} was not cleared.");
+                        Verify.IsFalse(prepared.Any(p => p.Item2 == entry.Key), $"The element of item {entry.Value} was not prepared again.");
+                        kept++;
+                    }
+                    Verify.IsGreaterThanOrEqual(kept, lastVisibleItem - (firstVisibleItem + insertCount) + 1, "Every element that stays in view is kept.");
+
+                    // Only elements that leave the realized range may be cleared: each cleared element was realized before
+                    // the insert and its item's new index is outside the range realized after the layout.
+                    foreach (var element in cleared)
+                    {
+                        Verify.IsTrue(realizedBefore.ContainsKey(element), "A cleared element was realized before the insert.");
+                        int newIndex = realizedBefore[element] + insertCount;
+                        Verify.IsTrue(newIndex < firstRealized || newIndex > lastRealized, $"The cleared element of item {realizedBefore[element]} (new index {newIndex}) is outside the realized range [{firstRealized}, {lastRealized}].");
+                    }
+
+                    // A prepared element is either new to the repeater or was cleared earlier in this layout (recycled), and
+                    // only items that had no element before the insert are prepared.
+                    for (int position = 0; position < elementEvents.Count; position++)
+                    {
+                        var entry = elementEvents[position];
+                        if (!entry.Item1)
+                        {
+                            continue;
+                        }
+
+                        bool clearedEarlier = elementEvents.Take(position).Any(e => !e.Item1 && e.Item2 == entry.Item2);
+                        Verify.IsTrue(!realizedBefore.ContainsKey(entry.Item2) || clearedEarlier, $"Index {entry.Item3} was prepared with an element that is new or was cleared before it was prepared.");
+                        Verify.IsFalse(realizedBefore.ContainsValue(entry.Item3 - insertCount), $"Only items without an element before the insert are prepared (index {entry.Item3}).");
+                    }
+                });
+            }
+            finally
+            {
+                RunOnUIThread.Execute(() =>
+                {
+                    if (repeater != null)
+                    {
+                        repeater.ElementClearing -= onClearing;
+                        repeater.ElementPrepared -= onPrepared;
+                    }
+                    if (scrollViewer != null)
+                    {
+                        scrollViewer.AnchorRequested -= onAnchorRequested;
+                        scrollViewer.ViewChanged -= onViewChanged;
+                    }
+                    Content = null;
+                });
+            }
+        }
+
+        // Verifies every realized element shows the item at its index and the realized range is contiguous; returns the
+        // number of realized elements.
+        private int VerifyGridDataMapping(ItemsRepeater repeater, CustomItemsSource dataSource)
+        {
+            int realized = 0;
+            int first = -1;
+            int last = -1;
+            for (int i = 0; i < dataSource.Inner.Count; i++)
+            {
+                var element = repeater.TryGetElement(i) as TextBlock;
+                if (element == null)
+                {
+                    continue;
+                }
+
+                realized++;
+                first = first == -1 ? i : first;
+                last = i;
+                Verify.AreEqual(dataSource.GetAt(i).ToString(), element.Text, $"Item {i} data");
+                Verify.AreEqual(i, repeater.GetElementIndex(element));
+            }
+
+            Log.Comment($"Realized range: [{first}, {last}], count {realized}");
+            Verify.IsGreaterThan(realized, 0, "Some items are realized.");
+            Verify.AreEqual(last - first + 1, realized, "The realized range is contiguous.");
+            return realized;
+        }
+
         private int VerifyGridPlacement(ItemsRepeater repeater, CustomItemsSource dataSource, int columns, double cellSize)
         {
             int realized = 0;

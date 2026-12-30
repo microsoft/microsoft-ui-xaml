@@ -921,6 +921,12 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 var button = new InkToolbarRulerButton();
                 Verify.IsNotNull(button, "RulerButton should be constructible.");
                 Verify.AreEqual(InkToolbarToggle.Ruler, button.ToggleKind, "ToggleKind should be Ruler.");
+
+                // Its own automation peer only adds the built-in name. The button stays a check box.
+                var peer = FrameworkElementAutomationPeer.CreatePeerForElement(button);
+                Verify.IsTrue(peer is CheckBoxAutomationPeer, "The automation peer should be a CheckBoxAutomationPeer.");
+                Verify.AreEqual(AutomationControlType.CheckBox, peer?.GetAutomationControlType(), "The role should be check box.");
+                Verify.AreEqual("CheckBox", peer?.GetClassName(), "The class name should be the one of a check box.");
             });
         }
 
@@ -1691,8 +1697,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         // Tooltip / automation-name parity (UWP TooltipTest + AutomationNameTest): each tool button
-        // applies its localized tool name as ToolTipService.ToolTip and AutomationProperties.Name in
-        // OnApplyTemplate. Uses each button as root content so its template is deterministically applied.
+        // applies its localized tool name as ToolTipService.ToolTip in OnApplyTemplate, and its automation peer
+        // falls back to it, followed by ", selected" for the active tool. The toolbar is the root content, and
+        // a button is only checked when its template is applied there.
         [TestMethod]
         public void InkToolbarToolButtonTooltipAndNameTest()
         {
@@ -1714,13 +1721,15 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     Verify.IsNotNull(button, $"{tool} button should be present after load.");
                     button.Measure(new global::Windows.Foundation.Size(1000, 1000));
                     button.UpdateLayout();
-                    // Tooltip + automation name are set in OnApplyTemplate (faithful to UWP). Assert when
+                    // The tooltip is set in OnApplyTemplate (faithful to UWP). Assert when
                     // the API harness realizes the control template; otherwise log (template realization
                     // of these preview-control buttons isn't guaranteed in this harness).
                     if (VisualTreeHelper.GetChildrenCount(button) > 0)
                     {
-                        Verify.AreEqual(expected, AutomationProperties.GetName(button),
-                            $"{tool} button AutomationProperties.Name should be its localized tool name.");
+                        // The name of the active tool also tells that it is selected.
+                        Verify.AreEqual(button == toolbar.ActiveTool ? $"{expected}, selected" : expected,
+                            FrameworkElementAutomationPeer.CreatePeerForElement(button)?.GetName(),
+                            $"{tool} button's automation name should be its localized tool name.");
                         Verify.AreEqual(expected, ToolTipService.GetToolTip(button) as string,
                             $"{tool} button tooltip should be its localized tool name.");
                     }

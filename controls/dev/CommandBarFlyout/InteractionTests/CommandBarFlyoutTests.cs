@@ -1080,18 +1080,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
 
                 Verify.AreEqual(ToggleState.Off, isFlyoutOpenCheckBox.ToggleState);
 
-                Log.Comment("Change the fifth command bar element's Visibility property asynchronously after the command bar is opened");
-                useOverflowContentRootDynamicWidthCheckBox.CheckAndWait();
-
-                Log.Comment("Setting DynamicWidthTimerIntervalTextBox to 1s");
-                dynamicWidthTimerIntervalTextBox.SetValueAndWait("1000");
-
-                Log.Comment("Setting DynamicWidthChangeCountTextBox to 1 single change");
-                dynamicWidthChangeCountTextBox.SetValueAndWait("1");
-
-                Verify.AreEqual(ToggleState.Off, overflowContentRootDynamicWidthChangedCheckBox.ToggleState);
-
-                Log.Comment("Invoking button 'Show CommandBarFlyout with no primary commands' to show the Flyout6 command bar.");
+                // Measure the original size in a separate opening, before the dynamic width is turned on. The page changes the
+                // width on a timer that starts when the flyout opens, so a measurement in the same opening races with it.
+                Log.Comment("Invoking button 'Show CommandBarFlyout with no primary commands' to measure the Flyout6 command bar's original size.");
                 showCommandBarFlyoutButton.Invoke();
                 Wait.ForIdle();
                 Verify.AreEqual(ToggleState.On, isFlyoutOpenCheckBox.ToggleState);
@@ -1107,11 +1098,38 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                 Log.Comment("Initial commandBarElementsContainer.BoundingRectangle.Width=" + initialBoundingRectangle.Width);
                 Log.Comment("Initial commandBarElementsContainer.BoundingRectangle.Height=" + initialBoundingRectangle.Height);
 
+                Log.Comment("Hitting Escape key to close the command bar.");
+                KeyboardHelper.PressKey(Key.Escape);
+                Wait.ForIdle();
+
+                Verify.AreEqual(ToggleState.Off, isFlyoutOpenCheckBox.ToggleState);
+
+                Log.Comment("Change the overflow content root's Width property asynchronously after the command bar is opened");
+                useOverflowContentRootDynamicWidthCheckBox.CheckAndWait();
+
+                Log.Comment("Setting DynamicWidthTimerIntervalTextBox to 1s");
+                dynamicWidthTimerIntervalTextBox.SetValueAndWait("1000");
+
+                Log.Comment("Setting DynamicWidthChangeCountTextBox to 1 single change");
+                dynamicWidthChangeCountTextBox.SetValueAndWait("1");
+
                 Verify.AreEqual(ToggleState.Off, overflowContentRootDynamicWidthChangedCheckBox.ToggleState);
 
-                Log.Comment("Waiting for OverflowContentRootDynamicWidthChangedCheckBox becoming checked indicating the asynchronous Visibility property change occurred");
-                overflowContentRootDynamicWidthChangedCheckBox.GetToggledWaiter().Wait();
+                using (var widthChangedWaiter = overflowContentRootDynamicWidthChangedCheckBox.GetToggledWaiter())
+                {
+                    Log.Comment("Invoking button 'Show CommandBarFlyout with no primary commands' to show the Flyout6 command bar.");
+                    showCommandBarFlyoutButton.Invoke();
+
+                    Log.Comment("Waiting for OverflowContentRootDynamicWidthChangedCheckBox becoming checked indicating the asynchronous Width property change occurred");
+                    widthChangedWaiter.Wait();
+                }
                 Wait.ForIdle();
+
+                Verify.AreEqual(ToggleState.On, isFlyoutOpenCheckBox.ToggleState);
+                Verify.AreEqual(ToggleState.On, overflowContentRootDynamicWidthChangedCheckBox.ToggleState);
+
+                redoButton6 = FindElement.ById<Button>("RedoButton6");
+                Verify.IsNotNull(redoButton6);
 
                 Rectangle finalBoundingRectangle = redoButton6.BoundingRectangle;
 

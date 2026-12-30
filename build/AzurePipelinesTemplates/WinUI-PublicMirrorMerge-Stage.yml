@@ -24,7 +24,7 @@ stages:
     displayName: Merge public mirror into target branch
     pool:
       type: windows
-    timeoutInMinutes: 30
+    timeoutInMinutes: 120
     variables:
     - group: WinUI-GitHub-Main-Integration-Lock
     - name: ob_outputDirectory

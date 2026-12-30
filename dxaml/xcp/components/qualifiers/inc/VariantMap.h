@@ -46,6 +46,9 @@ class VariantMap : public IQualifierContextCallback
         _Check_return_ HRESULT Remove(_In_ TTarget target, _In_ std::shared_ptr<IQualifier>);
         TTarget* SelectedItem();
 
+        // Returns the selection from the last evaluation without re-evaluating, even if the map is dirty.
+        TTarget* LastEvaluatedSelectedItem() { return m_isSelectionValid ? &m_selectedItem : nullptr; }
+
         // Clears all VariantMapItems for a specific target
         _Check_return_ HRESULT Clear(_In_ TTarget target);
 

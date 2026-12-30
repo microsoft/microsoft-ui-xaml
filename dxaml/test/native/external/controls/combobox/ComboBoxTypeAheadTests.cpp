@@ -13,9 +13,13 @@
 
 #include <ComboBoxHelper.h>
 #include <ControlHelper.h>
+#include <FocusTestHelper.h>
 #include <TreeHelper.h>
 
+#include <chrono>
 #include <random>
+#include <string>
+#include <vector>
 #include <FileLoader.h>
 
 #include "KeyboardInjectionOverride.h"
@@ -24,6 +28,124 @@ using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace ComboBox {
+
+    // An item that counts how often its text is read. That shows each search, also one that finds nothing.
+    ref class SearchedItem sealed : public ::Windows::Foundation::IStringable
+    {
+    internal:
+        SearchedItem(Platform::String^ text)
+            : m_text(text)
+            , m_readCount(0)
+        {}
+
+        int GetReadCount() { return m_readCount; }
+
+    public:
+        virtual Platform::String^ ToString()
+        {
+            m_readCount++;
+            return m_text;
+        }
+
+    private:
+        Platform::String^ m_text;
+        int m_readCount;
+    };
+
+    // A new ComboBox with the focus, for characters that KeyboardHelper can't type.
+    class SearchedComboBox
+    {
+    public:
+        SearchedComboBox(std::initializer_list<std::wstring> itemTexts, bool isEditable = false)
+        {
+            RunOnUIThread([&]()
+            {
+                m_comboBox = ref new xaml_controls::ComboBox();
+                if (isEditable)
+                {
+                    m_comboBox->IsEditable = true;
+                    m_comboBox->SelectionChangedTrigger = xaml_controls::ComboBoxSelectionChangedTrigger::Always;
+                }
+
+                for (const auto& text : itemTexts)
+                {
+                    auto item = ref new SearchedItem(ref new Platform::String(text.c_str()));
+                    m_items.push_back(item);
+                    m_comboBox->Items->Append(item);
+                }
+
+                m_button = ref new xaml_controls::Button();
+
+                auto rootPanel = ref new xaml_controls::StackPanel();
+                rootPanel->Children->Append(m_comboBox);
+                rootPanel->Children->Append(m_button);
+                TestServices::WindowHelper->WindowContent = rootPanel;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            SetFocus(m_comboBox);
+        }
+
+        xaml_controls::ComboBox^ Get() { return m_comboBox; }
+
+        // Waits only for the focus events. Waiting for idle could take longer than the search text lasts.
+        void MoveFocusAwayAndBack()
+        {
+            FocusTestHelper::EnsureFocus(m_button, xaml::FocusState::Programmatic);
+            FocusTestHelper::EnsureFocus(m_comboBox, xaml::FocusState::Programmatic);
+        }
+
+        // Has to be called on the UI thread.
+        void PressEnter()
+        {
+            // With the release, because no characters are received after a handled key press.
+            auto xamlRoot = m_comboBox->XamlRoot;
+            TestServices::WindowHelper->InjectWindowMessage(WM_KEYDOWN, VK_RETURN, 0x00000001, xamlRoot);
+            TestServices::WindowHelper->InjectWindowMessage(WM_KEYUP, VK_RETURN, 0xC0000001, xamlRoot);
+        }
+
+        // Sends one WM_CHAR for each UTF-16 unit, as Windows does, and returns how many item texts were read meanwhile.
+        // Has to be called on the UI thread.
+        int Type(const std::wstring& units)
+        {
+            const int readCountBefore = GetReadCount();
+            for (wchar_t unit : units)
+            {
+                TestServices::WindowHelper->InjectWindowMessage(WM_CHAR, unit, 1, m_comboBox->XamlRoot);
+            }
+            return GetReadCount() - readCountBefore;
+        }
+
+    private:
+        void SetFocus(xaml_controls::Control^ control)
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_IS_TRUE(control->Focus(xaml::FocusState::Programmatic));
+            });
+            TestServices::WindowHelper->WaitForIdle();
+        }
+
+        int GetReadCount()
+        {
+            int readCount = 0;
+            for (auto item : m_items)
+            {
+                readCount += item->GetReadCount();
+            }
+            return readCount;
+        }
+
+        xaml_controls::ComboBox^ m_comboBox;
+        xaml_controls::Button^ m_button;
+        std::vector<SearchedItem^> m_items;
+    };
+
+    // U+20BB7, and U+20B9F, which starts with the same UTF-16 unit.
+    static const wchar_t* const c_character = L"\xD842\xDFB7";
+    static const wchar_t* const c_firstHalf = L"\xD842";
+    static const wchar_t* const c_secondHalf = L"\xDFB7";
+    static const wchar_t* const c_otherCharacter = L"\xD842\xDF9F";
 
     bool ComboBoxTypeAheadTests::ClassSetup()
     {
@@ -586,6 +708,240 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TypeAheadRunner(runnerParams);
     }
 
+    void ComboBoxTypeAheadTests::SearchWaitsForBothHalvesOfACharacter()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto typeIntoNewComboBox = [](bool isEditable, bool openDropDown, const wchar_t* lastItem, int expectedIndex)
+        {
+            LOG_OUTPUT(L"isEditable: %d, openDropDown: %d, expectedIndex: %d", isEditable, openDropDown, expectedIndex);
+            SearchedComboBox comboBox({ L"\x674E", c_otherCharacter, lastItem }, isEditable);
+
+            if (openDropDown)
+            {
+                // Not with a key: no characters are received after a handled key press.
+                ComboBoxHelper::OpenComboBox(comboBox.Get(), ComboBoxHelper::OpenMethod::Programmatic);
+            }
+
+            RunOnUIThread([&]()
+            {
+                if (openDropDown)
+                {
+                    auto focusedElement = xaml_input::FocusManager::GetFocusedElement(comboBox.Get()->XamlRoot);
+                    VERIFY_IS_NOT_NULL(dynamic_cast<xaml_controls::ComboBoxItem^>(focusedElement), L"The drop-down must receive the characters.");
+                }
+
+                const int readCount = comboBox.Type(c_firstHalf);
+                VERIFY_ARE_EQUAL(-1, comboBox.Get()->SelectedIndex, L"The first half of U+20BB7 must not select anything.");
+                VERIFY_ARE_EQUAL(0, readCount, L"The first half of U+20BB7 must not start a search.");
+
+                VERIFY_IS_GREATER_THAN(comboBox.Type(c_secondHalf), 0, L"The second half must start the search.");
+                VERIFY_ARE_EQUAL(expectedIndex, comboBox.Get()->SelectedIndex, L"Only an item that starts with U+20BB7 may be selected.");
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            if (openDropDown)
+            {
+                ComboBoxHelper::CloseComboBox(comboBox.Get());
+            }
+        };
+
+        const std::pair<bool, bool> modes[] = { { false, false }, { false, true }, { true, false } };
+        for (const auto& mode : modes)
+        {
+            typeIntoNewComboBox(mode.first, mode.second, L"apple", -1);
+            typeIntoNewComboBox(mode.first, mode.second, L"\xD842\xDFB7\x91CE", 2);
+        }
+
+        LOG_OUTPUT(L"As with any other character, a new search starts after the selected item.");
+        SearchedComboBox comboBox({ L"apple", c_character, L"\xD842\xDFB7\x91CE" });
+        RunOnUIThread([&]()
+        {
+            comboBox.Get()->SelectedIndex = 1;
+            comboBox.Type(c_character);
+            VERIFY_ARE_EQUAL(2, comboBox.Get()->SelectedIndex);
+        });
+    }
+
+    void ComboBoxTypeAheadTests::HalfOfACharacterIsNotSearched()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto verifySecondHalfIsIgnored = [](SearchedComboBox& comboBox)
+        {
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(0, comboBox.Type(c_secondHalf), L"A second half alone must not start a search.");
+                VERIFY_ARE_EQUAL(-1, comboBox.Get()->SelectedIndex);
+
+                comboBox.Type(L"a");
+                VERIFY_ARE_EQUAL(2, comboBox.Get()->SelectedIndex, L"The next character must start a search.");
+            });
+        };
+
+        // Types a first half, moves the focus away and back, and then verifies. After the timeout of the search text the
+        // result would be the same without the focus change, so repeat a run that the machine has delayed.
+        auto verifyAfterFocusChange = [](bool openDropDown, int selectedIndex, void (*verify)(SearchedComboBox&))
+        {
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                SearchedComboBox comboBox({ L"\x674E", c_character, L"apple", L"avocado" });
+                RunOnUIThread([&]() { comboBox.Get()->SelectedIndex = selectedIndex; });
+
+                if (openDropDown)
+                {
+                    ComboBoxHelper::OpenComboBox(comboBox.Get(), ComboBoxHelper::OpenMethod::Programmatic);
+                }
+
+                const auto start = std::chrono::steady_clock::now();
+                RunOnUIThread([&]()
+                {
+                    VERIFY_ARE_EQUAL(0, comboBox.Type(c_firstHalf), L"A first half alone must not start a search.");
+                });
+                comboBox.MoveFocusAwayAndBack();
+                verify(comboBox);
+                const bool isInTime = std::chrono::steady_clock::now() - start < std::chrono::seconds(1);
+                TestServices::WindowHelper->WaitForIdle();
+
+                bool isDropDownOpen = false;
+                RunOnUIThread([&]() { isDropDownOpen = comboBox.Get()->IsDropDownOpen; });
+                if (isDropDownOpen)
+                {
+                    ComboBoxHelper::CloseComboBox(comboBox.Get());
+                }
+
+                if (isInTime)
+                {
+                    return;
+                }
+                LOG_OUTPUT(L"The machine was too slow for this run.");
+            }
+
+            VERIFY_FAIL(L"The machine was too slow for every run.");
+        };
+
+        {
+            LOG_OUTPUT(L"A second half without a first half.");
+            SearchedComboBox comboBox({ L"\x674E", c_character, L"apple" });
+            verifySecondHalfIsIgnored(comboBox);
+        }
+
+        {
+            LOG_OUTPUT(L"A first half and then another character.");
+            SearchedComboBox comboBox({ L"\x674E", c_character, L"apple" });
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(0, comboBox.Type(c_firstHalf), L"A first half alone must not start a search.");
+                comboBox.Type(L"a");
+                VERIFY_ARE_EQUAL(2, comboBox.Get()->SelectedIndex, L"The first half must not stay in the search text.");
+            });
+        }
+
+        LOG_OUTPUT(L"The focus moves away and back between the halves.");
+        verifyAfterFocusChange(false, -1, verifySecondHalfIsIgnored);
+
+        LOG_OUTPUT(L"The focus moves from the open drop-down to another element and then to the ComboBox.");
+        verifyAfterFocusChange(true, -1, verifySecondHalfIsIgnored);
+
+        LOG_OUTPUT(L"A first half, a focus change and then another character, which starts a new search.");
+        verifyAfterFocusChange(false, 2, [](SearchedComboBox& comboBox)
+        {
+            RunOnUIThread([&]()
+            {
+                comboBox.Type(L"a");
+                VERIFY_ARE_EQUAL(3, comboBox.Get()->SelectedIndex, L"A new search must start after the selected item.");
+            });
+        });
+
+        LOG_OUTPUT(L"A first half, a focus change and then Enter, which opens the drop-down when no search is going on.");
+        verifyAfterFocusChange(false, -1, [](SearchedComboBox& comboBox)
+        {
+            RunOnUIThread([&]()
+            {
+                comboBox.PressEnter();
+                VERIFY_IS_TRUE(comboBox.Get()->IsDropDownOpen);
+            });
+        });
+
+        {
+            LOG_OUTPUT(L"The search text times out between the halves.");
+            SearchedComboBox comboBox({ L"\x674E", c_character, L"apple" });
+            RunOnUIThread([&]() { comboBox.Type(c_firstHalf); });
+            Sleep(1200);
+            verifySecondHalfIsIgnored(comboBox);
+        }
+    }
+
+    void ComboBoxTypeAheadTests::FirstHalfOfACharacterKeepsTheSearchText()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The search text times out one second after the last input. The second half comes later than that after the 'a',
+        // but not after the first half. The search uses the real clock, so repeat a run that the machine has delayed.
+        const auto timeout = std::chrono::seconds(1);
+        const wchar_t* const inputs[] = { L"a", c_firstHalf, c_secondHalf };
+
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            SearchedComboBox comboBox({ L"a", L"b", L"a\xD842\xDFB7" });
+            std::chrono::steady_clock::time_point before[3];
+            std::chrono::steady_clock::time_point after[3];
+            int selectedIndex = -1;
+
+            for (int i = 0; i < 3; i++)
+            {
+                if (i > 0)
+                {
+                    Sleep(600);
+                }
+
+                RunOnUIThread([&]()
+                {
+                    before[i] = std::chrono::steady_clock::now();
+                    comboBox.Type(inputs[i]);
+                    after[i] = std::chrono::steady_clock::now();
+                    selectedIndex = comboBox.Get()->SelectedIndex;
+                });
+            }
+
+            if (after[1] - before[0] < timeout && before[2] - after[0] > timeout && after[2] - before[1] < timeout)
+            {
+                VERIFY_ARE_EQUAL(2, selectedIndex, L"The 'a' must still be in the search text.");
+                return;
+            }
+            LOG_OUTPUT(L"The machine was too slow for this run.");
+        }
+
+        VERIFY_FAIL(L"The machine was too slow for every run.");
+    }
+
+    void ComboBoxTypeAheadTests::SearchTextLimitDoesNotSplitACharacter()
+    {
+        TestCleanupWrapper cleanup;
+
+        // The search text holds at most 257 UTF-16 units.
+        auto typeAfterPrefix = [](size_t prefixLength, int expectedIndex)
+        {
+            const std::wstring prefix(prefixLength, L'a');
+            SearchedComboBox comboBox({ prefix + L"b", prefix + c_character });
+
+            RunOnUIThread([&]()
+            {
+                comboBox.Type(prefix);
+                VERIFY_ARE_EQUAL(0, comboBox.Get()->SelectedIndex);
+
+                VERIFY_ARE_EQUAL(0, comboBox.Type(c_firstHalf), L"The first half must not start a search.");
+                comboBox.Type(c_secondHalf);
+                VERIFY_ARE_EQUAL(expectedIndex, comboBox.Get()->SelectedIndex);
+            });
+        };
+
+        LOG_OUTPUT(L"Both halves fit.");
+        typeAfterPrefix(255, 1);
+
+        LOG_OUTPUT(L"Only one half would fit, so neither is added.");
+        typeAfterPrefix(256, 0);
+    }
     // -- Runners --
     // This runner ensures that programatically setting the selected index on a ComboBox does the
     // correct thing, even if the selected index is outside of the currently realized items, and regardless

@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using WinUIProfiler.Contracts;
 using WinUIProfiler.Engine.Events;
 using WinUIProfiler.Engine.Ingestion;
+using WinUIProfiler.Engine.Metrics;
 using WinUIProfiler.Engine.Processing;
 
 namespace WinUIProfiler.Engine.Storage;
@@ -133,6 +134,15 @@ internal sealed class ProcessRecordingGroup : IDisposable
         if (recordings.TryGetValue(sample.ProcessId, out var recording))
         {
             recording.Writer?.PostSample(sample, wait: false);
+        }
+    }
+
+    internal void PostMetric(MetricReading reading)
+    {
+        if (reading.Process.ProcessId <= int.MaxValue &&
+            recordings.TryGetValue((int)reading.Process.ProcessId, out var recording))
+        {
+            recording.Writer?.PostMetric(reading);
         }
     }
 

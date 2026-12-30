@@ -399,13 +399,6 @@ struct WriteableMonitorBuffer : public MonitorBuffer
 //
 //------------------------------------------------------------------------
 #if USE_VIRTUAL_ALLOC
-void InitCheckedMemoryChainLock(XUINT8 bIsUseVirtualOverrideSet);  // (In core/debug/memory.cpp)
-#else
-void InitCheckedMemoryChainLock();  // (In core/debug/memory.cpp)
-#endif
-    
-
-#if USE_VIRTUAL_ALLOC
 _Check_return_ HRESULT XcpTraceMonitorInitialize(XUINT8 bIsUseVirtualOverrideSet)
 #else
 _Check_return_ HRESULT XcpTraceMonitorInitialize()
@@ -414,9 +407,7 @@ _Check_return_ HRESULT XcpTraceMonitorInitialize()
     HRESULT hr = S_OK;
 
 #if USE_VIRTUAL_ALLOC
-    InitCheckedMemoryChainLock(bIsUseVirtualOverrideSet);
-#else
-    InitCheckedMemoryChainLock();
+    UNREFERENCED_PARAMETER(bIsUseVirtualOverrideSet);
 #endif
 
     GetPALDebuggingServices()->InitializeThreadMonitoring();
@@ -453,12 +444,8 @@ _Check_return_ HRESULT XcpTraceMonitorInitialize()
 //  Release monitoring data structures and disconnects from xcpmon.
 //
 //------------------------------------------------------------------------
-void DeleteCheckedMemoryChainLock();  // (In core/debug/memory.cpp)
-
 void XcpTraceMonitorShutdown()
 {
-    DeleteCheckedMemoryChainLock();
-
     GetPALDebuggingServices()->DeleteThreadMonitoring();
 
     ReleaseInterface(g_pPalClock);
@@ -487,12 +474,12 @@ const WCHAR *FormatHResult(_In_ HRESULT hr)
     case S_OK:                  return L"OK";
     case E_NOTIMPL:             return L"Not implemented";
     case E_INVALIDARG:          return L"Invalid argument";
-    case 0x80070002L:           return L"File not found";
+    case static_cast<HRESULT>(0x80070002L): return L"File not found";
     case E_OUTOFMEMORY:         return L"Out of memory";
     case E_UNEXPECTED:          return L"Unexpected";
     case E_ACCESSDENIED:        return L"Access denied";
     case E_ABORT:               return L"Abort";
-    case 0x80070216:            return L"Arithmetic overflow";
+    case static_cast<HRESULT>(0x80070216): return L"Arithmetic overflow";
     case E_FAIL:                return L"Fail";
     case E_HANDLE:              return L"Bad handle";
     case E_NOINTERFACE:         return L"No interface";

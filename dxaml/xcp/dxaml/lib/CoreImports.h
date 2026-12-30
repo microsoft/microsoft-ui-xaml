@@ -77,10 +77,10 @@ namespace DirectUI { enum class InputPaneState : uint8_t; }
 namespace DirectUI { enum class ManagedEvent : uint8_t; }
 namespace DirectUI { enum class TransitionTrigger : uint8_t; }
 namespace Parser { struct XamlBuffer; }
-namespace UIAXcp { enum APAutomationEvents; }
-namespace UIAXcp { enum APAutomationProperties; }
-namespace UIAXcp { enum TextPatternRangeEndpoint; }
-namespace UIAXcp { enum TextUnit; }
+namespace UIAXcp { enum APAutomationEvents : int32_t; }
+namespace UIAXcp { enum APAutomationProperties : int32_t; }
+namespace UIAXcp { enum TextPatternRangeEndpoint : int32_t; }
+namespace UIAXcp { enum TextUnit : int32_t; }
 struct CTextBoxView_ScrollData;
 struct ICustomResourceLoader;
 struct IInspectable;
@@ -1050,11 +1050,6 @@ namespace CoreImports
     _Check_return_ HRESULT HostProperties_SetInvisibleHitTestMode(
         _In_ CCoreServices* pCore,
         _In_ bool bInvisibleHitTestMode);
-
-    _Check_return_ HRESULT CFrameworkElement_GetLayoutInformation(
-        _In_ CFrameworkElement* pElement,
-        _Out_ XUINT32* pcFloats,
-        _Out_writes_(*pcFloats) XFLOAT** ppFloats);
 
     _Check_return_ HRESULT CStoryboard_SeekPublic(
         _In_ CStoryboard* pNativeInstance,

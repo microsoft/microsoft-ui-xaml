@@ -17,7 +17,7 @@ stages:
     displayName: Update internal mirror from GitHub main
     pool:
       type: windows
-    timeoutInMinutes: 60
+    timeoutInMinutes: 120
     variables:
       ob_outputDirectory: '$(Build.SourcesDirectory)\out'
       ob_git_skip_checkout_none: true

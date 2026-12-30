@@ -49,6 +49,7 @@ public:
     // IAutomationPeerOverrides 
     winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface);
     winrt::AutomationControlType GetAutomationControlTypeCore();
+    hstring GetClassNameCore();
 
     void RaisePropertyChangedEvent(double newValue);
 

@@ -897,6 +897,100 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 "ItemsRepeater with RecyclingElementFactory should be collected after recycling and removal.");
         }
 
+        // Scenario: create an ItemsRepeater, or a class derived from it, never add it to the tree, then drop it.
+        // Expected: the native repeater is destroyed, not only its managed wrapper.
+        // A failure for the derived class only means: the ItemsRepeater constructor takes a reference to the repeater
+        //         that outlives the constructor. The outer object isn't set yet at that point, so the reference is added
+        //         to the inner object, but later released on the outer one.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that dropping an ItemsRepeater that was never shown destroys the native object, also for a derived class.")]
+        public void VerifyNativeRepeaterIsDestroyedWhenNeverShown()
+        {
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: false, show: false);
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: true, show: false);
+        }
+
+        // Scenario: show an ItemsRepeater, or a class derived from it, with items, let it build its cache, then remove
+        //           it from the tree and drop it.
+        // Expected: the native repeater is destroyed, not only its managed wrapper.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that removing and dropping an ItemsRepeater with items destroys the native object, also for a derived class.")]
+        public void VerifyNativeRepeaterIsDestroyedAfterShowingItems()
+        {
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: false, show: true);
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: true, show: true);
+        }
+
+        private void VerifyNativeRepeaterIsDestroyed(bool useDerivedRepeater, bool show)
+        {
+            string description = $"{(useDerivedRepeater ? nameof(DerivedItemsRepeater) : nameof(ItemsRepeater))}, {(show ? "shown with items" : "never shown")}";
+            Log.Comment(description);
+
+            // A weak reference to the repeater isn't enough: the managed object is collected even when the native one
+            // leaks. The same goes for anything the native repeater holds through the reference tracker. But it holds
+            // its element factory with a plain COM reference until it is destroyed (m_itemTemplateWrapper), and that
+            // roots a managed factory. So the factory can only be collected once the native repeater is gone.
+            ItemsRepeater repeater = null;
+            WeakReference repeaterReference = null;
+            WeakReference factoryReference = null;
+
+            void CollectGarbage()
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                IdleSynchronizer.Wait();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new ButtonElementFactory();
+                repeater = useDerivedRepeater ? new DerivedItemsRepeater() : new ItemsRepeater();
+                repeater.ItemTemplate = factory;
+                repeaterReference = new WeakReference(repeater);
+                factoryReference = new WeakReference(factory);
+
+                if (show)
+                {
+                    repeater.ItemsSource = Enumerable.Range(0, 100).ToList();
+                    Content = new ScrollViewer() { Height = 200, Content = repeater };
+                }
+            });
+            IdleSynchronizer.Wait();
+
+            CollectGarbage();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(factoryReference.IsAlive, $"{description}: the element factory must live as long as the repeater.");
+                if (show)
+                {
+                    Verify.IsNotNull(repeater.TryGetElement(0), $"{description}: element 0 should be realized.");
+                }
+
+                repeater = null;
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 10 && (repeaterReference.IsAlive || factoryReference.IsAlive); i++)
+            {
+                CollectGarbage();
+            }
+
+            Verify.IsFalse(repeaterReference.IsAlive, $"{description}: the managed repeater should be collected.");
+            Verify.IsFalse(factoryReference.IsAlive, $"{description}: the native repeater should be destroyed and release its element factory.");
+        }
+
+        // Implements IElementFactory directly and doesn't pool elements, so nothing but the repeater keeps it alive.
+        private sealed partial class ButtonElementFactory : IElementFactory
+        {
+            public UIElement GetElement(ElementFactoryGetArgs args) => new Button() { Content = args.Data };
+
+            public void RecycleElement(ElementFactoryRecycleArgs args)
+            {
+            }
+        }
+
         // Verifies a code-authored DataTemplate (constructed with an element-factory callback, not markup)
         // realized by ItemsRepeater, including recycling: the callback produces a distinct element per item,
         // ItemsRepeater sets DataContext on each (raising DataContextChanged) so a classic {Binding} resolves,
@@ -1759,6 +1853,135 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 return e.HResult;
             }
             return 0;
+        }
+
+        // Scenario: scroll a repeater and then shrink its viewport so that its children include recycled containers and
+        //           realized containers whose child order differs from their item order; get the children in tab focus
+        //           order (the list the framework walks for Tab navigation) and walk it with C# and with the native
+        //           IIterator (GetMany batches, then past the end).
+        // Expected: the sequence is exactly the realized containers sorted by item index, without the recycled ones;
+        //           GetMany(0) does not advance, batches return the next elements, and at the end GetMany returns 0,
+        //           HasCurrent is false and MoveNext/Current fail with E_BOUNDS.
+        // A failure means: Tab navigation could visit recycled containers or items out of order.
+        [TestMethod]
+        [TestProperty("Description", "Verifies ItemsRepeater's children in tab focus order are its realized children sorted by index, and the native iterator's GetMany batching and E_BOUNDS past the end.")]
+        public void VerifyChildrenInTabFocusOrderIteratorReturnsRealizedChildrenInIndexOrder()
+        {
+            TabOrderProbeRepeater repeater = null;
+            ScrollViewer scrollViewer = null;
+            var viewChanged = new ManualResetEvent(false);
+            EventHandler<ScrollViewerViewChangedEventArgs> onViewChanged = (sender, args) =>
+            {
+                if (!args.IsIntermediate)
+                {
+                    viewChanged.Set();
+                }
+            };
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new TabOrderProbeRepeater() {
+                    ItemsSource = Enumerable.Range(0, 50).Select(i => "Item #" + i).ToList(),
+                    ItemTemplate = CreateDataTemplateWithContent(@"<Button Height='50' Content='{Binding}'/>"),
+                    Layout = new StackLayout(),
+                    HorizontalCacheLength = 0,
+                    VerticalCacheLength = 0
+                };
+                scrollViewer = new ScrollViewer() { Content = repeater, Width = 200, Height = 400 };
+                scrollViewer.ViewChanged += onViewChanged;
+                Content = scrollViewer;
+                Content.UpdateLayout();
+                scrollViewer.ChangeView(null, 300, null, disableAnimation: true);
+            });
+
+            Verify.IsTrue(viewChanged.WaitOne(DefaultWaitTimeInMS), "Waiting for ViewChanged.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                scrollViewer.Height = 150;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                var children = Enumerable.Range(0, VisualTreeHelper.GetChildrenCount(repeater)).Select(i => (UIElement)VisualTreeHelper.GetChild(repeater, i)).ToList();
+                var expected = children.Where(c => repeater.GetElementIndex(c) >= 0).OrderBy(c => repeater.GetElementIndex(c)).ToList();
+                var expectedIndexes = expected.Select(c => repeater.GetElementIndex(c)).ToList();
+                var childOrderIndexes = children.Select(c => repeater.GetElementIndex(c)).Where(index => index >= 0).ToList();
+                Log.Comment($"Children: {children.Count}, realized: {expected.Count} [{string.Join(",", expectedIndexes)}], realized child order [{string.Join(",", childOrderIndexes)}]");
+                Verify.IsGreaterThan(children.Count, expected.Count, "Some children are recycled containers.");
+                Verify.IsGreaterThanOrEqual(expected.Count, 3, "Several containers are realized.");
+                // Precondition: the containers created first (for items 0..7) were recycled by the scroll and reused for
+                // higher items, so the realized children are NOT in index order. Without this, a tab order that just
+                // returned the children in child order would pass too.
+                Verify.IsFalse(childOrderIndexes.SequenceEqual(expectedIndexes), "The realized children are not already in index order.");
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    Verify.AreEqual(expectedIndexes[0] + i, expectedIndexes[i], "The realized range is contiguous.");
+                    Verify.AreSame(expected[i], repeater.TryGetElement(expectedIndexes[i]));
+                }
+
+                var tabOrder = repeater.CallGetChildrenInTabFocusOrder();
+                Verify.IsNotNull(tabOrder);
+
+                var managed = tabOrder.ToList();
+                Verify.AreEqual(expected.Count, managed.Count, "C# enumeration returns only the realized children.");
+                for (int i = 0; i < expected.Count; i++)
+                {
+                    Verify.AreSame(expected[i], managed[i], $"Position {i} holds item {expectedIndexes[i]}.");
+                }
+
+                IntPtr iterator = Common.NativeIterator.First(tabOrder);
+                try
+                {
+                    var batch = new List<DependencyObject>();
+                    Verify.AreEqual(0, Common.NativeIterator.GetMany(iterator, 0, batch, out int hr), "GetMany(0)");
+                    Verify.AreEqual(0, hr);
+                    Verify.AreSame(expected[0], Common.NativeIterator.Current<DependencyObject>(iterator, out hr), "GetMany(0) does not advance.");
+                    Verify.AreEqual(0, hr);
+
+                    Verify.AreEqual(2, Common.NativeIterator.GetMany(iterator, 2, batch, out hr), "GetMany(2)");
+                    Verify.AreEqual(0, hr);
+                    Verify.AreSame(expected[0], batch[0]);
+                    Verify.AreSame(expected[1], batch[1]);
+
+                    batch.Clear();
+                    Verify.AreEqual(expected.Count - 2, Common.NativeIterator.GetMany(iterator, 100, batch, out hr), "GetMany returns the remaining children.");
+                    Verify.AreEqual(0, hr);
+                    for (int i = 2; i < expected.Count; i++)
+                    {
+                        Verify.AreSame(expected[i], batch[i - 2]);
+                    }
+
+                    batch.Clear();
+                    Verify.AreEqual(0, Common.NativeIterator.GetMany(iterator, 1, batch, out hr), "GetMany at the end.");
+                    Verify.AreEqual(0, hr);
+                    Verify.IsFalse(Common.NativeIterator.HasCurrent(iterator), "HasCurrent at the end.");
+                    Verify.AreEqual(E_BOUNDS, Common.NativeIterator.MoveNext(iterator, out _), "MoveNext at the end.");
+                    Verify.IsNull(Common.NativeIterator.Current<DependencyObject>(iterator, out hr), "Current at the end.");
+                    Verify.AreEqual(E_BOUNDS, hr);
+                }
+                finally
+                {
+                    if (iterator != IntPtr.Zero)
+                    {
+                        Marshal.Release(iterator);
+                    }
+                }
+
+                scrollViewer.ViewChanged -= onViewChanged;
+                Content = null;
+            });
+        }
+
+        private partial class TabOrderProbeRepeater : ItemsRepeater
+        {
+            public IEnumerable<DependencyObject> CallGetChildrenInTabFocusOrder()
+            {
+                return GetChildrenInTabFocusOrder();
+            }
         }
 
         private static void VerifyThrowsWithHResult(int expectedHResult, Action action, string context)

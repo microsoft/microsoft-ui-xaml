@@ -388,6 +388,8 @@ namespace DirectUI
         _Check_return_ HRESULT InitializeItemContainerGenerator();
 
         _Check_return_ HRESULT RefreshContainers();
+        _Check_return_ HRESULT EnsureDisplayMemberTemplate();
+        _Check_return_ HRESULT ReplaceDisplayMemberTemplate();
 
         _Check_return_ HRESULT GetElementType(
             _In_ DependencyObject* element,
@@ -474,6 +476,12 @@ namespace DirectUI
         virtual _Check_return_ HRESULT OnItemsSourceChanged(
             _In_ IInspectable* pNewValue);
 
+        // A shaping view that starts or stops grouping keeps its identity and raises PropertyChanged("CollectionGroups");
+        // the items are then regenerated as for a new ItemsSource.
+        _Check_return_ HRESULT AttachCollectionViewGroupingHandler(_In_opt_ IInspectable* pSource);
+        void DetachCollectionViewGroupingHandler();
+        _Check_return_ HRESULT OnCollectionViewPropertyChanged(_In_ xaml_data::IPropertyChangedEventArgs* pArgs);
+
         // Helper to find out GroupItemIndex from GroupItem
         _Check_return_ HRESULT GetGroupItemIndex(
             _In_ IInspectable* groupItem,
@@ -556,6 +564,8 @@ namespace DirectUI
         DataTemplateSelectorRecyclingContext m_dataSelectorRecyclingContext;
 
         ctl::EventPtr<VectorChangedEventCallback> m_epItemCollectionVectorChangedHandler;
+        ctl::EventPtr<PropertyChangedEventCallback> m_epCollectionViewPropertyChangedHandler;
+        TrackerPtr<xaml_data::INotifyPropertyChanged> m_tpCollectionViewForGrouping;
         EventRegistrationToken m_ItemsChangedToken{};
         EventRegistrationToken m_GroupStyleChangedToken{};
 

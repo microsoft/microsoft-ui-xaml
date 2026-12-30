@@ -48,6 +48,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             BEGIN_TEST_METHOD(EmptyStringKeyIsRejected)
                 TEST_METHOD_PROPERTY(L"Description", L"An empty string key is rejected (Insert fails) without changing the dictionary and is never reported as present.")
             END_TEST_METHOD()
+
+            BEGIN_TEST_METHOD(VectorIndexOfAndUnsupportedMembers)
+                TEST_METHOD_PROPERTY(L"Description", L"IVector.IndexOf reports the iteration index of the first and of a later entry's pair and rejects a null pair with E_POINTER; IVector.SetAt/InsertAt and IMapView.Split (exposed through QueryInterface) fail with E_NOTIMPL without changing the dictionary.")
+            END_TEST_METHOD()
         };
 
 } } } } }

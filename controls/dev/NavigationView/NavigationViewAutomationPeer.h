@@ -16,7 +16,9 @@ public:
     NavigationViewAutomationPeer(winrt::NavigationView const& owner);
 
     // IAutomationPeerOverrides 
+    winrt::AutomationControlType GetAutomationControlTypeCore();
     winrt::IInspectable GetPatternCore(winrt::PatternInterface const& patternInterface);
+    winrt::hstring GetClassNameCore();
 
     // ISelectionProvider
     bool CanSelectMultiple();

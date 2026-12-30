@@ -86,7 +86,6 @@ namespace DirectUI
         // helper function to make that determination.
         _Check_return_ HRESULT IsChildOfTarget(
             _In_opt_ xaml::IDependencyObject* pChild,
-            _In_ bool doCacheResult,
             _Out_ bool* pIsChildOfTarget);
 
         // Contains the logic to be employed if we decide to handle pointer released.

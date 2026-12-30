@@ -262,6 +262,9 @@ _Check_return_ HRESULT WrapGrid::OnPropertyChanged2(_In_ const PropertyChangedPa
             IFC(ResetScrolling());
             break;
         }
+
+        default:
+            break;
     }
 
 Cleanup:
@@ -708,8 +711,6 @@ IFACEMETHODIMP WrapGrid::ArrangeOverride(
     wf::Size finalSize,
     _Out_ wf::Size* returnValue)
 {
-    wf::Size unorientedStartingSize = {0.0, 0.0};
-    wf::Size unorientedJustificationSize = {0.0, 0.0};
     wf::Point arrangeOffset = {0.0, 0.0};
     xaml_controls::Orientation orientation = xaml_controls::Orientation_Horizontal;
     OrientedSize startingSize;
@@ -861,8 +862,10 @@ WrapGrid::ArrangeChildren(
 
         // When focus item is not part of VisibleItems, BeforeTrail or AfterTrail,
         // we need to arrage that item in separate Column
-        if((i == m_iFirstVisibleChildIndex - m_iBeforeTrail) ||
-            (i == m_iVisibleCount + m_iFirstVisibleChildIndex))
+        const INT firstChildAfterBeforeTrail = m_iFirstVisibleChildIndex - m_iBeforeTrail;
+        const INT firstChildAfterVisibleRange = m_iVisibleCount + m_iFirstVisibleChildIndex;
+        if ((firstChildAfterBeforeTrail >= 0 && i == static_cast<UINT>(firstChildAfterBeforeTrail)) ||
+            (firstChildAfterVisibleRange >= 0 && i == static_cast<UINT>(firstChildAfterVisibleRange)))
         {
             index = 0;
         }
@@ -1383,6 +1386,12 @@ _Check_return_ HRESULT WrapGrid::GetTargetIndexFromNavigationAction(
                         action = xaml_controls::KeyNavigationAction_Down;
                         break;
                     }
+
+                    case xaml_controls::KeyNavigationAction_Next:
+                    case xaml_controls::KeyNavigationAction_Previous:
+                    case xaml_controls::KeyNavigationAction_First:
+                    case xaml_controls::KeyNavigationAction_Last:
+                        break;
                 }
             }
 
@@ -1416,7 +1425,7 @@ _Check_return_ HRESULT WrapGrid::GetTargetIndexFromNavigationActionInVerticalOri
     {
         if(sourceIndex > 0)
         {
-            BOOLEAN isTopBoundary = (sourceIndex < static_cast<INT>(m_itemsPerLine));
+            BOOLEAN isTopBoundary = (sourceIndex < m_itemsPerLine);
             if (!isTopBoundary || allowWrap)
             {
                 *computedTargetIndex = sourceIndex - 1;
@@ -1428,7 +1437,7 @@ _Check_return_ HRESULT WrapGrid::GetTargetIndexFromNavigationActionInVerticalOri
     {
         if(sourceIndex + 1 < m_nItemsCount)
         {
-            BOOLEAN isBottomBoundary = (sourceIndex >= static_cast<INT>(m_nItemsCount - m_itemsPerLine));
+            BOOLEAN isBottomBoundary = (sourceIndex >= m_nItemsCount - m_itemsPerLine);
             if (!isBottomBoundary || allowWrap)
             {
                 *computedTargetIndex = sourceIndex + 1;
@@ -1565,16 +1574,16 @@ _Check_return_ HRESULT WrapGrid::IsLayoutBoundary(
         if(isHorizontal)
         {
             *pIsLeftBoundary = (index < static_cast<INT>(m_itemsPerLine));
-            *pIsBottomBoundary = ((index + 1) % m_itemsPerLine == 0) || (index + 1 == m_nItemsCount);
-            *pIsTopBoundary = (index % m_itemsPerLine == 0);
+            *pIsBottomBoundary = ((index + 1) % static_cast<INT>(m_itemsPerLine) == 0) || (index + 1 == static_cast<INT>(m_nItemsCount));
+            *pIsTopBoundary = (index % static_cast<INT>(m_itemsPerLine) == 0);
             *pIsRightBoundary = (index >= static_cast<INT>(m_nItemsCount - m_itemsPerLine));
         }
         else
         {
-            *pIsLeftBoundary = (index % m_itemsPerLine == 0);
+            *pIsLeftBoundary = (index % static_cast<INT>(m_itemsPerLine) == 0);
             *pIsBottomBoundary = (index >= static_cast<INT>(m_nItemsCount - m_itemsPerLine));
             *pIsTopBoundary = (index < static_cast<INT>(m_itemsPerLine));
-            *pIsRightBoundary = ((index + 1) % m_itemsPerLine == 0) || (index + 1 == m_nItemsCount);
+            *pIsRightBoundary = ((index + 1) % static_cast<INT>(m_itemsPerLine) == 0) || (index + 1 == static_cast<INT>(m_nItemsCount));
         }
     }
 
@@ -1993,6 +2002,11 @@ WrapGrid::OnItemsChanged(
     {
         case wfc::CollectionChange_Reset:
             m_bShouldComputeItemSize = TRUE;
+            break;
+
+        case wfc::CollectionChange_ItemInserted:
+        case wfc::CollectionChange_ItemRemoved:
+        case wfc::CollectionChange_ItemChanged:
             break;
     }
 
