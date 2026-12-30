@@ -768,6 +768,18 @@ _Check_return_ HRESULT CDependencyObject::TryReCreateUIAWrapper()
 // like downloads and animation.
 _Check_return_ HRESULT CDependencyObject::Enter(_In_ CDependencyObject *pNamescopeOwner, _In_ EnterParams params)
 {
+    // EnterImpl can initiate a theme walk before the subtree has finished entering.
+    // Wait until EnterCore has unwound its enter/leave guard before calling app code.
+    auto core = GetContext();
+    core->EnterThemeWalk();
+    const HRESULT enterResult = EnterCore(pNamescopeOwner, params);
+    core->LeaveThemeWalk();
+    IFC_RETURN(enterResult);
+    return core->FlushActualThemeChanges();
+}
+
+_Check_return_ HRESULT CDependencyObject::EnterCore(_In_ CDependencyObject* pNamescopeOwner, _In_ EnterParams params)
+{
     TraceLoggingProviderWrite(
         XamlTelemetry, "DependencyObject_Enter",
         TraceLoggingBoolean(true, "IsStart"),
