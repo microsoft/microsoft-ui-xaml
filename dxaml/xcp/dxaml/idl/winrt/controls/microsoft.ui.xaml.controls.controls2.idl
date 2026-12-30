@@ -945,6 +945,17 @@ namespace Microsoft.UI.Xaml.Controls
         Microsoft.UI.Xaml.Style MenuFlyoutPresenterStyle;
         void ShowAt(Microsoft.UI.Xaml.UIElement targetElement, Windows.Foundation.Point point);
         static Microsoft.UI.Xaml.DependencyProperty MenuFlyoutPresenterStyleProperty{ get; };
+    
+        [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+        [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutStaticsFeature_ExperimentalApi")]
+        [interface_name("Microsoft.UI.Xaml.Controls.IMenuFlyoutFeature_ExperimentalApi")]
+        {
+            Double HorizontalOffset;
+            Double VerticalOffset;
+            static Microsoft.UI.Xaml.DependencyProperty HorizontalOffsetProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty VerticalOffsetProperty{ get; };
+        }
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

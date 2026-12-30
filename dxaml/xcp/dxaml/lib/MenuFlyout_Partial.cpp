@@ -110,9 +110,48 @@ _Check_return_ HRESULT MenuFlyout::OnPropertyChanged2(_In_ const PropertyChanged
         IFC(spInspectable.As(&spStyle));
         IFC(SetPresenterStyle(GetPresenter(), spStyle.Get()));
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if ((KnownPropertyIndex::MenuFlyout_HorizontalOffset == args.m_pDP->GetIndex() ||
+              KnownPropertyIndex::MenuFlyout_VerticalOffset == args.m_pDP->GetIndex()) &&
+             Feature_ExperimentalApi::IsEnabled())
+    {
+        IFC(CloseSubMenu());
+        IFC(UpdatePositionForOffsetChange());
+    }
+#endif
 
 Cleanup:
     RRETURN(hr);
+}
+
+_Check_return_ HRESULT MenuFlyout::GetPositionOffsets(
+    _Out_ double* pHorizontalOffset,
+    _Out_ double* pVerticalOffset)
+{
+    *pHorizontalOffset = 0.0;
+    *pVerticalOffset = 0.0;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    if (Feature_ExperimentalApi::IsEnabled())
+    {
+        double horizontalOffset = 0.0;
+        double verticalOffset = 0.0;
+        IFC_RETURN(get_HorizontalOffset(&horizontalOffset));
+        IFC_RETURN(get_VerticalOffset(&verticalOffset));
+
+        if (std::isfinite(horizontalOffset))
+        {
+            *pHorizontalOffset = horizontalOffset;
+        }
+
+        if (std::isfinite(verticalOffset))
+        {
+            *pVerticalOffset = verticalOffset;
+        }
+    }
+#endif
+
+    return S_OK;
 }
 
 IFACEMETHODIMP MenuFlyout::CreatePresenter(

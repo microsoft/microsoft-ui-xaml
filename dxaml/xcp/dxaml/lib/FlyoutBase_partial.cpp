@@ -1888,6 +1888,43 @@ _Check_return_ HRESULT FlyoutBase::PerformPlacement(
     }
     else
     {
+        double menuHorizontalOffset = 0.0;
+        double menuVerticalOffset = 0.0;
+        IFC(GetPositionOffsets(&menuHorizontalOffset, &menuVerticalOffset));
+
+        if (menuHorizontalOffset != 0.0 || menuVerticalOffset != 0.0)
+        {
+            const double effectiveHorizontalOffset =
+                (placementTargetFlowDirection == xaml::FlowDirection_RightToLeft) ? -menuHorizontalOffset : menuHorizontalOffset;
+
+            presenterRect.X = static_cast<FLOAT>(static_cast<double>(presenterRect.X) + effectiveHorizontalOffset);
+            presenterRect.Y = static_cast<FLOAT>(static_cast<double>(presenterRect.Y) + menuVerticalOffset);
+
+            if (presenterRect.Width <= availableWindowRect.Width)
+            {
+                if (presenterRect.X < availableWindowRect.X)
+                {
+                    presenterRect.X = availableWindowRect.X;
+                }
+                else if (presenterRect.X + presenterRect.Width > availableWindowRect.X + availableWindowRect.Width)
+                {
+                    presenterRect.X = availableWindowRect.X + availableWindowRect.Width - presenterRect.Width;
+                }
+            }
+
+            if (presenterRect.Height <= availableWindowRect.Height)
+            {
+                if (presenterRect.Y < availableWindowRect.Y)
+                {
+                    presenterRect.Y = availableWindowRect.Y;
+                }
+                else if (presenterRect.Y + presenterRect.Height > availableWindowRect.Y + availableWindowRect.Height)
+                {
+                    presenterRect.Y = availableWindowRect.Y + availableWindowRect.Height - presenterRect.Height;
+                }
+            }
+        }
+
         if (placementTargetFlowDirection == xaml::FlowDirection_LeftToRight)
         {
             IFC(m_tpPopup->put_HorizontalOffset(presenterRect.X));
@@ -3206,8 +3243,40 @@ _Check_return_ HRESULT FlyoutBase::ApplyTargetPosition()
 {
     if (m_isTargetPositionSet && m_tpPopup)
     {
-        IFC_RETURN(m_tpPopup->put_HorizontalOffset(m_targetPoint.X));
-        IFC_RETURN(m_tpPopup->put_VerticalOffset(m_targetPoint.Y));
+        double menuHorizontalOffset = 0.0;
+        double menuVerticalOffset = 0.0;
+        IFC_RETURN(GetPositionOffsets(&menuHorizontalOffset, &menuVerticalOffset));
+
+        double effectiveHorizontalOffset = menuHorizontalOffset;
+        if (menuHorizontalOffset != 0.0 && m_tpPlacementTarget)
+        {
+            xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+            IFC_RETURN(m_tpPlacementTarget->get_FlowDirection(&flowDirection));
+            if (flowDirection == xaml::FlowDirection_RightToLeft)
+            {
+                effectiveHorizontalOffset = -menuHorizontalOffset;
+            }
+        }
+
+        IFC_RETURN(m_tpPopup->put_HorizontalOffset(m_targetPoint.X + effectiveHorizontalOffset));
+        IFC_RETURN(m_tpPopup->put_VerticalOffset(m_targetPoint.Y + menuVerticalOffset));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT FlyoutBase::UpdatePositionForOffsetChange()
+{
+    if (m_tpPopup && m_tpPresenter && m_tpPlacementTarget)
+    {
+        BOOLEAN isOpen = FALSE;
+        IFC_RETURN(m_tpPopup->get_IsOpen(&isOpen));
+        if (isOpen)
+        {
+            wf::Size presenterSize = {};
+            IFC_RETURN(GetPresenterSize(&presenterSize));
+            IFC_RETURN(PerformPlacement(presenterSize, 0.0, false /*preparePopupTheme*/));
+        }
     }
 
     return S_OK;
@@ -3352,6 +3421,17 @@ _Check_return_ HRESULT FlyoutBase::UpdateTargetPosition(
     {
         IFC_RETURN(m_tpPlacementTarget->get_FlowDirection(&targetFlowDirection));
         ASSERT(flowDirection == targetFlowDirection);
+    }
+
+    double menuHorizontalOffset = 0.0;
+    double menuVerticalOffset = 0.0;
+    IFC_RETURN(GetPositionOffsets(&menuHorizontalOffset, &menuVerticalOffset));
+    if (menuHorizontalOffset != 0.0 || menuVerticalOffset != 0.0)
+    {
+        const double effectiveHorizontalOffset =
+            (flowDirection == xaml::FlowDirection_RightToLeft) ? -menuHorizontalOffset : menuHorizontalOffset;
+        horizontalOffset += effectiveHorizontalOffset;
+        verticalOffset += menuVerticalOffset;
     }
 
     GetEffectivePlacementMode(
