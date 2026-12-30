@@ -91,6 +91,7 @@ using namespace DirectUI;
 #include "StaticResource.g.cpp"
 #include "Style.g.cpp"
 #include "TargetPropertyPath.g.cpp"
+#include "TaskbarItemInfo.g.cpp"
 #include "TextOptions.g.cpp"
 #include "ThemeResource.g.cpp"
 #include "Thickness.g.cpp"

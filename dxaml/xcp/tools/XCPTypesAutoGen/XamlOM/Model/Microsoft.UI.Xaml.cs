@@ -3591,6 +3591,19 @@ namespace Microsoft.UI.Xaml
         }
     }
 
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [DXamlIdlGroup("coretypes2")]
+    [TypeTable(IsExcludedFromCore = true)]
+    public enum TaskbarItemProgressState
+    {
+        None = 0,
+        Indeterminate = 1,
+        Normal = 2,
+        Error = 3,
+        Paused = 4,
+    }
+
     [DXamlIdlGroup("coretypes2")]
     [CodeGen(partial: true)]
     [FrameworkTypePattern]
@@ -3667,6 +3680,61 @@ namespace Microsoft.UI.Xaml
         }
 
         public event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.ThumbButtonInfo, Windows.Foundation.Object> Click;
+    }
+
+    [DXamlIdlGroup("coretypes2")]
+    [CodeGen(partial: true)]
+    [FrameworkTypePattern]
+    [Platform(typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
+    [VelocityFeature("Feature_ExperimentalApi")]
+    [Guids(ClassGuid = "4e9a2c71-3b85-4f10-a6d2-8c7e1f4b9a22")]
+    public sealed class TaskbarItemInfo
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        public TaskbarItemInfo() { }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.TaskbarItemProgressState ProgressState
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.Double ProgressValue
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Media.ImageSource Overlay
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Windows.Foundation.String Description
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        public Microsoft.UI.Xaml.Thickness ThumbnailClipMargin
+        {
+            get;
+            set;
+        }
+
+        [TypeTable(IsExcludedFromCore = true)]
+        [CollectionType(CollectionKind.Observable, NewCodeGenCollectionType = typeof(Windows.Foundation.Collections.IObservableVector<Microsoft.UI.Xaml.ThumbButtonInfo>))]
+        public Windows.Foundation.Collections.IObservableVector<Microsoft.UI.Xaml.ThumbButtonInfo> ThumbButtonInfos
+        {
+            get;
+            set;
+        }
     }
 
     [CodeGen(partial: true)]

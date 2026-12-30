@@ -1008,6 +1008,8 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
         ThumbButtonInfo = 989,
+        TaskbarItemInfo = 990,
+        TaskbarItemProgressState = 991,
     }
 
     // Define the stable XBF property indices
@@ -3514,6 +3516,12 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
         ThumbButtonInfo_IsEnabled = 2498,
         ThumbButtonInfo_IsInteractive = 2499,
         ThumbButtonInfo_Visibility = 2500,
+        TaskbarItemInfo_Description = 2501,
+        TaskbarItemInfo_Overlay = 2502,
+        TaskbarItemInfo_ProgressState = 2503,
+        TaskbarItemInfo_ProgressValue = 2504,
+        TaskbarItemInfo_ThumbButtonInfos = 2505,
+        TaskbarItemInfo_ThumbnailClipMargin = 2506,
     }
 
     // Define the stable XBF event indices
@@ -4069,6 +4077,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.Style, new XamlTypeInfo("Microsoft.UI.Xaml.Style", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.SystemBackdrop, new XamlTypeInfo("Microsoft.UI.Xaml.Media.SystemBackdrop", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TargetPropertyPath, new XamlTypeInfo("Microsoft.UI.Xaml.TargetPropertyPath", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.TaskbarItemInfo, new XamlTypeInfo("Microsoft.UI.Xaml.TaskbarItemInfo", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TemplateContent, new XamlTypeInfo("Microsoft.UI.Xaml.Internal.TemplateContent", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextAdapter, new XamlTypeInfo("Microsoft.UI.Xaml.Automation.Peers.TextAdapter", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextElement, new XamlTypeInfo("Microsoft.UI.Xaml.Documents.TextElement", StableXbfTypeIndex.DependencyObject, XamlTypeFlags.None) },
@@ -4746,6 +4755,7 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfTypeIndex.SweepDirection, new XamlTypeInfo("Microsoft.UI.Xaml.Media.SweepDirection", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.Symbol, new XamlTypeInfo("Microsoft.UI.Xaml.Controls.Symbol", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.SynchronizedInputType, new XamlTypeInfo("Microsoft.UI.Xaml.Automation.SynchronizedInputType", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
+            { StableXbfTypeIndex.TaskbarItemProgressState, new XamlTypeInfo("Microsoft.UI.Xaml.TaskbarItemProgressState", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextAlignment, new XamlTypeInfo("Microsoft.UI.Xaml.TextAlignment", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextDecorations, new XamlTypeInfo("Windows.UI.Text.TextDecorations", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
             { StableXbfTypeIndex.TextFormattingMode, new XamlTypeInfo("Microsoft.UI.Xaml.Media.TextFormattingMode", StableXbfTypeIndex.UnknownType, XamlTypeFlags.None) },
@@ -5118,6 +5128,12 @@ namespace Microsoft.Xaml.WidgetSpinner.Metadata
             { StableXbfPropertyIndex.TargetPropertyPath_CachedStyleSetterProperty, new XamlPropertyInfo("Microsoft.UI.Xaml.TargetPropertyPath.CachedStyleSetterProperty", StableXbfTypeIndex.DependencyPropertyProxy, StableXbfTypeIndex.TargetPropertyPath, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.TargetPropertyPath_Path, new XamlPropertyInfo("Microsoft.UI.Xaml.TargetPropertyPath.Path", StableXbfTypeIndex.PropertyPath, StableXbfTypeIndex.TargetPropertyPath, XamlPropertyFlags.IsVisualTreeProperty) },
             { StableXbfPropertyIndex.TargetPropertyPath_Target, new XamlPropertyInfo("Microsoft.UI.Xaml.TargetPropertyPath.Target", StableXbfTypeIndex.DependencyObject, StableXbfTypeIndex.TargetPropertyPath, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.TaskbarItemInfo_Description, new XamlPropertyInfo("Microsoft.UI.Xaml.TaskbarItemInfo.Description", StableXbfTypeIndex.String, StableXbfTypeIndex.TaskbarItemInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TaskbarItemInfo_Overlay, new XamlPropertyInfo("Microsoft.UI.Xaml.TaskbarItemInfo.Overlay", StableXbfTypeIndex.ImageSource, StableXbfTypeIndex.TaskbarItemInfo, XamlPropertyFlags.IsVisualTreeProperty) },
+            { StableXbfPropertyIndex.TaskbarItemInfo_ProgressState, new XamlPropertyInfo("Microsoft.UI.Xaml.TaskbarItemInfo.ProgressState", StableXbfTypeIndex.TaskbarItemProgressState, StableXbfTypeIndex.TaskbarItemInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TaskbarItemInfo_ProgressValue, new XamlPropertyInfo("Microsoft.UI.Xaml.TaskbarItemInfo.ProgressValue", StableXbfTypeIndex.Double, StableXbfTypeIndex.TaskbarItemInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TaskbarItemInfo_ThumbButtonInfos, new XamlPropertyInfo("Microsoft.UI.Xaml.TaskbarItemInfo.ThumbButtonInfos", StableXbfTypeIndex.UnknownType, StableXbfTypeIndex.TaskbarItemInfo, XamlPropertyFlags.None) },
+            { StableXbfPropertyIndex.TaskbarItemInfo_ThumbnailClipMargin, new XamlPropertyInfo("Microsoft.UI.Xaml.TaskbarItemInfo.ThumbnailClipMargin", StableXbfTypeIndex.Thickness, StableXbfTypeIndex.TaskbarItemInfo, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextAdapter_Owner, new XamlPropertyInfo("Microsoft.UI.Xaml.Automation.Peers.TextAdapter.Owner", StableXbfTypeIndex.UIElement, StableXbfTypeIndex.TextAdapter, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextElement_AccessKey, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.TextElement.AccessKey", StableXbfTypeIndex.String, StableXbfTypeIndex.TextElement, XamlPropertyFlags.None) },
             { StableXbfPropertyIndex.TextElement_AccessKeyScopeOwner, new XamlPropertyInfo("Microsoft.UI.Xaml.Documents.TextElement.AccessKeyScopeOwner", StableXbfTypeIndex.DependencyObject, StableXbfTypeIndex.TextElement, XamlPropertyFlags.None) },

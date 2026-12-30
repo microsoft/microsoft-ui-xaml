@@ -972,6 +972,7 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 #include "SvgImageSourceOpenedEventArgs.g.h"
 #include "SystemBackdrop_Partial.h"
 #include "TargetPropertyPath.g.h"
+#include "TaskbarItemInfo_Partial.h"
 #include "TemplateContent.g.h"
 #include "TextAdapter_Partial.h"
 #include "TextBoxBeforeTextChangingEventArgs.g.h"
@@ -1495,6 +1496,11 @@ static_assert(sizeof(CXamlCompositionBrush::m_fallbackColor) == sizeof(uint32_t)
 extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
 {
     // UnknownType
+    {
+        nullptr, // Core constructor
+        nullptr, // Framework constructor
+    },
+    // Windows.Foundation.Collections.IObservableVector`1[Microsoft.UI.Xaml.ThumbButtonInfo]
     {
         nullptr, // Core constructor
         nullptr, // Framework constructor
@@ -2743,6 +2749,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
     {
         &OnCoreCreateTargetPropertyPath, // Core constructor
         &ctl::CreateComObjectInstanceNoInit<DirectUI::TargetPropertyPath>, // Framework constructor
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo
+    {
+        &OnCoreCreateTaskbarItemInfo, // Core constructor
+        &ctl::CreateComObjectInstanceNoInit<DirectUI::TaskbarItemInfo>, // Framework constructor
     },
     // Microsoft.UI.Xaml.Internal.TemplateContent
     {
@@ -6389,6 +6400,11 @@ extern const MetaDataTypeActivation c_aTypeActivations[KnownTypeCount] =
         &OnCoreCreateSynchronizedInputType, // Core constructor
         nullptr, // Framework constructor
     },
+    // Microsoft.UI.Xaml.TaskbarItemProgressState
+    {
+        &OnCoreCreateTaskbarItemProgressState, // Core constructor
+        nullptr, // Framework constructor
+    },
     // Microsoft.UI.Xaml.TextAlignment
     {
         &OnCoreCreateTextAlignment, // Core constructor
@@ -8912,6 +8928,48 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.TargetPropertyPath.Target
     {
         &CTargetPropertyPath::Target, // Property method
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.Description
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.Overlay
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ProgressState
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ProgressValue
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ThumbButtonInfos
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.TaskbarItemInfo.ThumbnailClipMargin
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset

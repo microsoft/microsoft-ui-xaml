@@ -1005,6 +1005,8 @@ namespace Parser
         CollectionViewSortDirection = 987,
         CollectionViewStringComparison = 988,
         ThumbButtonInfo = 989,
+        TaskbarItemInfo = 990,
+        TaskbarItemProgressState = 991,
     };
 
     enum class StableXbfPropertyIndex: UINT16
@@ -3510,6 +3512,12 @@ namespace Parser
         ThumbButtonInfo_IsEnabled = 2498,
         ThumbButtonInfo_IsInteractive = 2499,
         ThumbButtonInfo_Visibility = 2500,
+        TaskbarItemInfo_Description = 2501,
+        TaskbarItemInfo_Overlay = 2502,
+        TaskbarItemInfo_ProgressState = 2503,
+        TaskbarItemInfo_ProgressValue = 2504,
+        TaskbarItemInfo_ThumbButtonInfos = 2505,
+        TaskbarItemInfo_ThumbnailClipMargin = 2506,
     };
 
     enum class StableEventIndex: UINT16
@@ -3859,7 +3867,7 @@ namespace Parser
         ThumbButtonInfo_Click = 342,
     };
 
-    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::ThumbButtonInfo) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::ThumbButtonInfo_Visibility) + 1;
+    static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::TaskbarItemProgressState) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::TaskbarItemInfo_ThumbnailClipMargin) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::ThumbButtonInfo_Click) + 1;
 }

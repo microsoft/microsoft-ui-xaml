@@ -1008,11 +1008,14 @@ namespace Parser
         KnownTypeIndex::CollectionViewSortDirection,
         KnownTypeIndex::CollectionViewStringComparison,
         KnownTypeIndex::ThumbButtonInfo,
+        KnownTypeIndex::TaskbarItemInfo,
+        KnownTypeIndex::TaskbarItemProgressState,
     };
 
     // Map known type indexes to stable Xbf type indexes
     extern const StableXbfTypeIndex c_aKnownTypeToStableXbfType[KnownTypeCount] =
     {
+        StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::UnknownType,
@@ -1263,6 +1266,7 @@ namespace Parser
         StableXbfTypeIndex::UnknownType,
         StableXbfTypeIndex::SystemBackdrop,
         StableXbfTypeIndex::TargetPropertyPath,
+        StableXbfTypeIndex::TaskbarItemInfo,
         StableXbfTypeIndex::TemplateContent,
         StableXbfTypeIndex::TextAdapter,
         StableXbfTypeIndex::UnknownType,
@@ -1992,6 +1996,7 @@ namespace Parser
         StableXbfTypeIndex::SweepDirection,
         StableXbfTypeIndex::Symbol,
         StableXbfTypeIndex::SynchronizedInputType,
+        StableXbfTypeIndex::TaskbarItemProgressState,
         StableXbfTypeIndex::TextAlignment,
         StableXbfTypeIndex::TextDecorations,
         StableXbfTypeIndex::TextFormattingMode,
@@ -4525,6 +4530,12 @@ namespace Parser
         KnownPropertyIndex::ThumbButtonInfo_IsEnabled,
         KnownPropertyIndex::ThumbButtonInfo_IsInteractive,
         KnownPropertyIndex::ThumbButtonInfo_Visibility,
+        KnownPropertyIndex::TaskbarItemInfo_Description,
+        KnownPropertyIndex::TaskbarItemInfo_Overlay,
+        KnownPropertyIndex::TaskbarItemInfo_ProgressState,
+        KnownPropertyIndex::TaskbarItemInfo_ProgressValue,
+        KnownPropertyIndex::TaskbarItemInfo_ThumbButtonInfos,
+        KnownPropertyIndex::TaskbarItemInfo_ThumbnailClipMargin,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4871,6 +4882,12 @@ namespace Parser
         StableXbfPropertyIndex::TargetPropertyPath_CachedStyleSetterProperty,
         StableXbfPropertyIndex::TargetPropertyPath_Path,
         StableXbfPropertyIndex::TargetPropertyPath_Target,
+        StableXbfPropertyIndex::TaskbarItemInfo_Description,
+        StableXbfPropertyIndex::TaskbarItemInfo_Overlay,
+        StableXbfPropertyIndex::TaskbarItemInfo_ProgressState,
+        StableXbfPropertyIndex::TaskbarItemInfo_ProgressValue,
+        StableXbfPropertyIndex::TaskbarItemInfo_ThumbButtonInfos,
+        StableXbfPropertyIndex::TaskbarItemInfo_ThumbnailClipMargin,
         StableXbfPropertyIndex::TextAdapter_Owner,
         StableXbfPropertyIndex::TextElement_AccessKey,
         StableXbfPropertyIndex::TextElement_AccessKeyScopeOwner,
