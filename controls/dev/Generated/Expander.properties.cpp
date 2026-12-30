@@ -125,7 +125,7 @@ void ExpanderProperties::OnIsExpandedPropertyChanged(
 
 void ExpanderProperties::ExpandDirection(winrt::ExpandDirection const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<Expander*>(this)->SetValue(s_ExpandDirectionProperty, ValueHelper<winrt::ExpandDirection>::BoxValueIfNecessary(value));
     }
@@ -138,7 +138,7 @@ winrt::ExpandDirection ExpanderProperties::ExpandDirection()
 
 void ExpanderProperties::Header(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<Expander*>(this)->SetValue(s_HeaderProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -151,7 +151,7 @@ winrt::IInspectable ExpanderProperties::Header()
 
 void ExpanderProperties::HeaderTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<Expander*>(this)->SetValue(s_HeaderTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }
@@ -164,7 +164,7 @@ winrt::DataTemplate ExpanderProperties::HeaderTemplate()
 
 void ExpanderProperties::HeaderTemplateSelector(winrt::DataTemplateSelector const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<Expander*>(this)->SetValue(s_HeaderTemplateSelectorProperty, ValueHelper<winrt::DataTemplateSelector>::BoxValueIfNecessary(value));
     }
@@ -177,7 +177,7 @@ winrt::DataTemplateSelector ExpanderProperties::HeaderTemplateSelector()
 
 void ExpanderProperties::IsExpanded(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<Expander*>(this)->SetValue(s_IsExpandedProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -190,7 +190,7 @@ bool ExpanderProperties::IsExpanded()
 
 void ExpanderProperties::TemplateSettings(winrt::ExpanderTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<Expander*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::ExpanderTemplateSettings>::BoxValueIfNecessary(value));
     }

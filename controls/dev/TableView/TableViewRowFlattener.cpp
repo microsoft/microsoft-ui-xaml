@@ -914,7 +914,10 @@ std::vector<TableViewRowFlattener::GroupSlice> TableViewRowFlattener::ReadGroupS
         slices.reserve(groups.size());
         for (auto const& group : groups)
         {
-            GroupSlice slice{ group.Identity, group.Key, group.KeyIdentity };
+            GroupSlice slice;
+            slice.Identity = group.Identity;
+            slice.Key = group.Key;
+            slice.KeyIdentity = group.KeyIdentity;
             slice.Group = group.Object;
             slice.InnerGroup = group.Inner;
             if (group.Items)

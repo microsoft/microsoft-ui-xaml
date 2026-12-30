@@ -92,7 +92,7 @@ void InfoBadgeProperties::OnValuePropertyChanged(
 
 void InfoBadgeProperties::IconSource(winrt::IconSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBadge*>(this)->SetValue(s_IconSourceProperty, ValueHelper<winrt::IconSource>::BoxValueIfNecessary(value));
     }
@@ -105,7 +105,7 @@ winrt::IconSource InfoBadgeProperties::IconSource()
 
 void InfoBadgeProperties::TemplateSettings(winrt::InfoBadgeTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBadge*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::InfoBadgeTemplateSettings>::BoxValueIfNecessary(value));
     }
@@ -118,7 +118,7 @@ winrt::InfoBadgeTemplateSettings InfoBadgeProperties::TemplateSettings()
 
 void InfoBadgeProperties::Value(int value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<InfoBadge*>(this)->SetValue(s_ValueProperty, ValueHelper<int>::BoxValueIfNecessary(value));
     }

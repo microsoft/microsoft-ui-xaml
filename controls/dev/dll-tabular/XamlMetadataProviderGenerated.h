@@ -11,11 +11,14 @@
 namespace {
 
 template <typename Factory>
+Factory GetFactory(_In_ PCWSTR typeName);
+
+template <typename Factory>
 winrt::IInspectable ActivateInstanceWithFactory(_In_ PCWSTR typeName)
 {
     auto factory = GetFactory<Factory>(typeName);
     winrt::IInspectable inner;
-    return factory.as<Factory>().CreateInstance(nullptr, inner);
+    return factory.template as<Factory>().CreateInstance(nullptr, inner);
 }
 
 template <typename Factory>

@@ -28,6 +28,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates supported UIA patterns for Button..")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyAutomationNameWithLabelAndContent)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the automation name of an AppBarButton is AutomationProperties.Name, else the name of its LabeledBy element, else its Label, and that the text of its Content is only used without a Label.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyHasNoUIAControlChildren)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that AppBarButton does not report any UIA children that are control elements.")
         END_TEST_METHOD()

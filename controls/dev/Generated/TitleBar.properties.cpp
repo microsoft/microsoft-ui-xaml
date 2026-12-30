@@ -275,7 +275,7 @@ void TitleBarProperties::OnTitlePropertyChanged(
 
 void TitleBarProperties::AutoRefreshDragRegions(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_AutoRefreshDragRegionsProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -288,7 +288,7 @@ bool TitleBarProperties::AutoRefreshDragRegions()
 
 void TitleBarProperties::Content(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_ContentProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -301,7 +301,7 @@ winrt::UIElement TitleBarProperties::Content()
 
 void TitleBarProperties::IconSource(winrt::IconSource const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_IconSourceProperty, ValueHelper<winrt::IconSource>::BoxValueIfNecessary(value));
     }
@@ -314,7 +314,7 @@ winrt::IconSource TitleBarProperties::IconSource()
 
 void TitleBarProperties::IsBackButtonEnabled(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_IsBackButtonEnabledProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -327,7 +327,7 @@ bool TitleBarProperties::IsBackButtonEnabled()
 
 void TitleBarProperties::IsBackButtonVisible(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_IsBackButtonVisibleProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -351,7 +351,7 @@ winrt::IReference<bool> TitleBarProperties::GetIsDragRegion(winrt::UIElement con
 
 void TitleBarProperties::IsPaneToggleButtonVisible(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_IsPaneToggleButtonVisibleProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -364,7 +364,7 @@ bool TitleBarProperties::IsPaneToggleButtonVisible()
 
 void TitleBarProperties::LeftHeader(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_LeftHeaderProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -377,7 +377,7 @@ winrt::UIElement TitleBarProperties::LeftHeader()
 
 void TitleBarProperties::RightHeader(winrt::UIElement const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_RightHeaderProperty, ValueHelper<winrt::UIElement>::BoxValueIfNecessary(value));
     }
@@ -390,7 +390,7 @@ winrt::UIElement TitleBarProperties::RightHeader()
 
 void TitleBarProperties::Subtitle(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_SubtitleProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -403,7 +403,7 @@ winrt::hstring TitleBarProperties::Subtitle()
 
 void TitleBarProperties::TemplateSettings(winrt::TitleBarTemplateSettings const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_TemplateSettingsProperty, ValueHelper<winrt::TitleBarTemplateSettings>::BoxValueIfNecessary(value));
     }
@@ -416,7 +416,7 @@ winrt::TitleBarTemplateSettings TitleBarProperties::TemplateSettings()
 
 void TitleBarProperties::Title(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<TitleBar*>(this)->SetValue(s_TitleProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }

@@ -83,6 +83,10 @@ _Check_return_ HRESULT PageNode::RemoveElement(
 
     IFC_RETURN(RemoveElement(pContainer, elementIndex));
 
+    // Another page may have taken the element to format a line that then didn't fit there. The element still belongs to
+    // this page, so this page must host it again even if its own break and size didn't change.
+    InvalidateMeasure();
+
     return S_OK;
 }
 
@@ -349,7 +353,151 @@ void PageNode::OnChildDesiredSizeChanged(_In_ CUIElement* pChild)
     InvalidateMeasure();
 }
 
+void PageNode::InvalidateMeasure()
+{
+    m_shouldKeepElements = false;
+    BlockNode::InvalidateMeasure();
+}
+
+void PageNode::InvalidateMeasureKeepingElements()
+{
+    if (!IsMeasureInProgress() && !IsMeasureDirty())
+    {
+        InvalidateMeasure();
+        m_shouldKeepElements = true;
+    }
+}
+
+_Check_return_ HRESULT PageNode::SetClippedLine(uint32_t paragraphLength, float availableWidth, float height)
+{
+    CBlockCollection* pBlocks = do_pointer_cast<CBlockCollection>(m_pElement);
+    const uint32_t lineStart = GetStartPosition() + m_length + paragraphLength;
+
+    m_clippedLine = ClippedLine{ availableWidth, height };
+
+    // Elements are added in content order, so the line's elements are the last ones.
+    for (uint32_t i = m_embeddedElements.size(); i > 0; --i)
+    {
+        CInlineUIContainer* pContainer = m_embeddedElements[i - 1].pContainer;
+        bool found = false;
+        uint32_t offset = 0;
+        IFC_RETURN(pBlocks->GetElementEdgeOffset(pContainer, ElementStart, &offset, &found));
+        if (offset < lineStart)
+        {
+            break;
+        }
+
+        ClippedElement element = { xref::get_weakref(pContainer) };
+        pContainer->GetChildLayoutCache(&element.size.width, &element.size.height, &element.baseline);
+        m_clippedLine->elements.push_back(std::move(element));
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT PageNode::HasReachedPreviousEnd(
+    uint32_t paragraphLength,
+    _In_ const XSIZEF& availableSize,
+    float lineOffset,
+    _Out_ bool* pHasReachedEnd)
+{
+    *pHasReachedEnd = false;
+    if (!m_isKeepingElements || m_length + paragraphLength != m_previousLength)
+    {
+        return S_OK;
+    }
+
+    // The line still doesn't fit if its previous height doesn't fit and none of its elements can be shorter here now. An
+    // element's size on the page that hosts it shows that if its width is the same, it is at least as tall in this page's
+    // room, and its baseline is where it was or at its bottom. Otherwise the line has to be formatted to find out.
+    bool mayFit = !m_clippedLine
+        || availableSize.width != m_clippedLine->availableWidth
+        || lineOffset + m_clippedLine->height <= availableSize.height;
+    if (m_clippedLine)
+    {
+        bool isAnyElementHosted = false;
+        for (const auto& element : m_clippedLine->elements)
+        {
+            auto pContainer = element.container.lock();
+            if (!pContainer || !pContainer->GetCachedHost())
+            {
+                mayFit = true;
+                continue;
+            }
+            isAnyElementHosted = true;
+
+            CUIElement* pChild = pContainer->m_pChild;
+            if (!pChild->HasLayoutStorage() || pChild->GetRequiresMeasure())
+            {
+                mayFit = true;
+                continue;
+            }
+
+            float baseline;
+            IFC_RETURN(BlockLayoutHelpers::GetElementBaseline(pChild, &baseline));
+            const XSIZEF size = pChild->DesiredSize;
+            const bool isBaselineAtBottom = baseline == size.height && element.baseline == element.size.height;
+            if (size.width != element.size.width
+                || MIN(size.height, availableSize.height) < element.size.height
+                || (baseline != element.baseline && !isBaselineAtBottom))
+            {
+                mayFit = true;
+            }
+        }
+
+        if (!isAnyElementHosted)
+        {
+            // Formatting the line doesn't take elements from another page, so there is no need to stop before it.
+            m_isKeepingElements = false;
+            return S_OK;
+        }
+    }
+
+    m_mayPageBreakMove = mayFit;
+    *pHasReachedEnd = true;
+    return S_OK;
+}
+
 _Check_return_ HRESULT PageNode::MeasureCore(
+    _In_ XSIZEF availableSize,
+    _In_ XUINT32 blockMaxLines,
+    _In_ bool allowEmptyContent,
+    _In_ bool measureBottomless,
+    _In_ bool suppressTopMargin,
+    _In_opt_ BlockNodeBreak *pPreviousBreak
+    )
+{
+    const bool keepElements = m_shouldKeepElements && !IsContentDirty() && GetStartPosition() == m_previousStartPosition;
+    m_shouldKeepElements = false;
+    m_previousStartPosition = GetStartPosition();
+
+    if (keepElements)
+    {
+        m_previousLength = m_length;
+        m_mayPageBreakMove = false;
+        m_isKeepingElements = true;
+        const HRESULT hr = MeasureContent(availableSize, blockMaxLines, allowEmptyContent, measureBottomless, suppressTopMargin, pPreviousBreak);
+        m_isKeepingElements = false;
+        IFC_RETURN(hr);
+
+        if (!m_mayPageBreakMove && m_length == m_previousLength)
+        {
+            return S_OK;
+        }
+
+        // InvalidateMeasure does nothing while this page is being measured, so invalidate the paragraphs directly.
+        for (BlockNode* pChild = GetFirstChild(); pChild != nullptr; pChild = pChild->GetNext())
+        {
+            pChild->InvalidateMeasure();
+        }
+    }
+
+    m_clippedLine.reset();
+    IFC_RETURN(MeasureContent(availableSize, blockMaxLines, allowEmptyContent, measureBottomless, suppressTopMargin, pPreviousBreak));
+    return S_OK;
+}
+
+_Check_return_ HRESULT PageNode::MeasureContent(
     _In_ XSIZEF availableSize,
     _In_ XUINT32 blockMaxLines,
     _In_ bool allowEmptyContent,
@@ -388,7 +536,7 @@ _Check_return_ HRESULT PageNode::MeasureCore(
         m_firstChildIndex = 0;
         ClearEmbeddedElements();
     }
-    else if (IsMeasureDirty())
+    else if (IsMeasureDirty() && !m_isKeepingElements)
     {
         ClearEmbeddedElements();
     }
