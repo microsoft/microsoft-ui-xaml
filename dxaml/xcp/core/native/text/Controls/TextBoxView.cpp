@@ -4,6 +4,7 @@
 #include "precomp.h"
 #include "TextBoxView.h"
 #include "TextBoxBase.h"
+#include "TextBox.h"
 #include "HWRenderTarget.h"
 #include "TextBoxHelpers.h"
 #include "WinTextCore.h"
@@ -153,6 +154,7 @@ CTextBoxView::CTextBoxView(_In_ CCoreServices *pCore)
 
     m_rCaretBlinkingPeriod = 1.0f; // Init with a safe value
     m_fCaretTimeoutEnabled = FALSE;
+    m_useMeasureClientRect = FALSE;
     m_fInheritedPropertiesDirty = FALSE;
     m_isDMActive = FALSE;
     m_canShowCaret = FALSE;
@@ -926,6 +928,12 @@ Cleanup:
 //---------------------------------------------------------------------------
 HRESULT CTextBoxView::TxGetClientRect(_Out_ XRECT_RB *pClientRect)
 {
+    if (m_useMeasureClientRect)
+    {
+        *pClientRect = m_measureClientRect;
+        return S_OK;
+    }
+
     pClientRect->left = 0;
     pClientRect->top = 0;
     pClientRect->right = XcpCeiling(m_scrollData.ExtentWidth);
@@ -1476,6 +1484,203 @@ _Check_return_ HRESULT CTextBoxView::GetBaselineOffset(_Out_ XFLOAT *pBaselineOf
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
+//      Computes the height of a single line of text in DIPs using the resolved
+//      font face metrics and scaled font size. Used as the fallback line height
+//      for empty text or unoccupied lines beyond the laid-out line count.
+//
+//---------------------------------------------------------------------------
+_Check_return_ HRESULT CTextBoxView::GetSingleLineHeight(_Out_ XFLOAT *pLineHeight)
+{
+    *pLineHeight = 0.0f;
+
+    IFC_RETURN(EnsureTextFormattingForRead());
+
+    const TextFormatting* pTextFormatting = nullptr;
+    IFC_RETURN(GetTextFormatting(&pTextFormatting));
+
+    const XFLOAT scaledFontSize = pTextFormatting->GetScaledFontSize(GetContext()->GetFontScale());
+    XFLOAT lineSpacing = 0.0f;
+
+    if (pTextFormatting->m_pFontFamily != nullptr)
+    {
+        xstring_ptr strFontFamilyName;
+        if (SUCCEEDED(pTextFormatting->m_pFontFamily->get_Source(&strFontFamilyName)) && !strFontFamilyName.IsNullOrEmpty())
+        {
+            CSharedName* pSharedName = nullptr;
+            CTypefaceCollection* pFontCollection = nullptr;
+            CCompositeFontFamily* pCompositeFontFamily = nullptr;
+            IPALUri* pBaseUri = GetBaseUri();
+
+            auto cleanup = wil::scope_exit([&]
+            {
+                ReleaseInterface(pSharedName);
+                ReleaseInterface(pFontCollection);
+                ReleaseInterface(pBaseUri);
+            });
+
+            if (SUCCEEDED(CSharedName::Create(strFontFamilyName.GetCount(), strFontFamilyName.GetBuffer(), &pSharedName)) &&
+                SUCCEEDED(GetSystemFontCollection(&pFontCollection)) &&
+                SUCCEEDED(pFontCollection->LookupCompositeFontFamily(pSharedName, pBaseUri, &pCompositeFontFamily)) &&
+                pCompositeFontFamily != nullptr)
+            {
+                CFontFaceCriteria fontFaceCriteria(
+                    static_cast<XUINT32>(pTextFormatting->m_nFontWeight),
+                    static_cast<XUINT32>(pTextFormatting->m_nFontStyle),
+                    static_cast<XUINT32>(pTextFormatting->m_nFontStretch),
+                    0.0f);
+
+                wrl::ComPtr<PALText::IFontFace> pFontFace;
+                XUINT32 mappedLength = 0;
+                XFLOAT mappedScale = 1.0f;
+                static const WCHAR sampleChar = L' ';
+                if (SUCCEEDED(pCompositeFontFamily->MapCharacters(
+                        &sampleChar,
+                        1,
+                        pTextFormatting->GetResolvedLanguageStringNoRef().GetBuffer(),
+                        pTextFormatting->GetResolvedLanguageListStringNoRef().GetBuffer(),
+                        nullptr,
+                        fontFaceCriteria,
+                        &pFontFace,
+                        &mappedLength,
+                        &mappedScale)) && pFontFace != nullptr)
+                {
+                    DWRITE_FONT_METRICS fontMetrics{};
+                    static_cast<DWriteFontFace*>(pFontFace.Get())->GetFontFace()->GetMetrics(&fontMetrics);
+                    if (fontMetrics.designUnitsPerEm > 0)
+                    {
+                        const XFLOAT rawSpacing = static_cast<XFLOAT>(fontMetrics.ascent + fontMetrics.descent + fontMetrics.lineGap)
+                            / static_cast<XFLOAT>(fontMetrics.designUnitsPerEm);
+                        lineSpacing = rawSpacing * mappedScale;
+                    }
+                }
+
+                if (lineSpacing <= 0.0f)
+                {
+                    IFC_RETURN(pCompositeFontFamily->GetLineMetrics(nullptr, &lineSpacing, nullptr));
+                }
+            }
+        }
+    }
+
+    if (lineSpacing <= 0.0f)
+    {
+        lineSpacing = 1.2f;
+    }
+
+    *pLineHeight = lineSpacing * scaledFontSize;
+    return S_OK;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Synopsis:
+//      Queries RichEdit's actual laid-out line count and the vertical height
+//      spanning the first min(totalLines, maxLineCount) lines. Using RichEdit's
+//      own line metrics prevents clipping when fallback fonts (e.g. CJK or emoji)
+//      produce lines taller than the primary font's space glyph metrics.
+//
+//---------------------------------------------------------------------------
+_Check_return_ HRESULT CTextBoxView::TryGetLaidOutLinesHeight(
+    _In_ XFLOAT availableWidth,
+    _In_ XINT32 maxLineCount,
+    _Out_ XINT32* pTotalLineCount,
+    _Out_ XFLOAT* pHeight
+    )
+{
+    *pTotalLineCount = 0;
+    *pHeight = 0.0f;
+
+    if (maxLineCount <= 0 || m_pTextControl == nullptr || m_pTextControl->GetTextServices() == nullptr)
+    {
+        return S_OK;
+    }
+
+    const bool isWrapping = m_pTextControl->GetTextWrapping() == DirectUI::TextWrapping::Wrap;
+    const XFLOAT clientWidth = (isWrapping && _finite(availableWidth))
+        ? MAX(availableWidth, 1.0f)
+        : MAX(m_requestedSize.width, 1.0f);
+    const XFLOAT clientHeight = MAX(m_requestedSize.height, 1.0f);
+
+    const XRECT_RB targetRect = { 0, 0, XcpCeiling(clientWidth), XcpCeiling(clientHeight) };
+    const bool hasEmptyExtent = m_scrollData.ExtentWidth <= 0.0f || m_scrollData.ExtentHeight <= 0.0f;
+    // Height alone does not change RichEdit line breaks; skip temporary CLIENTRECT/EXTENT churn
+    // while typing once RichEdit has a non-empty extent and the wrapping width is unchanged.
+    const bool needsClientRectUpdate = hasEmptyExtent ||
+        (isWrapping && XcpCeiling(m_scrollData.ExtentWidth) != targetRect.right);
+
+    auto restoreClientRect = wil::scope_exit([&]
+    {
+        if (m_useMeasureClientRect)
+        {
+            m_useMeasureClientRect = FALSE;
+            if (m_scrollData.ExtentWidth > 0.0f && m_scrollData.ExtentHeight > 0.0f)
+            {
+                IGNOREHR(m_pTextControl->GetTextServices()->OnTxPropertyBitsChange(
+                    TXTBIT_CLIENTRECTCHANGE | TXTBIT_EXTENTCHANGE,
+                    TXTBIT_CLIENTRECTCHANGE | TXTBIT_EXTENTCHANGE));
+            }
+        }
+    });
+
+    if (needsClientRectUpdate)
+    {
+        m_measureClientRect = targetRect;
+        m_useMeasureClientRect = TRUE;
+        IGNOREHR(m_pTextControl->GetTextServices()->OnTxPropertyBitsChange(
+            TXTBIT_CLIENTRECTCHANGE | TXTBIT_EXTENTCHANGE,
+            TXTBIT_CLIENTRECTCHANGE | TXTBIT_EXTENTCHANGE));
+    }
+
+    LRESULT lineCountResult = 0;
+    if (FAILED(m_pTextControl->GetTextServices()->TxSendMessage(EM_GETLINECOUNT, 0, 0, &lineCountResult)) ||
+        lineCountResult <= 0)
+    {
+        return S_OK;
+    }
+
+    const XINT32 totalLines = static_cast<XINT32>(lineCountResult);
+    *pTotalLineCount = totalLines;
+
+    if (maxLineCount >= totalLines)
+    {
+        *pHeight = m_requestedSize.height;
+        return S_OK;
+    }
+
+    LRESULT lastLineCharIndex = 0;
+    if (FAILED(m_pTextControl->GetTextServices()->TxSendMessage(
+            EM_LINEINDEX,
+            static_cast<WPARAM>(maxLineCount - 1),
+            0,
+            &lastLineCharIndex)) ||
+        lastLineCharIndex < 0)
+    {
+        return S_OK;
+    }
+
+    wrl::ComPtr<ITextDocument2> spDocument;
+    wrl::ComPtr<ITextRange2> spFirstRange;
+    wrl::ComPtr<ITextRange2> spLastRange;
+    if (SUCCEEDED(m_pTextControl->GetDocument(&spDocument)) && spDocument != nullptr &&
+        SUCCEEDED(spDocument->Range2(0, 0, &spFirstRange)) && spFirstRange != nullptr &&
+        SUCCEEDED(spDocument->Range2(static_cast<long>(lastLineCharIndex), static_cast<long>(lastLineCharIndex), &spLastRange)) && spLastRange != nullptr)
+    {
+        long topX = 0, topY = 0;
+        long bottomX = 0, bottomY = 0;
+        if (SUCCEEDED(spFirstRange->GetPoint(tomClientCoord | tomAllowOffClient | TA_LEFT | TA_TOP, &topX, &topY)) &&
+            SUCCEEDED(spLastRange->GetPoint(tomClientCoord | tomAllowOffClient | TA_LEFT | TA_BOTTOM, &bottomX, &bottomY)) &&
+            bottomY > topY)
+        {
+            *pHeight = static_cast<XFLOAT>(bottomY - topY);
+        }
+    }
+
+    return S_OK;
+}
+
+//---------------------------------------------------------------------------
+//
+//  Synopsis:
 //      Sets the TextBoxBase that contains this view.
 //
 //---------------------------------------------------------------------------
@@ -1692,6 +1897,101 @@ _Check_return_ HRESULT CTextBoxView::MeasureOverride(
     desiredSize.width = MIN(availableSize.width, m_requestedSize.width);
 
     desiredSize.height = MIN(availableSize.height, m_requestedSize.height);
+
+    // Apply TextBox.MinLines / MaxLines constraints (zero-overhead fast path when unset).
+    if (m_pTextControl->GetTypeIndex() == KnownTypeIndex::TextBox)
+    {
+        auto* pTextBox = static_cast<CTextBox*>(m_pTextControl);
+        if (pTextBox->ShouldApplyMinMaxLines())
+        {
+            XFLOAT singleLineHeight = 0.0f;
+            IFC_RETURN(GetSingleLineHeight(&singleLineHeight));
+            const bool isEmpty = m_pTextControl->IsEmpty();
+            if (isEmpty && m_requestedSize.height > 0.0f)
+            {
+                singleLineHeight = m_requestedSize.height;
+            }
+
+            if (singleLineHeight > 0.0f)
+            {
+                const XINT32 minLines = pTextBox->GetMinLines();
+                const XINT32 maxLines = pTextBox->GetMaxLines();
+                // Match WinUI GetMinMax convention: MinLines takes precedence when MaxLines < MinLines.
+                const XINT32 effectiveMaxLines = MAX(minLines, maxLines);
+
+                XINT32 laidOutLineCount = 0;
+                XFLOAT laidOutMaxHeight = 0.0f;
+                if (!isEmpty)
+                {
+                    const XINT32 queryLines = effectiveMaxLines < INT_MAX ? effectiveMaxLines : minLines;
+                    IFC_RETURN(TryGetLaidOutLinesHeight(availableSize.width, queryLines, &laidOutLineCount, &laidOutMaxHeight));
+                }
+
+                if (minLines > 1)
+                {
+                    double minHeightD = 0.0;
+                    if (!isEmpty && laidOutLineCount > 0 && laidOutLineCount < minLines)
+                    {
+                        minHeightD = static_cast<double>(m_requestedSize.height) +
+                            static_cast<double>(singleLineHeight) * static_cast<double>(minLines - laidOutLineCount);
+                    }
+                    else if (!isEmpty && laidOutLineCount >= minLines)
+                    {
+                        // Existing laid-out text already satisfies minLines.
+                        minHeightD = static_cast<double>(m_requestedSize.height);
+                    }
+                    else
+                    {
+                        minHeightD = static_cast<double>(singleLineHeight) * static_cast<double>(minLines);
+                    }
+
+                    const XFLOAT minViewHeight = minHeightD >= static_cast<double>(XFLOAT_MAX)
+                        ? XFLOAT_MAX
+                        : ceilf(static_cast<XFLOAT>(minHeightD));
+                    desiredSize.height = MAX(desiredSize.height, MIN(availableSize.height, minViewHeight));
+                }
+
+                if (effectiveMaxLines < INT_MAX)
+                {
+                    double maxHeightD = 0.0;
+                    if (!isEmpty && laidOutLineCount > 0 && laidOutMaxHeight > 0.0f)
+                    {
+                        if (laidOutLineCount >= effectiveMaxLines)
+                        {
+                            maxHeightD = static_cast<double>(laidOutMaxHeight);
+                        }
+                        else
+                        {
+                            maxHeightD = static_cast<double>(laidOutMaxHeight) +
+                                static_cast<double>(singleLineHeight) * static_cast<double>(effectiveMaxLines - laidOutLineCount);
+                        }
+                    }
+                    else
+                    {
+                        maxHeightD = static_cast<double>(singleLineHeight) * static_cast<double>(effectiveMaxLines);
+                    }
+
+                    const XFLOAT maxViewHeight = maxHeightD >= static_cast<double>(XFLOAT_MAX)
+                        ? XFLOAT_MAX
+                        : ceilf(static_cast<XFLOAT>(maxHeightD));
+                    desiredSize.height = MIN(desiredSize.height, maxViewHeight);
+                    pTextBox->SetCachedMaxViewHeight(maxViewHeight);
+                }
+                else
+                {
+                    pTextBox->SetCachedMaxViewHeight(XFLOAT_INF);
+                }
+            }
+            else
+            {
+                pTextBox->SetCachedMaxViewHeight(XFLOAT_INF);
+            }
+        }
+        else
+        {
+            pTextBox->SetCachedMaxViewHeight(XFLOAT_INF);
+        }
+    }
 
     if (m_spCaretElement)
     {

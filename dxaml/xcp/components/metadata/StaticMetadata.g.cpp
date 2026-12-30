@@ -18716,7 +18716,7 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         167, // First enter property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
         154, // First render property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
         166, // First object property = Microsoft.UI.Xaml.Controls.TextBox.InputScope
-        201, // Property slot count
+        203, // Property slot count
     },
     // Microsoft.UI.Xaml.Internal.TextBoxBase
     {
@@ -35317,6 +35317,22 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::TextBox, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
+    // Microsoft.UI.Xaml.Controls.TextBox.MaxLines
+    {
+        KnownPropertyIndex::TextBox_MaxLines, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::TextBox, // Declaring type
+        KnownTypeIndex::TextBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.Controls.TextBox.MinLines
+    {
+        KnownPropertyIndex::TextBox_MinLines, // Index name
+        KnownTypeIndex::Int32, // Property type
+        KnownTypeIndex::TextBox, // Declaring type
+        KnownTypeIndex::TextBox, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::AffectMeasure) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
     // Microsoft.UI.Xaml.Controls.TextBox.PlaceholderForeground
     {
         KnownPropertyIndex::TextBox_PlaceholderForeground, // Index name
@@ -40345,7 +40361,9 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::TextBox_IsTelemetryCollectionEnabled, // TextBox_IsSpellCheckEnabled
     KnownPropertyIndex::TextBox_IsTextPredictionEnabled, // TextBox_IsTelemetryCollectionEnabled
     KnownPropertyIndex::TextBox_MaxLength, // TextBox_IsTextPredictionEnabled
-    KnownPropertyIndex::TextBox_PlaceholderForeground, // TextBox_MaxLength
+    KnownPropertyIndex::TextBox_MaxLines, // TextBox_MaxLength
+    KnownPropertyIndex::TextBox_MinLines, // TextBox_MaxLines
+    KnownPropertyIndex::TextBox_PlaceholderForeground, // TextBox_MinLines
     KnownPropertyIndex::TextBox_PlaceholderText, // TextBox_PlaceholderForeground
     KnownPropertyIndex::TextBox_PreventEditFocusLoss, // TextBox_PlaceholderText
     KnownPropertyIndex::TextBox_PreventKeyboardDisplayOnProgrammaticFocus, // TextBox_PreventEditFocusLoss
@@ -42323,24 +42341,26 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     180, // TextBox_IsTelemetryCollectionEnabled
     181, // TextBox_IsTextPredictionEnabled
     182, // TextBox_MaxLength
-    183, // TextBox_PlaceholderForeground
-    184, // TextBox_PlaceholderText
-    185, // TextBox_PreventEditFocusLoss
-    186, // TextBox_PreventKeyboardDisplayOnProgrammaticFocus
-    187, // TextBox_ProofingMenuFlyout
-    188, // TextBox_SelectedText
-    189, // TextBox_SelectionFlyout
-    190, // TextBox_SelectionHighlightColor
-    191, // TextBox_SelectionHighlightColorWhenNotFocused
-    192, // TextBox_SelectionLength
-    193, // TextBox_SelectionStart
-    194, // TextBox_Text
-    195, // TextBox_TextAlignment
-    196, // TextBox_TextReadingOrder
-    197, // TextBox_TextWrapping
-    198, // TextBox_ValidationCommand
-    199, // TextBox_ValidationContext
-    200, // TextBox_ValidationErrors
+    183, // TextBox_MaxLines
+    184, // TextBox_MinLines
+    185, // TextBox_PlaceholderForeground
+    186, // TextBox_PlaceholderText
+    187, // TextBox_PreventEditFocusLoss
+    188, // TextBox_PreventKeyboardDisplayOnProgrammaticFocus
+    189, // TextBox_ProofingMenuFlyout
+    190, // TextBox_SelectedText
+    191, // TextBox_SelectionFlyout
+    192, // TextBox_SelectionHighlightColor
+    193, // TextBox_SelectionHighlightColorWhenNotFocused
+    194, // TextBox_SelectionLength
+    195, // TextBox_SelectionStart
+    196, // TextBox_Text
+    197, // TextBox_TextAlignment
+    198, // TextBox_TextReadingOrder
+    199, // TextBox_TextWrapping
+    200, // TextBox_ValidationCommand
+    201, // TextBox_ValidationContext
+    202, // TextBox_ValidationErrors
     160, // Thumb_IsDragging
     142, // TickBar_Fill
     160, // TimePicker_ClockIdentifier
@@ -44300,6 +44320,8 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"IsTelemetryCollectionEnabled"),
     XSTRING_PTR_STORAGE(L"IsTextPredictionEnabled"),
     XSTRING_PTR_STORAGE(L"MaxLength"),
+    XSTRING_PTR_STORAGE(L"MaxLines"),
+    XSTRING_PTR_STORAGE(L"MinLines"),
     XSTRING_PTR_STORAGE(L"PlaceholderForeground"),
     XSTRING_PTR_STORAGE(L"PlaceholderText"),
     XSTRING_PTR_STORAGE(L"PreventEditFocusLoss"),

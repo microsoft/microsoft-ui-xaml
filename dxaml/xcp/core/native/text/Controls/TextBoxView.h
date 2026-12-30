@@ -154,6 +154,12 @@ public:
         XFLOAT zCumulativeFactor);
 
     _Check_return_ HRESULT GetBaselineOffset(_Out_ XFLOAT *pBaselineOffset);
+    _Check_return_ HRESULT GetSingleLineHeight(_Out_ XFLOAT *pLineHeight);
+    _Check_return_ HRESULT TryGetLaidOutLinesHeight(
+        _In_ XFLOAT availableWidth,
+        _In_ XINT32 maxLineCount,
+        _Out_ XINT32* pTotalLineCount,
+        _Out_ XFLOAT* pHeight);
 
     _Check_return_ HRESULT SetOwnerTextControl(_In_ CTextBoxBase *pTextBox);
     _Check_return_ HRESULT RefreshDefaultFormat();
@@ -362,6 +368,8 @@ private:
     bool m_pixelSnapped                : 1;
     bool m_fLockSetScrollOffsets       : 1;
     bool m_fCaretTimeoutEnabled        : 1; // Caret timeout flag
+    bool m_useMeasureClientRect        : 1;
+    XRECT_RB m_measureClientRect{};
     bool m_fScrollOffsetsChangedByDraw : 1;
 
     CTextBoxView(_In_ CCoreServices *pCore);

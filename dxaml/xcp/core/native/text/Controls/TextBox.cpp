@@ -3,6 +3,9 @@
 
 #include "precomp.h"
 #include "TextBox.h"
+#include "Grid.h"
+#include "GridDefinitions.h"
+#include "definitioncollection.h"
 #include "Indexes.g.h"
 #include "XboxUtility.h"
 #include "ValueBuffer.h"
@@ -157,9 +160,28 @@ _Check_return_ HRESULT CTextBox::SetValue(_In_ const SetValueParams& args)
     // appropriately be set after the EN_CHANGE message. The only exception to this is when set text during a
     // EN_CHANGE message. We do not receive additional EN_CHANGE events after the first one has fired, meaning we'd want
     // to call SetValue in this situation
+    const KnownPropertyIndex propertyIndex = args.m_pDP->GetIndex();
+    const bool isHeightConstraintProperty =
+        propertyIndex == KnownPropertyIndex::FrameworkElement_Height ||
+        propertyIndex == KnownPropertyIndex::FrameworkElement_MinHeight ||
+        propertyIndex == KnownPropertyIndex::FrameworkElement_MaxHeight;
+    const bool prevShouldApplyMinMaxLines = isHeightConstraintProperty ? ShouldApplyMinMaxLines() : false;
+
     if(shouldSetValue)
     {
         IFC(CTextBoxBase::SetValue(args));
+    }
+
+    // Source-only changes (e.g. setting MinHeight to its style value or ClearValue back to style/default)
+    // do not fire OnPropertyChanged when the effective numeric value is unchanged, so invalidate here
+    // whenever the line-constraint applicability flips.
+    if (isHeightConstraintProperty && prevShouldApplyMinMaxLines != ShouldApplyMinMaxLines())
+    {
+        if (m_pView != nullptr)
+        {
+            InvalidateView();
+        }
+        InvalidateMeasure();
     }
 
     switch (args.m_pDP->GetIndex())
@@ -260,12 +282,323 @@ Cleanup:
 //------------------------------------------------------------------------
 _Check_return_ HRESULT CTextBox::OnApplyTemplate()
 {
+    RestoreContentRowMaxHeight();
+    RestorePlaceholderMaxLines();
+
     // Delay updating richedit for spell checking until OnApplyTemplate, this is to optimize perf (avoid start/stop if spellchecking is turned off in markup)
     IFC_RETURN(OnIsSpellCheckEnabledChanged(m_isSpellCheckEnabled));
 
     IFC_RETURN(CTextBoxBase::OnApplyTemplate());
 
     IFC_RETURN(FxCallbacks::TextBox_OnApplyTemplateHandler(this));
+
+    return S_OK;
+}
+
+//------------------------------------------------------------------------
+//
+//  Synopsis:
+//      Returns true when MinLines or MaxLines should constrain layout
+//      (non-default and neither finite local Height, local MinHeight,
+//      nor local MaxHeight is set).
+//
+//------------------------------------------------------------------------
+bool CTextBox::ShouldApplyMinMaxLines() const
+{
+    if (m_minLines == 1 && m_maxLines == INT_MAX)
+    {
+        return false;
+    }
+
+    const CDependencyProperty* pHeightDP = GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_Height);
+    if (!IsNanF(m_eHeight) &&
+        !IsAnimatedProperty(pHeightDP) &&
+        GetBaseValueSource(pHeightDP) == BaseValueSourceLocal)
+    {
+        return false;
+    }
+
+    if (GetBaseValueSource(GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_MinHeight)) == BaseValueSourceLocal ||
+        GetBaseValueSource(GetPropertyByIndexInline(KnownPropertyIndex::FrameworkElement_MaxHeight)) == BaseValueSourceLocal)
+    {
+        return false;
+    }
+
+    return true;
+}
+
+void CTextBox::RestoreContentRowMaxHeight()
+{
+    if (!m_hasContentRowMaxHeightOverride)
+    {
+        return;
+    }
+
+    if (auto spRowDef = m_constrainedContentRowRef.lock())
+    {
+        spRowDef->m_eUserMaxSize = m_savedContentRowMaxHeight;
+        if (auto spContentHost = GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"ContentElement")))
+        {
+            if (auto* pGrid = do_pointer_cast<CGrid>(spContentHost->GetParentInternal(false)))
+            {
+                pGrid->InvalidateDefinitions();
+                pGrid->InvalidateMeasure();
+            }
+        }
+    }
+
+    m_constrainedContentRowRef.reset();
+    m_savedContentRowMaxHeight = XFLOAT_INF;
+    m_hasContentRowMaxHeightOverride = false;
+}
+
+void CTextBox::RestorePlaceholderMaxLines()
+{
+    if (!m_hasPlaceholderMaxLinesOverride)
+    {
+        return;
+    }
+
+    if (auto spPlaceholder = m_constrainedPlaceholderRef.lock())
+    {
+        CValue savedVal;
+        savedVal.SetSigned(m_savedPlaceholderMaxLines);
+        IGNOREHR(spPlaceholder->SetValueByKnownIndex(KnownPropertyIndex::TextBlock_MaxLines, savedVal));
+    }
+
+    m_constrainedPlaceholderRef.reset();
+    m_savedPlaceholderMaxLines = 0;
+    m_hasPlaceholderMaxLinesOverride = false;
+}
+
+bool CTextBox::TryGetContentHostGridAndRow(
+    _Out_ xref_ptr<CFrameworkElement>& spContentHost,
+    _Out_ xref_ptr<CGrid>& spGrid,
+    _Out_ xref_ptr<CRowDefinition>& spRowDef,
+    _Out_ XINT32& rowIndex
+    )
+{
+    spContentHost = do_pointer_cast<CFrameworkElement>(GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"ContentElement")));
+    spGrid.reset();
+    spRowDef.reset();
+    rowIndex = 0;
+
+    if (!spContentHost)
+    {
+        return false;
+    }
+
+    CGrid* pGrid = do_pointer_cast<CGrid>(spContentHost->GetParentInternal(false));
+    if (!pGrid || !pGrid->m_pRowDefinitions)
+    {
+        return false;
+    }
+
+    CValue rowValue;
+    if (FAILED(spContentHost->GetValueByIndex(KnownPropertyIndex::Grid_Row, &rowValue)))
+    {
+        return false;
+    }
+
+    const XINT32 candidateRow = rowValue.AsSigned();
+    if (candidateRow < 0 || static_cast<XUINT32>(candidateRow) >= pGrid->m_pRowDefinitions->GetCount())
+    {
+        return false;
+    }
+
+    CRowDefinition* pRowDef = static_cast<CRowDefinition*>(pGrid->m_pRowDefinitions->GetItemWithAddRef(static_cast<XUINT32>(candidateRow)));
+    if (!pRowDef)
+    {
+        return false;
+    }
+
+    spGrid = xref_ptr<CGrid>(pGrid);
+    spRowDef.attach(pRowDef);
+    rowIndex = candidateRow;
+    return true;
+}
+
+_Check_return_ HRESULT CTextBox::OnPropertyChanged(_In_ const PropertyChangedParams& args)
+{
+    IFC_RETURN(CTextBoxBase::OnPropertyChanged(args));
+
+    switch (args.m_pDP->GetIndex())
+    {
+        case KnownPropertyIndex::TextBox_MinLines:
+        case KnownPropertyIndex::TextBox_MaxLines:
+            if (m_pView != nullptr)
+            {
+                InvalidateView();
+            }
+            InvalidateMeasure();
+            break;
+
+        case KnownPropertyIndex::FrameworkElement_Height:
+        case KnownPropertyIndex::FrameworkElement_MinHeight:
+        case KnownPropertyIndex::FrameworkElement_MaxHeight:
+            if ((m_minLines != 1 || m_maxLines != INT_MAX) && m_pView != nullptr)
+            {
+                InvalidateView();
+            }
+            break;
+    }
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CTextBox::MeasureOverride(
+    _In_ XSIZEF availableSize,
+    _Out_ XSIZEF& desiredSize
+    )
+{
+    const bool shouldCapMaxLines = ShouldApplyMinMaxLines() && m_maxLines < INT_MAX;
+    if (!shouldCapMaxLines)
+    {
+        RestoreContentRowMaxHeight();
+        RestorePlaceholderMaxLines();
+    }
+    else
+    {
+        if (auto spPlaceholder = GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"PlaceholderTextContentPresenter")))
+        {
+            if (spPlaceholder->OfTypeByIndex<KnownTypeIndex::TextBlock>())
+            {
+                if (!m_hasPlaceholderMaxLinesOverride || m_constrainedPlaceholderRef.lock().get() != spPlaceholder.get())
+                {
+                    RestorePlaceholderMaxLines();
+                    CValue existingMaxLines;
+                    if (SUCCEEDED(spPlaceholder->GetValueByIndex(KnownPropertyIndex::TextBlock_MaxLines, &existingMaxLines)))
+                    {
+                        m_savedPlaceholderMaxLines = existingMaxLines.AsSigned();
+                    }
+                    m_constrainedPlaceholderRef = xref::get_weakref(spPlaceholder.get());
+                    m_hasPlaceholderMaxLinesOverride = true;
+                }
+
+                const XINT32 effectiveMaxLines = MAX(m_minLines, m_maxLines);
+                const XINT32 targetMaxLines = m_savedPlaceholderMaxLines > 0
+                    ? MIN(m_savedPlaceholderMaxLines, effectiveMaxLines)
+                    : effectiveMaxLines;
+                CValue currentMaxLines;
+                if (FAILED(spPlaceholder->GetValueByIndex(KnownPropertyIndex::TextBlock_MaxLines, &currentMaxLines)) ||
+                    currentMaxLines.AsSigned() != targetMaxLines)
+                {
+                    CValue newVal;
+                    newVal.SetSigned(targetMaxLines);
+                    IFC_RETURN(spPlaceholder->SetValueByKnownIndex(KnownPropertyIndex::TextBlock_MaxLines, newVal));
+                }
+            }
+        }
+    }
+
+    IFC_RETURN(CTextBoxBase::MeasureOverride(availableSize, desiredSize));
+
+    if (shouldCapMaxLines && _finite(m_cachedMaxViewHeight) && m_pView != nullptr)
+    {
+        IFC_RETURN(m_pView->EnsureLayoutStorage());
+
+        const XFLOAT effectiveMinHeight =
+            (m_pLayoutProperties != nullptr && _finite(m_pLayoutProperties->m_eMinHeight) && m_pLayoutProperties->m_eMinHeight > 0.0f)
+                ? m_pLayoutProperties->m_eMinHeight
+                : 0.0f;
+
+        xref_ptr<CFrameworkElement> spContentHost;
+        xref_ptr<CGrid> spGrid;
+        xref_ptr<CRowDefinition> spRowDef;
+        XINT32 contentRowIndex = 0;
+
+        if (TryGetContentHostGridAndRow(spContentHost, spGrid, spRowDef, contentRowIndex))
+        {
+            // Compute content host chrome from its own Margin, BorderThickness, Padding, and any
+            // non-overlay HorizontalScrollBar so an Auto VerticalScrollBar's min height cannot
+            // inflate the cap or trigger a layout cycle.
+            XFLOAT contentElementChrome = 0.0f;
+            if (spContentHost->m_pLayoutProperties != nullptr)
+            {
+                contentElementChrome += spContentHost->m_pLayoutProperties->m_margin.top + spContentHost->m_pLayoutProperties->m_margin.bottom;
+            }
+            const XTHICKNESS hostBorder = spContentHost->GetBorderThickness();
+            const XTHICKNESS hostPadding = spContentHost->GetPadding();
+            contentElementChrome += hostBorder.top + hostBorder.bottom + hostPadding.top + hostPadding.bottom;
+
+            if (auto* pHostControl = do_pointer_cast<CControl>(spContentHost.get()))
+            {
+                if (auto spHScrollBar = do_pointer_cast<CUIElement>(pHostControl->GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"HorizontalScrollBar"))))
+                {
+                    if (spHScrollBar->IsVisible())
+                    {
+                        XINT32 presenterRowSpan = 1;
+                        if (auto spPresenter = pHostControl->GetTemplateChild(XSTRING_PTR_EPHEMERAL(L"ScrollContentPresenter")))
+                        {
+                            CValue rowSpanVal;
+                            if (SUCCEEDED(spPresenter->GetValueByIndex(KnownPropertyIndex::Grid_RowSpan, &rowSpanVal)))
+                            {
+                                presenterRowSpan = rowSpanVal.AsSigned();
+                            }
+                        }
+                        if (presenterRowSpan <= 1)
+                        {
+                            IFC_RETURN(spHScrollBar->EnsureLayoutStorage());
+                            contentElementChrome += spHScrollBar->DesiredSize.height;
+                        }
+                    }
+                }
+            }
+
+            if (!m_hasContentRowMaxHeightOverride || m_constrainedContentRowRef.lock().get() != spRowDef.get())
+            {
+                RestoreContentRowMaxHeight();
+                m_savedContentRowMaxHeight = spRowDef->m_eUserMaxSize;
+                m_constrainedContentRowRef = xref::get_weakref(spRowDef.get());
+                m_hasContentRowMaxHeightOverride = true;
+            }
+
+            // Derive outer chrome from TextBox's desired height minus the content row's measured
+            // contribution so RowSpacing, fixed/min row heights, Grid padding/border, and wrappers
+            // outside the Grid are preserved while siblings in the content row are not counted.
+            XFLOAT outerChromeHeight = MAX(0.0f, desiredSize.height - spRowDef->GetEffectiveMinSize());
+            XFLOAT maxRowHeight = contentElementChrome + m_cachedMaxViewHeight;
+            if (outerChromeHeight + maxRowHeight < effectiveMinHeight)
+            {
+                maxRowHeight = MAX(maxRowHeight, effectiveMinHeight - outerChromeHeight);
+            }
+
+            XFLOAT targetRowMaxHeight = MIN(m_savedContentRowMaxHeight, maxRowHeight);
+            if (fabsf(spRowDef->m_eUserMaxSize - targetRowMaxHeight) > 0.5f)
+            {
+                spRowDef->m_eUserMaxSize = targetRowMaxHeight;
+                spGrid->InvalidateDefinitions();
+                spGrid->InvalidateMeasure();
+                IFC_RETURN(CTextBoxBase::MeasureOverride(availableSize, desiredSize));
+
+                outerChromeHeight = MAX(0.0f, desiredSize.height - spRowDef->GetEffectiveMinSize());
+                if (outerChromeHeight + maxRowHeight < effectiveMinHeight)
+                {
+                    maxRowHeight = MAX(maxRowHeight, effectiveMinHeight - outerChromeHeight);
+                    targetRowMaxHeight = MIN(m_savedContentRowMaxHeight, maxRowHeight);
+                    if (fabsf(spRowDef->m_eUserMaxSize - targetRowMaxHeight) > 0.5f)
+                    {
+                        spRowDef->m_eUserMaxSize = targetRowMaxHeight;
+                        spGrid->InvalidateDefinitions();
+                        spGrid->InvalidateMeasure();
+                        IFC_RETURN(CTextBoxBase::MeasureOverride(availableSize, desiredSize));
+                        outerChromeHeight = MAX(0.0f, desiredSize.height - spRowDef->GetEffectiveMinSize());
+                    }
+                }
+            }
+
+            m_cachedMaxTotalHeight = MAX(outerChromeHeight + targetRowMaxHeight, effectiveMinHeight);
+        }
+        else
+        {
+            const XFLOAT chromeHeight = MAX(0.0f, desiredSize.height - m_pView->DesiredSize.height);
+            m_cachedMaxTotalHeight = MAX(chromeHeight + m_cachedMaxViewHeight, effectiveMinHeight);
+        }
+    }
+    else
+    {
+        m_cachedMaxTotalHeight = XFLOAT_INF;
+    }
 
     return S_OK;
 }
@@ -283,6 +616,15 @@ _Check_return_ HRESULT CTextBox::ArrangeOverride(
 {
     CValue value;
     XFLOAT minimumWidthToEnableButton;
+
+    if (ShouldApplyMinMaxLines() && m_maxLines < INT_MAX && _finite(m_cachedMaxTotalHeight))
+    {
+        const XFLOAT effectiveMinHeight =
+            (m_pLayoutProperties != nullptr && _finite(m_pLayoutProperties->m_eMinHeight) && m_pLayoutProperties->m_eMinHeight > 0.0f)
+                ? m_pLayoutProperties->m_eMinHeight
+                : 0.0f;
+        finalSize.height = MIN(finalSize.height, MAX(m_cachedMaxTotalHeight, effectiveMinHeight));
+    }
 
     IFC_RETURN(CTextBoxBase::ArrangeOverride(finalSize, newFinalSize));
 
@@ -721,6 +1063,24 @@ Cleanup:
     RRETURN(hr);
 }
 
+bool CTextBox::IsStrictlyPositiveInteger(_In_ const CValue& value)
+{
+    if (value.GetType() == valueSigned && value.AsSigned() >= 1)
+    {
+        return true;
+    }
+    else if (value.AsObject())
+    {
+        const CInt32* pInt = nullptr;
+        if (SUCCEEDED(DoPointerCast(pInt, value)) && pInt->m_iValue >= 1)
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 //---------------------------------------------------------------------------
 //
 //  Synopsis:
@@ -738,6 +1098,13 @@ _Check_return_ HRESULT CTextBox::ValidateSetValueArguments(
         case KnownPropertyIndex::TextBox_SelectionLength:
         case KnownPropertyIndex::TextBox_MaxLength:
             if (!IsPositiveInteger(value))
+            {
+                IFC_RETURN(E_INVALIDARG);
+            }
+            break;
+        case KnownPropertyIndex::TextBox_MinLines:
+        case KnownPropertyIndex::TextBox_MaxLines:
+            if (!IsStrictlyPositiveInteger(value))
             {
                 IFC_RETURN(E_INVALIDARG);
             }
