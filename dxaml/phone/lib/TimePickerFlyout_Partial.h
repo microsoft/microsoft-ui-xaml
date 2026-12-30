@@ -20,6 +20,7 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         static _Check_return_ HRESULT GetDefaultTime(_Outptr_ IInspectable** currentTime);
         static _Check_return_ HRESULT GetDefaultClockIdentifier(_Outptr_ IInspectable** clockIdentifier);
         static _Check_return_ HRESULT GetDefaultMinuteIncrement(_Outptr_ IInspectable** clockIdentifier);
+        static _Check_return_ HRESULT GetDefaultFieldOrder(_Outptr_ IInspectable** ppDefaultFieldOrder);
 
     private:
         ~TimePickerFlyout();

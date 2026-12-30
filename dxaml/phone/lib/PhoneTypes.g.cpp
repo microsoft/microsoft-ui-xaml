@@ -629,6 +629,43 @@ Cleanup:
     RRETURN(hr);
 }
 
+IFACEMETHODIMP DatePickerFlyoutGenerated::get_FieldOrder(_Out_ ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder* pValue)
+{
+    HRESULT hr = S_OK;
+
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> spThisAsDO;
+    wrl::ComPtr<IInspectable> spValueAsII;
+    wrl::ComPtr<ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>> spBoxedValueType;
+    
+    ARG_VALIDRETURNPOINTER(pValue);
+    
+    IFC(GetComposableBase().As(&spThisAsDO));
+    IFC(spThisAsDO->GetValue(DatePickerFlyoutFactory::s_FieldOrderProperty.Get(), &spValueAsII));
+    
+    IFC(spValueAsII.As(&spBoxedValueType));
+    IFC(spBoxedValueType->get_Value(pValue));
+
+Cleanup:
+    RRETURN(hr);
+}
+
+IFACEMETHODIMP DatePickerFlyoutGenerated::put_FieldOrder(ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder value)
+{
+    HRESULT hr = S_OK;
+
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> spThisAsDO;
+    wrl::ComPtr<IInspectable> spValueAsII;
+    
+    IFC(GetComposableBase().As(&spThisAsDO));
+    
+    IFC(Private::ValueBoxer::CreateReference<ABI::Microsoft::UI::Xaml::Controls::DatePickerFieldOrder>(value, &spValueAsII));
+    
+    IFC(spThisAsDO->SetValue(DatePickerFlyoutFactory::s_FieldOrderProperty.Get(), spValueAsII.Get()));
+
+Cleanup:
+    RRETURN(hr);
+}
+
 
 // Events.
 IFACEMETHODIMP DatePickerFlyoutGenerated::add_DatePicked(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::DatePickerFlyout*, ABI::Microsoft::UI::Xaml::Controls::DatePickedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken)
@@ -769,6 +806,7 @@ wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> DatePickerFlyoutFacto
 wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> DatePickerFlyoutFactory::s_DayFormatProperty;
 wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> DatePickerFlyoutFactory::s_MonthFormatProperty;
 wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> DatePickerFlyoutFactory::s_YearFormatProperty;
+wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> DatePickerFlyoutFactory::s_FieldOrderProperty;
 
 // Initializers.
 _Check_return_ HRESULT DatePickerFlyoutFactory::RuntimeClassInitialize()
@@ -793,6 +831,7 @@ _Check_return_ HRESULT DatePickerFlyoutFactory::EnsureProperties()
     IFC_RETURN(InitializeDayFormatProperty());
     IFC_RETURN(InitializeMonthFormatProperty());
     IFC_RETURN(InitializeYearFormatProperty());
+    IFC_RETURN(InitializeFieldOrderProperty());
 
     return S_OK;
 }
@@ -809,6 +848,7 @@ void DatePickerFlyoutFactory::ClearProperties()
         s_DayFormatProperty.Reset();
         s_MonthFormatProperty.Reset();
         s_YearFormatProperty.Reset();
+        s_FieldOrderProperty.Reset();
 }
 
 IFACEMETHODIMP
@@ -1070,6 +1110,30 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT
+DatePickerFlyoutFactory::InitializeFieldOrderProperty()
+{
+    HRESULT hr = S_OK;
+
+    if (!s_FieldOrderProperty)
+    {
+        wrl::ComPtr<IInspectable> spFieldOrderValue;
+        IFC(DatePickerFlyout::GetDefaultFieldOrder(&spFieldOrderValue));
+
+        IFC(Private::InitializeDependencyProperty(
+            L"FieldOrder",
+            L"Microsoft.UI.Xaml.Controls.DatePickerFieldOrder",
+            RuntimeClass_Microsoft_UI_Xaml_Controls_DatePickerFlyout,
+            false, /* isAttached */
+            spFieldOrderValue.Get(),  /* defaultValue */
+            nullptr,  /* property changed callback */
+            &DatePickerFlyoutFactory::s_FieldOrderProperty));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
+
 // Dependency properties.
 IFACEMETHODIMP DatePickerFlyoutFactory::get_CalendarIdentifierProperty(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
@@ -1176,6 +1240,17 @@ IFACEMETHODIMP DatePickerFlyoutFactory::get_YearFormatProperty(_Outptr_ ABI::Mic
     
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(s_YearFormatProperty.CopyTo(ppValue));
+
+Cleanup:
+    RRETURN(hr);
+}
+
+IFACEMETHODIMP DatePickerFlyoutFactory::get_FieldOrderProperty(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    HRESULT hr = S_OK;
+    
+    ARG_VALIDRETURNPOINTER(ppValue);
+    IFC(s_FieldOrderProperty.CopyTo(ppValue));
 
 Cleanup:
     RRETURN(hr);
@@ -9991,6 +10066,43 @@ Cleanup:
     RRETURN(hr);
 }
 
+IFACEMETHODIMP TimePickerFlyoutGenerated::get_FieldOrder(_Out_ ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder* pValue)
+{
+    HRESULT hr = S_OK;
+
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> spThisAsDO;
+    wrl::ComPtr<IInspectable> spValueAsII;
+    wrl::ComPtr<ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>> spBoxedValueType;
+    
+    ARG_VALIDRETURNPOINTER(pValue);
+    
+    IFC(GetComposableBase().As(&spThisAsDO));
+    IFC(spThisAsDO->GetValue(TimePickerFlyoutFactory::s_FieldOrderProperty.Get(), &spValueAsII));
+    
+    IFC(spValueAsII.As(&spBoxedValueType));
+    IFC(spBoxedValueType->get_Value(pValue));
+
+Cleanup:
+    RRETURN(hr);
+}
+
+IFACEMETHODIMP TimePickerFlyoutGenerated::put_FieldOrder(ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder value)
+{
+    HRESULT hr = S_OK;
+
+    wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyObject> spThisAsDO;
+    wrl::ComPtr<IInspectable> spValueAsII;
+    
+    IFC(GetComposableBase().As(&spThisAsDO));
+    
+    IFC(Private::ValueBoxer::CreateReference<ABI::Microsoft::UI::Xaml::Controls::TimePickerFieldOrder>(value, &spValueAsII));
+    
+    IFC(spThisAsDO->SetValue(TimePickerFlyoutFactory::s_FieldOrderProperty.Get(), spValueAsII.Get()));
+
+Cleanup:
+    RRETURN(hr);
+}
+
 
 // Events.
 IFACEMETHODIMP TimePickerFlyoutGenerated::add_TimePicked(_In_ ABI::Windows::Foundation::ITypedEventHandler<ABI::Microsoft::UI::Xaml::Controls::TimePickerFlyout*, ABI::Microsoft::UI::Xaml::Controls::TimePickedEventArgs*>* pValue, _Out_ EventRegistrationToken* pToken)
@@ -10124,6 +10236,7 @@ Cleanup:
 wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> TimePickerFlyoutFactory::s_ClockIdentifierProperty;
 wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> TimePickerFlyoutFactory::s_TimeProperty;
 wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> TimePickerFlyoutFactory::s_MinuteIncrementProperty;
+wrl::ComPtr<ABI::Microsoft::UI::Xaml::IDependencyProperty> TimePickerFlyoutFactory::s_FieldOrderProperty;
 
 // Initializers.
 _Check_return_ HRESULT TimePickerFlyoutFactory::RuntimeClassInitialize()
@@ -10141,6 +10254,7 @@ _Check_return_ HRESULT TimePickerFlyoutFactory::EnsureProperties()
     IFC_RETURN(InitializeClockIdentifierProperty());
     IFC_RETURN(InitializeTimeProperty());
     IFC_RETURN(InitializeMinuteIncrementProperty());
+    IFC_RETURN(InitializeFieldOrderProperty());
 
     return S_OK;
 }
@@ -10150,6 +10264,7 @@ void TimePickerFlyoutFactory::ClearProperties()
         s_ClockIdentifierProperty.Reset();
         s_TimeProperty.Reset();
         s_MinuteIncrementProperty.Reset();
+        s_FieldOrderProperty.Reset();
 }
 
 IFACEMETHODIMP
@@ -10243,6 +10358,30 @@ Cleanup:
     RRETURN(hr);
 }
 
+_Check_return_ HRESULT
+TimePickerFlyoutFactory::InitializeFieldOrderProperty()
+{
+    HRESULT hr = S_OK;
+
+    if (!s_FieldOrderProperty)
+    {
+        wrl::ComPtr<IInspectable> spFieldOrderValue;
+        IFC(TimePickerFlyout::GetDefaultFieldOrder(&spFieldOrderValue));
+
+        IFC(Private::InitializeDependencyProperty(
+            L"FieldOrder",
+            L"Microsoft.UI.Xaml.Controls.TimePickerFieldOrder",
+            RuntimeClass_Microsoft_UI_Xaml_Controls_TimePickerFlyout,
+            false, /* isAttached */
+            spFieldOrderValue.Get(),  /* defaultValue */
+            nullptr,  /* property changed callback */
+            &TimePickerFlyoutFactory::s_FieldOrderProperty));
+    }
+
+Cleanup:
+    RRETURN(hr);
+}
+
 // Dependency properties.
 IFACEMETHODIMP TimePickerFlyoutFactory::get_ClockIdentifierProperty(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
@@ -10272,6 +10411,17 @@ IFACEMETHODIMP TimePickerFlyoutFactory::get_MinuteIncrementProperty(_Outptr_ ABI
     
     ARG_VALIDRETURNPOINTER(ppValue);
     IFC(s_MinuteIncrementProperty.CopyTo(ppValue));
+
+Cleanup:
+    RRETURN(hr);
+}
+
+IFACEMETHODIMP TimePickerFlyoutFactory::get_FieldOrderProperty(_Outptr_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    HRESULT hr = S_OK;
+    
+    ARG_VALIDRETURNPOINTER(ppValue);
+    IFC(s_FieldOrderProperty.CopyTo(ppValue));
 
 Cleanup:
     RRETURN(hr);

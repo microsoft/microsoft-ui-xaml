@@ -25,6 +25,7 @@
 
 // WIL
 #include <wil/common.h>
+#include <FeatureFlags.h>
 
 // WinRT
 #include <windows.graphics.display.h>

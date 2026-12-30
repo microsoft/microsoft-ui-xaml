@@ -290,6 +290,7 @@ namespace Microsoft.UI.Xaml.Controls
     [DXamlIdlGroup("Phone")]
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "a7b89128-9a9e-4918-8046-15a4f4a659f0")]
     public sealed class DatePickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
@@ -377,6 +378,14 @@ namespace Microsoft.UI.Xaml.Controls
             get;
             set;
         }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
+        public Microsoft.UI.Xaml.Controls.DatePickerFieldOrder FieldOrder
+        {
+            get;
+            set;
+        }
     }
 
     [DXamlIdlGroup("Phone")]
@@ -394,6 +403,7 @@ namespace Microsoft.UI.Xaml.Controls
     [DXamlIdlGroup("Phone")]
     [CodeGen(partial: true)]
     [PropertyChange(PropertyChangeCallbackType.NoCallback)]
+    [Platform("Feature_ExperimentalApi", typeof(Microsoft.UI.Xaml.WinUIContract), Microsoft.UI.Xaml.WinUIContract.Experimental)]
     [Guids(ClassGuid = "8a819c6d-77f5-45b4-9e93-608e879dc5ef")]
     public sealed class TimePickerFlyout : Microsoft.UI.Xaml.Controls.Primitives.PickerFlyoutBase
     {
@@ -413,6 +423,14 @@ namespace Microsoft.UI.Xaml.Controls
 
         [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
         public Windows.Foundation.Int32 MinuteIncrement
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [PropertyInitialization(PropertyInitializationType.CallbackRetrievedValue)]
+        public Microsoft.UI.Xaml.Controls.TimePickerFieldOrder FieldOrder
         {
             get;
             set;

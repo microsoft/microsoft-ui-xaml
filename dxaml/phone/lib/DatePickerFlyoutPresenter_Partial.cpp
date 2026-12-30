@@ -550,6 +550,16 @@ _Check_return_ HRESULT DatePickerFlyoutPresenter::PullPropertiesFromOwner(
     IFC_RETURN(spOwner->get_DayFormat(dayFormat.GetAddressOf()));
     IFC_RETURN(spOwner->get_MonthFormat(monthFormat.GetAddressOf()));
     IFC_RETURN(spOwner->get_YearFormat(yearFormat.GetAddressOf()));
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    xaml_controls::DatePickerFieldOrder fieldOrder = xaml_controls::DatePickerFieldOrder_Default;
+    {
+        wrl::ComPtr<xaml_controls::IDatePickerFlyoutFeature_ExperimentalApi> spOwnerExperimental;
+        if (SUCCEEDED(spOwner.As(&spOwnerExperimental)))
+        {
+            IFC_RETURN(spOwnerExperimental->get_FieldOrder(&fieldOrder));
+        }
+    }
+#endif
 
     // Check which values have changed
     IFC_RETURN(WindowsCompareStringOrdinal(oldCalendarID.Get(), calendarIdentifier.Get(), &calendarIDCompareResult));
@@ -564,6 +574,12 @@ _Check_return_ HRESULT DatePickerFlyoutPresenter::PullPropertiesFromOwner(
     const bool haveFieldVisibilitiesChanged = dayVisible != _dayVisible ||
                                    monthVisible != _monthVisible ||
                                    yearVisible != _yearVisible;
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    const bool fieldOrderChanged = fieldOrder != _fieldOrder;
+#else
+    const bool fieldOrderChanged = false;
+#endif
 
     const bool haveYearLimitsChanged = maxYear.UniversalTime != _maxYear.UniversalTime ||
                             minYear.UniversalTime != _minYear.UniversalTime;
@@ -584,6 +600,9 @@ _Check_return_ HRESULT DatePickerFlyoutPresenter::PullPropertiesFromOwner(
     _yearVisible = yearVisible;
     _minYear = minYear;
     _maxYear = maxYear;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    _fieldOrder = fieldOrder;
+#endif
 
     IFC_RETURN(dayFormat.CopyTo(_dayFormat.ReleaseAndGetAddressOf()));
     IFC_RETURN(monthFormat.CopyTo(_monthFormat.ReleaseAndGetAddressOf()));
@@ -613,7 +632,7 @@ _Check_return_ HRESULT DatePickerFlyoutPresenter::PullPropertiesFromOwner(
     {
         IFC_RETURN(RefreshSetup());
     }
-    if (haveFieldVisibilitiesChanged)
+    if (haveFieldVisibilitiesChanged || fieldOrderChanged)
     {
         IFC_RETURN(UpdateOrderAndLayout());
     }
@@ -1569,6 +1588,45 @@ DatePickerFlyoutPresenter::GetOrder(
         }
 
     }
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    switch (_fieldOrder)
+    {
+        case xaml_controls::DatePickerFieldOrder_MonthDayYear:
+            *monthOrder = 0;
+            *dayOrder = 1;
+            *yearOrder = 2;
+            break;
+        case xaml_controls::DatePickerFieldOrder_DayMonthYear:
+            *dayOrder = 0;
+            *monthOrder = 1;
+            *yearOrder = 2;
+            break;
+        case xaml_controls::DatePickerFieldOrder_YearMonthDay:
+            *yearOrder = 0;
+            *monthOrder = 1;
+            *dayOrder = 2;
+            break;
+        case xaml_controls::DatePickerFieldOrder_YearDayMonth:
+            *yearOrder = 0;
+            *dayOrder = 1;
+            *monthOrder = 2;
+            break;
+        case xaml_controls::DatePickerFieldOrder_MonthYearDay:
+            *monthOrder = 0;
+            *yearOrder = 1;
+            *dayOrder = 2;
+            break;
+        case xaml_controls::DatePickerFieldOrder_DayYearMonth:
+            *dayOrder = 0;
+            *yearOrder = 1;
+            *monthOrder = 2;
+            break;
+        case xaml_controls::DatePickerFieldOrder_Default:
+        default:
+            break;
+    }
+#endif
 
 Cleanup:
     RRETURN(hr);

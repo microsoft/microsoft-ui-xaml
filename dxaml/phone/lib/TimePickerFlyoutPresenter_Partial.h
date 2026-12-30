@@ -277,6 +277,9 @@ XAML_ABI_NAMESPACE_BEGIN namespace Microsoft { namespace UI { namespace Xaml { n
         wrl_wrappers::HString _title;
         INT32 _minuteIncrement;
         wf::TimeSpan _time;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        xaml_controls::TimePickerFieldOrder _fieldOrder{ xaml_controls::TimePickerFieldOrder_Default };
+#endif
 
         EventRegistrationToken _hourSelectionChangedToken{};
         EventRegistrationToken _minuteSelectionChangedToken{};
