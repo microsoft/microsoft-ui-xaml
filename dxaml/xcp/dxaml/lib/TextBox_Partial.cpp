@@ -1274,6 +1274,8 @@ TextBox::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
                 IFC_RETURN(InvokeValidationCommand(this, text.Get()));
                 break;
             }
+            default:
+                break;
         }
     }
 

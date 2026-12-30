@@ -794,6 +794,24 @@ namespace MUXControlsTestApp
         private void DragItemsStartingForApiTest(TreeView sender, TreeViewDragItemsStartingEventArgs args)
         {
             Results.Text = "DragItemsStarting:" + GetDraggedItemsNames(args.Items);
+            ReportAcceptedDropTarget(sender);
+        }
+
+        // Shows the item under the pointer in AcceptedDropTarget while that item accepts a drop. The handlers are on the items,
+        // because their DragOver doesn't reach the TreeView.
+        private void ReportAcceptedDropTarget(TreeView treeView)
+        {
+            AcceptedDropTarget.Text = string.Empty;
+            foreach (var item in FindVisualChildrenByType<TreeViewItem>(treeView))
+            {
+                item.AddHandler(DragOverEvent, new DragEventHandler((sender, args) =>
+                {
+                    object content = treeView.ItemFromContainer(item);
+                    string name = (content as TreeViewItemSource)?.Content ?? (content as TreeViewNode)?.Content?.ToString();
+                    AcceptedDropTarget.Text = args.AcceptedOperation == DataPackageOperation.Move ? name : string.Empty;
+                }), true);
+                item.AddHandler(DragLeaveEvent, new DragEventHandler((sender, args) => AcceptedDropTarget.Text = string.Empty), true);
+            }
         }
 
         private void DragItemsCompletedForApiTest(TreeView sender, TreeViewDragItemsCompletedEventArgs args)

@@ -550,6 +550,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         OpenContentDialog(contentDialog, xaml_controls::ContentDialogPlacement::UnconstrainedPopup);
 
+        // The expected output has a focus rectangle on the default button. The dialog only shows one if the last input came
+        // from the keyboard, and a mouse that happens to rest over the window changes that. Ask for keyboard focus explicitly.
+        auto primaryButton = GetButton(contentDialog, xaml_controls::ContentDialogButton::Primary);
+        VerifyFocusedElement(primaryButton);
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(primaryButton->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
         TestServices::Utilities->VerifyMockDCompOutput(MockDComp::SurfaceComparison::NoComparison, L"Windowed");
 
         CloseContentDialog(contentDialog);
@@ -3190,6 +3200,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         LOG_OUTPUT(L"==== Run scenario with DefaultButton set to Close ====");
         runScenario(xaml_controls::ContentDialogButton::Close);
+    }
+
+    void ContentDialogIntegrationTests::DoesSpaceInvokeFocusedCommandButton()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto contentDialog = SetupContentDialogTest(ContentDialogContent::Empty);
+        auto primaryButtonClickEvent = std::make_shared<Event>();
+        auto primaryButtonClickRegistration = CreateSafeEventRegistration(xaml_controls::ContentDialog, PrimaryButtonClick);
+
+        RunOnUIThread([&]()
+        {
+            contentDialog->PrimaryButtonText = "Primary";
+            contentDialog->CloseButtonText = "Close";
+            primaryButtonClickRegistration.Attach(contentDialog, [primaryButtonClickEvent]() { primaryButtonClickEvent->Set(); });
+            TestServices::WindowHelper->WindowContent = contentDialog;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto task = create_task(OpenContentDialog(contentDialog));
+
+        RunOnUIThread([&]()
+        {
+            GetButton(contentDialog, xaml_controls::ContentDialogButton::Primary)->Focus(xaml::FocusState::Keyboard);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Space();
+        primaryButtonClickEvent->WaitForDefault();
+        VERIFY_ARE_EQUAL(xaml_controls::ContentDialogResult::Primary, task.get());
     }
 
     void ContentDialogIntegrationTests::ValidateDefaultButtonStyleAppliedCorrectly()

@@ -9,6 +9,7 @@
 #include "Border.g.h"
 #include "CarouselPanel.g.h"
 #include "ContentPresenter.g.h"
+#include "DisplayMemberTemplate.g.h"
 #include "ComboBoxLightDismiss.g.h"
 #include "SolidColorBrush.g.h"
 #include "Canvas.g.h"
@@ -1306,9 +1307,37 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
         break;
 
     case KnownPropertyIndex::ItemsControl_DisplayMemberPath:
+    {
         m_spPropertyPathListener.Reset();
         ResetItemLayoutHeightCache();
+
+        if (m_tpContentPresenterPart && !IsInline() && !IsEditable())
+        {
+            BOOLEAN isDropDownOpen = FALSE;
+            IFC_RETURN(get_IsDropDownOpen(&isDropDownOpen));
+            if (!isDropDownOpen)
+            {
+                wrl_wrappers::HString path;
+                ctl::ComPtr<IDataTemplate> oldTemplate;
+                IFC_RETURN(get_DisplayMemberPath(path.GetAddressOf()));
+                IFC_RETURN(get_SelectionBoxItemTemplate(&oldTemplate));
+                // An app clears the path to use an ItemTemplate instead. Setting the ItemTemplate doesn't update the closed box,
+                // so an empty path would leave it showing the item's type name.
+                if (path.Get() && oldTemplate.AsOrNull<DisplayMemberTemplate>())
+                {
+                    // Refresh only the synthesized template. The selected item and its container stay in place.
+                    ctl::ComPtr<DisplayMemberTemplate> displayTemplate;
+                    ctl::ComPtr<IDataTemplate> newTemplate;
+                    IFC_RETURN(ctl::make(&displayTemplate));
+                    IFC_RETURN(displayTemplate->put_DisplayMemberPath(path.Get()));
+                    IFC_RETURN(displayTemplate.As(&newTemplate));
+                    IFC_RETURN(m_tpContentPresenterPart->put_ContentTemplate(newTemplate.Get()));
+                    IFC_RETURN(put_SelectionBoxItemTemplate(newTemplate.Get()));
+                }
+            }
+        }
         break;
+    }
 
     case KnownPropertyIndex::ItemsControl_ItemTemplate:
     case KnownPropertyIndex::ItemsControl_ItemTemplateSelector:
@@ -1380,6 +1409,8 @@ _Check_return_ HRESULT ComboBox::OnPropertyChanged2(_In_ const PropertyChangedPa
         IFC_RETURN(UpdateVisualState());
         break;
 #endif
+    default:
+        break;
     }
 
     return S_OK;
@@ -2208,6 +2239,18 @@ _Check_return_ HRESULT ComboBox::FocusChanged(
     // The OnGotFocus & OnLostFocus are asynchronous and cannot reliably tell you that have the focus.  All they do is
     // let you know that the focus changed sometime in the past.  To determine if you currently have the focus you need
     // to do consult the FocusManager (see HasFocus()).
+    if (!hasFocus && m_highSurrogate != L'\0')
+    {
+        // The second half of the character goes to the element that has the focus now.
+        m_highSurrogate = L'\0';
+
+        // If the first half started a new search string, nothing is left of it, so end that search too.
+        if (m_searchString.IsEmpty())
+        {
+            m_timeSinceLastCharacterReceived = Jupiter::HighResolutionClock::time_point();
+        }
+    }
+
     IFC_RETURN(UpdateSelectionBoxHighlighted());
     IFC_RETURN(put_IsSelectionActive(hasFocus));
 
@@ -3958,6 +4001,32 @@ _Check_return_ HRESULT ComboBox::ProcessSearch(_In_ WCHAR keyCode)
 {
     int foundIndex = -1;
 
+    // A character outside the basic plane arrives in two calls. Its first half alone can match
+    // other characters, so search only once the second half is here.
+    if (IS_HIGH_SURROGATE(keyCode))
+    {
+        // An editable ComboBox searches the text of its TextBox, so it has no use for the first half.
+        if (!IsEditable())
+        {
+            if (HasSearchStringTimedOut())
+            {
+                ResetSearchString();
+            }
+
+            m_timeSinceLastCharacterReceived = Jupiter::HighResolutionClock::now();
+            m_isInSearchingMode = true;
+            m_highSurrogate = keyCode;
+        }
+        return S_OK;
+    }
+
+    // A second half is no character if its first half is missing or came too long ago.
+    if (IS_LOW_SURROGATE(keyCode) && !IsEditable() && (m_highSurrogate == L'\0' || HasSearchStringTimedOut()))
+    {
+        m_highSurrogate = L'\0';
+        return S_OK;
+    }
+
     if (IsEditable())
     {
         if (!m_tpEditableTextPart)
@@ -4119,7 +4188,7 @@ _Check_return_ HRESULT ComboBox::SearchItemSourceIndex(_In_ WCHAR keyCode, _In_ 
             IFC_RETURN(strItem.TrimStart(wrl_wrappers::HStringReference(L" "), strItem));
 
             // On Editable mode Backspace should only search for exact matches. This prevents auto-complete from stopping backspacing.
-            if (searchExactMatch || IsEditable() && keyCode == VK_BACK)
+            if (searchExactMatch || (IsEditable() && keyCode == VK_BACK))
             {
                 if (AreStringsEqual(strItem, m_searchString))
                 {
@@ -4284,8 +4353,15 @@ HRESULT ComboBox::AppendCharToSearchString(_In_ WCHAR ch, _Out_ BOOLEAN* created
 {
     IFCPTR_RETURN(createdNewString);
 
-    *createdNewString = FALSE;
-    if (HasSearchStringTimedOut())
+    const WCHAR highSurrogate = m_highSurrogate;
+    const bool isSurrogatePair = IS_SURROGATE_PAIR(highSurrogate, ch);
+    m_highSurrogate = L'\0';
+
+    // If the first half of a character started a new search string, that string is still empty.
+    *createdNewString = highSurrogate != L'\0' && m_searchString.IsEmpty();
+
+    // For a pair, ProcessSearch checked the timeout when the first half arrived.
+    if (!isSurrogatePair && HasSearchStringTimedOut())
     {
         ResetSearchString();
         *createdNewString = TRUE;
@@ -4295,16 +4371,17 @@ HRESULT ComboBox::AppendCharToSearchString(_In_ WCHAR ch, _Out_ BOOLEAN* created
 
     const UINT maxNumCharacters = 256;
 
-    // Only append a new character if we're less than the max string length.
-    if (m_searchString.Length() <= maxNumCharacters)
+    // Only append a new character if we're less than the max string length. Both halves of a pair have to fit.
+    const UINT32 toConcatLength = isSurrogatePair ? 2 : 1;
+    if (m_searchString.Length() + toConcatLength <= maxNumCharacters + 1)
     {
         //While we only want to append a single character (ch), we need to create a
         // null-terminated string in order to be able to correctly concatenate onto
         // m_searchString.
-        WCHAR toConcat[2];
-        toConcat[0] = ch;
-        toConcat[1] = '\0';
-        IFC_RETURN(m_searchString.Concat(wrl_wrappers::HStringReference(toConcat, 1), m_searchString));
+        WCHAR toConcat[3] = {};
+        toConcat[0] = isSurrogatePair ? highSurrogate : ch;
+        toConcat[1] = isSurrogatePair ? ch : L'\0';
+        IFC_RETURN(m_searchString.Concat(wrl_wrappers::HStringReference(toConcat, toConcatLength), m_searchString));
     }
     m_isInSearchingMode = true;
 
@@ -4314,6 +4391,7 @@ HRESULT ComboBox::AppendCharToSearchString(_In_ WCHAR ch, _Out_ BOOLEAN* created
 void ComboBox::ResetSearchString()
 {
     m_searchString.Release();
+    m_highSurrogate = L'\0';
 }
 
 _Check_return_ HRESULT ComboBox::RaiseTextSubmittedEvent(

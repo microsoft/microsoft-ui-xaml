@@ -432,6 +432,10 @@ ListViewBaseItemPresenter::VisitAnimationCommand(_In_ ListViewBaseItemAnimationC
                                 spTimelineCollection.Get()));
                             break;
                         }
+                        case ListViewBaseItemAnimationCommand_DragDrop::DragDropState_MultiSecondary:
+                        case ListViewBaseItemAnimationCommand_DragDrop::DragDropState_DraggedPlaceholder:
+                        case ListViewBaseItemAnimationCommand_DragDrop::DragDropState_Target:
+                            break;
                     }
 
                     IFC(spStoryboard->Begin());

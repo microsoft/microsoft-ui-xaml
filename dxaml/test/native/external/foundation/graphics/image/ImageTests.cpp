@@ -1567,6 +1567,11 @@ void ImageTests::ToggleUriSource()
         bitmapImage->UriSource = ref new Uri(GetResourcesPath() + L"rainier_2048x1536.png"); // A
 
         auto image = ref new xaml_controls::Image();
+        // Xaml decodes to the size on screen only if the image has one when the decode is requested, which depends on timing if
+        // the size comes from the picture. Otherwise it decodes at full size, also for the later sources, because it never
+        // decodes a BitmapImage to a smaller size than before. So give the image a size of its own.
+        image->Width = 400;
+        image->Height = 300;
         TestServices::WindowHelper->WindowContent = image;
         image->Source = bitmapImage;
     });

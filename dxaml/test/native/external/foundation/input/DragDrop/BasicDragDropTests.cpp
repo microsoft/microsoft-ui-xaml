@@ -602,6 +602,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             auto rectLoadedEvent = std::make_shared<Event>();
             auto borderLoadedEvent = std::make_shared<Event>();
             auto rectDropCompletedEvent = std::make_shared<Event>();
+            auto dropDeferralCompletedEvent = std::make_shared<Event>();
 
             Canvas^ canvas = nullptr;
             Shapes::Rectangle^ rect = nullptr;
@@ -628,9 +629,6 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
 
             bool asyncCompletedDragEnter = false;
             bool asyncCompletedDragOver = false;
-
-            DragOperationDeferral^ dragDeferral = nullptr;
-            DragOperationDeferral^ dropDeferral = nullptr;
 
             RunOnUIThread([&]()
             {
@@ -722,7 +720,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     });
                 }));
 
-                borderDragOverRegistration.Attach(border, ref new DragEventHandler([&borderDragOverCount, &asyncCompletedDragOver, &dragDeferral](Platform::Object^ sender, DragEventArgs^ args)
+                borderDragOverRegistration.Attach(border, ref new DragEventHandler([&borderDragOverCount, &asyncCompletedDragOver](Platform::Object^ sender, DragEventArgs^ args)
                 {
                     LOG_OUTPUT(L"Border DragOver event");
                     borderDragOverCount++;
@@ -734,7 +732,8 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     // This deferral does not really validate AcceptedOperation (it will be done on Drop)
                     // but validates the effect on deferrals on event sequencing
                     // Use the deferral. asyncCompleted will be set before the parent is called.
-                    dragDeferral = args->GetDeferral();
+                    // The callback must own the deferral: Complete can let the next drag event in while it is still running.
+                    auto dragDeferral = args->GetDeferral();
                     LOG_OUTPUT(L"Got the deferral");
                     // DragOperationDeferral.g.h: internal class IID of the generated DragOperationDeferral class.
                     ProbeGeneratedClass(dragDeferral, L"{e447a787-543a-435d-9b6b-c2ea37275011}");
@@ -742,14 +741,13 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     args->AcceptedOperation = DataPackageOperation::Copy;
 
                     concurrency::create_task(args->DataView->GetTextAsync()).then(
-                        [&asyncCompletedDragOver,&dragDeferral](Platform::String^ text)
+                        [&asyncCompletedDragOver, dragDeferral](Platform::String^ text)
                     {
                         RunOnUIThread([&]()
                         {
                             asyncCompletedDragOver = true;
                             LOG_OUTPUT(L"Completing deferral");
                             dragDeferral->Complete();
-                            dragDeferral = nullptr;
                             LOG_OUTPUT(L"Completed deferral");
                         });
                     });
@@ -774,26 +772,28 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
                     VERIFY_IS_TRUE(asyncCompletedDragOver);
                 }));
 
-                borderDropRegistration.Attach(border, ref new DragEventHandler([&dropDeferral](Platform::Object^ sender, DragEventArgs^ args)
+                borderDropRegistration.Attach(border, ref new DragEventHandler([dropDeferralCompletedEvent](Platform::Object^ sender, DragEventArgs^ args)
                 {
                     LOG_OUTPUT(L"Border Drop event");
 
                     // DragOver returned Copy, Drop returns Move asynchronously
                     // And this is what the source should get
-                    dropDeferral = args->GetDeferral();
+                    // The callback must own the deferral here too: DropCompleted can arrive while Complete is still running,
+                    // and a variable of the test could then be released by the test thread and the UI thread.
+                    auto dropDeferral = args->GetDeferral();
                     LOG_OUTPUT(L"Got the deferral");
                     args->AcceptedOperation = DataPackageOperation::Move;
 
                     concurrency::create_task(args->DataView->GetTextAsync()).then(
-                        [&dropDeferral](Platform::String^ text)
+                        [dropDeferral, dropDeferralCompletedEvent](Platform::String^ text)
                     {
                         RunOnUIThread([&]()
                         {
                             // To validate deferral
                             LOG_OUTPUT(L"Completing deferral");
                             dropDeferral->Complete();
-                            dropDeferral = nullptr;
                             LOG_OUTPUT(L"Completed deferral");
+                            dropDeferralCompletedEvent->Set();
                         });
                     });
                 }));
@@ -808,6 +808,7 @@ L"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presen
             LOG_OUTPUT(L"Dragging Rectangle.");
             TestServices::InputHelper->DragFromCenter(rect, 150/*relX*/, 0 /*relY*/, DefaultSpeed /*velocityFactor*/);
             rectDropCompletedEvent->WaitForDefault();
+            dropDeferralCompletedEvent->WaitForDefault();
         }
 
         void BasicDragDropTests::CanDefaultMouseDrag()
