@@ -1807,4 +1807,98 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyHeaderButtonKeysDoNotModifySliderOrStealFocus()
+    {
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ headerButton = nullptr;
+        xaml_controls::Button^ templateHeaderButton = nullptr;
+        xaml_controls::Slider^ templateSlider = nullptr;
+
+        TestServices::WindowHelper->SetWindowContentAndWaitForIdle([&]() -> xaml::UIElement^
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+
+            headerButton = ref new xaml_controls::Button();
+            headerButton->Content = L"HeaderAction";
+
+            slider = ref new xaml_controls::Slider();
+            slider->Minimum = 0;
+            slider->Maximum = 100;
+            slider->Value = 40;
+            slider->Width = 200;
+            slider->Header = headerButton;
+
+            templateSlider = ref new xaml_controls::Slider();
+            templateSlider->Minimum = 0;
+            templateSlider->Maximum = 100;
+            templateSlider->Value = 50;
+            templateSlider->Width = 200;
+            templateSlider->Header = L"Templated";
+            templateSlider->HeaderTemplate = dynamic_cast<xaml::DataTemplate^>(xaml_markup::XamlReader::Load(
+                L"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"<StackPanel Orientation='Horizontal'><Button x:Name='TemplateHeaderButton' Content='Info'/></StackPanel>"
+                L"</DataTemplate>"));
+
+            panel->Children->Append(slider);
+            panel->Children->Append(templateSlider);
+            return panel;
+        });
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(headerButton->Focus(xaml::FocusState::Keyboard));
+            VERIFY_ARE_EQUAL(xaml::FocusState::Keyboard, headerButton->FocusState);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Right();
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->Home();
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->End();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(40.0, slider->Value);
+            VERIFY_ARE_EQUAL(xaml::FocusState::Keyboard, headerButton->FocusState);
+            VERIFY_ARE_EQUAL(xaml::FocusState::Unfocused, slider->FocusState);
+        });
+
+        // Focusing the Slider itself must still step normally on Right.
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(slider->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->Right();
+        TestServices::WindowHelper->WaitForIdle();
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(41.0, slider->Value);
+        });
+
+        // Also verify a focusable Button inside HeaderTemplate does not drive the Slider.
+        RunOnUIThread([&]()
+        {
+            templateHeaderButton = dynamic_cast<xaml_controls::Button^>(TreeHelper::GetVisualChildByName(templateSlider, L"TemplateHeaderButton"));
+            VERIFY_IS_NOT_NULL(templateHeaderButton);
+            VERIFY_IS_TRUE(templateHeaderButton->Focus(xaml::FocusState::Keyboard));
+            VERIFY_ARE_EQUAL(xaml::FocusState::Keyboard, templateHeaderButton->FocusState);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Left();
+        TestServices::WindowHelper->WaitForIdle();
+        TestServices::KeyboardHelper->End();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(50.0, templateSlider->Value);
+            VERIFY_ARE_EQUAL(xaml::FocusState::Keyboard, templateHeaderButton->FocusState);
+            VERIFY_ARE_EQUAL(xaml::FocusState::Unfocused, templateSlider->FocusState);
+        });
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider

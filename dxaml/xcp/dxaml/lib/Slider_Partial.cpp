@@ -296,6 +296,21 @@ IFACEMETHODIMP Slider::OnKeyDown(
         goto Cleanup;
     }
 
+    if (m_tpHeaderPresenter)
+    {
+        ctl::ComPtr<IInspectable> spOriginalSource;
+        IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalSource(&spOriginalSource));
+        if (auto spOriginalSourceDO = spOriginalSource.AsOrNull<xaml::IDependencyObject>())
+        {
+            BOOLEAN isHeaderDescendant = FALSE;
+            IFC(m_tpHeaderPresenter.Cast<UIElement>()->IsAncestorOf(spOriginalSourceDO.Cast<DependencyObject>(), &isHeaderDescendant));
+            if (isHeaderDescendant)
+            {
+                goto Cleanup;
+            }
+        }
+    }
+
     IFC(static_cast<KeyRoutedEventArgs*>(pArgs)->get_OriginalKey(&key));
 
     IFC(KeyPress::Slider::KeyDown<Slider>(key, this, &keyPressHandled));

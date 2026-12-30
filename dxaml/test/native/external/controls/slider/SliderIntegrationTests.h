@@ -143,6 +143,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
+        BEGIN_TEST_METHOD(VerifyHeaderButtonKeysDoNotModifySliderOrStealFocus)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that arrow, Home, and End keys pressed on a focused interactive element inside Slider.Header do not modify Slider.Value or steal focus from the header.")
+        END_TEST_METHOD()
+
     private:
         static xaml_controls::Panel^ ValidateUIETreeTestSetup(xaml_controls::Orientation orientation);
 
