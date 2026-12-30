@@ -525,6 +525,65 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             }
         }
 
+        // Scenario: a repeater with phased items registers its phase work, its items are removed and the repeater is
+        //           released before that work runs. A Rendering handler that uses up each frame's budget holds the work back.
+        // Expected: the work does nothing when it finally runs.
+        // A failure means: the phase work writes to the released repeater. Without page heap that write can go unnoticed.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that phase work registered by an ItemsRepeater is dropped when the repeater is released before the work runs.")]
+        public void ValidatePhaseWorkIsDroppedWhenRepeaterIsReleased()
+        {
+            int laterPhaseCount = 0;
+            WeakReference repeaterRef = null;
+            var workDone = new ManualResetEvent(false);
+            EventHandler<object> onRendering = (s, e) => Thread.Sleep(60);
+            global::Windows.Foundation.TypedEventHandler<object, object> onBuildTreeCompleted = (s, e) => workDone.Set();
+
+            RunOnUIThread.Execute(() =>
+            {
+                CompositionTarget.Rendering += onRendering;
+                RepeaterTestHooks.BuildTreeCompleted += onBuildTreeCompleted;
+                repeaterRef = RealizePhasedItemsThenClearRepeater((item, phase) => { if (phase > 0) { laterPhaseCount++; } });
+            });
+
+            for (int i = 0; i < 20 && repeaterRef.IsAlive; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                Thread.Sleep(100);
+                RunOnUIThread.Execute(() => { });
+            }
+
+            bool isWorkDoneBeforeRelease = workDone.WaitOne(0);
+            RunOnUIThread.Execute(() => { CompositionTarget.Rendering -= onRendering; });
+            Verify.IsFalse(repeaterRef.IsAlive, "Precondition: the repeater was released.");
+            Verify.IsFalse(isWorkDoneBeforeRelease, "Precondition: the phase work was still pending when the repeater was released.");
+
+            Verify.IsTrue(workDone.WaitOne(TimeSpan.FromSeconds(10)), "The pending work ran.");
+            RunOnUIThread.Execute(() =>
+            {
+                RepeaterTestHooks.BuildTreeCompleted -= onBuildTreeCompleted;
+                Verify.AreEqual(0, laterPhaseCount, "No phase ran for the released repeater.");
+            });
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference RealizePhasedItemsThenClearRepeater(Action<int, int> record)
+        {
+            var repeater = new ItemsRepeater()
+            {
+                ItemsSource = Enumerable.Range(0, 3),
+                ItemTemplate = new SlowPhasedElementFactory(3, record),
+                Layout = new StackLayout(),
+            };
+            Content = repeater;
+            Content.UpdateLayout();
+            repeater.ItemsSource = null;
+            Content.UpdateLayout();
+            Content = null;
+            return new WeakReference(repeater);
+        }
+
         private partial class SlowPhasedElementFactory : ElementFactory
         {
             private readonly int _phaseCount;

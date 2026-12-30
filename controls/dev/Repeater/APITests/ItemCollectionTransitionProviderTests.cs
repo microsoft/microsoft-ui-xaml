@@ -237,6 +237,96 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
             });
         }
 
+        // Scenario: two repeaters use the same transition provider one after the other. The first one is released while the
+        //           provider lives on, then an item is removed from the second one.
+        // Expected: TransitionCompleted for the removed item only reaches the second repeater, which clears the element.
+        // A failure means: the provider calls into the released repeater, which reads freed memory and usually crashes.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that a shared ItemCollectionTransitionProvider does not call into an ItemsRepeater that was released.")]
+        public void VerifySharedProviderDoesNotCallReleasedRepeater()
+        {
+            ItemCollectionTransitionProviderDerived provider = null;
+            WeakReference releasedRepeater = null;
+            ItemsRepeater repeater = null;
+            UIElement removedElement = null;
+            var data = new ObservableCollection<string>(Enumerable.Range(0, 3).Select(i => "Item #" + i));
+            var removeCompletedEvent = new AutoResetEvent(false);
+            bool animationsEnabled = false;
+
+            RunOnUIThread.Execute(() =>
+            {
+                animationsEnabled = new global::Windows.UI.ViewManagement.UISettings().AnimationsEnabled;
+                provider = new ItemCollectionTransitionProviderDerived() { ShouldAnimateFunc = (transition) => transition.Operation == ItemCollectionTransitionOperation.Remove };
+            });
+
+            if (!animationsEnabled)
+            {
+                Log.Warning("Skipping test: remove transitions are only queued when system animations are on.");
+                return;
+            }
+
+            RunOnUIThread.Execute(() => { releasedRepeater = ShowRepeaterWithProvider(provider); });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => { Content = null; });
+
+            for (int i = 0; i < 10 && releasedRepeater.IsAlive; i++)
+            {
+                IdleSynchronizer.Wait();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            IdleSynchronizer.Wait();
+            Verify.IsFalse(releasedRepeater.IsAlive, "Precondition: the first repeater was released.");
+
+            RunOnUIThread.Execute(() =>
+            {
+                repeater = new ItemsRepeater()
+                {
+                    ItemsSource = data,
+                    ItemTransitionProvider = provider,
+                    ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>"),
+                };
+                Content = repeater;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                removedElement = repeater.TryGetElement(0);
+                provider.TransitionCompleted += (sender, args) =>
+                {
+                    if (args.Transition.Operation == ItemCollectionTransitionOperation.Remove)
+                    {
+                        removeCompletedEvent.Set();
+                    }
+                };
+                data.RemoveAt(0);
+            });
+
+            Verify.IsTrue(removeCompletedEvent.WaitOne(DefaultWaitTimeInMS), "TransitionCompleted was raised for the removed item.");
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(-1, repeater.GetElementIndex(removedElement), "The second repeater cleared the removed element.");
+                Content = null;
+            });
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private WeakReference ShowRepeaterWithProvider(ItemCollectionTransitionProvider provider)
+        {
+            var repeater = new ItemsRepeater()
+            {
+                ItemsSource = Enumerable.Range(0, 3).Select(i => "Item #" + i).ToList(),
+                ItemTransitionProvider = provider,
+                ItemTemplate = (DataTemplate)XamlReader.Load("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding}' Height='20'/></DataTemplate>"),
+            };
+            Content = repeater;
+            return new WeakReference(repeater);
+        }
+
         // Scenario: take a real Add transition reported by the transition provider of an ItemsRepeater and queue it on a
         //           second, unattached provider with QueueTransition - first declining to animate it, then accepting.
         // Expected: nothing is raised synchronously; on the next frame the second provider raises TransitionCompleted for
