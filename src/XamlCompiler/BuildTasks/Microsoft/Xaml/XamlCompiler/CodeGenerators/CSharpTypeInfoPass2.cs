@@ -1439,7 +1439,7 @@ this.Write("#pragma warning restore 0612, 0618\r\n");
         }            
          private void Output_AppMetadataProvider()  
          {                                       
-this.Write("    public partial class ");
+this.Write("#if !DISABLE_XAML_GENERATED_PUBLIC_APP\r\n    public\r\n#endif\r\n    partial class ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(Model.AppXamlInfo.ShortName));
 

@@ -19,9 +19,13 @@
 #include <InpcDataSource.h>
 #include <Behaviors.h>
 #include <CustomControl.h>
+#include <ControlWithAttachedProperty.h>
 #include <DataStructureHolder.h>
 #include <CustomTypeMetadataProvider.h>
 #include <Converter.h>
+#include <XamlMetadataProviderOverrider.h>
+#include <NullablePropertiesButton.h>
+#include "CustomTypes.XamlTypeInfo.g.h"
 #include "..\..\FrameworkTestHelpers.h"
 
 using namespace Platform;
@@ -7567,6 +7571,66 @@ namespace Framework { namespace DataBinding {
         });
     }
 
+    void BindingIntegrationTests::BindingTransfersGuidToNullableGuidCustomAttachedProperty()
+    {
+        TestCleanupWrapper cleanup;
+
+        const Platform::Guid first(0x11111111, 0x2222, 0x3333, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55);
+        const Platform::Guid second(0xaaaaaaaa, 0x2222, 0x3333, 0x44, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55);
+
+        std::unique_ptr<XamlMetadataProviderOverrider> provider;
+        StackPanel^ root = nullptr;
+        auto clearDPs = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                root = nullptr;
+                ControlWithAttachedProperty::ClearDependencyProperties();
+                provider.reset();
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            provider.reset(new XamlMetadataProviderOverrider(ref new MetadataProvider));
+            ControlWithAttachedProperty::RegisterDependencyProperties();
+
+            root = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"    xmlns:local='using:Tests.Native.External.Framework'>"
+                L"  <Button local:ControlWithAttachedProperty.CustomAttachedNullableGuid='{Binding}' />"
+                L"  <Button local:ControlWithAttachedProperty.CustomAttachedGuid='{Binding}' />"
+                L"</StackPanel>"));
+            root->DataContext = PropertyValue::CreateGuid(first);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto nullableTarget = safe_cast<Button^>(root->Children->GetAt(0));
+            auto plainTarget = safe_cast<Button^>(root->Children->GetAt(1));
+
+            LOG_OUTPUT(L"A Guid attached property gets the bound Guid.");
+            VERIFY_IS_TRUE(first == ControlWithAttachedProperty::GetCustomAttachedGuid(plainTarget));
+
+            LOG_OUTPUT(L"An IReference<Guid> (Guid?) attached property gets the bound Guid.");
+            auto value = ControlWithAttachedProperty::GetCustomAttachedNullableGuid(nullableTarget);
+            VERIFY_IS_NOT_NULL(value);
+            VERIFY_IS_TRUE(first == value->Value);
+
+            LOG_OUTPUT(L"A new source value is copied to the IReference<Guid> attached property.");
+            root->DataContext = PropertyValue::CreateGuid(second);
+            value = ControlWithAttachedProperty::GetCustomAttachedNullableGuid(nullableTarget);
+            VERIFY_IS_NOT_NULL(value);
+            VERIFY_IS_TRUE(second == value->Value);
+
+            LOG_OUTPUT(L"An Int32 box is not a Guid, so it is not copied to the IReference<Guid> attached property.");
+            root->DataContext = PropertyValue::CreateInt32(5);
+            VERIFY_IS_NULL(ControlWithAttachedProperty::GetCustomAttachedNullableGuid(nullableTarget));
+        });
+    }
+
     void BindingIntegrationTests::BoundFlyoutPlacementIsHonoredLikeLocalPlacement()
     {
         TestCleanupWrapper cleanup;
@@ -7746,6 +7810,270 @@ namespace Framework { namespace DataBinding {
         VERIFY_IS_TRUE(targetTagWasSet);
         VERIFY_IS_TRUE(tagIsBindingValue);
         VERIFY_IS_TRUE(hasBindingExpression);
+    }
+
+    // Returns a fixed value for every Convert call.
+    ref class FixedValueConverter sealed : public IValueConverter
+    {
+    public:
+        FixedValueConverter(Object^ value)
+            : m_value(value)
+        {
+        }
+
+        virtual Object^ Convert(Object^, wxaml_interop::TypeName, Object^, String^)
+        {
+            return m_value;
+        }
+
+        virtual Object^ ConvertBack(Object^ value, wxaml_interop::TypeName, Object^, String^)
+        {
+            return value;
+        }
+
+    private:
+        Object^ m_value;
+    };
+
+    // Minimal IXamlType. Describes a custom (non-WinRT) type the way the app's generated metadata describes a C#
+    // System.Nullable<DateTimeOffset>: a custom TypeName, a base type, and a boxed type.
+    ref class NullableTestXamlType sealed : public Microsoft::UI::Xaml::Markup::IXamlType
+    {
+    internal:
+        NullableTestXamlType(Platform::String^ fullName, wxaml_interop::TypeKind kind, Microsoft::UI::Xaml::Markup::IXamlType^ baseType, Microsoft::UI::Xaml::Markup::IXamlType^ boxedType)
+            : m_fullName(fullName), m_kind(kind), m_baseType(baseType), m_boxedType(boxedType) {}
+
+    public:
+        virtual property Microsoft::UI::Xaml::Markup::IXamlType^ BaseType { Microsoft::UI::Xaml::Markup::IXamlType^ get() { return m_baseType; } }
+        virtual property Microsoft::UI::Xaml::Markup::IXamlMember^ ContentProperty { Microsoft::UI::Xaml::Markup::IXamlMember^ get() { return nullptr; } }
+        virtual property Platform::String^ FullName { Platform::String^ get() { return m_fullName; } }
+        virtual property bool IsArray { bool get() { return false; } }
+        virtual property bool IsCollection { bool get() { return false; } }
+        virtual property bool IsConstructible { bool get() { return false; } }
+        virtual property bool IsDictionary { bool get() { return false; } }
+        virtual property bool IsMarkupExtension { bool get() { return false; } }
+        virtual property bool IsBindable { bool get() { return false; } }
+        virtual property Microsoft::UI::Xaml::Markup::IXamlType^ ItemType { Microsoft::UI::Xaml::Markup::IXamlType^ get() { return nullptr; } }
+        virtual property Microsoft::UI::Xaml::Markup::IXamlType^ KeyType { Microsoft::UI::Xaml::Markup::IXamlType^ get() { return nullptr; } }
+        virtual property Microsoft::UI::Xaml::Markup::IXamlType^ BoxedType { Microsoft::UI::Xaml::Markup::IXamlType^ get() { return m_boxedType; } }
+        virtual property wxaml_interop::TypeName UnderlyingType { wxaml_interop::TypeName get() { return { m_fullName, m_kind }; } }
+
+        virtual Platform::Object^ ActivateInstance() { throw ref new Platform::NotImplementedException(); }
+        virtual Microsoft::UI::Xaml::Markup::IXamlMember^ GetMember(Platform::String^) { return nullptr; }
+        virtual void AddToVector(Platform::Object^, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void AddToMap(Platform::Object^, Platform::Object^, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void RunInitializer() {}
+        virtual Platform::Object^ CreateFromString(Platform::String^) { throw ref new Platform::NotImplementedException(); }
+
+    private:
+        Platform::String^ m_fullName;
+        wxaml_interop::TypeKind m_kind;
+        Microsoft::UI::Xaml::Markup::IXamlType^ m_baseType;
+        Microsoft::UI::Xaml::Markup::IXamlType^ m_boxedType;
+    };
+
+    // The test DLL's metadata provider plus the custom type "Tests.NullableDateTimeOffset" (base "System.ValueType",
+    // boxed type Windows.Foundation.DateTime), like the entry the XAML compiler generates for a C# DateTimeOffset?.
+    // Like a C# app's provider, it has no entry for the WinRT name "Windows.Foundation.IReference`1<Windows.Foundation.DateTime>",
+    // so an IReference<DateTime> value doesn't resolve to a public type by its runtime class name.
+    ref class NullableDateTimeOffsetMetadataProvider sealed : public Microsoft::UI::Xaml::Markup::IXamlMetadataProvider
+    {
+    public:
+        NullableDateTimeOffsetMetadataProvider()
+            : m_inner(ref new MetadataProvider())
+        {
+            auto valueType = ref new NullableTestXamlType(L"System.ValueType", wxaml_interop::TypeKind::Custom, nullptr, nullptr);
+            auto dateTime = ref new NullableTestXamlType(L"Windows.Foundation.DateTime", wxaml_interop::TypeKind::Metadata, nullptr, nullptr);
+            m_valueType = valueType;
+            m_nullableType = ref new NullableTestXamlType(TypeNameString, wxaml_interop::TypeKind::Custom, valueType, dateTime);
+        }
+
+        static property Platform::String^ TypeNameString { Platform::String^ get() { return L"Tests.NullableDateTimeOffset"; } }
+
+        virtual Microsoft::UI::Xaml::Markup::IXamlType^ GetXamlType(wxaml_interop::TypeName type)
+        {
+            auto own = Find(type.Name);
+            return (own != nullptr || IsHidden(type.Name)) ? own : m_inner->GetXamlType(type);
+        }
+
+        virtual Microsoft::UI::Xaml::Markup::IXamlType^ GetXamlType(Platform::String^ fullName)
+        {
+            auto own = Find(fullName);
+            return (own != nullptr || IsHidden(fullName)) ? own : m_inner->GetXamlType(fullName);
+        }
+
+        virtual Platform::Array<Microsoft::UI::Xaml::Markup::XmlnsDefinition>^ GetXmlnsDefinitions() { return m_inner->GetXmlnsDefinitions(); }
+
+    private:
+        Microsoft::UI::Xaml::Markup::IXamlType^ Find(Platform::String^ name)
+        {
+            if (name == nullptr) return nullptr;
+            if (wcscmp(name->Data(), TypeNameString->Data()) == 0) return m_nullableType;
+            if (wcscmp(name->Data(), L"System.ValueType") == 0) return m_valueType;
+            return nullptr;
+        }
+
+        static bool IsHidden(Platform::String^ name)
+        {
+            return name != nullptr && wcscmp(name->Data(), L"Windows.Foundation.IReference`1<Windows.Foundation.DateTime>") == 0;
+        }
+
+        MetadataProvider^ m_inner;
+        Microsoft::UI::Xaml::Markup::IXamlType^ m_valueType;
+        Microsoft::UI::Xaml::Markup::IXamlType^ m_nullableType;
+    };
+
+    void BindingIntegrationTests::BindingTransfersValuesOfNullableCustomProperties()
+    {
+        TestCleanupWrapper cleanup;
+
+        // 2019-01-01T00:00:00Z and 2020-06-15T00:00:00Z in 100 ns ticks since 1601-01-01.
+        const int64 firstTicks = 131907744000000000LL;
+        const int64 secondTicks = 132366528000000000LL;
+
+        std::unique_ptr<XamlMetadataProviderOverrider> provider;
+        NullablePropertiesButton^ source = nullptr;
+        NullablePropertiesButton^ target = nullptr;
+        auto resetDPs = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                source = nullptr;
+                target = nullptr;
+                NullablePropertiesButton::ResetDPs();
+                provider.reset();
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            provider.reset(new XamlMetadataProviderOverrider(ref new MetadataProvider));
+            NullablePropertiesButton::InitDPs();
+
+            DateTime first;
+            first.UniversalTime = firstTicks;
+            source = ref new NullablePropertiesButton();
+            source->NullableDateTime = first;
+            source->NullableBoolean = false;
+
+            auto root = safe_cast<StackPanel^>(XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'"
+                L"    xmlns:local='using:Tests.Native.External.Framework'>"
+                L"  <local:NullablePropertiesButton"
+                L"      NullableDateTime='{Binding NullableDateTime, Mode=TwoWay}'"
+                L"      NullableBoolean='{Binding NullableBoolean, Mode=TwoWay}' />"
+                L"</StackPanel>"));
+            target = safe_cast<NullablePropertiesButton^>(root->Children->GetAt(0));
+            root->DataContext = source;
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Source to target: the target gets the source's IReference<DateTime> and IReference<Boolean> values.");
+            VERIFY_IS_NOT_NULL(target->NullableDateTime);
+            VERIFY_ARE_EQUAL(firstTicks, target->NullableDateTime->Value.UniversalTime);
+            VERIFY_IS_NOT_NULL(target->NullableBoolean);
+            VERIFY_IS_FALSE(target->NullableBoolean->Value);
+
+            LOG_OUTPUT(L"Target to source: a value set on the target is written back to the source.");
+            DateTime second;
+            second.UniversalTime = secondTicks;
+            target->NullableDateTime = second;
+            target->NullableBoolean = true;
+            VERIFY_IS_NOT_NULL(source->NullableDateTime);
+            VERIFY_ARE_EQUAL(secondTicks, source->NullableDateTime->Value.UniversalTime);
+            VERIFY_IS_NOT_NULL(source->NullableBoolean);
+            VERIFY_IS_TRUE(source->NullableBoolean->Value);
+
+            LOG_OUTPUT(L"Source to target: null is copied to the target.");
+            source->NullableDateTime = nullptr;
+            VERIFY_IS_NULL(target->NullableDateTime);
+
+            auto bindConverted = [&](DependencyProperty^ property, Object^ value)
+            {
+                auto binding = ref new Binding();
+                binding->Source = source;
+                binding->Converter = ref new FixedValueConverter(value);
+                target->SetBinding(property, binding);
+                return target->GetValue(property);
+            };
+
+            LOG_OUTPUT(L"An Int32 box is copied to an IReference<Int32> property.");
+            auto int32Value = bindConverted(NullablePropertiesButton::NullableInt32Property, PropertyValue::CreateInt32(42));
+            VERIFY_IS_NOT_NULL(int32Value);
+            VERIFY_ARE_EQUAL(42, safe_cast<IBox<int>^>(int32Value)->Value);
+
+            LOG_OUTPUT(L"A UInt32 box is not an IReference<Int32> value, so the same property falls back to null.");
+            VERIFY_IS_NULL(bindConverted(NullablePropertiesButton::NullableInt32Property, PropertyValue::CreateUInt32(42)));
+
+            LOG_OUTPUT(L"A UInt32 box is copied to an IReference<UInt32> property.");
+            auto uint32Value = bindConverted(NullablePropertiesButton::NullableUInt32Property, PropertyValue::CreateUInt32(7));
+            VERIFY_IS_NOT_NULL(uint32Value);
+            VERIFY_ARE_EQUAL(7u, safe_cast<IBox<unsigned int>^>(uint32Value)->Value);
+        });
+    }
+
+    void BindingIntegrationTests::BindingTransfersDateTimeToCustomNullableDateTimeType()
+    {
+        TestCleanupWrapper cleanup;
+
+        // 2019-01-01T00:00:00Z in 100 ns ticks since 1601-01-01.
+        const int64 firstTicks = 131907744000000000LL;
+
+        std::unique_ptr<XamlMetadataProviderOverrider> provider;
+        DependencyProperty^ customProperty = nullptr;
+        NullablePropertiesButton^ source = nullptr;
+        NullablePropertiesButton^ target = nullptr;
+        auto resetDPs = wil::scope_exit([&]()
+        {
+            RunOnUIThread([&]()
+            {
+                source = nullptr;
+                target = nullptr;
+                customProperty = nullptr;
+                NullablePropertiesButton::ResetDPs();
+                provider.reset();
+            });
+        });
+
+        RunOnUIThread([&]()
+        {
+            provider.reset(new XamlMetadataProviderOverrider(ref new NullableDateTimeOffsetMetadataProvider()));
+            NullablePropertiesButton::InitDPs();
+
+            // Registered the way a C# app registers typeof(DateTimeOffset?): a custom TypeName that the metadata
+            // provider resolves to a type whose boxed type is DateTime. The bound IReference<DateTime> value has a
+            // different runtime class name, so it does not resolve to this type.
+            wxaml_interop::TypeName propertyType;
+            propertyType.Name = NullableDateTimeOffsetMetadataProvider::TypeNameString;
+            propertyType.Kind = wxaml_interop::TypeKind::Custom;
+            customProperty = DependencyProperty::Register(L"CustomNullableDateTime", propertyType, NullablePropertiesButton::typeid, nullptr);
+
+            DateTime first;
+            first.UniversalTime = firstTicks;
+            source = ref new NullablePropertiesButton();
+            source->NullableDateTime = first;
+            target = ref new NullablePropertiesButton();
+
+            auto binding = ref new Binding();
+            binding->Source = source;
+            binding->Path = ref new PropertyPath(L"NullableDateTime");
+            target->SetBinding(customProperty, binding);
+        });
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Source to target: the custom IReference<DateTime> property gets the source's DateTime.");
+            auto value = target->GetValue(customProperty);
+            VERIFY_IS_NOT_NULL(value);
+            VERIFY_ARE_EQUAL(firstTicks, safe_cast<IBox<DateTime>^>(value)->Value.UniversalTime);
+
+            LOG_OUTPUT(L"Source to target: null is copied to the target.");
+            source->NullableDateTime = nullptr;
+            VERIFY_IS_NULL(target->GetValue(customProperty));
+        });
     }
 
 } } } } } }

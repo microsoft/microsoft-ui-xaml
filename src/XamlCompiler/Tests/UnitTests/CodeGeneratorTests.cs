@@ -880,6 +880,145 @@ namespace UnitTests
                 "Pass 2 generated XamlMetaDataProvider without local types.");
         }
 
+        // The generated App partial is public by default, which gives an App declared without a modifier
+        // public access. An app that wants an internal App opts out with this compilation symbol.
+        private const string DisablePublicAppSymbol = "DISABLE_XAML_GENERATED_PUBLIC_APP";
+
+        [TestMethod]
+        public void CodeGenerator_CSharpInternalAppCompilesWithOptOut()
+        {
+            INamedTypeSymbol app = CompileAppParts(
+                "namespace MyNamespace { internal partial class App { } }",
+                GenerateAppTypeInfo(CodeGenLanguage.CSharp),
+                DisablePublicAppSymbol);
+
+            Assert.AreEqual(Accessibility.Internal, app.DeclaredAccessibility);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpAppWithoutModifierIsInternalOnlyWithOptOut()
+        {
+            string otherPart = "namespace MyNamespace { sealed partial class App { } }";
+            string typeInfo = GenerateAppTypeInfo(CodeGenLanguage.CSharp);
+
+            Assert.AreEqual(Accessibility.Public, CompileAppParts(otherPart, typeInfo).DeclaredAccessibility,
+                "An App without a modifier must stay public by default: other assemblies can reference it.");
+            Assert.AreEqual(Accessibility.Internal,
+                CompileAppParts(otherPart, typeInfo, DisablePublicAppSymbol).DeclaredAccessibility,
+                "The opt-out didn't give an App without a modifier the default access.");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpPublicAppStaysPublic()
+        {
+            string otherPart = "namespace MyNamespace { public partial class App { } }";
+            string typeInfo = GenerateAppTypeInfo(CodeGenLanguage.CSharp);
+
+            Assert.AreEqual(Accessibility.Public, CompileAppParts(otherPart, typeInfo).DeclaredAccessibility);
+            Assert.AreEqual(Accessibility.Public,
+                CompileAppParts(otherPart, typeInfo, DisablePublicAppSymbol).DeclaredAccessibility);
+        }
+
+        [TestMethod]
+        public void CodeGenerator_CSharpAppWithoutCodeBehindIsInternalOnlyWithOptOut()
+        {
+            // The only other part of App is the one generated from App.xaml.
+            string appXaml = @"
+<Application
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    x:Class='MyNamespace.App' />";
+
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "AppWithoutCodeBehind");
+            context.IsApplication = true;
+            List<FileNameAndContentPair> appPairs = _testHelper.GenerateCodeBehind(
+                context,
+                new List<string> { appXaml },
+                _testHelper.LoadSchema(SchemaMode.ManagedRuntime),
+                CodeGenLanguage.CSharp);
+            Assert.AreEqual(1, appPairs.Count);
+
+            string typeInfo = GenerateAppTypeInfo(CodeGenLanguage.CSharp);
+            Assert.AreEqual(Accessibility.Public,
+                CompileAppParts(appPairs[0].Contents, typeInfo).DeclaredAccessibility,
+                "A generated-only App must stay public by default.");
+            Assert.AreEqual(Accessibility.Internal,
+                CompileAppParts(appPairs[0].Contents, typeInfo, DisablePublicAppSymbol).DeclaredAccessibility,
+                "The opt-out didn't give a generated-only App the default access.");
+        }
+
+        [TestMethod]
+        public void CodeGenerator_VisualBasicAppPartialOmitsPublicWithOptOut()
+        {
+            string code = GenerateAppTypeInfo(CodeGenLanguage.VisualBasic);
+
+            // Without the opt-out, a Friend App in App.xaml.vb conflicts with the generated part (BC30925).
+            Assert.IsTrue(
+                Regex.IsMatch(code,
+                    @"^#If " + DisablePublicAppSymbol + @" Then\r?\n" +
+                    @"\s*Partial Class App\r?\n" +
+                    @"#Else\r?\n" +
+                    @"\s*Partial Public Class App\r?\n" +
+                    @"#End If\r?\n" +
+                    @"\s*Implements ",
+                    RegexOptions.Multiline),
+                "The generated Visual Basic App partial can't omit Public." + Environment.NewLine + code);
+        }
+
+        private string GenerateAppTypeInfo(CodeGenLanguage language)
+        {
+            // Type info, and with it the App partial, is only generated when the XAML uses a type that needs it.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+    <ScrollView />
+</Page>";
+
+            TypeInfoCollector collector = _testHelper.CollectTypes(
+                xaml, _testHelper.LoadSchema(SchemaMode.ManagedRuntime));
+            CodeGeneratorProjectContext context = new CodeGeneratorProjectContext(
+                new Version(KnownVersions.Latest),
+                "AppAccessibility");
+
+            List<FileNameAndContentPair> pairs = _testHelper.GenerateTypeInfo(
+                false,
+                collector.SchemaInfo,
+                context.ProjectInfo,
+                new ClassName("MyNamespace.App"),
+                language);
+
+            Assert.AreEqual(1, pairs.Count);
+            return pairs[0].Contents;
+        }
+
+        private static INamedTypeSymbol CompileAppParts(
+            string otherPart, string typeInfo, params string[] preprocessorSymbols)
+        {
+            // Accessibility needs no references; errors about missing types are expected and ignored.
+            var options = new CSharpParseOptions(preprocessorSymbols: preprocessorSymbols);
+            CSharpCompilation compilation = CSharpCompilation.Create(
+                "AppAccessibility",
+                new[]
+                {
+                    CSharpSyntaxTree.ParseText(otherPart, options),
+                    CSharpSyntaxTree.ParseText(typeInfo, options),
+                });
+
+            INamedTypeSymbol app = compilation.GetTypeByMetadataName("MyNamespace.App");
+            Assert.IsNotNull(app, "The App class was not found.");
+            Assert.AreEqual(2, app.DeclaringSyntaxReferences.Length, "App must have both partial declarations.");
+
+            string[] conflicts = compilation.GetDeclarationDiagnostics()
+                .Where(diagnostic => diagnostic.Id == "CS0262")
+                .Select(diagnostic => diagnostic.ToString())
+                .ToArray();
+            Assert.AreEqual(0, conflicts.Length, string.Join(Environment.NewLine, conflicts));
+            return app;
+        }
+
         private const string CommandParameterEnumXaml = @"
 <Page
     xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
