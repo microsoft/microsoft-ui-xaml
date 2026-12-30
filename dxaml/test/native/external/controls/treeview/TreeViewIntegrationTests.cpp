@@ -5,6 +5,11 @@
 #include "TreeViewIntegrationTests.h"
 
 #include <thread>
+#include <vector>
+#include <XamlTailored.h>
+#include <TestCleanupWrapper.h>
+
+using namespace Microsoft::UI::Xaml::Tests::Common;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace TreeView {
 
@@ -180,6 +185,76 @@ void TreeViewIntegrationTests::ReplaceAllGivesChildrenToNodeWithoutChildren()
     VERIFY_IS_TRUE(emptyNodeGotChildren);
     VERIFY_ARE_EQUAL(1u, populatedNodeSize);
     VERIFY_IS_TRUE(populatedNodeReplacedChildren);
+}
+
+bool TreeViewNodeAllocationTests::ClassSetup()
+{
+    CommonTestSetupHelper::CommonTestClassSetup();
+    return true;
+}
+
+bool TreeViewNodeAllocationTests::TestSetup()
+{
+    test_infra::TestServices::WindowHelper->InitializeXaml();
+    return true;
+}
+
+bool TreeViewNodeAllocationTests::TestCleanup()
+{
+    test_infra::TestServices::WindowHelper->ShutdownXaml();
+    test_infra::TestServices::WindowHelper->VerifyTestCleanup();
+    return true;
+}
+
+// A content mode TreeView makes a node for every child item, and most of them are leaves whose Children nobody reads.
+// So a node makes its Children vector, which is a DependencyObject, only when Children is first read.
+void TreeViewNodeAllocationTests::NodeMakesChildrenVectorOnFirstRead()
+{
+    TestCleanupWrapper cleanup;
+
+    RunOnUIThread([]()
+    {
+        constexpr int nodeCount = 64;
+        const auto allocations = []()
+        {
+            return static_cast<int64_t>(test_infra::TestServices::WindowHelper->GetAllocationCount());
+        };
+
+        std::vector<xaml_controls::TreeViewNode^> nodes;
+        const auto beforeNodes = allocations();
+        for (int i = 0; i < nodeCount; ++i)
+        {
+            nodes.push_back(ref new xaml_controls::TreeViewNode());
+        }
+        if (allocations() == beforeNodes)
+        {
+            WEX::Logging::Log::Comment(L"Allocation counting is off, so this configuration cannot verify when the vector is made.");
+            return;
+        }
+
+        // Without the change, every node makes its vector when it is made, and reading Children allocates nothing.
+        const auto beforeFirstRead = allocations();
+        unsigned int childCount = 0;
+        for (auto node : nodes)
+        {
+            childCount += node->Children->Size;
+        }
+        const auto firstReadAllocations = allocations() - beforeFirstRead;
+        VERIFY_ARE_EQUAL(0u, childCount);
+        WEX::Logging::Log::Comment(WEX::Common::String().Format(L"XAML allocations when Children is first read on %d nodes: %lld", nodeCount, firstReadAllocations));
+        VERIFY_IS_GREATER_THAN_OR_EQUAL(firstReadAllocations, static_cast<int64_t>(nodeCount));
+
+        // The vector made on the first read works like one made with the node.
+        auto parent = nodes[0];
+        auto child = nodes[1];
+        VERIFY_IS_TRUE(parent->Children == parent->Children);
+        parent->Children->Append(child);
+        VERIFY_ARE_EQUAL(1u, parent->Children->Size);
+        VERIFY_IS_TRUE(parent->HasChildren);
+        VERIFY_IS_TRUE(child->Parent == parent);
+        VERIFY_ARE_EQUAL(0, child->Depth);
+        VERIFY_IS_FALSE(nodes[2]->HasChildren);
+    });
 }
 
 } } } } } }

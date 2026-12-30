@@ -13,10 +13,19 @@ using TreeNodeSelectionState = TreeViewNode::TreeNodeSelectionState;
 TreeViewNode::TreeViewNode()
 {
     EnsureProperties();
-    auto collection = winrt::make_self<TreeViewNodeVector>();
-    collection->SetParent(*this);
-    m_children.set(*collection);
-    m_children.get().as<winrt::IObservableVector<winrt::TreeViewNode>>().VectorChanged({ this, &TreeViewNode::ChildVectorChanged });
+}
+
+// Makes the children vector the first time it is needed. Most of the nodes that a content mode TreeView makes for a
+// large collection are leaves that never need one.
+void TreeViewNode::EnsureChildren()
+{
+    if (!m_children)
+    {
+        auto collection = winrt::make_self<TreeViewNodeVector>();
+        collection->SetParent(*this);
+        m_children.set(*collection);
+        m_children.get().as<winrt::IObservableVector<winrt::TreeViewNode>>().VectorChanged({ this, &TreeViewNode::ChildVectorChanged });
+    }
 }
 
 winrt::TreeViewNode TreeViewNode::Parent()
@@ -58,6 +67,7 @@ void TreeViewNode::HasUnrealizedChildren(bool value)
 
 winrt::IVector<winrt::TreeViewNode> TreeViewNode::Children()
 {
+    EnsureChildren();
     auto x = m_children.get();
     return x;
 }
@@ -87,17 +97,20 @@ void TreeViewNode::UpdateDepth(int depth)
     // Update our depth
     SetValue(s_DepthProperty, box_value(depth));
 
-    // Update children's depth
-    for (auto const& childInspectable : Children())
+    // Update children's depth. A node without a children vector has no children.
+    if (m_children)
     {
-        auto childNode = childInspectable.as<winrt::TreeViewNode>();
-        winrt::get_self<TreeViewNode>(childNode)->UpdateDepth(depth + 1);
+        for (auto const& childInspectable : Children())
+        {
+            auto childNode = childInspectable.as<winrt::TreeViewNode>();
+            winrt::get_self<TreeViewNode>(childNode)->UpdateDepth(depth + 1);
+        }
     }
 }
 
 void TreeViewNode::UpdateHasChildren()
 {
-    bool hasChildren = ((Children().Size() != 0) || m_HasUnrealizedChildren);
+    bool hasChildren = ((m_children && Children().Size() != 0) || m_HasUnrealizedChildren);
     SetValue(s_HasChildrenProperty, box_value(hasChildren));
 }
 
