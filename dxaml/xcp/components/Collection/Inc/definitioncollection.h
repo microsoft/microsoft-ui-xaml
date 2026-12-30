@@ -10,6 +10,8 @@
 class CDefinitionCollectionBase : public CDOCollection
 {
 
+    _Check_return_ HRESULT Clear() override;
+
 protected:
     CDefinitionCollectionBase(_In_ CCoreServices *pCore)
         : CDOCollection(pCore)

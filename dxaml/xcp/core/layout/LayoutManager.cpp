@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include "GridSharedSize.h"
 #include "XamlTelemetry.h"
 #include "InputServices.h"
 
@@ -391,6 +392,18 @@ CLayoutManager::UpdateLayout(XUINT32 controlWidth, XUINT32 controlHeight)
         }
         else // Fire any layout events
         {
+            // Validate Grid SharedSizeGroup states before firing layout events so participating
+            // Grids converge within the same UpdateLayout pass (matching WPF's LayoutUpdated loop).
+            if (!m_pendingSharedSizeValidations.empty())
+            {
+                ProcessPendingSharedSizeValidations();
+                if (pRoot->GetRequiresLayout()
+                    || pRoot->GetIsViewportDirtyOrOnViewportDirtyPath())
+                {
+                    continue;
+                }
+            }
+
             // Fire any size changed events
             if (!m_sizeChangedQueue.empty())
             {
@@ -1052,6 +1065,28 @@ void
 CLayoutManager::IncreaseLayoutUpdatedSubscriberCounter()
 {
     m_nLayoutUpdatedSubscriberCounter++;
+}
+
+void
+CLayoutManager::RegisterSharedSizeStateForValidation(
+    _In_ const std::shared_ptr<GridSharedSizeState>& state)
+{
+    m_pendingSharedSizeValidations.push_back(state);
+}
+
+void
+CLayoutManager::ProcessPendingSharedSizeValidations()
+{
+    auto pending = std::move(m_pendingSharedSizeValidations);
+    m_pendingSharedSizeValidations.clear();
+
+    for (const auto& weakState : pending)
+    {
+        if (auto state = weakState.lock())
+        {
+            state->OnLayoutUpdated();
+        }
+    }
 }
 
 void

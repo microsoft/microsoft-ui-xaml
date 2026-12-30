@@ -34,6 +34,12 @@ HRESULT DirectUI::Grid::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppOb
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IGrid*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::Panel::QueryInterfaceImpl(iid, ppObject));
@@ -115,6 +121,15 @@ IFACEMETHODIMP DirectUI::Grid::put_RowSpacing(DOUBLE value)
     IFC_RETURN(DefaultStrictApiCheck(this));
     RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_RowSpacing, value));
 }
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::Grid::get_ShowGridLines(_Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetValueByKnownIndex(KnownPropertyIndex::Grid_ShowGridLines, pValue));
+}
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::Grid::put_ShowGridLines(BOOLEAN value)
+{
+    IFC_RETURN(DefaultStrictApiCheck(this));
+    RRETURN(SetValueByKnownIndex(KnownPropertyIndex::Grid_ShowGridLines, value));
+}
 
 // Events.
 
@@ -130,6 +145,12 @@ HRESULT DirectUI::GridFactory::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IGridStatics*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IGridStaticsFeature_ExperimentalApi)))
+    {
+        *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IGridStaticsFeature_ExperimentalApi*>(this);
+    }
+#endif
     else
     {
         RRETURN(ctl::BetterAggregableCoreObjectActivationFactory::QueryInterfaceImpl(iid, ppObject));
@@ -195,6 +216,10 @@ IFACEMETHODIMP DirectUI::GridFactory::get_RowSpacingProperty(_Out_ ABI::Microsof
 IFACEMETHODIMP DirectUI::GridFactory::get_ColumnSpacingProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
 {
     RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_ColumnSpacing, ppValue));
+}
+IFACEMETHODIMP DirectUI::GridFactory::get_ShowGridLinesProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_ShowGridLines, ppValue));
 }
 
 // Attached properties.
@@ -301,6 +326,32 @@ IFACEMETHODIMP DirectUI::GridFactory::GetColumnSpan(_In_ ABI::Microsoft::UI::Xam
 IFACEMETHODIMP DirectUI::GridFactory::SetColumnSpan(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value)
 {
     RRETURN(SetColumnSpanStatic(pElement, value));
+}
+_Check_return_ HRESULT DirectUI::GridFactory::GetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(DependencyObject::GetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Grid_IsSharedSizeScope, pValue));
+}
+
+_Check_return_ HRESULT DirectUI::GridFactory::SetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
+{
+    RRETURN(DependencyObject::SetAttachedValueByKnownIndex(static_cast<DirectUI::UIElement*>(pElement), KnownPropertyIndex::Grid_IsSharedSizeScope, value));
+}
+
+
+IFACEMETHODIMP DirectUI::GridFactory::get_IsSharedSizeScopeProperty(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue)
+{
+    RRETURN(MetadataAPI::GetIDependencyProperty(KnownPropertyIndex::Grid_IsSharedSizeScope, ppValue));
+}
+
+
+IFACEMETHODIMP DirectUI::GridFactory::GetIsSharedSizeScope(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue)
+{
+    RRETURN(GetIsSharedSizeScopeStatic(pElement, pValue));
+}
+
+IFACEMETHODIMP DirectUI::GridFactory::SetIsSharedSizeScope(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value)
+{
+    RRETURN(SetIsSharedSizeScopeStatic(pElement, value));
 }
 
 // Static properties.

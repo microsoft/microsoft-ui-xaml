@@ -10,6 +10,7 @@
 
 CGrid::~CGrid()
 {
+    DetachAllSharedSizeRegistrations();
     ReleaseInterface(m_pRows);
     ReleaseInterface(m_pColumns);
     ReleaseInterface(m_pColumnDefinitions);
@@ -178,6 +179,8 @@ void CGrid::ValidateDefinitions(
     for (auto& cdo : *definitions)
     {
         auto def = static_cast<CDefinitionBase*>(cdo);
+        def->OnBeforeLayout(this);
+
         const bool useLayoutRounding = GetUseLayoutRounding();
         float userSize = std::numeric_limits<float>::infinity();
         float userMinSize = useLayoutRounding
@@ -187,12 +190,12 @@ void CGrid::ValidateDefinitions(
             ? LayoutRound(def->GetUserMaxSize())
             : def->GetUserMaxSize();
 
-        switch (def->GetUserSizeType())
+        switch (def->GetEffectiveUserSizeType())
         {
             case DirectUI::GridUnitType::Pixel:
                 userSize = useLayoutRounding
-                    ? LayoutRound(def->GetUserSizeValue())
-                    : def->GetUserSizeValue();
+                    ? LayoutRound(def->GetEffectiveUserSizeValue())
+                    : def->GetEffectiveUserSizeValue();
                 userMinSize = std::max(userMinSize, std::min(userSize, userMaxSize));
                 def->SetEffectiveUnitType(DirectUI::GridUnitType::Pixel);
                 break;
@@ -214,7 +217,7 @@ void CGrid::ValidateDefinitions(
                 break;
         }
 
-        def->SetEffectiveMinSize(userMinSize);
+        def->UpdateEffectiveMinSize(userMinSize);
         def->SetMeasureArrangeSize(std::max(userMinSize, std::min(userSize, userMaxSize)));
     }
 }
@@ -548,8 +551,10 @@ void CGrid::EnsureMinSizeInDefinitionRange(
     for (unsigned int i = spanStart; i < spanEnd; i++)
     {
         auto def = static_cast<CDefinitionBase*>((*definitions)[i]);
-        float effectiveMinSize = def->GetEffectiveMinSize();
-        float preferredSize = def->GetPreferredSize();
+        // Use this Grid's own raw min/preferred sizes so another Grid's shared minimum
+        // is not fed back into this Grid's m_effectiveMinSize (which causes oscillation).
+        float effectiveMinSize = def->GetRawEffectiveMinSize();
+        float preferredSize = def->GetRawPreferredSize();
         float maxSize = std::max(def->GetUserMaxSize(), effectiveMinSize);
         rangeMinSize += effectiveMinSize;
         rangePreferredSize += preferredSize;
@@ -565,7 +570,7 @@ void CGrid::EnsureMinSizeInDefinitionRange(
         def->SetSizeCache(maxSize);
         maxMaxSize = std::max(maxMaxSize, maxSize);
 
-        if (def->GetUserSizeType() == DirectUI::GridUnitType::Auto)
+        if (def->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Auto)
         {
             autoDefinitionsCount++;
         }
@@ -597,9 +602,9 @@ void CGrid::EnsureMinSizeInDefinitionRange(
         for (unsigned int i = 0; i < autoDefinitionsCount; i++)
         {
             auto def = m_ppTempDefinitions[i];
-            ASSERT(def->GetUserSizeType() == DirectUI::GridUnitType::Auto);
+            ASSERT(def->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Auto);
 
-            sizeToDistribute -= def->GetEffectiveMinSize();
+            sizeToDistribute -= def->GetRawEffectiveMinSize();
         }
 
         // Process the remaining, non-Auto definitions, distributing
@@ -607,9 +612,9 @@ void CGrid::EnsureMinSizeInDefinitionRange(
         for (unsigned int i = autoDefinitionsCount; i < spanCount; i++)
         {
             auto def = m_ppTempDefinitions[i];
-            ASSERT(def->GetUserSizeType() != DirectUI::GridUnitType::Auto);
+            ASSERT(def->GetEffectiveUserSizeType() != DirectUI::GridUnitType::Auto);
 
-            float newMinSize = std::min((sizeToDistribute / (spanCount - i)), def->GetPreferredSize());
+            float newMinSize = std::min((sizeToDistribute / (spanCount - i)), def->GetRawPreferredSize());
             def->UpdateEffectiveMinSize(newMinSize);
             sizeToDistribute -= newMinSize;
 
@@ -641,27 +646,27 @@ void CGrid::EnsureMinSizeInDefinitionRange(
         for (unsigned int i = 0; i < spanCount; i++)
         {
             auto def = m_ppTempDefinitions[i];
-            float newMinSize = def->GetPreferredSize();
+            float newMinSize = def->GetRawPreferredSize();
 
             if (i < nonAutoDefinitionsCount)
             {
                 // Processing non-Auto definitions.
-                ASSERT(def->GetUserSizeType() != DirectUI::GridUnitType::Auto);
+                ASSERT(def->GetEffectiveUserSizeType() != DirectUI::GridUnitType::Auto);
                 newMinSize += sizeToDistribute / (nonAutoDefinitionsCount - i);
             }
             else
             {
                 // Processing the remaining, Auto definitions.
-                ASSERT(def->GetUserSizeType() == DirectUI::GridUnitType::Auto);
+                ASSERT(def->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Auto);
                 newMinSize += sizeToDistribute / (spanCount - i);
             }
 
             // Cache PreferredSize and update MinSize.
-            float preferredSize = def->GetPreferredSize();
+            float preferredSize = def->GetRawPreferredSize();
             newMinSize = std::min(newMinSize, def->GetSizeCache());
             def->UpdateEffectiveMinSize(newMinSize);
 
-            sizeToDistribute -= def->GetEffectiveMinSize() - preferredSize;
+            sizeToDistribute -= def->GetRawEffectiveMinSize() - preferredSize;
 
             // Stop if there's no more space to distribute.
             if(sizeToDistribute < REAL_EPSILON)
@@ -1020,6 +1025,8 @@ _Check_return_ HRESULT CGrid::MeasureOverride(_In_ XSIZEF availableSize, _Out_ X
             IFC_RETURN(InitializeDefinitionStructure());
         }
 
+        RefreshSharedSizeRegistrations();
+
         ValidateDefinitions(m_pRows, innerAvailableSize.height == std::numeric_limits<float>::infinity() /* treatStarAsAuto */);
         ValidateDefinitions(m_pColumns, innerAvailableSize.width == std::numeric_limits<float>::infinity() /* treatStarAsAuto */);
 
@@ -1299,9 +1306,11 @@ _Check_return_ HRESULT CGrid::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZE
 
         // Given an effective final size, compute the offsets and sizes of each
         // row and column, including the redistribution of Star sizes based on
-        // the new width and height.
-        SetFinalSize(m_pRows, innerRect.Height - combinedRowSpacing);
-        SetFinalSize(m_pColumns, innerRect.Width - combinedColumnSpacing);
+        // the new width and height. Raw m_finalOffset accumulation is preserved
+        // identically for ArrangeOverride; Grid-relative public offsets are
+        // computed separately to avoid float-rounding drift at fractional scales.
+        SetFinalSize(m_pRows, innerRect.Height - combinedRowSpacing, innerRect.Y, rowSpacing);
+        SetFinalSize(m_pColumns, innerRect.Width - combinedColumnSpacing, innerRect.X, columnSpacing);
 
         auto children = GetUnsortedChildren();
         UINT32 count = children.GetCount();
@@ -1326,6 +1335,11 @@ _Check_return_ HRESULT CGrid::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZE
         }
     }
 
+    if (GetShowGridLines())
+    {
+        CUIElement::NWSetContentDirty(this, DirtyFlags::Render);
+    }
+
     newFinalSize = finalSize;
 
     return S_OK;
@@ -1342,7 +1356,9 @@ _Check_return_ HRESULT CGrid::ArrangeOverride(_In_ XSIZEF finalSize, _Out_ XSIZE
 //------------------------------------------------------------------------
 void CGrid::SetFinalSize(
     _In_ CDefinitionCollectionBase* definitions,
-    XFLOAT finalSize
+    XFLOAT finalSize,
+    XFLOAT startOffset,
+    XFLOAT spacing
     )
 {
     XFLOAT allPreferredArrangeSize = 0;
@@ -1356,8 +1372,9 @@ void CGrid::SetFinalSize(
     for(XUINT32 i=0; i < definitions->GetCount(); i++)
     {
         CDefinitionBase* pDef = static_cast<CDefinitionBase*>(definitions->GetItemImpl(i));
+        const float minSizeForArrange = pDef->GetMinSizeForArrange();
 
-        if (pDef->GetUserSizeType() == DirectUI::GridUnitType::Star)
+        if (pDef->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Star)
         {
              //if star definition, setup values for distribution calculation
 
@@ -1365,7 +1382,7 @@ void CGrid::SetFinalSize(
 
             // Note that this user value is in star units and not pixel units,
             // and thus, there is no need to layout-round.
-            XFLOAT starValue = pDef->GetUserSizeValue();
+            XFLOAT starValue = pDef->GetEffectiveUserSizeValue();
 
             if(starValue < REAL_EPSILON)
             {
@@ -1386,7 +1403,7 @@ void CGrid::SetFinalSize(
                 // further calculations where the final result is layout-rounded as
                 // appropriate. In other words, it doesn't seem like we need to apply
                 // layout-rounding just yet.
-                XFLOAT maxSize = MIN(GRID_STARVALUE_MAX, MAX(pDef->GetEffectiveMinSize(), pDef->GetUserMaxSize()));
+                XFLOAT maxSize = MIN(GRID_STARVALUE_MAX, MAX(minSizeForArrange, pDef->GetUserMaxSize()));
                 pDef->SetSizeCache(maxSize / starValue);
             }
         }
@@ -1395,28 +1412,39 @@ void CGrid::SetFinalSize(
             //if not star definition, reduce the size available to star definitions
             const bool useLayoutRounding = GetUseLayoutRounding();
             float userSize = 0.0f;
-            float userMaxSize = useLayoutRounding
-                ? LayoutRound(pDef->GetUserMaxSize())
-                : pDef->GetUserMaxSize();
 
             m_ppTempDefinitions[--cNonStarDefinitions] = pDef;
 
-            switch (pDef->GetUserSizeType())
+            switch (pDef->GetEffectiveUserSizeType())
             {
                 case DirectUI::GridUnitType::Pixel:
                     userSize = useLayoutRounding
-                        ? LayoutRound(pDef->GetUserSizeValue())
-                        : pDef->GetUserSizeValue();
+                        ? LayoutRound(pDef->GetEffectiveUserSizeValue())
+                        : pDef->GetEffectiveUserSizeValue();
                     break;
                 case DirectUI::GridUnitType::Auto:
-                    userSize = pDef->GetEffectiveMinSize();
+                    userSize = minSizeForArrange;
                     break;
                 case DirectUI::GridUnitType::Star:
                     ASSERT(FALSE);
                     break;
             }
 
-            pDef->SetMeasureArrangeSize(std::max(pDef->GetEffectiveMinSize(), std::min(userSize, userMaxSize)));
+            float userMaxSize;
+            if (pDef->IsShared())
+            {
+                // Overriding userMaxSize prevents shared definitions from being sized differently
+                // across grids receiving different final sizes (matches WPF Grid.SetFinalSize).
+                userMaxSize = userSize;
+            }
+            else
+            {
+                userMaxSize = useLayoutRounding
+                    ? LayoutRound(pDef->GetUserMaxSize())
+                    : pDef->GetUserMaxSize();
+            }
+
+            pDef->SetMeasureArrangeSize(std::max(minSizeForArrange, std::min(userSize, userMaxSize)));
             allPreferredArrangeSize += pDef->GetMeasureArrangeSize();
         }
     }
@@ -1435,7 +1463,7 @@ void CGrid::SetFinalSize(
         {
             XFLOAT finalMeasureArrangeSize = m_ppTempDefinitions[i]->GetMeasureArrangeSize() + (sizeToDistribute / (definitions->GetCount() - i));
 
-            finalMeasureArrangeSize = MAX(finalMeasureArrangeSize, m_ppTempDefinitions[i]->GetEffectiveMinSize());
+            finalMeasureArrangeSize = MAX(finalMeasureArrangeSize, m_ppTempDefinitions[i]->GetMinSizeForArrange());
             finalMeasureArrangeSize = MIN(finalMeasureArrangeSize, m_ppTempDefinitions[i]->GetMeasureArrangeSize());
             sizeToDistribute -= (finalMeasureArrangeSize - m_ppTempDefinitions[i]->GetMeasureArrangeSize());
             m_ppTempDefinitions[i]->SetMeasureArrangeSize(finalMeasureArrangeSize);
@@ -1445,11 +1473,14 @@ void CGrid::SetFinalSize(
     //Process definitions in original order to calculate offsets
     currDefinition = static_cast<CDefinitionBase*>(definitions->GetItemImpl(0));
     currDefinition->SetFinalOffset(0.0f);
+    currDefinition->SetPublicFinalOffset(startOffset);
 
     for(XUINT32 i=0; i<definitions->GetCount()-1; i++)
     {
         nextDefinition = static_cast<CDefinitionBase*>(definitions->GetItemImpl(i+1));
-        nextDefinition->SetFinalOffset(currDefinition->GetFinalOffset() + currDefinition->GetMeasureArrangeSize());
+        const float rawOffset = currDefinition->GetFinalOffset() + currDefinition->GetMeasureArrangeSize();
+        nextDefinition->SetFinalOffset(rawOffset);
+        nextDefinition->SetPublicFinalOffset(rawOffset + startOffset + (spacing * (i + 1)));
         currDefinition = nextDefinition;
         nextDefinition = nullptr;
     }
@@ -1476,11 +1507,11 @@ void CGrid::SortDefinitionsForSpanPreferredDistribution(
         pTemp = ppDefinitions[i];
         for (j=i; j >0 ;j--)
         {
-            if (pTemp->GetUserSizeType() == DirectUI::GridUnitType::Auto)
+            if (pTemp->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Auto)
             {
-                if (ppDefinitions[j - 1]->GetUserSizeType() == DirectUI::GridUnitType::Auto)
+                if (ppDefinitions[j - 1]->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Auto)
                 {
-                    if(pTemp->GetEffectiveMinSize() >= ppDefinitions[j-1]->GetEffectiveMinSize())
+                    if(pTemp->GetRawEffectiveMinSize() >= ppDefinitions[j-1]->GetRawEffectiveMinSize())
                     {
                         break;
                     }
@@ -1488,9 +1519,9 @@ void CGrid::SortDefinitionsForSpanPreferredDistribution(
             }
             else
             {
-                if (ppDefinitions[j - 1]->GetUserSizeType() != DirectUI::GridUnitType::Auto)
+                if (ppDefinitions[j - 1]->GetEffectiveUserSizeType() != DirectUI::GridUnitType::Auto)
                 {
-                    if(pTemp->GetPreferredSize() >= ppDefinitions[j-1]->GetPreferredSize())
+                    if(pTemp->GetRawPreferredSize() >= ppDefinitions[j-1]->GetRawPreferredSize())
                     {
                         break;
                     }
@@ -1528,9 +1559,9 @@ void CGrid::SortDefinitionsForSpanMaxSizeDistribution(
         pTemp = ppDefinitions[i];
         for (j=i; j >0 ;j--)
         {
-            if (pTemp->GetUserSizeType() == DirectUI::GridUnitType::Auto)
+            if (pTemp->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Auto)
             {
-                if (ppDefinitions[j - 1]->GetUserSizeType() == DirectUI::GridUnitType::Auto)
+                if (ppDefinitions[j - 1]->GetEffectiveUserSizeType() == DirectUI::GridUnitType::Auto)
                 {
                     if(pTemp->GetSizeCache() >= ppDefinitions[j-1]->GetSizeCache())
                     {
@@ -1544,7 +1575,7 @@ void CGrid::SortDefinitionsForSpanMaxSizeDistribution(
             }
             else
             {
-                if (ppDefinitions[j - 1]->GetUserSizeType() != DirectUI::GridUnitType::Auto)
+                if (ppDefinitions[j - 1]->GetEffectiveUserSizeType() != DirectUI::GridUnitType::Auto)
                 {
                     if(pTemp->GetSizeCache() >= ppDefinitions[j-1]->GetSizeCache())
                     {
@@ -1582,8 +1613,8 @@ void CGrid::SortDefinitionsForOverflowSizeDistribution(
         pTemp = ppDefinitions[i];
         for (j=i; j >0 ;j--)
         {
-            if ((pTemp->GetMeasureArrangeSize() - pTemp->GetEffectiveMinSize())
-                >= (ppDefinitions[j-1]->GetMeasureArrangeSize() - ppDefinitions[j-1]->GetEffectiveMinSize()))
+            if ((pTemp->GetMeasureArrangeSize() - pTemp->GetMinSizeForArrange())
+                >= (ppDefinitions[j-1]->GetMeasureArrangeSize() - ppDefinitions[j-1]->GetMinSizeForArrange()))
             {
                 break;
             }
@@ -1640,10 +1671,159 @@ _Check_return_ HRESULT CGrid::OnPropertyChanged(_In_ const PropertyChangedParams
            InvalidateDefinitions();
            break;
         }
+        case KnownPropertyIndex::Grid_ShowGridLines:
+        {
+            CUIElement::NWSetContentAndBoundsDirty(this, DirtyFlags::Render | DirtyFlags::Bounds);
+            break;
+        }
         default:
             break;
     }
     RRETURN(S_OK);
+}
+
+_Check_return_ HRESULT CGrid::LeaveImpl(_In_ CDependencyObject* pNamescopeOwner, _In_ LeaveParams params)
+{
+    IFC_RETURN(CPanel::LeaveImpl(pNamescopeOwner, params));
+
+    // Detach after base LeaveImpl so callbacks fired during leave (such as IsEnabledChanged)
+    // cannot leave stale registrations behind, and cover off-tree leaves as well as live leaves.
+    DetachAllSharedSizeRegistrations();
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CGrid::RemoveParent(_In_ CDependencyObject* pDO)
+{
+    IFC_RETURN(CPanel::RemoveParent(pDO));
+
+    // Reconcile registrations when unparented (including off-tree panels).
+    RefreshSharedSizeRegistrations();
+
+    return S_OK;
+}
+
+_Check_return_ HRESULT CGrid::GenerateContentBounds(_Out_ XRECTF_RB* pBounds)
+{
+    if (GetShowGridLines())
+    {
+        IFC_RETURN(GenerateContentBoundsImpl(pBounds));
+    }
+    else
+    {
+        IFC_RETURN(CPanel::GenerateContentBounds(pBounds));
+    }
+    return S_OK;
+}
+
+bool CGrid::GetShowGridLines() const
+{
+    if (IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_ShowGridLines))
+    {
+        return false;
+    }
+
+    CValue result;
+    IFCFAILFAST(GetValueByIndex(KnownPropertyIndex::Grid_ShowGridLines, &result));
+    return result.AsBool();
+}
+
+std::shared_ptr<GridSharedSizeScope> CGrid::FindEnclosingSharedSizeScope() const
+{
+    CCoreServices* core = GetContext();
+    if (!core)
+    {
+        return nullptr;
+    }
+
+    for (CDependencyObject* current = const_cast<CGrid*>(this); current != nullptr; current = current->GetParentInternal(false))
+    {
+        if (auto* element = do_pointer_cast<CUIElement>(current))
+        {
+            if (!element->IsPropertyDefaultByIndex(KnownPropertyIndex::Grid_IsSharedSizeScope))
+            {
+                CValue value;
+                if (SUCCEEDED(element->GetValueByIndex(KnownPropertyIndex::Grid_IsSharedSizeScope, &value)) && value.AsBool())
+                {
+                    return core->EnsureSharedSizeScope(element);
+                }
+            }
+        }
+    }
+
+    return nullptr;
+}
+
+void CGrid::RefreshSharedSizeRegistrations()
+{
+    CCoreServices* core = GetContext();
+    if (!core || (!core->HasSharedSizeScopes() && !m_hasSharedSizeRegistrations))
+    {
+        return;
+    }
+
+    auto scope = FindEnclosingSharedSizeScope();
+    bool hasAnyShared = false;
+
+    if (m_pRowDefinitions)
+    {
+        for (auto* cdo : *m_pRowDefinitions)
+        {
+            if (cdo)
+            {
+                auto def = static_cast<CDefinitionBase*>(cdo);
+                def->SyncSharedSizeState(scope);
+                hasAnyShared |= def->IsShared();
+            }
+        }
+    }
+
+    if (m_pColumnDefinitions)
+    {
+        for (auto* cdo : *m_pColumnDefinitions)
+        {
+            if (cdo)
+            {
+                auto def = static_cast<CDefinitionBase*>(cdo);
+                def->SyncSharedSizeState(scope);
+                hasAnyShared |= def->IsShared();
+            }
+        }
+    }
+
+    m_hasSharedSizeRegistrations = hasAnyShared;
+}
+
+void CGrid::DetachAllSharedSizeRegistrations()
+{
+    if (!m_hasSharedSizeRegistrations)
+    {
+        return;
+    }
+
+    if (m_pRowDefinitions)
+    {
+        for (auto* cdo : *m_pRowDefinitions)
+        {
+            if (cdo)
+            {
+                static_cast<CDefinitionBase*>(cdo)->DetachSharedSizeState();
+            }
+        }
+    }
+
+    if (m_pColumnDefinitions)
+    {
+        for (auto* cdo : *m_pColumnDefinitions)
+        {
+            if (cdo)
+            {
+                static_cast<CDefinitionBase*>(cdo)->DetachSharedSizeState();
+            }
+        }
+    }
+
+    m_hasSharedSizeRegistrations = false;
 }
 
 xref_ptr<CBrush> CGrid::GetBorderBrush() const

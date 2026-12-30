@@ -289,6 +289,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IChoosingItemContainerEventArgs IChoosingItemContainerEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::ICleanUpVirtualizedItemEventArgs ICleanUpVirtualizedItemEventArgs;
     typedef ABI::Microsoft::UI::Xaml::Controls::IColumnDefinition IColumnDefinition;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionFeature_ExperimentalApi IColumnDefinitionFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBox IComboBox;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBoxOverrides IComboBoxOverrides;
     typedef ABI::Microsoft::UI::Xaml::Controls::IComboBoxFeature_HeaderPlacement IComboBoxFeature_HeaderPlacement;
@@ -334,6 +335,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IFontIconSource IFontIconSource;
     typedef ABI::Microsoft::UI::Xaml::Controls::IFrame IFrame;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGrid IGrid;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IGridFeature_ExperimentalApi IGridFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGridView IGridView;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGridViewHeaderItem IGridViewHeaderItem;
     typedef ABI::Microsoft::UI::Xaml::Controls::IGridViewItem IGridViewItem;
@@ -425,6 +427,7 @@ namespace DirectUISynonyms
     typedef ABI::Microsoft::UI::Xaml::Controls::IRichTextBlock IRichTextBlock;
     typedef ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockOverflow IRichTextBlockOverflow;
     typedef ABI::Microsoft::UI::Xaml::Controls::IRowDefinition IRowDefinition;
+    typedef ABI::Microsoft::UI::Xaml::Controls::IRowDefinitionFeature_ExperimentalApi IRowDefinitionFeature_ExperimentalApi;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollContentPresenter IScrollContentPresenter;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollViewer IScrollViewer;
     typedef ABI::Microsoft::UI::Xaml::Controls::IScrollViewerView IScrollViewerView;
