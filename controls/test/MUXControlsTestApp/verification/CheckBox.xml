@@ -70,38 +70,6 @@
             StrokeThickness=1
             Visibility=Visible
             Width=20
-        [Microsoft.UI.Xaml.Controls.AnimatedIcon]
-            FocusVisualPrimaryBrush=#E4000000
-            FocusVisualPrimaryThickness=2,2,2,2
-            FocusVisualSecondaryBrush=#B3FFFFFF
-            FocusVisualSecondaryThickness=1,1,1,1
-            Foreground=#FFFFFFFF
-            Margin=0,1,0,-1
-            Name=CheckGlyph
-            RenderSize=20,20
-            Visibility=Visible
-          [Microsoft.UI.Xaml.Controls.Grid]
-              Background=#00000000
-              BorderBrush=[NULL]
-              BorderThickness=0,0,0,0
-              CornerRadius=0,0,0,0
-              FocusVisualPrimaryBrush=#E4000000
-              FocusVisualPrimaryThickness=2,2,2,2
-              FocusVisualSecondaryBrush=#B3FFFFFF
-              FocusVisualSecondaryThickness=1,1,1,1
-              Margin=0,0,0,0
-              Padding=0,0,0,0
-              RenderSize=0,0
-              Visibility=Visible
-            [Microsoft.UI.Xaml.Shapes.Path]
-                FocusVisualPrimaryBrush=#E4000000
-                FocusVisualPrimaryThickness=2,2,2,2
-                FocusVisualSecondaryBrush=#B3FFFFFF
-                FocusVisualSecondaryThickness=1,1,1,1
-                Margin=0,0,0,0
-                RenderSize=0,0
-                StrokeThickness=1
-                Visibility=Collapsed
       [Microsoft.UI.Xaml.Controls.ContentPresenter]
           Background=[NULL]
           BorderBrush=[NULL]

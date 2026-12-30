@@ -108,6 +108,19 @@ public:
         return m_realizeOnInit;
     }
 
+    // Set by a control that realizes this template part itself when it needs it. While the control has
+    // CControl::SetSkipRealizingDeferredStateTargets on, visual state setters and animations skip this part
+    // instead of realizing it.
+    void SetRealizedByTemplatedParentOnly(bool value)
+    {
+        m_realizedByTemplatedParentOnly = value;
+    }
+
+    bool IsRealizedByTemplatedParentOnly() const
+    {
+        return m_realizedByTemplatedParentOnly;
+    }
+
     // ICustomWriterRuntimeDataReceiver
     _Check_return_ HRESULT SetCustomWriterRuntimeData(
         _In_ std::shared_ptr<CustomWriterRuntimeData> data,
@@ -136,6 +149,7 @@ private:
     // Variable keeping track of where this element should live in children collection.
     UINT32                                              m_index                 = 0;
     bool                                                m_realizeOnInit         = false;
+    bool                                                m_realizedByTemplatedParentOnly = false;
 };
 
 // Collection of proxies for parent instance and a property id.
