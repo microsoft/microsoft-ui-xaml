@@ -16,17 +16,26 @@ RepeaterLayoutContext::RepeaterLayoutContext(const winrt::ItemsRepeater& owner)
 
 int32_t RepeaterLayoutContext::ItemCountCore()
 {
-    auto dataSource = GetOwner().ItemsSourceView();
-    if (dataSource)
+    // The app can keep this context, or a children collection that reads it, for longer than the ItemsRepeater.
+    if (auto owner = GetOwner())
     {
-        return dataSource.Count();
+        if (auto dataSource = owner.ItemsSourceView())
+        {
+            return dataSource.Count();
+        }
     }
     return 0;
 }
 
 winrt::UIElement RepeaterLayoutContext::GetOrCreateElementAtCore(int index, winrt::ElementRealizationOptions const& options)
 {
-    return winrt::get_self<ItemsRepeater>(GetOwner())->GetElementImpl(index, 
+    auto owner = GetOwner();
+    if (!owner)
+    {
+        throw winrt::hresult_out_of_bounds();
+    }
+
+    return winrt::get_self<ItemsRepeater>(owner)->GetElementImpl(index,
         (options & winrt::ElementRealizationOptions::ForceCreate) == winrt::ElementRealizationOptions::ForceCreate,
         (options & winrt::ElementRealizationOptions::SuppressAutoRecycle) == winrt::ElementRealizationOptions::SuppressAutoRecycle);
 }
