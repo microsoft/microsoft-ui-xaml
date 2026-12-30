@@ -850,6 +850,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                     XamlDomMember resources = current.GetMemberNode("Resources");
                     if (resources != null)
                     {
+                        // A property that hides FrameworkElement.Resources isn't the dictionary the runtime searches.
+                        if (!IsFrameworkElementResources(resources.Member))
+                        {
+                            return null;
+                        }
+
                         XamlDomObject dictionary = resources.Item as XamlDomObject;
                         if (dictionary == null || !resourceDictionaryType.Equals(dictionary.Type.UnderlyingType) ||
                             resources.ApiInformation != null || dictionary.ApiInformation != null)
