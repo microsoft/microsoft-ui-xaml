@@ -465,6 +465,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down keeps the selected item after an item was removed before it (GitHub issue #9654).")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsNoSelectionAfterSelectedItemRemoved)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down doesn't select another item after the selected item was removed while the drop-down was closed.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsNoSelectionAfterClearAndRefill)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down doesn't select an item after the items were cleared and refilled while the drop-down was closed.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(ValidateEditableCancelKeepsNoSelectionAfterSelectedItemReplaced)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing Escape on an editable ComboBox's drop-down doesn't select the replacement item after the selected item was replaced while the drop-down was closed.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ValidateEditableComboBoxHasLightDismissLayer)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that an open editable combo box has a light-dismiss layer that catches input before it can go elsewhere.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
@@ -482,6 +494,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         void ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
             std::function<void(Platform::Collections::Vector<Platform::String^>^)> changeItems,
             int expectedIndex,
+            Platform::String^ expectedItem,
             ComboBoxHelper::CloseMethod closeMethod);
         void ValidateCancelKeepsSelectedItemAfterInsertWhileOpenHelper(bool isEditable);
         void ValidateCancelAfterResetWhileOpenHelper(

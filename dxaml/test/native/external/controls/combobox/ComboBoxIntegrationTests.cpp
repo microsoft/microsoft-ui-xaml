@@ -4973,6 +4973,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
             [](Platform::Collections::Vector<Platform::String^>^ items) { items->InsertAt(0, L"Customer 0"); },
             3 /*expectedIndex*/,
+            L"Customer 3" /*expectedItem*/,
             ComboBoxHelper::CloseMethod::Keyboard);
     }
 
@@ -4984,6 +4985,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
             [](Platform::Collections::Vector<Platform::String^>^ items) { items->InsertAt(0, L"Customer 0"); },
             3 /*expectedIndex*/,
+            L"Customer 3" /*expectedItem*/,
             ComboBoxHelper::CloseMethod::Mouse);
     }
 
@@ -4995,14 +4997,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
             [](Platform::Collections::Vector<Platform::String^>^ items) { items->RemoveAt(0); },
             1 /*expectedIndex*/,
+            L"Customer 3" /*expectedItem*/,
+            ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsNoSelectionAfterSelectedItemRemoved()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: Escape restores the index 2 saved when the selected item was removed, which is now "Customer 4".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->RemoveAt(2); },
+            -1 /*expectedIndex*/,
+            nullptr /*expectedItem*/,
+            ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsNoSelectionAfterClearAndRefill()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: Escape restores the index saved when Clear unselected "Customer 3", which the refill moved.
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items)
+            {
+                items->Clear();
+                items->Append(L"Customer 1");
+                items->Append(L"Customer 2");
+                items->Append(L"Customer 3");
+                items->Append(L"Customer 4");
+            },
+            -1 /*expectedIndex*/,
+            nullptr /*expectedItem*/,
+            ComboBoxHelper::CloseMethod::Keyboard);
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableCancelKeepsNoSelectionAfterSelectedItemReplaced()
+    {
+        TestCleanupWrapper cleanup;
+
+        // Old behavior: Escape restores the index 2 saved when the selected item was replaced, which is now "Other 3".
+        ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
+            [](Platform::Collections::Vector<Platform::String^>^ items) { items->SetAt(2, L"Other 3"); },
+            -1 /*expectedIndex*/,
+            nullptr /*expectedItem*/,
             ComboBoxHelper::CloseMethod::Keyboard);
     }
 
     // Editable ComboBox over "Customer 1".."Customer 4" with "Customer 3" (index 2) selected. Changes the items so the
-    // selected item moves to expectedIndex, opens the drop-down and cancels it; "Customer 3" must stay selected.
+    // selection becomes expectedIndex/expectedItem (nullptr: no selection), opens the drop-down and cancels it; the
+    // selection must not change.
     void ComboBoxIntegrationTests::ValidateEditableCancelKeepsSelectedItemAfterItemsShiftHelper(
         std::function<void(Platform::Collections::Vector<Platform::String^>^)> changeItems,
         int expectedIndex,
+        Platform::String^ expectedItem,
         ComboBoxHelper::CloseMethod closeMethod)
     {
         xaml_controls::ComboBox^ comboBox = nullptr;
@@ -5037,29 +5085,36 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         loadedEvent->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
-        auto verifySelection = [&](int expectedIndex)
+        auto verifySelection = [&](int expectedIndex, Platform::String^ expectedItem)
         {
             RunOnUIThread([&]()
             {
                 LOG_OUTPUT(L"SelectedIndex=%d SelectedItem=%s", comboBox->SelectedIndex, comboBox->SelectedItem ? comboBox->SelectedItem->ToString()->Data() : L"<null>");
                 VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
                 VERIFY_ARE_EQUAL(expectedIndex, comboBox->SelectedIndex);
-                VERIFY_IS_NOT_NULL(comboBox->SelectedItem);
-                VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedItem), ref new Platform::String(L"Customer 3"));
+                if (expectedItem)
+                {
+                    VERIFY_IS_NOT_NULL(comboBox->SelectedItem);
+                    VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedItem), expectedItem);
+                }
+                else
+                {
+                    VERIFY_IS_NULL(comboBox->SelectedItem);
+                }
             });
         };
 
-        verifySelection(2);
+        verifySelection(2, L"Customer 3");
 
-        LOG_OUTPUT(L"Change the items so the selected item moves to index %d.", expectedIndex);
+        LOG_OUTPUT(L"Change the items so the selection becomes index %d.", expectedIndex);
         RunOnUIThread([&]() { changeItems(items); });
         TestServices::WindowHelper->WaitForIdle();
-        verifySelection(expectedIndex);
+        verifySelection(expectedIndex, expectedItem);
 
         ComboBoxHelper::OpenComboBox(comboBox, ComboBoxHelper::OpenMethod::Programmatic);
         LOG_OUTPUT(L"Cancel the drop-down without picking an item.");
         ComboBoxHelper::CloseComboBox(comboBox, closeMethod);
-        verifySelection(expectedIndex);
+        verifySelection(expectedIndex, expectedItem);
     }
 
     void ComboBoxIntegrationTests::ValidateEditableComboBoxHasLightDismissLayer()
