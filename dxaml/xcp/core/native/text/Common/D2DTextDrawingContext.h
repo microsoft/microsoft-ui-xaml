@@ -192,10 +192,6 @@ public:
 
     void SetControlEnabled(bool enabled);
 
-    // Editing controls (TextBox, RichEditBox, PasswordBox) round glyph run surfaces up to 64x16 so
-    // typing keeps redrawing into the same surface. Other text uses surfaces of the exact size.
-    void SetIsEditingControl(bool isEditingControl) { m_isEditingControl = isEditingControl; }
-
 private:
     static const XUINT32 WavyLineTopMargin = 2;
     static const XUINT32 WavyLineWidth     = 8;
@@ -294,7 +290,6 @@ private:
     bool m_backPlateActive : 1;
     bool m_useHyperlinkForeground : 1;
     bool m_controlEnabled : 1;
-    bool m_isEditingControl : 1;
 
     UINT32 m_colorFontPaletteIndex;
 

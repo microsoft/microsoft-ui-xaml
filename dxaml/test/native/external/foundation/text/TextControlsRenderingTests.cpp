@@ -626,7 +626,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                     const TextIntegrationTestHelpers::Capture actual = TextIntegrationTestHelpers::CaptureElement(element);
                     const TextIntegrationTestHelpers::Capture expected = TextIntegrationTestHelpers::CaptureElement(reference);
                     const int differentFromNew = CountDifferentPixels(actual, expected);
-                    const int differentFromPrevious = CountDifferentPixels(expected, previous);
+                    // Text that wraps to a different number of lines changes the element size, which is a difference in itself.
+                    const int differentFromPrevious = (expected.width != previous.width || expected.height != previous.height)
+                        ? expected.width * expected.height
+                        : CountDifferentPixels(expected, previous);
                     LOG_OUTPUT(L"Pixels different from a new element: %d, a new element differs from the previous text in %d pixels", differentFromNew, differentFromPrevious);
                     VERIFY_ARE_EQUAL(0, differentFromNew);
                     VERIFY_IS_GREATER_THAN(differentFromPrevious, 0);

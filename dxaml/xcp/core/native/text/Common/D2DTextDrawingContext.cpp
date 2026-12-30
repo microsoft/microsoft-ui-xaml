@@ -96,11 +96,6 @@ auto constexpr c_anyBitmapGlyphImageFormats       = DWRITE_GLYPH_IMAGE_FORMATS_P
 auto constexpr c_monochromeGlyphImageFormats      = DWRITE_GLYPH_IMAGE_FORMATS_TRUETYPE
                                                   | DWRITE_GLYPH_IMAGE_FORMATS_CFF;
 
-static uint32_t RoundUpTextSurfaceDimension(uint32_t value, uint32_t step)
-{
-    return ((value + step - 1) / step) * step;
-}
-
 //---------------------------------------------------------------------------
 //
 //  Initializes a new instance of the D2DTextDrawingContext class.
@@ -118,7 +113,6 @@ D2DTextDrawingContext::D2DTextDrawingContext(
     , m_backPlateActive(false)
     , m_useHyperlinkForeground(false)
     , m_controlEnabled(true)
-    , m_isEditingControl(false)
 {
     memset(&m_currentLineInfo, 0, sizeof(LineInfo));
 }
@@ -2083,7 +2077,6 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
 
         if (brushNoRef != nullptr)
         {
-            const bool isEditingControl = m_isEditingControl;
             WindowsGraphicsDeviceManager* graphicsDeviceManagerNoRef = pHWRenderParams->pRenderTarget->GetGraphicsDeviceManager();
             const bool hasNative8BitSurfaceSupport = graphicsDeviceManagerNoRef->GetDCompTreeHost()->HasNative8BitSurfaceSupport();
 
@@ -2118,20 +2111,8 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
                 flags |= HWTextureFlags_IsVirtual;
             }
 
-            uint32_t targetTextureWidth = isEditingControl
-                ? RoundUpTextSurfaceDimension(desiredTextureWidth, 64)
-                : desiredTextureWidth;
-            uint32_t targetTextureHeight = isEditingControl
-                ? RoundUpTextSurfaceDimension(desiredTextureHeight, 16)
-                : desiredTextureHeight;
-            if (desiredTextureWidth <= maxTextureSize && targetTextureWidth > maxTextureSize)
-            {
-                targetTextureWidth = maxTextureSize;
-            }
-            if (desiredTextureHeight <= maxTextureSize && targetTextureHeight > maxTextureSize)
-            {
-                targetTextureHeight = maxTextureSize;
-            }
+            const uint32_t targetTextureWidth = desiredTextureWidth;
+            const uint32_t targetTextureHeight = desiredTextureHeight;
 
             xref_ptr<HWTexture> texture;
             texture.attach(TakeReusableGlyphRunTexture(
@@ -2140,8 +2121,7 @@ D2DTextDrawingContext::HWBuildGlyphRunSingleTexture(
                 targetTextureWidth,
                 targetTextureHeight));
 
-            // A reused surface always takes the target size, so text that shrinks also shrinks its surface.
-            // Editing controls keep the same surface while the text stays within one 64x16 step.
+            // A reused surface is resized to the exact size of the text, so surfaces never stay larger than needed.
             if (texture &&
                 (texture->GetWidth() != targetTextureWidth || texture->GetHeight() != targetTextureHeight))
             {
