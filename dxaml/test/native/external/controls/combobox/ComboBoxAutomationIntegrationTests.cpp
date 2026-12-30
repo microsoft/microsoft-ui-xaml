@@ -917,6 +917,50 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_IS_TRUE(outsidePeer->IsOffscreen(),
                 L"Negative-Z child that still projects outside its clipped ancestor in world space must report IsOffscreen=true.");
         });
+
+        // Verify a rotated clipped ancestor (!clipPoly.IsRect() -> ClipToPolygon) clips a 3D-translated child cleanly.
+        xaml_controls::Border^ rotatedInside = nullptr;
+        xaml_controls::Border^ rotatedOutside = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            auto rotatedRoot = safe_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                LR"(<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                          xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                          Width="400" Height="400">
+                        <Canvas Width="120" Height="120" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                RenderTransformOrigin="0.5,0.5">
+                            <Canvas.RenderTransform>
+                                <RotateTransform Angle="45" />
+                            </Canvas.RenderTransform>
+                            <Canvas.Clip>
+                                <RectangleGeometry Rect="0,0,120,120" />
+                            </Canvas.Clip>
+                            <Border x:Name="rotatedInside" Canvas.Left="20" Canvas.Top="20" Width="40" Height="40"
+                                    Translation="0,0,1" Background="Green" AutomationProperties.Name="RotatedInside" />
+                            <Border x:Name="rotatedOutside" Canvas.Left="200" Canvas.Top="20" Width="40" Height="40"
+                                    Translation="0,0,1" Background="Orange" AutomationProperties.Name="RotatedOutside" />
+                        </Canvas>
+                    </Grid>)"));
+
+            rotatedInside = safe_cast<xaml_controls::Border^>(rotatedRoot->FindName(L"rotatedInside"));
+            rotatedOutside = safe_cast<xaml_controls::Border^>(rotatedRoot->FindName(L"rotatedOutside"));
+            VERIFY_IS_NOT_NULL(rotatedInside);
+            VERIFY_IS_NOT_NULL(rotatedOutside);
+            TestServices::WindowHelper->WindowContent = rotatedRoot;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto insidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(rotatedInside);
+            auto outsidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(rotatedOutside);
+
+            VERIFY_IS_FALSE(insidePeer->IsOffscreen(),
+                L"3D-translated child inside a rotated clipped ancestor must not be offscreen.");
+            VERIFY_IS_TRUE(outsidePeer->IsOffscreen(),
+                L"3D-translated child outside a rotated clipped ancestor must report IsOffscreen=true.");
+        });
     }
 
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::ComboBox
