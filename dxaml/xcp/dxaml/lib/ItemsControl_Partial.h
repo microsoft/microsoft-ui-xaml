@@ -405,6 +405,8 @@ namespace DirectUI
         _Check_return_ HRESULT InitializeItemContainerGenerator();
 
         _Check_return_ HRESULT RefreshContainers();
+        _Check_return_ HRESULT EnsureDisplayMemberTemplate();
+        _Check_return_ HRESULT ReplaceDisplayMemberTemplate();
 
         _Check_return_ HRESULT GetElementType(
             _In_ DependencyObject* element,
