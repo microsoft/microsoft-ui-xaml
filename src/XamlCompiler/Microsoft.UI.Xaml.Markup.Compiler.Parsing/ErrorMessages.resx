@@ -139,6 +139,9 @@
   <data name="FunctionNotLeaf" xml:space="preserve">
     <value>Functions are only supported at the end of the bind path.</value>
   </data>
+  <data name="GenericMethodNotSupported" xml:space="preserve">
+    <value>Generic method '{0}' cannot be used in a binding path.</value>
+  </data>
   <data name="InvalidCast" xml:space="preserve">
     <value>Unable to cast type '{0}' to '{1}'.  Use a converter or function binding to change the type.</value>
   </data>

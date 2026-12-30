@@ -124,6 +124,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Generic method &apos;{0}&apos; cannot be used in a binding path..
+        /// </summary>
+        internal static string GenericMethodNotSupported {
+            get {
+                return ResourceManager.GetString("GenericMethodNotSupported", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Unable to cast type &apos;{0}&apos; to &apos;{1}&apos;.  Use a converter or function binding to change the type..
         /// </summary>
         internal static string InvalidCast {

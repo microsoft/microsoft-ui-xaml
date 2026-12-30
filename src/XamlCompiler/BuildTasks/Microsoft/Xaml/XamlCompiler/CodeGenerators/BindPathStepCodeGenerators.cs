@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
 {
@@ -462,18 +463,23 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
     {
         public override ICodeGenOutput PathExpression
         {
-            get
-            {
-                var parentPathExpression = Instance.Parent.CodeGen().PathExpression;
-                var parentMemberAccessOperator = Instance.Parent.CodeGen().MemberAccessOperator;
-                var paramList = Instance.Parameters.ForCall();
-                return new LanguageSpecificString(
-                    () => $"{parentPathExpression.CppCXName()}{parentMemberAccessOperator.CppCXName()}{Instance.MethodName}({paramList})",
-                    () => CppWinRTPathExpression(parentPathExpression, parentMemberAccessOperator, paramList),
-                    () => $"{parentPathExpression.CSharpName()}.{Instance.MethodName}({paramList})",
-                    () => $"{parentPathExpression.VBName()}.{Instance.MethodName}({paramList})"
-                    );
-            }
+            get { return CallExpression(Instance.ArgumentTypes); }
+        }
+
+        /// <summary>
+        /// The call to the method, passing arguments of the given types.
+        /// </summary>
+        public ICodeGenOutput CallExpression(IReadOnlyList<Type> argumentTypes)
+        {
+            var parentPathExpression = Instance.CallReceiver(Instance.Parent.CodeGen().PathExpression, argumentTypes);
+            var parentMemberAccessOperator = Instance.Parent.CodeGen().MemberAccessOperator;
+            var arguments = Instance.CallArguments(argumentTypes);
+            return new LanguageSpecificString(
+                () => $"{parentPathExpression.CppCXName()}{parentMemberAccessOperator.CppCXName()}{Instance.MethodName}({arguments.CppCXName()})",
+                () => CppWinRTPathExpression(parentPathExpression, parentMemberAccessOperator, arguments.CppWinRTName()),
+                () => $"{parentPathExpression.CSharpName()}.{Instance.MethodName}({arguments.CSharpName()})",
+                () => $"{parentPathExpression.VBName()}.{Instance.MethodName}({arguments.VBName()})"
+                );
         }
 
         // C++/WinRT value types do not expose ToString(); emit winrt::to_hstring for explicit
@@ -497,8 +503,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
     {
         public override ICodeGenOutput PathExpression
         {
-            get { return Instance.Method.CodeGen().PathExpression; }
+            get { return ((MethodStepCodeGenerator)Instance.Method.CodeGen()).CallExpression(ArgumentTypes); }
         }
+
+        private IReadOnlyList<Type> ArgumentTypes => Instance.Parameters.Select(p => p.AssignmentType?.UnderlyingType).ToList();
 
         public override ICodeGenOutput UpdateCallParam
         {
@@ -514,12 +522,13 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
         {
             MethodStep method = Instance.Method;
             var memberAccessOperator = method.Parent.CodeGen().MemberAccessOperator;
-            var paramList = method.Parameters.ForCall();
+            var arguments = method.CallArguments(ArgumentTypes);
+            var receiver = method.CallReceiver(new LanguageSpecificString(() => instanceName), ArgumentTypes);
             return new LanguageSpecificString(
-                () => $"{instanceName}{memberAccessOperator.CppCXName()}{method.MethodName}({paramList})",
-                () => $"{instanceName}{memberAccessOperator.CppWinRTName()}{method.MethodName}({paramList})",
-                () => $"{instanceName}.{method.MethodName}({paramList})",
-                () => $"{instanceName}.{method.MethodName}({paramList})");
+                () => $"{instanceName}{memberAccessOperator.CppCXName()}{method.MethodName}({arguments.CppCXName()})",
+                () => $"{instanceName}{memberAccessOperator.CppWinRTName()}{method.MethodName}({arguments.CppWinRTName()})",
+                () => $"{receiver.CSharpName()}.{method.MethodName}({arguments.CSharpName()})",
+                () => $"{receiver.VBName()}.{method.MethodName}({arguments.VBName()})");
         }
     }
 }

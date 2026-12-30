@@ -527,6 +527,12 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.Parsing
                     }
                 case MemberTypes.Method:
                     {
+                        // x:Bind cannot resolve or validate open generic method signatures, so generic method
+                        // definitions are excluded from overload selection.
+                        if (!memberInfos.Any(MethodStep.IsSelectableOverload))
+                        {
+                            throw new ParseException(ErrorMessages.GenericMethodNotSupported, name);
+                        }
                         return new MethodStep(memberInfos, type, parentStep, apiInformation);
                     }
                 default:
