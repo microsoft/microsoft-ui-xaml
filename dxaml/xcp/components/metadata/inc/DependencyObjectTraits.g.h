@@ -677,6 +677,12 @@ struct DependencyObjectTraits<CTargetPropertyPath>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::TargetPropertyPath;
 };
+class CTaskbarItemInfo;
+template<>
+struct DependencyObjectTraits<CTaskbarItemInfo>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::TaskbarItemInfo;
+};
 class CTemplateContent;
 template<>
 struct DependencyObjectTraits<CTemplateContent>
@@ -736,6 +742,12 @@ template<>
 struct DependencyObjectTraits<CThickness>
 {
     static const KnownTypeIndex Index = KnownTypeIndex::Thickness;
+};
+class CThumbButtonInfo;
+template<>
+struct DependencyObjectTraits<CThumbButtonInfo>
+{
+    static const KnownTypeIndex Index = KnownTypeIndex::ThumbButtonInfo;
 };
 class CTimeline;
 template<>

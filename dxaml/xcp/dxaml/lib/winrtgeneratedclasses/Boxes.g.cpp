@@ -169,6 +169,7 @@ REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Media::Imaging::SvgImageSo
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Media::SweepDirection, L"Microsoft.UI.Xaml.Media.SweepDirection");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Controls::Symbol, L"Microsoft.UI.Xaml.Controls.Symbol");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::Automation::SynchronizedInputType, L"Microsoft.UI.Xaml.Automation.SynchronizedInputType");
+REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::TaskbarItemProgressState, L"Microsoft.UI.Xaml.TaskbarItemProgressState");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Microsoft::UI::Xaml::TextAlignment, L"Microsoft.UI.Xaml.TextAlignment");
 REFERENCE_ELEMENT_NAME_IMPL(ABI::Windows::UI::Text::TextDecorations, L"Windows.UI.Text.TextDecorations");
 REFERENCE_ELEMENT_NAME_IMPL(DirectUI::TextFormattingMode, L"");
@@ -2258,6 +2259,19 @@ Cleanup:
     return hr;
 }
 
+__declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_TaskbarItemProgressState(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
+{
+    HRESULT hr = S_OK;
+    ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::TaskbarItemProgressState>* ptr = nullptr;
+    IFC(pBox->QueryInterface(guid, reinterpret_cast<void**>(&ptr)));
+    ABI::Microsoft::UI::Xaml::TaskbarItemProgressState value;
+    IFC(ptr->get_Value(&value));
+    *pnValue = static_cast<uint32_t>(value);
+Cleanup:
+    ReleaseInterfaceNoNULL(ptr);
+    return hr;
+}
+
 __declspec(noinline) HRESULT GetValueFor_KnownTypeIndex_TextAlignment(_In_ IInspectable* pBox, REFIID guid, _Out_ UINT* pnValue)
 {
     HRESULT hr = S_OK;
@@ -2932,6 +2946,8 @@ _Check_return_ HRESULT GetEnumValueFromKnownWinRTBox(_In_ IInspectable* pBox, _I
             return GetValueFor_KnownTypeIndex_Symbol(pBox, typeGuid, pnValue);
         case KnownTypeIndex::SynchronizedInputType:
             return GetValueFor_KnownTypeIndex_SynchronizedInputType(pBox, typeGuid, pnValue);
+        case KnownTypeIndex::TaskbarItemProgressState:
+            return GetValueFor_KnownTypeIndex_TaskbarItemProgressState(pBox, typeGuid, pnValue);
         case KnownTypeIndex::TextAlignment:
             return GetValueFor_KnownTypeIndex_TextAlignment(pBox, typeGuid, pnValue);
         case KnownTypeIndex::TextDecorations:
@@ -3315,6 +3331,8 @@ _Check_return_ HRESULT GetKnownWinRTBoxFromEnumValue(_In_ UINT nValue, _In_ cons
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Controls::Symbol>(static_cast<ABI::Microsoft::UI::Xaml::Controls::Symbol>(nValue), ppBox);
         case KnownTypeIndex::SynchronizedInputType:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::Automation::SynchronizedInputType>(static_cast<ABI::Microsoft::UI::Xaml::Automation::SynchronizedInputType>(nValue), ppBox);
+        case KnownTypeIndex::TaskbarItemProgressState:
+            return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::TaskbarItemProgressState>(static_cast<ABI::Microsoft::UI::Xaml::TaskbarItemProgressState>(nValue), ppBox);
         case KnownTypeIndex::TextAlignment:
             return DirectUI::PropertyValue::CreateEnumReference<ABI::Microsoft::UI::Xaml::TextAlignment>(static_cast<ABI::Microsoft::UI::Xaml::TextAlignment>(nValue), ppBox);
         case KnownTypeIndex::TextDecorations:

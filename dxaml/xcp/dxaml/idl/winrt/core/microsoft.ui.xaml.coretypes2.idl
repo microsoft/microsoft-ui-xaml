@@ -259,6 +259,18 @@ namespace Microsoft.UI.Xaml
         TrimSideBearings,
     };
 
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    enum TaskbarItemProgressState
+    {
+        None,
+        Indeterminate,
+        Normal,
+        Error,
+        Paused,
+    };
+
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     enum TextAlignment
@@ -622,6 +634,7 @@ namespace Microsoft.UI.Xaml
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.LayoutCycleTracingLevel>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.LineStackingStrategy>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.OpticalMarginAlignment>;
+        interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TaskbarItemProgressState>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextAlignment>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextLineBounds>;
         interface Windows.Foundation.IReference<Microsoft.UI.Xaml.TextReadingOrder>;
@@ -918,6 +931,7 @@ namespace Microsoft.UI.Xaml
             Double MaxWidth;
             Double MaxHeight;
             String PlacementId;
+            Microsoft.UI.Xaml.TaskbarItemInfo TaskbarItemInfo;
         }
     };
 
@@ -965,6 +979,55 @@ namespace Microsoft.UI.Xaml
     runtimeclass XamlResourceReferenceFailedEventArgs
     {
         String Message{ get; };
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass TaskbarItemInfo
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        TaskbarItemInfo();
+        Microsoft.UI.Xaml.TaskbarItemProgressState ProgressState;
+        Double ProgressValue;
+        Microsoft.UI.Xaml.Media.ImageSource Overlay;
+        String Description;
+        Microsoft.UI.Xaml.Thickness ThumbnailClipMargin;
+        Windows.Foundation.Collections.IObservableVector<Microsoft.UI.Xaml.ThumbButtonInfo> ThumbButtonInfos;
+        static Microsoft.UI.Xaml.DependencyProperty ProgressStateProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty ProgressValueProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty OverlayProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty DescriptionProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty ThumbnailClipMarginProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty ThumbButtonInfosProperty{ get; };
+    };
+
+    [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
+    [feature(Feature_ExperimentalApi)]
+    [webhosthidden]
+    runtimeclass ThumbButtonInfo
+        : Microsoft.UI.Xaml.DependencyObject
+    {
+        ThumbButtonInfo();
+        Microsoft.UI.Xaml.Visibility Visibility;
+        Boolean DismissWhenClicked;
+        Microsoft.UI.Xaml.Media.ImageSource ImageSource;
+        Boolean IsBackgroundVisible;
+        String Description;
+        Boolean IsEnabled;
+        Boolean IsInteractive;
+        Microsoft.UI.Xaml.Input.ICommand Command;
+        Object CommandParameter;
+        event Windows.Foundation.TypedEventHandler<Microsoft.UI.Xaml.ThumbButtonInfo,Object> Click;
+        static Microsoft.UI.Xaml.DependencyProperty VisibilityProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty DismissWhenClickedProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty ImageSourceProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsBackgroundVisibleProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty DescriptionProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsEnabledProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty IsInteractiveProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty CommandProperty{ get; };
+        static Microsoft.UI.Xaml.DependencyProperty CommandParameterProperty{ get; };
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]

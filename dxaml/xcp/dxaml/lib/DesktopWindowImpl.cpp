@@ -1732,6 +1732,15 @@ LRESULT DesktopWindowImpl::OnMessage(
         return 0;
     }
 
+    if (m_taskbarItemState)
+    {
+        LRESULT taskbarResult = 0;
+        if (HandleTaskbarMessage(uMsg, wParam, lParam, &taskbarResult))
+        {
+            return taskbarResult;
+        }
+    }
+
     switch (uMsg)
     {
         case WM_DPICHANGED:
@@ -1987,6 +1996,13 @@ LRESULT DesktopWindowImpl::OnDpiChanged(
         VERIFYHR(ApplySizeConstraintsToPresenterIfOverlapped());
     }
 
+    if (m_taskbarItemState)
+    {
+        UpdateTaskbarThumbnailClipping();
+        UpdateTaskbarOverlay();
+        UpdateTaskbarThumbButtons();
+    }
+
     return 0;
 }
 
@@ -2006,6 +2022,11 @@ _Check_return_ HRESULT DesktopWindowImpl::OnSizeChanged(
 
     ResizeWindowToDesktopWindowXamlSourceWindowDimensions(wParam, lParam);
     IFC_RETURN(RaiseWindowSizeChangedEvent());
+
+    if (m_taskbarItemState)
+    {
+        UpdateTaskbarThumbnailClipping();
+    }
 
     switch (wParam)
     {
@@ -2279,6 +2300,8 @@ void DesktopWindowImpl::Shutdown()
     {
         *m_isWindowAlive = false;
     }
+
+    CleanupTaskbarItemInfo();
 
     // Unregister from TakeFocusRequested event on DWXS
     IFCFAILFAST(m_desktopWindowXamlSource->remove_TakeFocusRequested(m_takeFocusRequestedEventToken));

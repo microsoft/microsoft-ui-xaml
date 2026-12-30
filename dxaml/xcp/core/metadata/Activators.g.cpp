@@ -2030,6 +2030,10 @@ HRESULT OnCoreCreateSynchronizedInputType(_Outptr_ CDependencyObject **ppObject,
 {
     RRETURN(CSynchronizedInputType::Create(ppObject, pCreate));
 }
+HRESULT OnCoreCreateTaskbarItemProgressState(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
+{
+    RRETURN(CTaskbarItemProgressState::Create(ppObject, pCreate));
+}
 HRESULT OnCoreCreateTextAlignment(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate)
 {
     RRETURN(CTextAlignment::Create(ppObject, pCreate));

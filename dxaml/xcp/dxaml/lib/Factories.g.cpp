@@ -68,7 +68,9 @@ namespace DirectUI
     _Check_return_ IActivationFactory* CreateActivationFactory_DispatcherTimer();
     _Check_return_ IActivationFactory* CreateActivationFactory_InteractionBase();
     _Check_return_ IActivationFactory* CreateActivationFactory_RoutedEventArgs();
+    _Check_return_ IActivationFactory* CreateActivationFactory_TaskbarItemInfo();
     _Check_return_ IActivationFactory* CreateActivationFactory_Thickness();
+    _Check_return_ IActivationFactory* CreateActivationFactory_ThumbButtonInfo();
     _Check_return_ IActivationFactory* CreateActivationFactory_WindowEventArgs();
     _Check_return_ IActivationFactory* CreateActivationFactory_CacheMode();
     _Check_return_ IActivationFactory* CreateActivationFactory_TileBrush();
@@ -729,7 +731,9 @@ ACTIVATION_FACTORY_MAP_BEGIN()
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.DispatcherTimer"), &DirectUI::CreateActivationFactory_DispatcherTimer)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.InteractionBase"), &DirectUI::CreateActivationFactory_InteractionBase)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.RoutedEventArgs"), &DirectUI::CreateActivationFactory_RoutedEventArgs)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.TaskbarItemInfo"), &DirectUI::CreateActivationFactory_TaskbarItemInfo)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.ThicknessHelper"), &DirectUI::CreateActivationFactory_Thickness)
+    ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.ThumbButtonInfo"), &DirectUI::CreateActivationFactory_ThumbButtonInfo)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.WindowEventArgs"), &DirectUI::CreateActivationFactory_WindowEventArgs)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.CacheMode"), &DirectUI::CreateActivationFactory_CacheMode)
     ACTIVATION_FACTORY_ENTRY(XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Media.TileBrush"), &DirectUI::CreateActivationFactory_TileBrush)

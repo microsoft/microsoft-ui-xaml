@@ -523,6 +523,52 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Window size constraint setters constrain maximized windows without restoring them, and do not resize minimized windows.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        // Window.TaskbarItemInfo
+        BEGIN_TEST_METHOD(TaskbarItemInfoDefaultsCoercionAndRoundTrip)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates TaskbarItemInfo and ThumbButtonInfo defaults, coercion, description truncation, and Window.TaskbarItemInfo round-trip.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoXamlMarkupAndResources)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Window.TaskbarItemInfo XAML markup parsing including ThumbButtonInfos.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoThumbButtonClickAndCommand)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates THBN_CLICKED dispatch, Click event, ICommand execution, CanExecuteChanged, and disabled/non-interactive/collapsed suppression.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoLiveUpdatesOverlayExplorerRestartAndLifecycle)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates live property updates, overlay icon conversion, Explorer TaskbarButtonCreated recovery, resize clip updates, and TaskbarItemInfo swap/clear.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoClosedWindowAndCrossThread)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates post-Close E_INVALID_OPERATION and cross-thread RPC_E_WRONG_THREAD behavior for Window.TaskbarItemInfo.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoThumbButtonInfosSetValueClearValueAndCoercion)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates ThumbButtonInfos single effective-value DP path (SetValue/ClearValue) and cross-property updates during ProgressValue coercion.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoReentrancyAndCanExecuteSupersede)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates superseded CanExecute discard, re-entrant owner detach safety, and non-weak-reference ICommand handler detach.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoUriResolutionClipOverflowAndIconCaching)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Unicode+%20 and UNC file:// URIs, ms-appdata:///local/... parsing, huge finite ThumbnailClipMargin overflow safety, and thumb icon caching.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(TaskbarItemInfoDescriptionBindingAndIsEnabledCanExecute)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates OneWay Binding on Description survives >259-char values and public IsEnabled reflects Command.CanExecute without breaking bindings or explicit IsEnabled=false.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
 #endif // MUX_PRERELEASE
 
         BEGIN_TEST_METHOD(ContentSetInMarkupIsReleasedWhenCleared)
