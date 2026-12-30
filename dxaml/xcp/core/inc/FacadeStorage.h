@@ -7,6 +7,7 @@
 #include <NamespaceAliases.h>
 #include <indexes.g.h>
 #include <FacadeReferenceWrapper.h>
+#include <xstring_ptr.h>
 
 #define DUAL_NAMESPACE Microsoft
 #include <microsoft.ui.composition.h>
@@ -50,7 +51,16 @@ public:
     void UnregisterCompletionHandler();
 
     KnownPropertyIndex m_facadeID = KnownPropertyIndex::UnknownType_UnknownProperty;
-    wrl::ComPtr<WUComp::ICompositionAnimationBase> m_animation;
+
+    // The Target of the animation, as it was when the animation started. Don't keep a reference to the animation itself:
+    // it holds the objects passed to SetExpressionReferenceParameter with references that the reference tracker can't see.
+    // A referenced element that can reach the animated element would keep it alive, and with it this entry.
+    xstring_ptr m_animationTarget;
+
+    // The Properties object of an explicit animation, to tell whether the same animation is started again. It doesn't keep the
+    // animation alive. Unlike the address of the animation, it can't be reused by another one while we hold it.
+    wrl::ComPtr<IUnknown> m_animationProperties;
+
     wrl::ComPtr<WUComp::ICompositionScopedBatch> m_scopedBatch;
     EventRegistrationToken m_token = {0};
     bool m_animationRunning = false;

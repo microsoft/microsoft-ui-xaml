@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading;
 
@@ -11,7 +12,9 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 
 using Common;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 
@@ -816,7 +819,11 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 RunOnUIThread.Execute(() => { });
                 IdleSynchronizer.Wait();
 
-                if (objects.Values.All(r => !r.IsAlive))
+                // Check Target, like CheckLeaks does. It can still return an object when IsAlive is false, because
+                // the native object may be released a bit later than its managed wrapper.
+                bool allCollected = false;
+                RunOnUIThread.Execute(() => allCollected = objects.Values.All(r => r.Target == null));
+                if (allCollected)
                 {
                     break;
                 }
@@ -1002,6 +1009,223 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             timer.Tick += state.OnTick;
             timer.Start();
             return new WeakReference(timer);
+        }
+
+        // The handler on Source references the panel, so Source can reach Target, like elements of the same control usually can.
+        private sealed partial class AnimatedPanel : StackPanel
+        {
+            public Border Source { get; } = new Border { Width = 50, Height = 50 };
+            public Border Target { get; } = new Border { Width = 50, Height = 50 };
+
+            public AnimatedPanel()
+            {
+                Children.Add(Source);
+                Children.Add(Target);
+                Source.SizeChanged += OnSourceSizeChanged;
+            }
+
+            private void OnSourceSizeChanged(object sender, SizeChangedEventArgs e)
+            {
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that UIElement.StartAnimation doesn't keep an element referenced by the animation alive after it leaves the tree.")]
+        public void VerifyElementAnimationReferencingElementDoesNotLeak()
+        {
+            VerifyRemovedAnimatedPanelIsCollected(panel => panel.Target.StartAnimation(CreateOpacityAnimation(panel.Source)));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that Visual.StartAnimation doesn't keep an element referenced by the animation alive after it leaves the tree.")]
+        public void VerifyVisualAnimationReferencingElementDoesNotLeak()
+        {
+            VerifyRemovedAnimatedPanelIsCollected(panel =>
+                ElementCompositionPreview.GetElementVisual(panel.Target).StartAnimation("Opacity", CreateOpacityAnimation(panel.Source)));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that UIElement.StartAnimation doesn't keep an element alive when the animation references its Visual.")]
+        public void VerifyElementAnimationReferencingVisualDoesNotLeak()
+        {
+            VerifyRemovedAnimatedPanelIsCollected(panel =>
+            {
+                var animation = CompositionTarget.GetCompositorForCurrentThread().CreateExpressionAnimation("source.Size.X / 100");
+                animation.SetReferenceParameter("source", ElementCompositionPreview.GetElementVisual(panel.Source));
+                animation.Target = "Opacity";
+                panel.Target.StartAnimation(animation);
+            });
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that an element referenced only by a running animation is collected, and that the animation keeps its value.")]
+        public void VerifyRunningElementAnimationDoesNotKeepReferencedElementAlive()
+        {
+            var objects = new Dictionary<string, WeakReference>();
+            Border target = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                target = new Border { Width = 50, Height = 50 };
+                var panel = new StackPanel();
+                panel.Children.Add(target);
+                Content = panel;
+
+                AddAnimationSource(panel, target, objects);
+                panel.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => ((StackPanel)Content).Children.RemoveAt(1));
+            WaitAndGCWithRetries(objects);
+            RunOnUIThread.Execute(() => CheckLeaks(objects));
+
+            // Stopping the animation writes its current value back to the property, when the compositor reports the completion.
+            var opacityChanged = new ManualResetEvent(false);
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(1.0, target.Opacity);
+                target.RegisterPropertyChangedCallback(UIElement.OpacityProperty, (sender, property) => opacityChanged.Set());
+
+                var animation = CompositionTarget.GetCompositorForCurrentThread().CreateExpressionAnimation();
+                animation.Target = "Opacity";
+                target.StopAnimation(animation);
+            });
+            Verify.IsTrue(opacityChanged.WaitOne(TimeSpan.FromSeconds(5)), "Expected the final value after stopping the animation.");
+            RunOnUIThread.Execute(() => Verify.AreEqual(0.5, target.Opacity));
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies which animations can take over from a running one, given that XAML only remembers the target that was started.")]
+        public void VerifyElementAnimationHandsOffByStartedTarget()
+        {
+            Border target = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                target = new Border { Width = 50, Height = 50 };
+                Content = target;
+                target.UpdateLayout();
+
+                var animation = CreateSubChannelAnimation("Translation.X", 40);
+                target.StartAnimation(animation);
+                Verify.Throws<ArgumentException>(() => target.StartAnimation(CreateSubChannelAnimation("Translation.Y", 60)));
+
+                // Changing the target of the animation object doesn't affect the animation that's already running.
+                animation.Target = "Translation.Y";
+                Verify.Throws<ArgumentException>(() => target.StartAnimation(CreateSubChannelAnimation("Translation.Y", 60)));
+                target.StartAnimation(CreateSubChannelAnimation("translation.x", 60));
+                GC.KeepAlive(animation);
+            });
+            WaitForTranslation(target, new Vector3(60, 0, 0));
+
+            RunOnUIThread.Execute(() =>
+            {
+                target.Translation = Vector3.Zero;
+
+                // The same animation can be started again on another sub-channel.
+                var animation = CreateSubChannelAnimation("Translation.X", 40);
+                target.StartAnimation(animation);
+                animation.Target = "Translation.Y";
+                target.StartAnimation(animation);
+            });
+            WaitForTranslation(target, new Vector3(40, 40, 0));
+
+            RunOnUIThread.Execute(() =>
+            {
+                target.StartAnimation(CreateSubChannelAnimation("Translation.X", 60));
+
+                // An animation of the whole property replaces the one of a sub-channel.
+                var animation = CompositionTarget.GetCompositorForCurrentThread().CreateVector3KeyFrameAnimation();
+                animation.InsertKeyFrame(1, new Vector3(10, 20, 30));
+                animation.Duration = TimeSpan.FromMilliseconds(100);
+                animation.Target = "Translation";
+                target.StartAnimation(animation);
+            });
+            WaitForTranslation(target, new Vector3(10, 20, 30));
+
+            RunOnUIThread.Execute(() =>
+            {
+                var animation = CreateSubChannelAnimation("Translation.X", 60);
+                target.StartAnimation(animation);
+
+                // So does a transition. It only runs if animations are enabled in the system.
+                animation.Target = "Translation";
+                target.TranslationTransition = new Vector3Transition();
+                target.Translation = new Vector3(0, 60, 0);
+                GC.KeepAlive(animation);
+            });
+            IdleSynchronizer.Wait();
+            RunOnUIThread.Execute(() => Verify.AreEqual(new Vector3(0, 60, 0), target.Translation));
+        }
+
+        private static ScalarKeyFrameAnimation CreateSubChannelAnimation(string target, float value)
+        {
+            var animation = CompositionTarget.GetCompositorForCurrentThread().CreateScalarKeyFrameAnimation();
+            animation.InsertKeyFrame(1, value);
+            animation.Duration = TimeSpan.FromMilliseconds(100);
+            animation.Target = target;
+            return animation;
+        }
+
+        // XAML updates the property when the compositor reports that the animation completed.
+        private static void WaitForTranslation(UIElement element, Vector3 expected)
+        {
+            Vector3 actual = default;
+            for (int i = 0; i < 100 && actual != expected; i++)
+            {
+                Thread.Sleep(50);
+                RunOnUIThread.Execute(() => actual = element.Translation);
+            }
+            Verify.AreEqual(expected, actual);
+        }
+
+        private void VerifyRemovedAnimatedPanelIsCollected(Action<AnimatedPanel> startAnimation)
+        {
+            var objects = new Dictionary<string, WeakReference>();
+
+            RunOnUIThread.Execute(() => AddAnimatedPanel(startAnimation, objects));
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() => Content = null);
+            WaitAndGCWithRetries(objects);
+            RunOnUIThread.Execute(() => CheckLeaks(objects));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void AddAnimatedPanel(Action<AnimatedPanel> startAnimation, Dictionary<string, WeakReference> objects)
+        {
+            var panel = new AnimatedPanel();
+            objects["Panel"] = new WeakReference(panel);
+            objects["Source"] = new WeakReference(panel.Source);
+            objects["Target"] = new WeakReference(panel.Target);
+
+            Content = panel;
+            panel.UpdateLayout();
+            startAnimation(panel);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void AddAnimationSource(StackPanel panel, UIElement target, Dictionary<string, WeakReference> objects)
+        {
+            // Without layout rounding ActualSize is exactly 50 at any display scale.
+            var source = new Border { Width = 50, Height = 50, UseLayoutRounding = false, Tag = new object() };
+            objects["Source"] = new WeakReference(source);
+
+            // A second check, in case the weak reference to the element is cleared while the native element is still alive.
+            objects["SourceTag"] = new WeakReference(source.Tag);
+
+            panel.Children.Add(source);
+            target.StartAnimation(CreateOpacityAnimation(source));
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static ExpressionAnimation CreateOpacityAnimation(UIElement source)
+        {
+            var animation = CompositionTarget.GetCompositorForCurrentThread().CreateExpressionAnimation("source.ActualSize.X / 100");
+            animation.SetExpressionReferenceParameter("source", source);
+            animation.Target = "Opacity";
+            return animation;
         }
 
         [TestMethod]
