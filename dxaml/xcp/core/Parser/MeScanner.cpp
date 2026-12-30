@@ -261,6 +261,11 @@ HRESULT MeScanner::ResolvePropertyName(_In_ const xstring_ptr_view& inPropertyNa
         if (!xamlProperty)   // Directive x:p
         {
             xamlNamespace = m_Context->FindNamespaceByPrefix(propertyName->get_Prefix());
+            if (!xamlNamespace && !propertyName->get_Prefix().IsNullOrEmpty())
+            {
+                IFC_RETURN(ReportError(AG_E_PARSER2_UNDECLARED_PREFIX, m_LineInfo, propertyName->get_Prefix()));
+                IFC_RETURN(E_FAIL);
+            }
 
             // TODO: Why does it do this check?
             if (xamlNamespace && (!m_XamlNamespace || !xamlNamespace->IsEqual(*m_XamlNamespace)))
