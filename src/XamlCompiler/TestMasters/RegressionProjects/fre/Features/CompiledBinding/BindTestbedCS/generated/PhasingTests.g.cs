@@ -76,10 +76,13 @@ namespace BindTestbed
             private global::Microsoft.UI.Xaml.Controls.TextBlock obj19;
 
             private PhasingTests_obj3_BindingsTracking bindingsTracking;
+            private PhasingTests_obj3_BindingsCleanup bindingsCleanup;
+            private global::BindTestbed.MyInfo cache_Info = null;
 
             public PhasingTests_obj3_Bindings()
             {
                 this.bindingsTracking = new PhasingTests_obj3_BindingsTracking(this);
+                this.bindingsCleanup = new PhasingTests_obj3_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             // IComponentConnector
@@ -546,13 +549,57 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class PhasingTests_obj3_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<PhasingTests_obj3_BindingsTracking> weakRefToTracking;
+
+                public PhasingTests_obj3_BindingsCleanup(global::System.WeakReference<PhasingTests_obj3_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~PhasingTests_obj3_BindingsCleanup()
+                {
+                    PhasingTests_obj3_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class PhasingTests_obj3_BindingsTracking
             {
                 private global::System.WeakReference<PhasingTests_obj3_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbed.MyItem> source_ = new global::System.WeakReference<global::BindTestbed.MyItem>(null);
+                private global::System.WeakReference<global::BindTestbed.MyInfo> source_Info = new global::System.WeakReference<global::BindTestbed.MyInfo>(null);
 
                 public PhasingTests_obj3_BindingsTracking(PhasingTests_obj3_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<PhasingTests_obj3_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<PhasingTests_obj3_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<PhasingTests_obj3_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_();
+                    ReleaseListeners_Info();
                 }
 
                 public PhasingTests_obj3_Bindings TryGetBindingObject()
@@ -564,7 +611,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -634,6 +680,10 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else
+                    {
+                        ReleaseListeners_();
+                    }
                 }
                 public void DependencyPropertyChanged_DPOnMyItem(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
@@ -646,6 +696,10 @@ namespace BindTestbed
                             bindings.Update_DPOnMyItem(obj.DPOnMyItem, DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        ReleaseListeners_();
+                    }
                 }
                 private long tokenDPC_DPOnMyItem = 0;
                 public void UpdateChildListeners_(global::BindTestbed.MyItem obj)
@@ -657,13 +711,35 @@ namespace BindTestbed
                         {
                             ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
                             bindings.dataRoot.UnregisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, tokenDPC_DPOnMyItem);
+                            source_.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.dataRoot = obj;
+                            source_.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
                             tokenDPC_DPOnMyItem = obj.RegisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, DependencyPropertyChanged_DPOnMyItem);
                         }
+                    }
+                }
+                private void ReleaseListeners_()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::BindTestbed.MyItem> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_, null);
+                    try
+                    {
+                        global::BindTestbed.MyItem source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                            source.UnregisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, tokenDPC_DPOnMyItem);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void PropertyChanged_Info(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
@@ -697,22 +773,43 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else
+                    {
+                        ReleaseListeners_Info();
+                    }
                 }
-                private global::BindTestbed.MyInfo cache_Info = null;
                 public void UpdateChildListeners_Info(global::BindTestbed.MyInfo obj)
                 {
-                    if (obj != cache_Info)
+                    PhasingTests_obj3_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Info)
                     {
-                        if (cache_Info != null)
+                        if (bindings.cache_Info != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Info).PropertyChanged -= PropertyChanged_Info;
-                            cache_Info = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Info).PropertyChanged -= PropertyChanged_Info;
+                            bindings.cache_Info = null;
+                            source_Info.SetTarget(null);
                         }
                         if (obj != null)
                         {
-                            cache_Info = obj;
+                            bindings.cache_Info = obj;
+                            source_Info.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Info;
                         }
+                    }
+                }
+                private void ReleaseListeners_Info()
+                {
+                    global::System.WeakReference<global::BindTestbed.MyInfo> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Info, null);
+                    try
+                    {
+                        global::BindTestbed.MyInfo source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Info;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
             }
@@ -752,10 +849,13 @@ namespace BindTestbed
             private global::System.String obj35TextDeferredValue;
 
             private PhasingTests_obj21_BindingsTracking bindingsTracking;
+            private PhasingTests_obj21_BindingsCleanup bindingsCleanup;
+            private global::BindTestbed.MyInfo cache_Info = null;
 
             public PhasingTests_obj21_Bindings()
             {
                 this.bindingsTracking = new PhasingTests_obj21_BindingsTracking(this);
+                this.bindingsCleanup = new PhasingTests_obj21_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             // IComponentConnector
@@ -1139,13 +1239,57 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class PhasingTests_obj21_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<PhasingTests_obj21_BindingsTracking> weakRefToTracking;
+
+                public PhasingTests_obj21_BindingsCleanup(global::System.WeakReference<PhasingTests_obj21_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~PhasingTests_obj21_BindingsCleanup()
+                {
+                    PhasingTests_obj21_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class PhasingTests_obj21_BindingsTracking
             {
                 private global::System.WeakReference<PhasingTests_obj21_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbed.MyItem> source_ = new global::System.WeakReference<global::BindTestbed.MyItem>(null);
+                private global::System.WeakReference<global::BindTestbed.MyInfo> source_Info = new global::System.WeakReference<global::BindTestbed.MyInfo>(null);
 
                 public PhasingTests_obj21_BindingsTracking(PhasingTests_obj21_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<PhasingTests_obj21_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<PhasingTests_obj21_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<PhasingTests_obj21_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_();
+                    ReleaseListeners_Info();
                 }
 
                 public PhasingTests_obj21_Bindings TryGetBindingObject()
@@ -1157,7 +1301,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1227,6 +1370,10 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else
+                    {
+                        ReleaseListeners_();
+                    }
                 }
                 public void DependencyPropertyChanged_DPOnMyItem(global::Microsoft.UI.Xaml.DependencyObject sender, global::Microsoft.UI.Xaml.DependencyProperty prop)
                 {
@@ -1239,6 +1386,10 @@ namespace BindTestbed
                             bindings.Update_DPOnMyItem(obj.DPOnMyItem, DATA_CHANGED);
                         }
                     }
+                    else
+                    {
+                        ReleaseListeners_();
+                    }
                 }
                 private long tokenDPC_DPOnMyItem = 0;
                 public void UpdateChildListeners_(global::BindTestbed.MyItem obj)
@@ -1250,13 +1401,35 @@ namespace BindTestbed
                         {
                             ((global::System.ComponentModel.INotifyPropertyChanged)bindings.dataRoot).PropertyChanged -= PropertyChanged_;
                             bindings.dataRoot.UnregisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, tokenDPC_DPOnMyItem);
+                            source_.SetTarget(null);
                         }
                         if (obj != null)
                         {
                             bindings.dataRoot = obj;
+                            source_.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_;
                             tokenDPC_DPOnMyItem = obj.RegisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, DependencyPropertyChanged_DPOnMyItem);
                         }
+                    }
+                }
+                private void ReleaseListeners_()
+                {
+                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAccess)
+                    {
+                        return;
+                    }
+                    global::System.WeakReference<global::BindTestbed.MyItem> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_, null);
+                    try
+                    {
+                        global::BindTestbed.MyItem source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_;
+                            source.UnregisterPropertyChangedCallback(global::BindTestbed.MyItem.DPOnMyItemProperty, tokenDPC_DPOnMyItem);
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void PropertyChanged_Info(object sender, global::System.ComponentModel.PropertyChangedEventArgs e)
@@ -1290,22 +1463,43 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else
+                    {
+                        ReleaseListeners_Info();
+                    }
                 }
-                private global::BindTestbed.MyInfo cache_Info = null;
                 public void UpdateChildListeners_Info(global::BindTestbed.MyInfo obj)
                 {
-                    if (obj != cache_Info)
+                    PhasingTests_obj21_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_Info)
                     {
-                        if (cache_Info != null)
+                        if (bindings.cache_Info != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_Info).PropertyChanged -= PropertyChanged_Info;
-                            cache_Info = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_Info).PropertyChanged -= PropertyChanged_Info;
+                            bindings.cache_Info = null;
+                            source_Info.SetTarget(null);
                         }
                         if (obj != null)
                         {
-                            cache_Info = obj;
+                            bindings.cache_Info = obj;
+                            source_Info.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_Info;
                         }
+                    }
+                }
+                private void ReleaseListeners_Info()
+                {
+                    global::System.WeakReference<global::BindTestbed.MyInfo> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_Info, null);
+                    try
+                    {
+                        global::BindTestbed.MyInfo source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_Info;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
             }

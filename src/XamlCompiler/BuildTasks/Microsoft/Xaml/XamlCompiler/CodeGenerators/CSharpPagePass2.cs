@@ -974,6 +974,29 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassNam
 
 this.Write("Tracking bindingsTracking;\r\n");
 
+                 if (bindUniverse.BindPathSteps.Values.Any(step => CanOutliveBindings(step, bindUniverse)))
+                 {
+this.Write("            private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Cleanup bindingsCleanup;\r\n");
+
+                 }
+                 // The sources with listeners are held here and not in the tracking object, because they keep that object alive.
+                 foreach (BindPathStep step in bindUniverse.BindPathSteps.Values.Where(step => step.NeedsUpdateChildListeners && !(step is RootStep)))
+                 {
+this.Write("            private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write(" cache_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(" = null;\r\n");
+
+                 }
              }
 this.Write("\r\n            public ");
 
@@ -989,6 +1012,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassNam
 
 this.Write("Tracking(this);\r\n");
 
+                 if (bindUniverse.BindPathSteps.Values.Any(step => CanOutliveBindings(step, bindUniverse)))
+                 {
+this.Write("                this.bindingsCleanup = new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Cleanup(this.bindingsTracking.WeakRefToThis);\r\n");
+
+                 }
              }
 this.Write("            }\r\n");
 
@@ -2073,6 +2105,58 @@ this.Write("            }\r\n");
          }
              if (bindUniverse.NeedsBindingsTracking)
              {
+                 var releasableSteps = bindUniverse.BindPathSteps.Values.Where(step => CanOutliveBindings(step, bindUniverse)).ToList();
+                 if (releasableSteps.Any())
+                 {
+                     // Only the bindings hold this object, so its finalizer runs once they are gone. A finalizer on the bindings would keep the whole page alive for longer.
+                     // The tracking object is still alive then if a source has outlived the bindings. Otherwise there is nothing to do.
+this.Write("\r\n            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(GeneratedCodeAttribute));
+
+this.Write("\r\n            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(DebuggerNonUserCodeAttribute));
+
+this.Write("\r\n            private sealed class ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Cleanup\r\n            {\r\n                private readonly ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(WeakReferenceTypeName)));
+
+this.Write("<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Tracking> weakRefToTracking;\r\n\r\n                public ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Cleanup(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(WeakReferenceTypeName)));
+
+this.Write("<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Tracking> weakRefToTracking)\r\n                {\r\n                    this.weakRef" +
+        "ToTracking = weakRefToTracking;\r\n                }\r\n\r\n                ~");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Cleanup()\r\n                {\r\n                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Tracking tracking;\r\n                    if (weakRefToTracking.TryGetTarget(out tr" +
+        "acking))\r\n                    {\r\n                        tracking.QueueReleaseOf" +
+        "RemainingListeners();\r\n                    }\r\n                }\r\n            }\r\n" +
+        "");
+
+                 }
 this.Write("\r\n            ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(GeneratedCodeAttribute));
@@ -2093,7 +2177,41 @@ this.Write("<");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-this.Write("> weakRefToBindingObj; \r\n\r\n                public ");
+this.Write("> weakRefToBindingObj; \r\n");
+
+                 if (releasableSteps.Any())
+                 {
+this.Write("                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue" +
+        " dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurren" +
+        "tThread();\r\n");
+
+                 }
+                 foreach (BindPathStep step in releasableSteps)
+                 {
+this.Write("                private ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(WeakReferenceTypeName)));
+
+this.Write("<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write("> source_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(" = new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(WeakReferenceTypeName)));
+
+this.Write("<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write(">(null);\r\n");
+
+                 }
+this.Write("\r\n                public ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
@@ -2109,7 +2227,65 @@ this.Write("<");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-this.Write(">(obj);\r\n                }\r\n\r\n                public ");
+this.Write(">(obj);\r\n");
+
+                 if (releasableSteps.Any())
+                 {
+this.Write("                    WeakRefToThis = new ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(WeakReferenceTypeName)));
+
+this.Write("<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write("Tracking>(this);\r\n");
+
+                 }
+this.Write("                }\r\n");
+
+                 if (releasableSteps.Any())
+                 {
+                     // This has to be held here too, because it could be finalized before the cleanup object otherwise.
+this.Write("\r\n                public ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(WeakReferenceTypeName)));
+
+this.Write("<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
+
+this.Write(@"Tracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+");
+
+                     // The thread is shutting down, and an exception in a finalizer would end the process.
+this.Write("                    }\r\n                }\r\n\r\n                private void ReleaseR" +
+        "emainingListeners()\r\n                {\r\n");
+
+                     foreach (BindPathStep step in releasableSteps)
+                     {
+                         Output_ApiInformationCall_Push(step.ApiInformation, Indent.TwoTabs); 
+this.Write("                    ReleaseListeners_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("();\r\n");
+
+                         Output_ApiInformationCall_Pop(step.ApiInformation, Indent.TwoTabs); 
+                     }
+this.Write("                }\r\n");
+
+                 }
+this.Write("\r\n                public ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
@@ -2124,7 +2300,6 @@ this.Write(@" bindingObject = null;
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -2220,7 +2395,10 @@ this.Write("                                default:\r\n                        
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
                          }
-this.Write("                    }\r\n                }\r\n");
+this.Write("                    }\r\n");
+
+                     Output_ReleaseListenersCall(step, bindUniverse);
+this.Write("                }\r\n");
 
                      }
                      if (step.IsTrackingSource && (step is PropertyStep || step is CastStep || step is RootStep || step is RootNamedElementStep) && step.ImplementsINCC && !step.ImplementsIObservableVector && !step.ImplementsIObservableMap)
@@ -2253,7 +2431,10 @@ this.Write(";\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
                      }
-this.Write("                    }\r\n                }\r\n");
+this.Write("                    }\r\n");
+
+                     Output_ReleaseListenersCall(step, bindUniverse);
+this.Write("                }\r\n");
 
                      }
                      if (step.IsTrackingSource && (step is PropertyStep || step is CastStep || step is RootStep) && step.ImplementsIObservableVector)
@@ -2287,7 +2468,10 @@ this.Write(";\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
                          }
-this.Write("                    }\r\n                }\r\n");
+this.Write("                    }\r\n");
+
+                     Output_ReleaseListenersCall(step, bindUniverse);
+this.Write("                }\r\n");
 
                      }
                      if (step.IsTrackingSource && (step is PropertyStep || step is CastStep || step is RootStep) && step.ImplementsIObservableMap)
@@ -2321,7 +2505,10 @@ this.Write(";\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
                          }
-this.Write("                    }\r\n                }\r\n");
+this.Write("                    }\r\n");
+
+                     Output_ReleaseListenersCall(step, bindUniverse);
+this.Write("                }\r\n");
 
                      }
                      foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())
@@ -2360,7 +2547,10 @@ this.Write(";\r\n");
 this.Write("                        bindings.CompleteUpdate(DATA_CHANGED);\r\n");
 
                          }
-this.Write("                    }\r\n                }\r\n");
+this.Write("                    }\r\n");
+
+                     Output_ReleaseListenersCall(step, bindUniverse);
+this.Write("                }\r\n");
 
                      }
                      if (step.IsTrackingSource && step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)
@@ -2419,11 +2609,18 @@ this.Write(this.ToStringHelper.ToStringWithCulture(INDEIInterfaceName(step)));
 this.Write(")sender, propName);\r\n");
 
                          Output_ApiInformationCall_Pop(step.ApiInformation, Indent.FourTabs);
-this.Write("                        }\r\n                    }\r\n                }\r\n");
+this.Write("                        }\r\n                    }\r\n");
+
+                     Output_ReleaseListenersCall(step, bindUniverse);
+this.Write("                }\r\n");
 
                       }
                      // Register & unregister change notification generators 
                      Output_UpdateChildListeners(step, bindUniverse);
+                     if (CanOutliveBindings(step, bindUniverse))
+                     {
+                         Output_ReleaseListeners(step);
+                     }
                  }
                  foreach (var e in bindUniverse.BoundElements.Where(e => e.TwoWayBindAssignments.Any())) { 
                      PushIndent(Indent.TwoTabs); 
@@ -2444,21 +2641,7 @@ this.Write("        }\r\n");
      {
          if (step.NeedsUpdateChildListeners)
          {
-             string cacheName = "bindings.dataRoot"; 
-                     if (!(step is RootStep))
-                     {
-this.Write("                private ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
-
-this.Write(" cache_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write(" = null;\r\n");
-
-                 cacheName="cache_" +step.CodeName;
-                     }
+             string cacheName = step is RootStep ? "bindings.dataRoot" : "bindings.cache_" + step.CodeName; 
                      foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())
                      {
 this.Write("                private long tokenDPC_");
@@ -2478,145 +2661,24 @@ this.Write("(");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
 
-this.Write(" obj)\r\n                {\r\n");
+this.Write(" obj)\r\n                {\r\n                    ");
 
-                 if (!(step is RootStep))
-                 {
-this.Write("                    if (obj != ");
+this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
 
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
+this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step is RootStep ? "" : " && obj != " + cacheName));
 
 this.Write(")\r\n                    {\r\n                        if (");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
 
-this.Write(" != null)\r\n");
+this.Write(" != null)\r\n                        {\r\n");
 
-                 }
-                 else
-                 {
-this.Write("                    ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindUniverse.BindingsClassName));
-
-this.Write(" bindings = TryGetBindingObject();\r\n                    if (bindings != null)\r\n  " +
-        "                  {\r\n                        if (");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(" != null)\r\n");
-
-                 }
-this.Write("                        {\r\n");
-
-                         if (step.ImplementsINPC)
-                         {
-this.Write("                            ((");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(INPCInterfaceName(step)));
-
-this.Write(")");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(").PropertyChanged -= PropertyChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write(";\r\n");
-
-                         }
-                         if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)
-                         {
-this.Write("                            ((");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(INDEIInterfaceName(step)));
-
-this.Write(")");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(").ErrorsChanged -= ErrorsChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write(";\r\n");
-
-                         }
-                         if (step.ImplementsIObservableVector)
-                         {
-this.Write("                            ((global::Windows.Foundation.Collections.IObservableV" +
-        "ector<");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
-
-this.Write(">)");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(").VectorChanged -= VectorChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write(";\r\n");
-
-                         }
-                         if (step.ImplementsIObservableMap)
-                         {
-this.Write("                            ((global::Windows.Foundation.Collections.IObservableM" +
-        "ap<string, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
-
-this.Write(">)");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(").MapChanged -= MapChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write(";\r\n");
-
-                         }
-                         else if (step.ImplementsINCC)
-                         {
-this.Write("                            ((");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(INCCInterfaceName(step)));
-
-this.Write(")");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(").CollectionChanged -= CollectionChanged_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
-
-this.Write(";\r\n");
-
-                         }
-                         foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())
-                         {
-this.Write("                            ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
-
-this.Write(".UnregisterPropertyChangedCallback(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(child.OwnerType));
-
-this.Write(".");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(child.PropertyName));
-
-this.Write("Property, tokenDPC_");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(child.CodeName));
-
-this.Write(");\r\n");
-
-                         }
+                         PushIndent(Indent.OneTab);
+                         Output_RemoveHandlers(step, cacheName);
+                         PopIndent();
+                         Output_UnregisterCallbacks(step, cacheName);
                      if (!(step is RootStep))
                      {
 this.Write("                            ");
@@ -2626,6 +2688,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
 this.Write(" = null;\r\n");
 
                      }
+                     if (CanOutliveBindings(step, bindUniverse))
+                     {
+this.Write("                            source_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(".SetTarget(null);\r\n");
+
+                     }
 this.Write("                        }\r\n                        if (obj != null)\r\n            " +
         "            {\r\n                            ");
 
@@ -2633,6 +2704,15 @@ this.Write(this.ToStringHelper.ToStringWithCulture(cacheName));
 
 this.Write(" = obj;\r\n");
 
+                     if (CanOutliveBindings(step, bindUniverse))
+                     {
+this.Write("                            source_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(".SetTarget(obj);\r\n");
+
+                     }
                      if (step.ImplementsINPC)
                      {
 this.Write("                            ((");
@@ -2730,6 +2810,180 @@ this.Write("                        }\r\n                    }\r\n              
                      }
          }
      }
+ private void Output_ReleaseListenersCall(BindPathStep step, BindUniverse bindUniverse)
+ {
+     if (CanOutliveBindings(step, bindUniverse))
+     {
+this.Write("                    else\r\n                    {\r\n                        ReleaseL" +
+        "isteners_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("();\r\n                    }\r\n");
+
+     }
+ }
+ // Only used once the bindings are gone. An event of the source and the queued release can both get here, even on different threads,
+ // so the first one takes the reference. An exception must not end the app or keep the other sources from being released.
+ private void Output_ReleaseListeners(BindPathStep step)
+ {
+this.Write("                private void ReleaseListeners_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write("()\r\n                {\r\n");
+
+     // Callbacks can only be removed on the thread of their object, so on another thread this is left to the queued release.
+     if (step.TrackingSteps.OfType<DependencyPropertyStep>().Any())
+     {
+this.Write("                    if (dispatcherQueue != null && !dispatcherQueue.HasThreadAcce" +
+        "ss)\r\n                    {\r\n                        return;\r\n                   " +
+        " }\r\n");
+
+     }
+this.Write("                    ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(Globalize(WeakReferenceTypeName)));
+
+this.Write("<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write("> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(", null);\r\n                    try\r\n                    {\r\n                       " +
+        " ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType));
+
+this.Write(" source;\r\n                        if (weakRefToSource != null && weakRefToSource." +
+        "TryGetTarget(out source))\r\n                        {\r\n");
+
+     PushIndent(Indent.OneTab);
+     Output_RemoveHandlers(step, "source");
+     PopIndent();
+     Output_UnregisterCallbacks(step, "source");
+this.Write("                        }\r\n                    }\r\n                    catch (glob" +
+        "al::System.Exception)\r\n                    {\r\n                    }\r\n           " +
+        "     }\r\n");
+
+ }
+ private void Output_RemoveHandlers(BindPathStep step, string source)
+ {
+     if (step.ImplementsINPC)
+     {
+this.Write("                        ((");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(INPCInterfaceName(step)));
+
+this.Write(")");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(").PropertyChanged -= PropertyChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(";\r\n");
+
+     }
+     if (step.ImplementsINDEI && ProjectInfo.IsInputValidationEnabled)
+     {
+this.Write("                        ((");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(INDEIInterfaceName(step)));
+
+this.Write(")");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(").ErrorsChanged -= ErrorsChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(";\r\n");
+
+     }
+     if (step.ImplementsIObservableVector)
+     {
+this.Write("                        ((global::Windows.Foundation.Collections.IObservableVecto" +
+        "r<");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
+
+this.Write(">)");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(").VectorChanged -= VectorChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(";\r\n");
+
+     }
+     if (step.ImplementsIObservableMap)
+     {
+this.Write("                        ((global::Windows.Foundation.Collections.IObservableMap<s" +
+        "tring, ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.ValueType.ItemType));
+
+this.Write(">)");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(").MapChanged -= MapChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(";\r\n");
+
+     }
+     else if (step.ImplementsINCC)
+     {
+this.Write("                        ((");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(INCCInterfaceName(step)));
+
+this.Write(")");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(").CollectionChanged -= CollectionChanged_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(step.CodeName));
+
+this.Write(";\r\n");
+
+     }
+ }
+ private void Output_UnregisterCallbacks(BindPathStep step, string source)
+ {
+     foreach (DependencyPropertyStep child in step.TrackingSteps.OfType<DependencyPropertyStep>())
+     {
+this.Write("                            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(source));
+
+this.Write(".UnregisterPropertyChangedCallback(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(child.OwnerType));
+
+this.Write(".");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(child.PropertyName));
+
+this.Write("Property, tokenDPC_");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(child.CodeName));
+
+this.Write(");\r\n");
+
+     }
+ }
  private void Output_RegisterTwoWayListeners(ConnectionIdElement element)
  {
 this.Write("        public void RegisterTwoWayListener_");

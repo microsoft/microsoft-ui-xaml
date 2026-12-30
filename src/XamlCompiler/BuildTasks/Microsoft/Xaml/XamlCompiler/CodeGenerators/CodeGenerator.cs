@@ -87,6 +87,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler.CodeGen
             return !(numberedStep is RootStep) && LeadsToOneTimeTarget(next);
         }
 
+        /// <summary>
+        /// Returns whether the source of a step can outlive the bindings, and has to lose its listeners then. The root of a page
+        /// can't, because it owns the bindings.
+        /// </summary>
+        protected static bool CanOutliveBindings(BindPathStep step, BindUniverse bindUniverse)
+        {
+            return step.NeedsUpdateChildListeners && !(step is RootStep && bindUniverse.RootElement.IsBindingFileRoot);
+        }
+
         private static bool LeadsToTwoWayTarget(BindPathStep step)
         {
             return step.BindAssignments.Any(ba => ((BindAssignment)ba).NeedsTwoWayReentrancyGuard) ||

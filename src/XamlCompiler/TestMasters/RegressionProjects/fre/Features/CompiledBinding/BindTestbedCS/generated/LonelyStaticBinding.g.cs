@@ -52,10 +52,13 @@ namespace BindTestbed
             private TwoWayTargetUpdateState<global::System.Nullable<global::System.Boolean>> twoWayState_obj2_IsChecked;
 
             private LonelyStaticBinding_obj1_BindingsTracking bindingsTracking;
+            private LonelyStaticBinding_obj1_BindingsCleanup bindingsCleanup;
+            private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
 
             public LonelyStaticBinding_obj1_Bindings()
             {
                 this.bindingsTracking = new LonelyStaticBinding_obj1_BindingsTracking(this);
+                this.bindingsCleanup = new LonelyStaticBinding_obj1_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             // IComponentConnector
@@ -190,13 +193,55 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class LonelyStaticBinding_obj1_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<LonelyStaticBinding_obj1_BindingsTracking> weakRefToTracking;
+
+                public LonelyStaticBinding_obj1_BindingsCleanup(global::System.WeakReference<LonelyStaticBinding_obj1_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~LonelyStaticBinding_obj1_BindingsCleanup()
+                {
+                    LonelyStaticBinding_obj1_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class LonelyStaticBinding_obj1_BindingsTracking
             {
                 private global::System.WeakReference<LonelyStaticBinding_obj1_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbedModel.FakeSettings> source_BindTestbedModel_FakeSettings_Instance = new global::System.WeakReference<global::BindTestbedModel.FakeSettings>(null);
 
                 public LonelyStaticBinding_obj1_BindingsTracking(LonelyStaticBinding_obj1_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<LonelyStaticBinding_obj1_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<LonelyStaticBinding_obj1_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<LonelyStaticBinding_obj1_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_BindTestbedModel_FakeSettings_Instance();
                 }
 
                 public LonelyStaticBinding_obj1_Bindings TryGetBindingObject()
@@ -208,7 +253,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -250,22 +294,43 @@ namespace BindTestbed
                             }
                         }
                     }
+                    else
+                    {
+                        ReleaseListeners_BindTestbedModel_FakeSettings_Instance();
+                    }
                 }
-                private global::BindTestbedModel.FakeSettings cache_BindTestbedModel_FakeSettings_Instance = null;
                 public void UpdateChildListeners_BindTestbedModel_FakeSettings_Instance(global::BindTestbedModel.FakeSettings obj)
                 {
-                    if (obj != cache_BindTestbedModel_FakeSettings_Instance)
+                    LonelyStaticBinding_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_BindTestbedModel_FakeSettings_Instance)
                     {
-                        if (cache_BindTestbedModel_FakeSettings_Instance != null)
+                        if (bindings.cache_BindTestbedModel_FakeSettings_Instance != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
-                            cache_BindTestbedModel_FakeSettings_Instance = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_BindTestbedModel_FakeSettings_Instance).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                            bindings.cache_BindTestbedModel_FakeSettings_Instance = null;
+                            source_BindTestbedModel_FakeSettings_Instance.SetTarget(null);
                         }
                         if (obj != null)
                         {
-                            cache_BindTestbedModel_FakeSettings_Instance = obj;
+                            bindings.cache_BindTestbedModel_FakeSettings_Instance = obj;
+                            source_BindTestbedModel_FakeSettings_Instance.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_BindTestbedModel_FakeSettings_Instance;
                         }
+                    }
+                }
+                private void ReleaseListeners_BindTestbedModel_FakeSettings_Instance()
+                {
+                    global::System.WeakReference<global::BindTestbedModel.FakeSettings> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_BindTestbedModel_FakeSettings_Instance, null);
+                    try
+                    {
+                        global::BindTestbedModel.FakeSettings source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_BindTestbedModel_FakeSettings_Instance;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void RegisterTwoWayListener_2(global::Microsoft.UI.Xaml.Controls.CheckBox sourceObject)

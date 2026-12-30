@@ -128,10 +128,13 @@ namespace BindTestbed
             private int updateNumber_DataContext_Cast_DataContext_To_CastingTestsVM_IntVal;
 
             private CastingTests_obj1_BindingsTracking bindingsTracking;
+            private CastingTests_obj1_BindingsCleanup bindingsCleanup;
+            private global::BindTestbed.CastingTestsVM cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
 
             public CastingTests_obj1_Bindings()
             {
                 this.bindingsTracking = new CastingTests_obj1_BindingsTracking(this);
+                this.bindingsCleanup = new CastingTests_obj1_BindingsCleanup(this.bindingsTracking.WeakRefToThis);
             }
 
             // IComponentConnector
@@ -1013,13 +1016,55 @@ namespace BindTestbed
 
             [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
             [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+            private sealed class CastingTests_obj1_BindingsCleanup
+            {
+                private readonly global::System.WeakReference<CastingTests_obj1_BindingsTracking> weakRefToTracking;
+
+                public CastingTests_obj1_BindingsCleanup(global::System.WeakReference<CastingTests_obj1_BindingsTracking> weakRefToTracking)
+                {
+                    this.weakRefToTracking = weakRefToTracking;
+                }
+
+                ~CastingTests_obj1_BindingsCleanup()
+                {
+                    CastingTests_obj1_BindingsTracking tracking;
+                    if (weakRefToTracking.TryGetTarget(out tracking))
+                    {
+                        tracking.QueueReleaseOfRemainingListeners();
+                    }
+                }
+            }
+
+            [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Microsoft.UI.Xaml.Markup.Compiler"," 3.0.0.0")]
+            [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
             private class CastingTests_obj1_BindingsTracking
             {
                 private global::System.WeakReference<CastingTests_obj1_Bindings> weakRefToBindingObj; 
+                private readonly global::Microsoft.UI.Dispatching.DispatcherQueue dispatcherQueue = global::Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread();
+                private global::System.WeakReference<global::BindTestbed.CastingTestsVM> source_DataContext_Cast_DataContext_To_CastingTestsVM = new global::System.WeakReference<global::BindTestbed.CastingTestsVM>(null);
 
                 public CastingTests_obj1_BindingsTracking(CastingTests_obj1_Bindings obj)
                 {
                     weakRefToBindingObj = new global::System.WeakReference<CastingTests_obj1_Bindings>(obj);
+                    WeakRefToThis = new global::System.WeakReference<CastingTests_obj1_BindingsTracking>(this);
+                }
+
+                public global::System.WeakReference<CastingTests_obj1_BindingsTracking> WeakRefToThis { get; }
+
+                public void QueueReleaseOfRemainingListeners()
+                {
+                    try
+                    {
+                        dispatcherQueue?.TryEnqueue(ReleaseRemainingListeners);
+                    }
+                    catch (global::System.Exception)
+                    {
+                    }
+                }
+
+                private void ReleaseRemainingListeners()
+                {
+                    ReleaseListeners_DataContext_Cast_DataContext_To_CastingTestsVM();
                 }
 
                 public CastingTests_obj1_Bindings TryGetBindingObject()
@@ -1031,7 +1076,6 @@ namespace BindTestbed
                         if (bindingObject == null)
                         {
                             weakRefToBindingObj = null;
-                            ReleaseAllListeners();
                         }
                     }
                     return bindingObject;
@@ -1205,22 +1249,43 @@ namespace BindTestbed
                         }
                         bindings.CompleteUpdate(DATA_CHANGED);
                     }
+                    else
+                    {
+                        ReleaseListeners_DataContext_Cast_DataContext_To_CastingTestsVM();
+                    }
                 }
-                private global::BindTestbed.CastingTestsVM cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
                 public void UpdateChildListeners_DataContext_Cast_DataContext_To_CastingTestsVM(global::BindTestbed.CastingTestsVM obj)
                 {
-                    if (obj != cache_DataContext_Cast_DataContext_To_CastingTestsVM)
+                    CastingTests_obj1_Bindings bindings = TryGetBindingObject();
+                    if (bindings != null && obj != bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM)
                     {
-                        if (cache_DataContext_Cast_DataContext_To_CastingTestsVM != null)
+                        if (bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM != null)
                         {
-                            ((global::System.ComponentModel.INotifyPropertyChanged)cache_DataContext_Cast_DataContext_To_CastingTestsVM).PropertyChanged -= PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
-                            cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
+                            ((global::System.ComponentModel.INotifyPropertyChanged)bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM).PropertyChanged -= PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
+                            bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM = null;
+                            source_DataContext_Cast_DataContext_To_CastingTestsVM.SetTarget(null);
                         }
                         if (obj != null)
                         {
-                            cache_DataContext_Cast_DataContext_To_CastingTestsVM = obj;
+                            bindings.cache_DataContext_Cast_DataContext_To_CastingTestsVM = obj;
+                            source_DataContext_Cast_DataContext_To_CastingTestsVM.SetTarget(obj);
                             ((global::System.ComponentModel.INotifyPropertyChanged)obj).PropertyChanged += PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
                         }
+                    }
+                }
+                private void ReleaseListeners_DataContext_Cast_DataContext_To_CastingTestsVM()
+                {
+                    global::System.WeakReference<global::BindTestbed.CastingTestsVM> weakRefToSource = global::System.Threading.Interlocked.Exchange(ref source_DataContext_Cast_DataContext_To_CastingTestsVM, null);
+                    try
+                    {
+                        global::BindTestbed.CastingTestsVM source;
+                        if (weakRefToSource != null && weakRefToSource.TryGetTarget(out source))
+                        {
+                            ((global::System.ComponentModel.INotifyPropertyChanged)source).PropertyChanged -= PropertyChanged_DataContext_Cast_DataContext_To_CastingTestsVM;
+                        }
+                    }
+                    catch (global::System.Exception)
+                    {
                     }
                 }
                 public void RegisterTwoWayListener_8(global::Microsoft.UI.Xaml.Controls.TextBlock sourceObject)

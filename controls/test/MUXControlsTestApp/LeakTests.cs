@@ -1342,6 +1342,71 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
             RunOnUIThread.Execute(() => CheckLeaks(objects));
         }
 
+        [TestMethod]
+        [TestProperty("Description", "Verifies that sources that outlive a page don't keep the page or its x:Bind tracking alive.")]
+        public void VerifyPageBoundToLongLivedSourcesDoesNotLeak()
+        {
+            VerifyBindingPageIsCollected(stopTracking: false);
+        }
+
+        [TestMethod]
+        [TestProperty("Description", "Verifies that StopTracking releases a page that is bound to sources that outlive it.")]
+        public void VerifyPageBoundToLongLivedSourcesDoesNotLeakAfterStopTracking()
+        {
+            VerifyBindingPageIsCollected(stopTracking: true);
+        }
+
+        private void VerifyBindingPageIsCollected(bool stopTracking)
+        {
+            var objects = new Dictionary<string, WeakReference>();
+            var sharedModel = new MUXControlsTestApp.BindingLeakTestModel() { Title = "A" };
+            TextBox sharedBox = null;
+            RunOnUIThread.Execute(() => sharedBox = new TextBox());
+
+            for (int i = 0; i < 3; i++)
+            {
+                RunOnUIThread.Execute(() => ShowBindingPage(sharedModel, sharedBox, objects, i));
+                IdleSynchronizer.Wait();
+                RunOnUIThread.Execute(() => RemoveBindingPage(sharedModel, sharedBox, i, stopTracking));
+                IdleSynchronizer.Wait();
+            }
+
+            // The model and the control don't raise any event anymore, but still have to lose their listeners.
+            WaitAndGCWithRetries(objects);
+            RunOnUIThread.Execute(() => CheckLeaks(objects));
+            Verify.IsFalse(sharedModel.HasListeners);
+            GC.KeepAlive(sharedBox);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void ShowBindingPage(MUXControlsTestApp.BindingLeakTestModel sharedModel, TextBox sharedBox, Dictionary<string, WeakReference> objects, int index)
+        {
+            var page = new MUXControlsTestApp.BindingLeakTestPage(sharedModel, sharedBox);
+            objects["Page" + index] = new WeakReference(page);
+            objects["SourceBox" + index] = new WeakReference(page.Source);
+            objects["Tracking" + index] = page.Tracking;
+            Content = page;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private void RemoveBindingPage(MUXControlsTestApp.BindingLeakTestModel sharedModel, TextBox sharedBox, int index, bool stopTracking)
+        {
+            var page = (MUXControlsTestApp.BindingLeakTestPage)Content;
+            string text = "B" + index;
+            page.Source.Text = text;
+            sharedModel.Title = text;
+            sharedBox.Text = text;
+            Verify.AreEqual(text, page.ElementText);
+            Verify.AreEqual(text, page.ModelText);
+            Verify.AreEqual(text, page.SharedBoxText);
+
+            if (stopTracking)
+            {
+                page.StopTracking();
+            }
+            Content = null;
+        }
+
         private void WaitAndGC()
         {
             IdleSynchronizer.Wait();

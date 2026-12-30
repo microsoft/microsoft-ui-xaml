@@ -334,6 +334,8 @@ namespace LibManagedDll
 
         public string Title { get; set; }
 
+        public System.Collections.ObjectModel.ObservableCollection<TwoWayModel> Items { get; set; }
+
         private TwoWayModel _detail;
         public TwoWayModel Detail
         {
