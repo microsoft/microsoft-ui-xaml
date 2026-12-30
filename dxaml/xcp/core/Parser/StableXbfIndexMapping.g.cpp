@@ -4517,6 +4517,9 @@ namespace Parser
         KnownPropertyIndex::ColumnDefinition_Offset,
         KnownPropertyIndex::RowDefinition_Offset,
         KnownPropertyIndex::Grid_ShowGridLines,
+        KnownPropertyIndex::ColumnDefinition_SharedSizeGroup,
+        KnownPropertyIndex::RowDefinition_SharedSizeGroup,
+        KnownPropertyIndex::Grid_IsSharedSizeScope,
     };
 
     // Map known property indexes to stable Xbf property indexes
@@ -4693,6 +4696,7 @@ namespace Parser
         StableXbfPropertyIndex::ColumnDefinition_MaxWidth,
         StableXbfPropertyIndex::ColumnDefinition_MinWidth,
         StableXbfPropertyIndex::ColumnDefinition_Offset,
+        StableXbfPropertyIndex::ColumnDefinition_SharedSizeGroup,
         StableXbfPropertyIndex::ColumnDefinition_Width,
         StableXbfPropertyIndex::ComboBoxTemplateSettings_DropDownClosedHeight,
         StableXbfPropertyIndex::ComboBoxTemplateSettings_DropDownContentMinWidth,
@@ -4842,6 +4846,7 @@ namespace Parser
         StableXbfPropertyIndex::RowDefinition_MaxHeight,
         StableXbfPropertyIndex::RowDefinition_MinHeight,
         StableXbfPropertyIndex::RowDefinition_Offset,
+        StableXbfPropertyIndex::RowDefinition_SharedSizeGroup,
         StableXbfPropertyIndex::SecondaryContentRelationship_Curves,
         StableXbfPropertyIndex::SecondaryContentRelationship_IsDescendant,
         StableXbfPropertyIndex::SecondaryContentRelationship_ShouldTargetClip,
@@ -5841,6 +5846,7 @@ namespace Parser
         StableXbfPropertyIndex::Grid_ColumnSpacing,
         StableXbfPropertyIndex::Grid_ColumnSpan,
         StableXbfPropertyIndex::Grid_CornerRadius,
+        StableXbfPropertyIndex::Grid_IsSharedSizeScope,
         StableXbfPropertyIndex::Grid_Padding,
         StableXbfPropertyIndex::Grid_Row,
         StableXbfPropertyIndex::Grid_RowDefinitions,

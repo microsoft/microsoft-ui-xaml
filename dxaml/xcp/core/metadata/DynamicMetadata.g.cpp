@@ -7720,6 +7720,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
         nullptr, // Storage ensure method
         0 // Storage offset
     },
+    // Microsoft.UI.Xaml.Controls.ColumnDefinition.SharedSizeGroup
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
     // Microsoft.UI.Xaml.Controls.ColumnDefinition.Width
     {
         reinterpret_cast<METHODPFN>(static_cast<std::uintptr_t>(static_cast<UINT16>(OFFSET(CColumnDefinition, m_pUserSize)))), // Offset. Cast to METHODPFN to force it into the union.
@@ -8759,6 +8766,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     // Microsoft.UI.Xaml.Controls.RowDefinition.Offset
     {
         &CDefinitionBase::Offset, // Property method
+        nullptr, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.RowDefinition.SharedSizeGroup
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
@@ -15753,6 +15767,13 @@ extern const MetaDataDependencyPropertyRuntimeData c_aDependencyPropertyRuntimeD
     {
         (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
         &CUIElement::NWSetContentDirty, // Render changed callback
+        nullptr, // Storage ensure method
+        0 // Storage offset
+    },
+    // Microsoft.UI.Xaml.Controls.Grid.IsSharedSizeScope
+    {
+        (METHODPFN)0, // Offset. Cast to METHODPFN to force it into the union.
+        nullptr, // Render changed callback
         nullptr, // Storage ensure method
         0 // Storage offset
     },

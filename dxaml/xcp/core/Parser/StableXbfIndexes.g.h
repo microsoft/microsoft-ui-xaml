@@ -3503,6 +3503,9 @@ namespace Parser
         ColumnDefinition_Offset = 2492,
         RowDefinition_Offset = 2493,
         Grid_ShowGridLines = 2494,
+        ColumnDefinition_SharedSizeGroup = 2495,
+        RowDefinition_SharedSizeGroup = 2496,
+        Grid_IsSharedSizeScope = 2497,
     };
 
     enum class StableEventIndex: UINT16
@@ -3852,6 +3855,6 @@ namespace Parser
     };
 
     static const UINT16 StableXbfTypeCount = static_cast<UINT16>(StableXbfTypeIndex::CollectionViewStringComparison) + 1;
-    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Grid_ShowGridLines) + 1;
+    static const UINT16 StableXbfPropertyCount = static_cast<UINT16>(StableXbfPropertyIndex::Grid_IsSharedSizeScope) + 1;
     static const UINT16 StableEventCount = static_cast<UINT16>(StableEventIndex::GroupDescription_PropertyChanged) + 1;
 }

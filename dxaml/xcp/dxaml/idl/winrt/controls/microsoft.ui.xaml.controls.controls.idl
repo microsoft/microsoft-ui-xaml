@@ -1357,9 +1357,12 @@ namespace Microsoft.UI.Xaml.Controls
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IColumnDefinitionStaticsFeature_ExperimentalApi")]
         [interface_name("Microsoft.UI.Xaml.Controls.IColumnDefinitionFeature_ExperimentalApi")]
         {
+            String SharedSizeGroup;
             Double Offset{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty SharedSizeGroupProperty{ get; };
         }
     };
 
@@ -1399,9 +1402,12 @@ namespace Microsoft.UI.Xaml.Controls
     
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         [feature(Feature_ExperimentalApi)]
+        [static_name("Microsoft.UI.Xaml.Controls.IRowDefinitionStaticsFeature_ExperimentalApi")]
         [interface_name("Microsoft.UI.Xaml.Controls.IRowDefinitionFeature_ExperimentalApi")]
         {
+            String SharedSizeGroup;
             Double Offset{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty SharedSizeGroupProperty{ get; };
         }
     };
 
@@ -1869,6 +1875,9 @@ namespace Microsoft.UI.Xaml.Controls
         {
             Boolean ShowGridLines;
             static Microsoft.UI.Xaml.DependencyProperty ShowGridLinesProperty{ get; };
+            static Microsoft.UI.Xaml.DependencyProperty IsSharedSizeScopeProperty{ get; };
+            static Boolean GetIsSharedSizeScope(Microsoft.UI.Xaml.UIElement element);
+            static void SetIsSharedSizeScope(Microsoft.UI.Xaml.UIElement element, Boolean value);
         }
     };
 
