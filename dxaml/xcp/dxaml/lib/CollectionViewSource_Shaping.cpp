@@ -920,6 +920,9 @@ _Check_return_ HRESULT CollectionViewSource::ApplyPropertiesToView(_In_ xaml_dat
 // A replaced view keeps the rules it has, including its Filter from here (WPF).
 _Check_return_ HRESULT CollectionViewSource::DetachShapingView()
 {
+    m_tpLiveShapingView.Clear();
+    m_isLiveShapingPending = false;
+
     if (!m_tpShapingView)
     {
         return S_OK;
@@ -990,6 +993,16 @@ _Check_return_ HRESULT CollectionViewSource::OnRulesChanged(UINT rules)
     if (m_tpShapingView)
     {
         IFC_RETURN(ForwardRulesToView());
+        return S_OK;
+    }
+
+    if ((rules & c_liveRules) != 0 && m_tpLiveShapingView)
+    {
+        m_isLiveShapingPending = true;
+        if (m_deferRefreshLevel == 0 && !m_isApplyingLiveShaping)
+        {
+            IFC_RETURN(FlushPendingLiveShaping());
+        }
         return S_OK;
     }
 
@@ -1358,6 +1371,11 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
             IFC_RETURN(GetLiveShapingRequests(&isLiveSorting, &isLiveFiltering, &isLiveGrouping));
             IFC_RETURN(AsFrameworkView(pView)->ApplyLiveShaping(isLiveSorting, isLiveFiltering, isLiveGrouping,
                 m_spLiveSortingProperties.Get(), m_spLiveFilteringProperties.Get(), m_spLiveGroupingProperties.Get()));
+            if (isReplaced())
+            {
+                return S_OK;
+            }
+            IFC_RETURN(UpdateLiveShapingMirrorProperties(pView));
         }
         else
         {
@@ -1374,7 +1392,12 @@ _Check_return_ HRESULT CollectionViewSource::CopyRulesToView(_In_ xaml_data::ICo
                     return S_OK;
                 }
                 IFC_RETURN(CopyLiveShapingToAppView(pView));
+                if (isReplaced())
+                {
+                    return S_OK;
+                }
             }
+            IFC_RETURN(UpdateLiveShapingMirrorProperties(pView));
         }
         return S_OK;
     }();
@@ -1405,6 +1428,69 @@ _Check_return_ HRESULT CollectionViewSource::CanChangeAnyLiveShaping(_In_ xaml_d
     return S_OK;
 }
 
+_Check_return_ HRESULT CollectionViewSource::AttachLiveShapingView(_In_ xaml_data::ICollectionView* pView)
+{
+    SetPtrValue(m_tpLiveShapingView, pView);
+
+    // A copy still running into a replaced view must not hold this one back.
+    const bool wasApplyingLiveShaping = std::exchange(m_isApplyingLiveShaping, false);
+    auto restore = wil::scope_exit([this, wasApplyingLiveShaping]() noexcept { m_isApplyingLiveShaping = wasApplyingLiveShaping; });
+    m_isLiveShapingPending = true;
+    IFC_RETURN(FlushPendingLiveShaping(true /* isNewView */));
+    return S_OK;
+}
+
+_Check_return_ HRESULT CollectionViewSource::FlushPendingLiveShaping(bool isNewView)
+{
+    // Bounds a handler that changes live-shaping requests on every copy.
+    constexpr UINT c_maxPasses = 8;
+
+    if (m_isApplyingLiveShaping)
+    {
+        return S_OK;
+    }
+
+    m_isApplyingLiveShaping = true;
+    auto done = wil::scope_exit([this]() noexcept { m_isApplyingLiveShaping = false; });
+    for (UINT pass = 0; m_isLiveShapingPending && (m_deferRefreshLevel == 0 || isNewView); ++pass)
+    {
+        ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpLiveShapingView.Get();
+        m_isLiveShapingPending = false;
+        if (!spView)
+        {
+            break;
+        }
+
+        if (pass == c_maxPasses)
+        {
+            m_isLiveShapingPending = true;
+            static constexpr WCHAR c_message[] = L"A handler changed the CollectionViewSource's rules each time they were copied to its View, so the copying stopped.";
+            IFC_RETURN(ErrorHelper::OriginateError(E_ILLEGAL_METHOD_CALL, ARRAYSIZE(c_message) - 1, c_message));
+        }
+
+        const HRESULT hr = [&]() -> HRESULT
+        {
+            IFC_RETURN(CopyLiveShapingToAppView(spView.Get()));
+            if (m_tpLiveShapingView.Get() != spView.Get())
+            {
+                return S_OK;
+            }
+            if (m_isLiveShapingPending && (m_deferRefreshLevel == 0 || isNewView))
+            {
+                return S_OK;
+            }
+            IFC_RETURN(UpdateLiveShapingMirrorProperties(spView.Get()));
+            return S_OK;
+        }();
+        if (FAILED(hr) && m_tpLiveShapingView.Get() == spView.Get())
+        {
+            m_isLiveShapingPending = true;
+        }
+        IFC_RETURN(hr);
+    }
+    return S_OK;
+}
+
 // WPF: each live feature is copied only where CanChangeLive* is true; a view without ICollectionViewLiveShaping is
 // left alone.
 _Check_return_ HRESULT CollectionViewSource::CopyLiveShapingToAppView(_In_ xaml_data::ICollectionView* pView)
@@ -1420,13 +1506,142 @@ _Check_return_ HRESULT CollectionViewSource::CopyLiveShapingToAppView(_In_ xaml_
         return S_OK;
     }
 
+    auto isReplaced = [&]()
+    {
+        return m_tpShapingView.Get() != pView && m_tpLiveShapingView.Get() != pView;
+    };
+
     IFC_RETURN(GetLiveShapingRequests(&isLiveSorting, &isLiveFiltering, &isLiveGrouping));
     IFC_RETURN(CopyLiveFeature(spLive.Get(), &ILive::get_CanChangeLiveSorting, &ILive::put_IsLiveSorting, &ILive::get_LiveSortingProperties,
         isLiveSorting, m_spLiveSortingProperties.Get()));
+    if (isReplaced())
+    {
+        return S_OK;
+    }
     IFC_RETURN(CopyLiveFeature(spLive.Get(), &ILive::get_CanChangeLiveFiltering, &ILive::put_IsLiveFiltering, &ILive::get_LiveFilteringProperties,
         isLiveFiltering, m_spLiveFilteringProperties.Get()));
+    if (isReplaced())
+    {
+        return S_OK;
+    }
     IFC_RETURN(CopyLiveFeature(spLive.Get(), &ILive::get_CanChangeLiveGrouping, &ILive::put_IsLiveGrouping, &ILive::get_LiveGroupingProperties,
         isLiveGrouping, m_spLiveGroupingProperties.Get()));
+    return S_OK;
+}
+
+// WPF: CollectionViewSource.ApplyPropertiesToView mirrors CanChangeLive* and IsLive* from ICollectionViewLiveShaping,
+// or resets them to false / null when there is no live-shaping view.
+_Check_return_ HRESULT CollectionViewSource::UpdateLiveShapingMirrorProperties(_In_opt_ xaml_data::ICollectionView* pView)
+{
+    const UINT viewGeneration = m_viewGeneration;
+    const bool isActiveTarget = pView && (m_tpShapingView.Get() == pView || m_tpLiveShapingView.Get() == pView);
+    auto isViewSuperseded = [&]()
+    {
+        if (viewGeneration != m_viewGeneration)
+        {
+            return true;
+        }
+        return isActiveTarget && m_tpShapingView.Get() != pView && m_tpLiveShapingView.Get() != pView;
+    };
+
+    auto spLive = pView ? ctl::query_interface_cast<xaml_data::ICollectionViewLiveShaping>(pView) : nullptr;
+    if (!spLive)
+    {
+        if (!m_hasLiveShapingMirrorValues)
+        {
+            return S_OK;
+        }
+
+        const UINT mirrorGeneration = ++m_liveShapingMirrorGeneration;
+        auto isSuperseded = [&]()
+        {
+            return viewGeneration != m_viewGeneration || mirrorGeneration != m_liveShapingMirrorGeneration;
+        };
+
+        auto resetProperty = [&](KnownPropertyIndex propertyIndex, auto value) -> HRESULT
+        {
+            if (isSuperseded())
+            {
+                return S_OK;
+            }
+            IFC_RETURN(SetValueByKnownIndex(propertyIndex, value));
+            return S_OK;
+        };
+
+        IFC_RETURN(resetProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveSorting, static_cast<BOOLEAN>(FALSE)));
+        IFC_RETURN(resetProperty(KnownPropertyIndex::CollectionViewSource_IsLiveSorting, static_cast<IInspectable*>(nullptr)));
+        IFC_RETURN(resetProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveFiltering, static_cast<BOOLEAN>(FALSE)));
+        IFC_RETURN(resetProperty(KnownPropertyIndex::CollectionViewSource_IsLiveFiltering, static_cast<IInspectable*>(nullptr)));
+        IFC_RETURN(resetProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveGrouping, static_cast<BOOLEAN>(FALSE)));
+        IFC_RETURN(resetProperty(KnownPropertyIndex::CollectionViewSource_IsLiveGrouping, static_cast<IInspectable*>(nullptr)));
+
+        if (!isSuperseded())
+        {
+            m_hasLiveShapingMirrorValues = false;
+        }
+        return S_OK;
+    }
+
+    BOOLEAN canChangeSorting = FALSE;
+    BOOLEAN canChangeFiltering = FALSE;
+    BOOLEAN canChangeGrouping = FALSE;
+    ctl::ComPtr<wf::IReference<bool>> spIsLiveSorting;
+    ctl::ComPtr<wf::IReference<bool>> spIsLiveFiltering;
+    ctl::ComPtr<wf::IReference<bool>> spIsLiveGrouping;
+
+    IFC_RETURN(spLive->get_CanChangeLiveSorting(&canChangeSorting));
+    IFC_RETURN(spLive->get_IsLiveSorting(spIsLiveSorting.ReleaseAndGetAddressOf()));
+    IFC_RETURN(spLive->get_CanChangeLiveFiltering(&canChangeFiltering));
+    IFC_RETURN(spLive->get_IsLiveFiltering(spIsLiveFiltering.ReleaseAndGetAddressOf()));
+    IFC_RETURN(spLive->get_CanChangeLiveGrouping(&canChangeGrouping));
+    IFC_RETURN(spLive->get_IsLiveGrouping(spIsLiveGrouping.ReleaseAndGetAddressOf()));
+
+    if (isViewSuperseded())
+    {
+        return S_OK;
+    }
+
+    const bool hasAnyNonDefault =
+        !!canChangeSorting || !!spIsLiveSorting ||
+        !!canChangeFiltering || !!spIsLiveFiltering ||
+        !!canChangeGrouping || !!spIsLiveGrouping;
+    if (!hasAnyNonDefault && !m_hasLiveShapingMirrorValues)
+    {
+        return S_OK;
+    }
+
+    const UINT mirrorGeneration = ++m_liveShapingMirrorGeneration;
+    auto isSuperseded = [&]()
+    {
+        return isViewSuperseded() || mirrorGeneration != m_liveShapingMirrorGeneration;
+    };
+
+    if (hasAnyNonDefault)
+    {
+        m_hasLiveShapingMirrorValues = true;
+    }
+
+    auto setProperty = [&](KnownPropertyIndex propertyIndex, auto value) -> HRESULT
+    {
+        if (isSuperseded())
+        {
+            return S_OK;
+        }
+        IFC_RETURN(SetValueByKnownIndex(propertyIndex, value));
+        return S_OK;
+    };
+
+    IFC_RETURN(setProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveSorting, canChangeSorting));
+    IFC_RETURN(setProperty(KnownPropertyIndex::CollectionViewSource_IsLiveSorting, spIsLiveSorting.Get()));
+    IFC_RETURN(setProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveFiltering, canChangeFiltering));
+    IFC_RETURN(setProperty(KnownPropertyIndex::CollectionViewSource_IsLiveFiltering, spIsLiveFiltering.Get()));
+    IFC_RETURN(setProperty(KnownPropertyIndex::CollectionViewSource_CanChangeLiveGrouping, canChangeGrouping));
+    IFC_RETURN(setProperty(KnownPropertyIndex::CollectionViewSource_IsLiveGrouping, spIsLiveGrouping.Get()));
+
+    if (!isSuperseded())
+    {
+        m_hasLiveShapingMirrorValues = hasAnyNonDefault;
+    }
     return S_OK;
 }
 
@@ -1765,6 +1980,11 @@ _Check_return_ HRESULT CollectionViewSource::RefreshImpl()
         return S_OK;
     }
 
+    if (m_isLiveShapingPending && m_tpLiveShapingView)
+    {
+        IFC_RETURN(FlushPendingLiveShaping());
+    }
+
     // Held: app code (a Filter) can clear Source, which releases View. Likewise in the other forwards to View.
     if (ctl::ComPtr<xaml_data::ICollectionView> spView = m_tpShapingView.Get())
     {
@@ -1830,6 +2050,7 @@ _Check_return_ HRESULT CollectionViewSource::EndDeferRefresh()
         ctl::ComPtr<IInspectable> spSource;
         m_isViewPending = false;
         m_isRefreshPending = false;
+        m_isLiveShapingPending = false;
         IFC_RETURN(get_Source(spSource.ReleaseAndGetAddressOf()));
         IFC_RETURN(EnsureView(spSource.Get()));
         return S_OK;
@@ -1843,6 +2064,18 @@ _Check_return_ HRESULT CollectionViewSource::EndDeferRefresh()
         hr = FAILED(hr) ? hr : hrClose;
     }
     IFC_RETURN(hr);
+
+    if (m_isLiveShapingPending)
+    {
+        if (m_tpLiveShapingView)
+        {
+            IFC_RETURN(FlushPendingLiveShaping());
+        }
+        else
+        {
+            m_isLiveShapingPending = false;
+        }
+    }
 
     if (!m_isRefreshPending)
     {

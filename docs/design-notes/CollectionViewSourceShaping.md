@@ -101,6 +101,12 @@ runtimeclass CollectionViewSource : DependencyObject
         IObservableVector<GroupDescription> GroupDescriptions { get; };   // read-only DependencyProperty
         CollectionViewComparer CustomSort;
         String Culture;                                    // DependencyProperty; BCP-47 tag; empty = user locale
+        Boolean CanChangeLiveSorting { get; };             // read-only DependencyProperties mirroring View's ICollectionViewLiveShaping
+        Boolean CanChangeLiveFiltering { get; };
+        Boolean CanChangeLiveGrouping { get; };
+        Windows.Foundation.IReference<Boolean> IsLiveSorting { get; };
+        Windows.Foundation.IReference<Boolean> IsLiveFiltering { get; };
+        Windows.Foundation.IReference<Boolean> IsLiveGrouping { get; };
         Boolean IsLiveSortingRequested;                    // DependencyProperties, as in WPF
         Boolean IsLiveFilteringRequested;
         Boolean IsLiveGroupingRequested;
@@ -111,6 +117,12 @@ runtimeclass CollectionViewSource : DependencyObject
         void Refresh();
         Windows.Foundation.IClosable DeferRefresh();
         static DependencyProperty CultureProperty { get; };
+        static DependencyProperty CanChangeLiveSortingProperty { get; };
+        static DependencyProperty CanChangeLiveFilteringProperty { get; };
+        static DependencyProperty CanChangeLiveGroupingProperty { get; };
+        static DependencyProperty IsLiveSortingProperty { get; };
+        static DependencyProperty IsLiveFilteringProperty { get; };
+        static DependencyProperty IsLiveGroupingProperty { get; };
         static DependencyProperty IsLiveSortingRequestedProperty { get; };
         static DependencyProperty IsLiveFilteringRequestedProperty { get; };
         static DependencyProperty IsLiveGroupingRequestedProperty { get; };
@@ -233,7 +245,7 @@ view other consumers share.
 | `LiveSortingProperties` / `LiveFilteringProperties` / `LiveGroupingProperties` (`ObservableCollection<string>`) | Same names, `IObservableVector<String>` | Match | Property paths. Empty sorting or grouping lists mean the `SortDescriptions`' or the `PropertyGroupDescription`s' properties (none with a `CustomSort`); filtering observes only the listed paths, as in WPF. A change rebuilds what is observed. |
 | `CollectionViewSource.IsLiveSortingRequested` / `IsLiveFilteringRequested` / `IsLiveGroupingRequested` | Same names, `DependencyProperty`s | Match | Settable in markup and bindable. Applied to `View` when it is created and whenever they change, as WPF's `ApplyPropertiesToView` copies them; the CVS's own `Live*Properties` are copied into the view only while their feature is requested. |
 | `CollectionViewSource.LiveSortingProperties` / `LiveFilteringProperties` / `LiveGroupingProperties` | Same names, read-only `DependencyProperty`s | Match | Filled in markup (`<x:String>`) or code. A change is applied to `View` (WPF `OnForwardedCollectionChanged`). |
-| `CollectionViewSource.CanChangeLive*` / `IsLive*` (read-only DPs mirroring the view) | Read them from `View`'s `ICollectionViewLiveShaping` | Skip | They only mirror `View`'s values (always the CVS's own view here, always `true` for `CanChangeLive*`), and they can be added later without a breaking change if a consumer needs them. |
+| `CollectionViewSource.CanChangeLive*` / `IsLive*` (read-only DPs mirroring the view) | Same names, read-only `DependencyProperty`s (`Boolean` default `false`, `IReference<Boolean>` default `null`) | Match | Mirrored from `View`'s `ICollectionViewLiveShaping` whenever `View` is created/attached or properties are applied to `View` (including `IsLive*Requested` toggles and `DeferRefresh` close), and reset to `false` / `null` when `Source` becomes `null` or `View` does not implement `ICollectionViewLiveShaping`. As in WPF, direct changes on `View`'s `ICollectionViewLiveShaping` do not flow back until the next `ApplyPropertiesToView`. |
 | `LiveShapingList` / `LiveShapingItem` (a binding per item and live property) | `VectorCollectionView::LiveShapingState` / `LiveShapingItem` / `LivePropertyObserver` | Match (role) | Each observer is a property path listener of the binding engine (a `{Binding}`'s), so `INotifyPropertyChanged` items (C# and C++), `ICustomPropertyProvider` items, `DependencyObject` properties and nested paths all work; one `PropertyChanged` handler per item covers plain names (see "Performance"). |
 | Live restore at `DispatcherPriority.DataBind` (ahead of input and render) | The next turn of the XAML dispatcher (`RunAsync`), at normal priority | Deviate | Known gap, not a WinRT constraint (`DispatcherQueue` has a `High` priority): input queued ahead of the restore runs first, and the restore may land a frame later than WPF's. Follow-up: test whether an edit made in an input handler is restored before the next frame renders, and queue the restore at `DispatcherQueuePriority.High` if it is not. |
 | `LiveSortingDensityThreshold`: insertion sort below 80% changed items, a `Reset` above | A cost model: moves while they cost less than twice a `Reset` (or fit 50 ms), else a re-sort with the fewest moves, or one `Reset` | Deviate | See "Live shaping". |
