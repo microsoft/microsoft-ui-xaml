@@ -117,6 +117,26 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void VerifyComboBoxDropDownBackdropIsCreatedWhenDropDownFirstOpens()
+        {
+            ComboBox comboBox = null;
+            RunOnUIThread.Execute(() =>
+            {
+                comboBox = CreateComboBoxWithItems();
+                Verify.AreEqual(1, TestUtilities.FindDescendents<Border>(comboBox).Count(e => e.Name == "PopupBorder"), "The search should reach into the closed dropdown.");
+                Verify.AreEqual(0, TestUtilities.FindDescendents<SystemBackdropElement>(comboBox).Count, "A ComboBox that hasn't been opened shouldn't have a backdrop.");
+                comboBox.IsDropDownOpen = true;
+            });
+            IdleSynchronizer.Wait();
+
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.AreEqual(Visibility.Visible, GetDropDownBackdrop(comboBox).Visibility, "The backdrop should be shown over the default dropdown background.");
+                comboBox.IsDropDownOpen = false;
+            });
+        }
+
+        [TestMethod]
         public void VerifyComboBoxDropDownBackgroundLightweightStyling()
         {
             ComboBox comboBox = null;
