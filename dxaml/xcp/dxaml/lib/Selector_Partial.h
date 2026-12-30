@@ -203,6 +203,12 @@ namespace DirectUI
         void SetDataSourceAsSelectionInfo(
             _In_ xaml_data::ISelectionInfo* const pDataSourceAsSelectionInfo);
 
+        // Selects the item that matches a SelectedValue set while there were no items. ListViewBase calls it again
+        // (with CollectionChange_Reset) once it has hooked an ISelectionInfo ItemsSource.
+        _Check_return_ HRESULT SelectItemForPendingSelectedValue(
+            _In_ wfc::CollectionChange action,
+            _In_ UINT index);
+
         // Set the SelectorItem at index to be focused.
         // If HasFocus() returns true, we propagate previous focused item's FocusState to the new focused item.
         virtual _Check_return_ HRESULT SetFocusedItem(
@@ -365,11 +371,6 @@ namespace DirectUI
             _Outptr_ IInspectable** pItemWithValue);
 
         _Check_return_ HRESULT CoerceSelectedValueToNull();
-
-        // Selects the item that matches a SelectedValue set while there were no items.
-        _Check_return_ HRESULT SelectItemForPendingSelectedValue(
-            _In_ wfc::CollectionChange action,
-            _In_ UINT index);
 
         /// Returns the selected value of an item using a path.
         _Check_return_ HRESULT GetSelectedValue(

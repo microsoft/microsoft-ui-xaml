@@ -303,6 +303,28 @@ _Check_return_ HRESULT Selector::SelectItemForPendingSelectedValue(
         return S_OK;
     }
 
+    // An ISelectionInfo ItemsSource owns the selection, but ListViewBase hooks it only after the ItemsSource change has
+    // run. Selecting now would update SelectedIndex without the source; ListViewBase replays the pending value once it
+    // has hooked the source. Other selectors don't use ISelectionInfo.
+    if (ctl::is<xaml_controls::IListViewBase>(this))
+    {
+        ctl::ComPtr<IInspectable> itemsSource;
+        IFC_RETURN(get_ItemsSource(&itemsSource));
+        if (itemsSource)
+        {
+            auto itemsSourceAsSelectionInfo = itemsSource.AsOrNull<xaml_data::ISelectionInfo>();
+            if (itemsSourceAsSelectionInfo)
+            {
+                ctl::ComPtr<xaml_data::ISelectionInfo> hookedSelectionInfo;
+                IFC_RETURN(GetDataSourceAsSelectionInfo(&hookedSelectionInfo));
+                if (hookedSelectionInfo.Get() != itemsSourceAsSelectionInfo.Get())
+                {
+                    return S_OK;
+                }
+            }
+        }
+    }
+
     INT indexOfItemWithValue = -1;
     if (action == wfc::CollectionChange_Reset)
     {
@@ -329,6 +351,15 @@ _Check_return_ HRESULT Selector::SelectItemForPendingSelectedValue(
 
     if (indexOfItemWithValue >= 0)
     {
+        // Reading the items' values can run app code (property getters) that sets a new SelectedValue, which replaces
+        // this request; then the match found here is for a value that is no longer wanted.
+        ctl::ComPtr<IInspectable> currentSelectedValue;
+        IFC_RETURN(get_SelectedValue(&currentSelectedValue));
+        if (!m_selectedValueSetBeforeItemsAvailable || currentSelectedValue.Get() != selectedValue.Get())
+        {
+            return S_OK;
+        }
+
         m_selectedValueSetBeforeItemsAvailable = false;
         IFC_RETURN(put_SelectedIndex(indexOfItemWithValue));
     }
