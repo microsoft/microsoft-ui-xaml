@@ -206,8 +206,14 @@ void TextCommandBarFlyout::UpdateButtons()
         m_proofingButton.Flyout(proofingFlyout);
 
         m_proofingButtonLoadedRevoker = m_proofingButton.Loaded(winrt::auto_revoke,
-            [this](auto const&, auto const&)
+            [this](auto const& sender, auto const&)
             {
+                auto button = sender.as<winrt::AppBarButton>();
+                if (SharedHelpers::AreControlsUsingLoaded2() && !button.IsLoaded())
+                {
+                    return;
+                }
+
                 // If we have a proofing menu, we'll start with it open by invoking the button
                 // as soon as the CommandBar opening animation completes.
                 // We invoke the button instead of just showing the flyout to make the button

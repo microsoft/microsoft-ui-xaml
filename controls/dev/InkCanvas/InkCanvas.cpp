@@ -318,7 +318,7 @@ void InkCanvas::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEvent
     // Historically, there has been an issue with the firing of loaded/unloaded.  Although we are working
     // to fix this, we will implement the official workaround here to prevent any timing issues between these
     // changes;
-    if (this->IsLoaded())
+    if (!SharedHelpers::AreControlsUsingLoaded2() && IsLoaded())
     {
         return;
     }

@@ -1685,6 +1685,11 @@ ContentDialog::OnLayoutRootLoaded(
     _In_ IInspectable* sender,
     _In_ xaml::IRoutedEventArgs* args)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && (!m_tpLayoutRootPart || !m_tpLayoutRootPart.Cast<Grid>()->IsLoaded()))
+    {
+        return S_OK;
+    }
+
     // This handler will get executed when the layout root is loaded within the popup and also (in
     // the cases of dialogs defined in markup) when it is put back into the ContentDialog's
     // tree when finishing closing, so make sure to only execute the following code when the dialog

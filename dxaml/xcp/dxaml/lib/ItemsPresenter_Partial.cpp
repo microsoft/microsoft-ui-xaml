@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ItemsPresenter.g.h"
 #include "ContentControl.g.h"
 #include "ScrollContentPresenter.g.h"
@@ -197,6 +198,11 @@ _Check_return_ HRESULT ItemsPresenter::OnLoaded(
     _In_ IInspectable* pSender,
     _In_ IRoutedEventArgs* pArgs )
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     HRESULT hr = S_OK;
     ctl::ComPtr<IScrollViewer> spScrollViewer;
     ctl::ComPtr<IDependencyObject> spParentAsDO;

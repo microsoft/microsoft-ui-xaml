@@ -1054,14 +1054,24 @@ void ScrollInputHelper::OnSourceInfoChanged(bool horizontalInfoChanged, bool ver
     }
 }
 
-void ScrollInputHelper::OnTargetElementLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+void ScrollInputHelper::OnTargetElementLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !sender.as<winrt::FrameworkElement>().IsLoaded())
+    {
+        return;
+    }
+
     UnhookTargetElementLoaded();
     ProcessTargetElementChange();
 }
 
-void ScrollInputHelper::OnSourceElementLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
+void ScrollInputHelper::OnSourceElementLoaded(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !sender.as<winrt::FrameworkElement>().IsLoaded())
+    {
+        return;
+    }
+
     UnhookSourceElementLoaded();
     ProcessSourceElementChange(false /*allowSourceElementLoadedHookup*/);
 }

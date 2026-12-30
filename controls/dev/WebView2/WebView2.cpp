@@ -1975,7 +1975,7 @@ void WebView2::OnUnloaded(winrt::IInspectable const& sender, winrt::RoutedEventA
     // Note that we always check the IsLoaded property before doing unloading actions, since we
     // could get an Unloaded event for an old tree A *after* a Loaded event for a new tree B.
     // See comment in WebView2::OnLoaded
-    if (this->IsLoaded())
+    if (!SharedHelpers::AreControlsUsingLoaded2() && IsLoaded())
     {
         return;
     }

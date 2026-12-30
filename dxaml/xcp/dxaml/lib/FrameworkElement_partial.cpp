@@ -7,6 +7,7 @@
 //      object tree, and object lifetime feature areas.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "FrameworkElement.g.h"
 #include "FrameworkElementAutomationPeer.g.h"
 #include "CollectionViewGroup.g.h"
@@ -1710,18 +1711,16 @@ _Check_return_ HRESULT FrameworkElement::put_FocusVisualSecondaryBrushImpl(_In_o
     return S_OK;
 }
 
+bool FrameworkElement::IsLoaded()
+{
+    CFrameworkElement* frameworkObj = static_cast<CFrameworkElement*>(GetHandle());
+    return frameworkObj != nullptr && frameworkObj->IsActive() &&
+        (OptionalChangeState::AreControlsUsingLoaded2() || !frameworkObj->IsLoadedEventPending());
+}
+
 _Check_return_ HRESULT FrameworkElement::get_IsLoadedImpl(_Out_ BOOLEAN* pValue)
 {
-    *pValue = FALSE;
-    CFrameworkElement* frameworkObj = static_cast<CFrameworkElement*>(GetHandle());
-    if (frameworkObj != nullptr)
-    {
-        // if the Loaded event is still pending in the queue, we should report IsLoaded as false until event fires.
-        if (frameworkObj->IsActive() && !frameworkObj->IsLoadedEventPending())
-        {
-            *pValue = TRUE;
-        }
-    }
+    *pValue = IsLoaded();
     return S_OK;
 }
 

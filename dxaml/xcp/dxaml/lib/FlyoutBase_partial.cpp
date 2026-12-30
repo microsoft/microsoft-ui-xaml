@@ -11,6 +11,7 @@
 //        * Expose Attached property as storage from Flyouts in XAML.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 
 #include "FlyoutBase_partial.h"
 
@@ -2241,6 +2242,12 @@ _Check_return_ HRESULT FlyoutBase::OnPresenterLoaded(
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
     DBG_FLYOUT_TRACE(L">>> FlyoutBase::OnPresenterLoaded()");
+
+    if (OptionalChangeState::AreControlsUsingLoaded2() &&
+        (!m_tpPresenter || !m_tpPresenter.Cast<Control>()->IsLoaded()))
+    {
+        return S_OK;
+    }
 
     BOOLEAN allowFocusOnInteraction = TRUE;
 

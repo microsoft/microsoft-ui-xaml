@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "SplitView.g.h"
 
 // Core headers.
@@ -202,6 +203,11 @@ SplitView::OnKeyDown(
 _Check_return_ HRESULT
 SplitView::OnLoaded(_In_ IInspectable* /*pSender*/, _In_ xaml::IRoutedEventArgs* /*pArgs*/)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     auto splitViewCore = static_cast<CSplitView*>(GetHandle());
 
     // Creates the Outer Dismiss Layer when we're setting our initial state

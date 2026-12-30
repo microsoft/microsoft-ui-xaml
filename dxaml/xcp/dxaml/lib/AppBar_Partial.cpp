@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "AppBar.g.h"
 #include "AppBarAutomationPeer.g.h"
 #include "AppBarTemplateSettings.g.h"
@@ -107,6 +108,11 @@ AppBar::PrepareState()
 _Check_return_ HRESULT
 AppBar::OnLoaded(_In_ IInspectable* pSender, _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     if (!m_layoutUpdatedEventHandler)
     {
         IFC_RETURN(m_layoutUpdatedEventHandler.AttachEventHandler(this, std::bind(&AppBar::OnLayoutUpdated, this, _1, _2)));

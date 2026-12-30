@@ -539,6 +539,11 @@ void SwipeControl::OnBottomItemsCollectionChanged(const winrt::DependencyPropert
 
 void SwipeControl::OnLoaded(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return;
+    }
+
     SWIPECONTROL_TRACE_INFO(*this, TRACE_MSG_METH, METH_NAME, this);
 
     if (!m_hasInitialLoadedEventFired)

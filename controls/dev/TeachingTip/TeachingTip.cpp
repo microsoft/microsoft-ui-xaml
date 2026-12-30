@@ -1627,6 +1627,17 @@ void TeachingTip::RepositionPopup()
 
 void TeachingTip::OnTargetLoaded(const winrt::IInspectable&, const winrt::IInspectable&)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2())
+    {
+        if (auto target = Target())
+        {
+            if (!target.IsLoaded())
+            {
+                return;
+            }
+        }
+    }
+
     RepositionPopup();
 }
 

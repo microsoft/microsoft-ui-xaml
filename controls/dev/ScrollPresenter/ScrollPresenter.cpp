@@ -4314,6 +4314,11 @@ void ScrollPresenter::OnLoaded(
     const winrt::IInspectable& /*sender*/,
     const winrt::RoutedEventArgs& /*args*/)
 {
+    if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return;
+    }
+
     SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
     SetupInteractionTrackerBoundaries();
@@ -4365,36 +4370,38 @@ void ScrollPresenter::OnUnloaded(
     const winrt::IInspectable& /*sender*/,
     const winrt::RoutedEventArgs& /*args*/)
 {
+    if (!SharedHelpers::AreControlsUsingLoaded2() && IsLoaded())
+    {
+        return;
+    }
+
     SCROLLPRESENTER_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    if (!IsLoaded())
-    {
-        MUX_ASSERT(RenderSize().Width == 0.0);
-        MUX_ASSERT(RenderSize().Height == 0.0);
+    MUX_ASSERT(RenderSize().Width == 0.0);
+    MUX_ASSERT(RenderSize().Height == 0.0);
 
-        // All potential pending operations are interrupted when the ScrollPresenter unloads.
-        CompleteInteractionTrackerOperations(
-            -1 /*requestId*/,
-            ScrollPresenterViewChangeResult::Interrupted /*operationResult*/,
-            ScrollPresenterViewChangeResult::Ignored     /*unused priorNonAnimatedOperationsResult*/,
-            ScrollPresenterViewChangeResult::Ignored     /*unused priorAnimatedOperationsResult*/,
-            true  /*completeNonAnimatedOperation*/,
-            true  /*completeAnimatedOperation*/,
-            false /*completePriorNonAnimatedOperations*/,
-            false /*completePriorAnimatedOperations*/);
+    // All potential pending operations are interrupted when the ScrollPresenter unloads.
+    CompleteInteractionTrackerOperations(
+        -1 /*requestId*/,
+        ScrollPresenterViewChangeResult::Interrupted /*operationResult*/,
+        ScrollPresenterViewChangeResult::Ignored     /*unused priorNonAnimatedOperationsResult*/,
+        ScrollPresenterViewChangeResult::Ignored     /*unused priorAnimatedOperationsResult*/,
+        true  /*completeNonAnimatedOperation*/,
+        true  /*completeAnimatedOperation*/,
+        false /*completePriorNonAnimatedOperations*/,
+        false /*completePriorAnimatedOperations*/);
 
-        // Unhook the potential OnCompositionTargetRendering handler since there are no pending operations.
-        UnhookCompositionTargetRendering();
+    // Unhook the potential OnCompositionTargetRendering handler since there are no pending operations.
+    UnhookCompositionTargetRendering();
 
-        const winrt::UIElement content = Content();
+    const winrt::UIElement content = Content();
 
-        UpdateUnzoomedExtentAndViewport(
-            false /*renderSizeChanged*/,
-            content ? m_unzoomedExtentWidth : 0.0,
-            content ? m_unzoomedExtentHeight : 0.0,
-            0.0 /*viewportWidth*/,
-            0.0 /*viewportHeight*/);
-    }
+    UpdateUnzoomedExtentAndViewport(
+        false /*renderSizeChanged*/,
+        content ? m_unzoomedExtentWidth : 0.0,
+        content ? m_unzoomedExtentHeight : 0.0,
+        0.0 /*viewportWidth*/,
+        0.0 /*viewportHeight*/);
 }
 
 // UIElement.BringIntoViewRequested event handler to bring an element into the viewport.

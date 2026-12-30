@@ -20,6 +20,11 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
     Loaded({
         [this](auto const&, auto const&)
         {
+            if (SharedHelpers::AreControlsUsingLoaded2() && !IsLoaded())
+            {
+                return;
+            }
+
             COMMANDBARFLYOUT_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR, METH_NAME, this, L"Loaded");
 
             UpdateUI(!m_commandBarFlyoutIsOpening);
@@ -56,6 +61,12 @@ CommandBarFlyoutCommandBar::CommandBarFlyoutCommandBar()
                                 {
                                     [this, commands, usingPrimaryCommands, ensureTabStopUniqueness](winrt::IInspectable const& sender, auto const&)
                                     {
+                                        if (SharedHelpers::AreControlsUsingLoaded2() &&
+                                            (!IsLoaded() || !sender.as<winrt::FrameworkElement>().IsLoaded()))
+                                        {
+                                            return;
+                                        }
+
                                         FocusCommand(
                                             commands,
                                             usingPrimaryCommands ? m_moreButton.get() : nullptr /*moreButton*/,

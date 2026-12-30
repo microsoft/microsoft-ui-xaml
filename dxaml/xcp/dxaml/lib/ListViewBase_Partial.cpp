@@ -5,6 +5,7 @@
 //      ListViewBase displays a rich, interactive collection of items.
 
 #include "precomp.h"
+#include <OptionalChangeState.h>
 #include "ListViewBase.g.h"
 #include "ListViewBaseAutomationPeer.g.h"
 #include "ScrollViewer.g.h"
@@ -2811,6 +2812,11 @@ ListViewBase::OnLoaded(
     _In_ IInspectable* pSender,
     _In_ xaml::IRoutedEventArgs* pArgs)
 {
+    if (OptionalChangeState::AreControlsUsingLoaded2() && !IsLoaded())
+    {
+        return S_OK;
+    }
+
     IFC_RETURN(RegisterIfWorkPending());
 
     if (m_deferredPoint == DeferPoint::ListViewBaseLoaded)
