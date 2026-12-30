@@ -17,6 +17,7 @@ public:
     winrt::IRefreshInfoProvider AdaptFromTree(winrt::UIElement const& root, winrt::Size const& size);
     winrt::IRefreshInfoProvider Adapt(winrt::FxScrollViewer const& adaptee, winrt::Size const& size);
     void SetAnimations(winrt::UIElement const& refreshVisualizerContainer);
+    void ReleaseAnimations();
 
 private:
     void OnRefreshStarted(const winrt::IInspectable& sender, const winrt::IInspectable& args);

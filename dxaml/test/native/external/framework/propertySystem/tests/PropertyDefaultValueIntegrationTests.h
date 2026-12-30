@@ -33,12 +33,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Validates that UIElement.IsTabStop and Shape.Stretch metadata defaults depend on the type passed to GetMetadata (UserControl/Button/Border; Ellipse/Rectangle/Path/Line) and match fresh instances of those types.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(IsTabStopDefaultIsFalseForTypesDerivedFromUserControl)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the UIElement.IsTabStop default is false, like a fresh UserControl, for Page and for custom types that derive from UserControl or Page: GetMetadata returns false and ClearValue on a Page restores false. Custom Control-derived types keep true. Covers GitHub #9939.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(MetadataDefaultsForInheritedTypographyAttachedProperties)
             TEST_METHOD_PROPERTY(L"Description", L"Validates GetMetadata default values of inherited Typography attached properties and that a TextBlock reports the same values when nothing is set.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(MetadataDefaultsForItemChromeFollowRoundedChromeFeature)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that ListViewItemPresenter/GridViewItemPresenter chrome metadata defaults (selection indicator, disabled opacity, selected border thickness) use the rounded-chrome values when rounded chrome is forced and the classic values when it is denied.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(MetadataDefaultsForCalendarViewFonts)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the GetMetadata defaults of the CalendarView font sizes and of TodayFontWeight are the values of a fresh instance, and that ClearValue gives them back.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(MetadataDefaultForTypeNamePropertyIsEmpty)

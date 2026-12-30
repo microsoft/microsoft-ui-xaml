@@ -1362,7 +1362,13 @@ CListViewBaseItemChrome::RenderLayer(
 
         if (ShouldDrawOverContentLayerHere(layer))
         {
-            IFC_RETURN(DrawOverContentLayerNewStyle(pContentRenderer, bounds));
+            // When the presenter has rounded corners, the post-children walk only asks for this layer so the item's
+            // BorderBrush/BorderThickness is drawn; the rest of the layer is not drawn in that case.
+            // This must match the RequiresCompNodeForRoundedCorners() branch in HWWalk's post-children phase (hwwalk.cpp).
+            const bool controlBorderOnly =
+                layer == ListViewBaseItemChromeLayerPosition_PrimaryChrome_Post && RequiresCompNodeForRoundedCorners();
+
+            IFC_RETURN(DrawOverContentLayerNewStyle(pContentRenderer, bounds, controlBorderOnly));
         }
     }
 
@@ -2231,6 +2237,9 @@ CListViewBaseItemChrome::ComputeReorderHintOffset(_In_ ReorderHintStates state, 
 
     switch(state)
     {
+        case ReorderHintStates_NoReorderHint:
+            break;
+
         case ReorderHintStates_BottomReorderHint:
             pOffset->y = reorderHintOffset;
             break;
@@ -2259,6 +2268,9 @@ CListViewBaseItemChrome::ComputeSwipeHintOffset(_In_ SelectionHintStates state, 
 
     switch(state)
     {
+        case SelectionHintStates_NoSelectionHint:
+            break;
+
         case SelectionHintStates_VerticalSelectionHint:
             pOffset->y = s_swipeHintOffset.y;
             break;
@@ -3464,7 +3476,8 @@ _Check_return_ HRESULT CListViewBaseItemChrome::DrawUnderContentLayerNewStyle(
 // Draws the above-content layer
 _Check_return_ HRESULT CListViewBaseItemChrome::DrawOverContentLayerNewStyle(
     _In_ IContentRenderer* pContentRenderer,
-    _In_ XRECTF bounds
+    _In_ XRECTF bounds,
+    _In_ bool controlBorderOnly
     )
 {
     XRECTF controlBorderBounds = {};
@@ -3484,7 +3497,7 @@ _Check_return_ HRESULT CListViewBaseItemChrome::DrawOverContentLayerNewStyle(
     controlBorderBounds = bounds;
 
     // Placeholder
-    if (m_visualStates.HasState(DataVirtualizationStates_DataPlaceholder) && m_pPlaceholderBackground)
+    if (!controlBorderOnly && m_visualStates.HasState(DataVirtualizationStates_DataPlaceholder) && m_pPlaceholderBackground)
     {
         IFC_RETURN(AddRectangle(
             pContentRenderer,
@@ -3504,6 +3517,11 @@ _Check_return_ HRESULT CListViewBaseItemChrome::DrawOverContentLayerNewStyle(
             pParentListViewBaseItemNoRef->m_pBorderBrush,
             this
             ));
+    }
+
+    if (controlBorderOnly)
+    {
+        return S_OK;
     }
 
     // Border background
@@ -4978,6 +4996,9 @@ _Check_return_ HRESULT CListViewBaseItemChrome::GetValue(
             return GetValue(DirectUI::MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::ContentPresenter_Padding), pValue);
         }
         break;
+
+        default:
+            break;
     }
 
     return(__super::GetValue(pdp, pValue));
@@ -5025,6 +5046,9 @@ _Check_return_ HRESULT CListViewBaseItemChrome::SetValue(_In_ const SetValuePara
                 args.m_pValueOuterNoRef));
         }
         break;
+
+        default:
+            break;
     }
 
     return(__super::SetValue(args));

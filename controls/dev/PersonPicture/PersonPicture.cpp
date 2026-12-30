@@ -133,6 +133,58 @@ winrt::ImageSource PersonPicture::GetImageSource()
     }
 }
 
+bool PersonPicture::IsImageSourceLoaded(winrt::ImageSource const& imageSource)
+{
+    // Only a BitmapSource tells whether it has an image. For other sources, such as SvgImageSource and RenderTargetBitmap, the initials stay
+    // visible, because the avatar would be empty without an image.
+    // A BitmapImage that failed to load can still report the size of its previous image, so it counts as loaded when it is set again.
+    const auto bitmapSource = imageSource.try_as<winrt::BitmapSource>();
+    return bitmapSource && bitmapSource.PixelWidth() > 0 && bitmapSource.PixelHeight() > 0;
+}
+
+void PersonPicture::UpdateInitialsVisibility()
+{
+    const bool hideInitials = !IsGroup() && GetImageSource() != nullptr && m_isImageLoaded;
+    winrt::VisualStateManager::GoToState(*this, hideInitials ? L"PhotoLoaded" : L"PhotoNotLoaded", false);
+}
+
+void PersonPicture::RevokeImageSourceEventHandlers()
+{
+    m_bitmapImageOpenedRevoker.revoke();
+    m_bitmapImageFailedRevoker.revoke();
+    m_bitmapImageUriSourceChangedRevoker.revoke();
+}
+
+void PersonPicture::OnImageOpened(const winrt::IInspectable& sender, const winrt::RoutedEventArgs& /*args*/)
+{
+    const auto imageSource = GetImageSource();
+    if (sender == imageSource)
+    {
+        // The event is delivered later, so the image can be gone again.
+        m_isImageLoaded = IsImageSourceLoaded(imageSource);
+        UpdateInitialsVisibility();
+    }
+}
+
+void PersonPicture::OnImageFailed(const winrt::IInspectable& sender, const winrt::ExceptionRoutedEventArgs& /*args*/)
+{
+    if (sender == GetImageSource())
+    {
+        m_isImageLoaded = false;
+        UpdateInitialsVisibility();
+    }
+}
+
+// The image is gone now, or another one is loading. Show the initials until an event reports that it is loaded.
+void PersonPicture::OnImageUriSourceChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& /*args*/)
+{
+    if (sender == GetImageSource())
+    {
+        m_isImageLoaded = false;
+        UpdateInitialsVisibility();
+    }
+}
+
 void PersonPicture::UpdateIfReady()
 {
     winrt::hstring initials = GetInitials();
@@ -143,17 +195,57 @@ void PersonPicture::UpdateIfReady()
     if (imageSrc)
     {
         auto imageBrush = templateSettings->ActualImageBrush();
-        if (!imageBrush)
+        const bool createdBrush = !imageBrush;
+        if (createdBrush)
         {
             imageBrush = winrt::ImageBrush{};
             imageBrush.Stretch(winrt::Stretch::UniformToFill);
             templateSettings->ActualImageBrush(imageBrush);
         }
 
-        imageBrush.ImageSource(imageSrc);
+        if (createdBrush || imageBrush.ImageSource() != imageSrc)
+        {
+            RevokeImageSourceEventHandlers();
+            m_isImageLoaded = IsImageSourceLoaded(imageSrc);
+            if (const auto bitmapImage = imageSrc.try_as<winrt::BitmapImage>())
+            {
+                auto const weakThis = winrt::make_weak(static_cast<winrt::PersonPicture>(*this));
+                m_bitmapImageOpenedRevoker = bitmapImage.ImageOpened(
+                    winrt::auto_revoke,
+                    [weakThis](auto const& sender, auto const& args)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<PersonPicture>(strongThis)->OnImageOpened(sender, args);
+                        }
+                    });
+                m_bitmapImageFailedRevoker = bitmapImage.ImageFailed(
+                    winrt::auto_revoke,
+                    [weakThis](auto const& sender, auto const& args)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<PersonPicture>(strongThis)->OnImageFailed(sender, args);
+                        }
+                    });
+                m_bitmapImageUriSourceChangedRevoker = RegisterPropertyChanged(
+                    bitmapImage,
+                    winrt::BitmapImage::UriSourceProperty(),
+                    [weakThis](auto const& sender, auto const& args)
+                    {
+                        if (auto const strongThis = weakThis.get())
+                        {
+                            winrt::get_self<PersonPicture>(strongThis)->OnImageUriSourceChanged(sender, args);
+                        }
+                    });
+            }
+            imageBrush.ImageSource(imageSrc);
+        }
     }
     else
     {
+        RevokeImageSourceEventHandlers();
+        m_isImageLoaded = false;
         templateSettings->ActualImageBrush(nullptr);
     }
 
@@ -179,6 +271,7 @@ void PersonPicture::UpdateIfReady()
         }
     }
 
+    UpdateInitialsVisibility();
     UpdateAutomationName();
 }
 

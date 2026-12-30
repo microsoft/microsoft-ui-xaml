@@ -69,16 +69,6 @@ TimePicker::~TimePicker()
         IGNOREHR(m_tpAsyncSelectionInfo->Cancel());
     }
 
-    if (m_loadedEventHandler)
-    {
-        IGNOREHR(m_loadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
-
-    if (m_unloadedEventHandler)
-    {
-        IGNOREHR(m_unloadedEventHandler.DetachEventHandler(ctl::iinspectable_cast(this)));
-    }
-
     if (DXamlCore::GetCurrent())
     {
         DetachActivationHandler();
@@ -514,6 +504,9 @@ TimePicker::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
         IFC_RETURN(UpdateVisualState());
         break;
 #endif
+
+    default:
+        break;
     }
 
     return S_OK;
@@ -2094,14 +2087,17 @@ _Check_return_ HRESULT TimePicker::GetSelectedTimeAsString(_Out_ HSTRING* strPla
     wrl_wrappers::HString strData;
     wrl_wrappers::HString strClockIdentifier;
     ctl::ComPtr<wg::DateTimeFormatting::IDateTimeFormatter> spTimeFormatter;
+    ctl::ComPtr<wf::IReference<wf::TimeSpan>> selectedTime;
     wf::DateTime date = {};
     wf::TimeSpan currentTime = {};
 
-    IFC_RETURN(GetSelectedTime(&currentTime));
-    IFC_RETURN(GetDateTimeFromTimeSpan(currentTime, &date));
+    IFC_RETURN(get_SelectedTime(&selectedTime));
 
-    if (currentTime.Duration != 0)
+    // A duration of 0 is midnight. Only a null SelectedTime means that no time is chosen.
+    if (selectedTime)
     {
+        IFC_RETURN(selectedTime->get_Value(&currentTime));
+        IFC_RETURN(GetDateTimeFromTimeSpan(currentTime, &date));
         IFC_RETURN(get_ClockIdentifier(strClockIdentifier.GetAddressOf()));
         IFC_RETURN(GetTimeFormatter(strClockIdentifier.Get(), spTimeFormatter.GetAddressOf()));
         IFC_RETURN(spTimeFormatter->Format(date, strData.GetAddressOf()));
@@ -2135,25 +2131,23 @@ _Check_return_ HRESULT TimePicker::RefreshFlyoutButtonAutomationName()
         IFC_RETURN(DXamlCore::GetCurrentNoCreate()->GetLocalizedResourceString(UIA_NAME_TIMEPICKER, strMsgFormat.GetAddressOf()));
         LPCWSTR pszMsgFormat = strMsgFormat.GetRawBuffer(NULL);
 
-        WCHAR szBuffer[MAX_PATH] = {};
-        int cchBuffer = 0;
-        
-        ctl::ComPtr<wf::IReference<wf::TimeSpan>> selectedTime;
-        IFC_RETURN(get_SelectedTime(&selectedTime));
+        // The app's label can have any length, so FormatMessage allocates the buffer.
+        LPWSTR pszBuffer = nullptr;
+        auto freeBuffer = wil::scope_exit([&pszBuffer]() { LocalFree(pszBuffer); });
+        DWORD_PTR arguments[] = { reinterpret_cast<DWORD_PTR>(pszParent), reinterpret_cast<DWORD_PTR>(pszSelectedValue) };
+        const DWORD cchBuffer = FormatMessageW(
+            FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_STRING | FORMAT_MESSAGE_ARGUMENT_ARRAY,
+            pszMsgFormat,
+            0,
+            0,
+            reinterpret_cast<LPWSTR>(&pszBuffer),
+            0,
+            reinterpret_cast<va_list*>(arguments));
 
-        if (selectedTime)
-        {
-            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, pszParent, pszSelectedValue);
-        }
-        else
-        {
-            cchBuffer = FormatMsg(szBuffer, pszMsgFormat, pszParent, L"");
-        }
-
-        // no charater wrote, szBuffer is blank don't update NameProperty
+        // no charater wrote, pszBuffer is blank don't update NameProperty
         if (cchBuffer > 0)
         {
-            IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpFlyoutButton.Cast<Button>(), wrl_wrappers::HStringReference(szBuffer).Get()));
+            IFC_RETURN(DirectUI::AutomationProperties::SetNameStatic(m_tpFlyoutButton.Cast<Button>(), wrl_wrappers::HStringReference(pszBuffer, cchBuffer).Get()));
         }
     }
     return S_OK;
