@@ -337,16 +337,21 @@ namespace Microsoft.UI.Xaml.Controls
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
     [default_interface]
-    unsealed runtimeclass ListPickerFlyoutPresenter
+    #ifdef MUX_PRERELEASE
+    unsealed
+    #endif
+    runtimeclass ListPickerFlyoutPresenter
         : Microsoft.UI.Xaml.Controls.Control
     {
     
+    #ifdef MUX_PRERELEASE
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         [feature(Feature_ExperimentalApi)]
         [constructor_name("Microsoft.UI.Xaml.Controls.IListPickerFlyoutPresenterFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] ListPickerFlyoutPresenter();
         }
+    #endif
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
