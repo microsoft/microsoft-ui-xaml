@@ -30,6 +30,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that selecting text with touch shows the selection flyout.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyDocumentBlocksRoundTripPreservesFormatting)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies bidirectional formatting conversion between RichEditBox.Document and RichTextBlock.Blocks, including consecutive hyperlinks.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRangeBlockConversionAndReplacement)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies GetRangeAsBlocks, ReplaceRangeWithBlocks, explicit Bold/Italic/Underline resets, numeric FontWeight, trailing empty paragraphs, and paragraph format reset.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyRootFormattingThemeSafetyAndEdgeCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies root RichTextBlock inherited formatting, theme-default Foreground preservation, off/normal TOM writes, lazy iterables, synchronous TextChanging edits, and O(N) multiline extraction.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyStagingReviewEdgeCases)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies LineStackingStrategy round-trip, multi-paragraph interior replacement tail format, partial indent preservation, mixed-format Hyperlink grouping, Oblique FontStyle, RTL alignment swap, and blank paragraph font size.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
     };
 
 } } } } } }
