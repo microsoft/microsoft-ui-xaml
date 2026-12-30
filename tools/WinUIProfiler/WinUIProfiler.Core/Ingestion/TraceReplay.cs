@@ -49,12 +49,16 @@ public sealed class TraceReplay : IAsyncDisposable
     private readonly TaskCompletionSource completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Timer changed;
     private readonly double durationMilliseconds;
+    private readonly TraceClock? clock;
     private readonly LaunchWatcher launch;
     private readonly StackSampleCollector stacks;
     private readonly TraceKernelFlags kernelFlags;
+    private readonly ReplacedEvents replacedEvents;
 
     // Used only on the reader thread.
     private long lastQpc = long.MinValue;
+    // When the last event read was, of any process.
+    private long readQpc;
     private bool halted;
     // Set while the samples read before Stop are given to the writer, after the reading halted.
     private bool draining;
@@ -65,12 +69,13 @@ public sealed class TraceReplay : IAsyncDisposable
     private double readMilliseconds;
     private volatile Exception? failure;
 
-    private TraceReplay(string etlPath, int processId, string? processName, ETWTraceEventSource source, SessionWriter writer,
-        IReadOnlyCollection<MarkerProviderSettings> markers)
+    private TraceReplay(string etlPath, int processId, string? processName, TraceClock? clock, ETWTraceEventSource source,
+        SessionWriter writer, IReadOnlyCollection<MarkerProviderSettings> markers)
     {
         EtlPath = etlPath;
         ProcessId = processId;
         ProcessName = processName;
+        this.clock = clock;
         this.source = source;
         this.writer = writer;
         lostEvents = source.EventsLost;
@@ -96,6 +101,7 @@ public sealed class TraceReplay : IAsyncDisposable
             stacks = new(source, (id, _) => id == processId, OnSample, managedProcessId: processId);
             DllEventSubscription.SubscribeKernel(source, (id, _) => id == processId, OnCapturedEvent, includeImages: true);
             kernelFlags = new(source);
+            replacedEvents = new(source);
             changed = new(_ => OnInterval(), null, ChangedInterval, ChangedInterval);
             new Thread(Read) { IsBackground = true, Name = "WinUIProfiler trace reader" }.Start();
         }
@@ -161,8 +167,9 @@ public sealed class TraceReplay : IAsyncDisposable
         try
         {
             writer = SessionWriter.Create(SessionPath(sessionDirectory, processName ?? Path.GetFileNameWithoutExtension(path), processId),
-                new(processId, processName, null, frequency, null, SessionCoverage.Trace, path, TraceStartQpc: clock?.StartQpc), limitBytes);
-            return new(path, processId, processName, source, writer, markers ?? []);
+                new(processId, processName, null, frequency, null, SessionCoverage.Trace, path, TraceStartQpc: clock?.StartQpc,
+                    TraceClockIsQpc: clock?.IsQpc), limitBytes);
+            return new(path, processId, processName, clock, source, writer, markers ?? []);
         }
         catch
         {
@@ -273,6 +280,9 @@ public sealed class TraceReplay : IAsyncDisposable
         }
 
         Volatile.Write(ref readMilliseconds, data.TimeStampRelativeMSec);
+#pragma warning disable CS0618 // The raw timestamp is the clock the process's events are stored with.
+        readQpc = Math.Max(readQpc, data.TimeStampQPC);
+#pragma warning restore CS0618
         if (StopRequested)
         {
             Halt();
@@ -448,7 +458,8 @@ public sealed class TraceReplay : IAsyncDisposable
                 TraceReplayState.Finished => "End of trace",
                 TraceReplayState.Stopped => "Stopped",
                 _ => "Reading the trace failed"
-            }, Volatile.Read(ref lostEvents), 0);
+            }, Volatile.Read(ref lostEvents), 0,
+                final == TraceReplayState.Finished && !replacedEvents.Any ? clock?.EndQpc(readQpc) : null);
         }
         catch (Exception error)
         {

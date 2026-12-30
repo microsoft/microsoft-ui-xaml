@@ -17,13 +17,15 @@ namespace WinUIProfiler.Engine.Storage;
 // its ID. ProcessCreatedUtc is the process's exact creation time; for a recorded trace, only when it was given. StartQpc
 // is the start of the recording on the events' clock, whose frequency is QpcFrequency, and CompleteFromQpc the time of
 // the first event left in a trimmed file. HardFaultsRecorded is whether the recording has the process's hard page faults.
-// TraceStartMilliseconds is when a recorded trace itself started, which is before its first event of the process.
+// TraceStartMilliseconds is when a recorded trace itself started, which is before its first event of the process, and
+// TraceEndMilliseconds when it ended, null when that isn't known or the session doesn't have all of the trace.
 public sealed record SessionFileInfo(int ProcessId, string? ProcessName, string Source, string? EtlPath,
     SessionCoverage Coverage, DateTime StartedUtc, DateTime? EndedUtc, string? EndReason, long StoredEvents,
     long? CompleteFromSeq, int? LostByEtw, long? DroppedByProfiler, long LimitBytes, long UIElements, long Visuals, long Frames,
     double? ProcessStartMilliseconds, int? LauncherProcessId = null, string? LauncherName = null,
     DateTime? ProcessCreatedUtc = null, long? StartQpc = null, long QpcFrequency = 0, long? CompleteFromQpc = null,
-    bool HardFaultsRecorded = false, [property: JsonIgnore] double? TraceStartMilliseconds = null)
+    bool HardFaultsRecorded = false, [property: JsonIgnore] double? TraceStartMilliseconds = null,
+    [property: JsonIgnore] double? TraceEndMilliseconds = null)
 {
     // The process was running already when the recording started, so its launch wasn't recorded.
     [JsonIgnore]
@@ -812,6 +814,7 @@ public static partial class SessionFile
         var processStartQpc = HasColumn(connection, transaction, "SessionInfo", "ProcessStartQpc") ? "ProcessStartQpc" : "NULL";
         var launcher = HasColumn(connection, transaction, "SessionInfo", "LauncherProcessId") ? "LauncherProcessId, LauncherName" : "NULL, NULL";
         var traceStartQpc = HasColumn(connection, transaction, "SessionInfo", "TraceStartQpc") ? "TraceStartQpc" : "NULL";
+        var traceEndQpc = HasColumn(connection, transaction, "SessionInfo", "TraceEndQpc") ? "TraceEndQpc" : "NULL";
         // A fault is proof too, as in the DllLoads view: a trace can have them without saying so.
         var hardFaults = HasColumn(connection, transaction, "SessionInfo", "HardFaultCaptureEnabled")
             ? "HardFaultCaptureEnabled OR EXISTS (SELECT 1 FROM HardFaults)" : "0";
@@ -820,7 +823,7 @@ public static partial class SessionFile
                 LostByEtw, DroppedByProfiler, LimitBytes, QpcFrequency, StartQpc,
                 (SELECT COALESCE(MAX(Seq) - MIN(Seq) + 1, 0) FROM Events), (SELECT COUNT(*) FROM Objects WHERE Kind = 'Element'),
                 (SELECT COUNT(*) FROM Frames), ProcessCreatedUtc, StartedQpc, (SELECT COUNT(*) FROM Objects WHERE Kind = 'Visual'),
-                {processStartQpc}, {launcher}, CompleteFromQpc, {traceStartQpc}, {hardFaults}
+                {processStartQpc}, {launcher}, CompleteFromQpc, {traceStartQpc}, {hardFaults}, {traceEndQpc}
             FROM SessionInfo
             """);
         using var reader = command.ExecuteReader();
@@ -846,7 +849,8 @@ public static partial class SessionFile
             reader.IsDBNull(10) ? null : reader.GetInt64(10), reader.GetInt64(11), reader.GetInt64(15), reader.GetInt64(19),
             reader.GetInt64(16), processStart, reader.IsDBNull(21) ? null : reader.GetInt32(21), NullableString(reader, 22),
             reader.IsDBNull(17) ? null : ParseUtc(reader.GetString(17)), startQpc, frequency, NullableInt64(reader, 23),
-            reader.GetBoolean(25), (NullableInt64(reader, 24) - startQpc) * 1000.0 / frequency);
+            reader.GetBoolean(25), (NullableInt64(reader, 24) - startQpc) * 1000.0 / frequency,
+            (NullableInt64(reader, 26) - startQpc) * 1000.0 / frequency);
 
         // The one row read; SessionInfo has no other.
         SessionQueries.Report(command, 1);

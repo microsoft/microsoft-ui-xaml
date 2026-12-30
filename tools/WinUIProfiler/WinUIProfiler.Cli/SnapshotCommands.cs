@@ -37,7 +37,7 @@ internal static class SnapshotCommands
                 "tree" => new[] { "--tree", "--node", "--depth" },
                 "node" or "matches" => ["--tree", "--node"],
                 "diff" => ["--tree", "--node", "--side", "--changes", "--properties"],
-                "resources" => [],
+                "resources" => ["--session"],
                 "list" => [],
                 "history" => ["--tree", "--node", "--session"],
                 _ => throw new ArgumentException($"Unknown snapshot command '{command}'.")
@@ -87,7 +87,7 @@ internal static class SnapshotCommands
             };
             var changes = ParseChanges(options.Get("--changes"));
             var session = options.Get("--session");
-            if (command == "history" && string.IsNullOrWhiteSpace(session))
+            if (string.IsNullOrWhiteSpace(session) && (command == "history" || session is not null))
                 throw new ArgumentException("--session is required.");
 
             var data = await SnapshotViewerData.LoadAsync(options.Files[0], cancellationToken).ConfigureAwait(false);
@@ -143,7 +143,16 @@ internal static class SnapshotCommands
                     data.Document.CreationTimeFileTime != after.Document.CreationTimeFileTime))
                     throw new InvalidDataException("Snapshots must belong to the same process ID and creation time.");
                 var result = ResourceOutput(after is null ? null : data, after ?? data);
-                if (options.Json) WriteJson(output, new { schemaVersion = 1, command = "snapshot resources", resources = result });
+                var memory = session is null ? null : SnapshotMemory.Read(session, after is null ? null : data.Document,
+                    (after ?? data).Document, cancellationToken);
+                if (options.Json && memory is null)
+                    WriteJson(output, new { schemaVersion = 1, command = "snapshot resources", resources = result });
+                else if (options.Json)
+                    WriteJson(output, new
+                    {
+                        schemaVersion = 1, command = "snapshot resources", resources = result,
+                        textures = memory!.Textures, composition = memory.Composition
+                    });
                 else
                 {
                     output.WriteLine($"Resources: before={result.BeforeStatus}, after={result.AfterStatus}");
@@ -156,6 +165,7 @@ internal static class SnapshotCommands
                             $"{row.Metric}: {Number(row.Before)} -> {Number(row.After)} (delta {Number(row.Delta)})" +
                             (row.IsTracked ? "" : " [not tracked]"));
                     }
+                    memory?.Write(output, cancellationToken);
                 }
             }
             else if (command == "history")
@@ -260,12 +270,13 @@ internal static class SnapshotCommands
             snapshot matches <file.json> [--node ID] [--tree xaml|composition] [--json]
             snapshot diff <before.json> <after.json> [--tree xaml|composition] [--node ID --side before|after]
               [--changes all|unchanged|added,removed,properties,moved,reordered] [--properties all|changed] [--json]
-            snapshot resources <file.json> [<after.json>] [--json]
+            snapshot resources <file.json> [<after.json>] [--session <session.sqlite>] [--json]
             snapshot history <file.json> --node ID --session <session.sqlite> [--tree xaml|composition] [--json]
             Node IDs are decimal, local to a capture and tree; diff --node defaults to the after side.
             Depth 0 shows only the selected node(s); the default is unlimited. JSON trees/diffs are flat.
             Diff filters retain ancestor context and cross-tree matches. Null means unavailable, not zero.
             History requires matching PID and known process creation time; a missing event correlation is unavailable.
+            With --session, resources adds the textures and composition objects of that recording at the snapshot's time.
             """);
     }
 

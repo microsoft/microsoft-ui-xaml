@@ -43,7 +43,10 @@ internal static class SessionSchema
             CpuDatabaseVersion INTEGER, -- null without CPU data; otherwise the required .sqlite.cpu companion version
             HardFaultCaptureEnabled INTEGER NOT NULL DEFAULT 0,
             TraceStartQpc INTEGER,     -- when a recorded trace's recording started: a process created before was running already
-            ImageCaptureEnabled INTEGER NOT NULL DEFAULT 0); -- 1 when image loads were recorded: a session without one had none
+            ImageCaptureEnabled INTEGER NOT NULL DEFAULT 0, -- 1 when image loads were recorded: a session without one had none
+            TraceClockIsQpc INTEGER,   -- 1 when a recorded trace's events are timed with the QPC of the computer it was recorded
+                                       -- on, as tree snapshots are; 0 for another clock; null when not known
+            TraceEndQpc INTEGER);      -- when a recorded trace ended; null when not known, or not all of the trace was read
         CREATE TABLE ProcessMetricInfo (
             Id INTEGER PRIMARY KEY CHECK (Id = 1),
             ProcessId INTEGER NOT NULL,

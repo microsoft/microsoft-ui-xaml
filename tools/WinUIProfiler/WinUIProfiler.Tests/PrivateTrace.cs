@@ -12,7 +12,11 @@ internal static class PrivateTrace
     private const int NameLength = 1024;
 
     // Keywords 0 are all of the provider's events.
-    internal static void Record(string path, (Guid Provider, ulong Keywords)[] providers, Action body)
+    internal static void Record(string path, (Guid Provider, ulong Keywords)[] providers, Action body) =>
+        Record(path, providers, _ => body());
+
+    // The body gets the session, for WriteClassic.
+    internal static void Record(string path, (Guid Provider, ulong Keywords)[] providers, Action<ulong> body)
     {
         var headerSize = Marshal.SizeOf<EventTraceProperties>();
         var size = headerSize + 2 * NameLength * sizeof(char);
@@ -40,7 +44,7 @@ internal static class PrivateTrace
                     Check(EnableTraceEx2(session, provider, 1, 5, keywords, 0, 0, 0));
                 }
 
-                body();
+                body(session);
             }
             finally
             {
@@ -71,6 +75,20 @@ internal static class PrivateTrace
             metadataHandle.Free();
             traitsHandle.Free();
         }
+    }
+
+    // Writes an event as Windows itself does, which has the GUID and number of its kind instead of a provider.
+    internal static void WriteClassic(ulong session, Guid kind, byte type, byte[] data)
+    {
+        const int HeaderSize = 48, TracedGuid = 0x20000;
+        var content = new byte[HeaderSize + data.Length];
+        // EVENT_TRACE_HEADER: the size, the type at 4, the kind at 24 and the flags at 44. Windows sets the rest.
+        BitConverter.GetBytes((ushort)content.Length).CopyTo(content, 0);
+        content[4] = type;
+        kind.ToByteArray().CopyTo(content, 24);
+        BitConverter.GetBytes(TracedGuid).CopyTo(content, 44);
+        data.CopyTo(content, HeaderSize);
+        Check(TraceEvent(session, content));
     }
 
     private static byte[] Metadata(byte[] content) => [.. BitConverter.GetBytes((ushort)(content.Length + sizeof(ushort))), .. content];
@@ -110,6 +128,10 @@ internal static class PrivateTrace
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern int EnableTraceEx2(ulong session, in Guid provider, int control, byte level, ulong anyKeywords,
         ulong allKeywords, int timeout, nint parameters);
+
+    [DllImport("advapi32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int TraceEvent(ulong session, byte[] eventAndHeader);
 
     [DllImport("advapi32.dll", ExactSpelling = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

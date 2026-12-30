@@ -129,7 +129,7 @@
   <data name="SnapshotTextureNoEvents" xml:space="preserve"><value>No D3D11 evidence was recorded at or before this snapshot. The provider may be unavailable, or its events may not have arrived yet.</value></data>
   <data name="SnapshotTextureDifferentProcess" xml:space="preserve"><value>The recording does not identify this exact process instance. Its textures are not attributed to this snapshot.</value></data>
   <data name="SnapshotTextureDifferentClock" xml:space="preserve"><value>The recording is not on this live snapshot's QPC clock. Its textures cannot be placed at this snapshot time.</value></data>
-  <data name="SnapshotTextureOutsideRecording" xml:space="preserve"><value>This snapshot precedes the recording's known start.</value></data>
+  <data name="SnapshotTextureOutsideRecording" xml:space="preserve"><value>This snapshot is outside the recording's known time range.</value></data>
   <data name="SnapshotTextureHistoryTrimmed" xml:space="preserve"><value>The recording has already trimmed this snapshot time. Texture inventory and deltas are unavailable.</value></data>
   <data name="SnapshotTextureUnavailable" xml:space="preserve"><value>The texture recording could not be read.</value></data>
   <data name="SnapshotTextureTrimmed" xml:space="preserve"><value>Older evidence has been trimmed. Descriptors and links whose timing is no longer retained may be unavailable.</value></data>
@@ -611,8 +611,8 @@
   <data name="SnapshotCompositionAvailable" xml:space="preserve"><value>Composition evidence through the selected snapshot.</value></data>
   <data name="SnapshotCompositionNotRecorded" xml:space="preserve"><value>This snapshot has no associated Composition lifetime index. Capture a new snapshot while recording with this profiler.</value></data>
   <data name="SnapshotCompositionDifferentProcess" xml:space="preserve"><value>The recording does not match this snapshot's process ID and creation time. No lifetime state is shown.</value></data>
-  <data name="SnapshotCompositionDifferentClock" xml:space="preserve"><value>The recording does not have this live snapshot's clock. Trace replay is not assumed to share it.</value></data>
-  <data name="SnapshotCompositionOutsideRecording" xml:space="preserve"><value>This snapshot precedes the recording. No lifetime state is shown.</value></data>
+  <data name="SnapshotCompositionDifferentClock" xml:space="preserve"><value>The recording is not known to have this live snapshot's clock. A trace replay has it only when the trace has QPC timestamps.</value></data>
+  <data name="SnapshotCompositionOutsideRecording" xml:space="preserve"><value>This snapshot is outside the recording's known time range. No lifetime state is shown.</value></data>
   <data name="SnapshotCompositionHistoryTrimmed" xml:space="preserve"><value>This snapshot's event history was trimmed. Newer recording state is not substituted.</value></data>
   <data name="SnapshotCompositionNoEvents" xml:space="preserve"><value>No native Composition events were observed through this snapshot. This does not mean the process had no Composition objects.</value></data>
   <data name="SnapshotCompositionUnavailable" xml:space="preserve"><value>Composition recording evidence is unavailable.</value></data>

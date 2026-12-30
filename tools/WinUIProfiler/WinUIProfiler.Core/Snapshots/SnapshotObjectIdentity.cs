@@ -7,6 +7,8 @@ namespace WinUIProfiler.Engine.Snapshots;
 public sealed record SnapshotObjectIdentity(ObjectKind Kind, uint ProcessId, long CreationTimeFileTime,
     ulong RootId, long Qpc, IReadOnlyList<long> Addresses)
 {
+    public long QpcFrequency { get; init; }
+
     public static SnapshotObjectIdentity Create(TreeSnapshotDocument document, SnapshotTreeNode node, SnapshotTreeKind tree)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -18,7 +20,7 @@ public sealed record SnapshotObjectIdentity(ObjectKind Kind, uint ProcessId, lon
         return new(tree == SnapshotTreeKind.Xaml ? ObjectKind.Element : ObjectKind.Visual,
             document.ProcessId, document.CreationTimeFileTime, node.RootId,
             document.Roots.Single(root => root.Id == node.RootId).EndQpc,
-            Array.AsReadOnly(addresses.Select(Parse).Distinct().ToArray()));
+            Array.AsReadOnly(addresses.Select(Parse).Distinct().ToArray())) { QpcFrequency = document.QpcFrequency };
     }
 
     // Unknown creation times cannot establish identity: PID equality alone is unsafe after PID reuse.
@@ -32,6 +34,12 @@ public sealed record SnapshotObjectIdentity(ObjectKind Kind, uint ProcessId, lon
             throw new InvalidDataException("The session process creation time is unavailable; process instance identity cannot be verified.");
         if (created != CreationTimeFileTime)
             throw new InvalidDataException("The session and snapshot belong to different process instances.");
+        var time = SessionFile.ReadSnapshotTime(sessionPath, ProcessId, CreationTimeFileTime, QpcFrequency, Qpc);
+        if (time == SnapshotTime.DifferentClock)
+            throw new InvalidDataException("The session's events are not known to be timed with the snapshot's clock.");
+        // Another object can have had the address by then.
+        if (time == SnapshotTime.AfterRecording)
+            throw new InvalidDataException("The recording is not known to last until the snapshot.");
         token.ThrowIfCancellationRequested();
         var id = Kind == ObjectKind.Visual ? SessionFile.FindSnapshotVisual(sessionPath, Addresses[0], Qpc)
             : SessionFile.FindSnapshotElement(sessionPath, Addresses, Qpc);

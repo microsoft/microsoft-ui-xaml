@@ -10,9 +10,10 @@ using WinUIProfiler.Engine.Storage;
 namespace WinUIProfiler.Engine.Ingestion;
 
 // HardFaultsRecorded and ImagesRecorded are whether the kernel was asked to record hard page faults and image loads in the
-// trace (every process's).
+// trace (every process's). LastEventQpc is when the trace's last event was, of any process, on its events' clock.
+// EventsReplaced is whether newer events replaced the oldest ones (ReplacedEvents).
 public sealed record EtlReadResult(long EventsDelivered, int EventsLost, TimeSpan SessionDuration, bool HardFaultsRecorded = false,
-    bool ImagesRecorded = false);
+    bool ImagesRecorded = false, long LastEventQpc = 0, bool EventsReplaced = false);
 
 // A process with XAML events in a trace. Name is its executable's name without .exe, from the trace's kernel process
 // events; null when the trace has none, as in a trace recorded with logman. The times are the trace times of its first
@@ -230,6 +231,11 @@ public static class OfflineEtlSource
             XamlEventSubscription.Subscribe(source, null, markers, Deliver);
         }
 
+        var replaced = new ReplacedEvents(source);
+        long lastQpc = 0;
+#pragma warning disable CS0618 // The raw timestamp is the clock the process's events are stored with.
+        source.AllEvents += data => lastQpc = Math.Max(lastQpc, data.TimeStampQPC);
+#pragma warning restore CS0618
         using (cancellationToken.Register(source.StopProcessing))
         {
             source.Process();
@@ -245,7 +251,7 @@ public static class OfflineEtlSource
         }
 
         return new(delivered, source.EventsLost, source.SessionDuration, kernelFlags?.HardFaultsRecorded ?? false,
-            kernelFlags?.ImagesRecorded ?? false);
+            kernelFlags?.ImagesRecorded ?? false, lastQpc, replaced.Any);
     }
 
     internal sealed class ProcessTally(int processId, string? name, double firstMilliseconds)

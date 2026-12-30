@@ -30,10 +30,11 @@ public static partial class SessionFile
         TreeSnapshotDocument snapshot, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        var time = ReadSnapshotTime(connection, transaction, snapshot.ProcessId, snapshot.CreationTimeFileTime,
+            snapshot.QpcFrequency, snapshot.EndQpc);
         SnapshotTextureCapture capture;
         using (var command = Command(connection, transaction, """
-            SELECT SessionId, ProcessId, ProcessCreatedUtc, Source, QpcFrequency, StartQpc, CompleteFromQpc,
-                EndedUtc, LostByEtw, DroppedByProfiler,
+            SELECT SessionId, StartQpc, CompleteFromQpc, EndedUtc, LostByEtw, DroppedByProfiler,
                 EXISTS (SELECT 1 FROM EventTypes t JOIN Events e ON e.TypeId = t.TypeId
                     WHERE t.Provider = 'Direct3D11' AND e.Qpc <= $qpc)
                     OR EXISTS (SELECT 1 FROM GraphicsObjects
@@ -44,23 +45,23 @@ public static partial class SessionFile
         {
             using var reader = command.ExecuteReader();
             if (!reader.Read()) throw new InvalidDataException("The session file has no session record.");
-            var status = reader.GetInt64(1) != snapshot.ProcessId || reader.IsDBNull(2) ||
-                ParseUtc(reader.GetString(2)).ToFileTimeUtc() != snapshot.CreationTimeFileTime
-                    ? SnapshotTextureStatus.DifferentProcess
-                : reader.GetString(3) != "Live" || reader.IsDBNull(4) ||
-                    reader.GetInt64(4) != snapshot.QpcFrequency ? SnapshotTextureStatus.DifferentClock
-                : reader.IsDBNull(5) || snapshot.EndQpc < reader.GetInt64(5) ? SnapshotTextureStatus.OutsideRecording
-                : !reader.IsDBNull(6) && snapshot.EndQpc < reader.GetInt64(6) ? SnapshotTextureStatus.HistoryTrimmed
-                : !reader.GetBoolean(10) ? SnapshotTextureStatus.NoEvents : SnapshotTextureStatus.Available;
+            var status = time switch
+            {
+                SnapshotTime.Recorded => reader.GetBoolean(6) ? SnapshotTextureStatus.Available : SnapshotTextureStatus.NoEvents,
+                SnapshotTime.DifferentProcess => SnapshotTextureStatus.DifferentProcess,
+                SnapshotTime.DifferentClock => SnapshotTextureStatus.DifferentClock,
+                SnapshotTime.HistoryTrimmed => SnapshotTextureStatus.HistoryTrimmed,
+                _ => SnapshotTextureStatus.OutsideRecording
+            };
             capture = new(status, Guid.Parse(reader.GetString(0)), [])
             {
                 AtQpc = snapshot.EndQpc,
-                StartQpc = reader.IsDBNull(5) ? 0 : reader.GetInt64(5),
+                StartQpc = reader.IsDBNull(1) ? 0 : reader.GetInt64(1),
                 QpcFrequency = snapshot.QpcFrequency,
-                RecordingActive = reader.IsDBNull(7),
-                Trimmed = !reader.IsDBNull(6),
-                LostByEtw = reader.IsDBNull(8) ? null : reader.GetInt32(8),
-                DroppedByProfiler = NullableInt64(reader, 9)
+                RecordingActive = reader.IsDBNull(3),
+                Trimmed = !reader.IsDBNull(2),
+                LostByEtw = reader.IsDBNull(4) ? null : reader.GetInt32(4),
+                DroppedByProfiler = NullableInt64(reader, 5)
             };
             SessionQueries.Report(command, 1);
         }

@@ -19,7 +19,8 @@ internal static partial class CliApplication
     // the file's times never depend on how long the process ran.
     private static SessionStart TraceSession(Options options, TraceClock? clock) =>
         new(options.ProcessId!.Value, null, options.CreatedUtc, clock?.Frequency ?? OfflineEtlSource.ReadQpcFrequency(options.InputPath),
-            null, SessionCoverage.Trace, options.InputPath, options.LauncherProcessId, TraceStartQpc: clock?.StartQpc);
+            null, SessionCoverage.Trace, options.InputPath, options.LauncherProcessId, TraceStartQpc: clock?.StartQpc,
+            TraceClockIsQpc: clock?.IsQpc);
 
     // What the options say about the process's launch. A creation time that can't be placed on the trace's clock still tells
     // which process it is, so it's only a warning.

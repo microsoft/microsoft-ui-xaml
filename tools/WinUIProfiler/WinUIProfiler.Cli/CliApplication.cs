@@ -842,7 +842,8 @@ internal static partial class CliApplication
         }
         finally
         {
-            writer.Close(result is null ? "Reading the trace failed" : "End of trace", result?.EventsLost, 0);
+            writer.Close(result is null ? "Reading the trace failed" : "End of trace", result?.EventsLost, 0,
+                result is null or { EventsReplaced: true } ? null : launch?.Clock?.EndQpc(result.LastEventQpc));
         }
 
         return (sequence - launcherEvents, launcherEvents);

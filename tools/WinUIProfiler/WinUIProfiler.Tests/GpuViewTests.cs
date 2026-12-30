@@ -774,8 +774,8 @@ internal static class GpuViewTests
         Equal("2", Column(rows, "ElementCount"), "The elements that showed the texture");
     });
 
-    // A file written before the views (and before EventTypes.Launcher and SessionInfo's ProcessStartQpc and TraceStartQpc)
-    // gets them as TEMP views, without changing it.
+    // A file written before the views (and before EventTypes.Launcher and SessionInfo's columns about the process's start and
+    // the trace) gets them as TEMP views, without changing it.
     private static void OlderFiles() => WithRecording(SharedTextureEvents, path =>
     {
         var views = Enum.GetValues<GpuView>();
@@ -788,6 +788,8 @@ internal static class GpuViewTests
             ALTER TABLE EventTypes RENAME COLUMN Launcher TO WasLauncher;
             ALTER TABLE SessionInfo DROP COLUMN ProcessStartQpc;
             ALTER TABLE SessionInfo DROP COLUMN TraceStartQpc;
+            ALTER TABLE SessionInfo DROP COLUMN TraceClockIsQpc;
+            ALTER TABLE SessionInfo DROP COLUMN TraceEndQpc;
             """);
         var bytes = File.ReadAllBytes(path);
         foreach (var view in views)

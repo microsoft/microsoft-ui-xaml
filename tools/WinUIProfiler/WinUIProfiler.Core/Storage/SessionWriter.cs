@@ -30,10 +30,11 @@ public enum SessionCoverage
 // readers time events with this machine's frequency. A null StartQpc makes the target's first event time zero.
 // LauncherProcessId is the process that created the target, or asked Windows to, when known, such as the profiler for a
 // launch from the app: the events of another process the session receives are that process's
-// (MarkerProviderSettings.Launcher). TraceStartQpc is when a recorded trace's recording started, on the events' clock.
+// (MarkerProviderSettings.Launcher). TraceStartQpc is when a recorded trace's recording started, on the events' clock, and
+// TraceClockIsQpc whether that clock is the QPC of the computer it was recorded on (TraceClock); null when not known.
 public sealed record SessionStart(int ProcessId, string? ProcessName, DateTime? ProcessCreatedUtc, long? QpcFrequency,
     long? StartQpc, SessionCoverage Coverage, string? EtlPath = null, int? LauncherProcessId = null, string? LauncherName = null,
-    long? TraceStartQpc = null);
+    long? TraceStartQpc = null, bool? TraceClockIsQpc = null);
 
 // For a recorded trace: when the target process was created, on the events' clock, from the kernel's process start event
 // or the creation time given for the trace, and its executable name without .exe and its launcher, from the event, unless
@@ -303,9 +304,10 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 var startedUtc = DateTime.UtcNow;
                 Sql.Execute(connection, """
                     INSERT INTO SessionInfo (SessionId, ProcessId, ProcessName, ProcessCreatedUtc, QpcFrequency, StartQpc,
-                        StartedUtc, StartedQpc, Source, EtlPath, Coverage, LimitBytes, LauncherProcessId, LauncherName, TraceStartQpc)
+                        StartedUtc, StartedQpc, Source, EtlPath, Coverage, LimitBytes, LauncherProcessId, LauncherName, TraceStartQpc,
+                        TraceClockIsQpc)
                     VALUES ($id, $pid, $name, $created, $frequency, $start, $started, $startedQpc, $source, $etl, $coverage, $limit,
-                        $launcher, $launcherName, $traceStart)
+                        $launcher, $launcherName, $traceStart, $traceQpc)
                     """, transaction,
                     ("$id", Guid.NewGuid().ToString()), ("$pid", start.ProcessId), ("$name", start.ProcessName),
                     ("$created", start.ProcessCreatedUtc?.ToString("O", CultureInfo.InvariantCulture)),
@@ -315,7 +317,7 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                     ("$source", start.EtlPath is null ? "Live" : "Trace"), ("$etl", start.EtlPath),
                     ("$coverage", start.Coverage.ToString()), ("$limit", limitBytes),
                     ("$launcher", start.LauncherProcessId), ("$launcherName", start.LauncherName),
-                    ("$traceStart", start.TraceStartQpc));
+                    ("$traceStart", start.TraceStartQpc), ("$traceQpc", start.TraceClockIsQpc));
                 transaction.Commit();
             }
 
@@ -1117,7 +1119,8 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
     }
 
     // Stores the remaining events, records how the session ended and closes the file. Call after the last Process call.
-    public void Close(string endReason, int? lostByEtw = null, long? droppedByProfiler = null)
+    // TraceEndQpc is when a recorded trace ended, on its events' clock (TraceClock.EndQpc), when all of it was read.
+    public void Close(string endReason, int? lostByEtw = null, long? droppedByProfiler = null, long? traceEndQpc = null)
     {
         if (Interlocked.Exchange(ref closed, 1) != 0)
         {
@@ -1141,9 +1144,10 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 }
 
                 Sql.Execute(connection,
-                    "UPDATE SessionInfo SET EndedUtc = $ended, EndReason = $reason, LostByEtw = $lost, DroppedByProfiler = $dropped",
+                    "UPDATE SessionInfo SET EndedUtc = $ended, EndReason = $reason, LostByEtw = $lost, " +
+                        "DroppedByProfiler = $dropped, TraceEndQpc = $traceEnd",
                     null, ("$ended", DateTime.UtcNow.ToString("O", CultureInfo.InvariantCulture)), ("$reason", endReason),
-                    ("$lost", lostByEtw), ("$dropped", droppedByProfiler));
+                    ("$lost", lostByEtw), ("$dropped", droppedByProfiler), ("$traceEnd", traceEndQpc));
                 // Stop the background checkpoint before checkpointing both files, so they can be copied without their
                 // -wal and -shm files.
                 StopCheckpointing();

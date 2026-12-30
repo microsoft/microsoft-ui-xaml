@@ -400,6 +400,9 @@ substituting newer state or inventing zero objects. **Refresh** incorporates new
 flushed observations but keeps the same snapshot timestamp cutoff. The main window
 does not acquire another tab; snapshot comparisons keep their existing resources
 and textures rather than pretending native IDs across recordings are comparable.
+The CLI's `snapshot resources --session` counts the same objects by kind, also
+for a session made from a trace
+(see [below](#headless-live-profiling-and-snapshot-analysis)).
 
 To validate the opt-in surface-to-texture producer against real app captures, start
 recording before launching the same WinUI workload twice, with Direct3D11 and the
@@ -757,7 +760,9 @@ Texture comparisons match database-local lifetime IDs only within the same
 recording, so reused handles appear as separate removals and additions. They
 show before/after linked bytes and signed deltas, with a changes-only filter.
 Different recordings remain unpaired, and unavailable evidence has no delta.
-The recording must identify the exact process creation time and live QPC clock.
+The recording must identify the exact process creation time and have the
+snapshot's QPC clock. The CLI can also use a session made from a trace that
+does (see [below](#headless-live-profiling-and-snapshot-analysis)).
 Older snapshots without an associated recording, old databases, missing files,
 and times already removed by rolling retention show explicit unavailable states
 without preventing tree inspection. Retained lifetimes can have incomplete
@@ -1051,7 +1056,7 @@ recorded-ETL replay remains supported as before.
 
 | Table | Contents |
 | --- | --- |
-| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `TraceStartQpc` is when its recording started, and `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events or `record` was given the creation time, which `ProcessCreatedUtc` then holds. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or for a trace, the parent the kernel's event for the process's creation names, or the launcher `record` was given. `HardFaultCaptureEnabled` is 1 when hard page faults were recorded, and `ImageCaptureEnabled` when image loads were, which for a trace its own kernel events say |
+| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `TraceStartQpc` is when its recording started, `TraceEndQpc` when it ended (null when a part of the trace is missing or wasn't read), `TraceClockIsQpc` is 1 when its timestamps are QPC values, and `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events or `record` was given the creation time, which `ProcessCreatedUtc` then holds. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or for a trace, the parent the kernel's event for the process's creation names, or the launcher `record` was given. `HardFaultCaptureEnabled` is 1 when hard page faults were recorded, and `ImageCaptureEnabled` when image loads were, which for a trace its own kernel events say |
 | `EventTypes` | One row per provider, event name, opcode, original ETW ID/version, field layout and kind: the field names and their .NET types, such as `Int64,Int32,String,Boolean`, and `TraceLogging`, 1 for a TraceLogging event and 0 for a manifest event. `ProviderName` and `ProviderId` are the ETW provider's name and GUID; `Provider` is `Marker` for a provider of the marker configuration. `EventId` and `Version` retain the original ETW identity, independently of the database-local `TypeId`; they are null when unknown. `Launcher` is 1 for an event of the launcher (see [Launcher milestones](#launcher-milestones)), and 0 for the app's |
 | `Events` | One row per event: `Seq` (arrival order), `Qpc`, thread, `TypeId` (its row in `EventTypes`), and the field values as a JSON array in field order |
 | `Objects` | One row per UI element or composition visual the events mention: `Kind` (`Element` or `Visual`), address, type, and an element's `x:Name` or a visual's owner element label (see below) |
@@ -1778,6 +1783,7 @@ from a trace. Run from this directory:
 '{21E0AE07-56A7-55B5-12F9-011E6BC08CCA} 0xFFFFFFFFFFFFFFFF 5',
 '{DB6F6DDB-AC77-4E88-8253-819DF9BBF140} 0x6 5',
 '{802EC45A-1E99-4B83-9920-87C98277BA9D} 0x44 5',
+'{C44219D0-F344-11DF-A5E2-B307DFD72085} 0x1 5',
 '{8C416C79-D49B-4F01-A467-E56D3AA8234C} 0x2000 4' | Set-Content providers.txt
 logman create trace XamlTrace -o xaml.etl -pf providers.txt -bs 1024 -nb 16 256 -ets
 # ... use the target app ...
@@ -1884,7 +1890,9 @@ it to `record`:
   tells the process from others that had its ID earlier or later in the trace:
   their events are left out. If the computer's clock was changed between the
   creation and the recording, the time can miss the trace; `record` then warns
-  and doesn't use it for the launch.
+  and doesn't use it for the launch. With the time, the trace's session can also
+  be used with a tree snapshot of the process (see
+  [below](#headless-live-profiling-and-snapshot-analysis)).
 - `--launcher` is the ID of the process that asked Windows to start the app,
   such as a script or a tool. It replaces the parent process that the kernel's
   event names, which can be another one, since Windows can start a packaged app
@@ -1949,7 +1957,8 @@ from the trace, and the Launch, Frames and Objects tabs follow it as it grows.
   listing the processes of a 17.9-second WPR trace of the WinUI 3 Gallery took
   about a second, and reading the app's 101,281 events less than two.
 - A trace has no running process, so there are no live metrics or tree
-  snapshots for it.
+  snapshots for it. The CLI can use the trace's session with a tree snapshot
+  taken while the trace was recorded.
 
 ## Headless live profiling and snapshot analysis
 
@@ -2035,6 +2044,7 @@ Capture, inspect and compare snapshots without the desktop app:
 & $cli snapshot diff C:\Captures\Before.json C:\Captures\After.json --changes added,removed --json
 & $cli snapshot diff C:\Captures\Before.json C:\Captures\After.json --tree composition --properties changed --json
 & $cli snapshot resources C:\Captures\Before.json C:\Captures\After.json --json
+& $cli snapshot resources C:\Captures\Before.json C:\Captures\After.json --session C:\Captures\session.sqlite --json
 & $cli snapshot history C:\Captures\After.json --tree xaml --node 1 --session C:\Captures\session.sqlite --json
 ```
 
@@ -2081,6 +2091,57 @@ remain explicit rather than becoming zero. `history` resolves a node using
 its root's capture-end QPC, validated process identity, and the proper XAML or
 composition address domain. A matching session with no retained correlation
 returns `status: "unavailable"` and a null object ID, not an invented match.
+
+With `--session`, `resources` adds what a recording of the same process knew at
+the time of each snapshot: `textures`, its Direct3D 11 textures with the sizes of
+their allocations, and `composition`, the number of its composition objects of
+each kind. `resources` and `history` take a session that `live` or the app
+recorded. They also take one that `record` made from a trace, when:
+
+- `record` was given the process's creation time, since another process can have
+  had the same ID. The snapshot file has it as `creationTimeFileTime`.
+- The trace's timestamps are QPC values, as in the traces of `logman` and WPR.
+- The snapshot was taken while the trace was recorded, and no part of the trace
+  is missing, as in a file that was cut off or a circular one that was full. WPR
+  replaces the oldest events too when its memory is full, unless it was started
+  with `-filemode`.
+
+```powershell
+& $cli record C:\Captures\trace.etl --pid 1234 --creation-time <filetime> --out C:\Captures\session.sqlite
+& $cli snapshot resources C:\Captures\Before.json C:\Captures\After.json --session C:\Captures\session.sqlite
+```
+
+The textures come from Microsoft-Windows-Direct3D11, their sizes from
+Microsoft-Windows-DxgKrnl and the composition objects from
+Microsoft-Windows-DirectComposition. The `logman` trace
+[above](#recorded-from-a-trace-file) has all of them.
+
+Each part has a status for each snapshot, `beforeStatus` and `afterStatus`:
+
+| Status | Meaning |
+| --- | --- |
+| `available` | The values are what the recording knew at the snapshot's time |
+| `noEvents` | The recording has no such events of the process up to then |
+| `differentProcess` | The session is of another process, or doesn't say when its process was created |
+| `differentClock` | The recording's times aren't known to be on the snapshot's clock |
+| `outsideRecording` | The snapshot was taken before the recording started or after it ended, or a part of the trace is missing |
+| `historyTrimmed` | The recording's events up to then were removed to limit its size |
+| `notRecorded` | An older profiler wrote the session file, without this data |
+
+`note` says it in words, and also what can be missing from available values,
+such as the objects that were created before the recording started. With one
+snapshot, its values are in `after...`, as for the counters, and the ones in
+`before...` are null. Null means that a value isn't known, not zero.
+
+A texture's `beforeBytes` and `afterBytes` are the sizes of its allocations, and
+those of `textures` are the sums of the known ones. `change` is `added`,
+`removed`, `changed` or `unchanged`, and `notComparable` when only one snapshot
+has values. The numbers in `composition` are the native objects that were
+created by then and whose release wasn't recorded by then, which doesn't prove
+that they still existed. `resourceName` is WinUI's name for the kind when most
+of its objects could be linked to that name, which is inferred from the order of
+the events, and otherwise the number of the native type. `nativeTypes` has the
+number either way. WinUI's own creation counters stay in `resources`.
 
 `snapshot list` validates top-level JSON files, retaining malformed entries
 with their errors and returning exit code 3 when any cannot be read. Its file

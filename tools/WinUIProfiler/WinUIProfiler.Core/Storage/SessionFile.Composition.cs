@@ -44,8 +44,8 @@ public static partial class SessionFile
         return ReadComposition(connection, transaction, cancellationToken);
     }
 
-    // Snapshot state is bounded by its end QPC, not by when the viewer opens. Trace replay is not presumed to
-    // share a live snapshot's clock, and PID alone is insufficient when a process ID has been reused.
+    // Snapshot state is bounded by its end QPC, not by when the viewer opens. ReadSnapshotTime tells whether the recording
+    // is the snapshot's process and has its clock.
     public static SnapshotCompositionCapture ReadCompositionSnapshot(string? path, TreeSnapshotDocument snapshot,
         CancellationToken cancellationToken = default)
     {
@@ -56,29 +56,30 @@ public static partial class SessionFile
         using var transaction = connection.BeginTransaction(deferred: true);
         if (!HasCompositionViews(connection, transaction))
             return new(SnapshotCompositionStatus.NotRecorded, snapshot.EndQpc);
-        using (var command = Command(connection, transaction, """
-            SELECT ProcessId, ProcessCreatedUtc, Source, QpcFrequency, StartQpc, CompleteFromQpc,
-                EXISTS (SELECT 1 FROM Events e JOIN EventTypes t ON t.TypeId = e.TypeId
-                    WHERE t.Provider = 'DirectComposition' AND t.Launcher = 0 AND t.EventId IN (1, 30) AND e.Qpc <= $qpc)
-                    OR EXISTS (SELECT 1 FROM GraphicsObjects WHERE Kind = 'CompositionResource' AND KnownFromQpc <= $qpc)
-            FROM SessionInfo
-            """, ("$qpc", snapshot.EndQpc)))
+        var status = ReadSnapshotTime(connection, transaction, snapshot.ProcessId, snapshot.CreationTimeFileTime,
+            snapshot.QpcFrequency, snapshot.EndQpc) switch
         {
-            using var reader = command.ExecuteReader();
-            if (!reader.Read()) throw new InvalidDataException("The session file has no session record.");
-            var status = reader.GetInt64(0) != snapshot.ProcessId || reader.IsDBNull(1) ||
-                ParseUtc(reader.GetString(1)).ToFileTimeUtc() != snapshot.CreationTimeFileTime
-                    ? SnapshotCompositionStatus.DifferentProcess
-                : reader.GetString(2) != "Live" || reader.IsDBNull(3) ||
-                    reader.GetInt64(3) != snapshot.QpcFrequency ? SnapshotCompositionStatus.DifferentClock
-                : reader.IsDBNull(4) || snapshot.EndQpc < reader.GetInt64(4) ? SnapshotCompositionStatus.OutsideRecording
-                : !reader.IsDBNull(5) && snapshot.EndQpc < reader.GetInt64(5) ? SnapshotCompositionStatus.HistoryTrimmed
-                : !reader.GetBoolean(6) ? SnapshotCompositionStatus.NoEvents : SnapshotCompositionStatus.Available;
-            SessionQueries.Report(command, 1);
-            if (status != SnapshotCompositionStatus.Available) return new(status, snapshot.EndQpc);
-        }
-        return new(SnapshotCompositionStatus.Available, snapshot.EndQpc,
-            ReadComposition(connection, transaction, cancellationToken, snapshot.EndQpc));
+            SnapshotTime.Recorded => HasCompositionEvents(connection, transaction, snapshot.EndQpc)
+                ? SnapshotCompositionStatus.Available : SnapshotCompositionStatus.NoEvents,
+            SnapshotTime.DifferentProcess => SnapshotCompositionStatus.DifferentProcess,
+            SnapshotTime.DifferentClock => SnapshotCompositionStatus.DifferentClock,
+            SnapshotTime.HistoryTrimmed => SnapshotCompositionStatus.HistoryTrimmed,
+            _ => SnapshotCompositionStatus.OutsideRecording
+        };
+        return new(status, snapshot.EndQpc, status == SnapshotCompositionStatus.Available
+            ? ReadComposition(connection, transaction, cancellationToken, snapshot.EndQpc) : null);
+    }
+
+    private static bool HasCompositionEvents(SqliteConnection connection, SqliteTransaction transaction, long atQpc)
+    {
+        using var command = Command(connection, transaction, """
+            SELECT EXISTS (SELECT 1 FROM Events e JOIN EventTypes t ON t.TypeId = e.TypeId
+                    WHERE t.Provider = 'DirectComposition' AND t.Launcher = 0 AND t.EventId IN (1, 30) AND e.Qpc <= $qpc)
+                OR EXISTS (SELECT 1 FROM GraphicsObjects WHERE Kind = 'CompositionResource' AND KnownFromQpc <= $qpc)
+            """, ("$qpc", atQpc));
+        var has = (long)command.ExecuteScalar()! != 0;
+        SessionQueries.Report(command, 1);
+        return has;
     }
 
     private static bool HasCompositionViews(SqliteConnection connection, SqliteTransaction transaction) =>
