@@ -225,6 +225,7 @@ _Check_return_ HRESULT CCoreServices::FlushActualThemeChanges(bool globalChange)
     // siblings or change their theme, so resolve and recheck each entry at delivery.
     std::vector<xref::weakref_ptr<CDependencyObject>> pending;
     pending.swap(m_pendingActualThemeChanges);
+    HRESULT firstFailure = S_OK;
     for (const auto& weak : pending)
     {
         const auto element = weak.lock();
@@ -248,13 +249,18 @@ _Check_return_ HRESULT CCoreServices::FlushActualThemeChanges(bool globalChange)
             oldValue.Set(static_cast<ElementTheme>(previous), KnownTypeIndex::ElementTheme);
             newValue.Set(static_cast<ElementTheme>(current), KnownTypeIndex::ElementTheme);
             previous = current;
-            IFC_RETURN(element->NotifyPropertyChanged(PropertyChangedParams(
+            const HRESULT result = element->NotifyPropertyChanged(PropertyChangedParams(
                 MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::FrameworkElement_ActualTheme),
-                oldValue, newValue)));
+                oldValue, newValue));
+            // The batch has already been detached. Finish it even if a callback fails.
+            if (FAILED(result) && SUCCEEDED(firstFailure))
+            {
+                firstFailure = result;
+            }
         }
     }
 
-    return S_OK;
+    return firstFailure;
 }
 
 _Check_return_ HRESULT CDependencyObject::NotifyThemeChangedCore(_In_ Theme theme, bool forceRefresh)
