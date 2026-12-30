@@ -4,9 +4,11 @@ using Microsoft.Build.Evaluation;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
 using Win8Xaml.CompilerProxies;
 
 namespace UnitTests
@@ -29,10 +31,17 @@ namespace UnitTests
         // are imported, as an app's project file would set them.
         private static string Evaluate(params string[] properties)
         {
-            return EvaluateProject(project => project.GetPropertyValue("EnableWin32Codegen"), properties);
+            return WithProject(projectPath =>
+            {
+                using (var collection = new ProjectCollection())
+                {
+                    var project = new Project(projectPath, null, null, collection);
+                    return project.GetPropertyValue("EnableWin32Codegen");
+                }
+            }, properties);
         }
 
-        private static T EvaluateProject<T>(Func<Project, T> read, params string[] properties)
+        private static T WithProject<T>(Func<string, T> read, params string[] properties)
         {
             Assert.IsTrue(File.Exists(TargetsPath), "Targets file not found: " + TargetsPath);
 
@@ -53,11 +62,7 @@ namespace UnitTests
             File.WriteAllText(projectPath, projectXml);
             try
             {
-                using (var collection = new ProjectCollection())
-                {
-                    var project = new Project(projectPath, null, null, collection);
-                    return read(project);
-                }
+                return read(projectPath);
             }
             finally
             {
@@ -113,11 +118,33 @@ namespace UnitTests
             Assert.AreEqual("true", Evaluate());
         }
 
-        private static string[] FeatureControlFlags(params string[] properties)
+        // Evaluates the targets with MSBuild.exe and returns the property and the flags passed to the compiler.
+        private static string EvaluateTypedEnumFlag(out string[] flags, params string[] properties)
         {
-            return EvaluateProject(
-                project => project.GetItems("XamlFeatureControlFlags").Select(item => item.EvaluatedInclude).ToArray(),
-                properties);
+            string json = WithProject(projectPath =>
+            {
+                var psi = new ProcessStartInfo(CopyToOutputTargetsTests.FindMSBuild(),
+                    $"\"{projectPath}\" /nologo /noautoresponse /nr:false -getProperty:EnableTypedEnumCreateFromString -getItem:XamlFeatureControlFlags")
+                {
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    CreateNoWindow = true,
+                };
+                using (Process process = Process.Start(psi))
+                {
+                    string output = process.StandardOutput.ReadToEnd();
+                    process.WaitForExit();
+                    Assert.AreEqual(0, process.ExitCode, output);
+                    return output;
+                }
+            }, properties);
+
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                flags = document.RootElement.GetProperty("Items").GetProperty("XamlFeatureControlFlags").EnumerateArray()
+                    .Select(item => item.GetProperty("Identity").GetString()).ToArray();
+                return document.RootElement.GetProperty("Properties").GetProperty("EnableTypedEnumCreateFromString").GetString();
+            }
         }
 
         // GH #7633: typed enum values from the generated C# CreateFromString are opt-in. A project that doesn't set
@@ -125,15 +152,16 @@ namespace UnitTests
         [TestMethod]
         public void EnableTypedEnumCreateFromString_Default_IsOffAndNotPassed()
         {
-            Assert.AreEqual("false", EvaluateProject(project => project.GetPropertyValue("EnableTypedEnumCreateFromString")));
-            CollectionAssert.DoesNotContain(FeatureControlFlags(), "EnableTypedEnumCreateFromString");
-            CollectionAssert.DoesNotContain(FeatureControlFlags("EnableTypedEnumCreateFromString=false"), "EnableTypedEnumCreateFromString");
+            Assert.AreEqual("false", EvaluateTypedEnumFlag(out string[] flags));
+            CollectionAssert.DoesNotContain(flags, "EnableTypedEnumCreateFromString");
+            Assert.AreEqual("false", EvaluateTypedEnumFlag(out flags, "EnableTypedEnumCreateFromString=false"));
+            CollectionAssert.DoesNotContain(flags, "EnableTypedEnumCreateFromString");
         }
 
         [TestMethod]
         public void EnableTypedEnumCreateFromString_True_IsPassedAsFeatureControlFlag()
         {
-            string[] flags = FeatureControlFlags("EnableTypedEnumCreateFromString=true");
+            Assert.AreEqual("true", EvaluateTypedEnumFlag(out string[] flags, "EnableTypedEnumCreateFromString=true"));
             CollectionAssert.Contains(flags, "EnableTypedEnumCreateFromString");
 
             // The compiler parses each item with Enum.TryParse<FeatureCtrlFlags>; an unknown name is a build error.

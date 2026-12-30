@@ -24,7 +24,7 @@ namespace UnitTests
             }
         }
 
-        private static string FindMSBuild()
+        internal static string FindMSBuild()
         {
             string vsInstallDir = Environment.GetEnvironmentVariable("VSINSTALLDIR");
             if (string.IsNullOrEmpty(vsInstallDir))
