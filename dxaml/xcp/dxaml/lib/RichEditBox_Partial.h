@@ -69,6 +69,9 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetLinguisticAlternativesAsyncImpl(_Outptr_ wf::IAsyncOperation<wfc::IVectorView<HSTRING>*>** ppReturnValue);
 
+        _Check_return_ HRESULT GetRangeAsBlocksImpl(INT startPosition, INT endPosition, _Outptr_ wfc::IVector<xaml_docs::Block*>** ppReturnValue);
+        _Check_return_ HRESULT ReplaceRangeWithBlocksImpl(INT startPosition, INT endPosition, _In_ wfc::IIterable<xaml_docs::Block*>* pBlocks);
+
         ctl::ComPtr<RichEditBoxTextChangingEventArgs> m_textChangingEventArgs;
         ctl::ComPtr<RichEditBoxSelectionChangingEventArgs> m_selectionChangingEventArgs;
 

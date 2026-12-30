@@ -18,7 +18,26 @@
 #else
 #define FEATURE_HEADERPLACEMENT_OVERRIDE
 #endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi) 
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE override
+#else
+#define FEATURE_EXPERIMENTALAPI_OVERRIDE
+#endif
 #define __RichEditBox_GUID "a2752cbb-f8d0-46f1-96d1-9c900da05b12"
+
+#pragma region forwarders
+namespace ctl
+{
+    template<typename impl_type>
+    class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi, impl_type> final
+        : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi, impl_type>
+    {
+        impl_type* This() { return this->This_helper<impl_type>(); }
+        IFACEMETHOD(GetRangeAsBlocks)(INT startPosition, INT endPosition, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Block*>** ppReturnValue) override { return This()->GetRangeAsBlocks(startPosition, endPosition, ppReturnValue); }
+        IFACEMETHOD(ReplaceRangeWithBlocks)(INT startPosition, INT endPosition, _In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::Documents::Block*>* pBlocks) override { return This()->ReplaceRangeWithBlocks(startPosition, endPosition, pBlocks); }
+    };
+}
+#pragma endregion
 
 namespace DirectUI
 {
@@ -32,6 +51,9 @@ namespace DirectUI
         public DirectUI::Control
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBox
         , public ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ctl::forwarder_holder< ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi, RichEditBoxGenerated >
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
         , public ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement
 #endif
@@ -43,6 +65,9 @@ namespace DirectUI
         BEGIN_INTERFACE_MAP(RichEditBoxGenerated, DirectUI::Control)
             INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichEditBox)
             INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::ITelemetryCollectionPriv)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_ExperimentalApi)
+#endif
 #if WI_IS_FEATURE_PRESENT(Feature_HeaderPlacement)
             INTERFACE_ENTRY(RichEditBoxGenerated, ABI::Microsoft::UI::Xaml::Controls::IRichEditBoxFeature_HeaderPlacement)
 #endif
@@ -171,6 +196,12 @@ namespace DirectUI
 
         // Methods.
         IFACEMETHOD(GetLinguisticAlternativesAsync)(_Outptr_ ABI::Windows::Foundation::IAsyncOperation<ABI::Windows::Foundation::Collections::IVectorView<HSTRING>*>** ppReturnValue) override;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE GetRangeAsBlocks(INT startPosition, INT endPosition, _Outptr_ ABI::Windows::Foundation::Collections::IVector<ABI::Microsoft::UI::Xaml::Documents::Block*>** ppReturnValue);
+#endif
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT STDMETHODCALLTYPE ReplaceRangeWithBlocks(INT startPosition, INT endPosition, _In_ ABI::Windows::Foundation::Collections::IIterable<ABI::Microsoft::UI::Xaml::Documents::Block*>* pBlocks);
+#endif
 
 
     protected:

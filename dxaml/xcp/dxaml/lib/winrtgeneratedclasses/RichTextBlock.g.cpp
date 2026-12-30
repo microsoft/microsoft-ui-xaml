@@ -38,6 +38,12 @@ HRESULT DirectUI::RichTextBlockGenerated::QueryInterfaceImpl(_In_ REFIID iid, _O
     {
         *ppObject = static_cast<ABI::Microsoft::UI::Xaml::Controls::IRichTextBlock*>(this);
     }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+    else if (InlineIsEqualGUID(iid, __uuidof(ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFeature_ExperimentalApi)) && Feature_ExperimentalApi::IsEnabled())
+    {
+        *ppObject = ctl::interface_cast<ABI::Microsoft::UI::Xaml::Controls::IRichTextBlockFeature_ExperimentalApi>(this);
+    }
+#endif
     else
     {
         RRETURN(DirectUI::FrameworkElement::QueryInterfaceImpl(iid, ppObject));
@@ -539,6 +545,26 @@ Cleanup:
     }
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichTextBlockGenerated::CopyToDocument(_In_ ABI::Microsoft::UI::Text::ITextDocument* pDocument)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichTextBlock_CopyToDocument", 0);
+    }
+    ARG_NOTNULL(pDocument, "document");
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichTextBlock*>(this)->CopyToDocumentImpl(pDocument));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichTextBlock_CopyToDocument", hr);
+    }
+    RRETURN(hr);
+}
+#endif
 IFACEMETHODIMP DirectUI::RichTextBlockGenerated::GetPositionFromPoint(ABI::Windows::Foundation::Point point, _Outptr_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer** ppReturnValue)
 {
     HRESULT hr = S_OK;
@@ -558,6 +584,26 @@ Cleanup:
     }
     RRETURN(hr);
 }
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+_Check_return_ HRESULT STDMETHODCALLTYPE DirectUI::RichTextBlockGenerated::LoadFromDocument(_In_ ABI::Microsoft::UI::Text::ITextDocument* pDocument)
+{
+    HRESULT hr = S_OK;
+    if (EventEnabledApiFunctionCallStart())
+    {
+        XamlTelemetry::PublicApiCall(true, reinterpret_cast<uint64_t>(this), "RichTextBlock_LoadFromDocument", 0);
+    }
+    ARG_NOTNULL(pDocument, "document");
+    IFC(CheckThread());
+    IFC(DefaultStrictApiCheck(this));
+    IFC(static_cast<RichTextBlock*>(this)->LoadFromDocumentImpl(pDocument));
+Cleanup:
+    if (EventEnabledApiFunctionCallStop())
+    {
+        XamlTelemetry::PublicApiCall(false, reinterpret_cast<uint64_t>(this), "RichTextBlock_LoadFromDocument", hr);
+    }
+    RRETURN(hr);
+}
+#endif
 IFACEMETHODIMP DirectUI::RichTextBlockGenerated::Select(_In_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer* pStart, _In_ ABI::Microsoft::UI::Xaml::Documents::ITextPointer* pEnd)
 {
     HRESULT hr = S_OK;
