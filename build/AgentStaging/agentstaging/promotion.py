@@ -166,10 +166,54 @@ def promoted_commits(commits, ejected=()):
             if c.kind != "sync" and i not in dropped and not (c.pr and c.pr in ejected)]
 
 
-def build_manifest(lkg, commits, main_reverts, now=None):
+MAX_TITLE_LENGTH = 120
+OTHER_AREA = "Other"
+
+
+def _plural(n, word):
+    return f"{n} {word}{'' if n == 1 else 's'}"
+
+
+def promotion_title(cut_at, prs, area_names=None):
+    """`[Agent batch] <date>: <areas by PR count> - <N PRs>`, or the PR's own title for a single-PR batch."""
+    prefix = f"[Agent batch] {cut_at.strftime('%Y-%m-%d')}"
+    changes = [p for p in prs if p.get("kind") != "revert"]
+    reverts = len(prs) - len(changes)
+    count = _plural(len(changes), "PR") + (f", {_plural(reverts, 'revert')}" if reverts else "")
+    if len(changes) == 1 and not reverts:
+        title = f"{prefix}: {changes[0]['title']}"
+        return title if len(title) <= MAX_TITLE_LENGTH else title[:MAX_TITLE_LENGTH - 1].rstrip() + "…"
+    if not changes:
+        return f"{prefix}: {count}"
+    names = area_names or {}
+    counts = {}
+    for p in changes:
+        for area in p.get("areas") or [OTHER_AREA]:
+            name = names.get(area, area)
+            counts[name] = counts.get(name, 0) + 1
+    ordered = sorted(counts, key=lambda n: (n == OTHER_AREA, -counts[n], n))
+    if ordered == [OTHER_AREA]:
+        return f"{prefix}: {count}"
+    title = ""
+    for shown in range(1, len(ordered) + 1):
+        rest = len(ordered) - shown
+        more = f" +{rest} more {'area' if rest == 1 else 'areas'}" if rest else ""
+        text = f"{prefix}: {', '.join(f'{n} ({counts[n]})' for n in ordered[:shown])}{more} - {count}"
+        if title and len(text) > MAX_TITLE_LENGTH:
+            break
+        title = text
+    return title
+
+
+def build_manifest(lkg, commits, main_reverts, now=None, area_owners=None, authors=None):
+    """`authors` maps a PR number to the GitHub logins that wrote it (PR author and `PR-Owner:`); `area_owners`
+    (.github/area-owners.yml) gives each PR's areas from its files."""
+    from . import area_tests
+
     lkg = _as(LkgRecord, lkg)
     cut_at = now or (_dt(lkg.createdAt) if lkg.createdAt else datetime.now(timezone.utc))
     cut_at = cut_at.astimezone(timezone.utc)
+    authors = authors or {}
 
     raw = list(commits)
     prs = []
@@ -179,11 +223,17 @@ def build_manifest(lkg, commits, main_reverts, now=None):
         by_sha[c.sha] = c.pr
         if c.kind == "sync":
             continue
-        entry = {"pr": c.pr, "title": c.title, "owner": c.owner or c.author, "agent": c.agent,
-                 "model": c.model, "tests": list(c.tests), "kind": c.kind}
+        logins = list(authors.get(c.pr) or [])
+        entry = {"pr": c.pr, "title": c.title, "owner": c.owner or (logins[0] if logins else c.author),
+                 "agent": c.agent, "model": c.model, "tests": list(c.tests), "kind": c.kind, "authors": logins}
         if isinstance(item, dict) and item.get("areas"):
             entry["areas"] = list(item["areas"])
+        elif area_owners and c.files:
+            entry["areas"] = area_tests.areas_for_files(c.files, area_owners)
         prs.append(entry)
+    area_names = {a["id"]: a.get("name") or a["id"] for a in (area_owners or {}).get("areas") or []
+                  if any(a["id"] in p.get("areas", []) for p in prs)}
+    batch_authors = sorted({login for p in prs for login in p["authors"]}, key=str.lower)
 
     reverted = set()
     for r in main_reverts or []:
@@ -201,7 +251,9 @@ def build_manifest(lkg, commits, main_reverts, now=None):
         "createdAt": utc_iso(cut_at),
         "prs": prs,
         "revertedOnMain": sorted(reverted),
-        "title": f"[Agent batch] {cut_at.strftime('%Y-%m-%d')} ({len(prs)} PRs)",
+        "areaNames": area_names,
+        "authors": batch_authors,
+        "title": promotion_title(cut_at, prs, area_names),
     }
 
 
@@ -229,11 +281,16 @@ def render_pr_body(manifest):
         "| PR | Title | Owner | Agent | Model | Areas | Tests |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
+    names = manifest.get("areaNames") or {}
     for p in manifest["prs"]:
+        areas = ", ".join(names.get(a, a) for a in p.get("areas", []))
         lines.append(
             f"| #{p['pr']} | {_cell(p['title'])} | {_cell(p['owner'])} | {_cell(p['agent'])} | {_cell(p['model'])} "
-            f"| {_cell(', '.join(p.get('areas', [])))} | {_cell(', '.join(p.get('tests', [])))} |"
+            f"| {_cell(areas)} | {_cell(', '.join(p.get('tests', [])))} |"
         )
+    if manifest.get("authors"):
+        lines += ["", "Authors of the included PRs are requested as reviewers to confirm their changes; their approvals "
+                      "do not count toward the 2 required approvals."]
     if manifest.get("revertedOnMain"):
         lines += ["", "Reverted on main and not re-landed: " + ", ".join(f"#{p}" for p in manifest["revertedOnMain"])]
     if manifest.get("conflictsWithMain"):

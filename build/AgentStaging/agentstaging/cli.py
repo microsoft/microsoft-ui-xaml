@@ -785,6 +785,80 @@ def promotion_reviewers(commits, area_owners, exclude=()):
     return out[:MAX_PROMOTION_REVIEWERS]
 
 
+BOT_LOGINS = {"copilot", "github-actions"}
+MAX_AUTHOR_REVIEWERS = 10
+
+
+def _is_bot(login):
+    login = str(login or "").lower()
+    return login.endswith("[bot]") or login in BOT_LOGINS
+
+
+def promotion_authors(github, commits, exclude=()):
+    """{PR: GitHub logins that wrote it}: its `PR-Owner:` and the staging PR's author, without bots or the automation's
+    own account. Without GitHub (dry run, or the PR can't be read) only the trailer is used."""
+    excluded = {str(e).lower() for e in exclude if e}
+    out = {}
+    for c in commits:
+        if not c.pr:
+            continue
+        logins = [c.owner] if c.owner else []
+        if github is not None:
+            try:
+                logins.append(((github.get_pr(c.pr) or {}).get("user") or {}).get("login") or "")
+            except Exception as error:  # the trailer, if any, still names the author
+                print(f"##vso[task.logissue type=warning]could not read the author of #{c.pr}: {str(error)[:200]}")
+        kept = []
+        for login in logins:
+            if login and not _is_bot(login) and login.lower() not in excluded \
+                    and login.lower() not in {k.lower() for k in kept}:
+                kept.append(login)
+        if kept:
+            out[c.pr] = kept
+    return out
+
+
+def promotion_review_requests(authors, experts):
+    """Authors of the promoted PRs first (at most MAX_AUTHOR_REVIEWERS, so area experts, whose approvals are the ones
+    that count, always get slots), then the experts, within GitHub's reviewer limit."""
+    lowered = {a.lower() for a in authors}
+    picked = list(authors[:MAX_AUTHOR_REVIEWERS]) + [e for e in experts if e.lower() not in lowered]
+    return picked[:MAX_PROMOTION_REVIEWERS]
+
+
+def _request_promotion_reviewers(github, number, reviewers):
+    """Request all reviewers at once; when GitHub refuses the batch (e.g. an author without repository access),
+    request them one by one so everyone else is still requested."""
+    if not reviewers:
+        return
+    try:
+        github.request_reviewers(number, reviewers)
+        return
+    except Exception:
+        pass
+    for login in reviewers:
+        try:
+            github.request_reviewers(number, [login])
+        except Exception as error:
+            print(f"##vso[task.logissue type=warning]could not request @{login} on promotion PR #{number}: "
+                  f"{str(error)[:200]}")
+
+
+def _notify_promotion_authors(github, number, manifest):
+    """Tell each promoted PR's authors on their own PR (GitHub emails the mention) that it is in promotion PR #N."""
+    for p in manifest["prs"]:
+        if not p.get("pr") or not p.get("authors"):
+            continue
+        body = (" ".join("@" + a for a in p["authors"]) + f" your change #{p['pr']} is included in promotion PR "
+                f"#{number} ({manifest['title']}) to `{MAIN_BRANCH}`. You are requested as a reviewer there: please "
+                "check that your change looks right and comment on that PR if anything is wrong. Approvals from authors "
+                "of the promoted PRs do not count toward its 2 required approvals.")
+        try:
+            github.create_comment(p["pr"], body)
+        except Exception as error:
+            print(f"##vso[task.logissue type=warning]could not notify the authors of #{p['pr']}: {str(error)[:200]}")
+
+
 def github_login(github):
     try:
         return (github.http.request("GET", f"{github.api}/user") or {}).get("login", "")
@@ -867,7 +941,11 @@ def cmd_promotion_cut(args):
         _alert_if_promotion_stale(args, store, state, merged, records, now, reason)
         return 0
     commits = promotion.promoted_commits(window_commits, ejected)
-    manifest = promotion.build_manifest(latest, commits, [])
+    github = None if args.dry_run else _clients(args)[0]
+    me = github_login(github) if github is not None else ""
+    authors = promotion_authors(github, commits, exclude={me})
+    area_owners = config.load_area_owners()
+    manifest = promotion.build_manifest(latest, commits, [], area_owners=area_owners, authors=authors)
     # The branch is the LKG with main merged in (first parent the LKG), so the PR diff is exactly what staging adds;
     # on a conflict it is the LKG itself and the PR a draft until an owner resolves it.
     head = latest.sha
@@ -878,15 +956,15 @@ def cmd_promotion_cut(args):
                     f"Merge {MAIN_BRANCH} into promotion of {latest.tag}").strip()
     body = promotion.render_pr_body(manifest)
     record = {"branch": manifest["branch"], "lkgTag": latest.tag, "lkgSha": latest.sha, "state": "open",
-              "openedAt": utc_iso(now), "attempts": 0, "manifest": manifest}
+              "openedAt": utc_iso(now), "attempts": 0, "manifest": manifest, "authors": manifest["authors"]}
     if conflicts:
         # The cut already reports these files; the monitor's refresh would only report them again.
         record.update(conflictsWithMain=conflicts, refreshStopped=True)
     if args.dry_run:
         print(f"[dry-run] push {head} to refs/heads/{manifest['branch']}")
+        print(manifest["title"])
         print(body)
         return 0
-    github, _, _ = _clients(args)
     _git("push", "origin", f"{head}:refs/heads/{manifest['branch']}")
     pr = github.create_pr(head=manifest["branch"], base=MAIN_BRANCH, title=manifest["title"], body=body,
                           draft=bool(conflicts))
@@ -894,9 +972,9 @@ def cmd_promotion_cut(args):
     record["expectedHeadSha"] = head
     store.create("promotions", manifest["branch"], record)
     github.add_labels(pr["number"], ["promotion"])
-    reviewers = promotion_reviewers(commits, config.load_area_owners(), exclude={github_login(github)})
-    if reviewers:
-        github.request_reviewers(pr["number"], reviewers)
+    experts = promotion_reviewers(commits, area_owners, exclude={me, *manifest["authors"]})
+    _request_promotion_reviewers(github, pr["number"], promotion_review_requests(manifest["authors"], experts))
+    _notify_promotion_authors(github, pr["number"], manifest)
     for key in recut_keys:
         store.update("promotions", key, lambda v: dict(v, recutDone=True))
     return 0
@@ -965,6 +1043,7 @@ def cmd_promotion_monitor(args):
             record = store.get("promotions", key).value
         pr_view = {"number": record["pr"], "approvals": github.list_approval_reviews(record["pr"]),
                    "requiredApprovals": 2, "draft": bool(pr.get("draft")),
+                   "batchAuthors": record.get("authors") or (record.get("manifest") or {}).get("authors") or [],
                    "requiredChecks": list(executor.owners.get("promotionRequiredChecks") or []),
                    "unresolvedThreads": _unresolved_threads(github, record["pr"]),
                    "mergeable": pr.get("mergeable"), "headSha": pr["head"]["sha"],

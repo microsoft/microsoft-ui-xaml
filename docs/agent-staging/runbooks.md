@@ -55,6 +55,14 @@ with `main` are pushed to it.
   title merely mentions. It is not bounded by `git merge-base`:
   after a sync and a true-merged promotion, `main` and staging have several merge bases and the older one would list
   already promoted PRs again.
+- **Title:** `[Agent batch] <date>: <areas by PR count> - <N PRs>` (for example `[Agent batch] 2026-12-30: XAML
+  Compiler (4), TreeView (1) +1 more area - 6 PRs, 1 revert`), with area names from `.github/area-owners.yml` and
+  files no area owns counted as *Other*; a single-PR batch uses that PR's title.
+- **Reviewers and authors:** the authors of each promoted PR (its `PR-Owner:` trailer and the staging PR's GitHub
+  author, without bots or the automation's account) are requested as reviewers first (at most 10), then the area
+  experts. Each promoted PR gets a comment that @mentions its authors with a link to the promotion PR, so GitHub
+  emails them. Approvals from these authors do not count toward the 2 required approvals; the monitor's status
+  comment lists them as not counted.
 - **Branch:** `promote/<ts>` is a merge commit with first parent the LKG and second parent the current `main` head
   ("Merge main into promotion of <tag>"), pushed by the cut. The PR's *Files changed* is then exactly what the batch
   adds to `main`; GitHub does not replay main's own PRs or report false conflicts from an older merge base. The

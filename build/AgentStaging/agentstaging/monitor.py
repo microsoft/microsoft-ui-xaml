@@ -4,7 +4,8 @@
 `reruns` {buildId: count}, `classified` ["buildId:attempt:result"], `reminded`, `escalated`, `promotion`
 (the promotion.on_promotion_failure record), optional `mainStatus`, and `amendments`/`amendedAt` from
 `/promotion amend` (promotion.amend). `pr["approvals"]` holds logins or {login, submittedAt}; after an amendment only
-approvals submitted after it count. `pr["unresolvedThreads"]` (None when unreadable), `pr["requiredChecks"]` (from
+approvals submitted after it count, and approvals from `pr["batchAuthors"]` (authors of the promoted PRs) never
+count. `pr["unresolvedThreads"]` (None when unreadable), `pr["requiredChecks"]` (from
 pipeline-owners.json `promotionRequiredChecks`) and `pr["draft"]` gate the merge. monitor_step never pushes; the
 caller's refresh with main (cli.cmd_promotion_monitor) is the only push and is recorded as an amendment.
 """
@@ -63,12 +64,16 @@ def _time(text):
 
 
 def _approvals(pr, amended_at):
-    """Distinct approving logins; after an amendment only approvals submitted after it count."""
+    """Distinct approving logins; after an amendment only approvals submitted after it count, and the authors of the
+    promoted PRs never count (they review their own changes)."""
+    authors = {str(a).lower() for a in pr.get("batchAuthors") or []}
     out = set()
     for approval in pr.get("approvals") or []:
         login, at = ((approval.get("login"), approval.get("submittedAt")) if isinstance(approval, dict)
                      else (approval, None))
         if amended_at and (not at or _time(at) <= _time(amended_at)):
+            continue
+        if str(login).lower() in authors:
             continue
         out.add(str(login).lower())
     return out
@@ -174,6 +179,11 @@ def monitor_step(pr, runs, record, now):
                      "before it no longer count).")
     else:
         notes.append(f"Approvals {len(approvals)}/{required}.")
+    authors = {str(x).lower() for x in pr.get("batchAuthors") or []}
+    not_counted = sorted({str(x.get("login") if isinstance(x, dict) else x) for x in pr.get("approvals") or []
+                          if str(x.get("login") if isinstance(x, dict) else x).lower() in authors}, key=str.lower)
+    if not_counted:
+        notes.append("Not counted (authors of promoted PRs): " + ", ".join("@" + x for x in not_counted) + ".")
 
     # A skipped check did not apply to this PR (e.g. staging-merge-gate, whose job only runs for staging PRs but is
     # also triggered by reviews on main PRs). Any other non-success conclusion, including pending, still blocks.

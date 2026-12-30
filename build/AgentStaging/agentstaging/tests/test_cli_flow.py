@@ -1060,6 +1060,40 @@ class PromotionReviewerTests(unittest.TestCase):
         self.assertEqual(cli.promotion_reviewers(commits, area_owners, exclude={"coredev"}),
                          ["Shared", "navdev"])
 
+    def test_authors_come_from_the_trailer_and_the_staging_pr_without_bots_or_the_automation(self):
+        from agentstaging.models import StagingCommit
+
+        class GitHub:
+            def get_pr(self, number):
+                if number == 3:
+                    raise RuntimeError("404")
+                return {"user": {"login": {1: "Dev-A", 2: "copilot-swe-agent[bot]", 4: "automation"}[number]}}
+
+        commits = [StagingCommit(sha="1", pr=1, owner="dev-a"), StagingCommit(sha="2", pr=2, owner="dev-b"),
+                   StagingCommit(sha="3", pr=3, owner="dev-c"), StagingCommit(sha="4", pr=4),
+                   StagingCommit(sha="5", pr=0)]
+        self.assertEqual(cli.promotion_authors(GitHub(), commits, exclude={"Automation"}),
+                         {1: ["dev-a"], 2: ["dev-b"], 3: ["dev-c"]})
+        self.assertEqual(cli.promotion_authors(None, commits), {1: ["dev-a"], 2: ["dev-b"], 3: ["dev-c"]})
+
+    def test_authors_are_requested_first_but_leave_room_for_area_experts(self):
+        authors = [f"a{i}" for i in range(12)]
+        picked = cli.promotion_review_requests(authors, ["A0", "e1", "e2", "e3", "e4", "e5", "e6"])
+        self.assertEqual(picked, authors[:10] + ["e1", "e2", "e3", "e4", "e5"])
+
+    def test_a_refused_reviewer_does_not_block_the_others(self):
+        class GitHub:
+            requested = []
+
+            def request_reviewers(self, number, reviewers):
+                if "outsider" in reviewers:
+                    raise RuntimeError("422 not a collaborator")
+                self.requested += reviewers
+
+        github = GitHub()
+        cli._request_promotion_reviewers(github, 9, ["dev-a", "outsider", "expert"])
+        self.assertEqual(github.requested, ["dev-a", "expert"])
+
 
 class ReviewPrepareTests(unittest.TestCase):
     def test_request_matches_cortex_contract(self):
@@ -1268,7 +1302,7 @@ class PromotionBranchTests(unittest.TestCase):
         self.merge(cli.MAIN_BRANCH, lkg1, "Merge pull request #500 from promote/old")
         self.promoted(lkg1)
         main_head = self.on(cli.MAIN_BRANCH, "m2.txt", "Main two (#901)")
-        self.on(cli.STAGING_BRANCH, "b.txt", "B (#102)")
+        self.on(cli.STAGING_BRANCH, "b.txt", "B (#102)", "PR-Owner: @dev-b")
         self.on(cli.STAGING_BRANCH, "c.txt", "C (#103)")
         git(self.repo, "revert", "--no-edit", "HEAD")
         git(self.repo, "commit", "-q", "--amend", "-m", 'Revert "C (#103)" (#104)')
@@ -1280,6 +1314,13 @@ class PromotionBranchTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         key, promo = self.open_promotion()
         self.assertEqual([p["pr"] for p in promo["manifest"]["prs"]], [102])
+        self.assertEqual(promo["authors"], ["dev-b"])
+        self.assertEqual(promo["manifest"]["title"], "[Agent batch] 2026-12-14: B (#102)")
+        requested = [c[1] for c in self.github.calls if c[0] == "request_reviewers"]
+        self.assertEqual(requested[0][1][0], "dev-b")
+        notes = [c[1] for c in self.github.calls if c[0] == "create_comment"]
+        self.assertEqual([n[0] for n in notes], [102])
+        self.assertTrue(notes[0][1].startswith("@dev-b your change #102 is included in promotion PR #1 "))
         head = self.origin_head(key)
         self.assertEqual(git(self.repo, "rev-list", "--parents", "-n", "1", head).split()[1:], [lkg2, main_head])
         self.assertEqual(git(self.repo, "log", "-1", "--format=%s", head), f"Merge main into promotion of {tag2}")

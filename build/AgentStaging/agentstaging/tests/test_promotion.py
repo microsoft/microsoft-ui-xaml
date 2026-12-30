@@ -154,7 +154,41 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(m["prs"][0]["owner"], "alice")
         self.assertEqual(m["prs"][1]["owner"], "carol")
         self.assertEqual(m["revertedOnMain"], [11])
-        self.assertEqual(m["title"], "[Agent batch] 2026-12-11 (2 PRs)")
+        self.assertEqual(m["title"], "[Agent batch] 2026-12-11: 2 PRs")
+
+    def test_title_names_the_areas_by_pr_count(self):
+        area_owners = {"areas": [
+            {"id": "P5", "name": "XAML Compiler", "paths": ["src/XamlCompiler/**"]},
+            {"id": "C1", "name": "Lists & Repeater", "paths": ["controls/dev/Repeater/**"]},
+            {"id": "C9", "name": "TreeView", "paths": ["controls/dev/TreeView/**"]}]}
+        commits = [StagingCommit(sha="1", pr=1, title="One (#1)", files=["src/XamlCompiler/a.cs"]),
+                   StagingCommit(sha="2", pr=2, title="Two (#2)", files=["src/XamlCompiler/b.cs"]),
+                   StagingCommit(sha="3", pr=3, title="Three (#3)", files=["controls/dev/TreeView/c.cpp"]),
+                   StagingCommit(sha="4", pr=4, title="Four (#4)", files=["docs/readme.md"]),
+                   StagingCommit(sha="5", pr=5, title='Revert "Two (#2)" (#5)', kind="revert",
+                                 files=["src/XamlCompiler/b.cs"])]
+        m = build_manifest(LKG, commits, [], now=utc("2026-12-11T02:30"), area_owners=area_owners)
+        self.assertEqual(m["title"], "[Agent batch] 2026-12-11: XAML Compiler (2), TreeView (1), Other (1) - 4 PRs, 1 revert")
+        self.assertEqual(m["areaNames"], {"P5": "XAML Compiler", "C9": "TreeView"})
+        self.assertIn("| #1 | One (#1) |  |  |  | XAML Compiler |", render_pr_body(m))
+
+        wide = {"areas": [{"id": f"A{i}", "name": f"Area number {i} with a long name", "paths": [f"a{i}/**"]}
+                          for i in range(6)]}
+        many = [StagingCommit(sha=str(i), pr=i, title=f"T{i}", files=[f"a{i}/x"]) for i in range(6)]
+        title = build_manifest(LKG, many, [], now=utc("2026-12-11T02:30"), area_owners=wide)["title"]
+        self.assertLessEqual(len(title), 120)
+        self.assertRegex(title, r"^\[Agent batch\] 2026-12-11: Area number 0 with a long name \(1\), .* \+\d more areas - 6 PRs$")
+
+    def test_single_pr_batch_uses_the_pr_title(self):
+        m = build_manifest(LKG, [StagingCommit(sha="1", pr=7, title="TreeView: raise DragOver (#7)")], [],
+                           now=utc("2026-12-11T02:30"))
+        self.assertEqual(m["title"], "[Agent batch] 2026-12-11: TreeView: raise DragOver (#7)")
+
+    def test_authors_are_listed_and_named_owner_when_there_is_no_trailer(self):
+        m = build_manifest(LKG, self.commits, [], now=utc("2026-12-11T02:30"), authors={11: ["dev-a"], 13: ["carol", "dev-b"]})
+        self.assertEqual([p["owner"] for p in m["prs"]], ["dev-a", "carol"])
+        self.assertEqual(m["authors"], ["carol", "dev-a", "dev-b"])
+        self.assertIn("their approvals do not count toward the 2 required approvals", render_pr_body(m))
 
     def test_render_body(self):
         body = render_pr_body(build_manifest(LKG, self.commits, [], now=utc("2026-12-11T02:30")))

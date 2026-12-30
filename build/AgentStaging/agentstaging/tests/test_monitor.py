@@ -220,6 +220,18 @@ class MonitorTests(unittest.TestCase):
         red = pr(approvals=["a", "b"], checks={"c": "success", "d": "failure"})
         self.assertNotIn("merge", types(monitor_step(red, good, {}, OPENED)))
 
+    def test_approvals_from_authors_of_promoted_prs_do_not_count(self):
+        good = [{"id": 77, "result": "succeeded", "status": "completed", "sourceVersion": "m1", "jobs": []}]
+        authored = pr(approvals=["a", {"login": "Dev-B", "submittedAt": "2026-12-15T04:00:00Z"}],
+                      checks={"c": "success"}, batchAuthors=["dev-b"])
+        actions = monitor_step(authored, good, {}, OPENED)
+        self.assertNotIn("merge", types(actions))
+        summary = next(a["summary"] for a in actions if a["type"] == "update-status-comment")
+        self.assertIn("Approvals 1/2.", summary)
+        self.assertIn("Not counted (authors of promoted PRs): @Dev-B.", summary)
+        self.assertIn("merge", types(monitor_step(pr(approvals=["a", "dev-b", "c"], checks={"c": "success"},
+                                                     batchAuthors=["dev-b"]), good, {}, OPENED)))
+
     def test_no_run_based_action_without_a_merge_candidate(self):
         actions = monitor_step(pr(mergeCommitSha=""), [failed_run()], {}, OPENED)
         self.assertFalse({"rerun-failed-jobs", "update-promotion-record", "request-pr-validation", "merge"}
