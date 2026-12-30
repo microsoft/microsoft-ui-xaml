@@ -168,8 +168,8 @@ public static partial class SessionFile
                 + (SELECT COUNT(*) FROM sqlite_temp_master WHERE type = 'view' AND name = $name)
             """, transaction, ("$name", name)) > 0;
 
-    private static bool HasTable(SqliteConnection connection, string name) =>
-        Sql.Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name", null,
+    private static bool HasTable(SqliteConnection connection, string name, SqliteTransaction? transaction = null) =>
+        Sql.Scalar(connection, "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name", transaction,
             ("$name", name)) > 0;
 
     private static (string Where, List<(string Name, object? Value)> Parameters) GpuWhere(GpuView view, GpuFilter filter)

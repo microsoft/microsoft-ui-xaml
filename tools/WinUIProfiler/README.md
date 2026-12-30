@@ -1200,15 +1200,30 @@ step series: neither is known before its first observation. These are memory
 bytes, not GPU utilization. The display retains the newest 20,000 memory events
 and explicitly reports truncation, invalid observations and capture loss.
 
-The **Process GPU memory: known and unknown ownership** pie uses the app's
-last observed usage for the selected adapter, physical GPU and memory segment,
-not its budget or device-wide usage. Current resource/allocation links do not
-establish resident bytes at that observation's time, so all nonzero usage is
-shown as **unknown ownership**, with no known slice claimed. Allocation sizes
-are not subtracted from usage and shared textures are not counted per element.
-Missing usage and observed zero usage have distinct messages and no pie
-percentages. The total's observation time is displayed; this is not a claim
-of current usage between recorded changes.
+The **App-wide GPU memory usage** overview is independent of the timeline's
+adapter/physical-GPU/segment selection and element filters. It carries each
+recorded usage stream forward to the same recording cutoff and sums across
+recorded adapters and segments, rather than summing historical peaks. Its pie
+splits observed process usage into local, non-local and other recorded segments.
+A budget-only stream or a missing local/non-local segment on a recorded
+adapter/physical GPU makes the total unknown, not zero. Missing usage and zero
+usage have no pie percentages; loss and bounded-history warnings still apply.
+**All recorded adapters and memory segments** is the default timeline selection;
+individual selections remain useful for usage/budget diagnosis.
+
+**Known recorded GPU allocations** reads `GraphicsObjects` and `ElementTextures`
+in the same SQLite transaction as the overview. Its separate pie groups known
+allocation bytes into XAML-linked texture allocations and other recorded
+allocations. Lists show canonical allocation lifetime IDs, adapters, exact
+recorded bytes and observed texture/element links. Shared adapter allocations
+are counted once across textures/elements; recorded stops and handle-reuse ends
+are excluded at the cutoff. Unknown sizes and ambiguous allocation identities
+are listed separately without invented percentages. At most 10,000 allocation
+lifetimes are displayed, with partial totals explicitly labeled when bounded.
+An unended lifetime is not proof that an allocation remains alive or resident.
+This pie's denominator is **known recorded allocation bytes**, not process usage:
+recorded allocation sizes cannot be subtracted from resident usage to invent
+known/unknown ownership slices. Unrecorded allocation bytes remain unmeasurable.
 
 The tab's paged element/texture list reads `ElementTextures`. Select a row for
 the recorded element -> visual -> surface -> texture -> device allocation ->
@@ -1221,7 +1236,10 @@ element ownership. Shared allocation sizes must not be added per element.
 Filter by element or texture address, inspect an element in **Objects**, show
 other elements that used a texture address (which can be reused over time), or
 select the linked adapter's memory series. The tab refreshes live recordings
-while visible; **Refresh GPU data** rereads the file manually. Existing captures
+about every five seconds while visible; **Refresh now** immediately rereads the
+file without requesting target events or creating a snapshot. Saved recordings
+do not poll. Snapshot texture data stays anchored to the selected snapshot's
+capture interval rather than following live GPU-tab updates. Existing captures
 cannot recover instrumentation or bridge events that were never recorded.
 
 Three views link each UI element to the GPU resources it showed: element →

@@ -19,7 +19,8 @@ namespace WinUIProfiler.App.Views;
 public sealed record GpuLinkRow(string Key, string Element, string Surface, string Texture, string Adapter, string Bytes,
     IReadOnlyDictionary<string, object?> Fields);
 public sealed record GpuGraphNode(string Title, string Identity, string Detail, Visibility Connector);
-public sealed record GpuMemoryChoice(string Label, GpuMemorySeries Series)
+public sealed record GpuAllocationDisplayRow(string Summary, string Details);
+public sealed record GpuMemoryChoice(string Label, GpuMemorySeries? Series)
 {
     public override string ToString() => Label;
 }
@@ -33,6 +34,7 @@ public sealed partial class GpuView : UserControl
     private SessionSource? source;
     private CancellationTokenSource? read;
     private GpuMemoryReport? memory;
+    private GpuOverview? overview;
     private string? path;
     private GpuFilter filter = new();
     private int offset;
@@ -53,7 +55,7 @@ public sealed partial class GpuView : UserControl
         timer.Tick += (_, _) => { if (!reading) _ = RefreshAsync(); };
         Loaded += (_, _) => { loaded = true; Update(); };
         Unloaded += (_, _) => { loaded = false; timer.Stop(); read?.Cancel(); };
-        ActualThemeChanged += (_, _) => DrawMemory();
+        ActualThemeChanged += (_, _) => { DrawMemory(); DrawAttribution(); };
     }
 
     internal void SetSource(SessionSource value)
@@ -89,12 +91,14 @@ public sealed partial class GpuView : UserControl
             ElementFilter.Text = "";
             TextureFilter.Text = "";
             memory = null;
+            overview = null;
             MemorySeries.ItemsSource = null;
             Links.ItemsSource = null;
             PageStatus.Text = "";
             ReadError.IsOpen = false;
             Coverage.IsOpen = false;
             DrawMemory();
+            DrawAttribution();
             ShowLink(null);
         }
         timer.Stop();
@@ -102,6 +106,7 @@ public sealed partial class GpuView : UserControl
         if (source?.Live is true) timer.Start();
         Status.Text = path is null ? Text("GpuNoSession") : "";
         if (path is not null) _ = RefreshAsync();
+        else { DrawMemory(); DrawAttribution(); }
     }
 
     private async Task RefreshAsync()
@@ -127,7 +132,7 @@ public sealed partial class GpuView : UserControl
         {
             var result = await Task.Run(() =>
             {
-                var report = SessionFile.ReadGpuMemory(file, cancellationToken: cancellation.Token);
+                var report = SessionFile.ReadGpuOverview(file, cancellation.Token);
                 try
                 {
                     var links = SessionFile.ReadGpu(file, global::WinUIProfiler.Engine.Storage.GpuView.ElementTextures,
@@ -141,12 +146,15 @@ public sealed partial class GpuView : UserControl
                 }
             }, cancellation.Token);
             if (current != revision || cancellation.IsCancellationRequested) return;
-            memory = result.Memory;
-            var choices = memory.Series.Select(series => new GpuMemoryChoice(Format("GpuSeriesLabel", series.Adapter,
-                series.PhysicalAdapterIndex, Segment(series.MemorySegmentGroup)), series)).ToArray();
+            overview = result.Memory;
+            memory = overview.Memory;
+            DrawAttribution();
+            var choices = new[] { new GpuMemoryChoice(Text("GpuAllAdapters"), null) }.Concat(
+                memory.Series.Select(series => new GpuMemoryChoice(Format("GpuSeriesLabel", series.Adapter,
+                    series.PhysicalAdapterIndex, Segment(series.MemorySegmentGroup)), series))).ToArray();
             MemorySeries.ItemsSource = choices;
             MemorySeries.SelectedItem = choices.FirstOrDefault(choice => previousSeries is not null &&
-                choice.Series.Adapter == previousSeries.Adapter &&
+                choice.Series is not null && choice.Series.Adapter == previousSeries.Adapter &&
                 choice.Series.PhysicalAdapterIndex == previousSeries.PhysicalAdapterIndex &&
                 choice.Series.MemorySegmentGroup == previousSeries.MemorySegmentGroup) ?? choices.FirstOrDefault();
             DrawMemory();
@@ -180,6 +188,15 @@ public sealed partial class GpuView : UserControl
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or SqliteException or InvalidDataException)
         {
             if (current != revision) return;
+            memory = null;
+            overview = null;
+            MemorySeries.ItemsSource = null;
+            Links.ItemsSource = null;
+            total = 0;
+            PageStatus.Text = "";
+            DrawMemory();
+            DrawAttribution();
+            ShowLink(null);
             ReadError.Message = error.Message;
             ReadError.IsOpen = true;
         }
@@ -263,10 +280,14 @@ public sealed partial class GpuView : UserControl
         if (MemoryPlot is null) return;
         MemoryPlot.Children.Clear();
         var selected = (MemorySeries.SelectedItem as GpuMemoryChoice)?.Series;
-        DrawAttribution(selected);
+        var all = selected is null;
+        if (all && overview is not null) selected = new("", 0, 2, overview.Usage, []);
         var points = selected?.Usage.Concat(selected.Budget).ToArray() ?? [];
         MemoryEmpty.Visibility = points.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        MemorySummary.Text = selected is null ? "" : Format("GpuMemorySummary",
+        MemoryEmpty.Text = Text(all && overview?.Memory.Series.Count > 0 && overview.MissingUsageSeries > 0
+            ? "GpuAllMemoryEmpty" : "GpuMemoryEmpty/Text");
+        MemorySummary.Text = all && overview is not null ? Format("GpuAllMemorySummary",
+            overview.UsageBytes is { } sum ? Bytes(sum) : Text("GpuUnknown")) : selected is null ? "" : Format("GpuMemorySummary",
             selected.Usage.LastOrDefault() is { } usage ? Bytes(usage.Bytes) : Text("GpuUnknown"),
             selected.Budget.LastOrDefault() is { } budget ? Bytes(budget.Bytes) : Text("GpuUnknown"));
         if (points.Length == 0)
@@ -322,22 +343,86 @@ public sealed partial class GpuView : UserControl
         AutomationProperties.SetHelpText(MemorySummary, AutomationProperties.GetHelpText(MemoryPlot));
     }
 
-    private void DrawAttribution(GpuMemorySeries? selected)
+    private void DrawAttribution()
     {
-        var usage = selected?.Usage.LastOrDefault();
-        AttributionPie.Visibility = usage is { Bytes: > 0 } ? Visibility.Visible : Visibility.Collapsed;
-        AttributionEmpty.Visibility = AttributionPie.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
-        AttributionSummary.Text = usage is null ? Text("GpuAttributionNoUsage")
-            : Format("GpuAttributionTotal", Bytes(usage.Bytes),
-                usage.Milliseconds.ToString("N1", CultureInfo.CurrentCulture));
-        AttributionEmpty.Text = Text(usage is null ? "GpuAttributionNoUsage" : "GpuAttributionZeroUsage");
-        AttributionUnknown.Text = usage is null ? Text("GpuAttributionUnknownMissing")
-            : usage.Bytes == 0 ? Text("GpuAttributionUnknownZero")
-            : Format("GpuAttributionUnknown", Bytes(usage.Bytes));
-        // Allocation size and element links do not establish resident bytes in this process/adapter/segment.
-        // Until that attribution is recorded, no allocation can be subtracted from the process usage total.
-        AutomationProperties.SetName(AttributionPie, AttributionUnknown.Text);
+        var total = overview?.UsageBytes;
+        AttributionEmpty.Visibility = total is > 0 ? Visibility.Collapsed : Visibility.Visible;
+        AttributionSummary.Text = overview is null ? Text("GpuAttributionNoUsage") : Format("GpuOverviewTotal",
+            total is { } bytes ? Bytes(bytes) : Text("GpuUnknown"),
+            overview.AtMilliseconds?.ToString("N1", CultureInfo.CurrentCulture) ?? Text("GpuUnknown"),
+            overview.Memory.Series.Count, overview.MissingUsageSeries, Bytes(overview.ObservedUsageBytes));
+        AttributionEmpty.Text = Text(total is null ? "GpuAttributionNoUsage" : "GpuAttributionZeroUsage");
+        ulong? SegmentBytes(Func<uint, bool> matches, ulong? bytes) => overview is null || overview.Memory.Series.Count == 0 ||
+            !overview.Memory.Series.Any(series => matches(series.MemorySegmentGroup)) ||
+            overview.Memory.Series.Any(series => matches(series.MemorySegmentGroup) && series.Usage.Count == 0) ? null : bytes;
+        AttributionLocal.Text = Slice("GpuLocal", SegmentBytes(segment => segment == 0, overview?.LocalBytes), total);
+        AttributionNonLocal.Text = Slice("GpuNonLocal", SegmentBytes(segment => segment == 1, overview?.NonLocalBytes), total);
+        AttributionUnknown.Text = Slice("GpuOtherSegments", SegmentBytes(segment => segment > 1, overview?.OtherSegmentBytes), total);
+        AttributionUnknown.Visibility = overview?.Memory.Series.Any(series => series.MemorySegmentGroup > 1) is true
+            ? Visibility.Visible : Visibility.Collapsed;
+        Pie(AttributionPie, total is > 0
+            ? [overview!.LocalBytes, overview.NonLocalBytes, overview.OtherSegmentBytes] : []);
+        AutomationProperties.SetName(AttributionPie, AttributionSummary.Text);
         AutomationProperties.SetHelpText(AttributionPie, Text("GpuAttributionScope/Text"));
+        var allocations = overview?.Allocations;
+        var known = allocations is null ? 0 : checked(allocations.TextureBytes + allocations.OtherBytes);
+        AllocationSummary.Text = allocations?.Available is true ? Format("GpuAllocationTotal", Bytes(known),
+            allocations.Rows.Count, allocations.Limited ? Text("GpuAllocationLimited") : "") : Text("GpuAllocationUnavailable");
+        TextureAllocationSummary.Text = Slice("GpuTextureAllocations", allocations?.Available is true ? allocations.TextureBytes : null,
+            allocations?.Available is true ? known : null);
+        OtherAllocationSummary.Text = Slice("GpuOtherAllocations", allocations?.Available is true ? allocations.OtherBytes : null,
+            allocations?.Available is true ? known : null);
+        UnknownAllocationSummary.Text = allocations?.Available is true ? Format("GpuUnknownAllocations", allocations.UnknownSizeCount)
+            : Text("GpuAllocationUnavailable");
+        Pie(AllocationPie, allocations?.Available is true ? [allocations.TextureBytes, allocations.OtherBytes] : []);
+        AutomationProperties.SetName(AllocationPie, AllocationSummary.Text);
+        TextureAllocations.ItemsSource = allocations?.Rows.Where(row => row.TextureCount > 0 && row.Bytes is not null &&
+            !row.Ambiguous).Select(AllocationRow).ToArray() ?? [];
+        OtherAllocations.ItemsSource = allocations?.Rows.Where(row => row.TextureCount == 0 && row.Bytes is not null &&
+            !row.Ambiguous).Select(AllocationRow).ToArray() ?? [];
+        UnknownAllocations.ItemsSource = allocations?.Rows.Where(row => row.Bytes is null || row.Ambiguous)
+            .Select(AllocationRow).ToArray() ?? [];
+    }
+
+    private GpuAllocationDisplayRow AllocationRow(GpuAllocationRow row) => new(
+        Format("GpuAllocationRow", row.Id, row.Adapter,
+            row.Ambiguous ? Text("GpuAmbiguousAllocation") : row.Bytes is { } bytes ? Bytes(bytes) : Text("GpuUnknown"),
+            row.TextureCount, row.ElementCount),
+        Format("GpuAllocationLinks", row.Textures, row.Elements, row.Trimmed ? Text("GpuAllocationTrimmed") : ""));
+
+    private string Slice(string label, ulong? bytes, ulong? total) => Format("GpuSlice", Text(label),
+        bytes is { } value ? Bytes(value) : Text("GpuUnknown"),
+        bytes is { } amount && total is > 0 ? (amount * 100.0 / total.Value).ToString("N1", CultureInfo.CurrentCulture) + "%"
+            : Text("GpuNoPercentage"));
+
+    private static void Pie(Canvas canvas, ulong[] values)
+    {
+        canvas.Children.Clear();
+        var total = values.Sum(value => (double)value);
+        if (total == 0) return;
+        string[] brushes = ["AccentFillColorDefaultBrush", "SystemFillColorCautionBrush", "TextFillColorSecondaryBrush"];
+        var angle = -Math.PI / 2;
+        for (var index = 0; index < values.Length; index++)
+        {
+            if (values[index] == 0) continue;
+            var brush = (Brush)Application.Current.Resources[brushes[index]];
+            if (values.Count(value => value > 0) == 1)
+            {
+                canvas.Children.Add(new Ellipse { Width = 160, Height = 160, Fill = brush });
+                return;
+            }
+            var sweep = values[index] / total * 2 * Math.PI;
+            Point At(double a) => new(80 + 78 * Math.Cos(a), 80 + 78 * Math.Sin(a));
+            var figure = new PathFigure { StartPoint = new(80, 80), IsClosed = true, IsFilled = true };
+            figure.Segments.Add(new LineSegment { Point = At(angle) });
+            figure.Segments.Add(new ArcSegment { Point = At(angle + sweep), Size = new(78, 78),
+                IsLargeArc = sweep > Math.PI, SweepDirection = SweepDirection.Clockwise });
+            var geometry = new PathGeometry();
+            geometry.Figures.Add(figure);
+            canvas.Children.Add(new Microsoft.UI.Xaml.Shapes.Path { Data = geometry, Fill = brush,
+                Stroke = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"], StrokeThickness = 1 });
+            angle += sweep;
+        }
     }
 
     private void MemorySeries_SelectionChanged(object sender, SelectionChangedEventArgs args) => DrawMemory();
@@ -399,6 +484,6 @@ public sealed partial class GpuView : UserControl
     {
         if (Links.SelectedItem is not GpuLinkRow row || MemorySeries.ItemsSource is not GpuMemoryChoice[] choices) return;
         MemorySeries.SelectedItem = choices.FirstOrDefault(choice =>
-            choice.Series.Adapter == row.Fields.GetValueOrDefault("Adapter") as string);
+            choice.Series is not null && choice.Series.Adapter == row.Fields.GetValueOrDefault("Adapter") as string);
     }
 }

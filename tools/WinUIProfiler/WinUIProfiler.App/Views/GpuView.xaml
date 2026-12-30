@@ -38,9 +38,7 @@
                     <TextBlock x:Name="AttributionSummary" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
                     <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
                         <Grid Width="160" Height="160" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Ellipse x:Name="AttributionPie" Fill="{ThemeResource SystemFillColorCautionBrush}"
-                                     Stroke="{ThemeResource TextFillColorPrimaryBrush}" StrokeThickness="1"
-                                     Visibility="Collapsed" />
+                            <Canvas x:Name="AttributionPie" Width="160" Height="160" />
                             <TextBlock x:Name="AttributionEmpty" TextWrapping="Wrap"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Grid>
@@ -48,16 +46,55 @@
                             <Grid ColumnDefinitions="12,*" ColumnSpacing="8">
                                 <Ellipse Width="12" Height="12" Fill="{ThemeResource AccentFillColorDefaultBrush}"
                                          VerticalAlignment="Center" />
-                                <TextBlock x:Uid="GpuAttributionKnown" Grid.Column="1" TextWrapping="Wrap" />
+                                <TextBlock x:Name="AttributionLocal" Grid.Column="1" TextWrapping="Wrap" />
                             </Grid>
                             <Grid ColumnDefinitions="12,*" ColumnSpacing="8">
                                 <Ellipse Width="12" Height="12" Fill="{ThemeResource SystemFillColorCautionBrush}"
                                          VerticalAlignment="Center" />
-                                <TextBlock x:Name="AttributionUnknown" Grid.Column="1" TextWrapping="Wrap" />
+                                <TextBlock x:Name="AttributionNonLocal" Grid.Column="1" TextWrapping="Wrap" />
                             </Grid>
+                            <TextBlock x:Name="AttributionUnknown" TextWrapping="Wrap" />
                         </StackPanel>
                     </Grid>
                     <TextBlock x:Uid="GpuAttributionScope" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                </StackPanel>
+            </Border>
+            <Border BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
+                <StackPanel Spacing="8">
+                    <TextBlock x:Uid="GpuAllocationsHeading" Style="{StaticResource SubtitleTextBlockStyle}" />
+                    <TextBlock x:Name="AllocationSummary" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                    <Grid ColumnDefinitions="180,*" ColumnSpacing="16">
+                        <Canvas x:Name="AllocationPie" Width="160" Height="160" HorizontalAlignment="Left" />
+                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
+                            <TextBlock x:Name="TextureAllocationSummary" TextWrapping="Wrap" />
+                            <TextBlock x:Name="OtherAllocationSummary" TextWrapping="Wrap" />
+                            <TextBlock x:Name="UnknownAllocationSummary" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock x:Uid="GpuAllocationsScope" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                    <TextBlock x:Uid="GpuTextureAllocationsHeading" FontWeight="SemiBold" />
+                    <ListView x:Name="TextureAllocations" MaxHeight="260" HorizontalContentAlignment="Stretch">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:GpuAllocationDisplayRow">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                                    <TextBlock Text="{x:Bind Details}" TextWrapping="Wrap" IsTextSelectionEnabled="True"
+                                               Style="{StaticResource CaptionTextBlockStyle}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Uid="GpuOtherAllocationsHeading" FontWeight="SemiBold" />
+                    <ListView x:Name="OtherAllocations" MaxHeight="200" HorizontalContentAlignment="Stretch">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:GpuAllocationDisplayRow">
+                                <TextBlock Text="{x:Bind Summary}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <TextBlock x:Uid="GpuUnknownAllocationsHeading" FontWeight="SemiBold" />
+                    <ListView x:Name="UnknownAllocations" MaxHeight="200" HorizontalContentAlignment="Stretch"
+                              ItemTemplate="{Binding ItemTemplate, ElementName=OtherAllocations}" />
                 </StackPanel>
             </Border>
             <TextBlock x:Uid="GpuLinksHeading" Style="{StaticResource SubtitleTextBlockStyle}" />

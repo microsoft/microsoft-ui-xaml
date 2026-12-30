@@ -8,7 +8,10 @@ using WinUIProfiler.Engine.Events;
 
 namespace WinUIProfiler.Engine.Storage;
 
-public sealed record GpuMemoryPoint(long Sequence, double Milliseconds, ulong Bytes);
+public sealed record GpuMemoryPoint(long Sequence, double Milliseconds, ulong Bytes)
+{
+    public long TimestampQpc { get; init; }
+}
 
 public sealed record GpuMemorySeries(string Adapter, uint PhysicalAdapterIndex, uint MemorySegmentGroup,
     IReadOnlyList<GpuMemoryPoint> Usage, IReadOnlyList<GpuMemoryPoint> Budget);
@@ -28,6 +31,12 @@ public static partial class SessionFile
         cancellationToken.ThrowIfCancellationRequested();
         using var connection = Open(path);
         using var transaction = connection.BeginTransaction(deferred: true);
+        return ReadGpuMemory(connection, transaction, maxEvents, cancellationToken);
+    }
+
+    private static GpuMemoryReport ReadGpuMemory(SqliteConnection connection, SqliteTransaction transaction,
+        int maxEvents, CancellationToken cancellationToken)
+    {
         var (info, frequency, start) = ReadSession(connection, transaction);
         var series = new Dictionary<(string Adapter, uint Physical, uint Segment),
             (List<GpuMemoryPoint> Usage, List<GpuMemoryPoint> Budget)>();
@@ -72,7 +81,8 @@ public static partial class SessionFile
                     values = ([], []);
                     series.Add(key, values);
                 }
-                (budget ? values.Budget : values.Usage).Add(new(sequence, data.RelativeMilliseconds, bytes.Value));
+                (budget ? values.Budget : values.Usage).Add(new(sequence, data.RelativeMilliseconds, bytes.Value)
+                    { TimestampQpc = data.TimestampQpc });
                 first = first is null ? data.RelativeMilliseconds : Math.Min(first.Value, data.RelativeMilliseconds);
                 last = last is null ? data.RelativeMilliseconds : Math.Max(last.Value, data.RelativeMilliseconds);
             }
