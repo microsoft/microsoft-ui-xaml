@@ -7,7 +7,8 @@ parameters:
 
 jobs:
 - job: ScenarioAppUnitTests
-  condition: not(failed())
+  # Use succeeded() rather than not(failed()) so canceled runs do not spin up a doomed unit-test job.
+  condition: succeeded()
   pool:
     type: windows
     isCustom: true
