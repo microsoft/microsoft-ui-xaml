@@ -395,4 +395,82 @@ void WindowsXamlManagerShutdownIntegrationTests::RemovedShutdownCompletedHandler
     VERIFY_IS_TRUE(seen->noCurrentManagerAfterShutdown);
 }
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+void WindowsXamlManagerShutdownIntegrationTests::VerifyPendingLoadedIsSkippedButUnloadedRunsDuringXamlShutdown()
+{
+    TestCleanupWrapper cleanup([]() {});
+
+    struct Observations
+    {
+        HRESULT failure = S_OK;
+        int loadedCount = 0;
+        int unloadedCount = 0;
+        bool rootLoaded = false;
+        bool wasAttached = false;
+        bool wasDetachedDuringCleanup = false;
+        bool noCurrentManagerAfterShutdown = false;
+    };
+    auto seen = std::make_shared<Observations>();
+
+    const UIThreadRun run = RunOnNewUIThread([seen]()
+    {
+        try
+        {
+            VERIFY_IS_TRUE(Microsoft::UI::Xaml::Settings::XamlOptionalChanges::EnableChange(
+                Microsoft::UI::Xaml::Settings::XamlChangeId::ControlsUseLoaded2), L"Enable the lifecycle contract before XAML initialization.");
+            auto dqc = msy::DispatcherQueueController::CreateOnCurrentThread();
+            auto rootHolder = std::make_shared<xaml_controls::Grid^>(nullptr);
+            // Register before XAML so its shutdown callback closes the tree immediately after we queue Loaded.
+            dqc->DispatcherQueue->FrameworkShutdownStarting += ref new wf::TypedEventHandler<msy::DispatcherQueue^, msy::DispatcherQueueShutdownStartingEventArgs^>(
+                [seen, rootHolder](msy::DispatcherQueue^, msy::DispatcherQueueShutdownStartingEventArgs^)
+                {
+                    auto child = ref new xaml_controls::Border();
+                    child->Loaded += ref new xaml::RoutedEventHandler([seen](Platform::Object^, xaml::RoutedEventArgs^) { ++seen->loadedCount; });
+                    child->Unloaded += ref new xaml::RoutedEventHandler([seen](Platform::Object^ sender, xaml::RoutedEventArgs^)
+                    {
+                        ++seen->unloadedCount;
+                        seen->wasDetachedDuringCleanup = !safe_cast<xaml_controls::Border^>(sender)->IsLoaded;
+                    });
+                    (*rootHolder)->Children->Append(child);
+                    seen->wasAttached = child->IsLoaded;
+                });
+
+            WindowsXamlManager^ manager = WindowsXamlManager::InitializeForCurrentThread();
+            auto root = ref new xaml_controls::Grid();
+            *rootHolder = root;
+            root->Loaded += ref new xaml::RoutedEventHandler([seen, dqc](Platform::Object^, xaml::RoutedEventArgs^)
+            {
+                seen->rootLoaded = true;
+                dqc->DispatcherQueue->EnqueueEventLoopExit();
+            });
+            auto window = ref new xaml::Window();
+            window->Content = root;
+            window->Activate();
+            dqc->DispatcherQueue->RunEventLoop();
+
+            dqc->ShutdownQueue();
+            seen->noCurrentManagerAfterShutdown = WindowsXamlManager::GetForCurrentThread() == nullptr;
+            *rootHolder = nullptr;
+            window = nullptr;
+            root = nullptr;
+            manager = nullptr;
+        }
+        catch (Platform::Exception^ e)
+        {
+            seen->failure = e->HResult;
+        }
+    });
+
+    VERIFY_IS_TRUE(run.finished, L"The UI thread shuts down while the test thread remains alive.");
+    VERIFY_SUCCEEDED(run.roInitialize, L"The scenario thread initialized the Windows Runtime (setup).");
+    VERIFY_SUCCEEDED(seen->failure, L"The UI thread scenario must not fail.");
+    VERIFY_IS_TRUE(seen->rootLoaded, L"The root loaded before shutdown.");
+    VERIFY_IS_TRUE(seen->wasAttached, L"The child entered the live tree before shutdown.");
+    VERIFY_ARE_EQUAL(0, seen->loadedCount, L"Shutdown must not deliver the child's pending Loaded event.");
+    VERIFY_ARE_EQUAL(1, seen->unloadedCount, L"Shutdown must deliver Unloaded cleanup exactly once.");
+    VERIFY_IS_TRUE(seen->wasDetachedDuringCleanup, L"The child has left the live tree before cleanup runs.");
+    VERIFY_IS_TRUE(seen->noCurrentManagerAfterShutdown, L"XAML has shut down on the scenario thread.");
+}
+#endif
+
 } } } } } }

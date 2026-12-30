@@ -138,6 +138,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"verify that we do not show placeholders during sezo view change")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_DeferredScrollAfterReentry)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies ListView and GridView resume deferred scrolling and selection after re-entry.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(CanScrollIntoViewDuringStartup)
             TEST_METHOD_PROPERTY(L"Description", L"verify that we can scroll an item into view after load")
         END_TEST_METHOD()

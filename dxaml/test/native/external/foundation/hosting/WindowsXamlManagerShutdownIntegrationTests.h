@@ -4,6 +4,7 @@
 #pragma once
 
 #include <Versioning.h>
+#include "FeatureFlags.h"
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Foundation { namespace Hosting {
 
@@ -36,6 +37,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(RemovedShutdownCompletedHandlerIsNotRaised)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that a XamlShutdownCompletedOnThread handler removed before the DispatcherQueue shuts down is not called while a still-registered handler is called once with the manager as sender after the thread's manager is gone, and that the manager reports its runtime class name and public interfaces, each of which it answers.")
         END_TEST_METHOD()
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        BEGIN_TEST_METHOD(VerifyPendingLoadedIsSkippedButUnloadedRunsDuringXamlShutdown)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that the final XAML shutdown drain skips pending Loaded and delivers Unloaded cleanup exactly once after the element leaves the live tree.")
+        END_TEST_METHOD()
+#endif
     };
 
 } } } } } }

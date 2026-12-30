@@ -28,6 +28,76 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
     [TestClass]
     public class ParallaxViewTests : ApiTestBase
     {
+        [TestMethod]
+        public void LifecycleRegression_ParallaxAfterSourceAndTargetReentry()
+        {
+            ParallaxView parallax = null;
+            ScrollViewer source = null;
+            Rectangle target = null;
+            StackPanel host = null;
+            RunOnUIThread.Execute(() =>
+            {
+                source = new ScrollViewer
+                {
+                    Width = 200, Height = 100,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                    ZoomMode = Microsoft.UI.Xaml.Controls.ZoomMode.Disabled,
+                    Content = new Rectangle { Width = 1200, Height = 600 }
+                };
+                target = new Rectangle { Width = 300, Height = 150 };
+                parallax = new ParallaxView
+                {
+                    Width = 200, Height = 100, HorizontalShift = 100, VerticalShift = 50,
+                    Source = source, Child = target
+                };
+                host = new StackPanel { Children = { parallax, source } };
+                Content = host;
+            });
+            IdleSynchronizer.Wait();
+
+            for (int pass = 0; pass < 3; pass++)
+            {
+                if (pass > 0)
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        Content = null;
+                        if (pass == 1)
+                        {
+                            Content = host;
+                        }
+                    });
+                    IdleSynchronizer.Wait();
+                    if (pass == 2)
+                    {
+                        RunOnUIThread.Execute(() => Content = host);
+                        IdleSynchronizer.Wait();
+                    }
+                }
+
+                Visual visual = null;
+                float? horizontal = 0;
+                float? vertical = 0;
+                RunOnUIThread.Execute(() =>
+                {
+                    visual = ElementCompositionPreview.GetElementVisual(target);
+                    CompositionPropertySpy.StartSpyingScalarProperty(visual, GetVisualHorizontalTargetedPropertyName());
+                    CompositionPropertySpy.StartSpyingScalarProperty(visual, GetVisualVerticalTargetedPropertyName());
+                });
+                double horizontalOffset = 100 * (pass + 1);
+                double verticalOffset = 50 * (pass + 1);
+                ChangeScrollViewerView(source, horizontalOffset, verticalOffset, null, true, visual, ref horizontal, ref vertical);
+                RunOnUIThread.Execute(() =>
+                {
+                    double expectedHorizontal = -(20 + horizontalOffset) * 100 / 1040;
+                    double expectedVertical = -(10 + verticalOffset) * 50 / 520;
+                    Verify.IsTrue(CompositionPropertyLogger.AreFloatsEqualWithTolerance((float)horizontal, (float)expectedHorizontal, c_shiftTolerance));
+                    Verify.IsTrue(CompositionPropertyLogger.AreFloatsEqualWithTolerance((float)vertical, (float)expectedVertical, c_shiftTolerance));
+                });
+            }
+        }
+
         private const float c_shiftTolerance = 0.0001f;
         private const int c_MaxWaitDuration = 5000;
 

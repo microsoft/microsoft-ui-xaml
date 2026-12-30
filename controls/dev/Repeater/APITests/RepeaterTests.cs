@@ -30,6 +30,75 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
     public partial class RepeaterTests : ApiTestBase
     {
         [TestMethod]
+        [TestProperty("Timeout", "0:0:30")]
+        public void LifecycleRegression_ReparentBetweenScrollers()
+        {
+            ItemsRepeater repeater = null;
+            ScrollViewer first = null;
+            ScrollViewer second = null;
+            ObservableCollection<string> items = null;
+
+            RunOnUIThread.Execute(() =>
+            {
+                items = new ObservableCollection<string>(Enumerable.Range(0, 100).Select(i => $"Item {i}"));
+                repeater = new ItemsRepeater
+                {
+                    ItemsSource = items,
+                    ItemTemplate = (DataTemplate)XamlReader.Load(
+                        @"<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>
+                            <TextBlock Text='{Binding}' Height='24'/>
+                          </DataTemplate>")
+                };
+                first = new ScrollViewer { Width = 200, Height = 200, Content = repeater };
+                second = new ScrollViewer { Width = 200, Height = 200 };
+                var host = new StackPanel { Orientation = Orientation.Horizontal };
+                host.Children.Add(first);
+                host.Children.Add(second);
+                Content = host;
+                Content.UpdateLayout();
+            });
+            IdleSynchronizer.Wait();
+
+            for (int iteration = 0; iteration < 3; ++iteration)
+            {
+                var destination = iteration == 1 ? second : first;
+                string expectedText = $"Updated {iteration}";
+                RunOnUIThread.Execute(() =>
+                {
+                    if (first.Content == repeater)
+                    {
+                        first.Content = null;
+                    }
+                    else
+                    {
+                        second.Content = null;
+                    }
+                    destination.Content = repeater;
+                    Content.UpdateLayout();
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.IsTrue(destination.ScrollableHeight > 600);
+                    destination.ChangeView(null, 600, null, disableAnimation: true);
+                    items[25] = expectedText;
+                });
+                IdleSynchronizer.Wait();
+
+                RunOnUIThread.Execute(() =>
+                {
+                    Verify.AreEqual(repeater, destination.Content);
+                    Verify.IsLessThan(Math.Abs(destination.VerticalOffset - 600), 1.0);
+                    var item = repeater.TryGetElement(25) as TextBlock;
+                    Verify.IsNotNull(item, "The destination scroller must realize its visible items after re-entry.");
+                    Verify.AreEqual(expectedText, item.Text);
+                    Verify.AreEqual(25, repeater.GetElementIndex(item));
+                });
+            }
+        }
+
+        [TestMethod]
         public void ValidateElementToIndexMapping()
         {
             ItemsRepeater repeater = null;

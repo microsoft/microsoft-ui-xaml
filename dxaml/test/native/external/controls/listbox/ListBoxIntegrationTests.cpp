@@ -51,6 +51,72 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Generic::FrameworkElementTests<xaml_controls::ListBox>::CanEnterAndLeaveLiveTree();
     }
 
+    void ListBoxIntegrationTests::LifecycleRegression_SelectionAndStateAfterReentry()
+    {
+        TestCleanupWrapper cleanup;
+        auto listBox = ItemsControlHelper::AddItemsControl<xaml_controls::ListBox>(false, 4);
+        xaml_controls::Panel^ host = nullptr;
+        int selectionChanges = 0;
+        auto selectionRegistration = CreateSafeEventRegistration(xaml_controls::ListBox, SelectionChanged);
+        RunOnUIThread([&]()
+        {
+            TestServices::WindowHelper->WindowContent = nullptr;
+            host = ref new xaml_controls::Grid();
+            host->Children->Append(listBox);
+            TestServices::WindowHelper->WindowContent = host;
+            selectionRegistration.Attach(listBox, [&]() { ++selectionChanges; });
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        for (bool waitWhileDetached : { false, true })
+        {
+            RunOnUIThread([&]()
+            {
+                listBox->SelectedIndex = 1;
+                host->Children->Clear();
+                listBox->IsEnabled = false;
+                if (!waitWhileDetached)
+                {
+                    host->Children->Append(listBox);
+                }
+            });
+            if (waitWhileDetached)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { host->Children->Append(listBox); });
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(1, listBox->SelectedIndex);
+                auto item = safe_cast<xaml_controls::ListBoxItem^>(listBox->ContainerFromIndex(1));
+                VERIFY_IS_TRUE(item->IsSelected);
+                auto root = safe_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(item, 0));
+                bool disabled = false;
+                for (auto group : xaml::VisualStateManager::GetVisualStateGroups(root))
+                {
+                    disabled |= group->CurrentState != nullptr && group->CurrentState->Name == L"Disabled";
+                }
+                VERIFY_IS_TRUE(disabled);
+                listBox->IsEnabled = true;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto item = safe_cast<xaml_controls::ListBoxItem^>(listBox->ContainerFromIndex(1));
+                VERIFY_IS_TRUE(item->Focus(xaml::FocusState::Keyboard));
+                selectionChanges = 0;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            TestServices::KeyboardHelper->Down();
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                VERIFY_ARE_EQUAL(2, listBox->SelectedIndex);
+                VERIFY_ARE_EQUAL(1, selectionChanges);
+            });
+        }
+    }
+
     void ListBoxIntegrationTests::DefaultContainerIsListBoxItem()
     {
         TestCleanupWrapper cleanup;

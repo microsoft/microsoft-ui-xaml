@@ -30,6 +30,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verify the Popup open and close.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(LifecycleRegression_ReplaceChildBeforeFirstRender)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies placement and reuse after replacing an open popup's child before its first render.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(PopupCloseDoesNotClearIsOpenBinding)
             TEST_METHOD_PROPERTY(L"Description", L"Verify that calling Popup.Close() does not clear any bindings on the IsOpen property.")
         END_TEST_METHOD()

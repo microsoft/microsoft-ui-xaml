@@ -120,6 +120,60 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         Generic::ButtonBaseTests<xaml_controls::Button>::CanClickUsingTap();
     }
 
+    void ButtonIntegrationTests::LifecycleRegression_StateAndInvocationAfterReentry()
+    {
+        TestCleanupWrapper cleanup;
+        xaml_controls::Button^ button = nullptr;
+        xaml_controls::StackPanel^ host = nullptr;
+        int clickCount = 0;
+        Event clicked;
+        auto clickRegistration = CreateSafeEventRegistration(xaml_controls::Button, Click);
+        RunOnUIThread([&]()
+        {
+            button = ref new xaml_controls::Button();
+            button->Content = L"Invoke";
+            host = ref new xaml_controls::StackPanel();
+            host->Children->Append(button);
+            clickRegistration.Attach(button, [&]() { ++clickCount; clicked.Set(); });
+            TestServices::WindowHelper->WindowContent = host;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        int expectedClicks = 0;
+        for (bool waitWhileDetached : { false, true })
+        {
+            RunOnUIThread([&]()
+            {
+                host->Children->Clear();
+                button->IsEnabled = false;
+                if (!waitWhileDetached)
+                {
+                    host->Children->Append(button);
+                }
+            });
+            if (waitWhileDetached)
+            {
+                TestServices::WindowHelper->WaitForIdle();
+                RunOnUIThread([&]() { host->Children->Append(button); });
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            RunOnUIThread([&]()
+            {
+                auto root = safe_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(button, 0));
+                auto groups = xaml::VisualStateManager::GetVisualStateGroups(root);
+                VERIFY_ARE_EQUAL(Platform::StringReference(L"Disabled"), groups->GetAt(0)->CurrentState->Name);
+                VERIFY_ARE_EQUAL(expectedClicks, clickCount);
+                button->IsEnabled = true;
+                VERIFY_IS_TRUE(button->Focus(xaml::FocusState::Keyboard));
+            });
+            TestServices::KeyboardHelper->PressKeySequence(L" ");
+            clicked.WaitForDefault();
+            TestServices::WindowHelper->WaitForIdle();
+            ++expectedClicks;
+            RunOnUIThread([&]() { VERIFY_ARE_EQUAL(expectedClicks, clickCount); });
+        }
+    }
+
     void ButtonIntegrationTests::CanFireRightTappedEventUsingHold()
     {
         Generic::ButtonBaseTests<xaml_controls::Button>::CanFireRightTappedEventUsingHold();
