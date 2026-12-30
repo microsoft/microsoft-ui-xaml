@@ -2708,6 +2708,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void SelectorCoverageIntegrationTests::VerifySelectedValueSetBeforeSelectionInfoSourceSelectsThroughSource()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::ListView^ list = nullptr;
+        ObservableSelectionSource^ source = nullptr;
+        auto releaseSource = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { source = nullptr; list = nullptr; }); } catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            list = ref new xaml_controls::ListView();
+            list->Width = 200;
+            list->Height = 300;
+            TestServices::WindowHelper->WindowContent = list;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // SelectedValue first, then the first ItemsSource, which owns the selection (ISelectionInfo).
+            list->SelectedValue = Str(L"b");
+            source = ref new ObservableSelectionSource();
+            source->Append(Str(L"a"));
+            source->Append(Str(L"b"));
+            source->Append(Str(L"c"));
+            list->ItemsSource = source;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"SelectedIndex=%d, SelectedRanges=%u, source selects item 1: %d", list->SelectedIndex, list->SelectedRanges->Size, source->IsSelected(1));
+            VERIFY_ARE_EQUAL(1, list->SelectedIndex);
+            VERIFY_IS_TRUE(source->IsSelected(1), L"The source that owns the selection selected the item.");
+            VERIFY_ARE_EQUAL(1u, list->SelectedRanges->Size);
+            VERIFY_ARE_EQUAL(1, list->SelectedRanges->GetAt(0)->FirstIndex);
+        });
+    }
+
     void SelectorCoverageIntegrationTests::VerifySelectionInfoPathSelectionClearsPendingSelectedValue()
     {
         TestCleanupWrapper cleanup;
