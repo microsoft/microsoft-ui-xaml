@@ -2521,6 +2521,91 @@ namespace Microsoft.UI.Xaml.Tests.Controls.ListViewBase
 
         [TestMethod]
         [TestProperty("Hosting:Mode", "WPF")]
+        [TestProperty("Description", "When a focus handler replaces ItemsSource again while the focused container is removed during an ItemsSource replacement, both replacements succeed and the list shows the last source, with and without ReuseContainersOnItemsSourceChange.")]
+        public void ItemsSourceCanBeReplacedFromAFocusHandlerDuringAReplacement()
+        {
+            foreach (bool reuse in new[] { false, true })
+            {
+                WithItemsSourceContainerReuse(reuse, () =>
+                {
+                    ListView list = null;
+                    var newItems = Enumerable.Range(0, 100).Select(i => "B" + i).ToList();
+                    var lastItems = Enumerable.Range(0, 100).Select(i => "C" + i).ToList();
+                    bool armed = false;
+                    bool replacedFromHandler = false;
+                    Exception handlerException = null;
+                    Exception replaceException = null;
+                    EventHandler<GettingFocusEventArgs> gettingFocus = (s, args) =>
+                    {
+                        if (armed)
+                        {
+                            armed = false;
+                            replacedFromHandler = true;
+                            try
+                            {
+                                list.ItemsSource = lastItems;
+                            }
+                            catch (Exception e)
+                            {
+                                handlerException = e;
+                            }
+                        }
+                    };
+
+                    UIExecutor.Execute(() =>
+                    {
+                        list = new ListView { Width = 300, Height = 300 };
+                        list.ItemsSource = Enumerable.Range(0, 100).Select(i => "A" + i).ToList();
+                        TestServices.WindowHelper.WindowContent = list;
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        Verify.IsTrue(((ListViewItem)list.ContainerFromIndex(2)).Focus(FocusState.Keyboard));
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        FocusManager.GettingFocus += gettingFocus;
+                        try
+                        {
+                            armed = true;
+                            list.ItemsSource = newItems;
+                        }
+                        catch (Exception e)
+                        {
+                            replaceException = e;
+                        }
+                        finally
+                        {
+                            armed = false;
+                            FocusManager.GettingFocus -= gettingFocus;
+                        }
+                    });
+                    TestServices.WindowHelper.WaitForIdle();
+
+                    UIExecutor.Execute(() =>
+                    {
+                        Verify.IsTrue(replacedFromHandler, "Focus moved while the focused container was removed, and the handler replaced ItemsSource.");
+                        Verify.IsNull(handlerException, "Replacing ItemsSource from the focus handler succeeded: " + handlerException);
+                        Verify.IsNull(replaceException, "The outer ItemsSource replacement succeeded: " + replaceException);
+                        Verify.AreSame(lastItems, list.ItemsSource);
+                        var containers = GetRealizedContainers(list);
+                        Verify.IsGreaterThan(containers.Count, 0);
+                        foreach (var container in containers)
+                        {
+                            Verify.AreSame(list.ItemsPanelRoot, VisualTreeHelper.GetParent(container));
+                            Verify.AreEqual(lastItems[list.IndexFromContainer(container)], container.Content);
+                        }
+                    });
+                });
+            }
+        }
+
+        [TestMethod]
+        [TestProperty("Hosting:Mode", "WPF")]
         [TestProperty("Description", "With ReuseContainersOnItemsSourceChange, the ItemsSource of a ListView that was removed from the tree can be replaced, and the ListView shows the new items when it is shown again.")]
         public void ItemsSourceOfARemovedListViewCanBeReplacedWithReusedContainers()
         {

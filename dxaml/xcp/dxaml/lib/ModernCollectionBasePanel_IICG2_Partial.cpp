@@ -1223,15 +1223,32 @@ _Check_return_ HRESULT ModernCollectionBasePanel::RemoveChildrenNotInRecycleQueu
     }
     std::sort(recycled.begin(), recycled.end());
 
-    UINT count = 0;
-    IFC_RETURN(pChildren->get_Size(&count));
-    for (UINT i = count; i > 0; --i)
+    const UINT32 refreshGeneration = m_refreshGeneration;
+    UINT i = 0;
+    IFC_RETURN(pChildren->get_Size(&i));
+    while (i > 0)
     {
+        // Removing the focused container moves focus right away, and an app's focus handler can start a nested refresh
+        // or change the children. Check the count on every pass, and stop after a nested refresh, which has already
+        // removed what it doesn't keep.
+        UINT count = 0;
+        IFC_RETURN(pChildren->get_Size(&count));
+        i = std::min(i, count);
+        if (i == 0)
+        {
+            break;
+        }
+        --i;
+
         ctl::ComPtr<IUIElement> spChild;
-        IFC_RETURN(pChildren->GetAt(i - 1, &spChild));
+        IFC_RETURN(pChildren->GetAt(i, &spChild));
         if (!std::binary_search(recycled.begin(), recycled.end(), spChild.Get()))
         {
-            IFC_RETURN(pChildren->RemoveAt(i - 1));
+            IFC_RETURN(pChildren->RemoveAt(i));
+            if (refreshGeneration != m_refreshGeneration)
+            {
+                break;
+            }
         }
     }
 
