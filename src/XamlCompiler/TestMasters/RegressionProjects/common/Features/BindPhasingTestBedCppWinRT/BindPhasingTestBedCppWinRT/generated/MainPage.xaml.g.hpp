@@ -184,7 +184,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     // MainPage.xaml line 54
                     if (obj14 && hasDeferredValue_obj14_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, obj14TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, ::winrt::hstring(obj14TextDeferredValue));
                     }
                 }
                 break;
@@ -195,7 +195,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                     // MainPage.xaml line 58
                     if (obj15 && hasDeferredValue_obj15_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, obj15TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, ::winrt::hstring(obj15TextDeferredValue));
                     }
                 }
                 break;
@@ -414,7 +414,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                 hasDeferredValue_obj14_Text = true;
                 if (obj14)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, obj14TextDeferredValue);
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj14, ::winrt::hstring(obj14TextDeferredValue));
                 }
             }
             if((phase & ((1 << 1) | NOT_PHASED )) != 0)
@@ -429,7 +429,7 @@ namespace winrt::BindPhasingTestBedCppWinRT::implementation
                 hasDeferredValue_obj15_Text = true;
                 if (obj15)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, obj15TextDeferredValue);
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj15, ::winrt::hstring(obj15TextDeferredValue));
                 }
             }
         }

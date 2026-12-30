@@ -202,7 +202,7 @@ namespace winrt::CppWinRT::implementation
                     // MainPage.xaml line 27
                     if (obj8 && hasDeferredValue_obj8_Text)
                     {
-                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, obj8TextDeferredValue);
+                        Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, ::winrt::hstring(obj8TextDeferredValue));
                     }
                 }
                 break;
@@ -289,7 +289,7 @@ namespace winrt::CppWinRT::implementation
                 hasDeferredValue_obj8_Text = true;
                 if (obj8)
                 {
-                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, obj8TextDeferredValue);
+                    Set_Microsoft_UI_Xaml_Controls_TextBlock_Text(obj8, ::winrt::hstring(obj8TextDeferredValue));
                 }
             }
         }

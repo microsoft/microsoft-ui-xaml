@@ -369,12 +369,13 @@ namespace UnitTests
         [TestMethod]
         public void DeferredValue_OnlyAppliesAssignedValues_CppWinRT()
         {
+            // The setter takes a reference, and it can start another update that replaces the stored value, so it needs a copy.
             AssertDeferredValueTracking(CodeGenLanguage.CppWinRT,
                 @"bool hasDeferredValue_obj(\d+)_Text \{ false \};",
                 @"if \(obj(\d+) && hasDeferredValue_obj\1_Text\)\s*\{\s*" +
-                @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue\);",
+                @"Set_\w+_TextBlock_Text\(obj\1, ::winrt::hstring\(obj\1TextDeferredValue\)\);",
                 @"obj(\d+)TextDeferredValue = obj;\s*hasDeferredValue_obj\1_Text = true;\s*if \(obj\1\)\s*\{\s*" +
-                @"Set_\w+_TextBlock_Text\(obj\1, obj\1TextDeferredValue\);\s*\}",
+                @"Set_\w+_TextBlock_Text\(obj\1, ::winrt::hstring\(obj\1TextDeferredValue\)\);\s*\}",
                 @"if \(hasDeferredValue_obj(\d+)_Text\)\s*\{\s*obj\1TextDeferredValue = obj\1\.Text\(\);\s*\}");
         }
 

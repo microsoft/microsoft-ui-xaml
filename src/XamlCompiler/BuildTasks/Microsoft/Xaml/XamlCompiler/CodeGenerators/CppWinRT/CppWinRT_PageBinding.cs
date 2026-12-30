@@ -1652,6 +1652,8 @@ this.Write(" = true;\r\n");
              string storedValue = ba.ObjectDeferredAssignmentCodeName.CppWinRTName(); 
              setterValue = ba.NeedsBox ? $"::winrt::box_value({storedValue})" : storedValue; 
          } 
+         // The setters of types that are not nullable take a reference. Setting the property can start another update, which stores a newer value, so they get a copy of the stored one. 
+         if (element.CanBeInstantiatedLater && !ba.MemberType.IsNullable && !ba.NeedsTwoWayReentrancyGuard) { setterValue = $"{ba.MemberType.CppWinRTName()}({setterValue})"; } 
          // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
          bool usesTargetVariable = ba.NeedsTwoWayReentrancyGuard && element.NeedsNullCheckBeforeSetValue; 
          string targetDeclaration = $"auto targetObj = {element.ReferenceExpression.CppWinRTName()}"; 
