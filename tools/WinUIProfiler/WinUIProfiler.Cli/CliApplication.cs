@@ -50,7 +50,8 @@ internal static partial class CliApplication
           WinUIProfiler.Cli dlls <session.sqlite> [--from-ms <ms>] [--to-ms <ms>] [--filter <text>] [--sort time|faults]
                                                   [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli animations <session.sqlite> [--storyboard <id>] [--json]
-          WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
+          WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>]
+                                    [--interval <id> | --thread <tid> --from-ms <ms> --to-ms <ms>] [--json]
           WinUIProfiler.Cli compare-runs <session.sqlite> --list [--json]
           WinUIProfiler.Cli compare-runs <before.sqlite> <after.sqlite> --before-region ID[,ID...] --after-region ID[,ID...] [--json]
           WinUIProfiler.Cli attribution <session.sqlite> (--tick <id> | --region <id>) [--scheduling] [--top <count>]
@@ -119,8 +120,9 @@ internal static partial class CliApplication
                      bookkeeping. They are candidates to investigate: the bookkeeping doesn't record which storyboard
                      made the UI thread request a frame. --storyboard prints one storyboard, its timelines and its
                      lifecycle records.
-          latency    Lists existing frame/scenario intervals or analyzes a selected interval on its UI thread.
-                     CPU Precise is public; CPA requires the internal module. See latency --help.
+          latency    Lists existing frame/scenario intervals, or analyzes a selected interval on its UI thread or a
+                     part of the recording on any thread. CPU Precise is public; CPA requires the internal module.
+                     See latency --help.
           compare-runs  Compares explicitly selected regions or ticks in saved SQLite recordings, retaining each run.
                      Use --before-tick/--after-tick for ticks; see compare-runs --help for repeated captures.
           attribution  Explains where one slow tick's or region's elapsed time went on its UI thread: its sampled CPU

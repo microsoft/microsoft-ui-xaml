@@ -3,7 +3,7 @@
 
 namespace WinUIProfiler.Engine.Latency;
 
-public enum LatencyIntervalKind { Frame, Scenario }
+public enum LatencyIntervalKind { Frame, Scenario, Range }
 public enum LatencyState { Running, Ready, Waiting, Unknown }
 public enum LatencyAvailability { Available, Partial, Unavailable }
 

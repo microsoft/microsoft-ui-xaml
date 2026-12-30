@@ -207,7 +207,7 @@ internal static class CpuPreciseAnalysis
                 ? LatencyAvailability.Partial : LatencyAvailability.Available;
         var notes = new List<string>();
         if (availability == LatencyAvailability.Unavailable)
-            notes.Add("No scheduling coverage was found for this UI thread and interval. The ETL needs context-switch events and process/thread identity.");
+            notes.Add("The ETL has no scheduling data for this thread and interval. It needs context-switch events and process/thread identity, and can't show a wait that lasts until the recording ends.");
         else if (unknown > 0)
             notes.Add("Some of the interval has no attributable scheduling data. Unknown time is not treated as waiting.");
         if (overlaps)

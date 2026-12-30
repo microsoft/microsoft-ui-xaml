@@ -2719,12 +2719,16 @@ dotnet run --project .\WinUIProfiler.Cli -- latency trace.etl --pid 1234 --json
 # Use an ID from the catalog returned above.
 dotnet run --project .\WinUIProfiler.Cli -- latency trace.etl --pid 1234 --interval frame:12 --json
 dotnet run --project .\WinUIProfiler.Cli -- latency imported.sqlite --interval scenario:35 --json
+# A part of the recording on one thread, in milliseconds from the recording's start.
+dotnet run --project .\WinUIProfiler.Cli -- latency imported.sqlite --thread 7204 --from-ms 8300 --to-ms 8750 --json
 ```
 
 Without `--interval`, the command lists frames/scenarios and their ending UI
-threads. ETL input is imported through the existing trace reader into a
-temporary session, including its `.sqlite.cpu` sidecar and SQLite journals,
-that is removed when the command finishes; the catalog's
+threads. WinUI reports no event for a click or a timer, so their handlers are in
+no frame or scenario: `--thread`, `--from-ms` and `--to-ms`, only in the CLI,
+analyze the time of such a handler. ETL input is imported through the existing
+trace reader into a temporary session, including its `.sqlite.cpu` sidecar and
+SQLite journals, that is removed when the command finishes; the catalog's
 `SessionPath` is not a persistent recording. SQLite input reads its saved ETL
 provenance and needs no `--pid`. `--markers` applies only to ETL imports.
 `--symbol-path` uses the existing WPA-style explicit symbol-path rules, and is

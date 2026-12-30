@@ -24,12 +24,15 @@ internal static partial class CliApplication
                 (segment.ReadyingProcessName is { } process ? $" ({process})" : ""));
 
     private const string LatencyUsage = """
-        WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
-                                 [--markers <file>] [--symbol-path <path>]
+        WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>]
+                                 [--interval <id> | --thread <tid> --from-ms <ms> --to-ms <ms>]
+                                 [--markers <file>] [--symbol-path <path>] [--json]
         Without --interval, lists the existing frames and scenarios, including their UI threads.
         Use an ID from that list to analyze CPU Precise and, in internal builds, CPA.
+        --thread, --from-ms and --to-ms analyze a part of the recording instead, in milliseconds from its start,
+        for what is in no frame or scenario, such as a click handler.
         ETLs require --pid. Session files must have been imported from the original ETL.
-        Times in analysis results are relative to the selected interval. No arbitrary ranges or thread overrides.
+        Times in analysis results are relative to the selected interval.
         """;
 
     private static async Task<int> LatencyCommandAsync(string[] args, TextWriter output, TextWriter error, CancellationToken token)
@@ -38,6 +41,7 @@ internal static partial class CliApplication
         string input;
         string? symbolPath;
         int? processId;
+        (int Thread, double From, double To)? range = null;
         try
         {
             if (args is ["latency", "--help"])
@@ -45,8 +49,16 @@ internal static partial class CliApplication
                 output.WriteLine(LatencyUsage);
                 return 0;
             }
-            options = CommandArguments.Parse(args.Skip(1), ["--pid", "--interval", "--markers", "--symbol-path"], ["--json"]);
+            options = CommandArguments.Parse(args.Skip(1),
+                ["--pid", "--interval", "--thread", "--from-ms", "--to-ms", "--markers", "--symbol-path"], ["--json"]);
             options.RequirePositionals(1);
+            if (options.Has("--thread") || options.Has("--from-ms") || options.Has("--to-ms"))
+            {
+                if (options.Has("--interval")) throw new ArgumentException("--interval already selects a thread and a time.");
+                range = options.TimeRange() is { FromMilliseconds: { } from, ToMilliseconds: { } to } && options.Has("--thread")
+                    ? (options.Integer("--thread", 0, min: 1), from, to)
+                    : throw new ArgumentException("A part of the recording needs --thread, --from-ms and --to-ms.");
+            }
             input = Path.GetFullPath(options.Positionals[0]);
             var etl = input.EndsWith(".etl", StringComparison.OrdinalIgnoreCase);
             if (!etl && !input.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase))
@@ -80,8 +92,10 @@ internal static partial class CliApplication
                 if (replay.State != TraceReplayState.Finished)
                     throw new InvalidDataException("The ETL import did not finish.", replay.Failure);
             }
-            var catalog = SessionFile.ReadLatencyIntervals(sessionPath);
-            if (options.Get("--interval") is not { } intervalId)
+            var catalog = range is { } part
+                ? SessionFile.ReadLatencyRange(sessionPath, part.Thread, part.From, part.To)
+                : SessionFile.ReadLatencyIntervals(sessionPath);
+            if ((range is null ? options.Get("--interval") : catalog.Intervals[0].Id) is not { } intervalId)
             {
                 if (options.Has("--json")) WriteJson(catalog, output);
                 else
@@ -99,7 +113,8 @@ internal static partial class CliApplication
             if (options.Has("--json")) output.WriteLine(SerializeLatencyResult(result));
             else
             {
-                output.WriteLine($"{result.Interval.Name} | UI thread {result.Interval.ThreadId} | {result.Interval.DurationMilliseconds:F3} ms");
+                output.WriteLine($"{result.Interval.Name} | {(range is null ? "UI thread" : "thread")} {result.Interval.ThreadId} | " +
+                    $"{result.Interval.DurationMilliseconds:F3} ms");
                 var cpu = result.CpuPrecise;
                 output.WriteLine($"CPU Precise: {cpu.Availability}; running {cpu.RunningMilliseconds:F3} ms; " +
                     $"ready {cpu.ReadyMilliseconds:F3} ms; waiting {cpu.WaitingMilliseconds:F3} ms; unknown {cpu.UnknownMilliseconds:F3} ms.");
@@ -108,7 +123,9 @@ internal static partial class CliApplication
                 output.WriteLine($"CPA: {result.CriticalPath.Availability}. {result.CriticalPath.Note}");
                 foreach (var node in result.CriticalPath.Nodes) WriteNode(node, 0);
             }
-            return result.CpuPrecise.Availability == LatencyAvailability.Unavailable ? 3 : 0;
+            if (result.CpuPrecise.Availability != LatencyAvailability.Unavailable) return 0;
+            if (options.Has("--json")) error.WriteLine(result.CpuPrecise.Note);
+            return 3;
 
             void WriteNode(CriticalPathNode node, int depth)
             {

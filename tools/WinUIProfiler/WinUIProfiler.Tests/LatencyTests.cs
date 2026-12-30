@@ -112,6 +112,12 @@ internal static class LatencyTests
             Check(catalog.Intervals.Any(item => item.CanAnalyze && item.ThreadId == 9) &&
                 catalog.Intervals.Count(item => !item.CanAnalyze) == 2,
                 "Multiple UI threads must remain distinct; missing frame endpoints must be disabled.");
+            var between = SessionFile.ReadLatencyRange(path, 9, 260.05, 290).Intervals.Single();
+            Check(between.CanAnalyze && between.Kind == LatencyIntervalKind.Range && between.ThreadId == 9 &&
+                between.StartQpc == zero + 2601 && between.EndQpc == zero + 2900,
+                "A time between the frames must be analyzed on the given thread, from the first to the last tick inside it.");
+            Check(!SessionFile.ReadLatencyRange(path, 9, 290, 290).Intervals.Single().CanAnalyze,
+                "A moment has no waits to analyze.");
             Throws<FileNotFoundException>(() => LatencyAnalysis.Analyze(catalog, frame.Id));
             Throws<ArgumentException>(() => LatencyAnalysis.Analyze(catalog, "frame:not-present"));
             Throws<InvalidOperationException>(() => LatencyAnalysis.Analyze(catalog,
@@ -123,10 +129,14 @@ internal static class LatencyTests
                 item.GetProperty("Id").GetString() == frame.Id && item.GetProperty("ThreadId").GetInt32() == 7),
                 "The CLI interval catalog must expose stable selectors and the ending UI thread.");
             Cli(["latency", path, "--interval", frame.Id], 3);
+            Cli(["latency", path, "--thread", "9", "--from-ms", "260", "--to-ms", "290"], 3);
             foreach (var invalid in new[]
             {
                 new[] { "latency", path, "--pid", "42" },
                 ["latency", path, "--thread", "9"], ["latency", path, "--start", "1"],
+                ["latency", path, "--thread", "9", "--from-ms", "260"], ["latency", path, "--from-ms", "260", "--to-ms", "290"],
+                ["latency", path, "--thread", "9", "--from-ms", "290", "--to-ms", "260"],
+                ["latency", path, "--interval", frame.Id, "--thread", "9", "--from-ms", "260", "--to-ms", "290"],
                 ["latency", path, "--markers", "markers.json"], ["latency", path, "--interval"],
                 ["latency", path, "--json", "--json"], ["latency", path + ".etl"],
                 ["latency", path + ".etl", "--pid", "0"], ["latency", path, "--symbol-path", ""]
@@ -141,7 +151,8 @@ internal static class LatencyTests
                 command.CommandText = "UPDATE SessionInfo SET EndedUtc = NULL";
                 command.ExecuteNonQuery();
                 var unfinished = SessionFile.ReadLatencyIntervals(path);
-                Check(unfinished.UnavailableReason is not null && unfinished.Intervals.All(item => !item.CanAnalyze),
+                Check(unfinished.UnavailableReason is not null && unfinished.Intervals.All(item => !item.CanAnalyze) &&
+                    !SessionFile.ReadLatencyRange(path, 9, 260, 290).Intervals.Single().CanAnalyze,
                     "An import still being written must not be analyzed.");
                 command.CommandText = "UPDATE SessionInfo SET Coverage = 'Connection'";
                 command.ExecuteNonQuery();
@@ -346,6 +357,17 @@ internal static class LatencyTests
                 cpu.GetProperty("Segments").GetArrayLength() > 0 &&
                 json.RootElement.GetProperty("Interval").GetProperty("ThreadId").GetInt32() == interval.ThreadId,
                 "The CLI must use the same native analysis and retain the interval's ending UI thread in JSON.");
+            string Text(double number) => number.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+            using var range = JsonDocument.Parse(Cli(["latency", path, "--thread", Text(interval.ThreadId), "--from-ms", "1000",
+                "--to-ms", Text(1000 + interval.DurationMilliseconds!.Value), "--json"], 0));
+            Check(Math.Abs(range.RootElement.GetProperty("CpuPrecise").GetProperty("RunningMilliseconds").GetDouble() - expectedRunning) < 0.00001 &&
+                range.RootElement.GetProperty("Interval").GetProperty("Kind").GetString() == "Range",
+                "The time of a frame must have the same scheduling whether it's selected as a frame or as a range.");
+            using var noData = new StringWriter();
+            using var reason = new StringWriter();
+            Check(CliApplication.Run(["latency", path, "--thread", "1", "--from-ms", "1000", "--to-ms", "1001", "--json"], noData, reason, default) == 3 &&
+                reason.ToString().Contains("no scheduling data for this thread", StringComparison.Ordinal),
+                "A thread without scheduling data must say why, also next to JSON.");
             Check(databaseHashes.All(pair => SHA256.HashData(File.ReadAllBytes(pair.Key)).SequenceEqual(pair.Value)),
                 "CPU Precise/CPA analysis must not modify either the session database or its sampled CPU sidecar.");
             var cpa = json.RootElement.GetProperty("CriticalPath");

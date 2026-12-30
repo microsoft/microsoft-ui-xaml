@@ -12,10 +12,7 @@ public static partial class SessionFile
         using var connection = Open(path);
         using var transaction = connection.BeginTransaction(deferred: true);
         var (info, frequency, zero) = ReadSession(connection, transaction);
-        var unavailable = info.Coverage != SessionCoverage.Trace || info.EtlPath is null
-            ? "Latency analysis requires a session imported from an existing ETL; live recordings do not retain the ETL."
-            : info.EndedUtc is null ? "Wait for the ETL import to finish before analyzing latency."
-            : zero is null || frequency <= 0 ? "The recording has no valid trace clock." : null;
+        var unavailable = WhyNoLatency(info, frequency, zero);
         using var command = Command(connection, transaction, """
             SELECT 'frame:' || FrameId, 'Frame', 'Frame ' || FrameNumber || ' (tick ' || FrameId || ')',
                 ThreadId, StartQpc, EndQpc
@@ -47,4 +44,26 @@ public static partial class SessionFile
         SessionQueries.Report(command, intervals.Count);
         return new(Path.GetFullPath(path), info.EtlPath, info.ProcessId, info.ProcessName, intervals, unavailable);
     }
+
+    // One interval of the caller's choice. WinUI reports no event for a click or a timer, so what their handlers do is in no
+    // frame and no scenario.
+    public static LatencyCatalog ReadLatencyRange(string path, int threadId, double fromMilliseconds, double toMilliseconds)
+    {
+        using var connection = Open(path);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var (info, frequency, zero) = ReadSession(connection, transaction);
+        var unavailable = WhyNoLatency(info, frequency, zero);
+        (long Start, long End)? qpc = unavailable is null
+            ? new SessionTimeRange(fromMilliseconds, toMilliseconds).ToQpc(zero!.Value, frequency) : null;
+        var reason = unavailable ?? (qpc?.End <= qpc?.Start ? "The time range has no positive duration." : null);
+        return new(Path.GetFullPath(path), info.EtlPath, info.ProcessId, info.ProcessName,
+            [new("range", LatencyIntervalKind.Range, FormattableString.Invariant($"{fromMilliseconds:F3}-{toMilliseconds:F3} ms"),
+                threadId, qpc?.Start, qpc?.End, frequency, fromMilliseconds, toMilliseconds, reason)], unavailable);
+    }
+
+    private static string? WhyNoLatency(SessionFileInfo info, long frequency, long? zero) =>
+        info.Coverage != SessionCoverage.Trace || info.EtlPath is null
+            ? "Latency analysis requires a session imported from an existing ETL; live recordings do not retain the ETL."
+            : info.EndedUtc is null ? "Wait for the ETL import to finish before analyzing latency."
+            : zero is null || frequency <= 0 ? "The recording has no valid trace clock." : null;
 }
