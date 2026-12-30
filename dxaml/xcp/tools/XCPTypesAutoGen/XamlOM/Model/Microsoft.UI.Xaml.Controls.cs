@@ -3834,6 +3834,14 @@ namespace Microsoft.UI.Xaml.Controls
         }
 
         [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueString)]
+        public Windows.Foundation.String SharedSizeGroup
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
         [DependencyPropertyModifier(Modifier.Private)]
         [NativeMethod("CDefinitionBase", "Offset")]
         [NativeStorageType(ValueType.valueFloat)]
@@ -3890,6 +3898,14 @@ namespace Microsoft.UI.Xaml.Controls
         {
             get;
             private set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [NativeStorageType(ValueType.valueString)]
+        public Windows.Foundation.String SharedSizeGroup
+        {
+            get;
+            set;
         }
 
         [VelocityFeature("Feature_ExperimentalApi")]
@@ -4051,6 +4067,15 @@ namespace Microsoft.UI.Xaml.Controls
         [RenderDirtyFlagClassName("CUIElement")]
         [RenderDirtyFlagMethodName("NWSetContentDirty")]
         public Windows.Foundation.Boolean ShowGridLines
+        {
+            get;
+            set;
+        }
+
+        [VelocityFeature("Feature_ExperimentalApi")]
+        [Attached(TargetType = typeof(Microsoft.UI.Xaml.UIElement))]
+        [NativeStorageType(ValueType.valueBool)]
+        public static Windows.Foundation.Boolean AttachedIsSharedSizeScope
         {
             get;
             set;

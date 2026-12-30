@@ -29,6 +29,8 @@ namespace ctl
     {
         impl_type* This() { return this->This_helper<impl_type>(); }
         IFACEMETHOD(get_Offset)(_Out_ DOUBLE* pValue) override { return This()->get_Offset(pValue); }
+        IFACEMETHOD(get_SharedSizeGroup)(_Out_ HSTRING* pValue) override { return This()->get_SharedSizeGroup(pValue); }
+        IFACEMETHOD(put_SharedSizeGroup)(_In_opt_ HSTRING value) override { return This()->put_SharedSizeGroup(value); }
     };
 }
 #pragma endregion
@@ -77,6 +79,8 @@ namespace DirectUI
         IFACEMETHOD(get_MinWidth)(_Out_ DOUBLE* pValue) override;
         IFACEMETHOD(put_MinWidth)(DOUBLE value) override;
         _Check_return_ HRESULT STDMETHODCALLTYPE get_Offset(_Out_ DOUBLE* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE get_SharedSizeGroup(_Out_ HSTRING* pValue);
+        _Check_return_ HRESULT STDMETHODCALLTYPE put_SharedSizeGroup(_In_opt_ HSTRING value);
         IFACEMETHOD(get_Width)(_Out_ ABI::Microsoft::UI::Xaml::GridLength* pValue) override;
         IFACEMETHOD(put_Width)(ABI::Microsoft::UI::Xaml::GridLength value) override;
 
@@ -109,9 +113,15 @@ namespace DirectUI
     class __declspec(novtable) ColumnDefinitionFactory:
        public ctl::BetterCoreObjectActivationFactory
         , public ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        , public ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStaticsFeature_ExperimentalApi
+#endif
     {
         BEGIN_INTERFACE_MAP(ColumnDefinitionFactory, ctl::BetterCoreObjectActivationFactory)
             INTERFACE_ENTRY(ColumnDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStatics)
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+            INTERFACE_ENTRY(ColumnDefinitionFactory, ABI::Microsoft::UI::Xaml::Controls::IColumnDefinitionStaticsFeature_ExperimentalApi)
+#endif
         END_INTERFACE_MAP(ColumnDefinitionFactory, ctl::BetterCoreObjectActivationFactory)
 
     public:
@@ -124,6 +134,7 @@ namespace DirectUI
         IFACEMETHOD(get_MaxWidthProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(get_MinWidthProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         
+        IFACEMETHOD(get_SharedSizeGroupProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
         
 
         // Attached properties.

@@ -177,6 +177,11 @@ namespace DirectUI
         IFACEMETHOD(get_ColumnSpanProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) override;
         IFACEMETHOD(GetColumnSpan)(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, _Out_ INT* pValue);
         IFACEMETHOD(SetColumnSpan)(_In_ ABI::Microsoft::UI::Xaml::IFrameworkElement* pElement, INT value);
+        static _Check_return_ HRESULT GetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue);
+        static _Check_return_ HRESULT SetIsSharedSizeScopeStatic(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value);
+        IFACEMETHOD(get_IsSharedSizeScopeProperty)(_Out_ ABI::Microsoft::UI::Xaml::IDependencyProperty** ppValue) FEATURE_EXPERIMENTALAPI_OVERRIDE;
+        IFACEMETHOD(GetIsSharedSizeScope)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, _Out_ BOOLEAN* pValue);
+        IFACEMETHOD(SetIsSharedSizeScope)(_In_ ABI::Microsoft::UI::Xaml::IUIElement* pElement, BOOLEAN value);
 
         // Static methods.
 

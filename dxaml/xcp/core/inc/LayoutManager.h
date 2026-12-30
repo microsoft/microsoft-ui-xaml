@@ -8,6 +8,7 @@
 #include <vector>
 
 class CTransition;
+class GridSharedSizeState;
 class LayoutTransitionStorage;
 
 typedef std::pair<CUIElement*, XRECTF> ElementRectPair;
@@ -145,6 +146,9 @@ public:
     void EnqueueElementInsertion(
         _In_ CDependencyObject* realizedElement);
 
+    void RegisterSharedSizeStateForValidation(
+        _In_ const std::shared_ptr<GridSharedSizeState>& state);
+
     // Layout control constants. These are somewhat arbitrary magic numbers.
 public:
     static const XUINT32 MaxLayoutDepth = 250;
@@ -156,6 +160,7 @@ public:
 private:
     void RaiseSizeChangedEvents();
     void RaiseEffectiveViewportChangedEvents();
+    void ProcessPendingSharedSizeValidations();
     void RegisterElementForDeferrredTransition(_In_ CUIElement* pTarget, _In_ LayoutTransitionStorage* pStorage);
     void UnregisterElementForDeferredTransition(_In_ CUIElement* pTarget, _In_ LayoutTransitionStorage* pStorage);
 
@@ -219,6 +224,7 @@ private:
     };
 
     std::vector<SizeChangedQueueItem> m_sizeChangedQueue;
+    std::vector<std::weak_ptr<GridSharedSizeState>> m_pendingSharedSizeValidations;
 
     class EffectiveViewportChangedQueueItem
     {
