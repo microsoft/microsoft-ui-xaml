@@ -779,7 +779,6 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             scrollViewer = ref new xaml_controls::ScrollViewer();
             scrollViewer->Width = 300;
             scrollViewer->Height = 200;
-            scrollViewer->VerticalScrollBarVisibility = xaml_controls::ScrollBarVisibility::Hidden;
 
             auto panel = ref new xaml_controls::StackPanel();
 
@@ -827,12 +826,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         RunOnUIThread([&]()
         {
-            auto svPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(scrollViewer);
             auto visiblePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(visibleCombo);
             auto partialPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(partialCombo);
             auto offButtonPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenButton);
             auto offComboPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreenCombo);
             auto off3DPeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(offscreen3DBorder);
+            VERIFY_IS_NOT_NULL(off3DPeer);
 
             VERIFY_IS_FALSE(visiblePeer->IsOffscreen(), L"Top ComboBox inside ScrollViewer viewport must not be offscreen.");
             VERIFY_IS_TRUE(offButtonPeer->IsOffscreen(), L"Control Button scrolled below viewport must report IsOffscreen=true.");
@@ -938,7 +937,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                             </Canvas.Clip>
                             <Border x:Name="rotatedInside" Canvas.Left="20" Canvas.Top="20" Width="40" Height="40"
                                     Translation="0,0,1" Background="Green" AutomationProperties.Name="RotatedInside" />
-                            <Border x:Name="rotatedOutside" Canvas.Left="200" Canvas.Top="20" Width="40" Height="40"
+                            <Border x:Name="rotatedOutside" Canvas.Left="130" Canvas.Top="40" Width="10" Height="10"
                                     Translation="0,0,1" Background="Orange" AutomationProperties.Name="RotatedOutside" />
                         </Canvas>
                     </Grid>)"));
@@ -955,6 +954,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             auto insidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(rotatedInside);
             auto outsidePeer = xaml_automation_peers::FrameworkElementAutomationPeer::CreatePeerForElement(rotatedOutside);
+            VERIFY_IS_NOT_NULL(insidePeer);
+            VERIFY_IS_NOT_NULL(outsidePeer);
 
             VERIFY_IS_FALSE(insidePeer->IsOffscreen(),
                 L"3D-translated child inside a rotated clipped ancestor must not be offscreen.");
