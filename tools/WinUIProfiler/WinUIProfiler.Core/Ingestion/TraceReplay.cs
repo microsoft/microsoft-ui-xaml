@@ -51,6 +51,7 @@ public sealed class TraceReplay : IAsyncDisposable
     private readonly double durationMilliseconds;
     private readonly LaunchWatcher launch;
     private readonly StackSampleCollector stacks;
+    private readonly TraceKernelFlags kernelFlags;
 
     // Used only on the reader thread.
     private long lastQpc = long.MinValue;
@@ -94,6 +95,7 @@ public sealed class TraceReplay : IAsyncDisposable
             // The process's sampled CPU stacks, when the trace has them (a WPR CPU profile).
             stacks = new(source, (id, _) => id == processId, OnSample);
             DllEventSubscription.SubscribeKernel(source, (id, _) => id == processId, OnCapturedEvent, includeImages: true);
+            kernelFlags = new(source);
             changed = new(_ => OnInterval(), null, ChangedInterval, ChangedInterval);
             new Thread(Read) { IsBackground = true, Name = "WinUIProfiler trace reader" }.Start();
         }
@@ -151,14 +153,15 @@ public sealed class TraceReplay : IAsyncDisposable
         // Readers of the session file time its events with the frequency it stores, or this machine's while it has none,
         // so the trace's is stored before any event. It is read before the trace is opened for reading, so the file is
         // never open twice at once.
-        var frequency = OfflineEtlSource.ReadQpcFrequency(path);
+        var clock = TraceClock.Read(path);
+        var frequency = clock?.Frequency ?? OfflineEtlSource.ReadQpcFrequency(path);
         // Opened before the session file is created, so a file that is not a trace leaves no session file.
         var source = new ETWTraceEventSource(path);
         SessionWriter? writer = null;
         try
         {
             writer = SessionWriter.Create(SessionPath(sessionDirectory, processName ?? Path.GetFileNameWithoutExtension(path), processId),
-                new(processId, processName, null, frequency, null, SessionCoverage.Trace, path), limitBytes);
+                new(processId, processName, null, frequency, null, SessionCoverage.Trace, path, TraceStartQpc: clock?.StartQpc), limitBytes);
             return new(path, processId, processName, source, writer, markers ?? []);
         }
         catch
@@ -430,6 +433,11 @@ public sealed class TraceReplay : IAsyncDisposable
         {
             var sampling = stacks.Summary;
             writer.SetCpuSampling(sampling, StackSampleCollector.TraceNote(sampling));
+            if (kernelFlags.HardFaultsRecorded)
+            {
+                writer.MarkHardFaultCaptureEnabled();
+            }
+
             writer.Close(final switch
             {
                 TraceReplayState.Finished => "End of trace",

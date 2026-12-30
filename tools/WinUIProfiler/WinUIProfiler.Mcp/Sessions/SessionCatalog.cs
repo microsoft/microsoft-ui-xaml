@@ -276,7 +276,7 @@ internal static class SessionCatalog
 
     /// <summary>
     /// What the times in a session's results count from. A trace's count from the process's first event in it, and say
-    /// when the process was created only when the trace has the kernel's event for it.
+    /// when the process was created only when the trace has the kernel's event for it, or the creation time was given.
     /// </summary>
     internal static string TimeBase(SessionFileInfo info)
     {
@@ -353,6 +353,11 @@ internal static class SessionCatalog
         if (info.Coverage == SessionCoverage.Connection)
         {
             notes.Add("The recording began when the profiler connected to the running process, so it has nothing from before " +
+                "then, such as most of the launch.");
+        }
+        else if (info.Attached)
+        {
+            notes.Add("The trace's recording started when the process was running already, so it has nothing from before " +
                 "then, such as most of the launch.");
         }
 

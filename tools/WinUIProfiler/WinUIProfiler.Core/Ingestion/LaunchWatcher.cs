@@ -10,7 +10,9 @@ namespace WinUIProfiler.Engine.Ingestion;
 
 // Watches a trace for one process's launch: the kernel's event for its creation, which names the process that created
 // it, its launcher, and the launcher's events from the launcher providers (MarkerProviderSettings.Launcher) that are
-// part of the launch, those within LauncherWindow of the creation that are:
+// part of the launch. The caller can know more (KnownLaunch): the launcher, which then replaces the one the event names,
+// and the creation time, which stands in for the event when the trace doesn't have it. The launcher's events that are
+// part of the launch are those within LauncherWindow of the creation that are:
 // - An event of an activity, when the launcher created the process during the activity: the thread of the activity's
 //   start event created it, or else no thread created it while running another of the launcher's activities, but one
 //   did create each of the launcher's other processes created during the activity. The thread that created a process
@@ -27,14 +29,15 @@ namespace WinUIProfiler.Engine.Ingestion;
 //   the process was the first the launcher created after it.
 // - Any other event, when it is nearer the creation than the launcher's creation of any other process, as
 //   AppLaunch_UserClick, which File Explorer writes after it creates the process.
-// A process ID can be reused within a trace, so the process's creation is the last one before its first event, and the
-// launcher's events are those its process ID wrote from the launcher's start until its end. The launcher is known for
-// certain only at that first event, so until then the launcher providers' events of every other process are kept for
-// LauncherWindow, at most MaxKept, and the launcher's from LauncherWindow before the creation once it was read; so are
-// the creations of every process, until the launcher's are known. An event whose part in the launch isn't known yet
-// waits for its stop event, the launcher's next creation or its end, the first thread of another of the launcher's
-// processes, or the trace to be far enough past it, or for Complete. Only a trace with the kernel's process events has
-// the creation, and so the launcher's events. Not thread-safe: TraceEvent calls it on the thread that reads the trace.
+// A process ID can be reused within a trace, so the process's creation is the last one before its first event, or the
+// one nearest the creation time the caller knows, and the launcher's events are those its process ID wrote from the
+// launcher's start until its end. The launcher is known for certain only at that first event, so until then the
+// launcher providers' events of every other process are kept for LauncherWindow, at most MaxKept, and the launcher's
+// from LauncherWindow before the creation once it was read; so are the creations of every process, until the launcher's
+// are known. An event whose part in the launch isn't known yet waits for its stop event, the launcher's next creation
+// or its end, the first thread of another of the launcher's processes, or the trace to be far enough past it, or for
+// Complete. Without the kernel's event for the creation or a known creation time, no event is the launcher's.
+// Not thread-safe: TraceEvent calls it on the thread that reads the trace.
 internal sealed class LaunchWatcher
 {
     private const int MaxKept = 10_000;
@@ -42,7 +45,12 @@ internal sealed class LaunchWatcher
     private readonly int processId;
     private readonly Action<TraceProcessStart>? started;
     private readonly Action<ProfilerEvent> deliver;
+    private readonly KnownLaunch? known;
+    private readonly double? knownCreated;
     private readonly double window = MarkerProviderSettings.LauncherWindow.TotalMilliseconds;
+    // How long events and creations are kept until the process's first event: the creation time the caller knows is only
+    // used once the kernel's event for it can't come any more.
+    private readonly double keep;
     // The executable name of each process ID, from its latest start.
     private readonly Dictionary<int, string> names = [];
     // Until the process's first event: when the latest process with each ID started, if the trace has it, and when it
@@ -74,11 +82,16 @@ internal sealed class LaunchWatcher
     private double? previousCreatedMilliseconds;
     private double? nextCreatedMilliseconds;
     private bool processSeen;
+    // Other processes created with the process's ID, if its creation time is known: whether there was one before it, and
+    // when there was one after it.
+    private bool earlierProcess;
+    private double replacedMilliseconds = double.PositiveInfinity;
 
     // Started gets each creation of the process read before its first event; the last one is its creation. Deliver gets
     // the launcher's events that are part of the launch.
-    public LaunchWatcher(ETWTraceEventSource source, int processId, Action<TraceProcessStart>? started, Action<ProfilerEvent> deliver)
-        : this(processId, started, deliver)
+    public LaunchWatcher(ETWTraceEventSource source, int processId, Action<TraceProcessStart>? started,
+        Action<ProfilerEvent> deliver, KnownLaunch? known = null)
+        : this(processId, started, deliver, known)
     {
         ArgumentNullException.ThrowIfNull(source);
         source.Kernel.ProcessStartGroup += OnProcessStart;
@@ -87,13 +100,26 @@ internal sealed class LaunchWatcher
     }
 
     // Reads only what ReadCreation, ReadThreadStart, ReadEnd and ReadLauncherProviderEvent give it.
-    internal LaunchWatcher(int processId, Action<TraceProcessStart>? started, Action<ProfilerEvent> deliver)
+    internal LaunchWatcher(int processId, Action<TraceProcessStart>? started, Action<ProfilerEvent> deliver,
+        KnownLaunch? known = null)
     {
         ArgumentNullException.ThrowIfNull(deliver);
         this.processId = processId;
         this.started = started;
         this.deliver = deliver;
+        this.known = known;
+        knownCreated = known?.CreatedMilliseconds;
+        keep = window + (knownCreated is null ? 0 : KnownLaunch.ToleranceMilliseconds);
     }
+
+    // Whether an event with the process's ID at milliseconds is the process's, not that of another process that had the
+    // ID before or after it. Only a known creation time tells them apart, and one that isn't on the trace's clock only
+    // when the trace has the other's creation.
+    public bool IsProcess(double milliseconds) => knownCreated is not { } created || (milliseconds < replacedMilliseconds &&
+        (milliseconds >= created - KnownLaunch.ToleranceMilliseconds || (known!.CreatedQpc is null && !earlierProcess)));
+
+    // The same for an event at a UTC FILETIME.
+    public bool IsProcessAtFileTime(long fileTime) => known is null || IsProcess(known.ToMilliseconds(fileTime));
 
     // Call after delivering each event the process wrote, with its time, but not one another process wrote about it,
     // such as the System process's GPU memory event for an earlier process with its ID. The first time, delivers the
@@ -104,6 +130,7 @@ internal sealed class LaunchWatcher
     {
         if (!processSeen)
         {
+            StartFromKnown(double.PositiveInfinity);
             processSeen = true;
             // An activity's stop event can come after its other events among them.
             for (var index = 0; index < launcherKept.Count; index++)
@@ -155,7 +182,11 @@ internal sealed class LaunchWatcher
 
     // Call when the whole trace was read: no later event can change whether the events still waiting are part of the
     // launch.
-    public void Complete() => Settle(double.PositiveInfinity);
+    public void Complete()
+    {
+        StartFromKnown(double.PositiveInfinity);
+        Settle(double.PositiveInfinity);
+    }
 
     private void OnProcessStart(ProcessTraceData data)
     {
@@ -197,6 +228,16 @@ internal sealed class LaunchWatcher
     // A process's creation at time, by the process parentId.
     internal void ReadCreation(int id, int parentId, string? name, long qpc, double time)
     {
+        StartFromKnown(time);
+        if (id == processId && knownCreated is { } expected)
+        {
+            earlierProcess |= time < expected - KnownLaunch.ToleranceMilliseconds;
+            if (time > expected + KnownLaunch.ToleranceMilliseconds)
+            {
+                replacedMilliseconds = Math.Min(replacedMilliseconds, time);
+            }
+        }
+
         var created = new Creation(id, parentId, time);
         if (!processSeen)
         {
@@ -205,7 +246,7 @@ internal sealed class LaunchWatcher
             lastCreated.Remove(id);
             creations.Enqueue(created);
             firstThreads[id] = created;
-            while (creations.Count > MaxKept || creations.Peek().Milliseconds < time - window)
+            while (creations.Count > MaxKept || creations.Peek().Milliseconds < time - keep)
             {
                 var oldest = creations.Dequeue();
                 if (firstThreads.TryGetValue(oldest.ProcessId, out var waitingFor) && waitingFor == oldest)
@@ -214,22 +255,9 @@ internal sealed class LaunchWatcher
                 }
             }
 
-            if (id == processId)
+            if (id == processId && IsKnownCreation(time))
             {
-                start = new(qpc, name, parentId, names.GetValueOrDefault(parentId));
-                creation = created;
-                createdMilliseconds = time;
-                launcherStartedMilliseconds = startedAt.TryGetValue(parentId, out var launcherStarted) ? launcherStarted : null;
-                launcherEnded = false;
-                previousCreatedMilliseconds = lastCreated.TryGetValue(parentId, out var previous) ? previous : null;
-                nextCreatedMilliseconds = null;
-                launcherKept.Clear();
-                launcherKept.AddRange(kept.Where(launcherEvent =>
-                    IsLaunchers(launcherEvent.Event.ProcessId, launcherEvent.Event.RelativeMilliseconds)));
-                launcherCreations.Clear();
-                launcherCreations.AddRange(creations.Where(earlier => earlier.ParentId == parentId &&
-                    (launcherStartedMilliseconds is not { } launcherStart || earlier.Milliseconds >= launcherStart)));
-                started?.Invoke(start);
+                Start(created, qpc, name, known?.LauncherProcessId ?? parentId, time);
             }
 
             lastCreated[parentId] = time;
@@ -254,6 +282,54 @@ internal sealed class LaunchWatcher
         }
 
         Settle(time);
+    }
+
+    // Whether a creation at time of a process with the process's ID is the process's: any is, unless the caller knows
+    // the creation time. Then it's the one nearest that time, if near enough.
+    private bool IsKnownCreation(double time) => knownCreated is not { } expected ||
+        (Math.Abs(time - expected) <= KnownLaunch.ToleranceMilliseconds &&
+            (start is null || Math.Abs(time - expected) < Math.Abs(createdMilliseconds - expected)));
+
+    // Takes the creation time the caller knows, when the trace had no event for the creation and is past the time it
+    // could have one.
+    private void StartFromKnown(double now)
+    {
+        if (start is null && !processSeen && known?.CreatedQpc is { } qpc && knownCreated is { } time &&
+            now > time + KnownLaunch.ToleranceMilliseconds)
+        {
+            Start(null, qpc, names.GetValueOrDefault(processId), known.LauncherProcessId, time);
+        }
+    }
+
+    // The process was created at time, and launcherId launched it, if known: takes the launcher's events and creations
+    // read so far. Created is null when the trace has no event for the creation; it can then be past it already.
+    private void Start(Creation? created, long qpc, string? name, int? launcherId, double time)
+    {
+        start = new(qpc, name, launcherId, launcherId is { } launcher ? names.GetValueOrDefault(launcher) : null);
+        creation = created;
+        createdMilliseconds = time;
+        launcherStartedMilliseconds = launcherId is { } id && startedAt.TryGetValue(id, out var launcherStarted) ? launcherStarted : null;
+        launcherEnded = false;
+        launcherKept.Clear();
+        launcherKept.AddRange(kept.Where(launcherEvent =>
+            IsLaunchers(launcherEvent.Event.ProcessId, launcherEvent.Event.RelativeMilliseconds)));
+        launcherCreations.Clear();
+        launcherCreations.AddRange(creations.Where(other => other.ParentId == launcherId &&
+            (launcherStartedMilliseconds is not { } launcherStart || other.Milliseconds >= launcherStart)));
+        previousCreatedMilliseconds = launcherId is { } parent && lastCreated.TryGetValue(parent, out var last) && last <= time ? last : null;
+        nextCreatedMilliseconds = null;
+        foreach (var other in launcherCreations.Where(other => other != created))
+        {
+            if (other.Milliseconds > time)
+            {
+                nextCreatedMilliseconds = other.Milliseconds;
+                break;
+            }
+
+            previousCreatedMilliseconds = other.Milliseconds;
+        }
+
+        started?.Invoke(start);
     }
 
     // A thread's start in process id at time, by the thread parentThreadId of process parentProcessId: for the process's
@@ -287,10 +363,11 @@ internal sealed class LaunchWatcher
     {
         var time = profilerEvent.RelativeMilliseconds;
         var launcherEvent = new LauncherProviderEvent(profilerEvent, activity);
+        StartFromKnown(time);
         if (!processSeen)
         {
             kept.Enqueue(launcherEvent);
-            while (kept.Count > MaxKept || (kept.TryPeek(out var oldest) && oldest.Event.RelativeMilliseconds < time - window))
+            while (kept.Count > MaxKept || (kept.TryPeek(out var oldest) && oldest.Event.RelativeMilliseconds < time - keep))
             {
                 kept.Dequeue();
             }

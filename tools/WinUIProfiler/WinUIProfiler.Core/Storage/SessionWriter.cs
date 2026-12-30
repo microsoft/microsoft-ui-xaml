@@ -25,18 +25,20 @@ public enum SessionCoverage
     Trace
 }
 
-// Where a session's events come from. For a recorded trace, pass the trace's QpcFrequency
-// (OfflineEtlSource.ReadQpcFrequency): a null one is derived from the events once they span a second, and until then
+// Where a session's events come from. For a recorded trace, pass the trace's QpcFrequency (TraceClock, or
+// OfflineEtlSource.ReadQpcFrequency): a null one is derived from the events once they span a second, and until then
 // readers time events with this machine's frequency. A null StartQpc makes the target's first event time zero.
-// LauncherProcessId is the process that created the target, when known, such as the profiler for a launch from the app:
-// the events of another process the session receives are that process's (MarkerProviderSettings.Launcher).
+// LauncherProcessId is the process that created the target, or asked Windows to, when known, such as the profiler for a
+// launch from the app: the events of another process the session receives are that process's
+// (MarkerProviderSettings.Launcher). TraceStartQpc is when a recorded trace's recording started, on the events' clock.
 public sealed record SessionStart(int ProcessId, string? ProcessName, DateTime? ProcessCreatedUtc, long? QpcFrequency,
-    long? StartQpc, SessionCoverage Coverage, string? EtlPath = null, int? LauncherProcessId = null, string? LauncherName = null);
+    long? StartQpc, SessionCoverage Coverage, string? EtlPath = null, int? LauncherProcessId = null, string? LauncherName = null,
+    long? TraceStartQpc = null);
 
-// For a recorded trace: when the target process was created, on the events' clock, and its executable name without .exe,
-// from the kernel's process start event, and the process that created it, its launcher, which the event names.
-// LauncherName is null when the trace doesn't have it.
-public sealed record TraceProcessStart(long Qpc, string? Name, int LauncherProcessId, string? LauncherName);
+// For a recorded trace: when the target process was created, on the events' clock, from the kernel's process start event
+// or the creation time given for the trace, and its executable name without .exe and its launcher, from the event, unless
+// the launcher was given. The names and the launcher are null when not known.
+public sealed record TraceProcessStart(long Qpc, string? Name, int? LauncherProcessId, string? LauncherName);
 
 // CompleteFromSeconds is set once older events were dropped to stay within the limit: the file holds every event
 // from that many seconds after the recording started.
@@ -301,9 +303,9 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                 var startedUtc = DateTime.UtcNow;
                 Sql.Execute(connection, """
                     INSERT INTO SessionInfo (SessionId, ProcessId, ProcessName, ProcessCreatedUtc, QpcFrequency, StartQpc,
-                        StartedUtc, StartedQpc, Source, EtlPath, Coverage, LimitBytes, LauncherProcessId, LauncherName)
+                        StartedUtc, StartedQpc, Source, EtlPath, Coverage, LimitBytes, LauncherProcessId, LauncherName, TraceStartQpc)
                     VALUES ($id, $pid, $name, $created, $frequency, $start, $started, $startedQpc, $source, $etl, $coverage, $limit,
-                        $launcher, $launcherName)
+                        $launcher, $launcherName, $traceStart)
                     """, transaction,
                     ("$id", Guid.NewGuid().ToString()), ("$pid", start.ProcessId), ("$name", start.ProcessName),
                     ("$created", start.ProcessCreatedUtc?.ToString("O", CultureInfo.InvariantCulture)),
@@ -312,7 +314,8 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
                     ("$startedQpc", start.EtlPath is null ? startedQpc : null),
                     ("$source", start.EtlPath is null ? "Live" : "Trace"), ("$etl", start.EtlPath),
                     ("$coverage", start.Coverage.ToString()), ("$limit", limitBytes),
-                    ("$launcher", start.LauncherProcessId), ("$launcherName", start.LauncherName));
+                    ("$launcher", start.LauncherProcessId), ("$launcherName", start.LauncherName),
+                    ("$traceStart", start.TraceStartQpc));
                 transaction.Commit();
             }
 
@@ -379,7 +382,8 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
     internal void SetCpuSampling(CpuSamplingSummary? summary, string? note) =>
         Interlocked.Exchange(ref cpuSampling, new(summary, note));
 
-    internal void MarkHardFaultCaptureEnabled() => queue.Add(new(0, null, null, HardFaultCaptureEnabled: true));
+    // The recording has the process's hard page faults, so a DLL without one had none.
+    public void MarkHardFaultCaptureEnabled() => queue.Add(new(0, null, null, HardFaultCaptureEnabled: true));
 
     // The four-per-second process readings share the bounded writer queue. Unlike kernel stack sampling,
     // they wait for space rather than silently losing readings when the event writer is behind.
@@ -449,9 +453,9 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
     private readonly record struct QueueItem(long Sequence, ProfilerEvent? Event, CompletedSample? Sample,
         SnapshotWrite? Snapshot = null, bool HardFaultCaptureEnabled = false, MetricReading? Metric = null);
 
-    // For a recorded trace: when the process was created and by which process, from the kernel's process start event.
-    // Stored with the next batch of events, or when the file is closed; a later call replaces it. The process's name is
-    // stored only when the session has none.
+    // For a recorded trace: when the process was created, and its launcher. Stored with the next batch of events, or when
+    // the file is closed; a later call replaces it. The process's name is stored only when the session has none, and an
+    // unknown launcher leaves the session's.
     public void SetProcessStart(TraceProcessStart processStart)
     {
         ArgumentNullException.ThrowIfNull(processStart);
@@ -962,7 +966,8 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         {
             Sql.Execute(connection, """
                 UPDATE SessionInfo SET ProcessStartQpc = $processStart, ProcessName = COALESCE(ProcessName, $name),
-                    LauncherProcessId = $launcher, LauncherName = $launcherName
+                    LauncherProcessId = COALESCE($launcher, LauncherProcessId),
+                    LauncherName = CASE WHEN $launcher IS NULL THEN LauncherName ELSE $launcherName END
                 """, transaction,
                 ("$processStart", processStart.Qpc), ("$name", processStart.Name),
                 ("$launcher", processStart.LauncherProcessId), ("$launcherName", processStart.LauncherName));

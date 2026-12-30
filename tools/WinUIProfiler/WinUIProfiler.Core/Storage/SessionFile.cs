@@ -4,6 +4,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Data.Sqlite;
 using WinUIProfiler.Engine.Events;
 
@@ -11,12 +12,23 @@ namespace WinUIProfiler.Engine.Storage;
 
 // ProcessStartMilliseconds is when the process was created, in milliseconds from the start of the recording; negative
 // when it was created earlier (attach, or a recorded trace, whose recording starts at the process's first stored event),
-// null when unknown (a recorded trace without the kernel's process start event for it). LauncherProcessId is the process
-// that launched it, when known (SessionStart); the stored events of that process have its ID.
+// null when unknown (a recorded trace without the kernel's process start event for it, and no creation time given).
+// LauncherProcessId is the process that launched it, when known (SessionStart); the stored events of that process have
+// its ID. ProcessCreatedUtc is the process's exact creation time; for a recorded trace, only when it was given. StartQpc
+// is the start of the recording on the events' clock, whose frequency is QpcFrequency, and CompleteFromQpc the time of
+// the first event left in a trimmed file. HardFaultsRecorded is whether the recording has the process's hard page faults.
+// TraceStartMilliseconds is when a recorded trace itself started, which is before its first event of the process.
 public sealed record SessionFileInfo(int ProcessId, string? ProcessName, string Source, string? EtlPath,
     SessionCoverage Coverage, DateTime StartedUtc, DateTime? EndedUtc, string? EndReason, long StoredEvents,
     long? CompleteFromSeq, int? LostByEtw, long? DroppedByProfiler, long LimitBytes, long UIElements, long Visuals, long Frames,
-    double? ProcessStartMilliseconds, int? LauncherProcessId = null, string? LauncherName = null);
+    double? ProcessStartMilliseconds, int? LauncherProcessId = null, string? LauncherName = null,
+    DateTime? ProcessCreatedUtc = null, long? StartQpc = null, long QpcFrequency = 0, long? CompleteFromQpc = null,
+    bool HardFaultsRecorded = false, [property: JsonIgnore] double? TraceStartMilliseconds = null)
+{
+    // The process was running already when the recording started, so its launch wasn't recorded.
+    [JsonIgnore]
+    public bool Attached => Coverage == SessionCoverage.Connection || ProcessStartMilliseconds < TraceStartMilliseconds;
+}
 
 // The kinds of objects the session file indexes (SessionSchema's Objects.Kind).
 public enum ObjectKind
@@ -786,15 +798,19 @@ public static partial class SessionFile
     private static (SessionFileInfo Info, long Frequency, long? StartQpc) ReadSession(SqliteConnection connection,
         SqliteTransaction? transaction)
     {
-        // Files written before ProcessStartQpc was added are otherwise the same.
+        // Files written before these columns were added are otherwise the same.
         var processStartQpc = HasColumn(connection, transaction, "SessionInfo", "ProcessStartQpc") ? "ProcessStartQpc" : "NULL";
         var launcher = HasColumn(connection, transaction, "SessionInfo", "LauncherProcessId") ? "LauncherProcessId, LauncherName" : "NULL, NULL";
+        var traceStartQpc = HasColumn(connection, transaction, "SessionInfo", "TraceStartQpc") ? "TraceStartQpc" : "NULL";
+        // A fault is proof too, as in the DllLoads view: a trace can have them without saying so.
+        var hardFaults = HasColumn(connection, transaction, "SessionInfo", "HardFaultCaptureEnabled")
+            ? "HardFaultCaptureEnabled OR EXISTS (SELECT 1 FROM HardFaults)" : "0";
         using var command = Command(connection, transaction, $"""
             SELECT ProcessId, ProcessName, Source, EtlPath, Coverage, StartedUtc, EndedUtc, EndReason, CompleteFromSeq,
                 LostByEtw, DroppedByProfiler, LimitBytes, QpcFrequency, StartQpc,
                 (SELECT COALESCE(MAX(Seq) - MIN(Seq) + 1, 0) FROM Events), (SELECT COUNT(*) FROM Objects WHERE Kind = 'Element'),
                 (SELECT COUNT(*) FROM Frames), ProcessCreatedUtc, StartedQpc, (SELECT COUNT(*) FROM Objects WHERE Kind = 'Visual'),
-                {processStartQpc}, {launcher}
+                {processStartQpc}, {launcher}, CompleteFromQpc, {traceStartQpc}, {hardFaults}
             FROM SessionInfo
             """);
         using var reader = command.ExecuteReader();
@@ -818,7 +834,9 @@ public static partial class SessionFile
             reader.IsDBNull(6) ? null : ParseUtc(reader.GetString(6)), NullableString(reader, 7),
             reader.GetInt64(14), reader.IsDBNull(8) ? null : reader.GetInt64(8), reader.IsDBNull(9) ? null : reader.GetInt32(9),
             reader.IsDBNull(10) ? null : reader.GetInt64(10), reader.GetInt64(11), reader.GetInt64(15), reader.GetInt64(19),
-            reader.GetInt64(16), processStart, reader.IsDBNull(21) ? null : reader.GetInt32(21), NullableString(reader, 22));
+            reader.GetInt64(16), processStart, reader.IsDBNull(21) ? null : reader.GetInt32(21), NullableString(reader, 22),
+            reader.IsDBNull(17) ? null : ParseUtc(reader.GetString(17)), startQpc, frequency, NullableInt64(reader, 23),
+            reader.GetBoolean(25), (NullableInt64(reader, 24) - startQpc) * 1000.0 / frequency);
 
         // The one row read; SessionInfo has no other.
         SessionQueries.Report(command, 1);

@@ -9,7 +9,8 @@ using WinUIProfiler.Engine.Storage;
 
 namespace WinUIProfiler.Engine.Ingestion;
 
-public sealed record EtlReadResult(long EventsDelivered, int EventsLost, TimeSpan SessionDuration);
+// HardFaultsRecorded is whether the kernel was asked to record hard page faults in the trace (every process's).
+public sealed record EtlReadResult(long EventsDelivered, int EventsLost, TimeSpan SessionDuration, bool HardFaultsRecorded = false);
 
 // A process with XAML events in a trace. Name is its executable's name without .exe, from the trace's kernel process
 // events; null when the trace has none, as in a trace recorded with logman. The times are the trace times of its first
@@ -27,12 +28,11 @@ public static class OfflineEtlSource
 {
     private const int MaxFrequencyEvents = 100_000;
 
-    // The frequency of the clock that timed the trace's events, or null when it can't be worked out. TraceEvent converts
-    // timestamps with the frequency in the trace's header but doesn't expose it: an event's milliseconds are
-    // (timestamp - trace start) * 1000 / frequency, whatever clock the trace used. So the frequency is the ratio of the
-    // change in timestamp to the change in milliseconds between events at least a millisecond apart. TraceEvent learns
-    // the trace's start from its header event, so two ratios in a row must agree. Reads the first milliseconds of the
-    // trace without decoding any event.
+    // The frequency of the clock that timed the trace's events, for a trace whose header can't be read (TraceClock), or
+    // null when it can't be worked out. An event's milliseconds are (timestamp - trace start) * 1000 / frequency,
+    // whatever clock the trace used. So the frequency is the ratio of the change in timestamp to the change in
+    // milliseconds between events at least a millisecond apart. TraceEvent learns the trace's start from its header
+    // event, so two ratios in a row must agree. Reads the first milliseconds of the trace without decoding any event.
     public static long? ReadQpcFrequency(string path)
     {
         try
@@ -165,9 +165,11 @@ public static class OfflineEtlSource
     // launch (LaunchWatcher); they come after the process's first event, and some after later ones. With cpuSamples, the
     // process's CPU samples and their stacks are stored there too, with what the sampling recorded (it needs a processId).
     // With dllEvents, the process's kernel image loads, unloads and hard page faults are delivered too (it needs a processId).
+    // KnownLaunch is what the caller knows about the process's launch; with its creation time, the events of other
+    // processes that had its ID are left out.
     public static EtlReadResult Read(string path, int? processId, IReadOnlyCollection<MarkerProviderSettings> markers,
         Action<ProfilerEvent> sink, Action<TraceProcessStart>? processStarted = null, CancellationToken cancellationToken = default,
-        SessionWriter? cpuSamples = null, bool dllEvents = false)
+        SessionWriter? cpuSamples = null, bool dllEvents = false, KnownLaunch? knownLaunch = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(markers);
@@ -181,6 +183,7 @@ public static class OfflineEtlSource
         long delivered = 0;
         LaunchWatcher? watcher = null;
         StackSampleCollector? stacks = null;
+        TraceKernelFlags? kernelFlags = null;
         void Deliver(ProfilerEvent profilerEvent)
         {
             delivered++;
@@ -189,10 +192,16 @@ public static class OfflineEtlSource
 
         if (processId is { } id)
         {
-            var launch = new LaunchWatcher(source, id, processStarted, Deliver);
+            var launch = new LaunchWatcher(source, id, processStarted, Deliver, knownLaunch);
             watcher = launch;
+            bool IsTarget(int pid, long fileTime) => pid == id && launch.IsProcessAtFileTime(fileTime);
             XamlEventSubscription.Match(source, id, markers, (data, provider, marker, owner) =>
                 {
+                    if (!launch.IsProcess(data.TimeStampRelativeMSec))
+                    {
+                        return;
+                    }
+
                     Deliver(XamlEventSubscription.Capture(data, provider, marker, owner));
                     // Not an event another process wrote about it, such as the System process's GPU memory event, or
                     // the kernel's image events, which it writes from other processes too.
@@ -205,11 +214,12 @@ public static class OfflineEtlSource
             // The process's DLL mappings and hard page faults, for the DLLs tab of a recording.
             if (dllEvents)
             {
-                DllEventSubscription.SubscribeKernel(source, (pid, _) => pid == id, Deliver, includeImages: true);
+                DllEventSubscription.SubscribeKernel(source, IsTarget, Deliver, includeImages: true);
+                kernelFlags = new(source);
             }
             if (cpuSamples is not null)
             {
-                stacks = new(source, (pid, _) => pid == id, sample => cpuSamples.PostSample(sample, wait: true));
+                stacks = new(source, IsTarget, sample => cpuSamples.PostSample(sample, wait: true));
             }
         }
         else
@@ -231,7 +241,7 @@ public static class OfflineEtlSource
             cpuSamples!.SetCpuSampling(sampling, StackSampleCollector.TraceNote(sampling));
         }
 
-        return new(delivered, source.EventsLost, source.SessionDuration);
+        return new(delivered, source.EventsLost, source.SessionDuration, kernelFlags?.HardFaultsRecorded ?? false);
     }
 
     internal sealed class ProcessTally(int processId, string? name, double firstMilliseconds)

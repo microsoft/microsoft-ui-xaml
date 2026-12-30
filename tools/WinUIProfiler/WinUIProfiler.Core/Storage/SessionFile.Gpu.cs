@@ -140,7 +140,7 @@ public static partial class SessionFile
     {
         var created = new List<string>();
         bool? launcher = null;
-        bool? processStart = null;
+        string[]? missing = null;
         foreach (var (name, sql) in SessionSchema.GpuViews)
         {
             if (HasView(connection, null, name) ||
@@ -150,12 +150,12 @@ public static partial class SessionFile
             }
 
             // Files written before EventTypes.Launcher was added have no launcher events, and those written before
-            // SessionInfo.ProcessStartQpc was added have no recorded trace's process start.
+            // SessionInfo.ProcessStartQpc or TraceStartQpc was added don't have a recorded trace's process start or its own.
             launcher ??= HasColumn(connection, null, "EventTypes", "Launcher");
-            processStart ??= HasColumn(connection, null, "SessionInfo", "ProcessStartQpc");
+            missing ??= [.. new[] { "ProcessStartQpc", "TraceStartQpc" }.Where(column => !HasColumn(connection, null, "SessionInfo", column))];
             var text = "CREATE TEMP VIEW" + sql["CREATE VIEW".Length..];
             text = launcher.Value ? text : text.Replace("NOT t.Launcher", "NOT 0", StringComparison.Ordinal);
-            Sql.Execute(connection, processStart.Value ? text : text.Replace("s.ProcessStartQpc", "NULL", StringComparison.Ordinal));
+            Sql.Execute(connection, missing.Aggregate(text, (current, column) => current.Replace($"s.{column}", "NULL", StringComparison.Ordinal)));
             created.Add(name);
         }
 

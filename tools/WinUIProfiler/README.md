@@ -996,7 +996,7 @@ recorded-ETL replay remains supported as before.
 
 | Table | Contents |
 | --- | --- |
-| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or for a trace, the parent the kernel's event for the process's creation names |
+| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `TraceStartQpc` is when its recording started, and `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events or `record` was given the creation time, which `ProcessCreatedUtc` then holds. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or for a trace, the parent the kernel's event for the process's creation names, or the launcher `record` was given. `HardFaultCaptureEnabled` is 1 when hard page faults were recorded, which for a trace its own kernel events say |
 | `EventTypes` | One row per provider, event name, opcode, original ETW ID/version, field layout and kind: the field names and their .NET types, such as `Int64,Int32,String,Boolean`, and `TraceLogging`, 1 for a TraceLogging event and 0 for a manifest event. `ProviderName` and `ProviderId` are the ETW provider's name and GUID; `Provider` is `Marker` for a provider of the marker configuration. `EventId` and `Version` retain the original ETW identity, independently of the database-local `TypeId`; they are null when unknown. `Launcher` is 1 for an event of the launcher (see [Launcher milestones](#launcher-milestones)), and 0 for the app's |
 | `Events` | One row per event: `Seq` (arrival order), `Qpc`, thread, `TypeId` (its row in `EventTypes`), and the field values as a JSON array in field order |
 | `Objects` | One row per UI element or composition visual the events mention: `Kind` (`Element` or `Visual`), address, type, and an element's `x:Name` or a visual's owner element label (see below) |
@@ -1218,8 +1218,9 @@ time. The views read the stored events, so they add no work to recording.
   `DCompSurfaceInit` of the same pointer is a new surface, except a pointer's
   first one after a binding named it, which is that surface's late
   initialization (`SurfaceInitAfterBinding` 1) when the recording has the
-  process's whole history: `Coverage` `ProcessStart`, or a recorded trace with
-  the kernel's process start event, not trimmed and with no lost events.
+  process's whole history: `Coverage` `ProcessStart`, or a recorded trace that
+  has `ProcessStartQpc` and started before it, not trimmed and with no lost
+  events.
   Otherwise it can be a new surface reusing the pointer of one the recording
   never saw initialized, so it ends the binding like any other
   (`SurfaceReused`), and `SurfaceInitAfterBinding` is null.
@@ -1290,7 +1291,8 @@ them first: take their `CREATE VIEW` statements from a newer recording's
 `ElementTextures`, `TextureElements`, as `CREATE TEMP VIEW`, which
 `sqlite3 -readonly` allows. On a file whose `EventTypes` has no `Launcher`
 column, replace `NOT t.Launcher` with `NOT 0`, and on one whose `SessionInfo`
-has no `ProcessStartQpc` column, replace `s.ProcessStartQpc` with `NULL`.
+has no `ProcessStartQpc` or `TraceStartQpc` column, replace
+`s.ProcessStartQpc` or `s.TraceStartQpc` with `NULL`.
 `SessionFile.EnsureGpuViews` (`Storage\SessionFile.Gpu.cs`) does all of this.
 `ElementTextures` and
 `TextureElements` need the `GraphicsObjects` and `GraphicsLinks` tables; a
@@ -1710,6 +1712,7 @@ $cli = '.\WinUIProfiler.Cli\bin\Release\net10.0\WinUIProfiler.Cli.exe'
 & $cli summary xaml.etl --pid <pid>            # event counts for that process
 & $cli dump xaml.etl --pid <pid> --name CoreServices_Frame --max 20   # the events themselves
 & $cli record xaml.etl --pid <pid> --out session.sqlite [--limit-mb 500] [--symbol-path <path>]  # a session file from the trace
+& $cli record xaml.etl --pid <pid> --out session.sqlite [--creation-time <filetime>] [--launcher <pid>]  # the same, with what you know of the process's launch
 & $cli summary session.sqlite                  # a session file holds one process; --pid is optional
 & $cli objects session.sqlite --type Button    # UI elements and visuals (--kind element|visual), with first/last seen and event counts
 & $cli timeline session.sqlite --object <id>   # the events that mention one object, with their frames (or --address 0x...)
@@ -1766,6 +1769,39 @@ rather than assuming an immutable list.
 
 Exit codes are 0 for success, 2 for invalid usage, 3 for input/connection/storage
 errors, and 4 for cancellation. Use `--help` for the command families.
+
+A trace names its process by ID only. If you know more about the process, give
+it to `record`:
+
+- `--creation-time` is the process's creation time as a UTC FILETIME, a decimal
+  number of 100 ns, as `targets processes --json` lists it and `live` takes it.
+  A trace without the kernel's process events, such as the `logman` trace
+  above, then has a launch timeline from the process's creation: `record`
+  places the time on the trace's clock, with the start time that the trace's
+  header has on both clocks. When the trace has the kernel's event for the
+  creation, within a second of that time, the event is used as before; in the
+  traces measured, it came 0.1 to 0.2 ms after the creation time. The time also
+  tells the process from others that had its ID earlier or later in the trace:
+  their events are left out. If the computer's clock was changed between the
+  creation and the recording, the time can miss the trace; `record` then warns
+  and doesn't use it for the launch.
+- `--launcher` is the ID of the process that asked Windows to start the app,
+  such as a script or a tool. It replaces the parent process that the kernel's
+  event names, which can be another one, since Windows can start a packaged app
+  from a process of its own. The launch timeline then has that process's
+  [launcher milestones](#launcher-milestones).
+
+```powershell
+$app = Get-Process -Id <pid>
+& $cli record xaml.etl --pid $app.Id --creation-time $app.StartTime.ToFileTimeUtc() --out session.sqlite
+```
+
+The session's JSON, as `record`, `info`, `events` and `launch` print it, has
+the creation time given (`ProcessCreatedUtc`), and what converts times:
+`StartQpc` is the QPC value of time zero, from which every `...Milliseconds`
+counts, and `QpcFrequency` is the clock's ticks per second. `CompleteFromQpc`
+is from when the file is complete, null when it's not trimmed, and
+`HardFaultsRecorded` says whether hard page faults were recorded.
 
 A `logman` trace of these providers has no CPU samples; see
 [CPU sampling and symbols](#cpu-sampling-and-symbols) for a trace that has them.
@@ -1994,7 +2030,8 @@ command prints the same timeline for a trace or a session file.
 - Times are in milliseconds from the earliest launcher milestone before the
   process's creation, if there is one, or else from the creation, which the
   session knows for a launch from the app, an attach, and a trace with the
-  kernel's process events, as a WPR trace has; the summary says which.
+  kernel's process events, as a WPR trace has, or whose `record` was given the
+  creation time (`--creation-time`); the summary says which.
   Otherwise, as in a trace recorded with the `logman` commands above, they are
   from the start of the recording, the process's first event in the trace,
   and the tab says so.
@@ -2006,11 +2043,12 @@ command prints the same timeline for a trace or a session file.
   The milestones not reached are listed below them.
 - The first frame drawn is when the first tick that drew on the first UI thread
   ended, the first of the ticks the Frames tab gives for a launch.
-- Attached to a running process, the recording starts after the launch: the
-  tab says when, from the process's creation, and the milestones before it
-  are missing, as are the first frame drawn and the milestones whose event
-  repeats (`repeats`), such as **First frame start**: the first such event
-  the recording saw need not be the launch's.
+- Attached to a running process, or in a trace of one whose creation time is
+  known, the recording starts after the launch: the tab says when, from the
+  process's creation, and the milestones before it are missing, as are the
+  first frame drawn and the milestones whose event repeats (`repeats`), such
+  as **First frame start**: the first such event the recording saw need not be
+  the launch's.
 - When the session file has deleted its oldest events to stay within its size
   limit before the tab read them, as when **Reload** reads a long recording
   again, milestones among them may be missing or show a later event, and the
@@ -2142,9 +2180,11 @@ says which, and names the launcher.
 
 - The session knows the launcher for a launch from the app, the process's
   parent, and for a trace with the kernel's process events, from the event for
-  the process's creation, which names its parent. An attach, or a trace
-  without those events, has no launcher milestones, and doesn't list them as
-  not reached.
+  the process's creation, which names its parent. `record --launcher <pid>`
+  names another one, for an app whose parent isn't the process that asked for
+  it. With `--creation-time` too, a trace without the kernel's process events
+  can have launcher milestones. An attach, or another trace without those
+  events, has no launcher milestones, and doesn't list them as not reached.
 - A launcher can launch other apps, so only its events within 10 seconds of
   the process's creation count, and the one nearest the creation marks the
   milestone. A start event after the creation started something else, such as
@@ -2258,7 +2298,8 @@ Where the samples come from:
   events. The `logman` trace above has no samples. A trace whose stacks were
   compressed (stack keys) keeps only each sample's leaf frame. A trace's
   samples are matched to the target by process ID alone, so if another process
-  had that ID earlier or later in the trace, its samples are kept too; live
+  had that ID earlier or later in the trace, its samples are kept too, unless
+  `record` was given the target's creation time (`--creation-time`); live
   sampling also checks that a sample is from after the target's creation.
 
 A module's PDB identity (PDB name, GUID and age) is the one the trace recorded.

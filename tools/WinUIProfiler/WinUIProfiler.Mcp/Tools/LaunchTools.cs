@@ -28,9 +28,10 @@ internal static class LaunchTools
         "change, the first region of interest and the first frame drawn. \"frames\": when each of the first ten ticks that " +
         "drew on the first UI thread ended, from the process's creation when known, else from the start of the recording " +
         "(for a trace, the process's first event in it); with the time since the previous one and each tick's own " +
-        "duration. The process's creation is known for a launch recorded from process start and for a trace with the " +
-        "kernel's process events; a session that connected to the running process doesn't use it. Times are in ms (see " +
-        "the session's timeBase); msFromProcessStart is given when the creation is known.")]
+        "duration. The process's creation is known for a launch recorded from process start, for a trace with the " +
+        "kernel's process events and for one read with the creation time given; a session that connected to the running " +
+        "process, or a trace of one, doesn't use it. Times are in ms (see the session's timeBase); msFromProcessStart is " +
+        "given when the creation is known.")]
     public static Task<object> Launch(
         [Description("\"milestones\" or \"frames\". Omit it for the milestones.")] string? view = null,
         [Description(SessionCatalog.SessionPathDescription)] string? sessionPath = null,
@@ -171,8 +172,8 @@ internal static class LaunchTools
     {
         var launchTicks = LaunchTicks(launch, ticks);
 
-        // As the LaunchSummary view: a recording that connected to the running process doesn't measure from its creation.
-        var processStart = info.Coverage == SessionCoverage.Connection ? null : info.ProcessStartMilliseconds;
+        // As the LaunchSummary view: a recording of a process that was running already doesn't measure from its creation.
+        var processStart = info.Attached ? null : info.ProcessStartMilliseconds;
         var milestones = new List<(string Milestone, double Ms, int Order, object Item)>();
 
         void Add(string milestone, double ms, int? threadId = null, double? durationMs = null, string? name = null,
@@ -291,17 +292,19 @@ internal static class LaunchTools
             notes.Add("The session changed while it was read, so the launch frames' ticks aren't given; call again.");
         }
 
-        if (info.Coverage == SessionCoverage.Connection && launch.Count > 0)
+        if (info.Attached && launch.Count > 0)
         {
-            notes.Add("These are the first frames drawn after the profiler connected, not the launch's.");
+            notes.Add(SessionCatalog.IsTrace(info)
+                ? "These are the first frames drawn after the trace's recording started, not the launch's."
+                : "These are the first frames drawn after the profiler connected, not the launch's.");
         }
 
         if (info.Coverage != SessionCoverage.Connection && info.ProcessStartMilliseconds is null)
         {
             notes.Add(SessionCatalog.IsTrace(info)
                 ? "The trace doesn't say when the process was created (only a trace that recorded the kernel's process " +
-                    "events when the process started does), so launch times count from the process's first event in the " +
-                    "trace, not from its creation."
+                    "events when the process started does, or one read with the creation time given), so launch times " +
+                    "count from the process's first event in the trace, not from its creation."
                 : "When the process was created isn't known, so launch times count from the start of the recording.");
         }
 

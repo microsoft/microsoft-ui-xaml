@@ -19,7 +19,7 @@ internal static class SessionSchema
             ProcessId INTEGER NOT NULL,
             ProcessName TEXT,
             ProcessCreatedUtc TEXT,
-            QpcFrequency INTEGER,      -- for a recorded trace, derived from the events
+            QpcFrequency INTEGER,      -- for a recorded trace, from its header
             StartQpc INTEGER,          -- time zero of the recording; for a recorded trace, the target's first event (the
                                        -- launcher's events can be earlier)
             StartedUtc TEXT NOT NULL,
@@ -34,12 +34,15 @@ internal static class SessionSchema
             EndReason TEXT,
             LostByEtw INTEGER,
             DroppedByProfiler INTEGER,
-            ProcessStartQpc INTEGER,   -- a recorded trace's process creation, from the kernel's process start event, if recorded
+            ProcessStartQpc INTEGER,   -- a recorded trace's process creation, from the kernel's process start event, if
+                                       -- recorded, or from the creation time given for the trace (ProcessCreatedUtc)
             LauncherProcessId INTEGER, -- the process that created the target, when known: its parent for a launch from
-                                       -- the app, or for a recorded trace the parent the kernel's process start event names
+                                       -- the app, or for a recorded trace the launcher given for it, or else the parent
+                                       -- the kernel's process start event names
             LauncherName TEXT,         -- its executable name without .exe, when known
             CpuDatabaseVersion INTEGER, -- null without CPU data; otherwise the required .sqlite.cpu companion version
-            HardFaultCaptureEnabled INTEGER NOT NULL DEFAULT 0);
+            HardFaultCaptureEnabled INTEGER NOT NULL DEFAULT 0,
+            TraceStartQpc INTEGER);    -- when a recorded trace's recording started: a process created before was running already
         CREATE TABLE ProcessMetricInfo (
             Id INTEGER PRIMARY KEY CHECK (Id = 1),
             ProcessId INTEGER NOT NULL,
@@ -512,16 +515,18 @@ internal static class SessionSchema
         ORDER BY ListIndex;
         CREATE VIEW LaunchSummary AS
         -- The first 10 ticks that drew on the first UI thread (the thread of the first tick), and when each ended: from process
-        -- start when the recording saw it (Coverage ProcessStart, or a recorded trace with the kernel's process start event),
-        -- otherwise from the start of the recording. Empty for a trimmed file (CompleteFromSeq set), which no longer has them.
+        -- start when the recording saw it (Coverage ProcessStart, or a recorded trace that has ProcessStartQpc and started
+        -- before it), otherwise from the start of the recording. Empty for a trimmed file (CompleteFromSeq set), which no
+        -- longer has them.
         WITH
         TickList AS MATERIALIZED (SELECT * FROM Ticks),
         -- When the process started, in ms from the start of the recording. A recorded trace has it on the events' clock
         -- (ProcessStartQpc). For a launch, StartedQpc was read with StartedUtc, so the creation time (100 ns ticks, parsed
-        -- from the ISO 8601 text) maps onto the QPC clock. A connection to a running process did not see it start.
+        -- from the ISO 8601 text) maps onto the QPC clock. A connection to a running process did not see it start, and
+        -- neither did a trace of one.
         Info AS (
             SELECT s.CompleteFromSeq,
-                CASE WHEN s.Coverage = 'Connection' THEN NULL
+                CASE WHEN s.Coverage = 'Connection' OR s.ProcessStartQpc < s.TraceStartQpc THEN NULL
                 WHEN s.ProcessStartQpc IS NOT NULL THEN (s.ProcessStartQpc - s.StartQpc) * 1000.0 / s.QpcFrequency
                 WHEN s.StartedQpc IS NOT NULL AND s.ProcessCreatedUtc IS NOT NULL THEN
                     (s.StartedQpc - s.StartQpc) * 1000.0 / s.QpcFrequency - (
@@ -828,8 +833,8 @@ internal static class SessionSchema
         -- another DCompSurfaceInit of its pointer is a new surface: it ends the binding (SurfaceReused), and the visual's
         -- next report of the pointer, even an identical one, starts a new binding. The exception is a pointer's first
         -- DCompSurfaceInit when the pointer was bound before it but not drawn, in a recording of the process's whole
-        -- history (Coverage ProcessStart, or a recorded trace with the kernel's process start event, not trimmed and with
-        -- no lost events): that is the bound surface's late initialization (SurfaceInitAfterBinding 1). Without that
+        -- history (Coverage ProcessStart, or a recorded trace that has ProcessStartQpc and started before it, not trimmed and
+        -- with no lost events): that is the bound surface's late initialization (SurfaceInitAfterBinding 1). Without that
         -- history it can be a new surface reusing the pointer of one the recording never saw initialized, so it ends the
         -- binding like any other, and SurfaceInitAfterBinding is null: unknown.
         WITH {GpuEventFields},
@@ -849,7 +854,8 @@ internal static class SessionSchema
             SELECT i.Surface FROM Inits i WHERE i.InitIndex = 1 AND NOT EXISTS (SELECT 1 FROM Draws d
                 WHERE d.Surface = i.Surface AND (d.Qpc < i.Qpc OR d.Qpc = i.Qpc AND d.Seq < i.Seq))),
         History AS (
-            SELECT (s.Coverage IS 'ProcessStart' OR s.Coverage IS 'Trace' AND s.ProcessStartQpc IS NOT NULL)
+            SELECT (s.Coverage IS 'ProcessStart' OR s.Coverage IS 'Trace' AND s.ProcessStartQpc IS NOT NULL
+                    AND (s.ProcessStartQpc < s.TraceStartQpc) IS NOT TRUE)
                 AND s.CompleteFromSeq IS NULL AND COALESCE(s.LostByEtw, 0) = 0 AND COALESCE(s.DroppedByProfiler, 0) = 0
                 AS Complete
             FROM SessionInfo s),

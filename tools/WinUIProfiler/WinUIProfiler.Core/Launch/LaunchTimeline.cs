@@ -27,11 +27,12 @@ public enum LaunchOrigin
 public enum LaunchNotes
 {
     None = 0,
-    // The profiler connected to a running process, so the milestones before the recording started were not recorded. The
-    // first frame drawn, and a milestone whose event repeats (MilestoneDefinition.Repeats), are not reached: the first such
-    // event the recording saw need not be the launch's.
+    // The process was running already when the recording started, as when the profiler connected to it, so the milestones
+    // before were not recorded. The first frame drawn, and a milestone whose event repeats (MilestoneDefinition.Repeats),
+    // are not reached: the first such event the recording saw need not be the launch's.
     Attached = 1,
-    // The process's creation is not known, as in a recorded trace without the kernel's process events.
+    // The process's creation is not known, as in a recorded trace without the kernel's process events, unless the
+    // creation time was given for it.
     NoProcessStart = 2,
     // The session file deleted its oldest events to stay within its size limit before they were read, so milestones among
     // them may be missing or show a later event. The first frame drawn is then not reached unless it was found before, as
@@ -51,9 +52,10 @@ public sealed record LaunchMilestone(string Label, MilestoneDefinition Definitio
 
 // A session's launch timeline: the milestones reached in time order, and those not reached in the configuration's order,
 // without those of a "process" when the session's process name is not known, or the launcher's when its launcher is not.
-// RecordingStartMilliseconds is when the recording started, from the origin; null for a recorded trace, which was
-// recording before its process's first event. OriginLabel is the label of the launcher milestone the times are from, for
-// LaunchOrigin.LauncherMilestone; the session names the launcher (SessionFileInfo.LauncherProcessId).
+// RecordingStartMilliseconds is when the recording started, from the origin; null for a recorded trace that was
+// recording before its process was created, or whose process's creation is not known. OriginLabel is the label of the
+// launcher milestone the times are from, for LaunchOrigin.LauncherMilestone; the session names the launcher
+// (SessionFileInfo.LauncherProcessId).
 public sealed record LaunchTimeline(SessionFileInfo Session, LaunchOrigin Origin, double? RecordingStartMilliseconds,
     IReadOnlyList<LaunchMilestone> Milestones, IReadOnlyList<MilestoneDefinition> NotReached, LaunchNotes Notes,
     string? OriginLabel = null);
@@ -111,7 +113,7 @@ public sealed class LaunchTimelineReader
         // launcher by the time its events are stored.
         var readSeq = snapshot.ReadEvents(eventTypes, lastSeq,
             profilerEvent => Add(found, foundLauncher, profilerEvent, definitions, session), cancellationToken);
-        var attached = session.Coverage == SessionCoverage.Connection;
+        var attached = session.Attached;
         var firstFrameWanted = !attached && definitions.Any(entry => entry.Definition.BuiltIn == BuiltInMilestone.FirstFrameDrawn);
         // The file deleted its oldest events by the time of this read: events not read yet were among them, or, while the
         // first frame drawn is not found, its frames may have been.
@@ -223,8 +225,8 @@ public sealed class LaunchTimelineReader
         var originKind = created is null ? LaunchOrigin.RecordingStart
             : originLabel is null ? LaunchOrigin.ProcessCreated
             : LaunchOrigin.LauncherMilestone;
-        return new(session, originKind, session.Coverage == SessionCoverage.Trace ? null : -origin, ordered, notReached, notes,
-            originLabel);
+        double? recordingStart = session.Coverage != SessionCoverage.Trace ? 0 : attached ? session.TraceStartMilliseconds : null;
+        return new(session, originKind, recordingStart - origin, ordered, notReached, notes, originLabel);
     }
 
     // A launcher milestone matches only the launcher's events, and another only the process's.

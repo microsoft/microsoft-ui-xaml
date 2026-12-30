@@ -434,6 +434,10 @@ internal static class GpuViewTests
 
             Execute(path, "UPDATE SessionInfo SET ProcessStartQpc = 500");
             ExpectLateInit(path, "A recorded trace with the process's start");
+            Execute(path, "UPDATE SessionInfo SET TraceStartQpc = 400");
+            ExpectLateInit(path, "A recorded trace from before the process's start");
+            Execute(path, "UPDATE SessionInfo SET TraceStartQpc = 600");
+            ExpectUncertainInit(path, "A recorded trace of a running process");
         });
     }
 
@@ -770,8 +774,8 @@ internal static class GpuViewTests
         Equal("2", Column(rows, "ElementCount"), "The elements that showed the texture");
     });
 
-    // A file written before the views (and before EventTypes.Launcher and SessionInfo.ProcessStartQpc) gets them as TEMP
-    // views, without changing it.
+    // A file written before the views (and before EventTypes.Launcher and SessionInfo's ProcessStartQpc and TraceStartQpc)
+    // gets them as TEMP views, without changing it.
     private static void OlderFiles() => WithRecording(SharedTextureEvents, path =>
     {
         var views = Enum.GetValues<GpuView>();
@@ -783,6 +787,7 @@ internal static class GpuViewTests
             DROP VIEW LaunchSummary;
             ALTER TABLE EventTypes RENAME COLUMN Launcher TO WasLauncher;
             ALTER TABLE SessionInfo DROP COLUMN ProcessStartQpc;
+            ALTER TABLE SessionInfo DROP COLUMN TraceStartQpc;
             """);
         var bytes = File.ReadAllBytes(path);
         foreach (var view in views)

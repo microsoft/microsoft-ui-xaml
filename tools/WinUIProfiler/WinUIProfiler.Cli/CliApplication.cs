@@ -31,7 +31,7 @@ internal static partial class CliApplication
           WinUIProfiler.Cli summary <trace.etl | session.sqlite> [--pid <pid>] [--markers <file>]
           WinUIProfiler.Cli dump <trace.etl | session.sqlite> [--pid <pid>] [--name <text>] [--max <count>] [--markers <file>]
           WinUIProfiler.Cli record <trace.etl> --pid <pid> --out <session.sqlite> [--limit-mb <size>] [--markers <file>]
-                                   [--symbol-path <path>]
+                                   [--symbol-path <path>] [--creation-time <filetime>] [--launcher <pid>]
           WinUIProfiler.Cli launch <trace.etl | session.sqlite> [--pid <pid>] [--markers <file>]
           WinUIProfiler.Cli objects <session.sqlite> [--kind element|visual] [--type <text>] [--name <text>]
           WinUIProfiler.Cli timeline <session.sqlite> (--object <id> | --address <address>)
@@ -60,7 +60,11 @@ internal static partial class CliApplication
           record     Writes one process's events from a trace to a new session file, as the
                      app does while connected. --limit-mb is the size limit (default 500). The process's
                      sampled CPU call stacks are stored too when the trace has them; --symbol-path then names
-                     their functions, as symbolize does.
+                     their functions, as symbolize does. --creation-time is when the process was created, in UTC
+                     (100 ns since 1601): the launch is timed from it when the trace doesn't have the kernel's event
+                     for the creation, and events of other processes that had the same ID are left out. --launcher
+                     is the process that asked Windows to launch it, whose launcher events are stored instead of its
+                     parent's.
           launch     Prints the process's launch timeline: the milestones of the marker configuration
                      it reached, in milliseconds from its creation, or from an earlier milestone of the
                      process that launched it, and those it did not reach.
@@ -147,6 +151,8 @@ internal static partial class CliApplication
         public bool IsSessionFile => InputPath.EndsWith(".sqlite", StringComparison.OrdinalIgnoreCase);
         public int Offset { get; init; }
         public int Count { get; init; } = -1;
+        public DateTime? CreatedUtc { get; init; }
+        public int? LauncherProcessId { get; init; }
     }
 
     private sealed record ReadResult(long EventsDelivered, int EventsLost, TimeSpan Duration);
@@ -290,6 +296,8 @@ internal static partial class CliApplication
         int? threadId = null;
         var top = DefaultCpuTop;
         var limitBytes = SessionWriter.DefaultLimitBytes;
+        DateTime? createdUtc = null;
+        int? launcherProcessId = null;
         var max = DefaultDumpLimit;
         var offset = 0;
         var count = -1;
@@ -349,6 +357,13 @@ internal static partial class CliApplication
                 case "--limit-mb" when args[0] == "record":
                     limitBytes = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var megabytes) && megabytes > 0
                         ? megabytes * 1024L * 1024 : throw new ArgumentException("--limit-mb must be a positive size in MB.");
+                    break;
+                case "--creation-time" when args[0] == "record":
+                    createdUtc = ParseCreationTime(value);
+                    break;
+                case "--launcher" when args[0] == "record":
+                    launcherProcessId = int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var launcher) && launcher > 0
+                        ? launcher : throw new ArgumentException("--launcher must be a positive process ID.");
                     break;
                 case "--type" when args[0] == "objects":
                     typeFilter = value;
@@ -424,7 +439,9 @@ internal static partial class CliApplication
             SymbolPath: symbolPath, Force: force, ThreadId: threadId, Top: top)
         {
             Offset = offset,
-            Count = count
+            Count = count,
+            CreatedUtc = createdUtc,
+            LauncherProcessId = launcherProcessId
         };
         if (options.Command is "objects" or "timeline" or "frames" or "interesting" or "symbolize" or "cpu" && !options.IsSessionFile)
         {
@@ -716,16 +733,19 @@ internal static partial class CliApplication
 
     private static int Record(Options options, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
-        // The trace's clock frequency is stored before any event, as the app stores it, so the file's times never depend
-        // on how long the process ran.
-        var writer = SessionWriter.Create(options.OutputPath!,
-            new(options.ProcessId!.Value, null, null, OfflineEtlSource.ReadQpcFrequency(options.InputPath), null,
-                SessionCoverage.Trace, options.InputPath), options.LimitBytes);
-        var (events, launcherEvents) = RecordTrace(options, options.Markers!.Providers, writer, cpuSamples: true, cancellationToken);
+        var clock = TraceClock.Read(options.InputPath);
+        var writer = SessionWriter.Create(options.OutputPath!, TraceSession(options, clock), options.LimitBytes);
+        var (events, launcherEvents) = RecordTrace(options, options.Markers!.Providers, writer, cpuSamples: true, cancellationToken,
+            TraceLaunch(options, clock, error));
         if (writer.Failure is { } failure)
         {
             error.WriteLine($"Writing '{writer.Path}' failed: {failure.Message}");
             return 3;
+        }
+
+        if (events == 0 && options.CreatedUtc is not null)
+        {
+            error.WriteLine($"Warning: the trace has no events of a process {options.ProcessId} with that creation time.");
         }
 
         var sampling = CpuProfileReader.ReadSampling(writer.Path);
@@ -760,10 +780,10 @@ internal static partial class CliApplication
     }
 
     // Stores the process's events from the trace, and when and by which process it was created, with that launcher's
-    // events, and closes the writer. cpuSamples stores the process's sampled call stacks too. Returns how many events of
-    // the process, and of its launcher, were stored.
+    // events, and closes the writer. cpuSamples stores the process's sampled call stacks too. Launch is what's known about
+    // the process's launch. Returns how many events of the process, and of its launcher, were stored.
     private static (long Events, long LauncherEvents) RecordTrace(Options options, IReadOnlyCollection<MarkerProviderSettings> markers,
-        SessionWriter writer, bool cpuSamples, CancellationToken cancellationToken)
+        SessionWriter writer, bool cpuSamples, CancellationToken cancellationToken, KnownLaunch? launch = null)
     {
         long sequence = 0, launcherEvents = 0;
         EtlReadResult? result = null;
@@ -777,7 +797,11 @@ internal static partial class CliApplication
                 }
 
                 writer.Process(++sequence, profilerEvent);
-            }, writer.SetProcessStart, cancellationToken, cpuSamples ? writer : null, dllEvents: true);
+            }, writer.SetProcessStart, cancellationToken, cpuSamples ? writer : null, dllEvents: true, launch);
+            if (result.HardFaultsRecorded)
+            {
+                writer.MarkHardFaultCaptureEnabled();
+            }
         }
         finally
         {
@@ -824,9 +848,7 @@ internal static partial class CliApplication
         var path = Path.Combine(Path.GetTempPath(), $"WinUIProfiler-launch-{Guid.NewGuid():N}.sqlite");
         try
         {
-            var writer = SessionWriter.Create(path,
-                new(options.ProcessId!.Value, null, null, OfflineEtlSource.ReadQpcFrequency(options.InputPath), null,
-                    SessionCoverage.Trace, options.InputPath), long.MaxValue);
+            var writer = SessionWriter.Create(path, TraceSession(options, TraceClock.Read(options.InputPath)), long.MaxValue);
             var (events, _) = RecordTrace(options, config.Providers, writer, cpuSamples: false, cancellationToken);
             if (writer.Failure is { } failure)
             {
@@ -933,8 +955,8 @@ internal static partial class CliApplication
             output.WriteLine();
             output.WriteLine("Note: " + note switch
             {
-                LaunchNotes.Attached => "the profiler connected to the running process, so the milestones before the recording started are missing, as are the first frame drawn and the milestones whose event repeats, such as First frame start.",
-                LaunchNotes.NoProcessStart => "when the process was created is not known; a trace has it when it has the kernel's process events.",
+                LaunchNotes.Attached => "the process was running already when the recording started, so the milestones before it are missing, as are the first frame drawn and the milestones whose event repeats, such as First frame start.",
+                LaunchNotes.NoProcessStart => "when the process was created is not known; a trace has it when it has the kernel's process events, or when 'record' reads it with --creation-time.",
                 _ => "the session file deleted its oldest events to stay within its size limit before they were read, so milestones among them may be missing or show a later event."
             });
         }
