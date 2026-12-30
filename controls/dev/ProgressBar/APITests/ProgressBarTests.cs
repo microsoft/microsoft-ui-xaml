@@ -414,6 +414,7 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                 indeterminateBar.ShowPaused = false;
                 indeterminateBar.ShowError = true;
             });
+            WaitForState(errorBar, "Error");
             WaitForState(indeterminateBar, "IndeterminateError");
 
             RunOnUIThread.Execute(() =>

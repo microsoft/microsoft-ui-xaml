@@ -8,8 +8,6 @@
       <StaticResource x:Key="ProgressBarBorderBrush" ResourceKey="ControlStrokeColorDefaultBrush" />
       <StaticResource x:Key="ProgressBarPausedForegroundColor" ResourceKey="SystemFillColorCaution" />
       <StaticResource x:Key="ProgressBarErrorForegroundColor" ResourceKey="SystemFillColorCritical" />
-      <SolidColorBrush x:Key="ProgressBarPausedForeground" Color="{ThemeResource ProgressBarPausedForegroundColor}" />
-      <SolidColorBrush x:Key="ProgressBarErrorForeground" Color="{ThemeResource ProgressBarErrorForegroundColor}" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="HighContrast">
       <Thickness x:Key="ProgressBarBorderThemeThickness">1</Thickness>
@@ -18,8 +16,6 @@
       <StaticResource x:Key="ProgressBarBorderBrush" ResourceKey="SystemColorWindowTextColor" />
       <StaticResource x:Key="ProgressBarPausedForegroundColor" ResourceKey="SystemColorWindowTextColor" />
       <StaticResource x:Key="ProgressBarErrorForegroundColor" ResourceKey="SystemColorHotlightColor" />
-      <SolidColorBrush x:Key="ProgressBarPausedForeground" Color="{ThemeResource ProgressBarPausedForegroundColor}" />
-      <SolidColorBrush x:Key="ProgressBarErrorForeground" Color="{ThemeResource ProgressBarErrorForegroundColor}" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Light">
       <Thickness x:Key="ProgressBarBorderThemeThickness">0</Thickness>
@@ -28,8 +24,6 @@
       <StaticResource x:Key="ProgressBarBorderBrush" ResourceKey="ControlStrokeColorDefaultBrush" />
       <StaticResource x:Key="ProgressBarPausedForegroundColor" ResourceKey="SystemFillColorCaution" />
       <StaticResource x:Key="ProgressBarErrorForegroundColor" ResourceKey="SystemFillColorCritical" />
-      <SolidColorBrush x:Key="ProgressBarPausedForeground" Color="{ThemeResource ProgressBarPausedForegroundColor}" />
-      <SolidColorBrush x:Key="ProgressBarErrorForeground" Color="{ThemeResource ProgressBarErrorForegroundColor}" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
   <x:Double x:Key="ProgressBarMinHeight">3</x:Double>
