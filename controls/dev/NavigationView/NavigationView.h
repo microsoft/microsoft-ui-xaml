@@ -97,7 +97,7 @@ public:
     void Collapse(const winrt::NavigationViewItem& item);
 
     // Selection handling functions
-    void OnNavigationViewItemInvoked(const winrt::NavigationViewItem& nvi);
+    void OnNavigationViewItemInvoked(const winrt::NavigationViewItem& nvi, bool isFromFocus = false);
     void OnNavigationViewItemIsSelectedPropertyChanged(const winrt::DependencyObject& sender, const winrt::DependencyProperty& args);
     bool UpdateSelectedItemFromMenuItems(const winrt::ItemsSourceView& menuItems, bool foundFirstSelected = false);
 
@@ -195,6 +195,7 @@ private:
     void SyncItemTemplates();
     bool IsRootGridOfFlyout(const winrt::DependencyObject& element);
     bool IsRootItemsRepeater(const winrt::DependencyObject& element);
+    bool IsContainerInFlyout(const winrt::NavigationViewItemBase& nvib);
     void RaiseItemInvoked(winrt::IInspectable const& item,
         bool isSettings,
         winrt::NavigationViewItemBase const& container = nullptr,
