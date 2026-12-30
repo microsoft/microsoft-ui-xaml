@@ -909,6 +909,8 @@ RichEditBox::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
                     TextBoxPlaceholderTextHelper::ShouldMakePlaceholderTextVisible(
                         m_tpPlaceholderTextPresenter.Get(), this)));
                 break;
+            default:
+                break;
         }
     }
 
@@ -954,7 +956,10 @@ _Check_return_ HRESULT RichEditBox::GetRangeAsBlocksImpl(
     ctl::ComPtr<mut::ITextDocument> spDocument;
     IFC_RETURN(get_DocumentImpl(&spDocument));
 
-    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), startPosition, endPosition, ppReturnValue));
+    xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+    IGNOREHR(get_FlowDirection(&flowDirection));
+
+    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), startPosition, endPosition, flowDirection, ppReturnValue));
     return S_OK;
 }
 
@@ -968,14 +973,15 @@ _Check_return_ HRESULT RichEditBox::ReplaceRangeWithBlocksImpl(
     ctl::ComPtr<mut::ITextDocument> spDocument;
     IFC_RETURN(get_DocumentImpl(&spDocument));
 
-    IFC_RETURN(RichTextDocumentBridge::ReplaceRangeWithBlocksInDocument(spDocument.Get(), startPosition, endPosition, pBlocks));
+    xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+    IGNOREHR(get_FlowDirection(&flowDirection));
+
+    IFC_RETURN(RichTextDocumentBridge::ReplaceRangeWithBlocksInDocument(spDocument.Get(), startPosition, endPosition, pBlocks, flowDirection));
     return S_OK;
 }
 
 namespace
 {
-    constexpr FLOAT kDipsPerPoint = 96.0f / 72.0f;
-    constexpr FLOAT kTomUndefinedFloatThreshold = -9999990.0f;
     constexpr WCHAR kObjectReplacementChar = L'\uFFFC';
 
     class ScopedUndoGroup
@@ -1463,10 +1469,17 @@ _Check_return_ HRESULT RichEditBox::LoadFromXamlImpl(_In_opt_ HSTRING xaml)
     ctl::ComPtr<wfc::IIterable<xaml_docs::Block*>> spBlocksIterable;
     IFC_RETURN(spBlocks.As(&spBlocksIterable));
 
-    IFC_RETURN(RichTextDocumentBridge::CopyBlocksToDocument(
-        spRichTextBlock.Cast<RichTextBlock>(),
+    // Use this RichEditBox's FlowDirection (not the parsed RichTextBlock's) so alignment maps the same way as SaveToXaml.
+    xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+    IGNOREHR(get_FlowDirection(&flowDirection));
+
+    IFC_RETURN(RichTextDocumentBridge::ReplaceRangeWithBlocksInDocument(
+        spDocument.Get(),
+        0,
+        INT_MAX,
         spBlocksIterable.Get(),
-        spDocument.Get()));
+        flowDirection,
+        spRichTextBlock.Cast<RichTextBlock>()));
 
     return S_OK;
 }
@@ -1515,11 +1528,6 @@ _Check_return_ HRESULT RichEditBox::SaveToXamlImpl(_Out_ HSTRING* pReturnValue)
 
     wrl_wrappers::HString defaultFontName;
     IGNOREHR(spDefaultFormat->get_Name(defaultFontName.GetAddressOf()));
-    FLOAT defaultFontSizePts = 0.0f;
-    IGNOREHR(spDefaultFormat->get_Size(&defaultFontSizePts));
-    const DOUBLE defaultFontSizeDips = (defaultFontSizePts > kTomUndefinedFloatThreshold && defaultFontSizePts > 0.0f)
-        ? static_cast<DOUBLE>(defaultFontSizePts) * kDipsPerPoint
-        : 0.0;
 
     UINT16 defaultWeight = 400;
     INT32 rawDefWeight = 0;
@@ -1563,8 +1571,11 @@ _Check_return_ HRESULT RichEditBox::SaveToXamlImpl(_Out_ HSTRING* pReturnValue)
         defaultDecorations |= wut::TextDecorations_Strikethrough;
     }
 
+    xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+    IGNOREHR(get_FlowDirection(&flowDirection));
+
     ctl::ComPtr<wfc::IVector<xaml_docs::Block*>> spBlocks;
-    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), 0, logicalLen, &spBlocks));
+    IFC_RETURN(RichTextDocumentBridge::ExtractBlocksFromDocument(spDocument.Get(), 0, logicalLen, flowDirection, &spBlocks));
 
     std::wostringstream out;
     out << L"<Section xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">";
@@ -1676,11 +1687,11 @@ _Check_return_ HRESULT RichEditBox::SaveToXamlImpl(_Out_ HSTRING* pReturnValue)
                     }
                 }
 
+                // The bridge sets FontSize only when it differs from the document default, in logical DIPs.
                 if (!pCoreDO->IsPropertyDefaultByIndex(KnownPropertyIndex::TextElement_FontSize))
                 {
                     DOUBLE sizeDips = 0.0;
-                    if (SUCCEEDED(spTE->get_FontSize(&sizeDips)) && sizeDips > 0.0 &&
-                        std::fabs(sizeDips - defaultFontSizeDips) > 0.05)
+                    if (SUCCEEDED(spTE->get_FontSize(&sizeDips)) && sizeDips > 0.0)
                     {
                         out << L" FontSize=\"" << std::fixed << std::setprecision(2) << sizeDips << L"\"";
                     }
@@ -1786,6 +1797,13 @@ _Check_return_ HRESULT RichEditBox::SaveToXamlImpl(_Out_ HSTRING* pReturnValue)
             case xaml::TextAlignment_Center: out << L" TextAlignment=\"Center\""; break;
             case xaml::TextAlignment_Right: out << L" TextAlignment=\"Right\""; break;
             case xaml::TextAlignment_Justify: out << L" TextAlignment=\"Justify\""; break;
+            case xaml::TextAlignment_Left:
+                // Under RightToLeft, Left is the visually right-aligned start edge, so the paragraph default can't stand in for it.
+                if (flowDirection == xaml::FlowDirection_RightToLeft)
+                {
+                    out << L" TextAlignment=\"Left\"";
+                }
+                break;
             default: break;
             }
         }

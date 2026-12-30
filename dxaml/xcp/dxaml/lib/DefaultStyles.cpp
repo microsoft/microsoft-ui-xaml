@@ -402,10 +402,7 @@ _Check_return_ HRESULT StyleCache::GetAppStyles(_Outptr_result_maybenull_ Resour
         IFC(m_resourceHelper.GetResourceUriPath(NULL, L"themes/generic.xaml", &strResourceUri));
 
         IFC(LoadStylesFromResourceUri(strResourceUri, &m_pAppStyles, &fResourceLocated));
-        if (!fResourceLocated)
-        {
-            m_fLoadedAppStyles = TRUE;
-        }
+        m_fLoadedAppStyles = TRUE;
     }
 
     *ppStyles = m_pAppStyles;
@@ -686,6 +683,7 @@ _Check_return_ HRESULT DefaultStyles::GetDefaultStyleByTypeName(
     WCHAR* wszNamespace = NULL;
     ResourceDictionary* pStyles = NULL;
     wchar_t* szTraceString = nullptr;
+    bool fFrameworkNamespace = false;
 
     IFC(TypeNameHelper::GetNamespace(strTypeName.GetBuffer(), &wszNamespace));
     hr = m_cache.GetStyles(wszNamespace, strAssemblyName.GetBuffer(), pUri, &pStyles);
@@ -734,13 +732,20 @@ _Check_return_ HRESULT DefaultStyles::GetDefaultStyleByTypeName(
     // for a platform-specific type. If that's the case, we need to make sure
     // to load the XBF, just as we do for built-in types...
     //
-    bool fFrameworkNamespace = false;
-
     IFC(TypeNameHelper::IsFrameworkNamespace(
         wszNamespace,
         &fFrameworkNamespace));
 
     IFC(ResolveStyle(strTypeName, pStyles, ppStyle));
+
+    // A derived control inherits the DefaultStyleResourceUri that its base class sets, but its own style is usually not in
+    // that file. Search for it like for a control without a DefaultStyleResourceUri.
+    if (pUri && !*ppStyle)
+    {
+        ctl::release_interface(pStyles);
+        IFC(m_cache.GetStyles(wszNamespace, strAssemblyName.GetBuffer(), nullptr, &pStyles));
+        IFC(ResolveStyle(strTypeName, pStyles, ppStyle));
+    }
 
 Cleanup:
     delete[] wszNamespace;

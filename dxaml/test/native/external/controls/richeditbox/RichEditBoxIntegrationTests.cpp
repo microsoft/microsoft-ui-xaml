@@ -581,6 +581,177 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
     }
 
+    void RichEditBoxIntegrationTests::VerifyStagingReviewEdgeCases()
+    {
+        TestCleanupWrapper cleanup;
+
+        xaml_controls::RichEditBox^ editBox = nullptr;
+        xaml_controls::RichTextBlock^ rtb = nullptr;
+        xaml_controls::RichEditBox^ rtlEdit = nullptr;
+        xaml_controls::RichTextBlock^ rtlRtb = nullptr;
+        auto loadedEvent = std::make_shared<Event>();
+        auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::RichEditBox, Loaded);
+
+        RunOnUIThread([&]()
+        {
+            auto root = ref new xaml_controls::StackPanel();
+            editBox = ref new xaml_controls::RichEditBox();
+            editBox->Width = 400;
+            rtb = ref new xaml_controls::RichTextBlock();
+            rtb->Width = 400;
+            rtlEdit = ref new xaml_controls::RichEditBox();
+            rtlEdit->Width = 400;
+            rtlEdit->FlowDirection = xaml::FlowDirection::RightToLeft;
+            rtlRtb = ref new xaml_controls::RichTextBlock();
+            rtlRtb->Width = 400;
+            rtlRtb->FlowDirection = xaml::FlowDirection::RightToLeft;
+
+            loadedRegistration.Attach(editBox, [loadedEvent]() { loadedEvent->Set(); });
+            root->Children->Append(editBox);
+            root->Children->Append(rtb);
+            root->Children->Append(rtlEdit);
+            root->Children->Append(rtlRtb);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+
+        loadedEvent->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            // 1) LineStackingStrategy round-trip: Exactly <-> BlockLineHeight and AtLeast <-> MaxHeight (#5081352656)
+            editBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"ExactLine\rAtLeastLine");
+            editBox->Document->GetRange(0, 9)->ParagraphFormat->SetLineSpacing(Microsoft::UI::Text::LineSpacingRule::Exactly, 18.0f);
+            editBox->Document->GetRange(10, 21)->ParagraphFormat->SetLineSpacing(Microsoft::UI::Text::LineSpacingRule::AtLeast, 21.0f);
+
+            rtb->LoadFromDocument(editBox->Document);
+            VERIFY_ARE_EQUAL(2u, rtb->Blocks->Size);
+            auto pExact = safe_cast<xaml_docs::Paragraph^>(rtb->Blocks->GetAt(0));
+            auto pAtLeast = safe_cast<xaml_docs::Paragraph^>(rtb->Blocks->GetAt(1));
+            VERIFY_ARE_EQUAL(xaml::LineStackingStrategy::BlockLineHeight, pExact->LineStackingStrategy);
+            VERIFY_ARE_EQUAL(xaml::LineStackingStrategy::MaxHeight, pAtLeast->LineStackingStrategy);
+
+            rtb->CopyToDocument(editBox->Document);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::LineSpacingRule::Exactly, editBox->Document->GetRange(0, 9)->ParagraphFormat->LineSpacingRule);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::LineSpacingRule::AtLeast, editBox->Document->GetRange(10, 21)->ParagraphFormat->LineSpacingRule);
+
+            // 2) Multi-paragraph interior replacement preserves trailing paragraph alignment & indents (#5081354760)
+            editBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"PrefixMiddleSuffix");
+            auto pf = editBox->Document->GetRange(0, 18)->ParagraphFormat;
+            pf->Alignment = Microsoft::UI::Text::ParagraphAlignment::Right;
+            pf->SetIndents(12.0f, 18.0f, 6.0f);
+
+            auto splitBlocks = ref new Platform::Collections::Vector<xaml_docs::Block^>();
+            auto sb1 = ref new xaml_docs::Paragraph();
+            auto sr1 = ref new xaml_docs::Run(); sr1->Text = L"One"; sb1->Inlines->Append(sr1);
+            auto sb2 = ref new xaml_docs::Paragraph();
+            auto sr2 = ref new xaml_docs::Run(); sr2->Text = L"Two"; sb2->Inlines->Append(sr2);
+            auto sb3 = ref new xaml_docs::Paragraph();
+            auto sr3 = ref new xaml_docs::Run(); sr3->Text = L"Three"; sb3->Inlines->Append(sr3);
+            splitBlocks->Append(sb1);
+            splitBlocks->Append(sb2);
+            splitBlocks->Append(sb3);
+
+            editBox->ReplaceRangeWithBlocks(6, 12, splitBlocks);
+            // First ("PrefixOne") and last ("ThreeSuffix") merge with original paragraph -> keep Right alignment
+            auto tailSearch = editBox->Document->GetRange(0, 100);
+            VERIFY_IS_GREATER_THAN(tailSearch->FindText(L"ThreeSuffix", 100, Microsoft::UI::Text::FindOptions::None), 0);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::ParagraphAlignment::Right, tailSearch->ParagraphFormat->Alignment);
+            VERIFY_IS_TRUE(std::abs(tailSearch->ParagraphFormat->LeftIndent - 18.0f) < 0.5f);
+
+            // 3) Partial indent update preserves unspecified indent components when !resetToDefault (#5081356778)
+            editBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"Hello World");
+            editBox->Document->GetRange(0, 11)->ParagraphFormat->SetIndents(15.0f, 24.0f, 9.0f);
+            auto indentOnlyBlocks = ref new Platform::Collections::Vector<xaml_docs::Block^>();
+            auto indentPara = ref new xaml_docs::Paragraph();
+            indentPara->TextIndent = 32.0; // 24pt first-line indent only; Margin not set
+            auto indentRun = ref new xaml_docs::Run(); indentRun->Text = L"WinUI"; indentPara->Inlines->Append(indentRun);
+            indentOnlyBlocks->Append(indentPara);
+            editBox->ReplaceRangeWithBlocks(6, 11, indentOnlyBlocks);
+            auto afterIndentPf = editBox->Document->GetRange(0, 11)->ParagraphFormat;
+            VERIFY_IS_TRUE(std::abs(afterIndentPf->FirstLineIndent - 24.0f) < 0.5f);
+            VERIFY_IS_TRUE(std::abs(afterIndentPf->LeftIndent - 24.0f) < 0.5f);
+            VERIFY_IS_TRUE(std::abs(afterIndentPf->RightIndent - 9.0f) < 0.5f);
+
+            // 4) Mixed-format Hyperlink grouped into a single Hyperlink with multiple child Runs (#5081359118)
+            editBox->Document->SetText(Microsoft::UI::Text::TextSetOptions::None, L"Click Bold Here");
+            auto wholeLink = editBox->Document->GetRange(0, 15);
+            wholeLink->Link = L"\"https://example.com/mixed\"";
+            auto findBoldWord = editBox->Document->GetRange(0, 200);
+            VERIFY_IS_GREATER_THAN(findBoldWord->FindText(L"Bold", 200, Microsoft::UI::Text::FindOptions::None), 0);
+            findBoldWord->CharacterFormat->Bold = Microsoft::UI::Text::FormatEffect::On;
+
+            rtb->LoadFromDocument(editBox->Document);
+            VERIFY_ARE_EQUAL(1u, rtb->Blocks->Size);
+            auto linkPara = safe_cast<xaml_docs::Paragraph^>(rtb->Blocks->GetAt(0));
+            VERIFY_ARE_EQUAL(1u, linkPara->Inlines->Size);
+            auto groupedLink = dynamic_cast<xaml_docs::Hyperlink^>(linkPara->Inlines->GetAt(0));
+            VERIFY_IS_NOT_NULL(groupedLink);
+            VERIFY_IS_GREATER_THAN_OR_EQUAL(groupedLink->Inlines->Size, 2u);
+
+            // Write back via CopyToDocument -> single link covers all 3 words
+            rtb->CopyToDocument(editBox->Document);
+            auto findWritten = editBox->Document->GetRange(0, 200);
+            VERIFY_IS_GREATER_THAN(findWritten->FindText(L"Bold", 200, Microsoft::UI::Text::FindOptions::None), 0);
+            VERIFY_IS_TRUE(findWritten->Link != nullptr && std::wstring(findWritten->Link->Data()).find(L"https://example.com/mixed") != std::wstring::npos);
+
+            // 5) FontStyle_Oblique round-trip (#5081363723)
+            rtb->Blocks->Clear();
+            auto obPara = ref new xaml_docs::Paragraph();
+            auto obRun = ref new xaml_docs::Run();
+            obRun->Text = L"Slanted";
+            obRun->FontStyle = ::Windows::UI::Text::FontStyle::Oblique;
+            obPara->Inlines->Append(obRun);
+            rtb->Blocks->Append(obPara);
+
+            rtb->CopyToDocument(editBox->Document);
+            VERIFY_ARE_EQUAL(::Windows::UI::Text::FontStyle::Oblique, editBox->Document->GetRange(0, 7)->CharacterFormat->FontStyle);
+            rtb->LoadFromDocument(editBox->Document);
+            auto rtObRun = safe_cast<xaml_docs::Run^>(safe_cast<xaml_docs::Paragraph^>(rtb->Blocks->GetAt(0))->Inlines->GetAt(0));
+            VERIFY_ARE_EQUAL(::Windows::UI::Text::FontStyle::Oblique, rtObRun->FontStyle);
+
+            // 6) RTL FlowDirection Left/Right alignment swap (#5082058256)
+            rtlRtb->Blocks->Clear();
+            auto rtlParaLeft = ref new xaml_docs::Paragraph();
+            rtlParaLeft->TextAlignment = xaml::TextAlignment::Left; // start edge = visually Right in RTL
+            auto rtlRun1 = ref new xaml_docs::Run(); rtlRun1->Text = L"StartRTL"; rtlParaLeft->Inlines->Append(rtlRun1);
+            auto rtlParaRight = ref new xaml_docs::Paragraph();
+            rtlParaRight->TextAlignment = xaml::TextAlignment::Right; // end edge = visually Left in RTL
+            auto rtlRun2 = ref new xaml_docs::Run(); rtlRun2->Text = L"EndRTL"; rtlParaRight->Inlines->Append(rtlRun2);
+            rtlRtb->Blocks->Append(rtlParaLeft);
+            rtlRtb->Blocks->Append(rtlParaRight);
+
+            rtlRtb->CopyToDocument(rtlEdit->Document);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::ParagraphAlignment::Right, rtlEdit->Document->GetRange(0, 8)->ParagraphFormat->Alignment);
+            VERIFY_ARE_EQUAL(Microsoft::UI::Text::ParagraphAlignment::Left, rtlEdit->Document->GetRange(9, 15)->ParagraphFormat->Alignment);
+
+            rtlRtb->LoadFromDocument(rtlEdit->Document);
+            VERIFY_ARE_EQUAL(xaml::TextAlignment::Left, safe_cast<xaml_docs::Paragraph^>(rtlRtb->Blocks->GetAt(0))->TextAlignment);
+            VERIFY_ARE_EQUAL(xaml::TextAlignment::Right, safe_cast<xaml_docs::Paragraph^>(rtlRtb->Blocks->GetAt(1))->TextAlignment);
+
+            // 7) Blank paragraph character formatting (FontSize) survives round-trip (#5082058259)
+            rtb->Blocks->Clear();
+            auto topPara = ref new xaml_docs::Paragraph();
+            auto topRun = ref new xaml_docs::Run(); topRun->Text = L"Top"; topPara->Inlines->Append(topRun);
+            auto blankPara = ref new xaml_docs::Paragraph();
+            blankPara->FontSize = 32.0; // 24pt blank paragraph
+            auto bottomPara = ref new xaml_docs::Paragraph();
+            auto bottomRun = ref new xaml_docs::Run(); bottomRun->Text = L"Bottom"; bottomPara->Inlines->Append(bottomRun);
+            rtb->Blocks->Append(topPara);
+            rtb->Blocks->Append(blankPara);
+            rtb->Blocks->Append(bottomPara);
+
+            rtb->CopyToDocument(editBox->Document);
+            // Position 4 is the blank paragraph's '\r' ("Top\r\rBottom")
+            VERIFY_IS_TRUE(std::abs(editBox->Document->GetRange(4, 5)->CharacterFormat->Size - 24.0f) < 0.5f);
+            rtb->LoadFromDocument(editBox->Document);
+            VERIFY_ARE_EQUAL(3u, rtb->Blocks->Size);
+            auto rtBlankPara = safe_cast<xaml_docs::Paragraph^>(rtb->Blocks->GetAt(1));
+            VERIFY_ARE_EQUAL(0u, rtBlankPara->Inlines->Size);
+            VERIFY_IS_TRUE(std::abs(rtBlankPara->FontSize - 32.0) < 0.5);
+        });
+    }
+
     void RichEditBoxIntegrationTests::VerifyIsDocumentEnabledProperty()
     {
         TestCleanupWrapper cleanup;

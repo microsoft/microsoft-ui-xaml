@@ -17,6 +17,7 @@ namespace DirectUI
             _In_ mut::ITextDocument* pDocument,
             _In_ INT32 startPosition,
             _In_ INT32 endPosition,
+            _In_ xaml::FlowDirection flowDirection,
             _Outptr_ wfc::IVector<xaml_docs::Block*>** ppBlocks);
 
         _Check_return_ HRESULT ReplaceRangeWithBlocksInDocument(
@@ -24,10 +25,12 @@ namespace DirectUI
             _In_ INT32 startPosition,
             _In_ INT32 endPosition,
             _In_ wfc::IIterable<xaml_docs::Block*>* pBlocks,
+            _In_ xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight,
             _In_opt_ RichTextBlock* pSourceRoot = nullptr);
 
         _Check_return_ HRESULT PopulateBlocksFromDocument(
             _In_ mut::ITextDocument* pDocument,
+            _In_ xaml::FlowDirection flowDirection,
             _In_ wfc::IVector<xaml_docs::Block*>* pTargetBlocks);
 
         _Check_return_ HRESULT CopyBlocksToDocument(

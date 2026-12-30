@@ -7,6 +7,8 @@
         <ResourceDictionary x:Key="Default">
             <StaticResource x:Key="SelectorBarBackground" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemPillFill" ResourceKey="AccentFillColorDefaultBrush"/>
+            <!-- A style and not a brush, so that in light and dark an app's own SelectorBarItemPillFill also applies while the pointer is over the item. -->
+            <StaticResource x:Key="SelectorBarItemPillPointerOver" ResourceKey="SelectorBarItemPill"/>
             <StaticResource x:Key="SelectorBarItemDisabledPillFill" ResourceKey="AccentFillColorDisabledBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrush" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrushPointerOver" ResourceKey="SystemControlTransparentBrush"/>
@@ -21,6 +23,7 @@
             <StaticResource x:Key="SelectorBarItemBackground" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundPointerOver" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundSelected" ResourceKey="SystemControlTransparentBrush"/>
+            <StaticResource x:Key="SelectorBarItemBackgroundSelectedPointerOver" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundPressed" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundDisabled" ResourceKey="SystemControlTransparentBrush"/>
             <Thickness x:Key="SelectorBarPadding">0,4</Thickness>
@@ -36,21 +39,25 @@
         <ResourceDictionary x:Key="HighContrast">
             <StaticResource x:Key="SelectorBarBackground" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemPillFill" ResourceKey="SystemColorHighlightColor"/>
-            <StaticResource x:Key="SelectorBarItemDisabledPillFill" ResourceKey="AccentFillColorDisabledBrush"/>
+            <Style x:Key="SelectorBarItemPillPointerOver" TargetType="Rectangle" BasedOn="{StaticResource SelectorBarItemPill}">
+                <Setter Property="Fill" Value="{ThemeResource SystemColorHighlightTextColorBrush}"/>
+            </Style>
+            <StaticResource x:Key="SelectorBarItemDisabledPillFill" ResourceKey="SystemColorGrayTextColorBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrush" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrushPointerOver" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrushSelected" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrushPressed" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrushDisabled" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemForeground" ResourceKey="SystemControlForegroundBaseHighBrush"/>
-            <StaticResource x:Key="SelectorBarItemForegroundPointerOver" ResourceKey="SystemColorGrayTextColor"/>
+            <StaticResource x:Key="SelectorBarItemForegroundPointerOver" ResourceKey="SystemColorHighlightTextColorBrush"/>
             <StaticResource x:Key="SelectorBarItemForegroundSelected" ResourceKey="SystemControlForegroundBaseHighBrush"/>
-            <StaticResource x:Key="SelectorBarItemForegroundPressed" ResourceKey="SystemColorGrayTextColor"/>
+            <StaticResource x:Key="SelectorBarItemForegroundPressed" ResourceKey="SystemColorHighlightTextColorBrush"/>
             <StaticResource x:Key="SelectorBarItemForegroundDisabled" ResourceKey="SystemColorGrayTextColor"/>
             <StaticResource x:Key="SelectorBarItemBackground" ResourceKey="SystemControlTransparentBrush"/>
-            <StaticResource x:Key="SelectorBarItemBackgroundPointerOver" ResourceKey="SystemControlTransparentBrush"/>
+            <StaticResource x:Key="SelectorBarItemBackgroundPointerOver" ResourceKey="SystemColorHighlightColorBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundSelected" ResourceKey="SystemControlTransparentBrush"/>
-            <StaticResource x:Key="SelectorBarItemBackgroundPressed" ResourceKey="SystemControlTransparentBrush"/>
+            <StaticResource x:Key="SelectorBarItemBackgroundSelectedPointerOver" ResourceKey="SystemColorHighlightColorBrush"/>
+            <StaticResource x:Key="SelectorBarItemBackgroundPressed" ResourceKey="SystemColorHighlightColorBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundDisabled" ResourceKey="SystemControlTransparentBrush"/>
             <Thickness x:Key="SelectorBarPadding">0,4</Thickness>
             <Thickness x:Key="SelectorBarBorderThickness">1</Thickness>
@@ -65,6 +72,7 @@
         <ResourceDictionary x:Key="Light">
             <StaticResource x:Key="SelectorBarBackground" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemPillFill" ResourceKey="AccentFillColorDefaultBrush"/>
+            <StaticResource x:Key="SelectorBarItemPillPointerOver" ResourceKey="SelectorBarItemPill"/>
             <StaticResource x:Key="SelectorBarItemDisabledPillFill" ResourceKey="AccentFillColorDisabledBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrush" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBorderBrushPointerOver" ResourceKey="SystemControlTransparentBrush"/>
@@ -79,6 +87,7 @@
             <StaticResource x:Key="SelectorBarItemBackground" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundPointerOver" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundSelected" ResourceKey="SystemControlTransparentBrush"/>
+            <StaticResource x:Key="SelectorBarItemBackgroundSelectedPointerOver" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundPressed" ResourceKey="SystemControlTransparentBrush"/>
             <StaticResource x:Key="SelectorBarItemBackgroundDisabled" ResourceKey="SystemControlTransparentBrush"/>
             <Thickness x:Key="SelectorBarPadding">0,4</Thickness>

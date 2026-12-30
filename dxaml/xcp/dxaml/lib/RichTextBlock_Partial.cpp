@@ -324,7 +324,11 @@ _Check_return_ HRESULT RichTextBlock::LoadFromDocumentImpl(_In_ mut::ITextDocume
 
     ctl::ComPtr<wfc::IVector<xaml_docs::Block*>> spBlocks;
     IFC_RETURN(get_Blocks(&spBlocks));
-    IFC_RETURN(RichTextDocumentBridge::PopulateBlocksFromDocument(pDocument, spBlocks.Get()));
+
+    xaml::FlowDirection flowDirection = xaml::FlowDirection_LeftToRight;
+    IGNOREHR(get_FlowDirection(&flowDirection));
+
+    IFC_RETURN(RichTextDocumentBridge::PopulateBlocksFromDocument(pDocument, flowDirection, spBlocks.Get()));
 
     return S_OK;
 }
