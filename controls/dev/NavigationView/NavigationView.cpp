@@ -3691,12 +3691,15 @@ void NavigationView::OnRepeaterGettingFocus(const winrt::IInspectable& sender, c
                 }();
 
                 // If focus is coming from outside the root repeater,
-                // and selected item is within current repeater
+                // and selected item is within current repeater and can take focus,
                 // we should put focus on selected item
                 if (newRootItemsRepeater == rootRepeaterForSelectedItem && isFocusOutsideCurrentRootRepeater)
                 {
                     auto const selectedContainer = GetContainerForIndexPath(m_selectionModel.SelectedIndex(), true /* lastVisible */);
-                    if (args.TrySetNewFocusedElement(selectedContainer))
+                    if (selectedContainer &&
+                        SharedHelpers::IsFocusableElement(selectedContainer) &&
+                        SharedHelpers::IsAncestor(selectedContainer, newRootItemsRepeater, true /* checkVisibility */) &&
+                        args.TrySetNewFocusedElement(selectedContainer))
                     {
                         args.Handled(true);
                     }
