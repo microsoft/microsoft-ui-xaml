@@ -55,6 +55,18 @@ namespace DirectUI
 
         _Check_return_ HRESULT GetPlainText(_Out_ HSTRING* strPlainText) override;
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        _Check_return_ HRESULT ProcessTabStopOverride(
+            _In_opt_ DependencyObject* pFocusedElement,
+            _In_opt_ DependencyObject* pCandidateTabStopElement,
+            const bool isBackward,
+            const bool didCycleFocusAtRootVisualScope,
+            _Outptr_result_maybenull_ DependencyObject** ppNewTabStop,
+            _Out_ BOOLEAN* pIsTabStopOverridden) override;
+
+        _Check_return_ HRESULT CommitTextFromAutomation(_In_opt_ HSTRING value);
+#endif
+
     private:
 
         _Check_return_ HRESULT OnSelectedDatesChanged(
@@ -72,6 +84,76 @@ namespace DirectUI
         _Check_return_ HRESULT OnDateFormatChanged();
 
         _Check_return_ HRESULT FormatDate();
+
+        _Check_return_ HRESULT FormatDateValue(
+            _In_ wf::DateTime date,
+            _Out_ HSTRING* formattedDate);
+
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        bool IsEditable();
+
+        bool EditableTextHasFocus();
+
+        _Check_return_ HRESULT UpdateEditableMode();
+
+        _Check_return_ HRESULT SetupEditableMode();
+
+        _Check_return_ HRESULT DisableEditableMode();
+
+        _Check_return_ HRESULT UpdateEditableTextAutomationProperties();
+
+        _Check_return_ HRESULT OnTextChanged();
+
+        _Check_return_ HRESULT CommitText(_In_opt_ HSTRING text);
+
+        _Check_return_ HRESULT RevertEditableText();
+
+        _Check_return_ HRESULT SyncTextProperties(_In_opt_ HSTRING text);
+
+        _Check_return_ HRESULT TryParseDate(
+            _In_opt_ HSTRING text,
+            _Out_ bool* isEmpty,
+            _Out_ bool* isValid,
+            _Out_ wf::DateTime* parsedDate,
+            _Out_ HRESULT* errorHr);
+
+        _Check_return_ HRESULT RaiseDateValidationError(
+            _In_opt_ HSTRING text,
+            _In_ HRESULT errorHr,
+            _Out_ bool* shouldThrow);
+
+        _Check_return_ HRESULT OnEditableTextTextChanged(
+            _In_ IInspectable* pSender,
+            _In_ xaml_controls::ITextChangedEventArgs* pArgs);
+
+        _Check_return_ HRESULT OnEditableTextPreviewKeyDown(
+            _In_ IInspectable* pSender,
+            _In_ xaml_input::IKeyRoutedEventArgs* pArgs);
+
+        _Check_return_ HRESULT OnEditableTextKeyDown(
+            _In_ IInspectable* pSender,
+            _In_ xaml_input::IKeyRoutedEventArgs* pArgs);
+
+        _Check_return_ HRESULT OnEditableTextLostFocus(
+            _In_ IInspectable* pSender,
+            _In_ xaml::IRoutedEventArgs* pArgs);
+
+        _Check_return_ HRESULT OnCalendarViewPreviewKeyDown(
+            _In_ IInspectable* pSender,
+            _In_ xaml_input::IKeyRoutedEventArgs* pArgs);
+
+        _Check_return_ HRESULT OnCalendarButtonOverlayPointerPressed(
+            _In_ IInspectable* pSender,
+            _In_ xaml_input::IPointerRoutedEventArgs* pArgs);
+
+        _Check_return_ HRESULT OnCalendarButtonOverlayPointerReleased(
+            _In_ IInspectable* pSender,
+            _In_ xaml_input::IPointerRoutedEventArgs* pArgs);
+
+        _Check_return_ HRESULT OnCalendarButtonOverlayPointerCanceledOrCaptureLost(
+            _In_ IInspectable* pSender,
+            _In_ xaml_input::IPointerRoutedEventArgs* pArgs);
+#endif
 
         _Check_return_ HRESULT UpdateCalendarVisibility();
 
@@ -100,11 +182,25 @@ namespace DirectUI
         TrackerPtr<xaml_controls::ITextBlock> m_tpDateText;
         TrackerPtr<xaml_controls::IGrid> m_tpRoot;
         TrackerPtr<xaml_primitives::IFlyoutBase> m_tpFlyout;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        TrackerPtr<xaml_controls::ITextBox> m_tpEditableText;
+        TrackerPtr<xaml_controls::IBorder> m_tpCalendarButtonOverlay;
+#endif
 
         ctl::EventPtr<FlyoutBaseOpenedEventCallback> m_epFlyoutOpenedHandler;
         ctl::EventPtr<FlyoutBaseClosedEventCallback> m_epFlyoutClosedHandler;
         ctl::EventPtr<CalendarViewCalendarViewDayItemChangingCallback> m_epCalendarViewCalendarViewDayItemChangingHandler;
         ctl::EventPtr<CalendarViewSelectedDatesChangedCallback> m_epCalendarViewSelectedDatesChangedHandler;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        ctl::EventPtr<UIElementPreviewKeyDownEventCallback> m_epCalendarViewPreviewKeyDownHandler;
+        ctl::EventPtr<TextBoxTextChangedEventCallback> m_epEditableTextTextChangedHandler;
+        ctl::EventPtr<UIElementPreviewKeyDownEventCallback> m_epEditableTextPreviewKeyDownHandler;
+        ctl::EventPtr<UIElementKeyDownEventCallback> m_epEditableTextKeyDownHandler;
+        ctl::EventPtr<UIElementLostFocusEventCallback> m_epEditableTextLostFocusHandler;
+        ctl::EventPtr<UIElementPointerPressedEventCallback> m_epCalendarButtonOverlayPointerPressedHandler;
+        ctl::EventPtr<UIElementPointerReleasedEventCallback> m_epCalendarButtonOverlayPointerReleasedHandler;
+        ctl::EventPtr<UIElementPointerCaptureLostEventCallback> m_epCalendarButtonOverlayPointerCaptureLostHandler;
+#endif
 
         int m_colsInYearDecadeView;
         int m_rowsInYearDecadeView;
@@ -113,6 +209,10 @@ namespace DirectUI
 
         TrackerPtr<wg::DateTimeFormatting::IDateTimeFormatter> m_tpDateFormatter;
 
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        UINT32 m_calendarButtonPressedPointerId;
+        UINT32 m_dateOrTextGeneration;
+#endif
 
         // if CalendView template part is not ready, we delay this request.
         bool m_isYearDecadeViewDimensionRequested : 1;
@@ -132,5 +232,12 @@ namespace DirectUI
         bool m_shouldPerformActions : 1;
 
         bool m_isSelectedDatesChangingInternally : 1;
+#if WI_IS_FEATURE_PRESENT(Feature_ExperimentalApi)
+        bool m_isEditableModeConfigured : 1;
+        bool m_isSyncingText : 1;
+        bool m_isCommittingText : 1;
+        bool m_hasPendingTextChange : 1;
+        bool m_isPressedOnCalendarButton : 1;
+#endif
     };
 }
