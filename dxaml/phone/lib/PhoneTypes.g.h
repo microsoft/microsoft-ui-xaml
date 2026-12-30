@@ -1034,7 +1034,13 @@ namespace ABI { namespace Microsoft { namespace UI { namespace Xaml { namespace 
     };
     class PickerFlyoutFactory
         :
-        public wrl::AgileActivationFactory<ABI::Microsoft::UI::Xaml::Controls::IPickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::IPickerFlyoutFactoryFeature_ExperimentalApi>
+        public wrl::AgileActivationFactory<
+#ifdef MUX_PRERELEASE
+ABI::Microsoft::UI::Xaml::Controls::IPickerFlyoutStatics, ABI::Microsoft::UI::Xaml::Controls::IPickerFlyoutFactoryFeature_ExperimentalApi
+#else
+ABI::Microsoft::UI::Xaml::Controls::IPickerFlyoutStatics
+#endif
+>
     {
 
     friend class PickerFlyoutGenerated;
