@@ -706,8 +706,9 @@ namespace winrt::BindTestbed::implementation
         {
             while (!UnloadedElementsToUpdate.empty())
             {
-                UpdateUnloadedElement(UnloadedElementsToUpdate.front());
+                int connectionId = UnloadedElementsToUpdate.front();
                 UnloadedElementsToUpdate.pop_front();
+                UpdateUnloadedElement(connectionId);
             }
         }
 
@@ -1002,7 +1003,7 @@ namespace winrt::BindTestbed::implementation
                 break;
             case 33: // LoadAndCreateFromStringTests.xaml line 107
                 {
-                    this->UnloadableBindingSourcesToUpdate.push_back([this]()
+                    this->UpdateUnloadableBindingSource(target, [this]()
                     {
                         Update_innerMostNestedPanelStaticText(GetDataRoot().innerMostNestedPanelStaticText(), NOT_PHASED);
                     });
@@ -1746,16 +1747,41 @@ namespace winrt::BindTestbed::implementation
             }
                 while (!this->UnloadableBindingSourcesToUpdate.empty())
                 {
-                    this->UnloadableBindingSourcesToUpdate.front()();
+                    auto update = std::move(this->UnloadableBindingSourcesToUpdate.front());
                     this->UnloadableBindingSourcesToUpdate.pop_front();
+                    update();
                 }
                 while (!UnloadedElementsToUpdate.empty())
                 {
-                    UpdateUnloadedElement(UnloadedElementsToUpdate.front());
+                    int connectionId = UnloadedElementsToUpdate.front();
                     UnloadedElementsToUpdate.pop_front();
+                    UpdateUnloadedElement(connectionId);
                 }
             }
             while (!this->PendingFunctionBindings.empty() || !this->UnloadableBindingSourcesToUpdate.empty() || !this->UnloadedElementsToUpdate.empty());
+        }
+
+        void UpdateUnloadableBindingSource(IInspectable const& target, std::function<void ()> update)
+        {
+            this->UnloadableBindingSourcesToUpdate.push_back(std::move(update));
+            auto element = target.try_as<::winrt::Microsoft::UI::Xaml::FrameworkElement>();
+            if (!this->_isInitialized || !element)
+            {
+                return;
+            }
+            std::weak_ptr<LoadAndCreateFromStringTests_obj1_Bindings> weakThis = this->shared_from_this();
+            auto token = std::make_shared<::winrt::event_token>();
+            *token = element.Loaded([weakThis, token](IInspectable const& sender, ::winrt::Microsoft::UI::Xaml::RoutedEventArgs const&)
+            {
+                sender.as<::winrt::Microsoft::UI::Xaml::FrameworkElement>().Loaded(*token);
+                if (auto owner = weakThis.lock())
+                {
+                    if (owner->_isInitialized)
+                    {
+                        owner->CompleteUpdate(NOT_PHASED);
+                    }
+                }
+            });
         }
 
         // Update methods for each path node used in binding steps.
