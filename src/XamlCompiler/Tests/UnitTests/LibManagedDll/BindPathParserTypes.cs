@@ -23,6 +23,8 @@ namespace LibManagedDll
         public string Value { get; set; }
 
         public string Format(string value) { return String.Format("Format: {0}", value); }
+
+        public void Print() { }
     }
 
     public class BindPathParserClass

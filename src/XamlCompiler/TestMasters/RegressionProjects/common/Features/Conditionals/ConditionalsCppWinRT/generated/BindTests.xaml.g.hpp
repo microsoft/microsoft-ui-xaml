@@ -925,8 +925,9 @@ namespace winrt::ConditionalsCppWinRT::implementation
         }
             while (!UnloadedElementsToUpdate.empty())
             {
-                UpdateUnloadedElement(UnloadedElementsToUpdate.front());
+                int connectionId = UnloadedElementsToUpdate.front();
                 UnloadedElementsToUpdate.pop_front();
+                UpdateUnloadedElement(connectionId);
             }
         }
 

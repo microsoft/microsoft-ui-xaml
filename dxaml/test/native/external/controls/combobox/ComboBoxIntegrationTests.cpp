@@ -1952,6 +1952,168 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestServices::WindowHelper->WaitForIdle();
     }
 
+    // Items from GitHub issue #10633. Like a C++/WinRT [bindable] view model, a PropertySet does not implement
+    // ICustomPropertyProvider; the binding engine reads its "Name" and "Value" entries through a property path.
+    static Platform::Collections::Vector<Platform::Object^>^ CreateNonCustomPropertyProviderItems()
+    {
+        auto items = ref new Platform::Collections::Vector<Platform::Object^>();
+        const wchar_t* values[] = { L"A", L"B", L"C", L"D", L"E", L"F" };
+        int index = 0;
+        for (auto value : values)
+        {
+            auto item = ref new ::Windows::Foundation::Collections::PropertySet();
+            item->Insert(L"Name", ref new Platform::String(L"Item ") + (index++).ToString());
+            item->Insert(L"Value", ref new Platform::String(value));
+            items->Append(item);
+        }
+        return items;
+    }
+
+    static xaml_controls::ComboBox^ SetupEditableDisplayMemberPathComboBox(Platform::Object^ itemsSource, Platform::String^ displayMemberPath, Platform::String^ selectedValuePath)
+    {
+        ::Windows::Foundation::Size size(400, 600);
+        TestServices::WindowHelper->SetWindowSizeOverride(size);
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            auto rootPanel = ref new xaml_controls::Grid();
+            comboBox = ref new xaml_controls::ComboBox();
+            comboBox->IsEditable = true;
+            comboBox->IsTextSearchEnabled = false;
+            comboBox->Width = 200;
+            comboBox->VerticalAlignment = xaml::VerticalAlignment::Top;
+            comboBox->ItemsSource = itemsSource;
+            comboBox->DisplayMemberPath = displayMemberPath;
+            comboBox->SelectedValuePath = selectedValuePath;
+            rootPanel->Children->Append(comboBox);
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        return comboBox;
+    }
+
+    void ComboBoxIntegrationTests::ClickItemAndVerifyEditableText(xaml_controls::ComboBox^ comboBox, int index, Platform::String^ expectedText, Platform::String^ expectedValue)
+    {
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        xaml_controls::TextBox^ textBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+            comboBox->IsDropDownOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::ComboBoxItem^ item = nullptr;
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+            item = safe_cast<xaml_controls::ComboBoxItem^>(comboBox->ContainerFromIndex(index));
+            VERIFY_IS_NOT_NULL(item);
+        });
+
+        LOG_OUTPUT(L"Click the item '%s' in the drop-down.", expectedText->Data());
+        TestServices::InputHelper->LeftMouseClick(item);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(comboBox->SelectedIndex, index);
+            if (expectedValue)
+            {
+                VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedValue), expectedValue);
+            }
+            VERIFY_ARE_EQUAL(textBox->Text, expectedText);
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableComboBoxTextShowsDisplayMemberOfClickedItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupEditableDisplayMemberPathComboBox(CreateNonCustomPropertyProviderItems(), L"Name", L"Value");
+        ClickItemAndVerifyEditableText(comboBox, 3, L"Item 3", L"D");
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableComboBoxCommitsTypedDisplayMemberText()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupEditableDisplayMemberPathComboBox(CreateNonCustomPropertyProviderItems(), L"Name", L"Value");
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        auto keySequence = ref new Platform::Collections::Vector<Platform::String^>();
+        for (auto key : { L"I", L"t", L"e", L"m", L" ", L"4" })
+        {
+            keySequence->Append(ref new Platform::String(key));
+        }
+        InjectKeySequence(keySequence, 100);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            auto textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+            VERIFY_ARE_EQUAL(comboBox->SelectedIndex, 4);
+            VERIFY_ARE_EQUAL(safe_cast<Platform::String^>(comboBox->SelectedValue), ref new Platform::String(L"E"));
+            VERIFY_ARE_EQUAL(textBox->Text, ref new Platform::String(L"Item 4"));
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableComboBoxTextShowsDisplayMemberOfCustomPropertyProviderItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        Platform::Collections::Vector<PersonObject^>^ items = nullptr;
+        RunOnUIThread([&]()
+        {
+            items = ref new Platform::Collections::Vector<PersonObject^>();
+            items->Append(ref new PersonObject(L"Roger", L"Federer"));
+            items->Append(ref new PersonObject(L"Cristiano", L"Ronaldo"));
+            items->Append(ref new PersonObject(L"LeBron", L"James"));
+        });
+
+        auto comboBox = SetupEditableDisplayMemberPathComboBox(items, L"FirstName", L"LastName");
+        ClickItemAndVerifyEditableText(comboBox, 1, L"Cristiano", L"Ronaldo");
+    }
+
+    void ComboBoxIntegrationTests::ValidateEditableComboBoxTextIgnoresDisplayMemberPathOfComboBoxItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        ::Windows::Foundation::Size size(400, 600);
+        TestServices::WindowHelper->SetWindowSizeOverride(size);
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        RunOnUIThread([&]()
+        {
+            // DisplayMemberPath does not apply to ComboBoxItem items: the drop-down shows their Content, not their Name.
+            auto rootPanel = dynamic_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' >"
+                L"  <ComboBox x:Name='comboBox' IsEditable='True' IsTextSearchEnabled='False' DisplayMemberPath='Name' VerticalAlignment='Top' Width='200'>"
+                L"      <ComboBoxItem x:Name='cbi1' Content='One' />"
+                L"      <ComboBoxItem x:Name='cbi2' Content='Two' />"
+                L"      <ComboBoxItem x:Name='cbi3' Content='Three' />"
+                L"  </ComboBox>"
+                L"</Grid>"));
+
+            comboBox = dynamic_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"comboBox"));
+            VERIFY_IS_NOT_NULL(comboBox);
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        ClickItemAndVerifyEditableText(comboBox, 1, L"Two", nullptr);
+    }
+
     void ComboBoxIntegrationTests::ValidateCustomizedPaddingWithTouch()
     {
         TestCleanupWrapper cleanup;
@@ -4545,6 +4707,262 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         {
             VERIFY_ARE_EQUAL(comboBox->IsDropDownOpen, false);
             VERIFY_ARE_EQUAL(comboBox->SelectedIndex, 1);
+        });
+    }
+
+    xaml_controls::ComboBox^ ComboBoxIntegrationTests::SetupTextSearchEditableComboBoxTest(bool isTextSearchEnabled)
+    {
+        ::Windows::Foundation::Size size(400, 700);
+        TestServices::WindowHelper->SetWindowSizeOverride(size);
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            // Items from GitHub issue #9428: several items start with the same text as shorter items further down the list.
+            auto rootPanel = dynamic_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid x:Name='root' xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' >"
+                L"  <ComboBox x:Name='comboBox' IsEditable='True' VerticalAlignment='Top' Width='200'>"
+                L"      <x:String>Blue</x:String>"
+                L"      <x:String>Blu</x:String>"
+                L"      <x:String>G</x:String>"
+                L"      <x:String>R</x:String>"
+                L"      <x:String>Bl</x:String>"
+                L"      <x:String>Green</x:String>"
+                L"      <x:String>B</x:String>"
+                L"      <x:String>Yellow</x:String>"
+                L"      <x:String>Red</x:String>"
+                L"      <x:String>Gre</x:String>"
+                L"      <x:String>Y</x:String>"
+                L"  </ComboBox>"
+                L"</Grid>"));
+
+            comboBox = dynamic_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"comboBox"));
+            VERIFY_IS_NOT_NULL(comboBox);
+            comboBox->IsTextSearchEnabled = isTextSearchEnabled;
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        return comboBox;
+    }
+
+    void ComboBoxIntegrationTests::ValidateTextSearchDisabledEditableComboBoxKeepsClickedItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupTextSearchEditableComboBoxTest(false /*isTextSearchEnabled*/);
+        xaml_controls::TextBox^ textBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+            comboBox->IsDropDownOpen = true;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        auto keySequence = ref new Platform::Collections::Vector<Platform::String^>();
+        keySequence->Append("B");
+        InjectKeySequence(keySequence, 100);
+        TestServices::WindowHelper->WaitForIdle();
+
+        xaml_controls::ComboBoxItem^ itemB = nullptr;
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"B"), textBox->Text);
+            VERIFY_IS_TRUE(comboBox->IsDropDownOpen);
+            itemB = safe_cast<xaml_controls::ComboBoxItem^>(comboBox->ContainerFromIndex(6));
+            VERIFY_IS_NOT_NULL(itemB);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"B"), safe_cast<Platform::String^>(itemB->Content));
+        });
+
+        LOG_OUTPUT(L"Click the item 'B' in the drop-down.");
+        TestServices::InputHelper->LeftMouseClick(itemB);
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_IS_FALSE(comboBox->IsDropDownOpen);
+            VERIFY_ARE_EQUAL(6, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"B"), safe_cast<Platform::String^>(comboBox->SelectedItem));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"B"), textBox->Text);
+        });
+
+        LOG_OUTPUT(L"Press Enter to commit; the clicked item must stay selected.");
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(6, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"B"), safe_cast<Platform::String^>(comboBox->SelectedItem));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"B"), textBox->Text);
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateTextSearchDisabledEditableComboBoxCommitsExactMatch()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupTextSearchEditableComboBoxTest(false /*isTextSearchEnabled*/);
+        xaml_controls::TextBox^ textBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+        });
+
+        auto keySequence = ref new Platform::Collections::Vector<Platform::String^>();
+        keySequence->Append("Y");
+        InjectKeySequence(keySequence, 100);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(10, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Y"), safe_cast<Platform::String^>(comboBox->SelectedItem));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Y"), textBox->Text);
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateTextSearchDisabledEditableComboBoxCommitsPartialTextAsCustomValue()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupTextSearchEditableComboBoxTest(false /*isTextSearchEnabled*/);
+        xaml_controls::TextBox^ textBox = nullptr;
+        Platform::String^ submittedText = nullptr;
+
+        auto textSubmittedRegistration = CreateSafeEventRegistration(xaml_controls::ComboBox, TextSubmitted);
+        textSubmittedRegistration.Attach(comboBox,
+            ref new wf::TypedEventHandler<xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^>(
+                [&submittedText](xaml_controls::ComboBox^, xaml_controls::ComboBoxTextSubmittedEventArgs^ args)
+        {
+            submittedText = args->Text;
+        }));
+
+        RunOnUIThread([&]()
+        {
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+        });
+
+        // "Gr" is a prefix of "Green" (index 5) and "Gre" (index 9) but equals no item.
+        auto keySequence = ref new Platform::Collections::Vector<Platform::String^>();
+        keySequence->Append("G");
+        keySequence->Append("r");
+        InjectKeySequence(keySequence, 100);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            textSubmittedRegistration.Detach();
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Gr"), submittedText);
+            VERIFY_ARE_EQUAL(-1, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Gr"), safe_cast<Platform::String^>(comboBox->SelectedItem));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Gr"), textBox->Text);
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateTextSearchDisabledEditableComboBoxExactMatchIgnoresLinguisticCase()
+    {
+        TestCleanupWrapper cleanup;
+
+        ::Windows::Foundation::Size size(400, 400);
+        TestServices::WindowHelper->SetWindowSizeOverride(size);
+
+        xaml_controls::ComboBox^ comboBox = nullptr;
+        xaml_controls::TextBox^ textBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            // "Eclair" comes first so that an accent-insensitive comparison would pick the wrong item.
+            auto rootPanel = dynamic_cast<xaml_controls::Grid^>(xaml_markup::XamlReader::Load(
+                L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' >"
+                L"  <ComboBox x:Name='comboBox' IsEditable='True' IsTextSearchEnabled='False' VerticalAlignment='Top' Width='200'>"
+                L"      <x:String>Eclair</x:String>"
+                L"      <x:String>\u00C9clair</x:String>"
+                L"      <x:String>\uFF22\uFF21\uFF33</x:String>"
+                L"  </ComboBox>"
+                L"</Grid>"));
+
+            comboBox = dynamic_cast<xaml_controls::ComboBox^>(rootPanel->FindName(L"comboBox"));
+            VERIFY_IS_NOT_NULL(comboBox);
+
+            TestServices::WindowHelper->WindowContent = rootPanel;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        EnsureEditableTextBoxHasFocus(comboBox);
+
+        RunOnUIThread([&]()
+        {
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+            textBox->Text = L"\u00E9clair";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(1, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"\u00C9clair"), safe_cast<Platform::String^>(comboBox->SelectedItem));
+
+            // Half-width lower case text matches the full-width upper case item.
+            textBox->Text = L"bas";
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(2, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"\uFF22\uFF21\uFF33"), safe_cast<Platform::String^>(comboBox->SelectedItem));
+        });
+    }
+
+    void ComboBoxIntegrationTests::ValidateTextSearchEnabledEditableComboBoxCommitsAutoCompletedItem()
+    {
+        TestCleanupWrapper cleanup;
+
+        auto comboBox = SetupTextSearchEditableComboBoxTest(true /*isTextSearchEnabled*/);
+        xaml_controls::TextBox^ textBox = nullptr;
+
+        RunOnUIThread([&]()
+        {
+            textBox = safe_cast<xaml_controls::TextBox^>(TreeHelper::GetVisualChildByName(comboBox, L"EditableText"));
+            VERIFY_IS_NOT_NULL(textBox);
+        });
+
+        auto keySequence = ref new Platform::Collections::Vector<Platform::String^>();
+        keySequence->Append("Y");
+        InjectKeySequence(keySequence, 100);
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Enter();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(7, comboBox->SelectedIndex);
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Yellow"), safe_cast<Platform::String^>(comboBox->SelectedItem));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Yellow"), textBox->Text);
         });
     }
 
