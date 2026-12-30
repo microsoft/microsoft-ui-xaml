@@ -615,6 +615,10 @@ DependencyObject::DisconnectFrameworkPeerCore()
         // takes the GC lock.
         UnpegNoRef( /*suppressClearReferenceTrackerPeg*/ true);
 
+        if (m_pNotificationVector)
+        {
+            pDO->GetContext()->UntrackActualTheme(pDO);
+        }
         pDO->DisconnectManagedPeer();
         ReleaseInterface(pDO);
         m_pDO = NULL;
@@ -728,6 +732,10 @@ DependencyObject::BeginShutdown()
         // Disconnect from the core object, so that it won't think it has a peer that needs
         // to be updated during tree teardown.
 
+        if (m_pNotificationVector)
+        {
+            cDO->GetContext()->UntrackActualTheme(cDO.get());
+        }
         cDO->DisconnectManagedPeer();
     }
 }
@@ -2063,6 +2071,15 @@ DependencyObject::RegisterPropertyChangedCallback(_In_ const CDependencyProperty
 
     IFC(spSource->AddHandler(handler));
 
+    if (!found && pDP->GetIndex() == KnownPropertyIndex::FrameworkElement_ActualTheme)
+    {
+        auto element = GetHandle();
+        if (element && element->OfTypeByIndex<KnownTypeIndex::FrameworkElement>())
+        {
+            element->GetContext()->TrackActualTheme(element);
+        }
+    }
+
 // To maintain consistency with other APIs we'll return the handler as a token.
 
    *token = reinterpret_cast<INT64>(handler);
@@ -2090,6 +2107,13 @@ DependencyObject::UnregisterPropertyChangedCallback(_In_ const CDependencyProper
                 // from our vector
                 if (!spSource->HasHandlers())
                 {
+                    if (pDP->GetIndex() == KnownPropertyIndex::FrameworkElement_ActualTheme)
+                    {
+                        if (auto element = GetHandle())
+                        {
+                            element->GetContext()->UntrackActualTheme(element);
+                        }
+                    }
                     m_pNotificationVector->erase(iter);
                 }
 

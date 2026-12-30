@@ -2326,6 +2326,14 @@ private:
     AutomationEventsHelper m_automationEventsHelper;
 
 public:
+    void TrackActualTheme(_In_ CDependencyObject* element);
+    void UntrackActualTheme(_In_ CDependencyObject* element);
+    void QueueActualThemeChange(_In_ CDependencyObject* element);
+    _Check_return_ HRESULT FlushActualThemeChanges(bool globalChange = false);
+
+    void EnterThemeWalk() { ++m_themeWalkDepth; }
+    void LeaveThemeWalk() { --m_themeWalkDepth; }
+
     void AddThemeChangedListener(_In_ CFrameworkElement* pFE);
     void RemoveThemeChangedListener(_In_ CFrameworkElement* pFE);
 
@@ -2340,6 +2348,16 @@ public:
     }
 
 private:
+    // Only elements with ActualThemeProperty callbacks need a last observed value.
+    struct ActualThemeListener
+    {
+        xref::weakref_ptr<CDependencyObject> element;
+        Theming::Theme lastTheme;
+    };
+    std::map<CDependencyObject*, ActualThemeListener> m_actualThemeListeners;
+    std::vector<xref::weakref_ptr<CDependencyObject>> m_pendingActualThemeChanges;
+    unsigned int m_themeWalkDepth = 0;
+
     containers::vector_map<CFrameworkElement*, unsigned int> m_elementsWithThemeChangedListener;
     CoreState                           m_flyweightState;
 

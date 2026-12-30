@@ -3661,7 +3661,11 @@ _Check_return_ HRESULT CFrameworkElement::OnRequestedThemeChanged()
 Cleanup:
     if (setIsSwitchingTheme)
     {
-         core->SetIsSwitchingTheme(false);
+        core->SetIsSwitchingTheme(false);
+        if (SUCCEEDED(hr))
+        {
+            IFC_RETURN(core->FlushActualThemeChanges());
+        }
     }
 
     RRETURN(hr);

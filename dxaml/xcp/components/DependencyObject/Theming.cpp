@@ -136,20 +136,12 @@ _Check_return_ HRESULT CDependencyObject::NotifyThemeChanged(_In_ Theme theme, b
         return S_OK;
     }
 
-    auto oldBaseTheme = GetBaseValue(m_theme);
-    if (thisAsFe && oldBaseTheme == Theme::None)
+    auto core = GetContext();
     {
-        auto theming = GetContext()->GetFrameworkTheming();
-        oldBaseTheme = theming->GetBaseTheme();
-        // An element without a local theme reads the app/system base theme.
-        // During a global change that base has already been updated.
-        if (theming->IsBaseThemeChanging())
+        if (core)
         {
-            oldBaseTheme = oldBaseTheme == Theme::Light ? Theme::Dark : Theme::Light;
+            core->EnterThemeWalk();
         }
-    }
-
-    {
         SetIsProcessingThemeWalk(TRUE);
 
         bool removeRequestedTheme = false;
@@ -161,6 +153,10 @@ _Check_return_ HRESULT CDependencyObject::NotifyThemeChanged(_In_ Theme theme, b
         }
         auto themeguard = wil::scope_exit([&] {
             SetIsProcessingThemeWalk(FALSE);
+            if (core)
+            {
+                core->LeaveThemeWalk();
+            }
             if (removeRequestedTheme) SetRequestedThemeForSubTreeOnCore(oldRequestedThemeForSubTree);
         });
 
@@ -169,30 +165,92 @@ _Check_return_ HRESULT CDependencyObject::NotifyThemeChanged(_In_ Theme theme, b
 
         // Persist the theme on success
         m_theme = theme;
+        if (core && thisAsFe && HasManagedPeer())
+        {
+            core->QueueActualThemeChange(this);
+        }
     }
 
-    if (thisAsFe && HasManagedPeer())
+    if (core)
     {
-        auto newBaseTheme = GetBaseValue(m_theme);
-        if (newBaseTheme == Theme::None)
+        IFC_RETURN(core->FlushActualThemeChanges());
+    }
+    return S_OK;
+}
+
+static Theme ReadActualTheme(_In_ CDependencyObject* element)
+{
+    const auto cached = GetBaseValue(element->GetTheme());
+    return cached == Theme::None ? element->GetContext()->GetFrameworkTheming()->GetBaseTheme() : cached;
+}
+
+void CCoreServices::TrackActualTheme(_In_ CDependencyObject* element)
+{
+    // A new element registered during a system switch already sees the new base.
+    m_actualThemeListeners[element] = ActualThemeListener{ xref::get_weakref(element), ReadActualTheme(element) };
+}
+
+void CCoreServices::UntrackActualTheme(_In_ CDependencyObject* element)
+{
+    m_actualThemeListeners.erase(element);
+}
+
+void CCoreServices::QueueActualThemeChange(_In_ CDependencyObject* element)
+{
+    const auto it = m_actualThemeListeners.find(element);
+    if (it != m_actualThemeListeners.end() && it->second.lastTheme != ReadActualTheme(element))
+    {
+        m_pendingActualThemeChanges.push_back(it->second.element);
+    }
+}
+
+_Check_return_ HRESULT CCoreServices::FlushActualThemeChanges(bool globalChange)
+{
+    if (globalChange)
+    {
+        // Off-tree elements can read the global fallback without participating in a walk.
+        m_pendingActualThemeChanges.clear();
+        for (const auto& entry : m_actualThemeListeners)
         {
-            newBaseTheme = GetContext()->GetFrameworkTheming()->GetBaseTheme();
+            m_pendingActualThemeChanges.push_back(entry.second.element);
+        }
+    }
+
+    if (m_themeWalkDepth || IsSwitchingTheme() || m_pendingActualThemeChanges.empty())
+    {
+        return S_OK;
+    }
+
+    // Each nested walk gets its own batch. A callback may remove listeners, destroy
+    // siblings or change their theme, so resolve and recheck each entry at delivery.
+    std::vector<xref::weakref_ptr<CDependencyObject>> pending;
+    pending.swap(m_pendingActualThemeChanges);
+    for (const auto& weak : pending)
+    {
+        const auto element = weak.lock();
+        if (!element || !element->HasManagedPeer())
+        {
+            continue;
         }
 
-        if (oldBaseTheme != newBaseTheme)
+        const auto it = m_actualThemeListeners.find(element.get());
+        if (it == m_actualThemeListeners.end())
         {
-            // ActualTheme is computed rather than set through the property
-            // system. Notify DP listeners as well as ActualThemeChanged so
-            // OneWay bindings can observe it. The getter must already return
-            // the new value, and a callback may start another theme walk.
+            continue;
+        }
+
+        const auto current = ReadActualTheme(element.get());
+        auto& previous = it->second.lastTheme;
+        if (current != previous)
+        {
             CValue oldValue;
             CValue newValue;
-            oldValue.Set(static_cast<ElementTheme>(oldBaseTheme), KnownTypeIndex::ElementTheme);
-            newValue.Set(static_cast<ElementTheme>(newBaseTheme), KnownTypeIndex::ElementTheme);
-            IFC_RETURN(NotifyPropertyChanged(PropertyChangedParams(
+            oldValue.Set(static_cast<ElementTheme>(previous), KnownTypeIndex::ElementTheme);
+            newValue.Set(static_cast<ElementTheme>(current), KnownTypeIndex::ElementTheme);
+            previous = current;
+            IFC_RETURN(element->NotifyPropertyChanged(PropertyChangedParams(
                 MetadataAPI::GetDependencyPropertyByIndex(KnownPropertyIndex::FrameworkElement_ActualTheme),
-                oldValue,
-                newValue)));
+                oldValue, newValue)));
         }
     }
 

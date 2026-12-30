@@ -7,6 +7,7 @@
 #include <TestEvent.h>
 #include <SafeEventRegistration.h>
 #include <TestCleanupWrapper.h>
+#include <ThemeHelper.h>
 
 #include <roapi.h>
 #include <detours.h>
@@ -217,6 +218,48 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             test_infra::TestServices::WindowHelper->ShutdownXaml();
             TestServices::WindowHelper->VerifyTestCleanup();
             return true;
+        }
+
+        void ThemingTests::OffTreeActualThemePropertyChanges()
+        {
+            TestCleanupWrapper cleanup;
+            ApplicationThemeOverrider followSystem;
+            RunOnUIThread([&]()
+            {
+                auto helper = TestServices::ThemingHelper;
+                const auto previous = helper->SystemTheme;
+                helper->SystemTheme = ApplicationTheme::Light;
+                auto source = ref new Grid();
+                auto changes = std::make_shared<int>(0);
+                auto localChanges = std::make_shared<int>(0);
+                auto token = source->RegisterPropertyChangedCallback(FrameworkElement::ActualThemeProperty,
+                    ref new DependencyPropertyChangedCallback([changes, localChanges](DependencyObject^ sender, DependencyProperty^)
+                    {
+                        ++(*changes);
+                        VERIFY_ARE_EQUAL(ElementTheme::Dark, safe_cast<Grid^>(sender)->ActualTheme);
+
+                        // Created during the global switch, this element starts with the new base.
+                        auto local = ref new Grid();
+                        VERIFY_ARE_EQUAL(ElementTheme::Dark, local->ActualTheme);
+                        auto localToken = local->RegisterPropertyChangedCallback(FrameworkElement::ActualThemeProperty,
+                            ref new DependencyPropertyChangedCallback([localChanges](DependencyObject^, DependencyProperty^)
+                            {
+                                ++(*localChanges);
+                            }));
+                        local->RequestedTheme = ElementTheme::Light;
+                        local->UnregisterPropertyChangedCallback(FrameworkElement::ActualThemeProperty, localToken);
+                    }));
+
+                helper->SystemTheme = ApplicationTheme::Dark;
+                VERIFY_ARE_EQUAL(1, *changes);
+                VERIFY_ARE_EQUAL(1, *localChanges);
+                helper->SetApplicationRequestedTheme(ApplicationTheme::Dark);
+                helper->SystemTheme = ApplicationTheme::Light;
+                VERIFY_ARE_EQUAL(ElementTheme::Dark, source->ActualTheme);
+                VERIFY_ARE_EQUAL(1, *changes);
+                source->UnregisterPropertyChangedCallback(FrameworkElement::ActualThemeProperty, token);
+                helper->SystemTheme = previous;
+            });
         }
 
         void ThemingTests::LightDarkThemeChangeDetected()

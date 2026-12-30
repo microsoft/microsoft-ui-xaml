@@ -1231,7 +1231,13 @@ CCoreServices::Create(_Out_ CCoreServices **ppCore)
 
     pCore->m_spTheming.reset(new FrameworkTheming(
         std::shared_ptr<SystemThemingInterop>(new SystemThemingInterop()),
-        [pCore](){ return pCore->NotifyThemeChange(); })
+        [pCore]() -> HRESULT
+        {
+            IFC_RETURN(pCore->NotifyThemeChange());
+            // Include off-tree property listeners even when there was no visual root.
+            IFC_RETURN(pCore->FlushActualThemeChanges(true /* globalChange */));
+            return S_OK;
+        })
         );
 
     // This function gets called as a consequence of initializing the DXamlCore,
@@ -1643,6 +1649,8 @@ _Check_return_ HRESULT CCoreServices::ResetState(bool resetInputServices)
     }
 
     m_elementsWithThemeChangedListener.clear();
+    m_actualThemeListeners.clear();
+    m_pendingActualThemeChanges.clear();
 
     m_automationEventsHelper.CleanUpStructureChangedRequests();
 
