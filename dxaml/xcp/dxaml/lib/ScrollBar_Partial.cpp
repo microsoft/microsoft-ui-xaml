@@ -78,6 +78,8 @@ _Check_return_ HRESULT ScrollBar::OnPropertyChanged2(_In_ const PropertyChangedP
         case KnownPropertyIndex::UIElement_Visibility:
             IFC(OnVisibilityChanged());
             break;
+        default:
+            break;
     }
 Cleanup:
     RRETURN(hr);
@@ -1397,6 +1399,8 @@ _Check_return_ HRESULT ScrollBar::ConvertViewportSizeToDisplayUnits(
     DOUBLE maximum = 0.0;
     DOUBLE minimum = 0.0;
     DOUBLE viewport = 0.0;
+    double thumbSize = 0.0;
+    bool roundedThumbSizeWithLayoutRound = false;
 
     IFCPTR(pThumbSize);
     *pThumbSize = 0.0;
@@ -1405,13 +1409,13 @@ _Check_return_ HRESULT ScrollBar::ConvertViewportSizeToDisplayUnits(
     IFC(get_Minimum(&minimum));
     IFC(get_ViewportSize(&viewport));
 
-    double thumbSize = trackLength * viewport / DoubleUtil::Max(1, viewport + maximum - minimum);
+    thumbSize = trackLength * viewport / DoubleUtil::Max(1, viewport + maximum - minimum);
 
     // When UseLayoutRounding is True (default), the thumb size, whether it's for touch or mouse input, needs to be rounded to
     // the nearest value taking into account the rounding step 1.0f / RootScale::GetRasterizationScaleForElement(GetHandle()).
     // Rounding to the nearest whole number would risk a situation where ElementVerticalPanningRoot.Margin.Top + ElementVerticalPanningThumb.Height
     // could grow the ScrollBar when ScrollBar.Value is at its maximum ScrollBar.Maximum.
-    bool roundedThumbSizeWithLayoutRound = RoundWithLayoutRound(&thumbSize);
+    roundedThumbSizeWithLayoutRound = RoundWithLayoutRound(&thumbSize);
 
     if (roundedThumbSizeWithLayoutRound)
     {

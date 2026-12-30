@@ -182,7 +182,7 @@ CommandBarFlyout::CommandBarFlyout()
                 SharedHelpers::QueueCallbackForCompositionRendering(
                     [strongThis = get_strong(), commandBar]
                     {
-                        if (auto const commandBarFlyoutCommandBar = winrt::get_self<CommandBarFlyoutCommandBar>(commandBar))
+                        if (auto const commandBarFlyoutCommandBar = TryGetSelf<CommandBarFlyoutCommandBar>(commandBar))
                         {
                             auto const scopeGuard = gsl::finally([commandBarFlyoutCommandBar]()
                                 {
@@ -210,7 +210,7 @@ CommandBarFlyout::CommandBarFlyout()
     Opened({
         [this](auto const&, auto const&)
         {
-            if (auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(m_commandBar.get()))
+            if (auto commandBar = TryGetSelf<CommandBarFlyoutCommandBar>(m_commandBar.get()))
             {
                 if (commandBar->HasOpenAnimation())
                 {
@@ -228,7 +228,7 @@ CommandBarFlyout::CommandBarFlyout()
     Closing({
         [this](auto const&, winrt::FlyoutBaseClosingEventArgs const& args)
         {
-            if (auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(m_commandBar.get()))
+            if (auto commandBar = TryGetSelf<CommandBarFlyoutCommandBar>(m_commandBar.get()))
             {
                 if (!m_isClosingAfterCloseAnimation && commandBar->HasCloseAnimation())
                 {
@@ -336,7 +336,7 @@ winrt::Control CommandBarFlyout::CreatePresenter()
     presenter.Padding(winrt::ThicknessHelper::FromUniformLength(0));
     presenter.Content(*commandBar);
     // Clear the default CornerRadius(4) on FlyoutPresenter, CommandBarFlyout will do its own handling.
-    presenter.CornerRadius({ 0 });
+    presenter.CornerRadius({});
     presenter.Translation({ 0.0f, 0.0f, 32.0f });
 
     // Disable the default shadow, as we'll be providing our own shadow.
@@ -362,7 +362,7 @@ winrt::Control CommandBarFlyout::CreatePresenter()
     m_commandBarOpeningRevoker = commandBar->Opening(winrt::auto_revoke, {
         [this, presenter](auto const&, auto const&)
         {
-            if (const auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(m_commandBar.get()))
+            if (const auto commandBar = TryGetSelf<CommandBarFlyoutCommandBar>(m_commandBar.get()))
             {
                 if (commandBar->HasSecondaryOpenCloseAnimations())
                 {
@@ -381,7 +381,7 @@ winrt::Control CommandBarFlyout::CreatePresenter()
     m_commandBarClosingRevoker = commandBar->Closing(winrt::auto_revoke, {
         [this](auto const&, auto const&)
         {
-            if (const auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(m_commandBar.get()))
+            if (const auto commandBar = TryGetSelf<CommandBarFlyoutCommandBar>(m_commandBar.get()))
             {
                 if (commandBar->HasSecondaryOpenCloseAnimations())
                 {
@@ -525,7 +525,7 @@ void CommandBarFlyout::OnCommandBarElementDependencyPropertyChanged(winrt::Depen
 {
     COMMANDBARFLYOUT_TRACE_VERBOSE(*this, TRACE_MSG_METH, METH_NAME, this);
 
-    if (auto commandBar = winrt::get_self<CommandBarFlyoutCommandBar>(m_commandBar.get()))
+    if (auto commandBar = TryGetSelf<CommandBarFlyoutCommandBar>(m_commandBar.get()))
     {
         commandBar->OnCommandBarElementDependencyPropertyChanged();
     }

@@ -146,6 +146,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return red > 150 && green < 100 && blue < 100;
         }
 
+        bool IsBlue(uint32_t argb)
+        {
+            const int red = (argb >> 16) & 0xFF;
+            const int green = (argb >> 8) & 0xFF;
+            const int blue = argb & 0xFF;
+            return blue > 150 && green < 100 && red < 100;
+        }
+
         // True if the pixel lies within 'margin' pixels of the outline of 'bounds'.
         bool IsNearOutline(const wf::Rect& bounds, int x, int y, float margin)
         {
@@ -399,6 +407,84 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         });
         VERIFY_ARE_EQUAL(startBefore, startAfter);
         VERIFY_ARE_EQUAL(endBefore, endAfter);
+    }
+
+    // Catches an overflow that looks for the brush of its text in text formatting of its own, which it doesn't have. The
+    // render walk asks for that brush while the color of any brush of the overflow is animated.
+    void RichTextBlockOverflowRenderingIntegrationTests::VerifyOverflowRendersWhileItsBrushIsAnimated()
+    {
+        TestCleanupWrapper cleanup;
+        TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(600, 400), 1.0f);
+
+        xaml_media::SolidColorBrush^ brush = nullptr;
+        xaml_controls::RichTextBlockOverflow^ overflow = nullptr;
+        xaml_controls::RichTextBlock^ detachedRichTextBlock = nullptr;
+        xaml_animation::Storyboard^ storyboard = nullptr;
+        auto completed = std::make_shared<Event>();
+        auto completedRegistration = CreateSafeEventRegistration(xaml_animation::Storyboard, Completed);
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try { RunOnUIThread([&]() { brush = nullptr; overflow = nullptr; detachedRichTextBlock = nullptr; storyboard = nullptr; }); } catch (...) {}
+        });
+
+        RunOnUIThread([&]()
+        {
+            brush = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Red);
+
+            overflow = ref new xaml_controls::RichTextBlockOverflow();
+            overflow->FocusVisualPrimaryBrush = brush;
+            auto richTextBlock = CreateLinkedRichTextBlock(overflow);
+            richTextBlock->Foreground = brush;
+            AppendParagraph(richTextBlock, L"first line");
+            AppendParagraph(richTextBlock, L"second line");
+
+            auto overflowWithoutRichTextBlock = ref new xaml_controls::RichTextBlockOverflow();
+            overflowWithoutRichTextBlock->FocusVisualPrimaryBrush = brush;
+            overflowWithoutRichTextBlock->Height = 30;
+
+            auto overflowOfDetached = ref new xaml_controls::RichTextBlockOverflow();
+            overflowOfDetached->FocusVisualPrimaryBrush = brush;
+            detachedRichTextBlock = ref new xaml_controls::RichTextBlock();
+            AppendParagraph(detachedRichTextBlock, L"not in the tree");
+            LinkOverflow(detachedRichTextBlock, overflowOfDetached, 30);
+
+            auto root = CreateWhitePanel();
+            root->Children->Append(richTextBlock);
+            root->Children->Append(overflow);
+            root->Children->Append(overflowWithoutRichTextBlock);
+            root->Children->Append(overflowOfDetached);
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        const CapturedPixels before = CaptureElement(overflow);
+        VERIFY_IS_GREATER_THAN(static_cast<int>(std::count_if(before.pixels.begin(), before.pixels.end(), IsRed)), 0, L"The overflow draws its text in red");
+
+        LOG_OUTPUT(L"Animate the color of the brush to blue.");
+        RunOnUIThread([&]()
+        {
+            auto animation = ref new xaml_animation::ColorAnimation();
+            animation->To = Microsoft::UI::Colors::Blue;
+            animation->Duration = xaml::DurationHelper::FromTimeSpan(wf::TimeSpan{ 2000000 }); // 200 ms
+            xaml_animation::Storyboard::SetTarget(animation, brush);
+            xaml_animation::Storyboard::SetTargetProperty(animation, L"Color");
+            storyboard = ref new xaml_animation::Storyboard();
+            storyboard->Children->Append(animation);
+            completedRegistration.Attach(storyboard, [completed]() { completed->Set(); });
+            storyboard->Begin();
+        });
+        completed->WaitForDefault();
+        TestServices::WindowHelper->WaitForIdle();
+
+        const CapturedPixels after = CaptureElement(overflow);
+        const int blue = static_cast<int>(std::count_if(after.pixels.begin(), after.pixels.end(), IsBlue));
+        const int red = static_cast<int>(std::count_if(after.pixels.begin(), after.pixels.end(), IsRed));
+        LOG_OUTPUT(L"After the animation: %d blue and %d red pixels.", blue, red);
+        VERIFY_IS_GREATER_THAN(blue, 0, L"The overflow draws its text in blue");
+        VERIFY_ARE_EQUAL(0, red);
+
+        RunOnUIThread([&]() { storyboard->Stop(); });
+        TestServices::WindowHelper->WaitForIdle();
     }
 
 } } } } } }

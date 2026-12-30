@@ -171,7 +171,7 @@ namespace RuntimeProfiler {
         }
 
     private:
-        std::array<FunctionTelemetryCount, TableSize>   m_Counts = {0};
+        std::array<FunctionTelemetryCount, TableSize>   m_Counts{};
         LONG                                            m_cMethods;
         ProfileGroup                                    m_group;
     };  //  class CMethodProfileGroup
@@ -179,7 +179,10 @@ namespace RuntimeProfiler {
 
     //  Yes, we're declaring this as a global, the ctor/dtor are implemented
     //  very carefully and this will not create issues with DllMain().
-    DEFINE_PROFILEGROUP(gGroupClasses, PG_Class, ProfId_Size + ProfMemberId_Size);
+    DEFINE_PROFILEGROUP(
+        gGroupClasses,
+        PG_Class,
+        static_cast<size_t>(ProfId_Size) + static_cast<size_t>(ProfMemberId_Size));
 
     struct ProfileGroupInfo
     {

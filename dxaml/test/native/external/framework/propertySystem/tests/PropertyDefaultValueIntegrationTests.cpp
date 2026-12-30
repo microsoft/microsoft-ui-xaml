@@ -8,9 +8,78 @@
 #include <TestCleanupWrapper.h>
 #include <DisableErrorReportingScopeGuard.h>
 #include <RuntimeEnabledFeatureOverride.h>
+#include <XamlMetadataProviderOverrider.h>
 
 using namespace Microsoft::UI::Xaml::Tests::Common;
 using namespace test_infra;
+
+namespace PropertyDefaultValueIntegrationTestsTypes {
+
+    // Minimal IXamlType that only describes a type name and its base type, like an app's generated
+    // XamlTypeInfo does for a custom control.
+    ref class TabStopTestXamlType sealed : public xaml_markup::IXamlType
+    {
+    internal:
+        TabStopTestXamlType(Platform::String^ fullName, wxaml_interop::TypeKind kind, xaml_markup::IXamlType^ baseType)
+            : m_fullName(fullName), m_kind(kind), m_baseType(baseType) {}
+
+    public:
+        virtual property xaml_markup::IXamlType^ BaseType { xaml_markup::IXamlType^ get() { return m_baseType; } }
+        virtual property xaml_markup::IXamlMember^ ContentProperty { xaml_markup::IXamlMember^ get() { return nullptr; } }
+        virtual property Platform::String^ FullName { Platform::String^ get() { return m_fullName; } }
+        virtual property bool IsArray { bool get() { return false; } }
+        virtual property bool IsCollection { bool get() { return false; } }
+        virtual property bool IsConstructible { bool get() { return false; } }
+        virtual property bool IsDictionary { bool get() { return false; } }
+        virtual property bool IsMarkupExtension { bool get() { return false; } }
+        virtual property bool IsBindable { bool get() { return false; } }
+        virtual property xaml_markup::IXamlType^ ItemType { xaml_markup::IXamlType^ get() { return nullptr; } }
+        virtual property xaml_markup::IXamlType^ KeyType { xaml_markup::IXamlType^ get() { return nullptr; } }
+        virtual property xaml_markup::IXamlType^ BoxedType { xaml_markup::IXamlType^ get() { return nullptr; } }
+        virtual property wxaml_interop::TypeName UnderlyingType { wxaml_interop::TypeName get() { return { m_fullName, m_kind }; } }
+
+        virtual Platform::Object^ ActivateInstance() { throw ref new Platform::NotImplementedException(); }
+        virtual xaml_markup::IXamlMember^ GetMember(Platform::String^) { return nullptr; }
+        virtual void AddToVector(Platform::Object^, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void AddToMap(Platform::Object^, Platform::Object^, Platform::Object^) { throw ref new Platform::NotImplementedException(); }
+        virtual void RunInitializer() {}
+        virtual Platform::Object^ CreateFromString(Platform::String^) { throw ref new Platform::NotImplementedException(); }
+
+    private:
+        Platform::String^ m_fullName;
+        wxaml_interop::TypeKind m_kind;
+        xaml_markup::IXamlType^ m_baseType;
+    };
+
+    // Describes custom (non-WinRT) types named "<prefix><BuiltInBaseShortName>" whose base is the built-in
+    // Microsoft.UI.Xaml.Controls type with that short name.
+    ref class TabStopTestMetadataProvider sealed : public xaml_markup::IXamlMetadataProvider
+    {
+    public:
+        virtual xaml_markup::IXamlType^ GetXamlType(wxaml_interop::TypeName type)
+        {
+            return type.Kind == wxaml_interop::TypeKind::Custom ? GetXamlType(type.Name) : nullptr;
+        }
+
+        virtual xaml_markup::IXamlType^ GetXamlType(Platform::String^ fullName)
+        {
+            static constexpr wchar_t c_prefix[] = L"PropertyDefaultValueIntegrationTestsTypes.Custom";
+            const size_t prefixLength = ARRAYSIZE(c_prefix) - 1;
+            if (fullName == nullptr || fullName->Length() <= prefixLength || wcsncmp(fullName->Data(), c_prefix, prefixLength) != 0)
+            {
+                return nullptr;
+            }
+
+            auto baseName = ref new Platform::String(L"Microsoft.UI.Xaml.Controls.") + ref new Platform::String(fullName->Data() + prefixLength);
+            auto baseType = ref new TabStopTestXamlType(baseName, wxaml_interop::TypeKind::Metadata, nullptr);
+            return ref new TabStopTestXamlType(fullName, wxaml_interop::TypeKind::Custom, baseType);
+        }
+
+        virtual Platform::Array<xaml_markup::XmlnsDefinition>^ GetXmlnsDefinitions() { return ref new Platform::Array<xaml_markup::XmlnsDefinition>(0); }
+    };
+}
+
+using namespace ::PropertyDefaultValueIntegrationTestsTypes;
 
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
     namespace Framework { namespace PropertySystem {
@@ -232,6 +301,40 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
         });
     }
 
+    void PropertyDefaultValueIntegrationTests::IsTabStopDefaultIsFalseForTypesDerivedFromUserControl()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([]()
+        {
+            auto provider = std::unique_ptr<XamlMetadataProviderOverrider>(new XamlMetadataProviderOverrider(ref new TabStopTestMetadataProvider()));
+            auto customType = [](const wchar_t* builtInBaseShortName) -> wxaml_interop::TypeName
+            {
+                return { ref new Platform::String(L"PropertyDefaultValueIntegrationTestsTypes.Custom") + ref new Platform::String(builtInBaseShortName), wxaml_interop::TypeKind::Custom };
+            };
+
+            const bool userControlTabStop = (ref new xaml_controls::UserControl())->IsTabStop;
+            const bool pageTabStop = (ref new xaml_controls::Page())->IsTabStop;
+            VERIFY_IS_FALSE(userControlTabStop);
+            VERIFY_IS_FALSE(pageTabStop);
+
+            LOG_OUTPUT(L"Page derives from UserControl: its metadata default matches a fresh Page.");
+            VERIFY_ARE_EQUAL(pageTabStop, safe_cast<bool>(MetadataDefault(xaml::UIElement::IsTabStopProperty, xaml_controls::Page::typeid)));
+
+            LOG_OUTPUT(L"ClearValue on a Page restores the default the Page was created with.");
+            auto page = ref new xaml_controls::Page();
+            page->IsTabStop = true;
+            page->ClearValue(xaml::UIElement::IsTabStopProperty);
+            VERIFY_ARE_EQUAL(pageTabStop, page->IsTabStop);
+
+            LOG_OUTPUT(L"Custom types described by the metadata provider follow their built-in base type.");
+            VERIFY_ARE_EQUAL(userControlTabStop, safe_cast<bool>(MetadataDefault(xaml::UIElement::IsTabStopProperty, customType(L"UserControl"))));
+            VERIFY_ARE_EQUAL(pageTabStop, safe_cast<bool>(MetadataDefault(xaml::UIElement::IsTabStopProperty, customType(L"Page"))));
+            VERIFY_IS_TRUE(safe_cast<bool>(MetadataDefault(xaml::UIElement::IsTabStopProperty, customType(L"Control"))));
+            VERIFY_IS_TRUE(safe_cast<bool>(MetadataDefault(xaml::UIElement::IsTabStopProperty, customType(L"Button"))));
+        });
+    }
+
     void PropertyDefaultValueIntegrationTests::MetadataDefaultsForInheritedTypographyAttachedProperties()
     {
         TestCleanupWrapper cleanup;
@@ -292,6 +395,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VerifyItemPresenterChromeDefaults(false /* expectRounded */);
             });
         }
+    }
+
+    void PropertyDefaultValueIntegrationTests::MetadataDefaultsForCalendarViewFonts()
+    {
+        TestCleanupWrapper cleanup;
+
+        RunOnUIThread([]()
+        {
+            auto calendarViewType = xaml_controls::CalendarView::typeid;
+            auto calendarView = ref new xaml_controls::CalendarView();
+
+            LOG_OUTPUT(L"The font sizes: a fresh instance, the metadata and a cleared property agree.");
+            auto verifyFontSize = [&](xaml::DependencyProperty^ property, double expected)
+            {
+                VERIFY_ARE_EQUAL(expected, safe_cast<double>(calendarView->GetValue(property)));
+                VERIFY_ARE_EQUAL(expected, safe_cast<double>(MetadataDefault(property, calendarViewType)));
+
+                calendarView->SetValue(property, expected + 1);
+                calendarView->ClearValue(property);
+                VERIFY_ARE_EQUAL(expected, safe_cast<double>(calendarView->GetValue(property)));
+            };
+            verifyFontSize(xaml_controls::CalendarView::DayItemFontSizeProperty, 20.0);
+            verifyFontSize(xaml_controls::CalendarView::MonthYearItemFontSizeProperty, 20.0);
+            verifyFontSize(xaml_controls::CalendarView::FirstOfMonthLabelFontSizeProperty, 12.0);
+            verifyFontSize(xaml_controls::CalendarView::FirstOfYearDecadeLabelFontSizeProperty, 12.0);
+
+            LOG_OUTPUT(L"So do the three for TodayFontWeight.");
+            const auto semiBold = Microsoft::UI::Text::FontWeights::SemiBold.Weight;
+            auto todayFontWeight = safe_cast<::Windows::UI::Text::FontWeight>(MetadataDefault(xaml_controls::CalendarView::TodayFontWeightProperty, calendarViewType));
+            VERIFY_ARE_EQUAL(semiBold, calendarView->TodayFontWeight.Weight);
+            VERIFY_ARE_EQUAL(semiBold, todayFontWeight.Weight);
+
+            calendarView->TodayFontWeight = Microsoft::UI::Text::FontWeights::Light;
+            calendarView->ClearValue(xaml_controls::CalendarView::TodayFontWeightProperty);
+            VERIFY_ARE_EQUAL(semiBold, calendarView->TodayFontWeight.Weight);
+        });
     }
 
     void PropertyDefaultValueIntegrationTests::MetadataDefaultForTypeNamePropertyIsEmpty()

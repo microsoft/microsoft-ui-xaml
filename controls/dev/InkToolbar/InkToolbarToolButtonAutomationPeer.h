@@ -36,6 +36,8 @@ public:
             }
         }
 
+        try { m_builtInName = winrt::get_self<InkToolbarToolButton>(owner)->GetLocalizedToolName(); }
+        catch (...) {}
         try { m_toolButtonControlType = ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarToolButtonControlTypeName); }
         catch (...) {}
         try { m_selectedStateName = ResourceAccessor::GetLocalizedStringResource(SR_InkToolbarToolButtonSelectedStateName); }
@@ -98,6 +100,10 @@ public:
     hstring GetNameCore()
     {
         auto name = __super::GetNameCore();
+        if (name.empty())
+        {
+            name = m_builtInName;   // The app gives no name, no label and no text as content.
+        }
 
         // Neither the Button nor the Custom role makes Narrator announce the checked tool, so fold
         // "selected" into the active tool's name to guarantee the current tool is announced.
@@ -154,6 +160,7 @@ private:
 
     bool m_isBuiltInPen;
     winrt::hstring m_colorPaletteHint;
+    winrt::hstring m_builtInName;
     winrt::hstring m_toolButtonControlType;
     winrt::hstring m_selectedStateName;
     winrt::hstring m_selectedNameFormat;

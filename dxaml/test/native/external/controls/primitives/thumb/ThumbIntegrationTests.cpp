@@ -61,6 +61,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             bool completedCanceled = false;
             bool completedSenderIsThumb = false;
             bool isDraggingAfterRelease = true;
+            std::shared_ptr<Event> startedEvent = std::make_shared<Event>();
+            std::shared_ptr<Event> deltaEvent = std::make_shared<Event>();
             std::shared_ptr<Event> completedEvent = std::make_shared<Event>();
         };
 
@@ -169,6 +171,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 [observations](Platform::Object^, xaml_primitives::DragStartedEventArgs^)
                 {
                     ++observations->startedCount;
+                    observations->startedEvent->Set();
                 }));
 
             deltaRegistration.Attach(thumb, ref new xaml_primitives::DragDeltaEventHandler(
@@ -177,6 +180,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     ++observations->deltaCount;
                     observations->deltaSumX += args->HorizontalChange;
                     observations->deltaSumY += args->VerticalChange;
+                    observations->deltaEvent->Set();
                 }));
 
             completedRegistration.Attach(thumb, ref new xaml_primitives::DragCompletedEventHandler(
@@ -224,6 +228,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             TestServices::InputHelper->MouseButtonDown(thumb, 0, 0, MouseButton::Left);
             auto mouseReleaseGuard = ReleaseMouseOnExit(thumb);
+
+            // WaitForIdle does not wait for injected input, so wait for the event that the press causes.
+            observations->startedEvent->WaitForDefault();
             TestServices::WindowHelper->WaitForIdle();
 
             RunOnUIThread([&]()
@@ -239,6 +246,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TestServices::InputHelper->MoveMouse(thumb, offset.first, offset.second);
                 TestServices::WindowHelper->WaitForIdle();
             }
+            observations->deltaEvent->WaitForDefault();
 
             RunOnUIThread([&]()
             {

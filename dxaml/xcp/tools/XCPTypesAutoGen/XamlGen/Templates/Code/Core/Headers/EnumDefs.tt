@@ -14,7 +14,7 @@ namespace <#= OMContext.DefaultImplementationNamespace #>
     enum class <#= type.Name #> <#= type.GetNativeTypeSpecification() #>
     {
 <#     foreach (var value in type.Values) { #>
-        <#= value.Name #> = <#= (type.XamlEnumFlags.AreValuesFlags ? string.Format("0x{0:X}", value.Value) : value.Value.ToString()) #>,
+        <#= value.Name #> = <#= (type.XamlEnumFlags.AreValuesFlags && value.Value >= 0 ? string.Format("0x{0:X}", value.Value) : value.Value == int.MinValue ? "(-2147483647 - 1)" : value.Value.ToString()) #>,
 <#     } #>
     };
     DEFINE_ENUM_FLAG_OPERATORS(<#= type.Name #>);
