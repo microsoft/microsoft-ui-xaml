@@ -1683,6 +1683,38 @@ void BrushTests::ListViewItemPresenterBrushTransition_FirstDraw()
     const auto& windowHelper = TestServices::WindowHelper;
     RuntimeEnabledFeatureOverride animations(RuntimeFeatureBehavior::RuntimeEnabledFeature::EnableGlobalAnimations, true);
 
+    // XamlControlsResources turns on rounded chrome for list items, which doesn't use the presenter's BackgroundTransition.
+    // List items cache that setting for the whole process, so clear the cache each time it changes.
+    ResourceDictionary^ squareChrome = nullptr;
+    RunOnUIThread([&]()
+    {
+        LOG_OUTPUT(L"> Turning off rounded chrome for list items.");
+        squareChrome = safe_cast<ResourceDictionary^>(XamlReader::Load(
+            LR"(<ResourceDictionary
+                    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+                    <x:Boolean x:Key="ListViewBaseItemRoundedChromeEnabled">False</x:Boolean>
+                </ResourceDictionary>)"));
+        Application::Current->Resources->MergedDictionaries->Append(squareChrome);
+        TestServices::Utilities->DeleteResourceDictionaryCaches();
+    });
+    auto restoreChrome = wil::scope_exit([&]
+    {
+        RunOnUIThread([&]()
+        {
+            // Take the list down first, so its items don't see the setting change.
+            windowHelper->WindowContent = nullptr;
+
+            unsigned int index = 0;
+            auto mergedDictionaries = Application::Current->Resources->MergedDictionaries;
+            if (mergedDictionaries->IndexOf(squareChrome, &index))
+            {
+                mergedDictionaries->RemoveAt(index);
+            }
+            TestServices::Utilities->DeleteResourceDictionaryCaches();
+        });
+    });
+
     Grid^ root = nullptr;
     Grid^ content = safe_cast<Grid^>(LoadXamlFileOnUIThread(GetResourcesPath() + L"ListViewBrushTransition.xaml"));
     ListViewItem^ lvi = nullptr;
