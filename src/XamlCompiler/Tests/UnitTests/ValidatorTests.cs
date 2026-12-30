@@ -1280,6 +1280,93 @@ namespace UnitTests
         }
 
         [TestMethod]
+        public void StaticResourceTypeCheckStopsAtCustomElements()
+        {
+            // A custom element can fill Resources in its constructor or its own XAML, which this file can't see.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+  </Page.Resources>
+  <StackPanel>
+    <dll:CustomResourcesPanel Margin='{StaticResource MyMargin}' />
+    <dll:CustomResourcesPanel>
+      <Button Margin='{StaticResource MyMargin}' />
+    </dll:CustomResourcesPanel>
+    <dll:CustomResourcesPanel>
+      <dll:CustomResourcesPanel.Resources>
+        <x:Double x:Key='InlineMargin'>5</x:Double>
+      </dll:CustomResourcesPanel.Resources>
+      <Button Margin='{StaticResource InlineMargin}' />
+    </dll:CustomResourcesPanel>
+  </StackPanel>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { "WMC1511" });
+            Assert.IsNull(result, result);
+            StringAssert.Contains(validator.Warnings[0].Message, "InlineMargin");
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckSkipsResourcesPropertyOfOtherTypes()
+        {
+            // The entry is first looked up in its own dictionary, which isn't a FrameworkElement's.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'
+    xmlns:dll='using:LibManagedDll'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+  </Page.Resources>
+  <ContentControl>
+    <dll:CustomResourcesObject>
+      <dll:CustomResourcesObject.Resources>
+        <ResourceDictionary>
+          <Thickness x:Key='MyMargin'>1</Thickness>
+          <Border x:Key='Entry' Margin='{StaticResource MyMargin}' />
+        </ResourceDictionary>
+      </dll:CustomResourcesObject.Resources>
+    </dll:CustomResourcesObject>
+  </ContentControl>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml, SchemaMode.LoadUserDll);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { });
+            Assert.IsNull(result, result);
+        }
+
+        [TestMethod]
+        public void StaticResourceTypeCheckStopsAtTheDictionaryOfAnEntry()
+        {
+            // Keyed entries are created on first lookup; app code may replace a resource of an outer dictionary before then.
+            // Changing the entry's own dictionary creates its entries first, so a value found there is still reported.
+            string xaml = @"
+<Page
+    xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+    xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Page.Resources>
+    <x:Double x:Key='MyMargin'>10</x:Double>
+    <Border x:Key='SameDictionary' Padding='{StaticResource MyMargin}' />
+  </Page.Resources>
+  <Grid>
+    <Grid.Resources>
+      <Border x:Key='OuterDictionary' Margin='{StaticResource MyMargin}' />
+    </Grid.Resources>
+  </Grid>
+</Page>";
+            var validator = _testHelper.ValidateXAML(xaml);
+
+            string result = _testHelper.MatchErrors(validator, new string[] { }, new string[] { "WMC1511" });
+            Assert.IsNull(result, result);
+            StringAssert.Contains(validator.Warnings[0].Message, "Padding");
+        }
+
+        [TestMethod]
         public void WMC0145_XamlValidationErrorStyleBasedOnBadStyleTargetType()
         {
             string xaml = @"

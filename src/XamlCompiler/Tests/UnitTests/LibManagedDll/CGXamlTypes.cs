@@ -14,6 +14,17 @@ namespace LibManagedDll
     {
     }
 
+    // An app element whose constructor or own XAML could fill Resources
+    public class CustomResourcesPanel : Microsoft.UI.Xaml.Controls.StackPanel
+    {
+    }
+
+    // Has a Resources property that isn't FrameworkElement.Resources
+    public class CustomResourcesObject : DependencyObject
+    {
+        public ResourceDictionary Resources { get; set; }
+    }
+
     public class LoadableTemplateControl : Microsoft.UI.Xaml.Controls.Control, System.ComponentModel.INotifyPropertyChanged
     {
         public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
