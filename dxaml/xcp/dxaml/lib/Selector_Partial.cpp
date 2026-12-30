@@ -295,6 +295,12 @@ _Check_return_ HRESULT Selector::SelectItemForPendingSelectedValue(
         return S_OK;
     }
 
+    // A SelectedIndex set before the items has priority, as in OnItemsChanged: it waits for its item.
+    if (m_selectedIndexValueSetBeforeItemsAvailable >= 0)
+    {
+        return S_OK;
+    }
+
     ctl::ComPtr<IInspectable> selectedValue;
     IFC_RETURN(get_SelectedValue(&selectedValue));
     if (!selectedValue)
