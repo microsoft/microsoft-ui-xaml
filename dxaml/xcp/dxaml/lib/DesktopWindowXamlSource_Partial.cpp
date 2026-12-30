@@ -96,6 +96,14 @@ DesktopWindowXamlSource::~DesktopWindowXamlSource()
     VERIFYHR(Close());
 }
 
+void DesktopWindowXamlSource::EnsureDiagnosticsRootHandle()
+{
+    if (m_diagnosticsRootHandle == 0)
+    {
+        m_diagnosticsRootHandle = Diagnostics::DiagnosticsInterop::GetRootHandle(ctl::iinspectable_cast(this));
+    }
+}
+
 _Check_return_ HRESULT DesktopWindowXamlSource::QueryInterfaceImpl(_In_ REFIID iid, _Outptr_ void** ppObject)
 {
     return __super::QueryInterfaceImpl(iid, ppObject);
@@ -420,6 +428,14 @@ IFACEMETHODIMP DesktopWindowXamlSource::Close()
         m_xamlIsland = nullptr;
     }
 
+    // The island reports its own removal; match the Add for this source's distinct identity. Remove by
+    // the handle captured at Add: this can run from the destructor, where a composed outer object is
+    // already gone and can't be queried for its identity.
+    if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
+    {
+        interop->SignalRootRemoved(m_diagnosticsRootHandle);
+    }
+
     // Dispose of the content bridge
     if (m_contentBridge && !m_bridgeClosed)
     {
@@ -557,6 +573,7 @@ _Check_return_ HRESULT DesktopWindowXamlSource::ConnectToHwndIslandSite(_In_ HWN
 
     if (auto interop = Diagnostics::GetDiagnosticsInterop(false))
     {
+        EnsureDiagnosticsRootHandle();
         interop->SignalRootMutation(ctl::iinspectable_cast(this), VisualMutationType::Add);
     }
 

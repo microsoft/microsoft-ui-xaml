@@ -74,7 +74,13 @@ public:
     hstring GetNameCore()
     {
         auto name = __super::GetNameCore();
-        if (auto owner = GetImpl(); owner && owner->MenuKind() == winrt::InkToolbarMenuKind::Stencil && !m_persistentName.empty())
+        auto owner = GetImpl();
+        if (!name.empty() || !owner)
+        {
+            return name;   // A name, a label or text as content from the app is used as it is.
+        }
+        name = owner->GetBuiltInName();
+        if (owner->MenuKind() == winrt::InkToolbarMenuKind::Stencil && !m_persistentName.empty())
         {
             return name.empty() ? m_persistentName
                 : StringUtil::FormatString(m_nameFormat, m_persistentName.c_str(), name.c_str());

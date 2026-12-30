@@ -163,6 +163,7 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         WMC1509 = 1509,
         WMC1510 = 1510,
         WMC1512 = 1512,
+        WMC1513 = 1513,
 
         // Xaml Compiler Internal error and other missplaced errors
         WMC9997 = 9997,
@@ -1307,6 +1308,15 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             : base(ErrorCode.WMC1001)
         {
             Message = XamlCompilerResources.XamlCompiler_NoXamlGiven;
+        }
+    }
+
+    internal class XamlCompilerWarningOrphanedCodeFileNotDeleted : XamlCompileWarning
+    {
+        public XamlCompilerWarningOrphanedCodeFileNotDeleted(string fileName, string reason)
+            : base(ErrorCode.WMC1513)
+        {
+            Message = ResourceUtilities.FormatString(XamlCompilerResources.XamlCompiler_OrphanedCodeFileNotDeleted, fileName, reason);
         }
     }
 

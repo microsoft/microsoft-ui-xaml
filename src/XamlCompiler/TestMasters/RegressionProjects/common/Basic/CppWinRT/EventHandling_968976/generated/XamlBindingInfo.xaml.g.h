@@ -267,7 +267,7 @@ namespace winrt::EventHandling_968976::implementation
             this->_isInitialized = true;
         }
 
-    private:
+    protected:
         T _dataRoot;
     };
 }
