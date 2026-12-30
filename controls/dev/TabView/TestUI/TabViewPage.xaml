@@ -33,6 +33,15 @@
                             <ComboBoxItem Content="Compact"/>
                         </ComboBox>
                     </StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock VerticalAlignment="Center">Placement:</TextBlock>
+                        <ComboBox x:Name="TabStripPlacementComboBox" AutomationProperties.Name="TabStripPlacementComboBox" Margin="4,0,0,0" SelectedIndex="0" SelectionChanged="TabStripPlacementComboBox_SelectionChanged">
+                            <ComboBoxItem Content="Top"/>
+                            <ComboBoxItem Content="Bottom"/>
+                            <ComboBoxItem Content="Left"/>
+                            <ComboBoxItem Content="Right"/>
+                        </ComboBox>
+                    </StackPanel>
                     <TextBlock Text="Closebutton overlay mode:"/>
                     <ComboBox x:Name="CloseButtonOverlayModeCombobox" AutomationProperties.Name="CloseButtonOverlayModeCombobox" SelectedIndex="2" Margin="0,4,0,0" SelectionChanged="CloseButtonOverlayModeCombobox_SelectionChanged">
                         <ComboBoxItem Content="Auto"/>
