@@ -117,13 +117,29 @@ public sealed partial class MainWindow : Window
             Math.Clamp(position.Y, area.Y, area.Y + area.Height - height), width, height));
     }
 
-    // Fills in the target settings from the command line when the window is shown, and connects if it asks to.
+    // Fills in the target settings from the command line when the window is shown, and connects or opens a session file if
+    // it asks to.
     public void ApplyCommandLine(ProfilerCommandLine value)
     {
         ArgumentNullException.ThrowIfNull(value);
         if (value.SymbolPath is { } symbolPath)
         {
             SymbolPathText.Text = symbolPath;
+        }
+
+        if (value.SessionFile is { } sessionFile)
+        {
+            Root.Loaded += Open;
+
+            void Open(object sender, RoutedEventArgs args)
+            {
+                Root.Loaded -= Open;
+                // The analysis of the file in the CPU (Precise) tab uses the symbol path.
+                model.SymbolPath = value.SymbolPath;
+                Refresh();
+                Tabs.SelectedItem = FramesTab;
+                session.Open(sessionFile);
+            }
         }
 
         if (value.Kind is not { } kind)

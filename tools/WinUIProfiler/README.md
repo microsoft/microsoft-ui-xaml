@@ -522,6 +522,9 @@ as full paths. Each launch runs the launcher from `<n>\native` in the launch
 directory; see Limits in `WinUIProfiler.Launcher\README.md` for the characters
 that path can have.
 
+`--open <session.sqlite>` shows a saved session file instead of a new
+connection; see [Frames tab](#frames-tab).
+
 ### Start an app with private WinUI DLLs from the command line
 
 `private-runtime` in the CLI (see [Headless live profiling and snapshot
@@ -1455,6 +1458,18 @@ file...** shows a saved file instead, in this tab and the Objects tab, until the
 next connection or trace read. A new connection or trace read clears both tabs
 right away.
 
+`--open` does the same when the app starts:
+
+```powershell
+& (Join-Path $output 'WinUIProfiler.App.exe') --open .\session.sqlite
+```
+
+A relative path is resolved against the current directory. The only option it
+can be combined with is `--symbol-path`, which the analysis in the **CPU
+(Precise)** tab then uses. A trace (`.etl`) must first be imported into a session
+file, in the app or with the CLI's `record` (see [Recorded, from a trace
+file](#recorded-from-a-trace-file)).
+
 The list has one row for each tick, in time order. **Show** selects the rows:
 
 - **All ticks**: every tick. A region of interest (see below) is a teal header
@@ -1958,7 +1973,8 @@ Ctrl+C is pressed. `--interactive` also accepts `status`, `snapshot` and `stop`
 lines on stdin. These commands reuse the same authenticated connection rather
 than repeatedly attaching. Stopping disconnects and finalizes recording; it
 does not terminate the target. Read the reported recording path with the
-analysis commands, including while recording continues in another terminal.
+analysis commands, including while recording continues in another terminal, or
+show it in the desktop app with `WinUIProfiler.App.exe --open <path>`.
 
 With `--json`, live output is NDJSON: one `{"type":"...","data":...}` record per
 line. Types include `status`, `metrics`, `snapshot` and final `summary`.

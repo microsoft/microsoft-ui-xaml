@@ -2,17 +2,18 @@ using WinUIProfiler.Engine.Symbols;
 
 namespace WinUIProfiler.Engine.Target;
 
-// The profiler's command line: the app to launch, optionally with private WinUI DLLs, and whether to connect at once. The
-// symbol path, which may be given alone, is where the recording's CPU samples are symbolized from.
+// The profiler's command line: the app to launch, optionally with private WinUI DLLs, and whether to connect at once, or
+// the full path of a session file to open. The symbol path, which may be given alone, is where the recording's CPU samples
+// are symbolized from.
 public sealed record ProfilerCommandLine(TargetLaunchKind? Kind, string Target, string Arguments, string? PrivateRuntime,
     string? RuntimeSource, bool RedirectControls, string? LaunchDirectory, bool TrustLocalBinaries, bool Connect,
-    string? SymbolPath = null)
+    string? SymbolPath = null, string? SessionFile = null)
 {
     public static ProfilerCommandLine Empty { get; } = new(null, "", "", null, null, false, null, false, false);
 
     private static readonly string[] Values =
         ["--launch-exe", "--launch-aumid", "--arguments", "--private-runtime", "--runtime-source", "--launch-directory",
-            "--symbol-path"];
+            "--symbol-path", "--open"];
     private static readonly string[] Flags = ["--redirect-controls", "--trust-local-binaries", "--connect"];
 
     public static ProfilerCommandLine Parse(IReadOnlyList<string> arguments)
@@ -66,6 +67,13 @@ public sealed record ProfilerCommandLine(TargetLaunchKind? Kind, string Target, 
             }
         }
 
+        if (Value("--open") is { } sessionFile)
+        {
+            return options.Count == (symbolPath is null ? 1 : 2)
+                ? Empty with { SymbolPath = symbolPath, SessionFile = GetSessionFile(sessionFile) }
+                : throw new ArgumentException("--open can only be combined with --symbol-path.");
+        }
+
         if (executable is not null && applicationId is not null)
         {
             throw new ArgumentException("Use --launch-exe or --launch-aumid, not both.");
@@ -107,4 +115,17 @@ public sealed record ProfilerCommandLine(TargetLaunchKind? Kind, string Target, 
     public PrivateRuntimeLaunch? GetPrivateRuntime(string launcherDirectory) => PrivateRuntime is null
         ? null
         : new(PrivateRuntime, RuntimeSource!, RedirectControls, LaunchDirectory!, launcherDirectory);
+
+    private static string GetSessionFile(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw new ArgumentException("--open needs the path of a session file.");
+        }
+
+        path = Path.GetFullPath(path);
+        return !Path.GetExtension(path).Equals(".etl", StringComparison.OrdinalIgnoreCase) ? path : throw new ArgumentException(
+            $"--open shows a session file, so this trace must be imported first: {path}. Choose 'Recorded trace (.etl)' as the " +
+            "connection mode, or use the CLI's record command.");
+    }
 }

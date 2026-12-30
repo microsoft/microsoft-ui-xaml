@@ -970,6 +970,11 @@ Expect(ProfilerCommandLine.Parse(["--launch-exe", @"C:\Apps\App.exe", "--symbol-
     ProfilerCommandLine.Parse(["--symbol-path", @"C:\symbols"]) == ProfilerCommandLine.Empty with { SymbolPath = @"C:\symbols" } &&
     commandLine.SymbolPath is null,
     "The symbol path must be read as given, with or without an app.");
+var savedSession = Path.Combine(Environment.CurrentDirectory, "session.sqlite");
+Expect(ProfilerCommandLine.Parse(["--open", savedSession]) == ProfilerCommandLine.Empty with { SessionFile = savedSession } &&
+    ProfilerCommandLine.Parse(["--open", "session.sqlite", "--symbol-path", wpaSymbolPath]) ==
+        ProfilerCommandLine.Empty with { SymbolPath = wpaSymbolPath, SessionFile = savedSession } && commandLine.SessionFile is null,
+    "The session file to open must be read as a full path, with or without a symbol path.");
 string[] privateFolders = ["--private-runtime", @"C:\Private\runtime", "--runtime-source", @"C:\Apps", "--launch-directory", @"C:\L"];
 string[][] invalidCommandLines =
 [
@@ -986,14 +991,22 @@ string[][] invalidCommandLines =
     ["--symbol-path"],
     ["--symbol-path", ";"],
     ["--symbol-path", @"srv*https://cache.example*https://msdl.microsoft.com/download/symbols"],
-    ["--symbol-path", @"C:\symbols", "--connect"]
+    ["--symbol-path", @"C:\symbols", "--connect"],
+    ["--open"],
+    ["--open", " "],
+    ["--open", "a.sqlite", "--open", "b.sqlite"],
+    ["--open", "trace.ETL"],
+    ["--open", "session.sqlite", "--connect"],
+    ["--open", "session.sqlite", "--symbol-path", @"C:\symbols", "--trust-local-binaries"],
+    ["--open", "session.sqlite", "--launch-exe", @"C:\Apps\A.exe"],
+    ["--launch-aumid", "Fabrikam.App_8wekyb3d8bbwe!App", "--open", "session.sqlite"]
 ];
 foreach (var arguments in invalidCommandLines)
 {
     ExpectThrows<ArgumentException>(() => ProfilerCommandLine.Parse(arguments), $"Must reject: {string.Join(' ', arguments)}");
 }
 
-Console.WriteLine("Passed: the command line selects the app and its private WinUI DLLs, and rejects incomplete or conflicting options.");
+Console.WriteLine("Passed: the command line selects the app and its private WinUI DLLs, or a session file, and rejects incomplete or conflicting options.");
 
 if (OperatingSystem.IsWindows())
 {
