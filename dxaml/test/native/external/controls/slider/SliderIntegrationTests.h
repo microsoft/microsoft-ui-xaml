@@ -143,6 +143,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         TEST_METHOD(MinMaxValueSetThroughMarkupWork)
 
+        BEGIN_TEST_METHOD(VerifyHomeAndEndSynchronizeStaleIntermediateValue)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that pressing End at Value=Maximum or Home at Value=Minimum synchronizes a stale IntermediateValue back to the committed endpoint.")
+        END_TEST_METHOD()
+
     private:
         static xaml_controls::Panel^ ValidateUIETreeTestSetup(xaml_controls::Orientation orientation);
 

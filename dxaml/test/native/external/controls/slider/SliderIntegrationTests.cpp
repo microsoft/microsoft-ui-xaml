@@ -1807,4 +1807,73 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         ControlHelper::EnsureFocused(button);
     }
 
+    void SliderIntegrationTests::VerifyHomeAndEndSynchronizeStaleIntermediateValue()
+    {
+        xaml_controls::Slider^ slider = nullptr;
+        xaml_controls::Button^ button = nullptr;
+
+        TestServices::WindowHelper->SetWindowContentAndWaitForIdle([&]() -> xaml::UIElement^
+        {
+            auto panel = ref new xaml_controls::StackPanel();
+
+            slider = ref new xaml_controls::Slider();
+            slider->Minimum = 0;
+            slider->Maximum = 100;
+            slider->Value = 100;
+            slider->Width = 200;
+
+            button = ref new xaml_controls::Button();
+            button->Content = L"Other";
+
+            panel->Children->Append(slider);
+            panel->Children->Append(button);
+            return panel;
+        });
+
+        // At Value=Maximum with a stale lower IntermediateValue, pressing End must synchronize IntermediateValue to Maximum.
+        RunOnUIThread([&]()
+        {
+            slider->IntermediateValue = 25;
+            VERIFY_ARE_EQUAL(100.0, slider->Value);
+            VERIFY_ARE_EQUAL(25.0, slider->IntermediateValue);
+            VERIFY_IS_TRUE(slider->Focus(xaml::FocusState::Keyboard));
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->End();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(100.0, slider->Value);
+            VERIFY_ARE_EQUAL(100.0, slider->IntermediateValue);
+        });
+
+        // At Value=Minimum with a stale higher IntermediateValue, pressing Home must synchronize IntermediateValue to Minimum.
+        RunOnUIThread([&]()
+        {
+            slider->Value = 0;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            slider->IntermediateValue = 75;
+            VERIFY_ARE_EQUAL(0.0, slider->Value);
+            VERIFY_ARE_EQUAL(75.0, slider->IntermediateValue);
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        TestServices::KeyboardHelper->Home();
+        TestServices::WindowHelper->WaitForIdle();
+
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(0.0, slider->Value);
+            VERIFY_ARE_EQUAL(0.0, slider->IntermediateValue);
+        });
+
+        ControlHelper::EnsureFocused(button);
+    }
+
 } } } } } } // Microsoft::UI::Xaml::Tests::Controls::Slider
