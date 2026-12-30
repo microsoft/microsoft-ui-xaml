@@ -82,17 +82,34 @@ private:
 
     winrt::Panel EnsureOwnerIsPanelOrNull(const winrt::UIElement& owner);
 
+    // The pool must not keep an ItemsRepeater alive, because it can live longer than the repeater. For example, it does when
+    // it is attached to a DataTemplate in the application's resources. So it only has a weak reference to an owner that is an
+    // ItemsRepeater. A recycled element usually stays a child of its repeater. In that case the pool doesn't keep the element
+    // alive either, because the element can reference the repeater, or the page around it, and it isn't usable without it.
+    //
+    // Any other owner is tracked, and so is its element. XAML can recreate the object behind a panel or an element without
+    // custom state while it is still in the tree, and that would clear the weak reference. That doesn't happen to an
+    // ItemsRepeater, which is a composed type, or to its children, which have a VirtualizationInfo.
     struct ElementInfo
     {
-        ElementInfo(const ITrackerHandleManager* refManager, const winrt::UIElement& element, const winrt::Panel& owner)
-            :m_element(refManager, element), m_owner(refManager, owner) {}
+        ElementInfo(const ITrackerHandleManager* refManager, const winrt::UIElement& element, const winrt::Panel& owner);
 
-        winrt::UIElement Element() const { return m_element.get(); };
-        winrt::Panel Owner() const { return m_owner.get(); };
+        // Null when an element that was only kept alive by its owner is gone.
+        winrt::UIElement Element() const { return m_weakElement ? m_weakElement.get() : m_element.get(); }
+
+        // Null when there was no owner, or when the owner is gone. HasOwner tells them apart.
+        winrt::Panel Owner() const { return m_weakOwner ? m_weakOwner.get() : m_owner.get(); }
+        bool HasOwner() const { return m_weakOwner || m_owner; }
+
+        // An element whose owner is gone can't be reused, even when something else keeps it alive: the owner may not be
+        // destroyed yet, and the element would still be its child.
+        bool IsExpired() const { return !Element() || (HasOwner() && !Owner()); }
 
     private:
         tracker_ref<winrt::UIElement> m_element;
         tracker_ref<winrt::Panel> m_owner;
+        winrt::weak_ref<winrt::UIElement> m_weakElement{ nullptr };
+        winrt::weak_ref<winrt::Panel> m_weakOwner{ nullptr };
     };
 
     std::map<winrt::hstring /*key*/, std::vector<ElementInfo>> m_elements;

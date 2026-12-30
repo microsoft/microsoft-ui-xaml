@@ -20,11 +20,12 @@ public:
     winrt::DataTemplateSelector TemplateSelector();
     void TemplateSelector(winrt::DataTemplateSelector const& value);
 
-    // Enables reference tracking for m_dataTemplate using the provided owner's
-    // ITrackerHandleManager. This makes the DataTemplate visible to the XAML
-    // reference tracker, allowing cycle detection and breaking for:
-    //   ItemsRepeater → ItemTemplateWrapper → DataTemplate → RecyclePool → m_owner → ItemsRepeater
-    // Same pattern as RecyclePool::ElementInfo and ViewManager::PinnedElementInfo.
+    // Enables reference tracking for m_dataTemplate and m_dataTemplateSelector using the
+    // provided owner's ITrackerHandleManager. This makes them visible to the XAML reference
+    // tracker, allowing cycle detection and breaking when they can reach the owner, for example:
+    //   ItemsRepeater → ItemTemplateWrapper → DataTemplateSelector → Page → ItemsRepeater
+    // The owner must outlive this object, because the tracker_refs use it until they are destroyed.
+    // Same pattern as ViewManager::PinnedElementInfo.
     // Must be called after construction (cannot be done in constructor because
     // winrt::make doesn't support ITrackerHandleManager* as first argument).
     void EnableTracking(const ITrackerHandleManager* owner);
@@ -36,15 +37,16 @@ public:
 
 private:
     winrt::DataTemplate m_dataTemplate{ nullptr };
-    // When EnableTracking is called, this tracker_ref takes over from m_dataTemplate.
-    // The tracker_ref uses the caller's ITrackerHandleManager so the XAML reference
-    // tracker can walk the reference and break cycles.
+    winrt::DataTemplateSelector m_dataTemplateSelector{ nullptr };
+    // When EnableTracking is called, these tracker_refs take over from the fields above.
+    // They use the caller's ITrackerHandleManager so the XAML reference tracker can walk
+    // the references and break cycles.
     std::optional<tracker_ref<winrt::DataTemplate>> m_trackedDataTemplate;
+    std::optional<tracker_ref<winrt::DataTemplateSelector>> m_trackedDataTemplateSelector;
     bool m_isTracking{ false };
 
     winrt::DataTemplate GetDataTemplate() const;
-
-    winrt::DataTemplateSelector m_dataTemplateSelector{ nullptr };
+    winrt::DataTemplateSelector GetDataTemplateSelector() const;
 };
 
 inline winrt::com_ptr<ItemTemplateWrapper> TryGetItemTemplateWrapper(winrt::IElementFactory const& value)
