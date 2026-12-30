@@ -594,6 +594,9 @@ _Check_return_ HRESULT ListViewBase::InitializeDataSourceSelectionInfo()
         {
             // call the Selector::SetDataSourceAsSelectionInfo
             SetDataSourceAsSelectionInfo(spItemsSourceAsSI.Get());
+
+            // A SelectedValue set before the items waited for the source to be hooked; select its item through the source now.
+            IFC_RETURN(SelectItemForPendingSelectedValue(wfc::CollectionChange_Reset, 0));
         }
     }
 
