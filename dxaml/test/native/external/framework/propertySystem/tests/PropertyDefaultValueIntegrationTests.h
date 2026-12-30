@@ -33,6 +33,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
             TEST_METHOD_PROPERTY(L"Description", L"Validates that UIElement.IsTabStop and Shape.Stretch metadata defaults depend on the type passed to GetMetadata (UserControl/Button/Border; Ellipse/Rectangle/Path/Line) and match fresh instances of those types.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(IsTabStopDefaultIsFalseForTypesDerivedFromUserControl)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the UIElement.IsTabStop default is false, like a fresh UserControl, for Page and for custom types that derive from UserControl or Page: GetMetadata returns false and ClearValue on a Page restores false. Custom Control-derived types keep true. Covers GitHub #9939.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(MetadataDefaultsForInheritedTypographyAttachedProperties)
             TEST_METHOD_PROPERTY(L"Description", L"Validates GetMetadata default values of inherited Typography attached properties and that a TextBlock reports the same values when nothing is set.")
         END_TEST_METHOD()
