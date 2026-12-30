@@ -284,7 +284,7 @@ this.Write("\r\n        /// </summary>\r\n        ");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(GeneratedCodeAttribute));
 
-this.Write("\r\n        public event ");
+this.Write("\r\n        public event global::");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(PrependNamespace("PropertyChangedEventHandler")));
 

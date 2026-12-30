@@ -89,6 +89,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 TEST_METHOD_PROPERTY(L"UAP:AppXManifest", L"AppxManifest.DesignMode.xml")
             END_TEST_METHOD()
 
+            BEGIN_TEST_METHOD(VerifySourceInfoPrivateSettersRoundTripAndTearoffForwardsToOwner)
+                TEST_METHOD_PROPERTY(L"Description", L"Line, Column, ParseUri and XbfHash written through a Grid's ISourceInfoPrivate are read back through it and through a second ISourceInfoPrivate, and XAML Diagnostics reports them when the Grid enters the tree; the ISourceInfoPrivate pointer resolves IUnknown, IWeakReferenceSource and ISourceInfoPrivate within the Grid's COM identity and answers GetRuntimeClassName, GetTrustLevel and GetIids like the Grid.")
+                TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+                TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+            END_TEST_METHOD()
+
         };
     }
 } } } } }

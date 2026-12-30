@@ -10,19 +10,54 @@
 #include "common.h"
 #include "InkToolbarToggleButton.h"
 
+namespace
+{
+    // The automation peer of CheckBox, with a built-in name for a toggle that has no name from the app.
+    class InkToolbarToggleButtonAutomationPeer :
+        public ReferenceTracker<InkToolbarToggleButtonAutomationPeer, winrt::CheckBoxAutomationPeerT, winrt::composable>
+    {
+    public:
+        InkToolbarToggleButtonAutomationPeer(winrt::InkToolbarToggleButton const& owner, winrt::hstring const& builtInName)
+            : ReferenceTracker(owner)
+            , m_builtInName(builtInName)
+        {
+        }
+
+        // Code that asks for the peer still gets a CheckBoxAutomationPeer.
+        winrt::hstring GetRuntimeClassName() const
+        {
+            return winrt::hstring_name_of<winrt::CheckBoxAutomationPeer>();
+        }
+
+        // IAutomationPeerOverrides
+        winrt::hstring GetNameCore()
+        {
+            auto const name = __super::GetNameCore();
+            return name.empty() ? m_builtInName : name;
+        }
+
+    private:
+        winrt::hstring m_builtInName;
+    };
+}
+
 void InkToolbarToggleButton::OnApplyTemplate()
 {
     // Ensure RTL/LTR + direction states are set up now that the template parts exist (we don't get a
     // notification when FlowDirection is set to its initial value).
     UpdateStates(false);
 
-    // Set tooltip and automation name based on a localized name for the toggle button.
+    // Set the tooltip based on a localized name for the toggle button. The automation peer uses it as the fallback name.
     auto localizedToggleName = GetLocalizedToggleName();
     if (!localizedToggleName.empty())
     {
         winrt::ToolTipService::SetToolTip(*this, winrt::box_value(localizedToggleName));
-        winrt::AutomationProperties::SetName(*this, localizedToggleName);
     }
+}
+
+winrt::AutomationPeer InkToolbarToggleButton::OnCreateAutomationPeer()
+{
+    return winrt::make<InkToolbarToggleButtonAutomationPeer>(*this, GetLocalizedToggleName());
 }
 
 void InkToolbarToggleButton::SetButtonDirection(winrt::InkToolbarButtonFlyoutPlacement direction)

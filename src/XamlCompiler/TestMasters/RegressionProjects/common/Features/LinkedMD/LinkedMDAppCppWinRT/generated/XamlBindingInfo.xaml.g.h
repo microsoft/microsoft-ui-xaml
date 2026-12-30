@@ -267,7 +267,7 @@ namespace winrt::LinkedMDAppCppWinRT::implementation
             this->_isInitialized = true;
         }
 
-    private:
+    protected:
         T _dataRoot;
     };
 }

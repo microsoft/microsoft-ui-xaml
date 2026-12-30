@@ -117,18 +117,18 @@ _Check_return_ XEDITKEY InputUtility::Keyboard::TranslateEditKey(_In_ const XUIN
     {
         result = XEDITKEY_REDO;
     }
-    else if (bCtrlOnly && keyCode == wsy::VirtualKey::VirtualKey_C ||
-        bCtrlOnly && keyCode == wsy::VirtualKey::VirtualKey_Insert)
+    else if ((bCtrlOnly && keyCode == wsy::VirtualKey::VirtualKey_C) ||
+        (bCtrlOnly && keyCode == wsy::VirtualKey::VirtualKey_Insert))
     {
         result = XEDITKEY_COPY;
     }
-    else if (bCtrlOnly && keyCode == wsy::VirtualKey::VirtualKey_X ||
-        bShiftOnly && keyCode == wsy::VirtualKey::VirtualKey_Delete)
+    else if ((bCtrlOnly && keyCode == wsy::VirtualKey::VirtualKey_X) ||
+        (bShiftOnly && keyCode == wsy::VirtualKey::VirtualKey_Delete))
     {
         result = XEDITKEY_CUT;
     }
-    else if (bCtrlNoAlt && keyCode == wsy::VirtualKey::VirtualKey_V ||
-        bShiftOnly && keyCode == wsy::VirtualKey::VirtualKey_Insert)
+    else if ((bCtrlNoAlt && keyCode == wsy::VirtualKey::VirtualKey_V) ||
+        (bShiftOnly && keyCode == wsy::VirtualKey::VirtualKey_Insert))
     {
         result = XEDITKEY_PASTE;
     }
@@ -191,6 +191,8 @@ _Check_return_ XEDITKEY InputUtility::Keyboard::TranslateEditKey(_In_ const XUIN
             break;
         case wsy::VirtualKey::VirtualKey_PageDown:
             result = XEDITKEY_PAGE_NEXT;
+            break;
+        default:
             break;
         }
     }

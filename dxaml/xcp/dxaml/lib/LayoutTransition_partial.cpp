@@ -380,6 +380,8 @@ _Check_return_ HRESULT RepositionThemeTransition::OnPropertyChanged2(
     case KnownPropertyIndex::RepositionThemeTransition_IsStaggeringEnabled:
         IFC_RETURN(CoreImports::Transition_SetIsStaggeringEnabled(static_cast<CTransition*>(GetHandle()), args.m_pNewValue->AsBool()));
         break;
+    default:
+        break;
     }
 
     return S_OK;
@@ -1460,6 +1462,8 @@ _Check_return_ HRESULT EntranceThemeTransition::OnPropertyChanged2(
     {
         case KnownPropertyIndex::EntranceThemeTransition_IsStaggeringEnabled:
             IFC(CoreImports::Transition_SetIsStaggeringEnabled(static_cast<CTransition*>(GetHandle()), args.m_pNewValue->AsBool()));
+            break;
+        default:
             break;
     }
 

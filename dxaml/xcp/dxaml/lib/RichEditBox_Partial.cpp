@@ -897,6 +897,8 @@ RichEditBox::OnPropertyChanged2(_In_ const PropertyChangedParams& args)
                     TextBoxPlaceholderTextHelper::ShouldMakePlaceholderTextVisible(
                         m_tpPlaceholderTextPresenter.Get(), this)));
                 break;
+            default:
+                break;
         }
     }
 

@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 #include "precomp.h"
+#include <StructPropertyValue.h>
 
 //------------------------------------------------------------------------
 //
@@ -634,7 +635,7 @@ CStackPanel::NotifySnapPointsChanges(const CUIElementCollectionWrapper& children
             if (!m_bAreScrollSnapPointsRegular)
             {
                 IFC(GetIrregularSnapPointKeys(children, &pSnapPointKeys, &cSnapPointKeys, &lowerMarginSnapPointKey, &upperMarginSnapPointKey));
-                if (static_cast<uint32_t>(m_cIrregularSnapPointKeys) != cSnapPointKeys ||
+                if (static_cast<XINT32>(m_cIrregularSnapPointKeys) != cSnapPointKeys ||
                     m_lowerMarginSnapPointKey != lowerMarginSnapPointKey ||
                     m_upperMarginSnapPointKey != upperMarginSnapPointKey)
                 {
@@ -888,6 +889,8 @@ CStackPanel::SetValue(_In_ const SetValueParams& args)
     case KnownPropertyIndex::StackPanel_AreScrollSnapPointsRegular:
         IFC_RETURN(OnAreScrollSnapPointsRegularChanged());
         break;
+    default:
+        break;
     }
 
     return S_OK;
@@ -911,9 +914,7 @@ XTHICKNESS CStackPanel::GetBorderThickness() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::StackPanel_BorderThickness))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::StackPanel_BorderThickness, &result));
-        return *(result.AsThickness());
+        return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::StackPanel_BorderThickness);
     }
     else
     {
@@ -923,18 +924,14 @@ XTHICKNESS CStackPanel::GetBorderThickness() const
 
 XTHICKNESS CStackPanel::GetPadding() const
 {
-    CValue result;
-    VERIFYHR(GetValueByIndex(KnownPropertyIndex::StackPanel_Padding, &result));
-    return *(result.AsThickness());
+    return PropertyValueHelpers::GetStructValueByIndex<valueThickness>(*this, KnownPropertyIndex::StackPanel_Padding);
 }
 
 XCORNERRADIUS CStackPanel::GetCornerRadius() const
 {
     if(!IsPropertyDefaultByIndex(KnownPropertyIndex::StackPanel_CornerRadius))
     {
-        CValue result;
-        VERIFYHR(GetValueByIndex(KnownPropertyIndex::StackPanel_CornerRadius, &result));
-        return *(result.AsCornerRadius());
+        return PropertyValueHelpers::GetStructValueByIndex<valueCornerRadius>(*this, KnownPropertyIndex::StackPanel_CornerRadius);
     }
     else
     {

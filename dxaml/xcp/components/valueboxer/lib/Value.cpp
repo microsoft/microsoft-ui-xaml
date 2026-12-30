@@ -363,6 +363,11 @@ DirectUI::PropertyValue::AreEqual(_In_opt_ IInspectable* oldValue, _In_opt_ IIns
                     }
                 }
                 break;
+
+            default:
+                {
+                    break;
+                }
             }
         }
     }

@@ -401,7 +401,7 @@ void NumberBoxProperties::OnValuePropertyChanged(
 
 void NumberBoxProperties::AcceptsExpression(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_AcceptsExpressionProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -414,7 +414,7 @@ bool NumberBoxProperties::AcceptsExpression()
 
 void NumberBoxProperties::Description(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_DescriptionProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -427,7 +427,7 @@ winrt::IInspectable NumberBoxProperties::Description()
 
 void NumberBoxProperties::Header(winrt::IInspectable const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_HeaderProperty, ValueHelper<winrt::IInspectable>::BoxValueIfNecessary(value));
     }
@@ -440,7 +440,7 @@ winrt::IInspectable NumberBoxProperties::Header()
 
 void NumberBoxProperties::HeaderTemplate(winrt::DataTemplate const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_HeaderTemplateProperty, ValueHelper<winrt::DataTemplate>::BoxValueIfNecessary(value));
     }
@@ -453,7 +453,7 @@ winrt::DataTemplate NumberBoxProperties::HeaderTemplate()
 
 void NumberBoxProperties::InputScope(winrt::InputScope const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_InputScopeProperty, ValueHelper<winrt::InputScope>::BoxValueIfNecessary(value));
     }
@@ -466,7 +466,7 @@ winrt::InputScope NumberBoxProperties::InputScope()
 
 void NumberBoxProperties::IsWrapEnabled(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_IsWrapEnabledProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -479,7 +479,7 @@ bool NumberBoxProperties::IsWrapEnabled()
 
 void NumberBoxProperties::LargeChange(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_LargeChangeProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -492,7 +492,7 @@ double NumberBoxProperties::LargeChange()
 
 void NumberBoxProperties::Maximum(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_MaximumProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -505,7 +505,7 @@ double NumberBoxProperties::Maximum()
 
 void NumberBoxProperties::Minimum(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_MinimumProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -518,7 +518,7 @@ double NumberBoxProperties::Minimum()
 
 void NumberBoxProperties::NumberFormatter(winrt::INumberFormatter2 const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     winrt::INumberFormatter2 coercedValue = value;
     static_cast<NumberBox*>(this)->ValidateNumberFormatter(coercedValue);
@@ -533,7 +533,7 @@ winrt::INumberFormatter2 NumberBoxProperties::NumberFormatter()
 
 void NumberBoxProperties::PlaceholderText(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_PlaceholderTextProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -546,7 +546,7 @@ winrt::hstring NumberBoxProperties::PlaceholderText()
 
 void NumberBoxProperties::PreventKeyboardDisplayOnProgrammaticFocus(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_PreventKeyboardDisplayOnProgrammaticFocusProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -559,7 +559,7 @@ bool NumberBoxProperties::PreventKeyboardDisplayOnProgrammaticFocus()
 
 void NumberBoxProperties::SelectionFlyout(winrt::FlyoutBase const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_SelectionFlyoutProperty, ValueHelper<winrt::FlyoutBase>::BoxValueIfNecessary(value));
     }
@@ -572,7 +572,7 @@ winrt::FlyoutBase NumberBoxProperties::SelectionFlyout()
 
 void NumberBoxProperties::SelectionHighlightColor(winrt::SolidColorBrush const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_SelectionHighlightColorProperty, ValueHelper<winrt::SolidColorBrush>::BoxValueIfNecessary(value));
     }
@@ -585,7 +585,7 @@ winrt::SolidColorBrush NumberBoxProperties::SelectionHighlightColor()
 
 void NumberBoxProperties::SmallChange(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_SmallChangeProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }
@@ -598,7 +598,7 @@ double NumberBoxProperties::SmallChange()
 
 void NumberBoxProperties::SpinButtonPlacementMode(winrt::NumberBoxSpinButtonPlacementMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_SpinButtonPlacementModeProperty, ValueHelper<winrt::NumberBoxSpinButtonPlacementMode>::BoxValueIfNecessary(value));
     }
@@ -611,7 +611,7 @@ winrt::NumberBoxSpinButtonPlacementMode NumberBoxProperties::SpinButtonPlacement
 
 void NumberBoxProperties::Text(winrt::hstring const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_TextProperty, ValueHelper<winrt::hstring>::BoxValueIfNecessary(value));
     }
@@ -624,7 +624,7 @@ winrt::hstring NumberBoxProperties::Text()
 
 void NumberBoxProperties::TextAlignment(winrt::TextAlignment const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_TextAlignmentProperty, ValueHelper<winrt::TextAlignment>::BoxValueIfNecessary(value));
     }
@@ -637,7 +637,7 @@ winrt::TextAlignment NumberBoxProperties::TextAlignment()
 
 void NumberBoxProperties::TextReadingOrder(winrt::TextReadingOrder const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_TextReadingOrderProperty, ValueHelper<winrt::TextReadingOrder>::BoxValueIfNecessary(value));
     }
@@ -650,7 +650,7 @@ winrt::TextReadingOrder NumberBoxProperties::TextReadingOrder()
 
 void NumberBoxProperties::ValidationMode(winrt::NumberBoxValidationMode const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_ValidationModeProperty, ValueHelper<winrt::NumberBoxValidationMode>::BoxValueIfNecessary(value));
     }
@@ -663,7 +663,7 @@ winrt::NumberBoxValidationMode NumberBoxProperties::ValidationMode()
 
 void NumberBoxProperties::Value(double value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<NumberBox*>(this)->SetValue(s_ValueProperty, ValueHelper<double>::BoxValueIfNecessary(value));
     }

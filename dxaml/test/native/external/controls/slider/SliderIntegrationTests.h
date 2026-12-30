@@ -38,6 +38,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(IsRangeValueKeptBetweenMaxAndMin)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that the actual value is kept between previously set max and min values.")
+            TEST_METHOD_PROPERTY(L"BVT", L"True")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(ValidateUIETreeHorizontal)
@@ -110,7 +111,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyKeyboardSteppingEdgeCasesOfSlider)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider keyboard stepping edge cases: ClearValue(Maximum) restores 100; an arrow key on a pointer-focused Slider steps, switches FocusState to Keyboard and opens the thumb ToolTip; SnapsTo=Ticks steps by TickFrequency; stepping back from a Maximum that is not a multiple of SmallChange lands on the last multiple; a key that is already handled or reaches a disabled Slider is ignored.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates Slider keyboard stepping edge cases: ClearValue(Maximum) restores 100; an arrow key on a pointer-focused Slider steps, switches FocusState to Keyboard and opens the thumb ToolTip; SnapsTo=Ticks steps by TickFrequency; Home jumps to Minimum; stepping back from a Maximum that is not a multiple of SmallChange lands on the last multiple; a key that is already handled or reaches a disabled Slider is ignored.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerifyPointerInputOnReversedTickedSlider)
@@ -120,6 +121,15 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(VerifyThumbDragSnapsToTicksOfSlider)
             TEST_METHOD_PROPERTY(L"Description", L"Validates that dragging the thumb of a Slider with SnapsTo=Ticks raises the thumb's DragDelta and snaps Value and IntermediateValue to the closest tick.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyArrowKeysOnSliderWithoutUsableStep)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the arrow keys leave Value as it is, also at Maximum, when the step is 0 (SnapsTo=Ticks without TickFrequency, or SmallChange=0), NaN, infinity or too small to change it, and that a subnormal step still works from 0.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPointerInputOnSliderWithZeroStep)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that clicking the track and dragging the thumb move a Slider without snapping when StepFrequency is 0 or SnapsTo=Ticks has no TickFrequency, and that a click does so when StepFrequency is infinity or too small to divide by.")
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop") // Mouse input
         END_TEST_METHOD()
 

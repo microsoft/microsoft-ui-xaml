@@ -24,6 +24,7 @@ public:
 
     BEGIN_TEST_METHOD(Basic)
         TEST_METHOD_PROPERTY(L"Description", L"Call GetPointerPositionPropertySet")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(TouchUpdate)

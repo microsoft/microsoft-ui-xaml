@@ -2108,6 +2108,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
     void IntegrationTests::LoadXamlAndVerifyMockDCompOutput(Platform::String^ xaml)
     {
+        // An earlier test can leave the mouse pointer where the item is about to appear, and the item is then drawn in its
+        // PointerOver state. Move it next to the 400px wide content before there is any content to hover.
+        TestServices::InputHelper->MoveMouse(wf::Point(500, 300));
+
         // MockDComp should be injected and detached per test, since it keeps information like the surfaces
         // that get created.
         WUCRenderingScopeGuard guard(DCompRendering::WUCCompleteSynchronousCompTree, false /*resizeWindow*/);

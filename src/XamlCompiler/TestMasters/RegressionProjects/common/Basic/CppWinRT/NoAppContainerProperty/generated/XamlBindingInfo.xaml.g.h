@@ -267,7 +267,7 @@ namespace winrt::NoAppContainerProperty::implementation
             this->_isInitialized = true;
         }
 
-    private:
+    protected:
         T _dataRoot;
     };
 }

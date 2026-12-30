@@ -649,6 +649,9 @@ void NumberBox::OnNumberBoxKeyDown(winrt::IInspectable const& sender, winrt::Key
             StepValue(-LargeChange());
             args.Handled(true);
             break;
+
+        default:
+            break;
     }
 }
 
@@ -666,6 +669,9 @@ void NumberBox::OnNumberBoxKeyUp(winrt::IInspectable const& sender, winrt::KeyRo
     case winrt::VirtualKey::GamepadB:
         UpdateTextToValue();
         args.Handled(true);
+        break;
+
+    default:
         break;
     }
 }

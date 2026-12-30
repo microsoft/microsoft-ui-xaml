@@ -48,7 +48,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(DoesContentTemplateSelectorChooseTemplateBasedOnContent)
-            TEST_METHOD_PROPERTY(L"Description", L"Validates that we the content template selector chooses a template based on the content.")
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that we the content template selector chooses a template based on the content, that an explicit ContentTemplate takes precedence, and that once it is cleared it is no longer used and the selector is asked again with the current content.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
         END_TEST_METHOD()
 
@@ -60,6 +60,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Validates that we don't propragate measure dirty flag down when reassign a same value on a property.")
             TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(SettingContentOwnedByAnotherContentControlFails)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that an element that is the content of one ContentControl cannot become the content of another (exact error, both contents unchanged), and that it can once the first ContentControl released it.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(GroupHeaderTemplateSelectorReceivesGroupData)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that a grouped ListView's GroupStyle.HeaderTemplateSelector is asked with the source group object and a ListViewHeaderItem container, and that each realized group header shows the template the selector chose for its group.")
+            TEST_METHOD_PROPERTY(L"Hosting:Mode", L"WPF")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(PrivateGetRasterizationScaleMatchesXamlRoot)
+            TEST_METHOD_PROPERTY(L"Description", L"Validates that the private IContentControlPrivate::GetRasterizationScale of a ContentControl in the tree returns its XamlRoot's RasterizationScale at scales 1.0 and 1.5, and rejects a null result pointer with E_INVALIDARG.")
+        END_TEST_METHOD()
 
         //
         // Platform:Desktop

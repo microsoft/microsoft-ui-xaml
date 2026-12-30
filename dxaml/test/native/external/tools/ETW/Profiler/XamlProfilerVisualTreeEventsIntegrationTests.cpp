@@ -8,6 +8,8 @@
 #include <Microsoft.UI.Composition.h>
 #include <WindowsNumerics.h>
 #include "XamlProfilerTraceSession.h"
+#include <algorithm>
+#include <functional>
 #include <string>
 #include <set>
 #include <vector>
@@ -352,6 +354,215 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         }
         VERIFY_IS_GREATER_THAN_OR_EQUAL(rootCleared, 1u);
         VERIFY_IS_GREATER_THAN_OR_EQUAL(childrenCleared, 1u);
+    }
+
+    namespace
+    {
+        // The profiler's peer handle of an element: the IInspectable identity of its peer.
+        uint64_t PeerHandle(Platform::Object^ object)
+        {
+            Microsoft::WRL::ComPtr<IInspectable> identity;
+            VERIFY_SUCCEEDED(reinterpret_cast<IUnknown*>(object)->QueryInterface(IID_PPV_ARGS(&identity)));
+            return reinterpret_cast<uint64_t>(identity.Get());
+        }
+
+        bool IsSameObject(Platform::Object^ first, Platform::Object^ second)
+        {
+            Microsoft::WRL::ComPtr<IUnknown> firstIdentity;
+            Microsoft::WRL::ComPtr<IUnknown> secondIdentity;
+            return first != nullptr && second != nullptr &&
+                SUCCEEDED(reinterpret_cast<IUnknown*>(first)->QueryInterface(IID_PPV_ARGS(&firstIdentity))) &&
+                SUCCEEDED(reinterpret_cast<IUnknown*>(second)->QueryInterface(IID_PPV_ARGS(&secondIdentity))) &&
+                firstIdentity == secondIdentity;
+        }
+
+        // Runs the step on the UI thread and waits for idle while the events with the given name are traced.
+        std::vector<ProfilerEvent> TraceStep(const wchar_t* eventName, const std::function<void()>& step)
+        {
+            XamlProfilerTraceSession session(eventName);
+            session.Start();
+            RunOnUIThread(step);
+            TestServices::WindowHelper->WaitForIdle();
+            std::vector<ProfilerEvent> events;
+            for (auto& e : session.StopAndCollect())
+            {
+                if (e.name == eventName)
+                {
+                    events.push_back(std::move(e));
+                }
+            }
+            LOG_OUTPUT(L"%u %s events were traced.", static_cast<unsigned int>(events.size()), eventName);
+            for (const auto& e : events)
+            {
+                std::wstring fields;
+                for (const auto& field : e.numbers)
+                {
+                    fields += field.first + L"=" + std::to_wstring(field.second) + L" ";
+                }
+                LOG_OUTPUT(L"  %s%s", fields.c_str(), e.resourceName.c_str());
+            }
+            return events;
+        }
+    }
+
+    void XamlProfilerVisualTreeEventsIntegrationTests::ContentChildInsertAndHandOffVisualEventsAreTraced()
+    {
+        TestCleanupWrapper cleanup;
+
+        StackPanel^ root = nullptr;
+        ContentControl^ contentControl = nullptr;
+        Border^ content = nullptr;
+        Control^ templated = nullptr;
+        StackPanel^ deferralHost = nullptr;
+        Border^ lone = nullptr;
+        Visual^ loneVisual = nullptr;
+        auto releaseElements = wil::scope_exit([&]()
+        {
+            try
+            {
+                RunOnUIThread([&]()
+                {
+                    loneVisual = nullptr;
+                    lone = nullptr;
+                    deferralHost = nullptr;
+                    templated = nullptr;
+                    content = nullptr;
+                    contentControl = nullptr;
+                    root = nullptr;
+                });
+            }
+            catch (...)
+            {
+            }
+        });
+
+        RunOnUIThread([&]()
+        {
+            root = ref new StackPanel();
+            contentControl = ref new ContentControl();
+            root->Children->Append(contentControl);
+            deferralHost = safe_cast<StackPanel^>(xaml_markup::XamlReader::Load(
+                L"<StackPanel xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+                L"  <Border Width='10' Height='10'/>"
+                L"  <Border x:Name='deferred' x:Load='False' Width='10' Height='10'/>"
+                L"  <Border Width='10' Height='10'/>"
+                L"</StackPanel>"));
+            root->Children->Append(deferralHost);
+            content = ref new Border();
+            templated = safe_cast<Control^>(xaml_markup::XamlReader::Load(
+                L"<ContentControl xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'>"
+                L"  <ContentControl.Template>"
+                L"    <ControlTemplate TargetType='ContentControl'><Border Width='10' Height='10'><Grid/></Border></ControlTemplate>"
+                L"  </ContentControl.Template>"
+                L"</ContentControl>"));
+            lone = ref new Border();
+            TestServices::WindowHelper->WindowContent = root;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+
+        LOG_OUTPUT(L"> Set and clear the content of a ContentControl.");
+        uint64_t contentPeer = 0;
+        auto events = TraceStep(L"ContentChanged", [&]()
+        {
+            contentPeer = PeerHandle(content);
+            contentControl->Content = content;
+            contentControl->Content = nullptr;
+        });
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(events.size()));
+        VERIFY_ARE_EQUAL(contentPeer, events[0].Number(L"NewContentPeerHandle"));
+        VERIFY_ARE_NOT_EQUAL(0ULL, events[0].Number(L"NewContentId"));
+        VERIFY_ARE_EQUAL(events[0].Number(L"ParentId"), events[1].Number(L"ParentId"));
+        VERIFY_ARE_EQUAL(events[0].Number(L"NewContentId"), events[1].Number(L"OldContentId"));
+        VERIFY_IS_TRUE(events[1].Has(L"NewContentPeerHandle"));
+        VERIFY_ARE_EQUAL(0ULL, events[1].Number(L"NewContentId"));
+        VERIFY_ARE_EQUAL(0ULL, events[1].Number(L"NewContentPeerHandle"));
+
+        LOG_OUTPUT(L"> Add a control whose template has a Border and a Grid; those template parts have no peers.");
+        uint64_t controlPeer = 0;
+        events = TraceStep(L"ElementEnteredTree", [&]()
+        {
+            controlPeer = PeerHandle(templated);
+            root->Children->Append(templated);
+        });
+        uint64_t controlId = 0;
+        std::vector<const ProfilerEvent*> liveEvents;
+        for (const auto& e : events)
+        {
+            if (e.Number(L"IsLive") != 0)
+            {
+                liveEvents.push_back(&e);
+                if (e.Number(L"PeerHandle") == controlPeer)
+                {
+                    VERIFY_ARE_EQUAL(0ULL, controlId, L"The control enters the live tree once.");
+                    controlId = e.Number(L"ElementId");
+                }
+            }
+        }
+        VERIFY_ARE_NOT_EQUAL(0ULL, controlId);
+        std::set<uint64_t> controlSubtree{ controlId };
+        unsigned int templatePartsWithoutPeer = 0;
+        for (bool grew = true; grew;)
+        {
+            grew = false;
+            for (const ProfilerEvent* e : liveEvents)
+            {
+                if (controlSubtree.count(e->Number(L"ParentId")) != 0 && controlSubtree.insert(e->Number(L"ElementId")).second)
+                {
+                    grew = true;
+                    VERIFY_ARE_NOT_EQUAL(0ULL, e->Number(L"IsTemplateChild"));
+                    if (e->Number(L"PeerHandle") == 0)
+                    {
+                        ++templatePartsWithoutPeer;
+                    }
+                }
+            }
+        }
+        LOG_OUTPUT(L"%u template parts entered the live tree, %u of them without a peer.",
+            static_cast<unsigned int>(controlSubtree.size() - 1), templatePartsWithoutPeer);
+        VERIFY_ARE_EQUAL(2u, static_cast<unsigned int>(controlSubtree.size() - 1));
+        VERIFY_ARE_EQUAL(2u, templatePartsWithoutPeer);
+        LOG_OUTPUT(L"> Realize the x:Load element between its two siblings, then look it up again.");
+        bool realizedFound = false;
+        bool realizedAtIndex1 = false;
+        bool sameOnLookup = false;
+        unsigned int childCount = 0;
+        events = TraceStep(L"ChildInserted", [&]()
+        {
+            auto realized = deferralHost->FindName(L"deferred");
+            realizedFound = realized != nullptr;
+            realizedAtIndex1 = IsSameObject(realized, deferralHost->Children->GetAt(1));
+            sameOnLookup = IsSameObject(realized, deferralHost->FindName(L"deferred"));
+            childCount = deferralHost->Children->Size;
+        });
+        VERIFY_IS_TRUE(realizedFound);
+        VERIFY_IS_TRUE(realizedAtIndex1);
+        VERIFY_IS_TRUE(sameOnLookup);
+        VERIFY_ARE_EQUAL(3u, childCount);
+        // Only the realization inserts a child.
+        VERIFY_ARE_EQUAL(1u, static_cast<unsigned int>(events.size()));
+        VERIFY_ARE_EQUAL(1ULL, events[0].Number(L"Index"));
+        VERIFY_ARE_EQUAL(0ULL, events[0].Number(L"IsTemplateChild"));
+        VERIFY_ARE_NOT_EQUAL(0ULL, events[0].Number(L"ParentId"));
+        VERIFY_ARE_NOT_EQUAL(0ULL, events[0].Number(L"ChildId"));
+        LOG_OUTPUT(L"> Get the hand-off visual of an element that has no composition node, twice.");
+        const wchar_t c_containerVisual[] = L"Composition.ContainerVisual";
+        auto countContainerVisuals = [&](const std::vector<ProfilerEvent>& traced)
+        {
+            return std::count_if(traced.begin(), traced.end(), [&](const ProfilerEvent& e) { return e.resourceName == c_containerVisual; });
+        };
+        events = TraceStep(L"GraphicsResourceCreated", [&]()
+        {
+            loneVisual = ElementCompositionPreview::GetElementVisual(lone);
+        });
+        VERIFY_IS_NOT_NULL(loneVisual);
+        VERIFY_ARE_EQUAL(1, static_cast<int>(countContainerVisuals(events)));
+        bool sameVisual = false;
+        events = TraceStep(L"GraphicsResourceCreated", [&]()
+        {
+            sameVisual = IsSameObject(loneVisual, ElementCompositionPreview::GetElementVisual(lone));
+        });
+        VERIFY_IS_TRUE(sameVisual);
+        VERIFY_ARE_EQUAL(0, static_cast<int>(countContainerVisuals(events)));
     }
 
 } } } } } } }
