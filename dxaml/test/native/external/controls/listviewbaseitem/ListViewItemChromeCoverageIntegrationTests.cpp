@@ -353,6 +353,86 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             return false;
         }
 
+        // Must not run on the UI thread. True when the pixel 'inset' physical pixels in from the middle of every edge of
+        // the item is opaque and close to (r, g, b).
+        bool AllEdgesHaveColor(xaml::UIElement^ item, const std::wstring& label, BYTE r, BYTE g, BYTE b, double inset)
+        {
+            auto capture = CaptureElement(item);
+            const double w = capture->width;
+            const double h = capture->height;
+            const struct { const wchar_t* edge; double fx; double fy; } points[] = {
+                { L"left", inset / w, 0.5 }, { L"top", 0.5, inset / h }, { L"right", (w - inset) / w, 0.5 }, { L"bottom", 0.5, (h - inset) / h } };
+            bool all = true;
+            for (const auto& point : points)
+            {
+                ::Windows::UI::Color color = {};
+                VERIFY_IS_TRUE(PixelAt(*capture, point.fx, point.fy, &color));
+                LOG_OUTPUT(L"%s: %s edge pixel ARGB=(%d,%d,%d,%d)", label.c_str(), point.edge, color.A, color.R, color.G, color.B);
+                all = all && color.A > 200 && IsCloseTo(color, r, g, b);
+            }
+            return all;
+        }
+
+        // Must not run on the UI thread. True when no edge-middle pixel 'inset' physical pixels in is close to (r, g, b).
+        bool NoEdgeHasColor(xaml::UIElement^ item, const std::wstring& label, BYTE r, BYTE g, BYTE b, double inset)
+        {
+            auto capture = CaptureElement(item);
+            const double w = capture->width;
+            const double h = capture->height;
+            const struct { const wchar_t* edge; double fx; double fy; } points[] = {
+                { L"left", inset / w, 0.5 }, { L"top", 0.5, inset / h }, { L"right", (w - inset) / w, 0.5 }, { L"bottom", 0.5, (h - inset) / h } };
+            bool none = true;
+            for (const auto& point : points)
+            {
+                ::Windows::UI::Color color = {};
+                VERIFY_IS_TRUE(PixelAt(*capture, point.fx, point.fy, &color));
+                LOG_OUTPUT(L"%s: %s edge pixel ARGB=(%d,%d,%d,%d)", label.c_str(), point.edge, color.A, color.R, color.G, color.B);
+                none = none && !(color.A > 200 && IsCloseTo(color, r, g, b));
+            }
+            return none;
+        }
+
+        // Must not run on the UI thread. True when pixel (0, 0) of any corner, in physical pixels, is close to (r, g, b).
+        // That pixel lies outside a CornerRadius=4 clip, so a rounded item never paints it.
+        bool AnyOuterCornerHasColor(xaml::UIElement^ item, const std::wstring& label, BYTE r, BYTE g, BYTE b)
+        {
+            auto capture = CaptureElement(item);
+            const double w = capture->width;
+            const double h = capture->height;
+            const struct { const wchar_t* corner; double fx; double fy; } points[] = {
+                { L"top-left", 0.5 / w, 0.5 / h }, { L"top-right", (w - 0.5) / w, 0.5 / h },
+                { L"bottom-left", 0.5 / w, (h - 0.5) / h }, { L"bottom-right", (w - 0.5) / w, (h - 0.5) / h } };
+            bool any = false;
+            for (const auto& point : points)
+            {
+                ::Windows::UI::Color color = {};
+                VERIFY_IS_TRUE(PixelAt(*capture, point.fx, point.fy, &color));
+                LOG_OUTPUT(L"%s: %s outer corner pixel ARGB=(%d,%d,%d,%d)", label.c_str(), point.corner, color.A, color.R, color.G, color.B);
+                any = any || (color.A > 200 && IsCloseTo(color, r, g, b));
+            }
+            return any;
+        }
+        // Must not run on the UI thread. Pixel (1, 1) of every corner, in physical pixels: inside a CornerRadius=4 clip
+        // and on a continuous rounded 1px outline, but outside the square 1px border the item chrome draws.
+        bool AnyInnerCornerHasColor(xaml::UIElement^ item, const std::wstring& label, BYTE r, BYTE g, BYTE b)
+        {
+            auto capture = CaptureElement(item);
+            const double w = capture->width;
+            const double h = capture->height;
+            const struct { const wchar_t* corner; double fx; double fy; } points[] = {
+                { L"top-left", 1.5 / w, 1.5 / h }, { L"top-right", (w - 1.5) / w, 1.5 / h },
+                { L"bottom-left", 1.5 / w, (h - 1.5) / h }, { L"bottom-right", (w - 1.5) / w, (h - 1.5) / h } };
+            bool any = false;
+            for (const auto& point : points)
+            {
+                ::Windows::UI::Color color = {};
+                VERIFY_IS_TRUE(PixelAt(*capture, point.fx, point.fy, &color));
+                LOG_OUTPUT(L"%s: %s corner pixel ARGB=(%d,%d,%d,%d)", label.c_str(), point.corner, color.A, color.R, color.G, color.B);
+                any = any || (color.A > 200 && IsCloseTo(color, r, g, b));
+            }
+            return any;
+        }
+
         // True when 'value' DIPs are a whole number of physical pixels at the given scale.
         bool IsSnapped(double value, double scale)
         {
@@ -1765,6 +1845,470 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 VERIFY_IS_TRUE(primary);
                 VERIFY_IS_FALSE(secondary);
                 GoToState(item, L"Normal");
+            }
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnWithRoundedCorners()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        // Scale 1 left-to-right, and 125% right-to-left (layout rounding and a mirrored item).
+        const struct { float scale; const wchar_t* attributes; } configs[] = { { 1.0f, L"" }, { 1.25f, L"FlowDirection='RightToLeft'" } };
+        for (const auto& config : configs)
+        {
+            for (const wchar_t* type : { L"ListView", L"GridView" })
+            {
+                const std::wstring prefix = std::wstring(type) + (config.scale == 1.0f ? L" 100%" : L" 125% RTL");
+                auto list = LoadList(type, config.attributes,
+                    L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
+                    L"<Setter Property='BorderBrush' Value='#FFFF0000'/><Setter Property='BorderThickness' Value='3'/>", config.scale);
+                if (!list)
+                {
+                    return;
+                }
+                xaml_primitives::SelectorItem^ roundedItem = nullptr;
+                xaml_primitives::SelectorItem^ squareItem = nullptr;
+                xaml_primitives::ListViewItemPresenter^ roundedPresenter = nullptr;
+                double cornerRadius = 0;
+                RunOnUIThread([&]()
+                {
+                    roundedItem = ItemAt(list, 0);
+                    squareItem = ItemAt(list, 1);
+                    roundedPresenter = PresenterOf(roundedItem);
+                    auto squarePresenter = PresenterOf(squareItem);
+                    if (roundedPresenter && squarePresenter)
+                    {
+                        // Same value as the ListViewItemCornerRadius/GridViewItemCornerRadius theme resources.
+                        roundedPresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(4);
+                        squarePresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(0);
+                        cornerRadius = roundedPresenter->CornerRadius.TopLeft;
+                    }
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_ARE_EQUAL(4.0, cornerRadius);
+
+                // CornerRadius 0 already draws the border on main; this is the control for the rounded case below.
+                VERIFY_IS_TRUE(AllEdgesHaveColor(squareItem, prefix + L" CornerRadius=0", 255, 0, 0, 1.5));
+                VERIFY_IS_TRUE(AllEdgesHaveColor(roundedItem, prefix + L" CornerRadius=4", 255, 0, 0, 1.5));
+
+                // The rounded item's border follows its rounded corners: the outermost corner pixels stay unpainted,
+                // while the square item paints them.
+                VERIFY_IS_TRUE(AnyOuterCornerHasColor(squareItem, prefix + L" CornerRadius=0", 255, 0, 0));
+                VERIFY_IS_FALSE(AnyOuterCornerHasColor(roundedItem, prefix + L" CornerRadius=4", 255, 0, 0));
+
+                // A BorderBrush set at runtime on the rounded item replaces the drawn border.
+                RunOnUIThread([&]() { roundedItem->BorderBrush = Solid(255, 0, 0, 255); });
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_IS_TRUE(AllEdgesHaveColor(roundedItem, prefix + L" CornerRadius=4, runtime BorderBrush", 0, 0, 255, 1.5));
+
+                // A 1px border is drawn along all four straight edges.
+                RunOnUIThread([&]() { roundedItem->BorderThickness = xaml::ThicknessHelper::FromUniformLength(1); });
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_IS_TRUE(AllEdgesHaveColor(roundedItem, prefix + L" CornerRadius=4, BorderThickness=1", 0, 0, 255, 0.5));
+
+                // Not fixed by #6595, tracked separately: the item border is a square border cut by the rounded corner
+                // clip, not a continuous rounded outline, so a 1px border leaves the inner corner pixels empty (as on main,
+                // where no border is drawn at all). When the outline follow-up lands, this check flips.
+                VERIFY_IS_FALSE(AnyInnerCornerHasColor(roundedItem, prefix + L" CornerRadius=4, BorderThickness=1", 0, 0, 255));
+
+                // BorderThickness 0 or a null BorderBrush draws no border, as on main.
+                RunOnUIThread([&]() { roundedItem->BorderThickness = xaml::ThicknessHelper::FromUniformLength(0); });
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_IS_TRUE(NoEdgeHasColor(roundedItem, prefix + L" CornerRadius=4, BorderThickness=0", 0, 0, 255, 0.5));
+                RunOnUIThread([&]()
+                {
+                    roundedItem->BorderThickness = xaml::ThicknessHelper::FromUniformLength(3);
+                    roundedItem->BorderBrush = nullptr;
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_IS_TRUE(NoEdgeHasColor(roundedItem, prefix + L" CornerRadius=4, BorderBrush=null", 0, 0, 255, 1.5));
+                VERIFY_IS_TRUE(NoEdgeHasColor(roundedItem, prefix + L" CornerRadius=4, BorderBrush=null", 255, 0, 0, 1.5));
+
+                // CornerRadius back to 0 at runtime: the non-rounded path draws the border again.
+                RunOnUIThread([&]()
+                {
+                    roundedItem->BorderBrush = Solid(255, 0, 0, 255);
+                    roundedPresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(0);
+                });
+                TestServices::WindowHelper->WaitForIdle();
+                VERIFY_IS_TRUE(AllEdgesHaveColor(roundedItem, prefix + L" CornerRadius 4->0", 0, 0, 255, 1.5));
+            }
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::RoundedItemBorderMatchesSquareItemInStates()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        // Oracle: the same item with presenter CornerRadius 0, which already draws the item border on main (over the
+        // backplate and the selection borders). Try-to-break expected the GridView selection frame on top of the item
+        // border, and a variant drawing the border under the children let the pointer-over backplate hide it; the
+        // rounded item must match the square one in every state.
+        for (const wchar_t* type : { L"ListView", L"GridView" })
+        {
+            auto list = LoadList(type, L"SelectionMode='Single'",
+                L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
+                L"<Setter Property='Background' Value='Transparent'/>"
+                L"<Setter Property='BorderBrush' Value='#FFFF0000'/><Setter Property='BorderThickness' Value='3'/>");
+            if (!list)
+            {
+                return;
+            }
+            xaml_primitives::SelectorItem^ roundedItem = nullptr;
+            xaml_primitives::SelectorItem^ squareItem = nullptr;
+            RunOnUIThread([&]()
+            {
+                roundedItem = ItemAt(list, 0);
+                squareItem = ItemAt(list, 1);
+                auto roundedPresenter = PresenterOf(roundedItem);
+                auto squarePresenter = PresenterOf(squareItem);
+                if (roundedPresenter && squarePresenter)
+                {
+                    roundedPresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(4);
+                    squarePresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(0);
+                    for (auto presenter : { roundedPresenter, squarePresenter })
+                    {
+                        presenter->PointerOverBackground = Solid(255, 0, 0, 255);
+                        presenter->SelectedBackground = Solid(255, 0, 0, 255);
+                        presenter->SelectedPointerOverBackground = Solid(255, 0, 0, 255);
+                        presenter->SelectedBorderThickness = xaml::ThicknessHelper::FromUniformLength(2);
+                        presenter->SelectedBorderBrush = Solid(255, 0, 160, 0);
+                        presenter->SelectedPointerOverBorderBrush = Solid(255, 0, 160, 0);
+                        presenter->PointerOverBorderBrush = nullptr;
+                        presenter->BackgroundTransition = nullptr;
+                    }
+                }
+            });
+            if (!roundedItem || !squareItem)
+            {
+                return;
+            }
+            TestServices::WindowHelper->WaitForIdle();
+
+            for (const wchar_t* state : { L"Normal", L"PointerOver", L"Selected", L"PointerOverSelected", L"Normal" })
+            {
+                GoToState(squareItem, state);
+                GoToState(roundedItem, state);
+                const std::wstring label = std::wstring(type) + L" " + state;
+                auto square = CaptureElement(squareItem);
+                auto roundedCapture = CaptureElement(roundedItem);
+                const struct { const wchar_t* edge; double fx; double fy; } points[] = {
+                    { L"left", 1.5 / square->width, 0.5 }, { L"top", 0.5, 1.5 / square->height },
+                    { L"right", (square->width - 1.5) / square->width, 0.5 }, { L"bottom", 0.5, (square->height - 1.5) / square->height } };
+                for (const auto& point : points)
+                {
+                    ::Windows::UI::Color expected = {};
+                    ::Windows::UI::Color actual = {};
+                    VERIFY_IS_TRUE(PixelAt(*square, point.fx, point.fy, &expected));
+                    VERIFY_IS_TRUE(PixelAt(*roundedCapture, point.fx, point.fy, &actual));
+                    LOG_OUTPUT(L"%s %s edge: CornerRadius=0 ARGB=(%d,%d,%d,%d), CornerRadius=4 ARGB=(%d,%d,%d,%d)", label.c_str(), point.edge,
+                        expected.A, expected.R, expected.G, expected.B, actual.A, actual.R, actual.G, actual.B);
+                    VERIFY_IS_TRUE(std::abs(expected.A - actual.A) <= 8 && IsCloseTo(actual, expected.R, expected.G, expected.B));
+                }
+            }
+            // In Normal the item border is what both show.
+            VERIFY_IS_TRUE(AllEdgesHaveColor(roundedItem, std::wstring(type) + L" Normal CornerRadius=4", 255, 0, 0, 1.5));
+        }
+    }
+    void ListViewItemChromeCoverageIntegrationTests::RoundedItemBorderMatchesSquareItemAcrossDragStates()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        for (const wchar_t* type : { L"ListView", L"GridView" })
+        {
+            auto list = LoadList(type, L"SelectionMode='Extended'",
+                L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
+                L"<Setter Property='Background' Value='Transparent'/>"
+                L"<Setter Property='BorderBrush' Value='#80FF0000'/><Setter Property='BorderThickness' Value='3'/>");
+            if (!list)
+            {
+                return;
+            }
+            xaml_primitives::SelectorItem^ roundedItem = nullptr;
+            xaml_primitives::SelectorItem^ squareItem = nullptr;
+            RunOnUIThread([&]()
+            {
+                roundedItem = ItemAt(list, 0);
+                squareItem = ItemAt(list, 1);
+                auto roundedPresenter = PresenterOf(roundedItem);
+                auto squarePresenter = PresenterOf(squareItem);
+                if (roundedPresenter && squarePresenter)
+                {
+                    roundedPresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(4);
+                    squarePresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(0);
+                }
+            });
+            if (!roundedItem || !squareItem)
+            {
+                return;
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            auto baseline = CaptureElement(squareItem);
+            if (!baseline->IsComplete())
+            {
+                return;
+            }
+
+            // Alpha 128 exposes duplicate primary/secondary borders that an opaque brush would hide.
+            const wchar_t* states[] = {
+                L"Dragging", L"NotDragging",
+                L"Reordering", L"NotDragging",
+                L"MultipleDraggingPrimary", L"DraggedPlaceholder", L"NotDragging",
+                L"MultipleReorderingPrimary", L"ReorderedPlaceholder", L"NotDragging" };
+            for (const wchar_t* state : states)
+            {
+                GoToState(squareItem, state);
+                GoToState(roundedItem, state);
+                auto square = CaptureElement(squareItem);
+                auto roundedCapture = CaptureElement(roundedItem);
+                if (!square->IsComplete() || !roundedCapture->IsComplete())
+                {
+                    return;
+                }
+                VERIFY_ARE_EQUAL(square->width, roundedCapture->width);
+                VERIFY_ARE_EQUAL(square->height, roundedCapture->height);
+                const struct { const wchar_t* edge; double fx; double fy; } points[] = {
+                    { L"left", 1.5 / square->width, 0.5 }, { L"top", 0.5, 1.5 / square->height },
+                    { L"right", (square->width - 1.5) / square->width, 0.5 }, { L"bottom", 0.5, (square->height - 1.5) / square->height } };
+                for (const auto& point : points)
+                {
+                    ::Windows::UI::Color initial = {};
+                    ::Windows::UI::Color expected = {};
+                    ::Windows::UI::Color actual = {};
+                    VERIFY_IS_TRUE(PixelAt(*baseline, point.fx, point.fy, &initial));
+                    VERIFY_IS_TRUE(PixelAt(*square, point.fx, point.fy, &expected));
+                    VERIFY_IS_TRUE(PixelAt(*roundedCapture, point.fx, point.fy, &actual));
+                    LOG_OUTPUT(L"%s %s %s edge: initial square ARGB=(%d,%d,%d,%d), square ARGB=(%d,%d,%d,%d), rounded ARGB=(%d,%d,%d,%d)",
+                        type, state, point.edge, initial.A, initial.R, initial.G, initial.B,
+                        expected.A, expected.R, expected.G, expected.B, actual.A, actual.R, actual.G, actual.B);
+                    VERIFY_IS_TRUE(std::abs(expected.A - actual.A) <= 8 && IsCloseTo(actual, expected.R, expected.G, expected.B));
+                    if (std::wstring(state) == L"NotDragging")
+                    {
+                        VERIFY_IS_TRUE(std::abs(initial.A - actual.A) <= 8 && IsCloseTo(actual, initial.R, initial.G, initial.B));
+                    }
+                }
+            }
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::RoundedItemPresenterDrawsOnlyItemBorderOverContent()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+        FocusVisualKindOverride dotted(xaml::FocusVisualKind::DottedLine);
+
+        for (const wchar_t* type : { L"ListView", L"GridView" })
+        {
+            const std::wstring prefix(type);
+            auto list = LoadList(type, L"SelectionMode='Single'", L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>");
+            if (!list)
+            {
+                return;
+            }
+            xaml_primitives::SelectorItem^ item = nullptr;
+            RunOnUIThread([&]()
+            {
+                item = ItemAt(list, 0);
+                auto presenter = PresenterOf(item);
+                if (presenter)
+                {
+                    presenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(4);
+                    presenter->FocusBorderBrush = Solid(255, 255, 0, 0);
+                    presenter->FocusSecondaryBorderBrush = Solid(255, 0, 0, 255);
+                    presenter->PlaceholderBackground = Solid(255, 255, 255, 0);
+                    presenter->RevealBorderBrush = Solid(255, 0, 255, 255);
+                    presenter->RevealBorderThickness = xaml::ThicknessHelper::FromUniformLength(3);
+                }
+            });
+            if (!item)
+            {
+                return;
+            }
+            TestServices::WindowHelper->WaitForIdle();
+
+            // Hit-testing does not read the drawn border: the item is found at its edge and corner the same way with
+            // and without a BorderBrush.
+            auto hitsItem = [&](double x, double y)
+            {
+                bool hit = false;
+                RunOnUIThread([&]()
+                {
+                    const auto point = item->TransformToVisual(nullptr)->TransformPoint(wf::Point(static_cast<float>(x), static_cast<float>(y)));
+                    for (auto element : xaml_media::VisualTreeHelper::FindElementsInHostCoordinates(point, item))
+                    {
+                        hit = hit || ControlHelper::AreSameObject(element, item);
+                    }
+                });
+                return hit;
+            };
+            const bool edgeHitBefore = hitsItem(1.5, 50);
+            const bool cornerHitBefore = hitsItem(0.5, 0.5);
+
+            RunOnUIThread([&]()
+            {
+                item->BorderBrush = Solid(255, 0, 160, 0);
+                item->BorderThickness = xaml::ThicknessHelper::FromUniformLength(3);
+            });
+            TestServices::WindowHelper->WaitForIdle();
+            const bool edgeHitAfter = hitsItem(1.5, 50);
+            const bool cornerHitAfter = hitsItem(0.5, 0.5);
+            LOG_OUTPUT(L"%s hit-test edge %d->%d, corner %d->%d", type, edgeHitBefore, edgeHitAfter, cornerHitBefore, cornerHitAfter);
+            VERIFY_ARE_EQUAL(edgeHitBefore, edgeHitAfter);
+            VERIFY_ARE_EQUAL(cornerHitBefore, cornerHitAfter);
+
+            // Keyboard focus with dotted-line focus visuals, in the data placeholder state.
+            RunOnUIThread([&]() { VERIFY_IS_TRUE(item->Focus(xaml::FocusState::Keyboard)); });
+            TestServices::WindowHelper->WaitForIdle();
+            GoToState(item, L"DataPlaceholder");
+            auto capture = CaptureElement(item);
+
+            // The item border is drawn (#6595).
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" CornerRadius=4 focused placeholder", 0, 160, 0, 1.5));
+
+            // Not changed by #6595, tracked separately: for a presenter with a CornerRadius the rest of the over-content
+            // layer (dotted-line focus, data placeholder fill, reveal border) is still not drawn, as on main.
+            VERIFY_IS_FALSE(FrameContainsColor(*capture, 255, 0, 0, 3));
+            VERIFY_IS_FALSE(FrameContainsColor(*capture, 0, 0, 255, 3));
+            VERIFY_IS_FALSE(FrameContainsColor(*capture, 0, 255, 255, 3));
+            ::Windows::UI::Color center = {};
+            VERIFY_IS_TRUE(PixelAt(*capture, 0.5, 0.5, &center));
+            LOG_OUTPUT(L"%s placeholder center pixel ARGB=(%d,%d,%d,%d)", type, center.A, center.R, center.G, center.B);
+            VERIFY_IS_FALSE(center.A > 200 && IsCloseTo(center, 255, 255, 0));
+            GoToState(item, L"DataAvailable");
+        }
+    }
+
+    void ListViewItemChromeCoverageIntegrationTests::ItemBorderBrushIsDrawnAfterRetemplate()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        for (const wchar_t* type : { L"ListViewItem", L"GridViewItem" })
+        {
+            const std::wstring prefix(type);
+            TestServices::WindowHelper->SetWindowSizeOverrideWithScale(wf::Size(400, 500), 1.0f);
+            auto root = ItemsCoverage::LoadContent(ref new Platform::String((std::wstring(
+                L"<Grid " ITEMS_COVERAGE_XMLNS L" Width='400' Height='500' HorizontalAlignment='Left' VerticalAlignment='Top' Background='Black'>"
+                L"  <") + type + L" x:Name='item' Content='a' Width='100' Height='100' HorizontalAlignment='Left' VerticalAlignment='Top'"
+                L"      BorderBrush='#FFFF0000' BorderThickness='3'>"
+                L"    <" + type + L".Template><ControlTemplate TargetType='" + type + L"'>"
+                L"      <ListViewItemPresenter CornerRadius='4' ContentMargin='{TemplateBinding Padding}'/>"
+                L"    </ControlTemplate></" + type + L".Template>"
+                L"  </" + type + L">"
+                L"</Grid>").c_str()));
+            if (!root)
+            {
+                return;
+            }
+            xaml_controls::Control^ item = nullptr;
+            RunOnUIThread([&]() { item = safe_cast<xaml_controls::Control^>(root->FindName(L"item")); });
+            VERIFY_IS_NOT_NULL(item);
+            auto setTemplate = [&](const std::wstring& content)
+            {
+                RunOnUIThread([&]()
+                {
+                    item->Template = safe_cast<xaml_controls::ControlTemplate^>(xaml_markup::XamlReader::Load(ref new Platform::String((
+                        std::wstring(L"<ControlTemplate " ITEMS_COVERAGE_XMLNS L" TargetType='") + type + L"'>" + content + L"</ControlTemplate>").c_str())));
+                });
+                TestServices::WindowHelper->WaitForIdle();
+            };
+
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" ListViewItemPresenter CornerRadius=4", 255, 0, 0, 1.5));
+
+            // After the first show, a template without an item presenter: the template's Border draws the item border,
+            // and a later BorderBrush change still reaches it.
+            setTemplate(L"<Border BorderBrush='{TemplateBinding BorderBrush}' BorderThickness='{TemplateBinding BorderThickness}' CornerRadius='4'><ContentPresenter/></Border>");
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" template without presenter", 255, 0, 0, 1.5));
+            RunOnUIThread([&]() { item->BorderBrush = Solid(255, 0, 0, 255); });
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" template without presenter, runtime BorderBrush", 0, 0, 255, 1.5));
+
+            // And back to a rounded item presenter.
+            setTemplate(L"<ListViewItemPresenter CornerRadius='4' ContentMargin='{TemplateBinding Padding}'/>");
+            VERIFY_IS_TRUE(AllEdgesHaveColor(item, prefix + L" ListViewItemPresenter CornerRadius=4 after retemplate", 0, 0, 255, 1.5));
+        }
+    }
+    void ListViewItemChromeCoverageIntegrationTests::GradientBottomOnlyBorderMatchesSquareItemWithMixedCorners()
+    {
+        TestCleanupWrapper cleanup;
+        RoundedChromeResourceOverride rounded(true);
+
+        for (float scale : { 1.0f, 1.25f })
+        {
+            auto list = LoadList(L"GridView", L"SelectionMode='Single'",
+                L"<Setter Property='Height' Value='100'/><Setter Property='Width' Value='100'/>"
+                L"<Setter Property='Background' Value='Transparent'/>"
+                L"<Setter Property='BorderThickness' Value='0,0,0,1'/>"
+                L"<Setter Property='BorderBrush'><Setter.Value>"
+                L"<LinearGradientBrush StartPoint='0,0' EndPoint='1,0'>"
+                L"<GradientStop Color='#80FF0000' Offset='0'/>"
+                L"<GradientStop Color='#800000FF' Offset='1'/>"
+                L"</LinearGradientBrush>"
+                L"</Setter.Value></Setter>", scale);
+            if (!list)
+            {
+                return;
+            }
+            xaml_primitives::SelectorItem^ roundedItem = nullptr;
+            xaml_primitives::SelectorItem^ squareItem = nullptr;
+            RunOnUIThread([&]()
+            {
+                roundedItem = ItemAt(list, 0);
+                squareItem = ItemAt(list, 1);
+                auto roundedPresenter = PresenterOf(roundedItem);
+                auto squarePresenter = PresenterOf(squareItem);
+                if (roundedPresenter && squarePresenter)
+                {
+                    auto corners = xaml::CornerRadiusHelper::FromUniformRadius(0);
+                    corners.BottomRight = 8;
+                    corners.BottomLeft = 8;
+                    roundedPresenter->CornerRadius = corners;
+                    squarePresenter->CornerRadius = xaml::CornerRadiusHelper::FromUniformRadius(0);
+                }
+            });
+            if (!roundedItem || !squareItem)
+            {
+                return;
+            }
+            TestServices::WindowHelper->WaitForIdle();
+            auto square = CaptureElement(squareItem);
+            auto roundedCapture = CaptureElement(roundedItem);
+            if (!square->IsComplete() || !roundedCapture->IsComplete())
+            {
+                return;
+            }
+            VERIFY_ARE_EQUAL(square->width, roundedCapture->width);
+            VERIFY_ARE_EQUAL(square->height, roundedCapture->height);
+
+            // Sample only straight edges; the known thin-border corner gap is not part of this test.
+            const struct { const wchar_t* edge; double fx; double fy; bool bottom; } points[] = {
+                { L"left", 0.5 / square->width, 0.5, false },
+                { L"top", 0.5, 0.5 / square->height, false },
+                { L"right", (square->width - 0.5) / square->width, 0.5, false },
+                { L"bottom quarter", 0.25, (square->height - 0.5) / square->height, true },
+                { L"bottom middle", 0.5, (square->height - 0.5) / square->height, true },
+                { L"bottom three quarters", 0.75, (square->height - 0.5) / square->height, true } };
+            for (const auto& point : points)
+            {
+                ::Windows::UI::Color expected = {};
+                ::Windows::UI::Color actual = {};
+                VERIFY_IS_TRUE(PixelAt(*square, point.fx, point.fy, &expected));
+                VERIFY_IS_TRUE(PixelAt(*roundedCapture, point.fx, point.fy, &actual));
+                LOG_OUTPUT(L"GridView scale %.2f %s: square ARGB=(%d,%d,%d,%d), mixed-corner ARGB=(%d,%d,%d,%d)",
+                    scale, point.edge, expected.A, expected.R, expected.G, expected.B, actual.A, actual.R, actual.G, actual.B);
+                if (point.bottom)
+                {
+                    VERIFY_IS_TRUE(std::abs(static_cast<int>(expected.A) - 128) <= 8);
+                }
+                else
+                {
+                    VERIFY_IS_TRUE(expected.A <= 8);
+                }
+                VERIFY_IS_TRUE(std::abs(expected.A - actual.A) <= 8 && IsCloseTo(actual, expected.R, expected.G, expected.B));
             }
         }
     }
