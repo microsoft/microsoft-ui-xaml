@@ -59,6 +59,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyCalendarOpensAfterCalendarViewStyleChange)
             TEST_METHOD_PROPERTY(L"Description", L"The calendar opens with its default font sizes after a loaded CalendarDatePicker gets a CalendarViewStyle that doesn't set any.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyPlaceholderTextUpdatesAtRuntime)
+            TEST_METHOD_PROPERTY(L"Description", L"Changing CalendarDatePicker.PlaceholderText at runtime updates DateText when Date is null and preserves formatted date when Date is set.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

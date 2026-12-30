@@ -960,4 +960,42 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CloseCalendar(helper);
     }
 
+    void CalendarDatePickerCoverageIntegrationTests::VerifyPlaceholderTextUpdatesAtRuntime()
+    {
+        TestCleanupWrapper cleanup;
+        CalendarDatePickerHelper helper;
+        auto picker = helper.GetCalendarDatePicker();
+        LoadPicker(helper, nullptr);
+
+        RunOnUIThread([&]()
+        {
+            auto dateText = dynamic_cast<xaml_controls::TextBlock^>(GetTemplateChild(picker, L"DateText"));
+            VERIFY_IS_NOT_NULL(dateText);
+            if (!dateText)
+            {
+                return;
+            }
+
+            // Updating PlaceholderText at runtime while Date is null must update the displayed DateText.
+            picker->PlaceholderText = L"Pick a due date";
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Pick a due date"), dateText->Text);
+
+            picker->PlaceholderText = L"Select date";
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Select date"), dateText->Text);
+
+            // When Date is set, changing PlaceholderText must keep showing the formatted date, then use the new placeholder once cleared.
+            auto cal = ref new Windows::Globalization::Calendar();
+            cal->SetToNow();
+            picker->Date = ref new Platform::Box<wf::DateTime>(cal->GetDateTime());
+            auto formattedDate = dateText->Text;
+            VERIFY_ARE_NOT_EQUAL(Platform::StringReference(L"Select date"), formattedDate);
+
+            picker->PlaceholderText = L"Updated after clear";
+            VERIFY_ARE_EQUAL(formattedDate, dateText->Text);
+
+            picker->Date = nullptr;
+            VERIFY_ARE_EQUAL(Platform::StringReference(L"Updated after clear"), dateText->Text);
+        });
+    }
+
 } } } } } }
