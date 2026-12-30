@@ -1,0 +1,10 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT License.
+namespace RemovedXamlItemCppWinRT
+{
+    runtimeclass EmptyPage : Microsoft.UI.Xaml.Controls.Page
+    {
+        EmptyPage();
+        String Title{ get; };
+    }
+}
