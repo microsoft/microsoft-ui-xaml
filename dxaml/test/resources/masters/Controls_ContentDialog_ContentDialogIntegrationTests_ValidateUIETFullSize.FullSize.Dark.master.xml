@@ -189,6 +189,7 @@
                         <Element Type="Microsoft.UI.Xaml.Controls.ContentPresenter">
                           <Property Name="ActualHeight" Value="27" />
                           <Property Name="ActualWidth" Value="176" />
+                          <Property Name="AutomationProperties.HeadingLevel" Value="1" />
                           <Property Name="Content" Value="ContentDialog Title" />
                           <Property Name="ContentTransitions" Value="[NULL]" />
                           <Property Name="DataContext" Value="ContentDialog Title" />
@@ -201,6 +202,7 @@
                           <Element Type="Microsoft.UI.Xaml.Controls.TextBlock">
                             <Property Name="ActualHeight" Value="26.6016" />
                             <Property Name="ActualWidth" Value="175.381" />
+                            <Property Name="AutomationProperties.HeadingLevel" Value="1" />
                             <Property Name="HorizontalAlignment" Value="0" />
                             <Property Name="MaxLines" Value="2" />
                             <Property Name="RenderSize" Value="176x27" />
