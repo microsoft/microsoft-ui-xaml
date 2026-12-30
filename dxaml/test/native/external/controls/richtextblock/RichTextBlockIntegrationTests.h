@@ -37,6 +37,26 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that BaselineOffset includes the top padding and grows with the font size.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyInlineRichTextBlockRealignsWhenBaselineChanges)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that an inline RichTextBlock stays on the line baseline when its padding moves between top and bottom without changing its desired size, and that an unchanged inline sibling keeps its selection.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInlineBaselineChangeKeepsOverflowInline)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that inlines keep their page, size and selection when an inline baseline change leaves the page break where it is, and that a size change doesn't remove the next page's inline.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInlineBaselineChangeMovesInlineBetweenPages)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that an inline baseline change that moves the page break puts the next inline on the same page and at the same size as in new content.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInlineBaselineChangeTakesInlineThatShrankOnNextPage)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that an inline baseline change takes the next page's first inline back when that inline became short enough to fit.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyInlineBaselineChangeAfterNextPageLeavesTree)
+            TEST_METHOD_PROPERTY(L"Description", L"Verifies that an inline baseline change still aligns the line after the linked next page, which hosts the following inline, was removed from the tree.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyDisconnectChildrenRecursiveClearsRichTextBlockContent)
             TEST_METHOD_PROPERTY(L"Description", L"Verifies that VisualTreeHelper.DisconnectChildrenRecursive clears the RichTextBlock blocks, nested inlines and embedded elements only inside the disconnected subtree.")
         END_TEST_METHOD()

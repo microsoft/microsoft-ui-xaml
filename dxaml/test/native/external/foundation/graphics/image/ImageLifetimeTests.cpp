@@ -89,6 +89,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 auto bitmapImage = ref new BitmapImage();
                 VERIFY_IS_NOT_NULL(bitmapImage);
 
+                // Without a decode size, Xaml decodes to the size on screen only if the image has one when the decode is
+                // requested, which depends on timing. Otherwise it decodes at full size, and the surface looks different.
+                bitmapImage->DecodePixelWidth = 400;
+                bitmapImage->DecodePixelHeight = 400;
+
                 auto testUri = ref new Uri(GetResourcesPath() + L"rainier_2048x1536.png");
                 VERIFY_IS_NOT_NULL(testUri);
 
@@ -175,6 +180,11 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 // Create the BitmapImage
                 bitmapImage = ref new BitmapImage();
                 VERIFY_IS_NOT_NULL(bitmapImage);
+
+                // Without a decode size, Xaml decodes to the size on screen only if the image has one when the decode is
+                // requested, which depends on timing. Otherwise it decodes at full size, and the surface looks different.
+                bitmapImage->DecodePixelWidth = 400;
+                bitmapImage->DecodePixelHeight = 400;
 
                 auto testUri = ref new Uri(GetResourcesPath() + L"rainier_2048x1536.png");
                 VERIFY_IS_NOT_NULL(testUri);

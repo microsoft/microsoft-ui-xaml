@@ -84,14 +84,14 @@ public:
     winrt::com_ptr<ID2D1Geometry> Geometry() { return _geometry; }
 
     // IGeometrySource2DInterop.
-    IFACEMETHODIMP GetGeometry(ID2D1Geometry** value) override
+    IFACEMETHODIMP GetGeometry(ID2D1Geometry** value) noexcept override
     {
         _geometry.copy_to(value);
         return S_OK;
     }
 
     // IGeometrySource2DInterop.
-    IFACEMETHODIMP TryGetGeometryUsingFactory(ID2D1Factory*, ID2D1Geometry**) override
+    IFACEMETHODIMP TryGetGeometryUsingFactory(ID2D1Factory*, ID2D1Geometry**) noexcept override
     {
         return E_NOTIMPL;
     }
@@ -357,8 +357,8 @@ public:
         Compositor compositor,
         CompositionPropertySet themeProperties)
         : _c{compositor}
-        , _themeProperties{themeProperties}
         , _reusableExpressionAnimation(compositor.CreateExpressionAnimation())
+        , _themeProperties{themeProperties}
     {
         winrt::check_hresult(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, _d2dFactory.put()));
         const auto _ = Root();

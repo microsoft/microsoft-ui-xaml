@@ -1447,6 +1447,9 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 auto region = ref new TimedTextRegion();
                 region->Name = L"colorRegion";
                 region->Background = Argb(0xFF, 0x70, 0x80, 0x90);
+                // The Padding of a new region is uninitialized, and Windows silently drops the cue if a side is negative or NaN.
+                TimedTextPadding padding = {};
+                region->Padding = padding;
                 return CreateTextCue(1000, 3000, text, style, region);
             }
 

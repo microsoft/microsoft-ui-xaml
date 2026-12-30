@@ -105,7 +105,7 @@ void RevealBrushProperties::OnTargetThemePropertyChanged(
 
 void RevealBrushProperties::AlwaysUseFallback(bool value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RevealBrush*>(this)->SetValue(s_AlwaysUseFallbackProperty, ValueHelper<bool>::BoxValueIfNecessary(value));
     }
@@ -118,7 +118,7 @@ bool RevealBrushProperties::AlwaysUseFallback()
 
 void RevealBrushProperties::Color(winrt::Color const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RevealBrush*>(this)->SetValue(s_ColorProperty, ValueHelper<winrt::Color>::BoxValueIfNecessary(value));
     }
@@ -142,7 +142,7 @@ winrt::RevealBrushState RevealBrushProperties::GetState(winrt::UIElement const& 
 
 void RevealBrushProperties::TargetTheme(winrt::ApplicationTheme const& value)
 {
-    [[gsl::suppress(con)]]
+    [[gsl::suppress("con")]]
     {
     static_cast<RevealBrush*>(this)->SetValue(s_TargetThemeProperty, ValueHelper<winrt::ApplicationTheme>::BoxValueIfNecessary(value));
     }

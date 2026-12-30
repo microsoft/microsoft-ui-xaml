@@ -200,6 +200,9 @@ _Check_return_ HRESULT LoadMoreItemsOperation::RaisedCompleteWithResult(
         m_count = result;
         switch (status)
         {
+        case wf::AsyncStatus::Started:
+        case wf::AsyncStatus::Completed:
+            break;
         case wf::AsyncStatus::Canceled:
             Cancel();
             break;

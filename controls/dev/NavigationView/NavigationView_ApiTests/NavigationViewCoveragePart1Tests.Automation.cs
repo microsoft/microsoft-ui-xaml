@@ -108,6 +108,29 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         }
 
         [TestMethod]
+        public void PeerReportsNavigationViewClassName()
+        {
+            RunFixtureAction(() =>
+            {
+                var nav = CreateNavigationView();
+                Show(nav);
+
+                Verify.AreEqual("Microsoft.UI.Xaml.Controls.NavigationView",
+                    FrameworkElementAutomationPeer.CreatePeerForElement(nav).GetClassName(),
+                    "UI Automation must get the class name of NavigationView.");
+                Verify.AreEqual(nameof(AppNavigationViewPeer), new AppNavigationViewPeer(nav).GetClassName(),
+                    "A peer that an app derives keeps its own class name.");
+            });
+        }
+
+        private sealed partial class AppNavigationViewPeer : NavigationViewAutomationPeer
+        {
+            public AppNavigationViewPeer(NavigationView owner) : base(owner) { }
+
+            protected override string GetClassNameCore() => nameof(AppNavigationViewPeer);
+        }
+
+        [TestMethod]
         public void PeerInvocationDistinguishesItemFromSettings()
         {
             foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top })
@@ -311,6 +334,28 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
                     }
                 });
             }
+        }
+
+        [TestMethod]
+        public void PeerReportsPaneInLeftTopAndMinimalMode()
+        {
+            RunFixtureAction(() =>
+            {
+                foreach (var mode in new[] { NavigationViewPaneDisplayMode.Left, NavigationViewPaneDisplayMode.Top, NavigationViewPaneDisplayMode.LeftMinimal })
+                {
+                    var nav = CreateNavigationView(mode);
+                    nav.MenuItems.Add(Item("Home"));
+                    Show(nav);
+
+                    var peer = FrameworkElementAutomationPeer.CreatePeerForElement(nav);
+                    Verify.AreEqual(AutomationControlType.Pane, peer.GetAutomationControlType(),
+                        mode + " mode: UI Automation must get a role that says what NavigationView is.");
+
+                    AutomationProperties.SetAutomationControlType(nav, AutomationControlType.Group);
+                    Verify.AreEqual(AutomationControlType.Group, peer.GetAutomationControlType(),
+                        mode + " mode: A role that the app sets comes first.");
+                }
+            });
         }
     }
 }

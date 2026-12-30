@@ -86,9 +86,6 @@
                     </Mask>
                   </MaskBrush>
                 </wucSpriteVisual>
-                <wucSpriteVisual SizeX="20" SizeY="20" BorderMode="Soft" OffsetX="188" OffsetY="38" OffsetZ="0">
-                  <ColorBrush Color="#00000000" />
-                </wucSpriteVisual>
                 <wucSpriteVisual SizeX="22" SizeY="22" BorderMode="Hard" OffsetX="187" OffsetY="37" OffsetZ="0">
                   <MaskBrush>
                     <Source>

@@ -22,8 +22,14 @@ struct IImageDecoder
         _Out_ wrl::ComPtr<IWICBitmapSource>& bitmapSource,
         _Out_ std::chrono::milliseconds& frameDelay
         ) = 0;
-    virtual ~IImageDecoder() = 0 {}
+
+    // Releases state kept only to make the next DecodeFrame faster. The next DecodeFrame recreates it.
+    virtual void ReleaseRetainedResources() {}
+
+    virtual ~IImageDecoder() = 0;
 };
+
+inline IImageDecoder::~IImageDecoder() = default;
 
 struct IAbortableImageOperation : IObject
 {

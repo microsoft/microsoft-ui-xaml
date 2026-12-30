@@ -37,6 +37,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A class derived from ListViewBase is composable and reports its own runtime class name; replacing a loaded ListView's template rebinds ScrollIntoView to the new ScrollViewer.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(DisplayMemberPathWithItemTemplateHasHelpfulError)
+            TEST_METHOD_PROPERTY(L"Description", L"A ListView with DisplayMemberPath and an ItemTemplate or ItemTemplateSelector fails to prepare a container with E_UNEXPECTED and a message that names these properties. After DisplayMemberPath or both template properties are cleared, it prepares the container.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(ContainerUpdateBudgetAndConnectedAnimationValidation)
             TEST_METHOD_PROPERTY(L"Description", L"With a SetDesiredContainerUpdateDuration budget every container-content phase is still delivered (bounded wait), and PrepareConnectedAnimation rejects an unknown element name.")
         END_TEST_METHOD()

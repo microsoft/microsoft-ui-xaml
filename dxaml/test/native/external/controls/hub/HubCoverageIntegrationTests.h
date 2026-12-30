@@ -8,7 +8,7 @@
 namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespace Controls { namespace Hub {
 
     // Hub with a StackPanel "Panel" template part, section collection operations, scrolling, re-templating,
-    // orientation, keyboard navigation, the Hub automation peer and Ctrl+wheel zoom-out from a Hub.
+    // orientation, keyboard navigation, the Hub and HubSection automation peers and Ctrl+wheel zoom-out from a Hub.
     class HubCoverageIntegrationTests : public WEX::TestClass<HubCoverageIntegrationTests>
     {
     public:
@@ -48,6 +48,14 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         BEGIN_TEST_METHOD(HubAutomationPeerExposesScrollPatternAndHeaderName)
             TEST_METHOD_PROPERTY(L"Description", L"HubAutomationPeer returns the Hub ScrollViewer's Scroll pattern, reports a string Header as its name and no name for a non-string value Header.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HubAutomationPeerNameComesFromHeaderElement)
+            TEST_METHOD_PROPERTY(L"Description", L"HubAutomationPeer returns the text of a TextBlock Header as its name, also after the text or the Header changed. A data object as Header gives no name and no error. A label or a name from the app wins.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(HubSectionAutomationPeerNameComesFromHeaderElement)
+            TEST_METHOD_PROPERTY(L"Description", L"HubSectionAutomationPeer returns the text of a TextBlock Header as its name, also after the text or the Header changed. A data object as Header gives no name and no error. A label or a name from the app wins.")
         END_TEST_METHOD()
 
         BEGIN_TEST_METHOD(VerticalHubUpDownMovesBetweenSections)

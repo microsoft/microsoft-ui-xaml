@@ -730,6 +730,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
             Canvas^ root = nullptr;
             Shapes::Rectangle^ shape = nullptr;
+            Border^ maskHost = nullptr;
             Microsoft::UI::Composition::CompositionBrush^ mask = nullptr;
             bool resumed = true;
             auto resume = wil::scope_exit([&]()
@@ -739,7 +740,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     TestServices::WindowHelper->TriggerResume();
                 }
             });
-            auto releaseScene = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { mask = nullptr; shape = nullptr; root = nullptr; }); });
+            auto releaseScene = wil::scope_exit([&]() { ReleaseOnUIThreadNoThrow([&]() { mask = nullptr; maskHost = nullptr; shape = nullptr; root = nullptr; }); });
             VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
             {
                 root = ref new Canvas();
@@ -778,6 +779,27 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             LOG_OUTPUT(L"D2D solid color brush wrappers created for the mask: %I64u", Delta(before, after, D2DSolidColorBrushWrapper));
             VERIFY_IS_GREATER_THAN_OR_EQUAL(Delta(before, after, D2DSolidColorBrushWrapper), 1ULL);
             VERIFY_ARE_EQUAL(0xFF008000u, CaptureCenterPixel(shape));
+
+            // The returned mask holds the opaque coverage of the shape: blue shown through it is opaque blue (a blank mask
+            // would leave the sprite transparent).
+            VERIFY_ARE_EQUAL(S_OK, RunOnUIThreadAndGetHResult([&]()
+            {
+                maskHost = ref new Border();
+                maskHost->Width = 40;
+                maskHost->Height = 30;
+                Canvas::SetLeft(maskHost, 60);
+                auto compositor = Hosting::ElementCompositionPreview::GetElementVisual(maskHost)->Compositor;
+                auto maskBrush = compositor->CreateMaskBrush();
+                maskBrush->Source = compositor->CreateColorBrush(::Windows::UI::Color{ 255, 0, 0, 255 });
+                maskBrush->Mask = mask;
+                auto sprite = compositor->CreateSpriteVisual();
+                sprite->Size = ::Windows::Foundation::Numerics::float2(40, 30);
+                sprite->Brush = maskBrush;
+                Hosting::ElementCompositionPreview::SetElementChildVisual(maskHost, sprite);
+                root->Children->Append(maskHost);
+            }));
+            TestServices::WindowHelper->WaitForIdle();
+            VERIFY_ARE_EQUAL(0xFF0000FFu, CaptureCenterPixel(maskHost));
         }
 
         void GraphicsResourceCountersIntegrationTests::SnapshotCountsMediaPlayerElementVideoVisual()

@@ -136,6 +136,12 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
             TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(BackingSurfaceRecreatedAfterDeviceLost)
+            TEST_METHOD_PROPERTY(L"Description", L"After device lost recovery, the AlphaMask draws into a new backing surface instead of the one from the old device.")
+            TEST_METHOD_PROPERTY(L"TestPass:IncludeOnlyOn", L"Desktop")
+            TEST_METHOD_PROPERTY(L"VelocityTestPass:OneCoreStrict", L"Desktop")
+        END_TEST_METHOD()
     };
 
 } } } } } }
