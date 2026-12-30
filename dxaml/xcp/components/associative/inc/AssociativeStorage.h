@@ -401,14 +401,15 @@ namespace AssociativeStorage
             template <size_t index>
             static constexpr bool _check_alignment()
             {
-                return (get_alignemnt<index>() <= get_alignemnt<index - 1>()) &&
-                        _check_alignment<index - 1>();
-            }
-
-            template <>
-            static constexpr bool _check_alignment<0>()
-            {
-                return true;
+                if constexpr (index == 0)
+                {
+                    return true;
+                }
+                else
+                {
+                    return (get_alignemnt<index>() <= get_alignemnt<index - 1>()) &&
+                            _check_alignment<index - 1>();
+                }
             }
 
             template <size_t index>
@@ -420,13 +421,14 @@ namespace AssociativeStorage
             template <size_t index>
             static constexpr size_t _get_size()
             {
-                return get_size<index>() + _get_size<index - 1>();
-            }
-
-            template <>
-            static constexpr size_t _get_size<0>()
-            {
-                return get_size<0>();
+                if constexpr (index == 0)
+                {
+                    return get_size<0>();
+                }
+                else
+                {
+                    return get_size<index>() + _get_size<index - 1>();
+                }
             }
         };
 
@@ -491,7 +493,7 @@ namespace AssociativeStorage
                     return;
                 }
 
-                uint32_t currentBitMask  = -1 << 1;
+                uint32_t currentBitMask  = ~uint32_t{1};
                 uint32_t currentBitIndex = 0;
                 size_t   currentSize     = 0;
                 size_t   accumulatedSize = 0;

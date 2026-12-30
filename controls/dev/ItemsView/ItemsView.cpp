@@ -38,7 +38,7 @@ ItemsView::ItemsView()
 
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_ItemsView);
 
-    static const auto s_ItemsViewItemContainerRevokersPropertyInit = []()
+    [[maybe_unused]] static const auto s_ItemsViewItemContainerRevokersPropertyInit = []()
     {
         s_ItemsViewItemContainerRevokersProperty =
             InitializeDependencyProperty(
@@ -125,6 +125,7 @@ void ItemsView::StartBringItemIntoView(
 
     bool success = StartBringItemIntoViewInternal(true /*throwOutOfBounds*/, true /* throwOnAnyFailure */, index, options);
     MUX_ASSERT(success);
+    UNREFERENCED_PARAMETER(success);
 }
 
 winrt::IVectorView<winrt::IInspectable> ItemsView::SelectedItems()
@@ -444,7 +445,7 @@ void ItemsView::RaiseItemInvoked(
 
         auto const& itemInvoked = GetElementItem(element, &itemInvokedFound);
 
-        ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, itemInvoked, itemInvokedFound);
+        ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_INT, METH_NAME, this, winrt::get_abi(itemInvoked), itemInvokedFound);
 
         if (itemInvokedFound)
         {
@@ -609,7 +610,7 @@ void ItemsView::CacheOriginalVerticalScrollControllerAndVisibility()
         m_originalVerticalScrollBarVisibility = scrollView.VerticalScrollBarVisibility();
     }
 
-    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_originalVerticalScrollController, L"m_originalVerticalScrollController");
+    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_originalVerticalScrollController.get()), L"m_originalVerticalScrollController");
     ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_originalVerticalScrollBarVisibility", m_originalVerticalScrollBarVisibility);
 }
 
@@ -617,7 +618,7 @@ void ItemsView::CacheOriginalVerticalScrollControllerAndVisibility()
 // the ItemsView gets re-templated.
 void ItemsView::RestoreOriginalVerticalScrollControllerAndVisibility()
 {
-    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_originalVerticalScrollController, L"m_originalVerticalScrollController");
+    ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_originalVerticalScrollController.get()), L"m_originalVerticalScrollController");
     ITEMSVIEW_TRACE_VERBOSE_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_originalVerticalScrollBarVisibility", m_originalVerticalScrollBarVisibility);
 
     if (auto scrollView = m_scrollView.get())
@@ -659,7 +660,7 @@ void ItemsView::SetVerticalScrollControllerOnLoaded()
 // Else, the original visibility is restored.
 void ItemsView::ApplyVerticalScrollController()
 {
-    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, VerticalScrollController(), L"VerticalScrollController");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(VerticalScrollController()), L"VerticalScrollController");
 
     if (auto scrollView = m_scrollView.get())
     {
@@ -687,7 +688,7 @@ void ItemsView::ApplyVerticalScrollController()
 // operation completed, giving time for the new layout to settle and scroll anchoring to do its job of freezing its target element.
 void ItemsView::CompleteStartBringItemIntoView()
 {
-    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_bringIntoViewElement.get(), L"m_bringIntoViewElement reset.");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement reset.");
     ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_bringIntoViewCorrelationId reset", m_bringIntoViewCorrelationId);
     ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"m_bringIntoViewElementRetentionCountdown reset", m_bringIntoViewElementRetentionCountdown);
 
@@ -774,7 +775,7 @@ void ItemsView::OnItemsRepeaterElementPrepared(
                 itemContainer.CanUserSelect(canUserSelect);
             }
 #else
-            if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+            if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
             {
                 if (static_cast<int>(itemContainerImpl->CanUserInvokeInternal() & winrt::ItemContainerUserInvokeMode::Auto))
                 {
@@ -890,7 +891,7 @@ void ItemsView::OnItemsRepeaterElementClearing(
                 itemContainer.CanUserSelect(winrt::ItemContainerUserSelectMode::Auto);
             }
 #else
-            if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+            if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
             {
                 if (static_cast<int>(itemContainerImpl->CanUserInvokeInternal() & winrt::ItemContainerUserInvokeMode::Auto))
                 {
@@ -994,7 +995,7 @@ void ItemsView::OnScrollViewAnchorRequested(
         {
             // During a StartBringItemIntoView operation, its target element is used as the scroll anchor so that any potential shuffling of the Layout does not disturb the final visual.
             // This anchor is used until the new layout has a chance to settle.
-            ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, bringIntoViewElement, L"ScrollingAnchorRequestedEventArgs.AnchorElement set to m_bringIntoViewElement.");
+            ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(bringIntoViewElement), L"ScrollingAnchorRequestedEventArgs.AnchorElement set to m_bringIntoViewElement.");
             ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_STR_INT, METH_NAME, this, L"at index", GetElementIndex(bringIntoViewElement));
 
             args.AnchorElement(bringIntoViewElement);
@@ -1002,7 +1003,7 @@ void ItemsView::OnScrollViewAnchorRequested(
 #ifdef DBG
         else
         {
-            ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, bringIntoViewElement, L"ScrollingAnchorRequestedEventArgs.AnchorElement unset. m_bringIntoViewElement is no longer a valid anchor.");
+            ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(bringIntoViewElement), L"ScrollingAnchorRequestedEventArgs.AnchorElement unset. m_bringIntoViewElement is no longer a valid anchor.");
         }
 #endif
     }
@@ -1057,7 +1058,7 @@ void ItemsView::OnScrollViewBringingIntoView(
             requestEventArgs.HorizontalAlignmentRatio(), requestEventArgs.VerticalAlignmentRatio(),
             requestEventArgs.HorizontalOffset(), requestEventArgs.VerticalOffset(),
             TypeLogging::RectToString(requestEventArgs.TargetRect()).c_str(),
-            requestEventArgs.TargetElement());
+            winrt::get_abi(requestEventArgs.TargetElement()));
 
         if (requestEventArgs.AnimationDesired())
         {
@@ -1067,7 +1068,7 @@ void ItemsView::OnScrollViewBringingIntoView(
     }
 
     ITEMSVIEW_TRACE_INFO(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this,
-        m_bringIntoViewElement.get(), L"m_bringIntoViewElement");
+        winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement");
 #endif
 
     if (m_bringIntoViewCorrelationId == -1 &&
@@ -1294,7 +1295,7 @@ void ItemsView::OnItemsSourceChanged()
 
 void ItemsView::OnVerticalScrollControllerChanged()
 {
-    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, VerticalScrollController(), L"VerticalScrollController");
+    ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(VerticalScrollController()), L"VerticalScrollController");
 
     ApplyVerticalScrollController();
 }
@@ -1340,7 +1341,7 @@ void ItemsView::OnIsItemInvokedEnabledChanged()
                     itemContainer.CanUserInvoke(canUserInvoke);
                 }
 #else
-                if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+                if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
                 {
                     if (static_cast<int>(itemContainerImpl->CanUserInvokeInternal() & winrt::ItemContainerUserInvokeMode::Auto))
                     {
@@ -1410,7 +1411,7 @@ void ItemsView::OnSelectionModeChanged()
                     itemContainer.CanUserSelect(canUserSelect);
                 }
 #else
-                if (const auto& itemContainerImpl = winrt::get_self<ItemContainer>(itemContainer))
+                if (const auto itemContainerImpl = TryGetSelf<ItemContainer>(itemContainer))
                 {
                     if (static_cast<int>(itemContainerImpl->MultiSelectModeInternal() & winrt::ItemContainerMultiSelectMode::Auto))
                     {
@@ -2155,13 +2156,13 @@ bool ItemsView::StartBringItemIntoViewInternal(
     // Trigger the actual bring-into-view scroll - it'll cause ItemsView::OnScrollViewBringingIntoView and ItemsView::OnScrollViewScrollCompleted calls.
     if (options == nullptr)
     {
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_bringIntoViewElement.get(), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView without options.");
+        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView without options.");
 
         element.StartBringIntoView();
     }
     else
     {
-        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, m_bringIntoViewElement.get(), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView with options.");
+        ITEMSVIEW_TRACE_INFO_DBG(*this, TRACE_MSG_METH_PTR_STR, METH_NAME, this, winrt::get_abi(m_bringIntoViewElement.get()), L"m_bringIntoViewElement set. Invoking UIElement.StartBringIntoView with options.");
 
         element.StartBringIntoView(options);
     }
@@ -2249,7 +2250,7 @@ void ItemsView::RevokeItemsViewItemContainerRevokers(
 {
     if (auto const revokers = itemContainer.GetValue(s_ItemsViewItemContainerRevokersProperty))
     {
-        if (auto const itemContainerRevokers = revokers.try_as<ItemContainerRevokers>())
+        if (auto const itemContainerRevokers = TryGetSelf<ItemContainerRevokers>(revokers))
         {
             itemContainerRevokers->RevokeAll(itemContainer);
         }

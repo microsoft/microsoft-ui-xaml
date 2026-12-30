@@ -147,8 +147,21 @@ def _cell(value):
     return str(value).replace("|", "\\|").replace("\n", " ")
 
 
+# Shown first in the promotion PR description and the monitor's status comment. A squash or rebase cuts the history
+# link between main and staging, after which every sync from main conflicts.
+MERGE_METHOD_WARNING = (
+    "> [!IMPORTANT]\n"
+    "> Merge this PR only with **\"Create a merge commit\"**. The Promotion Monitor merges it automatically once it is "
+    "approved and green.\n"
+    "> **Never squash or rebase it**: that breaks the history between `main` and staging, and every sync from main "
+    "conflicts until staging is reconnected (runbook: *Reconnect staging after a squash-merged promotion*)."
+)
+
+
 def render_pr_body(manifest):
     lines = [
+        MERGE_METHOD_WARNING,
+        "",
         f"Promotion of staging LKG `{manifest['lkgTag']}` (`{manifest['lkgSha']}`) to `main`.",
         "",
         "| PR | Title | Owner | Agent | Model | Areas | Tests |",
@@ -161,7 +174,6 @@ def render_pr_body(manifest):
         )
     if manifest.get("revertedOnMain"):
         lines += ["", "Reverted on main and not re-landed: " + ", ".join(f"#{p}" for p in manifest["revertedOnMain"])]
-    lines += ["", "Merge method: true merge (do not squash)"]
     return "\n".join(lines) + "\n"
 
 
