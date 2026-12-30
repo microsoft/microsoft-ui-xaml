@@ -87,6 +87,8 @@
                 <CheckBox x:Name="RetemplatedOpenCheckBox" AutomationProperties.Name="RetemplatedOpenCheckBox" Content="R" IsEnabled="False" MinWidth="0"/>
                 <TextBlock Text="V idle:" VerticalAlignment="Center"/>
                 <CheckBox x:Name="TouchSwipeVIdleCheckBox" AutomationProperties.Name="TouchSwipeVIdleCheckBox" IsChecked="True" IsEnabled="False" MinWidth="0"/>
+                <TextBlock Text="R idle:" VerticalAlignment="Center"/>
+                <CheckBox x:Name="RetemplatedIdleCheckBox" AutomationProperties.Name="RetemplatedIdleCheckBox" IsChecked="True" IsEnabled="False" MinWidth="0"/>
             </StackPanel>
             <TextBlock x:Name="LastInteractedState" AutomationProperties.Name="LastInteractedState" Text="None"/>
             <TextBlock x:Name="InvokedItems" AutomationProperties.Name="InvokedItems" Text="None"/>

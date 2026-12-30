@@ -81,9 +81,9 @@ TickBar::ArrangeOverride(
     {
         ctl::ComPtr<wfc::IVector<xaml::UIElement*>> spChildren;
 
-        // If tickFrequency <= 0, do nothing.
+        // If tickFrequency is NaN or <= 0, do nothing.
         IFC(spParentSlider->get_TickFrequency(&tickFrequency));
-        if (DoubleUtil::LessThanOrClose(tickFrequency, 0))
+        if (DoubleUtil::IsNaN(tickFrequency) || DoubleUtil::LessThanOrClose(tickFrequency, 0))
         {
             goto Cleanup;
         }

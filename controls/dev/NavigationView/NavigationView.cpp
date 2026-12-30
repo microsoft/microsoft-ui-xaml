@@ -21,6 +21,8 @@
 #include "NavigationViewItemBaseRevokers.h"
 #include "IndexPath.h"
 #include "InspectingDataSource.h"
+#include "QPCTimer.h"
+#include "BuildTreeScheduler.h"
 #include "NavigationViewAutomationPeer.h"
 #include "StackLayout.h"
 #include "ItemsRepeater.h"
@@ -38,12 +40,10 @@ static constexpr auto c_paneTitleFrameworkElement = L"PaneTitleTextBlock"sv;
 static constexpr auto c_rootSplitViewName = L"RootSplitView"sv;
 static constexpr auto c_menuItemsHost = L"MenuItemsHost"sv;
 static constexpr auto c_footerMenuItemsHost = L"FooterMenuItemsHost"sv;
-static constexpr auto c_selectionIndicatorName = L"SelectionIndicator"sv;
 static constexpr auto c_paneContentGridName = L"PaneContentGrid"sv;
 static constexpr auto c_rootGridName = L"RootGrid"sv;
 static constexpr auto c_contentGridName = L"ContentGrid"sv;
 static constexpr auto c_searchButtonName = L"PaneAutoSuggestButton"sv;
-static constexpr auto c_paneToggleButtonIconGridColumnName = L"PaneToggleButtonIconWidthColumn"sv;
 static constexpr auto c_togglePaneTopPadding = L"TogglePaneTopPadding"sv;
 static constexpr auto c_contentPaneTopPadding = L"ContentPaneTopPadding"sv;
 static constexpr auto c_contentLeftPadding = L"ContentLeftPadding"sv;
@@ -51,7 +51,6 @@ static constexpr auto c_navViewBackButton = L"NavigationViewBackButton"sv;
 static constexpr auto c_navViewBackButtonToolTip = L"NavigationViewBackButtonToolTip"sv;
 static constexpr auto c_navViewCloseButton = L"NavigationViewCloseButton"sv;
 static constexpr auto c_navViewCloseButtonToolTip = L"NavigationViewCloseButtonToolTip"sv;
-static constexpr auto c_paneShadowReceiverCanvas = L"PaneShadowReceiver"sv;
 static constexpr auto c_flyoutRootGrid = L"FlyoutRootGrid"sv;
 static constexpr auto c_settingsItemTag = L"Settings"sv;
 
@@ -93,7 +92,6 @@ static constexpr int c_paneToggleButtonHeight = 40;
 static constexpr int c_paneToggleButtonWidth = 40;
 static constexpr int c_toggleButtonHeightWithNoBackButton = 56;
 static constexpr int c_backButtonRowDefinition = 1;
-static constexpr float c_paneElevationTranslationZ = 32;
 static constexpr double c_paneOverlayShadowDepth = 16.0;
 
 static constexpr int c_mainMenuBlockIndex = 0;
@@ -233,7 +231,7 @@ NavigationView::NavigationView()
 
     m_navigationViewItemsFactory = winrt::make_self<NavigationViewItemsFactory>();
 
-    static const auto s_NavigationViewItemBaseRevokersPropertyInit = []()
+    [[maybe_unused]] static const auto s_NavigationViewItemBaseRevokersPropertyInit = []()
     {
         s_NavigationViewItemBaseRevokersProperty =
             InitializeDependencyProperty(
@@ -1365,13 +1363,41 @@ void NavigationView::OnRepeaterElementPrepared(const winrt::ItemsRepeater& ir, c
             }();
             winrt::get_self<NavigationViewItem>(nvi)->PropagateDepthToChildren(childDepth);
 
-            SetNavigationViewItemRevokers(nvi);
+            auto item = MenuItemFromContainer(nvi);
 
             // A new or recycled container (e.g. after a PaneDisplayMode switch re-sources the repeaters) doesn't know
-            // whether its item is an ancestor of the selected item, so recompute IsChildSelected from the selection model.
-            UpdateIsChildSelectedForPreparedContainer(nvi);
+            // whether its item is selected or an ancestor of the selected item, so recompute both flags from the
+            // selection model in one pass. Sync IsSelected before hooking revokers so stale state neither leaks
+            // nor fires spurious selection-model updates, while preserving both {Binding} and compiled {x:Bind}
+            // IsSelected bindings.
+            const bool isInMenuTree = IsContainerInMenuItemsTree(nvi);
+            auto selectionState = isInMenuTree ? ComputePreparedContainerSelectionState(nvi, ir, args.Index()) : PreparedContainerSelectionState{};
 
-            auto item = MenuItemFromContainer(nvi);
+            // If the template binds IsSelected with {x:Bind}, the binding has set it for this item by now, or will in a later x:Phase.
+            if (item && item != nvi && isInMenuTree &&
+                nvi.IsSelected() != selectionState.isSelected && !nvibImpl->IsSelectedSetForCurrentItem())
+            {
+                if (ItemsRepeater::GetVirtualizationInfo(nvi)->Phase() > 0)
+                {
+                    SyncIsSelectedAfterPhasing(nvi);
+                }
+                else
+                {
+                    const auto generation = m_selectionChangeGeneration;
+                    nvi.IsSelected(selectionState.isSelected);
+                    if (m_selectionChangeGeneration != generation)
+                    {
+                        selectionState = ComputePreparedContainerSelectionState(nvi, ir, args.Index());
+                    }
+                }
+            }
+
+            SetNavigationViewItemRevokers(nvi);
+
+            if (nvi.IsChildSelected() != selectionState.isChildSelected)
+            {
+                nvi.IsChildSelected(selectionState.isChildSelected);
+            }
 
             if (SelectedItem() == item && IsVisible(nvi))
             {
@@ -1542,6 +1568,11 @@ void NavigationView::OnSelectionIndicatorReplaced(const winrt::UIElement& oldInd
     if (m_prevIndicator || m_nextIndicator)
     {
         OnAnimationComplete(nullptr, nullptr);
+        if (oldIndicator != m_activeIndicator.get())
+        {
+            // An Opacity callback selected another item.
+            return;
+        }
     }
     m_activeIndicator.set(newIndicator);
     ResetElementAnimationProperties(newIndicator, 1.0f, false /* forAnimation */);
@@ -1567,10 +1598,10 @@ void NavigationView::OnRootSplitViewSizeChanged(const winrt::IInspectable& /*sen
     UpdateRootSplitViewClip(args.NewSize());
 }
 
-// SplitView's pane transitions give its content its final size and then slide it in with a render transform,
-// so for the first frames of a close the content extends past the SplitView (#10983). Clip RootSplitView
-// horizontally to its own bounds. The rect extends one height above and below so that vertical overflow
-// (e.g. focus visuals at the top/bottom edges) is not cut off.
+// A retemplated or generic.xaml SplitView's pane transitions give its content its final size and then slide it
+// in with a render transform, so for the first frames of a close the content extends past the SplitView (#10983).
+// Clip RootSplitView horizontally to its own bounds. The rect extends one height above and below so that vertical
+// overflow (e.g. focus visuals at the top/bottom edges) is not cut off.
 void NavigationView::UpdateRootSplitViewClip(winrt::Size const& size)
 {
     if (auto splitView = m_rootSplitView.get())
@@ -1759,7 +1790,7 @@ void NavigationView::UpdatePaneLayout()
                     {
                         if (const auto& menuItems = m_leftNavRepeater.get())
                         {
-                            const auto footersDesiredHeight = [this, footerItemsRepeater]() {
+                            const auto footersDesiredHeight = [footerItemsRepeater]() {
                                 double footerItemsRepeaterTopBottomMargin = 0.0;
                                 if (footerItemsRepeater.Visibility() == winrt::Visibility::Visible)
                                 {
@@ -1790,7 +1821,7 @@ void NavigationView::UpdatePaneLayout()
 
                             // This is what the height ended up being, so will be the value that is used to calculate the partition
                             // between menuItems and footerGroup.
-                            const auto menuItemsActualHeight = [this, menuItems]() {
+                            const auto menuItemsActualHeight = [menuItems]() {
                                 double menuItemsTopBottomMargin = 0.0;
                                 if (menuItems.Visibility() == winrt::Visibility::Visible)
                                 {
@@ -1881,6 +1912,11 @@ void NavigationView::OnPaneToggleButtonClick(const winrt::IInspectable& /*sender
         m_wasForceClosed = false;
         OpenPane();
     }
+
+    // The pane toggle button only swaps its AutomationProperties.Name between its open and closed
+    // states, which a screen reader announces on focus but not when the user activates the button.
+    // Raise a UIA notification so the new pane state is announced when the user toggles it.
+    AnnouncePaneOpenStateChange();
 }
 
 void NavigationView::OnPaneSearchButtonClick(const winrt::IInspectable& /*sender*/, const winrt::RoutedEventArgs& /*args*/)
@@ -1934,6 +1970,12 @@ bool NavigationView::AttemptClosePaneLightly()
     {
         m_blockNextClosingEvent = true;
         ClosePane();
+
+        // This path handles closing the pane via the light-dismiss keyboard gestures
+        // (Alt+Left, GoBack, XButton1). Like the pane toggle button, these are explicit
+        // user actions, so announce the new state for screen readers. Resize/adaptive
+        // layout never routes through here, so no resize noise is introduced.
+        AnnouncePaneOpenStateChange();
         return true;
     }
 
@@ -2145,6 +2187,25 @@ void NavigationView::SetPaneToggleButtonAutomationName()
     }
 }
 
+void NavigationView::AnnouncePaneOpenStateChange()
+{
+    auto peer = winrt::FrameworkElementAutomationPeer::FromElement(*this);
+    if (!peer)
+    {
+        peer = winrt::FrameworkElementAutomationPeer::CreatePeerForElement(*this);
+    }
+
+    if (peer)
+    {
+        const auto isPaneOpen = IsPaneOpen();
+        peer.RaiseNotificationEvent(
+            winrt::AutomationNotificationKind::ActionCompleted,
+            winrt::AutomationNotificationProcessing::ImportantMostRecent,
+            ResourceAccessor::GetLocalizedStringResource(isPaneOpen ? SR_NavigationViewPaneOpenedNotification : SR_NavigationViewPaneClosedNotification),
+            L"NavigationViewPaneOpenStateChangedActivityId");
+    }
+}
+
 void NavigationView::UpdateSettingsItemToolTip()
 {
     if (auto settingsItem = m_settingsItem.get())
@@ -2257,10 +2318,6 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
     {
         if (nextIndicator && m_nextIndicator.get() == nextIndicator) // animate to the same target, just wait for animation complete
         {
-            if (prevIndicator && prevIndicator != m_prevIndicator.get())
-            {
-                ResetElementAnimationProperties(prevIndicator, 0.0f, false /* forAnimation */);
-            }
             haveValidAnimation = true;
         }
         else
@@ -2280,9 +2337,27 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
 
         if ((prevIndicator != nextIndicator) && paneContentGrid && prevIndicator && nextIndicator && SharedHelpers::IsAnimationsEnabled())
         {
+            // An Opacity callback below can change the selection again. Record this transition first, so a newer one finds and
+            // replaces it. A selection that shows the same indicator, or none yet, does not replace it and needs it to go on.
+            m_prevIndicator.set(prevIndicator);
+            m_nextIndicator.set(nextIndicator);
+            m_activeIndicator.set(nextIndicator);
+            const auto wasReplaced = [&]()
+            {
+                return m_prevIndicator.get() != prevIndicator || m_nextIndicator.get() != nextIndicator;
+            };
+
             // Make sure both indicators are visible and in their original locations
             ResetElementAnimationProperties(prevIndicator, 1.0f);
+            if (wasReplaced())
+            {
+                return;
+            }
             ResetElementAnimationProperties(nextIndicator, 1.0f);
+            if (wasReplaced())
+            {
+                return;
+            }
 
             // get the item positions in the pane
             const winrt::Point point = winrt::Point(0, 0);
@@ -2344,8 +2419,6 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
             }
 
             scopedBatch.End();
-            m_prevIndicator.set(prevIndicator);
-            m_nextIndicator.set(nextIndicator);
 
             auto strongThis = get_strong();
             scopedBatch.Completed(
@@ -2353,8 +2426,6 @@ void NavigationView::AnimateSelectionChanged(const winrt::IInspectable& nextItem
                 {
                     strongThis->OnAnimationComplete(sender, args);
                 });
-
-            m_activeIndicator.set(nextIndicator);
         }
         else if (prevIndicator != nextIndicator)
         {
@@ -2482,13 +2553,17 @@ void NavigationView::PlayIndicatorAnimations(const winrt::UIElement& indicator, 
 
 void NavigationView::OnAnimationComplete(const winrt::IInspectable& /*sender*/, const winrt::CompositionBatchCompletedEventArgs& /*args*/)
 {
-    auto indicator = m_prevIndicator.get();
-    ResetElementAnimationProperties(indicator, 0.0f);
+    // An Opacity callback can start another selection. Clear this transition first, so it cannot clear that one's.
+    const auto prevIndicator = m_prevIndicator.get();
+    const auto nextIndicator = m_nextIndicator.get();
     m_prevIndicator.set(nullptr);
-
-    indicator = m_nextIndicator.get();
-    ResetElementAnimationProperties(indicator, 1.0f);
     m_nextIndicator.set(nullptr);
+
+    ResetElementAnimationProperties(prevIndicator, 0.0f);
+    if (nextIndicator == m_activeIndicator.get())
+    {
+        ResetElementAnimationProperties(nextIndicator, 1.0f);
+    }
 }
 
 winrt::DependencyProperty NavigationView::GetAnimatedSelectionIndicatorProperty()
@@ -2508,7 +2583,6 @@ void NavigationView::ResetElementAnimationProperties(const winrt::UIElement& ele
 {
     if (element)
     {
-        element.Opacity(desiredOpacity);
         const auto animatedIndicatorProperty = GetAnimatedSelectionIndicatorProperty();
         const bool wasAnimated = winrt::unbox_value<bool>(element.GetValue(animatedIndicatorProperty));
         if (forAnimation || wasAnimated)
@@ -2522,6 +2596,9 @@ void NavigationView::ResetElementAnimationProperties(const winrt::UIElement& ele
             visual.Scale(winrt::float3(1.0f, 1.0f, 1.0f));
             visual.Opacity(desiredOpacity);
         }
+
+        // Last, because its callbacks can start another selection, which then owns the visual.
+        element.Opacity(desiredOpacity);
     }
 }
 
@@ -2572,7 +2649,7 @@ void NavigationView::RaiseSelectionChangedEvent(winrt::IInspectable const& nextI
         {
             eventArgs->SelectedItemContainer(container);
         }
-        else if (container = GetContainerForIndexPath(m_selectionModel.SelectedIndex(), false /* lastVisible */, true /* forceRealize */))
+        else if ((container = GetContainerForIndexPath(m_selectionModel.SelectedIndex(), false /* lastVisible */, true /* forceRealize */)))
         {
             // A deferred notification (CompletePendingSelectionChange) can run after the item's containers were torn down
             // (the NavigationView was unloaded); only report a container that still presents nextItem.
@@ -2959,36 +3036,113 @@ void NavigationView::UpdateIsChildSelected(const winrt::IndexPath& prevIP, const
     }
 }
 
-void NavigationView::UpdateIsChildSelectedForPreparedContainer(const winrt::NavigationViewItem& nvi)
+NavigationView::PreparedContainerSelectionState NavigationView::ComputePreparedContainerSelectionState(
+    const winrt::NavigationViewItem& nvi,
+    const winrt::ItemsRepeater& ir,
+    int preparedIndex,
+    bool checkSelectedItem)
 {
-    bool isChildSelected = false;
-    auto const selectedIndex = m_selectionModel.SelectedIndex();
-    // Only a selection below the top level (block, index, child...) can make an item child-selected. Items nested under a
-    // NavigationViewItem in PaneFooter, PaneHeader, PaneCustomContent or Content aren't in the menu index space.
-    // The model's path can be stale (e.g. SelectedItem was cleared or set to an item outside the menu while the old
-    // selection had no realized container), so only use it while it still resolves to SelectedItem.
-    auto const selectedItem = SelectedItem();
-    if (selectedItem && selectedIndex && selectedIndex.GetSize() > 2 && m_selectionModel.SelectedItem() == selectedItem && IsContainerInMenuItemsTree(nvi))
+    PreparedContainerSelectionState state{};
+    const auto generation = m_selectionChangeGeneration;
+
+    // Resolve the container's index path BEFORE snapshotting m_selectionModel/SelectedItem so
+    // any app callback triggered during path resolution cannot leave us comparing a stale snapshot.
+    // For Top primary/overflow repeaters, map preparedIndex directly to the original source index
+    // instead of round-tripping through IndexOf(item) (which collides on duplicate item references).
+    winrt::IndexPath ip{ nullptr };
+    if (ir && ir == m_topNavRepeater.get())
     {
-        auto const ip = GetIndexPathForContainer(nvi);
-        if (ip.GetSize() >= 2 && ip.GetSize() < selectedIndex.GetSize())
+        const int originalIndex = m_topDataProvider.ConvertIndexToOriginalIndex(preparedIndex, NavigationViewSplitVectorID::PrimaryList);
+        if (originalIndex != s_itemNotFound)
         {
-            isChildSelected = true;
+            ip = IndexPath::CreateFromIndices(std::vector<int>{ c_mainMenuBlockIndex, originalIndex });
+        }
+    }
+    else if (ir && ir == m_topNavRepeaterOverflowView.get())
+    {
+        const int originalIndex = m_topDataProvider.ConvertIndexToOriginalIndex(preparedIndex, NavigationViewSplitVectorID::OverflowList);
+        if (originalIndex != s_itemNotFound)
+        {
+            ip = IndexPath::CreateFromIndices(std::vector<int>{ c_mainMenuBlockIndex, originalIndex });
+        }
+    }
+    else
+    {
+        ip = GetIndexPathForContainer(nvi);
+    }
+
+    auto const selectedIndex = m_selectionModel.SelectedIndex();
+    auto const selectedItem = SelectedItem();
+    // Use value-aware SelectionModel::IsSelectedItem so boxed value types (e.g. List<int>) match reliably.
+    if (ip && ip.GetSize() >= 2 &&
+        selectedItem && selectedIndex && selectedIndex.GetSize() >= 2 &&
+        (!checkSelectedItem || winrt::get_self<SelectionModel>(m_selectionModel)->IsSelectedItem(selectedItem)))
+    {
+        if (ip.CompareTo(selectedIndex) == 0)
+        {
+            state.isSelected = true;
+        }
+        else if (ip.GetSize() < selectedIndex.GetSize())
+        {
+            state.isChildSelected = true;
             for (int i = 0; i < ip.GetSize(); i++)
             {
                 if (ip.GetAt(i) != selectedIndex.GetAt(i))
                 {
-                    isChildSelected = false;
+                    state.isChildSelected = false;
                     break;
                 }
             }
         }
     }
 
-    if (nvi.IsChildSelected() != isChildSelected)
+    if (generation != m_selectionChangeGeneration && checkSelectedItem)
     {
-        nvi.IsChildSelected(isChildSelected);
+        // A source callback (e.g. GetAt/IndexOf) redirected selection mid-query, so discard this result. The redirect has
+        // already updated the selection model, so recompute without asking the source, which could redirect again.
+        return ComputePreparedContainerSelectionState(nvi, ir, preparedIndex, false /*checkSelectedItem*/);
     }
+
+    return state;
+}
+
+// Updates IsSelected of a container whose template uses x:Phase, unless a binding sets it in one of the phases. Doing that before the
+// last phase is not safe: a two-way {x:Bind} would write the value to the item before the item's own value is read.
+void NavigationView::SyncIsSelectedAfterPhasing(const winrt::NavigationViewItem& nvi)
+{
+    // Not get_weak(), see the constructor.
+    auto weakThis {winrt::make_weak(static_cast<winrt::NavigationView>(*this))};
+    // The phase is the priority, so this runs after the phases of all containers.
+    BuildTreeScheduler::RegisterWork(std::numeric_limits<int>::max(), [weakThis, weakContainer = winrt::make_weak(nvi)]()
+        {
+            auto const strongThis = weakThis.get();
+            auto const container = weakContainer.get();
+            if (!strongThis || !container)
+            {
+                return;
+            }
+
+            auto const rawThis = winrt::get_self<NavigationView>(strongThis);
+            auto const repeater = rawThis->GetParentItemsRepeaterForContainer(container);
+            const int index = repeater ? repeater.GetElementIndex(container) : -1;
+            if (index < 0 || !rawThis->IsContainerInMenuItemsTree(container))
+            {
+                return;
+            }
+
+            const bool isSelected = rawThis->ComputePreparedContainerSelectionState(container, repeater, index).isSelected;
+
+            // Since this was queued, IsSelected can have been set or bound. The container can also have been reused by another
+            // NavigationView with the same template, because the recycle pool belongs to the template.
+            auto const containerImpl = winrt::get_self<NavigationViewItem>(container);
+            if (container.IsSelected() != isSelected && !containerImpl->IsSelectedSetForCurrentItem() &&
+                containerImpl->GetNavigationView() == strongThis)
+            {
+                container.IsSelected(isSelected);
+                // The selection indicator may have been placed based on the old value.
+                rawThis->AnimateSelectionChangedToSelectedItem();
+            }
+        });
 }
 
 void NavigationView::UpdateIsChildSelectedForIndexPath(const winrt::IndexPath& ip, bool isChildSelected)
@@ -3314,6 +3468,9 @@ void NavigationView::HandleKeyEventForNavigationViewItem(const winrt::Navigation
         break;
     case winrt::VirtualKey::Up:
         FocusNextUpItem(nvi, args);
+        break;
+
+    default:
         break;
     }
 }
@@ -3687,6 +3844,7 @@ void NavigationView::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
         m_TabKeyPrecedesFocusChange = true;
         break;
     case winrt::VirtualKey::Left:
+    {
         const auto altState = winrt::InputKeyboardSource::GetKeyStateForCurrentThread(winrt::VirtualKey::Menu);
         const bool isAltPressed = (altState & winrt::CoreVirtualKeyStates::Down) == winrt::CoreVirtualKeyStates::Down;
 
@@ -3695,6 +3853,10 @@ void NavigationView::OnKeyDown(winrt::KeyRoutedEventArgs const& e)
             handled = AttemptClosePaneLightly();
         }
 
+        break;
+    }
+
+    default:
         break;
     }
 
@@ -4131,7 +4293,7 @@ void NavigationView::SetNavigationViewItemRevokers(const winrt::NavigationViewIt
 {
     if (auto const revokers = nvi.GetValue(s_NavigationViewItemBaseRevokersProperty))
     {
-        if (auto const revokersAsNVIBR = revokers.try_as<NavigationViewItemBaseRevokers>()) 
+        if (auto const revokersAsNVIBR = TryGetSelf<NavigationViewItemBaseRevokers>(revokers))
         {
             revokersAsNVIBR->keyDownRevoker = nvi.KeyDown(winrt::auto_revoke, { this, &NavigationView::OnNavigationViewItemKeyDown });
             revokersAsNVIBR->gotFocusRevoker = nvi.GotFocus(winrt::auto_revoke, { this, &NavigationView::OnNavigationViewItemOnGotFocus });
@@ -4180,7 +4342,7 @@ void NavigationView::RevokeNavigationViewItemBaseRevokers(const winrt::Navigatio
     winrt::IInspectable value = nullptr;
     if (TryGetDependencyPropertyValue(nvib, s_NavigationViewItemBaseRevokersProperty, value) && value)
     {
-        if (auto const revokersAsNVIBR = value.try_as<NavigationViewItemBaseRevokers>())
+        if (auto const revokersAsNVIBR = TryGetSelf<NavigationViewItemBaseRevokers>(value))
         {
             revokersAsNVIBR->RevokeAll();
         }
@@ -4343,18 +4505,6 @@ void NavigationView::SelectOverflowItem(winrt::IInspectable const& item, winrt::
         // This assert triggers on the InfoBadge page, however it seems to recover fine, disabling the assert for now.
         // Github issue: https://github.com/microsoft/microsoft-ui-xaml/issues/5771
         // MUX_ASSERT(desiredWidth <= actualWidth);
-
-        // Calculate selected item size
-        auto selectedItemIndex = s_itemNotFound;
-        auto selectedItemWidth = 0.f;
-        if (auto selectedItem = SelectedItem())
-        {
-            selectedItemIndex = m_topDataProvider.IndexOf(selectedItem);
-            if (selectedItemIndex != s_itemNotFound)
-            {
-                selectedItemWidth = m_topDataProvider.GetWidthForItem(selectedItemIndex);
-            }
-        }
 
         const auto widthAtLeastToBeRemoved = desiredWidth + selectedOverflowItemWidth - actualWidth;
 
@@ -4727,7 +4877,7 @@ void NavigationView::OnPropertyChanged(const winrt::DependencyPropertyChangedEve
         if (g_IsTelemetryProviderEnabled && IsBackButtonVisible() == winrt::NavigationViewBackButtonVisible::Collapsed)
         {
             //  Explicitly disabling BackUI on NavigationView
-            [[gsl::suppress(con.4)]] TraceLoggingWrite(
+            [[gsl::suppress("con.4")]] TraceLoggingWrite(
                 g_hTelemetryProvider,
                 "NavigationView_DisableBackUI",
                 TraceLoggingDescription("Developer explicitly disables the BackUI on NavigationView"));
@@ -4925,6 +5075,18 @@ void NavigationView::OnIsPaneOpenChanged()
             // If, however, splitView.IsPaneOpen=false, then nav.IsPaneOpen is just following the SplitView here and the pane
             // was closed, for example, due to app window resizing. We don't set the force flag in this situation.
             m_wasForceClosed = splitView.IsPaneOpen();
+
+            // A close that originates from the SplitView itself (splitView.IsPaneOpen() is already false when
+            // NavigationView's IsPaneOpen follows) is a light-dismiss gesture - the user pressed Esc or clicked
+            // outside the open pane. Announce it for screen readers so it matches the pane toggle button path.
+            // Resize/adaptive-layout closes go through ClosePane(), which sets m_isOpenPaneForInteraction and so
+            // never reach this branch, and requiring the pane to have been open previously guards against
+            // announcing a non-open initial state, so this does not reintroduce resize noise or spurious
+            // startup announcements.
+            if (!m_wasForceClosed && m_previousIsPaneOpen)
+            {
+                AnnouncePaneOpenStateChange();
+            }
         }
         else
         {
@@ -4952,6 +5114,10 @@ void NavigationView::OnIsPaneOpenChanged()
             UnsetDropShadow();
         }
     }
+
+    // Track the pane state so the light-dismiss (Esc/outside-click) announcement above only fires on a
+    // genuine open -> closed transition, never on a non-open initial state.
+    m_previousIsPaneOpen = isPaneOpen;
 }
 
 void NavigationView::UpdatePaneToggleButtonVisibility()
@@ -6426,6 +6592,8 @@ bool NavigationView::IsVisible(const winrt::DependencyObject& obj)
 
 void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& sender, const winrt::IInspectable&)
 {
+    m_selectedItemLayoutUpdatedRevoker.revoke();
+
     if (m_isSelectionChangedPending)
     {
         m_isSelectionChangedPending = false;
@@ -6436,13 +6604,27 @@ void NavigationView::OnSelectedItemLayoutUpdated(const winrt::IInspectable& send
         m_pendingSelectionChangedItem = nullptr;
         m_pendingSelectionChangedDirection = NavigationRecommendedTransitionDirection::Default;
 
-        m_selectedItemLayoutUpdatedRevoker.revoke();
-
         if (auto const nvi = NavigationViewItemOrSettingsContentFromData(item))
         {
             AnimateSelectionChanged(nvi);
         }
 
         RaiseSelectionChangedEvent(item, IsSettingsItem(item), direction);
+    }
+    else if (auto const selectedItem = SelectedItem())
+    {
+        // The Low-priority fallback may already have completed SelectionChanged before this container finished
+        // realizing (for example, selecting a child while its parent is expanding, or expanding a collapsed parent
+        // whose child was already selected). Move the selection indicator to the newly realized visible container
+        // without raising a duplicate SelectionChanged event. Guard with m_selectionChangeGeneration because
+        // container lookup can invoke app ItemsSourceView.IndexOf and re-entrantly clear or redirect selection.
+        const auto generation = m_selectionChangeGeneration;
+        if (auto const nvi = NavigationViewItemOrSettingsContentFromData(selectedItem))
+        {
+            if (m_selectionChangeGeneration == generation && IsVisible(nvi))
+            {
+                AnimateSelectionChanged(nvi);
+            }
+        }
     }
 }

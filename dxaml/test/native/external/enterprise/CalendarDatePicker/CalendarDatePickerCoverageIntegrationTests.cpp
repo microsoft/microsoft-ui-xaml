@@ -193,23 +193,32 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         TestCleanupWrapper cleanup;
         const auto june15 = MakeEnUsGregorianDate(2020, 6, 15);
 
+        // In both cases the CalendarView has no template yet, as the calendar was never open.
+        for (bool setBeforePickerTemplate : { true, false })
         {
             CalendarDatePickerHelper helper;
             auto picker = helper.GetCalendarDatePicker();
-            LoadPicker(helper, [june15](xaml_controls::CalendarDatePicker^ datePicker)
+            LoadPicker(helper, [june15, setBeforePickerTemplate](xaml_controls::CalendarDatePicker^ datePicker)
             {
-                LOG_OUTPUT(L"Request the display date and the year view dimensions before the template exists.");
+                LOG_OUTPUT(L"Request the display date before the template exists.");
                 datePicker->SetDisplayDate(june15);
-                // The year view layout after this pre-template request is not asserted: CalendarView::OnApplyTemplate
-                // (CalendarView_Partial.cpp:659-664) skips SetPanelType when the dimensions were set before the template,
-                // so they are not applied. Once fixed, assert the 2x3 year layout (VerifyYearViewDimensions) here.
-                datePicker->SetYearDecadeDisplayDimensions(2, 3);
+                if (setBeforePickerTemplate)
+                {
+                    LOG_OUTPUT(L"Request the year view dimensions before the template exists.");
+                    datePicker->SetYearDecadeDisplayDimensions(2, 3);
+                }
             });
+            if (!setBeforePickerTemplate)
+            {
+                LOG_OUTPUT(L"Request the year view dimensions after the template, before the calendar was open.");
+                RunOnUIThread([&]() { picker->SetYearDecadeDisplayDimensions(2, 3); });
+            }
             OpenCalendar(helper);
 
+            xaml_controls::CalendarView^ calendarView = nullptr;
             RunOnUIThread([&]()
             {
-                auto calendarView = GetOpenCalendarView(picker);
+                calendarView = GetOpenCalendarView(picker);
                 VERIFY_IS_NOT_NULL(calendarView);
                 if (!calendarView)
                 {
@@ -231,6 +240,17 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                     }
                 }
                 VERIFY_IS_TRUE(found);
+                calendarView->DisplayMode = xaml_controls::CalendarViewDisplayMode::Year;
+            });
+            TestServices::WindowHelper->WaitForIdle();
+
+            RunOnUIThread([&]()
+            {
+                if (calendarView)
+                {
+                    VERIFY_ARE_EQUAL(FormatEnUsGregorian(L"year", june15), calendarView->TemplateSettings->HeaderText);
+                    VerifyYearViewDimensions(calendarView, 2, 3);
+                }
             });
             CloseCalendar(helper);
         }
@@ -421,6 +441,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto picker = helper.GetCalendarDatePicker();
         xaml_controls::Border^ outside = nullptr;
         xaml_controls::Border^ header = nullptr;
+        PointerMoveWaiter pointerMoves;
 
         auto rootPanel = LoadPicker(helper, [&header](xaml_controls::CalendarDatePicker^ datePicker)
         {
@@ -443,6 +464,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             outside->VerticalAlignment = xaml::VerticalAlignment::Bottom;
             outside->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Gray);
             rootPanel->Children->Append(outside);
+            pointerMoves.Attach(rootPanel);
             body = dynamic_cast<xaml::FrameworkElement^>(helper.GetTemplateChild(L"Background"));
         });
         TestServices::WindowHelper->WaitForIdle();
@@ -455,8 +477,7 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         auto moveAndVerify = [&](xaml::FrameworkElement^ target, const wchar_t* expectedState)
         {
-            TestServices::InputHelper->MoveMouse(target);
-            TestServices::WindowHelper->WaitForIdle();
+            pointerMoves.MoveMouseAndWait(target);
             RunOnUIThread([&]()
             {
                 VERIFY_ARE_EQUAL(ref new Platform::String(expectedState), GetCommonState(picker));
@@ -474,13 +495,20 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
 
         OpenCalendar(helper);
         xaml::FrameworkElement^ calendarView = nullptr;
-        RunOnUIThread([&]() { calendarView = GetOpenCalendarView(picker); });
+        RunOnUIThread([&]()
+        {
+            calendarView = GetOpenCalendarView(picker);
+            if (calendarView)
+            {
+                // The flyout CalendarView lives in a Popup outside rootPanel's visual tree.
+                pointerMoves.Attach(calendarView);
+            }
+        });
         VERIFY_IS_NOT_NULL(calendarView);
         if (calendarView)
         {
             LOG_OUTPUT(L"The pointer over the open calendar isn't over the picker body.");
-            TestServices::InputHelper->MoveMouse(calendarView);
-            TestServices::WindowHelper->WaitForIdle();
+            pointerMoves.MoveMouseAndWait(calendarView);
             RunOnUIThread([&]()
             {
                 VERIFY_ARE_NOT_EQUAL(ref new Platform::String(L"PointerOver"), GetCommonState(picker));
@@ -490,6 +518,85 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         moveAndVerify(outside, L"Normal");
     }
 
+    void CalendarDatePickerCoverageIntegrationTests::VerifyNestedPickerInHeaderDoesNotLeakTargetClassification()
+    {
+        TestCleanupWrapper cleanup;
+        CalendarDatePickerHelper outerHelper;
+        auto outerPicker = outerHelper.GetCalendarDatePicker();
+        xaml_controls::CalendarDatePicker^ innerPicker = nullptr;
+        xaml_controls::Border^ outside = nullptr;
+        PointerMoveWaiter pointerMoves;
+
+        auto rootPanel = LoadPicker(outerHelper, [&innerPicker](xaml_controls::CalendarDatePicker^ datePicker)
+        {
+            innerPicker = ref new xaml_controls::CalendarDatePicker();
+            innerPicker->Language = L"en-US";
+            innerPicker->CalendarIdentifier = wg::CalendarIdentifiers::Gregorian;
+            innerPicker->Width = 200;
+            datePicker->Header = innerPicker;
+            datePicker->VerticalAlignment = xaml::VerticalAlignment::Top;
+            datePicker->HorizontalAlignment = xaml::HorizontalAlignment::Left;
+        });
+
+        xaml::FrameworkElement^ outerBody = nullptr;
+        xaml::FrameworkElement^ innerBody = nullptr;
+        RunOnUIThread([&]()
+        {
+            outside = ref new xaml_controls::Border();
+            outside->Width = 60;
+            outside->Height = 60;
+            outside->HorizontalAlignment = xaml::HorizontalAlignment::Right;
+            outside->VerticalAlignment = xaml::VerticalAlignment::Bottom;
+            outside->Background = ref new xaml_media::SolidColorBrush(Microsoft::UI::Colors::Gray);
+            rootPanel->Children->Append(outside);
+            pointerMoves.Attach(rootPanel);
+            auto outerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(outerPicker, 0));
+            outerBody = outerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(outerTemplateRoot->FindName(L"Background")) : nullptr;
+            auto innerTemplateRoot = dynamic_cast<xaml::FrameworkElement^>(xaml_media::VisualTreeHelper::GetChild(innerPicker, 0));
+            innerBody = innerTemplateRoot ? dynamic_cast<xaml::FrameworkElement^>(innerTemplateRoot->FindName(L"Background")) : nullptr;
+        });
+        TestServices::WindowHelper->WaitForIdle();
+        VERIFY_IS_NOT_NULL(innerPicker);
+        VERIFY_IS_NOT_NULL(outerBody);
+        VERIFY_IS_NOT_NULL(innerBody);
+        VERIFY_IS_FALSE(outerBody == innerBody);
+        if (!innerPicker || !outerBody || !innerBody)
+        {
+            return;
+        }
+
+        // Hovering innerBody raises PointerMoved on innerPicker first (IsChildOfTarget == true) and then bubbles
+        // the same OriginalSource to outerPicker, where it lives under outerPicker's Header (IsChildOfTarget == false).
+        // A shared static cache would leak innerPicker's true result into outerPicker.
+        pointerMoves.MoveMouseAndWait(outside);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(outerPicker));
+        });
+
+        pointerMoves.MoveMouseAndWait(innerBody);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"PointerOver"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(outerPicker));
+        });
+
+        pointerMoves.MoveMouseAndWait(outerBody);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"PointerOver"), GetCommonState(outerPicker));
+        });
+
+        pointerMoves.MoveMouseAndWait(outside);
+        RunOnUIThread([&]()
+        {
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(innerPicker));
+            VERIFY_ARE_EQUAL(ref new Platform::String(L"Normal"), GetCommonState(outerPicker));
+        });
+    }
+
     void CalendarDatePickerCoverageIntegrationTests::VerifyPointerCaptureLostCancelsPendingOpen()
     {
         TestCleanupWrapper cleanup;
@@ -497,18 +604,28 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         auto picker = helper.GetCalendarDatePicker();
         auto captureLostCount = std::make_shared<int>(0);
         auto openedCount = std::make_shared<int>(0);
+        auto pointerPressed = std::make_shared<Event>();
+        auto pointerReleased = std::make_shared<Event>();
+        PointerMoveWaiter pointerMoves;
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::CalendarDatePicker, Opened);
 
-        LoadPicker(helper, nullptr);
+        auto rootPanel = LoadPicker(helper, nullptr);
 
         xaml::FrameworkElement^ body = nullptr;
         RunOnUIThread([&]()
         {
+            pointerMoves.Attach(rootPanel);
             body = dynamic_cast<xaml::FrameworkElement^>(helper.GetTemplateChild(L"Background"));
             picker->AddHandler(xaml::UIElement::PointerPressedEvent, ref new xaml_input::PointerEventHandler(
-                [](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
+                [pointerPressed](Platform::Object^ sender, xaml_input::PointerRoutedEventArgs^ args)
             {
                 safe_cast<xaml::UIElement^>(sender)->CapturePointer(args->Pointer);
+                pointerPressed->Set();
+            }), true);
+            picker->AddHandler(xaml::UIElement::PointerReleasedEvent, ref new xaml_input::PointerEventHandler(
+                [pointerReleased](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                pointerReleased->Set();
             }), true);
             picker->AddHandler(xaml::UIElement::PointerCaptureLostEvent, ref new xaml_input::PointerEventHandler(
                 [captureLostCount](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
@@ -536,8 +653,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             }
         });
 
-        TestServices::InputHelper->MoveMouse(body);
+        pointerMoves.MoveMouseAndWait(body);
+        pointerPressed->Reset();
         TestServices::InputHelper->MouseButtonDown(body, 0, 0, MouseButton::Left);
+        pointerPressed->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -555,8 +674,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             VERIFY_ARE_EQUAL(ref new Platform::String(L"PointerOver"), GetCommonState(picker));
         });
 
+        pointerReleased->Reset();
         TestServices::InputHelper->MouseButtonUp(body, 0, 0, MouseButton::Left);
         buttonDown = false;
+        pointerReleased->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
 
         RunOnUIThread([&]()
@@ -586,6 +707,8 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         CalendarDatePickerCoverageMocks::HandlingCalendarDatePicker^ picker = nullptr;
         auto loadedEvent = std::make_shared<Event>();
         auto openedEvent = std::make_shared<Event>();
+        auto enterKeyUp = std::make_shared<Event>();
+        auto pointerReleased = std::make_shared<Event>();
         auto openedCount = std::make_shared<int>(0);
         auto loadedRegistration = CreateSafeEventRegistration(xaml_controls::CalendarDatePicker, Loaded);
         auto openedRegistration = CreateSafeEventRegistration(xaml_controls::CalendarDatePicker, Opened);
@@ -603,6 +726,19 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
                 ++(*openedCount);
                 openedEvent->Set();
             }));
+            picker->AddHandler(xaml::UIElement::KeyUpEvent, ref new xaml_input::KeyEventHandler(
+                [enterKeyUp](Platform::Object^, xaml_input::KeyRoutedEventArgs^ args)
+            {
+                if (args->Key == ::Windows::System::VirtualKey::Enter)
+                {
+                    enterKeyUp->Set();
+                }
+            }), true);
+            picker->AddHandler(xaml::UIElement::PointerReleasedEvent, ref new xaml_input::PointerEventHandler(
+                [pointerReleased](Platform::Object^, xaml_input::PointerRoutedEventArgs^)
+            {
+                pointerReleased->Set();
+            }), true);
             rootPanel->Children->Append(picker);
         });
         loadedEvent->WaitForDefault();
@@ -619,12 +755,16 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         xaml_controls::CalendarDatePicker^ pickerAsBase = picker;
         FocusTestHelper::EnsureFocus(pickerAsBase, xaml::FocusState::Keyboard);
         LOG_OUTPUT(L"Enter that the derived picker already handled doesn't open the calendar.");
+        enterKeyUp->Reset();
         TestServices::KeyboardHelper->PressKeySequence(L"$d$_enter#$u$_enter");
+        enterKeyUp->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]() { VERIFY_IS_FALSE(picker->IsCalendarOpen); });
 
         LOG_OUTPUT(L"A click whose press and release were already handled doesn't open it either.");
+        pointerReleased->Reset();
         TestServices::InputHelper->ClickMouseButton(MouseButton::Left, body);
+        pointerReleased->WaitForDefault();
         TestServices::WindowHelper->WaitForIdle();
         RunOnUIThread([&]()
         {
@@ -790,6 +930,34 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             oldCalendarView = nullptr;
             newCalendarView = nullptr;
         });
+    }
+
+    void CalendarDatePickerCoverageIntegrationTests::VerifyCalendarOpensAfterCalendarViewStyleChange()
+    {
+        TestCleanupWrapper cleanup;
+        CalendarDatePickerHelper helper;
+        auto picker = helper.GetCalendarDatePicker();
+        LoadPicker(helper, nullptr);
+
+        RunOnUIThread([&]()
+        {
+            LOG_OUTPUT(L"Give the loaded picker a CalendarViewStyle that doesn't set the font sizes, unlike the default one.");
+            picker->CalendarViewStyle = ref new xaml::Style(xaml_controls::CalendarView::typeid);
+        });
+
+        OpenCalendar(helper);
+
+        RunOnUIThread([&]()
+        {
+            auto calendarView = GetOpenCalendarView(picker);
+            VERIFY_IS_NOT_NULL(calendarView);
+            if (calendarView)
+            {
+                VERIFY_ARE_EQUAL(20.0, calendarView->DayItemFontSize);
+            }
+        });
+
+        CloseCalendar(helper);
     }
 
 } } } } } }

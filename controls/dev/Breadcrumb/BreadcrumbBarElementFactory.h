@@ -11,13 +11,19 @@ class BreadcrumbElementFactory :
 public:
     ForwardRefToBaseReferenceTracker(ElementFactory)
 
-    BreadcrumbElementFactory();
+    BreadcrumbElementFactory(bool recycleItems = false);
 
     void UserElementFactory(const winrt::IInspectable& newValue);
+    void ClearRecyclePool();
     winrt::UIElement GetElementCore(const winrt::ElementFactoryGetArgs& args) override;
     void RecycleElementCore(const winrt::ElementFactoryRecycleArgs& args) override;
 
 private:
+    // Enough for typical path depths; longer paths create the extra segments.
+    static constexpr uint32_t s_maxRecyclePoolSize{ 16 };
+    const bool m_recycleItems;
+    uint32_t m_recyclePoolSize{};
+    tracker_ref<winrt::RecyclePool> m_recyclePool{ this };
     winrt::IElementFactory m_itemTemplateWrapper{ nullptr };
 };
 

@@ -39,6 +39,8 @@ RefreshVisualizer::RefreshVisualizer()
     __RP_Marker_ClassById(RuntimeProfiler::ProfId_RefreshVisualizer);
 
     SetDefaultStyleKey(this);
+
+    SizeChanged({ this, &RefreshVisualizer::OnSizeChanged });
 }
 
 void RefreshVisualizer::OnApplyTemplate()
@@ -93,7 +95,7 @@ winrt::IRefreshInfoProvider RefreshVisualizer::InfoProvider()
 
 void RefreshVisualizer::InfoProvider(winrt::IRefreshInfoProvider const& value)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, value);
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR, METH_NAME, this, winrt::get_abi(value));
     SetValue(s_InfoProviderProperty, value);
 }
 
@@ -129,7 +131,7 @@ void RefreshVisualizer::OnPropertyChanged(const winrt::DependencyPropertyChanged
 
 void RefreshVisualizer::OnRefreshInfoProviderChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, winrt::get_abi(args.OldValue()), winrt::get_abi(args.NewValue()));
     if (m_refreshInfoProvider)
     {
         m_refreshInfoProvider.get().IsInteractingForRefreshChanged(m_RefreshInfoProvider_InteractingForRefreshChangedToken);
@@ -156,7 +158,13 @@ void RefreshVisualizer::OnRefreshInfoProviderChanged(const winrt::DependencyProp
 
 void RefreshVisualizer::OnOrientationChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_INT_INT, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(
+        nullptr,
+        TRACE_MSG_METH_INT_INT,
+        METH_NAME,
+        this,
+        winrt::unbox_value<winrt::RefreshVisualizerOrientation>(args.OldValue()),
+        winrt::unbox_value<winrt::RefreshVisualizerOrientation>(args.NewValue()));
     m_orientation = Orientation();
     OnOrientationChangedImpl();
     UpdateContent();
@@ -197,7 +205,13 @@ void RefreshVisualizer::OnOrientationChangedImpl()
 
 void RefreshVisualizer::OnStateChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_INT_INT, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(
+        nullptr,
+        TRACE_MSG_METH_INT_INT,
+        METH_NAME,
+        this,
+        winrt::unbox_value<winrt::RefreshVisualizerState>(args.OldValue()),
+        winrt::unbox_value<winrt::RefreshVisualizerState>(args.NewValue()));
     const winrt::RefreshVisualizerState oldstate = m_state;
     m_state = State();
     UpdateContent();
@@ -207,7 +221,7 @@ void RefreshVisualizer::OnStateChanged(const winrt::DependencyPropertyChangedEve
 
 void RefreshVisualizer::OnContentChanged(const winrt::DependencyPropertyChangedEventArgs& args)
 {
-    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, args.OldValue(), args.NewValue());
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH_PTR_PTR, METH_NAME, this, winrt::get_abi(args.OldValue()), winrt::get_abi(args.NewValue()));
     m_content.set(Content());
     OnContentChangedImpl();
     UpdateContent();
@@ -254,6 +268,15 @@ void RefreshVisualizer::OnContentChangedImpl()
     }
 }
 
+void RefreshVisualizer::OnSizeChanged(const winrt::IInspectable& /*sender*/, const winrt::SizeChangedEventArgs& /*args*/)
+{
+    PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
+    if (m_content && m_state == winrt::RefreshVisualizerState::Refreshing)
+    {
+        UpdateRefreshingContentOffset(winrt::ElementCompositionPreview::GetElementVisual(m_content.get()));
+    }
+}
+
 void RefreshVisualizer::UpdateContent()
 {
     PTR_TRACE_INFO(nullptr, TRACE_MSG_METH, METH_NAME, this);
@@ -287,29 +310,33 @@ void RefreshVisualizer::UpdateContent()
         case winrt::RefreshVisualizerState::Refreshing:
             ExecuteExecutingRotationAnimation();
             contentVisual.Opacity(1.0f);
-            if (m_root)
-            {
-                float translationRatio = [this]() {
-                    if (auto&& refreshInfoProvider = m_refreshInfoProvider.get())
-                    {
-                        return (1.0f - (float)(refreshInfoProvider.ExecutionRatio())) * PARALLAX_POSITION_RATIO;
-                    }
-                    return 1.0f;
-                }();
-                translationRatio = IsPullDirectionFar() ? -1.0f * translationRatio : translationRatio;
-                if (IsPullDirectionVertical())
-                {
-                    contentVisual.Properties().InsertVector3(L"Translation", { 0.0f, translationRatio * (float)m_root.get().ActualHeight(), 0.0f });
-                }
-                else
-                {
-                    contentVisual.Properties().InsertVector3(L"Translation", { translationRatio * (float)m_root.get().ActualWidth(), 0.0f, 0.0f });
-                }
-            }
-
+            UpdateRefreshingContentOffset(contentVisual);
             break;
         default:
             MUX_ASSERT(false);
+        }
+    }
+}
+
+void RefreshVisualizer::UpdateRefreshingContentOffset(const winrt::Visual& contentVisual)
+{
+    if (m_root)
+    {
+        float translationRatio = [this]() {
+            if (auto&& refreshInfoProvider = m_refreshInfoProvider.get())
+            {
+                return (1.0f - (float)(refreshInfoProvider.ExecutionRatio())) * PARALLAX_POSITION_RATIO;
+            }
+            return 1.0f;
+        }();
+        translationRatio = IsPullDirectionFar() ? -1.0f * translationRatio : translationRatio;
+        if (IsPullDirectionVertical())
+        {
+            contentVisual.Properties().InsertVector3(L"Translation", { 0.0f, translationRatio * (float)m_root.get().ActualHeight(), 0.0f });
+        }
+        else
+        {
+            contentVisual.Properties().InsertVector3(L"Translation", { translationRatio * (float)m_root.get().ActualWidth(), 0.0f, 0.0f });
         }
     }
 }

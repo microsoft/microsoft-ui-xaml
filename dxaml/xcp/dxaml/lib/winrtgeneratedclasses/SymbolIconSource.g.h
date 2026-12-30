@@ -22,7 +22,7 @@ namespace ctl
     class interface_forwarder< ABI::Microsoft::UI::Xaml::Controls::ISymbolIconSource, impl_type> final
         : public ctl::iinspectable_forwarder_base< ABI::Microsoft::UI::Xaml::Controls::ISymbolIconSource, impl_type>
     {
-        impl_type* This() { return this->This_helper<impl_type>(); }
+        impl_type* This() { return this->template This_helper<impl_type>(); }
         IFACEMETHOD(get_Symbol)(_Out_ ABI::Microsoft::UI::Xaml::Controls::Symbol* pValue) override { return This()->get_Symbol(pValue); }
         IFACEMETHOD(put_Symbol)(ABI::Microsoft::UI::Xaml::Controls::Symbol value) override { return This()->put_Symbol(value); }
     };

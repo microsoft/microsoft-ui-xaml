@@ -20,6 +20,21 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
             ReferenceAssemblyList = new HashSet<string>();
             ReferenceAssemblyGuids = new Dictionary<string, Guid>();
             XamlPerFileInfo = new Dictionary<string, SaveStatePerXamlFile>(StringComparer.InvariantCultureIgnoreCase);
+            PendingOrphanedCode = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        }
+
+        public void AddPendingOrphanedCode(string codePathPrefix, string xamlFile)
+        {
+            HashSet<string> xamlFiles;
+            if (!PendingOrphanedCode.TryGetValue(codePathPrefix, out xamlFiles))
+            {
+                xamlFiles = new HashSet<string>(StringComparer.InvariantCultureIgnoreCase);
+                PendingOrphanedCode.Add(codePathPrefix, xamlFiles);
+            }
+            if (!String.IsNullOrEmpty(xamlFile))
+            {
+                xamlFiles.Add(xamlFile);
+            }
         }
 
         private Queue<XamlFileCodeInfo> _fileCodeInfosToProcess = new Queue<XamlFileCodeInfo>();
@@ -32,6 +47,11 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         public string EnabledXamlOptionalChanges { get; set; }
         public string DisabledXamlOptionalChanges { get; set; }
         public bool? XamlTypeInfoHasMetadataProvider { get; set; }
+        // Set when XAML items were removed and pass 2 hasn't regenerated the type info since.
+        public bool XamlItemRemovalPending { get; set; }
+        // Generated-code path prefixes of removed XAML items whose files haven't all been deleted yet, with the
+        // XAML files they were generated from.
+        public Dictionary<String, HashSet<String>> PendingOrphanedCode { get; private set; }
         public HashSet<String> ReferenceAssemblyList { get; private set; }
         public Dictionary<String, Guid> ReferenceAssemblyGuids { get; private set; }
         public Dictionary<String, SaveStatePerXamlFile> XamlPerFileInfo { get; private set; }
@@ -201,6 +221,10 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
         private const string XMLNAME_EnabledXamlOptionalChanges = "EnabledXamlOptionalChanges";
         private const string XMLNAME_DisabledXamlOptionalChanges = "DisabledXamlOptionalChanges";
         private const string XMLNAME_XamlTypeInfoHasMetadataProvider = "XamlTypeInfoHasMetadataProvider";
+        private const string XMLNAME_XamlItemRemovalPending = "XamlItemRemovalPending";
+        private const string XMLNAME_PendingOrphanedCode = "PendingOrphanedCode";
+        private const string XMLNAME_CodePathPrefix = "CodePathPrefix";
+        private const string XMLNAME_XamlFiles = "XamlFiles";
 
         // ------  private -------------
 
@@ -249,6 +273,27 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
                                             if (Boolean.TryParse(child.InnerText, out hasMetadataProvider))
                                             {
                                                 XamlTypeInfoHasMetadataProvider = hasMetadataProvider;
+                                            }
+                                            break;
+
+                                        case XMLNAME_XamlItemRemovalPending:
+                                            bool removalPending;
+                                            XamlItemRemovalPending = Boolean.TryParse(child.InnerText, out removalPending) && removalPending;
+                                            break;
+
+                                        case XMLNAME_PendingOrphanedCode:
+                                            foreach (XmlNode prefixNode in child.ChildNodes)
+                                            {
+                                                XmlNode pathAttribute = prefixNode.Attributes?.GetNamedItem(XMLNAME_PathName);
+                                                if (prefixNode.Name == XMLNAME_CodePathPrefix && !String.IsNullOrEmpty(pathAttribute?.Value))
+                                                {
+                                                    AddPendingOrphanedCode(pathAttribute.Value, null);
+                                                    string xamlFiles = prefixNode.Attributes.GetNamedItem(XMLNAME_XamlFiles)?.Value;
+                                                    foreach (string xamlFile in (xamlFiles ?? String.Empty).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+                                                    {
+                                                        AddPendingOrphanedCode(pathAttribute.Value, xamlFile);
+                                                    }
+                                                }
                                             }
                                             break;
 
@@ -330,57 +375,80 @@ namespace Microsoft.UI.Xaml.Markup.Compiler
 
         private void SaveFile(string fileName)
         {
-            XmlWriter writer = XmlWriter.Create(fileName);
-            using (writer)
+            AtomicFile.Write(fileName, stream =>
             {
-                writer.WriteStartElement(XMLNAME_XamlCompilerSaveState);
-
-                writer.WriteElementString(XMLNAME_XamlFeatureControlFlags, XamlFeatureControlFlags);
-                writer.WriteElementString(XMLNAME_XamlFeatureControlFlagsPass1, XamlFeatureControlFlagsPass1);
-                writer.WriteElementString(XMLNAME_EnabledXamlOptionalChanges, EnabledXamlOptionalChanges);
-                writer.WriteElementString(XMLNAME_DisabledXamlOptionalChanges, DisabledXamlOptionalChanges);
-                if (XamlTypeInfoHasMetadataProvider.HasValue)
+                using (XmlWriter writer = XmlWriter.Create(stream))
                 {
-                    writer.WriteElementString(XMLNAME_XamlTypeInfoHasMetadataProvider, XamlTypeInfoHasMetadataProvider.Value.ToString());
+                    WriteState(writer);
                 }
+            });
+        }
 
-                // Write: ReferenceAssemblyList
-                writer.WriteStartElement(XMLNAME_ReferenceAssemblyList);
-                if (!String.IsNullOrEmpty(LocalAssemblyName))
-                {
-                    Guid guid;
-                    if (ReferenceAssemblyGuids.TryGetValue(LocalAssemblyName, out guid))
-                    {
-                        writer.WriteStartElement(XMLNAME_LocalAssembly);
-                        writer.WriteAttributeString(XMLNAME_PathName, LocalAssemblyName);
-                        writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
-                        writer.WriteEndElement();
-                    }
-                }
-                foreach (string pathname in ReferenceAssemblyList)
-                {
-                    Guid guid;
-                    if (ReferenceAssemblyGuids.TryGetValue(pathname, out guid))
-                    {
-                        writer.WriteStartElement(XMLNAME_ReferenceAssembly);
-                        writer.WriteAttributeString(XMLNAME_PathName, pathname);
-                        writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
-                        writer.WriteEndElement();
-                    }
-                }
-                writer.WriteEndElement();
+        private void WriteState(XmlWriter writer)
+        {
+            writer.WriteStartElement(XMLNAME_XamlCompilerSaveState);
 
-                // Write: XamlSourceFileDataList
-                writer.WriteStartElement(XMLNAME_XamlSourceFileDataList);
-                foreach (string filename in this.XamlPerFileInfo.Keys)
-                {
-                    SaveStatePerXamlFile perFile = XamlPerFileInfo[filename];
-                    perFile.WriteXmlElement(writer, XMLNAME_XamlSourceFileData);
-                }
-                writer.WriteEndElement();
-
-                writer.WriteEndElement();                
+            writer.WriteElementString(XMLNAME_XamlFeatureControlFlags, XamlFeatureControlFlags);
+            writer.WriteElementString(XMLNAME_XamlFeatureControlFlagsPass1, XamlFeatureControlFlagsPass1);
+            writer.WriteElementString(XMLNAME_EnabledXamlOptionalChanges, EnabledXamlOptionalChanges);
+            writer.WriteElementString(XMLNAME_DisabledXamlOptionalChanges, DisabledXamlOptionalChanges);
+            if (XamlTypeInfoHasMetadataProvider.HasValue)
+            {
+                writer.WriteElementString(XMLNAME_XamlTypeInfoHasMetadataProvider, XamlTypeInfoHasMetadataProvider.Value.ToString());
             }
+            if (XamlItemRemovalPending)
+            {
+                writer.WriteElementString(XMLNAME_XamlItemRemovalPending, XamlItemRemovalPending.ToString());
+            }
+            if (PendingOrphanedCode.Count > 0)
+            {
+                writer.WriteStartElement(XMLNAME_PendingOrphanedCode);
+                foreach (KeyValuePair<string, HashSet<string>> pending in PendingOrphanedCode)
+                {
+                    writer.WriteStartElement(XMLNAME_CodePathPrefix);
+                    writer.WriteAttributeString(XMLNAME_PathName, pending.Key);
+                    writer.WriteAttributeString(XMLNAME_XamlFiles, String.Join(";", pending.Value));
+                    writer.WriteEndElement();
+                }
+                writer.WriteEndElement();
+            }
+
+            // Write: ReferenceAssemblyList
+            writer.WriteStartElement(XMLNAME_ReferenceAssemblyList);
+            if (!String.IsNullOrEmpty(LocalAssemblyName))
+            {
+                Guid guid;
+                if (ReferenceAssemblyGuids.TryGetValue(LocalAssemblyName, out guid))
+                {
+                    writer.WriteStartElement(XMLNAME_LocalAssembly);
+                    writer.WriteAttributeString(XMLNAME_PathName, LocalAssemblyName);
+                    writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
+                    writer.WriteEndElement();
+                }
+            }
+            foreach (string pathname in ReferenceAssemblyList)
+            {
+                Guid guid;
+                if (ReferenceAssemblyGuids.TryGetValue(pathname, out guid))
+                {
+                    writer.WriteStartElement(XMLNAME_ReferenceAssembly);
+                    writer.WriteAttributeString(XMLNAME_PathName, pathname);
+                    writer.WriteAttributeString(XMLNAME_HashGuid, guid.ToString());
+                    writer.WriteEndElement();
+                }
+            }
+            writer.WriteEndElement();
+
+            // Write: XamlSourceFileDataList
+            writer.WriteStartElement(XMLNAME_XamlSourceFileDataList);
+            foreach (string filename in this.XamlPerFileInfo.Keys)
+            {
+                SaveStatePerXamlFile perFile = XamlPerFileInfo[filename];
+                perFile.WriteXmlElement(writer, XMLNAME_XamlSourceFileData);
+            }
+            writer.WriteEndElement();
+
+            writer.WriteEndElement();                
         }
     }
 }

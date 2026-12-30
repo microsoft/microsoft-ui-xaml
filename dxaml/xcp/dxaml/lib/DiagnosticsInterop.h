@@ -81,6 +81,12 @@ namespace Diagnostics
             _In_ VisualMutationType mutationType
         );
 
+        // Removes a root by the handle captured when it was added. Use this when the root can't be
+        // queried anymore, e.g. from the destructor of a composable root whose outer object is gone.
+        void SignalRootRemoved(_In_ InstanceHandle rootHandle);
+
+        static InstanceHandle GetRootHandle(_In_ IInspectable* root);
+
         void OnElementStateChanged(
             VisualElementState state,
             _In_ CDependencyObject* element,

@@ -335,7 +335,9 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
                     continue;
                 }
                 string clickOffset = entries[i].Substring("Scrolling:Click@".Length);
-                for (int j = i + 1; j < entries.Length; j++)
+                // Only the click's own request counts: stop at the next Scrolling event (e.g. a same-position Drag), whose
+                // ScrollToRequested would otherwise mask a missing click request.
+                for (int j = i + 1; j < entries.Length && !entries[j].StartsWith("Scrolling:", StringComparison.Ordinal); j++)
                 {
                     if (entries[j].StartsWith("ScrollTo@", StringComparison.Ordinal))
                     {

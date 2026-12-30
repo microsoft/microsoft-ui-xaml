@@ -61,6 +61,7 @@ namespace MUXControlsTestApp
             scrollButtonStateValue += scrollDecreaseButton.IsEnabled + ";";
 
             ScrollButtonStatus.Text = scrollButtonStateValue;
+            LastClosedTab.Text = e.Tab.Header.ToString();
         }
 
         public void GetFirstItemWidthButton_Click(object sender, RoutedEventArgs e)

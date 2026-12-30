@@ -26,6 +26,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         BEGIN_TEST_METHOD(VerifyOverflowRerendersTextAfterSimulatedDeviceLost)
             TEST_METHOD_PROPERTY(L"Description", L"After a simulated device lost, a RichTextBlockOverflow renders its red overflow text again with the same pixels and still shows the same text range.")
         END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyOverflowRendersWhileItsBrushIsAnimated)
+            TEST_METHOD_PROPERTY(L"Description", L"The color of a brush is animated from red to blue while three RichTextBlockOverflows have it as their FocusVisualPrimaryBrush: one shows text with the same brush and ends up blue, one has no RichTextBlock, and one has a RichTextBlock that is not in the tree.")
+        END_TEST_METHOD()
     };
 
 } } } } } }

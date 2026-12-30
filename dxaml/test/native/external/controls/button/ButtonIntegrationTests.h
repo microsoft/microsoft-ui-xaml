@@ -27,6 +27,7 @@ public:
 
     BEGIN_TEST_METHOD(CanEnterAndLeaveLiveTree)
         TEST_METHOD_PROPERTY(L"Description", L"Validates that we can successfully add/remove a Button from the live tree.")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(CanClickUsingTap)

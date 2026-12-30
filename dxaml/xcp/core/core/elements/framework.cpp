@@ -260,6 +260,8 @@ CFrameworkElement::SetValue(_In_ const SetValueParams& args)
                 }
                 break;
             }
+        default:
+            break;
     }
 
     IFC_RETURN(CUIElement::SetValue(args));
@@ -458,6 +460,8 @@ CFrameworkElement::SetValue(_In_ const SetValueParams& args)
             {
                 UpdateRequiresCompNodeForRoundedCorners();
             }
+            break;
+        default:
             break;
     }
 
@@ -998,6 +1002,8 @@ _Check_return_ HRESULT CFrameworkElement::OnPropertyChanged(_In_ const PropertyC
 
             break;
         }
+        default:
+            break;
     }
 
     return S_OK;
@@ -1296,7 +1302,7 @@ CFrameworkElement::InvokeApplyTemplate(_Out_ BOOLEAN* bAddedVisuals)
 
     IFC_RETURN(ApplyTemplate(fAddedVisuals));
 
-    if (auto visualTree = VisualTree::GetForElementNoRef(pControl))
+    if (VisualTree::GetForElementNoRef(pControl))
     {
         // Create VisualState StateTriggers and perform evaulation to determine initial state,
         // if we're in the visual tree (since we need it to get our qualifier context).

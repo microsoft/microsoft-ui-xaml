@@ -118,6 +118,16 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests
         }
 
         [TestMethod]
+        public void VerifyMenuBarClassName()
+        {
+            using (var setup = new TestSetupHelper("MenuBar Tests"))
+            {
+                Verify.AreEqual("Microsoft.UI.Xaml.Controls.MenuBar", FindElement.ById("SizedMenuBar").ClassName,
+                    "UI Automation must get the class name of MenuBar.");
+            }
+        }
+
+        [TestMethod]
         public void KeyboardNavigationWithArrowKeysTest()
         {
             if (PlatformConfiguration.IsDevice(DeviceType.Phone))
