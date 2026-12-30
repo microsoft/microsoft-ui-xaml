@@ -596,9 +596,13 @@ public static partial class SessionFile
                         OR (v.type IN ('integer', 'real') AND v.value = $number)
                         OR ($unsigned IS NOT NULL AND v.type = 'integer' AND (d.Payload -> v.key) = $unsigned)))
             """, [.. scope.Parameters, ("$bucket", bucket),
-                ("$like", filter is null ? null : $"%{filter.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_")}%"),
-                ("$number", number), ("$unsigned", unsigned is > long.MaxValue ? unsigned.Value.ToString(CultureInfo.InvariantCulture) : null)]);
+                ("$like", ContainsPattern(filter)), ("$number", number),
+                ("$unsigned", unsigned is > long.MaxValue ? unsigned.Value.ToString(CultureInfo.InvariantCulture) : null)]);
     }
+
+    // The LIKE pattern (with ESCAPE '\') of the texts that contain a text. Null when there is none.
+    private static string? ContainsPattern(string? text) => string.IsNullOrWhiteSpace(text) ? null
+        : $"%{text.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_")}%";
 
     // Runs a query whose columns are Qpc, ThreadId, TypeId, Payload and then any others, which the sink reads from the
     // reader along with each event.

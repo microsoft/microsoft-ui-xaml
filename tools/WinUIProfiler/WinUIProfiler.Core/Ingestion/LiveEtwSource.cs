@@ -41,17 +41,21 @@ public sealed class LiveEtwSource : IDisposable
     private bool disposed;
 
     private LiveEtwSource(TraceEventSession session, IReadOnlyList<MarkerProviderSettings> markers, bool direct3DEnabled,
-        bool directCompositionEnabled, bool gpuMemoryEnabled)
+        bool directCompositionEnabled, bool gpuMemoryEnabled, bool imagesEnabled)
     {
         this.session = session;
         this.markers = markers;
         this.direct3DEnabled = direct3DEnabled;
         this.directCompositionEnabled = directCompositionEnabled;
         this.gpuMemoryEnabled = gpuMemoryEnabled;
+        ImagesEnabled = imagesEnabled;
         reader = new(Read) { IsBackground = true, Name = "WinUIProfiler ETW reader" };
     }
 
     public Exception? Failure { get; private set; }
+
+    // Whether the session reads the processes' image loads and unloads.
+    public bool ImagesEnabled { get; }
 
     // Events ETW dropped because its buffers were full. Still readable after Dispose.
     public int EventsLost
@@ -179,8 +183,8 @@ public sealed class LiveEtwSource : IDisposable
             var graphics = EnableProviders(session, options, launcherOptions, enabled);
             var gpuMemoryEnabled = EnableGpuMemory(session);
             EnableFocus(session);
-            EnableImages(session, enabled);
-            return new(session, enabled, graphics.Direct3D, graphics.DirectComposition, gpuMemoryEnabled);
+            var imagesEnabled = EnableImages(session, enabled);
+            return new(session, enabled, graphics.Direct3D, graphics.DirectComposition, gpuMemoryEnabled, imagesEnabled);
         }
         catch
         {
@@ -304,7 +308,7 @@ public sealed class LiveEtwSource : IDisposable
         }
     }
 
-    private static void EnableImages(TraceEventSession session, IReadOnlyList<MarkerProviderSettings> markers)
+    private static bool EnableImages(TraceEventSession session, IReadOnlyList<MarkerProviderSettings> markers)
     {
         try
         {
@@ -312,10 +316,12 @@ public sealed class LiveEtwSource : IDisposable
             var (level, keywords, eventIds) = ImageSettings(markers);
             session.EnableProvider(XamlProviders.KernelProcess, (TraceEventLevel)level, keywords,
                 eventIds is null ? null : new TraceEventProviderOptions { EventIDsToEnable = [.. eventIds] });
+            return true;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             Trace.TraceWarning($"Could not enable the kernel's image load and unload events: {error.Message}");
+            return false;
         }
     }
 

@@ -11,7 +11,9 @@ namespace WinUIProfiler.Engine.Ingestion;
 // without the kernel's events has none.
 internal sealed class TraceKernelFlags
 {
-    // EVENT_TRACE_FLAG_MEMORY_HARD_FAULTS (evntrace.h). The first group mask holds these flags.
+    // EVENT_TRACE_FLAG_IMAGE_LOAD and EVENT_TRACE_FLAG_MEMORY_HARD_FAULTS (evntrace.h). The first group mask holds these
+    // flags.
+    private const int Images = 0x4;
     private const int HardFaults = 0x2000;
 
     private int flags;
@@ -26,6 +28,8 @@ internal sealed class TraceKernelFlags
     internal TraceKernelFlags()
     {
     }
+
+    internal bool ImagesRecorded => (flags & Images) != 0;
 
     internal bool HardFaultsRecorded => (flags & HardFaults) != 0;
 

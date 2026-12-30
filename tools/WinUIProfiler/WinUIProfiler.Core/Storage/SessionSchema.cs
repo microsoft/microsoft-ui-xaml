@@ -42,7 +42,8 @@ internal static class SessionSchema
             LauncherName TEXT,         -- its executable name without .exe, when known
             CpuDatabaseVersion INTEGER, -- null without CPU data; otherwise the required .sqlite.cpu companion version
             HardFaultCaptureEnabled INTEGER NOT NULL DEFAULT 0,
-            TraceStartQpc INTEGER);    -- when a recorded trace's recording started: a process created before was running already
+            TraceStartQpc INTEGER,     -- when a recorded trace's recording started: a process created before was running already
+            ImageCaptureEnabled INTEGER NOT NULL DEFAULT 0); -- 1 when image loads were recorded: a session without one had none
         CREATE TABLE ProcessMetricInfo (
             Id INTEGER PRIMARY KEY CHECK (Id = 1),
             ProcessId INTEGER NOT NULL,

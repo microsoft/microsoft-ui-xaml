@@ -42,8 +42,11 @@ internal static class TraceLaunchTests
     private static void KernelFlags()
     {
         var flags = new TraceKernelFlags();
+        flags.Add(0x01000003);
+        Check(!flags.ImagesRecorded, "Process, thread and sampling events alone must not count as image loads.");
         flags.Add(0x01000007);
         flags.Add(0);
+        Check(flags.ImagesRecorded, "The image load flag must count, whatever a later event says.");
         Check(!flags.HardFaultsRecorded, "Process, thread, image and sampling events alone must not count as hard faults.");
         flags.Add(0x2000);
         flags.Add(0);

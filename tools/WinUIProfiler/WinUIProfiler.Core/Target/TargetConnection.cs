@@ -423,6 +423,7 @@ public sealed class TargetConnection : IAsyncDisposable
                 // The launcher's events from the launcher providers are the launch's too.
                 etw.StartReading(identities, launcher?.ProcessId, recordings.Post);
             }
+            if (etw.ImagesEnabled) recordings.MarkImageCaptureEnabled();
             StartCpuSampling(recordings);
             SaveStartupRecordings("Recording");
         }

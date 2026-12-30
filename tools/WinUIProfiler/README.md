@@ -277,16 +277,18 @@ imported ETL. It reads the session SQLite file's `DllLoads` view. `LoadTimeMs` i
 the image mapping timestamp relative to the recording start, not a load duration.
 `FaultCount` counts retained hard page faults within that mapping's address range
 and observed lifetime. Live hard-fault capture requires administrator rights; an
-ETL must include kernel hard-fault events. A live recording with hard-fault capture
-enabled shows zero when no faults were observed for a DLL. A dash means capture
-was unavailable or could not be confirmed. DLLs already loaded before capture are not listed.
+ETL must include kernel hard-fault events. A recording with hard-fault capture
+enabled, live or from an ETL, shows zero when no faults were observed for a DLL. A
+dash means capture was unavailable or could not be confirmed. DLLs already loaded
+before capture are not listed.
 The writer indexes image events in `DllImageEvents` and hard faults in `HardFaults`,
 so the view reads in time proportional to the matching rows. When an image is seen
 from both the Kernel-Process and classic kernel image sources, the classic row is
 kept for that mapping; mappings seen by only one source are kept as they are. A hard
 fault whose thread's process is not yet known is held until the thread is identified.
 Kernel image, process and memory events are excluded from region event lists.
-The CLI's `record` command also stores DLL loads for the selected process from an ETL.
+The CLI's `record` command also stores DLL loads for the selected process from an ETL,
+and its `dlls` command lists a session's.
 
 Run the event compatibility, DirectX capture/storage and snapshot resource regression checks from this directory:
 
@@ -996,7 +998,7 @@ recorded-ETL replay remains supported as before.
 
 | Table | Contents |
 | --- | --- |
-| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `TraceStartQpc` is when its recording started, and `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events or `record` was given the creation time, which `ProcessCreatedUtc` then holds. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or for a trace, the parent the kernel's event for the process's creation names, or the launcher `record` was given. `HardFaultCaptureEnabled` is 1 when hard page faults were recorded, which for a trace its own kernel events say |
+| `SessionInfo` | One row: the process, source (live or trace), coverage, time zero and QPC frequency, size limit, how and when the session ended, events lost by ETW and dropped by the profiler. For a live session, `StartedUtc` and `StartedQpc` are read together, which places the process's creation time on the event clock. For a trace, `TraceStartQpc` is when its recording started, and `ProcessStartQpc` is the process's creation, when the trace has the kernel's process events or `record` was given the creation time, which `ProcessCreatedUtc` then holds. `LauncherProcessId` and `LauncherName` are the process that created it, when known: its parent for a launch from the app, such as the profiler, or for a trace, the parent the kernel's event for the process's creation names, or the launcher `record` was given. `HardFaultCaptureEnabled` is 1 when hard page faults were recorded, and `ImageCaptureEnabled` when image loads were, which for a trace its own kernel events say |
 | `EventTypes` | One row per provider, event name, opcode, original ETW ID/version, field layout and kind: the field names and their .NET types, such as `Int64,Int32,String,Boolean`, and `TraceLogging`, 1 for a TraceLogging event and 0 for a manifest event. `ProviderName` and `ProviderId` are the ETW provider's name and GUID; `Provider` is `Marker` for a provider of the marker configuration. `EventId` and `Version` retain the original ETW identity, independently of the database-local `TypeId`; they are null when unknown. `Launcher` is 1 for an event of the launcher (see [Launcher milestones](#launcher-milestones)), and 0 for the app's |
 | `Events` | One row per event: `Seq` (arrival order), `Qpc`, thread, `TypeId` (its row in `EventTypes`), and the field values as a JSON array in field order |
 | `Objects` | One row per UI element or composition visual the events mention: `Kind` (`Element` or `Visual`), address, type, and an element's `x:Name` or a visual's owner element label (see below) |
@@ -1725,6 +1727,7 @@ $cli = '.\WinUIProfiler.Cli\bin\Release\net10.0\WinUIProfiler.Cli.exe'
 & $cli launch session.sqlite                   # the same, from a session file
 & $cli symbolize session.sqlite --symbol-path <path> [--force]   # names the functions in the CPU call stacks
 & $cli cpu session.sqlite [--thread <tid>] [--top 30] [--json]   # the hottest functions, per thread and in all
+& $cli dlls session.sqlite [--from-ms 0] [--to-ms 500] [--filter xaml] [--sort faults]   # the DLLs the process loaded, with their hard page faults
 ```
 
 All these commands accept `--json`, including full event fields for `dump`,
@@ -1760,6 +1763,18 @@ complete fields, object mentions, and pagination metadata; use each mention's
 all matches. `dump`, `timeline`, and `frames --frame` also accept `--offset`
 and `--count`; without them their original limits are unchanged. `dump` accepts
 either the existing `--max` or `--count`, not both.
+
+`dlls` lists the DLLs that the process loaded during the recording, as the
+**Dlls** tab does: each one's path, when it was mapped (`LoadMilliseconds`) and
+the hard page faults in it (`HardFaults`, null when they weren't recorded). They
+are in the order of their loads; `--sort faults` puts the ones with the most
+hard faults first. `--from-ms` and `--to-ms` keep the loads in a part of the
+recording, and `--filter` the paths that contain a text. A trace has DLL loads
+only when the kernel's image load events were recorded, as by WPR's profiles.
+In one without them, such as the `logman` trace above, `Recorded` is false: the
+empty list then doesn't mean that no DLL was loaded. `Note` says so, and also
+when earlier loads are missing, as in a recording of a process that was running
+already.
 
 `info` reports coverage, recording state, retained event bounds, and ETW loss
 and profiler drops separately. Queries can read a SQLite session while the

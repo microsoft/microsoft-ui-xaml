@@ -2,6 +2,7 @@
 // Licensed under the MIT License. See LICENSE in the project root for license information.
 
 using System.Globalization;
+using WinUIProfiler.Engine.Storage;
 
 namespace WinUIProfiler.Cli;
 
@@ -78,4 +79,17 @@ internal sealed class CommandArguments
         Get(name) is not { } text ? defaultValue
             : int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) && value >= min && value <= max
                 ? value : throw new ArgumentException($"{name} must be an integer between {min} and {max}.");
+
+    internal double? Number(string name) =>
+        Get(name) is not { } text ? null
+            : double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value)
+                ? value : throw new ArgumentException($"{name} must be a number.");
+
+    // The part of a recording that --from-ms and --to-ms select, both in milliseconds from its start.
+    internal SessionTimeRange TimeRange()
+    {
+        var range = new SessionTimeRange(Number("--from-ms"), Number("--to-ms"));
+        return range.FromMilliseconds > range.ToMilliseconds
+            ? throw new ArgumentException("--from-ms must not be later than --to-ms.") : range;
+    }
 }

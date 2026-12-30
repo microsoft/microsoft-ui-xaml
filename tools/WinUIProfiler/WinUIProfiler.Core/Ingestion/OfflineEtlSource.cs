@@ -9,8 +9,10 @@ using WinUIProfiler.Engine.Storage;
 
 namespace WinUIProfiler.Engine.Ingestion;
 
-// HardFaultsRecorded is whether the kernel was asked to record hard page faults in the trace (every process's).
-public sealed record EtlReadResult(long EventsDelivered, int EventsLost, TimeSpan SessionDuration, bool HardFaultsRecorded = false);
+// HardFaultsRecorded and ImagesRecorded are whether the kernel was asked to record hard page faults and image loads in the
+// trace (every process's).
+public sealed record EtlReadResult(long EventsDelivered, int EventsLost, TimeSpan SessionDuration, bool HardFaultsRecorded = false,
+    bool ImagesRecorded = false);
 
 // A process with XAML events in a trace. Name is its executable's name without .exe, from the trace's kernel process
 // events; null when the trace has none, as in a trace recorded with logman. The times are the trace times of its first
@@ -241,7 +243,8 @@ public static class OfflineEtlSource
             cpuSamples!.SetCpuSampling(sampling, StackSampleCollector.TraceNote(sampling));
         }
 
-        return new(delivered, source.EventsLost, source.SessionDuration, kernelFlags?.HardFaultsRecorded ?? false);
+        return new(delivered, source.EventsLost, source.SessionDuration, kernelFlags?.HardFaultsRecorded ?? false,
+            kernelFlags?.ImagesRecorded ?? false);
     }
 
     internal sealed class ProcessTally(int processId, string? name, double firstMilliseconds)

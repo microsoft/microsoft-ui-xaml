@@ -127,6 +127,14 @@ internal sealed class ProcessRecordingGroup : IDisposable
         }
     }
 
+    internal void MarkImageCaptureEnabled()
+    {
+        foreach (var recording in recordings.Values)
+        {
+            recording.Writer?.MarkImageCaptureEnabled();
+        }
+    }
+
     // Stores a live CPU sample in its process's session file, on any thread. It doesn't wait for the writer, which
     // counts the sample as dropped when its queue is full.
     internal void PostSample(CompletedSample sample)

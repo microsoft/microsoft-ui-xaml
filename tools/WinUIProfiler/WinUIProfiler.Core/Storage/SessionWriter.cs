@@ -383,7 +383,10 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         Interlocked.Exchange(ref cpuSampling, new(summary, note));
 
     // The recording has the process's hard page faults, so a DLL without one had none.
-    public void MarkHardFaultCaptureEnabled() => queue.Add(new(0, null, null, HardFaultCaptureEnabled: true));
+    public void MarkHardFaultCaptureEnabled() => queue.Add(new(0, null, null, EnabledCapture: "HardFaultCaptureEnabled"));
+
+    // The recording has the process's image loads, so without one it loaded none.
+    public void MarkImageCaptureEnabled() => queue.Add(new(0, null, null, EnabledCapture: "ImageCaptureEnabled"));
 
     // The four-per-second process readings share the bounded writer queue. Unlike kernel stack sampling,
     // they wait for space rather than silently losing readings when the event writer is behind.
@@ -450,8 +453,9 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
         internal TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
+    // EnabledCapture is the SessionInfo column of a kind of event the recording has.
     private readonly record struct QueueItem(long Sequence, ProfilerEvent? Event, CompletedSample? Sample,
-        SnapshotWrite? Snapshot = null, bool HardFaultCaptureEnabled = false, MetricReading? Metric = null);
+        SnapshotWrite? Snapshot = null, string? EnabledCapture = null, MetricReading? Metric = null);
 
     // For a recorded trace: when the process was created, and its launcher. Stored with the next batch of events, or when
     // the file is closed; a later call replaces it. The process's name is stored only when the session has none, and an
@@ -521,9 +525,9 @@ public sealed class SessionWriter : IEventProcessor, IDisposable
 
         void Add(QueueItem item)
         {
-            if (item.HardFaultCaptureEnabled)
+            if (item.EnabledCapture is { } column)
             {
-                Sql.Execute(connection, "UPDATE SessionInfo SET HardFaultCaptureEnabled = 1");
+                Sql.Execute(connection, $"UPDATE SessionInfo SET {column} = 1");
             }
             else if (item.Snapshot is { } snapshot)
             {

@@ -76,6 +76,7 @@ internal static class DllRecordingTests
         HeldFaults();
         KernelProcessMarker();
         Console.WriteLine("Passed: live and saved DLL loads, hard-fault attribution, and older session compatibility.");
+        DllCommandTests.Run();
     }
 
     private static string NewPath() => Path.Combine(Path.GetTempPath(), $"WinUIProfiler-Dlls-{Guid.NewGuid():N}.sqlite");

@@ -46,6 +46,8 @@ internal static partial class CliApplication
                                                  [--element <address>] [--object <id>] [--surface <address>]
                                                  [--texture <address>] [--texture-object <id>]
                                                  [--offset <count>] [--count <count>] [--json]
+          WinUIProfiler.Cli dlls <session.sqlite> [--from-ms <ms>] [--to-ms <ms>] [--filter <text>] [--sort time|faults]
+                                                  [--offset <count>] [--count <count>] [--json]
           WinUIProfiler.Cli animations <session.sqlite> [--storyboard <id>] [--json]
           WinUIProfiler.Cli latency <trace.etl | session.sqlite> [--pid <pid>] [--interval <id>] [--json]
           WinUIProfiler.Cli compare-runs <session.sqlite> --list [--json]
@@ -96,6 +98,11 @@ internal static partial class CliApplication
                      one row per texture with the elements that share it. --element and --surface take an address,
                      --object an object ID from 'objects', --texture an address and --texture-object a texture's
                      TextureGraphicsObjectId. --count defaults to 1000; 0 reads all.
+          dlls       Lists the DLLs the process loaded during the recording, when each was loaded and its hard page
+                     faults (reads of the DLL from the disk), when the recording has them. --sort orders them by load
+                     time (the default) or by faults, --filter keeps the paths that contain <text>, and --from-ms and
+                     --to-ms keep the loads in a part of the recording, in milliseconds from its start. --count
+                     defaults to 1000; 0 reads all.
           animations Lists the storyboards running at the end of the recording (ActiveStoryboards), longest running
                      first, with the timelines in each, from the runtime's StoryboardActivity and AnimationActivity
                      bookkeeping. They are candidates to investigate: the bookkeeping doesn't record which storyboard
@@ -201,6 +208,11 @@ internal static partial class CliApplication
         if (args.Length > 0 && args[0] == "gpu")
         {
             return Gpu(args, output, error, cancellationToken);
+        }
+
+        if (args.Length > 0 && args[0] == "dlls")
+        {
+            return Dlls(args, output, error, cancellationToken);
         }
 
         if (args.Length > 0 && args[0] == "animations")
@@ -798,6 +810,11 @@ internal static partial class CliApplication
 
                 writer.Process(++sequence, profilerEvent);
             }, writer.SetProcessStart, cancellationToken, cpuSamples ? writer : null, dllEvents: true, launch);
+            if (result.ImagesRecorded)
+            {
+                writer.MarkImageCaptureEnabled();
+            }
+
             if (result.HardFaultsRecorded)
             {
                 writer.MarkHardFaultCaptureEnabled();

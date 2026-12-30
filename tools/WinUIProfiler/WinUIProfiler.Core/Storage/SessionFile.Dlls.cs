@@ -5,6 +5,17 @@ namespace WinUIProfiler.Engine.Storage;
 
 public sealed record SessionDllLoad(long Sequence, double? LoadTimeMilliseconds, long? FaultCount, string DllPath);
 
+public enum DllLoadOrder
+{
+    Time,
+    Faults
+}
+
+// A page of the DLL loads a query matches, and how many it matches. Recorded is whether the recording has the process's
+// image loads: without them, no loads means nothing is known. Outdated is whether the file predates DLL loads.
+public sealed record DllLoadPage(SessionFileInfo Session, bool Recorded, bool Outdated, IReadOnlyList<SessionDllLoad> Loads,
+    long Total);
+
 public static partial class SessionFile
 {
     // Changes whenever DllLoads can: a DLL event is stored or trimmed, or hard fault capture starts. Null when the
@@ -55,5 +66,57 @@ public static partial class SessionFile
 
         SessionQueries.Report(command, loads.Count);
         return loads;
+    }
+
+    // Reads a page of the DLL loads in a part of the recording (a count of 0 reads them all), by time or with the most hard
+    // faults first. A filter keeps the paths that contain its text, case-insensitively.
+    public static DllLoadPage ReadDllLoads(string path, SessionTimeRange range, string? filter = null,
+        DllLoadOrder order = DllLoadOrder.Time, int offset = 0, int count = 0)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        using var connection = Open(path);
+        using var transaction = connection.BeginTransaction(deferred: true);
+        var (info, frequency, startQpc) = ReadSession(connection, transaction);
+        if (!HasView(connection, transaction, "DllLoads"))
+        {
+            return new(info, Recorded: false, Outdated: true, [], 0);
+        }
+
+        // An older file doesn't say whether image loads were recorded; one stored shows they were.
+        var enabled = HasColumn(connection, transaction, "SessionInfo", "ImageCaptureEnabled")
+            ? "(SELECT ImageCaptureEnabled FROM SessionInfo)" : "0";
+        if (Sql.Scalar(connection, $"SELECT {enabled} OR EXISTS (SELECT 1 FROM DllImageEvents)", transaction) == 0)
+        {
+            return new(info, Recorded: false, Outdated: false, [], 0);
+        }
+
+        var (first, last) = range.ToQpc(startQpc.GetValueOrDefault(), frequency);
+        const string where = @"WHERE Qpc BETWEEN $first AND $last AND ($like IS NULL OR DllPath LIKE $like ESCAPE '\')";
+        (string, object?)[] parameters = [("$first", first), ("$last", last), ("$like", ContainsPattern(filter))];
+        long total;
+        using (var command = Command(connection, transaction, $"SELECT COUNT(*) FROM DllLoads {where}", parameters))
+        {
+            total = (long)command.ExecuteScalar()!;
+            SessionQueries.Report(command, 1);
+        }
+
+        var loads = new List<SessionDllLoad>();
+        using (var command = Command(connection, transaction, $"""
+            SELECT Seq, LoadTimeMs, FaultCount, DllPath FROM DllLoads {where}
+            ORDER BY {(order == DllLoadOrder.Faults ? "FaultCount DESC NULLS LAST, " : "")}Qpc, Seq
+            LIMIT $count OFFSET $offset
+            """, [.. parameters, ("$count", count == 0 ? -1 : count), ("$offset", offset)]))
+        {
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                loads.Add(new(reader.GetInt64(0), NullableDouble(reader, 1), NullableInt64(reader, 2), reader.GetString(3)));
+            }
+
+            SessionQueries.Report(command, loads.Count);
+        }
+
+        return new(info, Recorded: true, Outdated: false, loads, total);
     }
 }

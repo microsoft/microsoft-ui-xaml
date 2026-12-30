@@ -433,6 +433,11 @@ public sealed class TraceReplay : IAsyncDisposable
         {
             var sampling = stacks.Summary;
             writer.SetCpuSampling(sampling, StackSampleCollector.TraceNote(sampling));
+            if (kernelFlags.ImagesRecorded)
+            {
+                writer.MarkImageCaptureEnabled();
+            }
+
             if (kernelFlags.HardFaultsRecorded)
             {
                 writer.MarkHardFaultCaptureEnabled();
