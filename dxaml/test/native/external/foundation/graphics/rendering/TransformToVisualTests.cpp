@@ -90,8 +90,74 @@ void TransformToVisualTests::TransformToVisual_Siblings()
     wh->WaitForIdle();
 }
 
+namespace
+{
+    // Logs the stack of access violations on any thread while it is in scope. Exceptions are still handled as before.
+    class AccessViolationLogger
+    {
+    public:
+        AccessViolationLogger()
+        {
+            s_logged = 0;
+            m_handler = ::AddVectoredExceptionHandler(TRUE, OnException);
+            VERIFY_IS_NOT_NULL(m_handler);
+        }
+
+        ~AccessViolationLogger()
+        {
+            ::RemoveVectoredExceptionHandler(m_handler);
+        }
+
+        AccessViolationLogger(const AccessViolationLogger&) = delete;
+        AccessViolationLogger& operator=(const AccessViolationLogger&) = delete;
+
+    private:
+        static LONG CALLBACK OnException(EXCEPTION_POINTERS* exception)
+        {
+            const auto record = exception->ExceptionRecord;
+            // A second access violation can come from the logging itself, so log only a few.
+            if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && ::InterlockedIncrement(&s_logged) <= 3)
+            {
+                LOG_OUTPUT(L"Access violation on thread %u, access type %u, address 0x%p", ::GetCurrentThreadId(),
+                    static_cast<unsigned int>(record->ExceptionInformation[0]), reinterpret_cast<void*>(record->ExceptionInformation[1]));
+                LogAddress(record->ExceptionAddress);
+
+                void* frames[62] = {};
+                const USHORT count = ::RtlCaptureStackBackTrace(0, ARRAYSIZE(frames), frames, nullptr);
+                for (USHORT i = 0; i < count; ++i)
+                {
+                    LogAddress(frames[i]);
+                }
+            }
+            return EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        static void LogAddress(void* address)
+        {
+            HMODULE module = nullptr;
+            wchar_t path[MAX_PATH] = L"";
+            if (::GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                static_cast<LPCWSTR>(address), &module))
+            {
+                ::GetModuleFileNameW(module, path, ARRAYSIZE(path));
+            }
+            const wchar_t* name = wcsrchr(path, L'\\');
+            LOG_OUTPUT(L"    %s+0x%Ix", name ? name + 1 : L"unknown", reinterpret_cast<UINT_PTR>(address) - reinterpret_cast<UINT_PTR>(module));
+        }
+
+        static long s_logged;
+        void* m_handler = nullptr;
+    };
+
+    long AccessViolationLogger::s_logged = 0;
+}
+
 void TransformToVisualTests::BasicTestOnHighDPI()
 {
+    // On Windows 11 23H2 the test host sometimes ends with an access violation after the checks, while the DPI is restored
+    // or the page is cleaned up, and CI keeps no crash dump of it.
+    AccessViolationLogger accessViolationLogger;
+
     TestCleanupWrapper cleanup;
     const auto& wh = TestServices::WindowHelper;
 
