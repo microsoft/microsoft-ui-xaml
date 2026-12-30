@@ -1746,6 +1746,12 @@ extern const MetaDataType c_aTypes[KnownTypeCount] =
         KnownTypeIndex::DependencyObject, // Base index name
         static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::HasTypeConverter) | static_cast<UINT>(MetaDataTypeInfoFlags::IsValueType)), // Type flags
     },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        KnownTypeIndex::ThumbButtonInfo, // Index name
+        KnownTypeIndex::DependencyObject, // Base index name
+        static_cast<MetaDataTypeInfoFlags>(static_cast<UINT>(MetaDataTypeInfoFlags::IsPublic) | static_cast<UINT>(MetaDataTypeInfoFlags::ExecutedClassConstructor) | static_cast<UINT>(MetaDataTypeInfoFlags::IsConstructible) | static_cast<UINT>(MetaDataTypeInfoFlags::RequiresPeerActivation)), // Type flags
+    },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
     {
         KnownTypeIndex::Timeline, // Index name
@@ -7779,6 +7785,12 @@ extern const MetaDataTypeNameInfo c_aTypeNameInfos[KnownTypeCount] =
     {
         XSTRING_PTR_STORAGE(L"Thickness"), // Name
         XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.Thickness"), // Full name
+        KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        XSTRING_PTR_STORAGE(L"ThumbButtonInfo"), // Name
+        XSTRING_PTR_STORAGE(L"Microsoft.UI.Xaml.ThumbButtonInfo"), // Full name
         KnownNamespaceIndex::Microsoft_UI_Xaml, // Declaring namespace index
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
@@ -14623,6 +14635,15 @@ extern const MetaDataTypeProperties c_aTypeProperties[KnownTypeCount] =
         0, // First object property = UnknownObject.UnknownProperty
         12, // Property slot count
     },
+    // Microsoft.UI.Xaml.ThumbButtonInfo
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Command, // First property
+        KnownPropertyIndex::UnknownType_UnknownProperty, // Content property
+        0, // First enter property = UnknownObject.UnknownProperty
+        0, // First render property = UnknownObject.UnknownProperty
+        0, // First object property = UnknownObject.UnknownProperty
+        17, // Property slot count
+    },
     // Microsoft.UI.Xaml.Media.Animation.Timeline
     {
         KnownPropertyIndex::Timeline_AutoReverse, // First property
@@ -21336,6 +21357,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
     GUID{} /*GUID_NULL*/,
     GUID{} /*GUID_NULL*/,
     __uuidof(ABI::Windows::Foundation::IReference<ABI::Microsoft::UI::Xaml::Thickness>),
+    __uuidof(ABI::Microsoft::UI::Xaml::IThumbButtonInfo),
     __uuidof(ABI::Microsoft::UI::Xaml::Media::Animation::ITimeline),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerSelectedValueChangedEventArgs),
     __uuidof(ABI::Microsoft::UI::Xaml::Controls::ITimePickerValueChangedEventArgs),
@@ -22075,7 +22097,7 @@ extern constexpr IID c_aTypeUUIDs[KnownTypeCount] =
 };
 
 // Types that can be referenced from XAML.
-extern const MetaDataTypeName c_aTypeNames[947] =
+extern const MetaDataTypeName c_aTypeNames[948] =
 {
     { KnownTypeIndex::UnknownType },
     { KnownTypeIndex::Hub },
@@ -22422,6 +22444,7 @@ extern const MetaDataTypeName c_aTypeNames[947] =
     { KnownTypeIndex::TextDecorations },
     { KnownTypeIndex::TextHighlighter },
     { KnownTypeIndex::TextHintingMode },
+    { KnownTypeIndex::ThumbButtonInfo },
     { KnownTypeIndex::WriteableBitmap },
     { KnownTypeIndex::ApplicationTheme },
     { KnownTypeIndex::AutomationEvents },
@@ -25964,6 +25987,78 @@ extern const MetaDataProperty c_aProperties[KnownPropertyCount] =
         KnownTypeIndex::Thickness, // Declaring type
         KnownTypeIndex::Thickness, // Target type
         static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::StoreDoubleAsFloat)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Command
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Command, // Index name
+        KnownTypeIndex::ICommand, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.CommandParameter
+    {
+        KnownPropertyIndex::ThumbButtonInfo_CommandParameter, // Index name
+        KnownTypeIndex::Object, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Description
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Description, // Index name
+        KnownTypeIndex::String, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.DismissWhenClicked
+    {
+        KnownPropertyIndex::ThumbButtonInfo_DismissWhenClicked, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.ImageSource
+    {
+        KnownPropertyIndex::ThumbButtonInfo_ImageSource, // Index name
+        KnownTypeIndex::ImageSource, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsVisualTreeProperty)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsBackgroundVisible
+    {
+        KnownPropertyIndex::ThumbButtonInfo_IsBackgroundVisible, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsEnabled
+    {
+        KnownPropertyIndex::ThumbButtonInfo_IsEnabled, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.IsInteractive
+    {
+        KnownPropertyIndex::ThumbButtonInfo_IsInteractive, // Index name
+        KnownTypeIndex::Boolean, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
+    },
+    // Microsoft.UI.Xaml.ThumbButtonInfo.Visibility
+    {
+        KnownPropertyIndex::ThumbButtonInfo_Visibility, // Index name
+        KnownTypeIndex::Visibility, // Property type
+        KnownTypeIndex::ThumbButtonInfo, // Declaring type
+        KnownTypeIndex::ThumbButtonInfo, // Target type
+        static_cast<MetaDataPropertyInfoFlags>(static_cast<UINT>(MetaDataPropertyInfoFlags::IsSparse) | static_cast<UINT>(MetaDataPropertyInfoFlags::IsPublic)), // Property flags
     },
     // Microsoft.UI.Xaml.Media.Animation.Timeline.AutoReverse
     {
@@ -39177,6 +39272,15 @@ extern const KnownPropertyIndex c_aNextProperty[KnownPropertyCount] =
     KnownPropertyIndex::Thickness_Right, // Thickness_Left
     KnownPropertyIndex::Thickness_Top, // Thickness_Right
     KnownPropertyIndex::DependencyObject_Column, // Thickness_Top
+    KnownPropertyIndex::ThumbButtonInfo_CommandParameter, // ThumbButtonInfo_Command
+    KnownPropertyIndex::ThumbButtonInfo_Description, // ThumbButtonInfo_CommandParameter
+    KnownPropertyIndex::ThumbButtonInfo_DismissWhenClicked, // ThumbButtonInfo_Description
+    KnownPropertyIndex::ThumbButtonInfo_ImageSource, // ThumbButtonInfo_DismissWhenClicked
+    KnownPropertyIndex::ThumbButtonInfo_IsBackgroundVisible, // ThumbButtonInfo_ImageSource
+    KnownPropertyIndex::ThumbButtonInfo_IsEnabled, // ThumbButtonInfo_IsBackgroundVisible
+    KnownPropertyIndex::ThumbButtonInfo_IsInteractive, // ThumbButtonInfo_IsEnabled
+    KnownPropertyIndex::ThumbButtonInfo_Visibility, // ThumbButtonInfo_IsInteractive
+    KnownPropertyIndex::DependencyObject_Column, // ThumbButtonInfo_Visibility
     KnownPropertyIndex::Timeline_BeginTime, // Timeline_AutoReverse
     KnownPropertyIndex::Timeline_Duration, // Timeline_BeginTime
     KnownPropertyIndex::Timeline_FillBehavior, // Timeline_Duration
@@ -41154,6 +41258,15 @@ extern const UINT8 c_aPropertySlot[KnownPropertyCount] =
     9, // Thickness_Left
     10, // Thickness_Right
     11, // Thickness_Top
+    8, // ThumbButtonInfo_Command
+    9, // ThumbButtonInfo_CommandParameter
+    10, // ThumbButtonInfo_Description
+    11, // ThumbButtonInfo_DismissWhenClicked
+    12, // ThumbButtonInfo_ImageSource
+    13, // ThumbButtonInfo_IsBackgroundVisible
+    14, // ThumbButtonInfo_IsEnabled
+    15, // ThumbButtonInfo_IsInteractive
+    16, // ThumbButtonInfo_Visibility
     8, // Timeline_AutoReverse
     9, // Timeline_BeginTime
     10, // Timeline_Duration
@@ -43131,6 +43244,15 @@ extern const xstring_ptr_storage c_aPropertyNames[KnownPropertyCount] =
     XSTRING_PTR_STORAGE(L"Left"),
     XSTRING_PTR_STORAGE(L"Right"),
     XSTRING_PTR_STORAGE(L"Top"),
+    XSTRING_PTR_STORAGE(L"Command"),
+    XSTRING_PTR_STORAGE(L"CommandParameter"),
+    XSTRING_PTR_STORAGE(L"Description"),
+    XSTRING_PTR_STORAGE(L"DismissWhenClicked"),
+    XSTRING_PTR_STORAGE(L"ImageSource"),
+    XSTRING_PTR_STORAGE(L"IsBackgroundVisible"),
+    XSTRING_PTR_STORAGE(L"IsEnabled"),
+    XSTRING_PTR_STORAGE(L"IsInteractive"),
+    XSTRING_PTR_STORAGE(L"Visibility"),
     XSTRING_PTR_STORAGE(L"AutoReverse"),
     XSTRING_PTR_STORAGE(L"BeginTime"),
     XSTRING_PTR_STORAGE(L"Duration"),
@@ -44780,98 +44902,98 @@ UINT MapTypeNameLengthToSearchRange(_In_ UINT nLength, _Out_ UINT* pnEndIndex)
             *pnEndIndex = 299;
             return 261;
         case 15:
-            *pnEndIndex = 346;
+            *pnEndIndex = 347;
             return 299;
         case 16:
-            *pnEndIndex = 385;
-            return 346;
+            *pnEndIndex = 386;
+            return 347;
         case 17:
-            *pnEndIndex = 419;
-            return 385;
+            *pnEndIndex = 420;
+            return 386;
         case 18:
-            *pnEndIndex = 459;
-            return 419;
+            *pnEndIndex = 460;
+            return 420;
         case 19:
-            *pnEndIndex = 512;
-            return 459;
+            *pnEndIndex = 513;
+            return 460;
         case 20:
-            *pnEndIndex = 560;
-            return 512;
+            *pnEndIndex = 561;
+            return 513;
         case 21:
-            *pnEndIndex = 594;
-            return 560;
+            *pnEndIndex = 595;
+            return 561;
         case 22:
-            *pnEndIndex = 645;
-            return 594;
+            *pnEndIndex = 646;
+            return 595;
         case 23:
-            *pnEndIndex = 685;
-            return 645;
+            *pnEndIndex = 686;
+            return 646;
         case 24:
-            *pnEndIndex = 719;
-            return 685;
+            *pnEndIndex = 720;
+            return 686;
         case 25:
-            *pnEndIndex = 754;
-            return 719;
+            *pnEndIndex = 755;
+            return 720;
         case 26:
-            *pnEndIndex = 782;
-            return 754;
+            *pnEndIndex = 783;
+            return 755;
         case 27:
-            *pnEndIndex = 797;
-            return 782;
+            *pnEndIndex = 798;
+            return 783;
         case 28:
-            *pnEndIndex = 818;
-            return 797;
+            *pnEndIndex = 819;
+            return 798;
         case 29:
-            *pnEndIndex = 838;
-            return 818;
+            *pnEndIndex = 839;
+            return 819;
         case 30:
-            *pnEndIndex = 860;
-            return 838;
+            *pnEndIndex = 861;
+            return 839;
         case 31:
-            *pnEndIndex = 872;
-            return 860;
+            *pnEndIndex = 873;
+            return 861;
         case 32:
-            *pnEndIndex = 889;
-            return 872;
+            *pnEndIndex = 890;
+            return 873;
         case 33:
-            *pnEndIndex = 903;
-            return 889;
+            *pnEndIndex = 904;
+            return 890;
         case 34:
-            *pnEndIndex = 916;
-            return 903;
+            *pnEndIndex = 917;
+            return 904;
         case 35:
-            *pnEndIndex = 922;
-            return 916;
+            *pnEndIndex = 923;
+            return 917;
         case 36:
-            *pnEndIndex = 928;
-            return 922;
+            *pnEndIndex = 929;
+            return 923;
         case 37:
-            *pnEndIndex = 933;
-            return 928;
+            *pnEndIndex = 934;
+            return 929;
         case 38:
-            *pnEndIndex = 936;
-            return 933;
+            *pnEndIndex = 937;
+            return 934;
         case 39:
-            *pnEndIndex = 941;
-            return 936;
-        case 40:
             *pnEndIndex = 942;
-            return 941;
-        case 41:
+            return 937;
+        case 40:
             *pnEndIndex = 943;
             return 942;
-        case 42:
+        case 41:
             *pnEndIndex = 944;
             return 943;
-        case 43:
+        case 42:
             *pnEndIndex = 945;
             return 944;
-        case 49:
+        case 43:
             *pnEndIndex = 946;
             return 945;
-        case 50:
+        case 49:
             *pnEndIndex = 947;
             return 946;
+        case 50:
+            *pnEndIndex = 948;
+            return 947;
         default:
             *pnEndIndex = 0;
             return 0;

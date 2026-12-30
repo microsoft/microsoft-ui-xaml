@@ -71,6 +71,7 @@ HRESULT OnCoreCreateStyle(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARA
 HRESULT OnCoreCreateTargetPropertyPath(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateThemeResource(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateThickness(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
+HRESULT OnCoreCreateThumbButtonInfo(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateTransitionRoot(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateTriggerActionCollection(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
 HRESULT OnCoreCreateTriggerCollection(_Outptr_ CDependencyObject **ppObject, _In_ CREATEPARAMETERS *pCreate);
