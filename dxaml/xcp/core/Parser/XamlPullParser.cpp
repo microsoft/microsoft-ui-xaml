@@ -820,6 +820,10 @@ _Check_return_ HRESULT XamlPullParser::Logic_StartMember(
     if (xamlNamespace && xamlNamespace->IsConditional())
     {
         conditionalPredicate = xamlNamespace->get_XamlPredicateAndArgs();
+        if (!conditionalPredicate || !conditionalPredicate->PredicateType)
+        {
+            IFC_RETURN(E_FAIL);
+        }
         m_ParserContext->set_CurrentInConditionalProperty(true);
 
         m_WorkingNode.InitStartConditionalScopeNode(conditionalPredicate);
@@ -965,6 +969,10 @@ _Check_return_ HRESULT XamlPullParser::Logic_StartObject(
     if (xamlNamespace && xamlNamespace->IsConditional())
     {
         conditionalPredicate = xamlNamespace->get_XamlPredicateAndArgs();
+        if (!conditionalPredicate || !conditionalPredicate->PredicateType)
+        {
+            IFC_RETURN(E_FAIL);
+        }
         m_ParserContext->set_CurrentInConditionalElement(true);
 
         m_WorkingNode.InitStartConditionalScopeNode(conditionalPredicate);

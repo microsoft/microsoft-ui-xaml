@@ -160,10 +160,10 @@ void XamlPredicateService::CrackConditionalPredicate(
             {
                 std::shared_ptr<XamlType> xamlType;
                 THROW_IF_FAILED(xamlNamespace->GetXamlType(xamlTypeName->get_Name(), xamlType));
-            
+
                 predicateType = xamlType;
-                conditionalPredicateSubstring.SubString(parenIndex + 1, conditionalPredicateSubstring.GetCount() - 1, &args);
-            
+                THROW_IF_FAILED(conditionalPredicateSubstring.SubString(parenIndex + 1, conditionalPredicateSubstring.GetCount() - 1, &args));
+
                 return;
             }
         }
@@ -176,6 +176,11 @@ bool XamlPredicateService::EvaluatePredicate(
     _In_ const std::shared_ptr<XamlType>& predicateType,
     _In_ const xstring_ptr& args)
 {
+    if (!predicateType)
+    {
+        THROW_HR(E_FAIL);
+    }
+
     auto predicateToken = predicateType->get_TypeToken();
     XamlPredicateService& xpsInstance = GetInstance();
     auto scopeLock = xpsInstance.Lock();// Protect the members

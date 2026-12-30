@@ -1151,8 +1151,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LoadXamlHelper<xaml_controls::TextBlock>(
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Source={StaticResource x}}'/>",
             true /* errorExpected */);
-        LoadXamlHelper<xaml_controls::TextBlock>(
-            L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Binding Source={StaticResource x}, w:Bogus=1}'/>",
+        LoadXamlHelper<xaml_controls::Grid>(
+            L"<w:Grid xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
+            L"<w:Grid.Resources><x:String x:Key='x'>val</x:String></w:Grid.Resources>"
+            L"<w:TextBlock Text='{w:Binding Source={w:StaticResource x}, w:Bogus=1}'/></w:Grid>",
             true /* errorExpected */);
         LoadXamlHelper<xaml_controls::TextBlock>(
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Text='{w:Bogus=1}'/>",
@@ -1166,6 +1168,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
         LoadXamlHelper<xaml_controls::TextBlock>(
             L"<w:TextBlock xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
             L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)' c:Text='Hi'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::TextBlock>(
+            L"<TextBlock xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)' c:Text='Hi'/>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::Grid>(
+            L"<w:Grid xmlns:w='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)'><c:TextBlock Text='Hi'/></w:Grid>",
+            true /* errorExpected */);
+        LoadXamlHelper<xaml_controls::Grid>(
+            L"<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' "
+            L"xmlns:c='http://schemas.microsoft.com/winfx/2006/xaml/presentation?CustomPredicate(1)'><c:TextBlock Text='Hi'/></Grid>",
             true /* errorExpected */);
     }
 

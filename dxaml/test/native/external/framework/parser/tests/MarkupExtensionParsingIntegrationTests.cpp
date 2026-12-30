@@ -299,8 +299,10 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests {
                 VerifyLoadFails(MakeTextBlockMarkup(L"Text", testCase.extension), { testCase.propertyFragment, testCase.typeFragment });
             }
 
-            // An undeclared prefix on a markup extension property name must fail cleanly with a parse error naming the prefix.
+            // An undeclared prefix on a markup extension property name or nested markup extension type
+            // must fail cleanly with a parse error naming the prefix.
             VerifyLoadFails(MakeTextBlockMarkup(L"Text", L"{Binding zz:Foo=1}"), { L"'zz'" });
+            VerifyLoadFails(MakeTextBlockMarkup(L"Text", L"{Binding Source={zz:Foo}}"), { L"'zz'" });
 
             // Control for the x: case above: a real XAML directive used as a markup extension argument is
             // resolved in the XAML namespace rather than as a property of the extension type, so it is not an
