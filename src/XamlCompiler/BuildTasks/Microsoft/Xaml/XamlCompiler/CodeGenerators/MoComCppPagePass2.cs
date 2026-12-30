@@ -3051,52 +3051,6 @@ this.Write(");\r\n");
          }
 this.Write("        }\r\n");
 
-     } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { 
-         if (element.NeedsNullCheckBeforeSetValue) {
-this.Write("        {\r\n            auto targetObj = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
-
-this.Write(";\r\n            if (targetObj != nullptr)\r\n            {\r\n                this->");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
-
-this.Write("(targetObj, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
-
-this.Write(");\r\n            }\r\n");
-
-             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("            else\r\n            {\r\n                this->");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.ObjectDeferredAssignmentCodeName));
-
-this.Write(" = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
-
-this.Write(";\r\n            }\r\n");
-
-             }
-this.Write("        }\r\n");
-
-         } else { 
-this.Write("        this->");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
-
-this.Write(", ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(value));
-
-this.Write(");\r\n");
-
-         }
      } else { 
      // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), 
      // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. 
@@ -3120,9 +3074,21 @@ this.Write(" = true;\r\n");
          setterValue = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName(); 
      } 
          // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
+         bool usesTargetVariable = bindAssignment.NeedsTwoWayReentrancyGuard && element.NeedsNullCheckBeforeSetValue; 
          var guards = new List<string>(); 
-         if (element.NeedsNullCheckBeforeSetValue) { guards.Add("this->" + element.ObjectCodeName + " != nullptr"); } 
+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add((usesTargetVariable ? "targetObj" : "this->" + element.ObjectCodeName) + " != nullptr"); } 
          if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this->" + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CppCXName()); } 
+         if (usesTargetVariable) {
+this.Write("        {\r\n");
+
+             PushIndent();
+this.Write("        auto targetObj = ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
+
+this.Write(";\r\n");
+
+         }
          if (guards.Count > 0) {
 this.Write("        if (");
 
@@ -3132,7 +3098,24 @@ this.Write(")\r\n        {\r\n");
 
              PushIndent();
          }
-         if (bindAssignment.MemberType.IsNullable)
+         if (bindAssignment.NeedsTwoWayReentrancyGuard)
+         {
+this.Write("        this->");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(bindAssignment.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(usesTargetVariable ? "targetObj" : element.ReferenceExpression.CppCXName()));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
+
+this.Write(");\r\n");
+
+         }
+         else if (bindAssignment.MemberType.IsNullable)
          {
 this.Write("        Set_");
 
@@ -3177,6 +3160,11 @@ this.Write(");\r\n");
 
          }
          if (guards.Count > 0) {
+             PopIndent();
+this.Write("        }\r\n");
+
+         }
+         if (usesTargetVariable) {
              PopIndent();
 this.Write("        }\r\n");
 

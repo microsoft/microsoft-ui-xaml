@@ -1628,51 +1628,6 @@ this.Write(");\r\n");
          }
 this.Write("            }\r\n");
 
-     } else if (ba.NeedsTwoWayReentrancyGuard) { 
-         var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
-         if (element.NeedsNullCheckBeforeSetValue) {
-this.Write("            if (auto targetObj = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
-
-this.Write(")\r\n            {\r\n                ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
-
-this.Write("(targetObj, ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
-
-this.Write(");\r\n            }\r\n");
-
-             if (includeDeferredSet && element.CanBeInstantiatedLater) { 
-this.Write("            else\r\n            {\r\n                ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.ObjectDeferredAssignmentCodeName));
-
-this.Write(" = ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
-
-this.Write(";\r\n            }\r\n");
-
-             }
-         } else { 
-this.Write("            ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
-
-this.Write("(");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(element.ReferenceExpression));
-
-this.Write(", ");
-
-this.Write(this.ToStringHelper.ToStringWithCulture(potentiallyBoxedValue));
-
-this.Write(");\r\n");
-
-         }
      } else { 
          var potentiallyBoxedValue = ba.NeedsBox ? $"::winrt::box_value({value})" : value; 
          // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), 
@@ -1698,9 +1653,12 @@ this.Write(" = true;\r\n");
              setterValue = ba.NeedsBox ? $"::winrt::box_value({storedValue})" : storedValue; 
          } 
          // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) 
+         bool usesTargetVariable = ba.NeedsTwoWayReentrancyGuard && element.NeedsNullCheckBeforeSetValue; 
+         string targetDeclaration = $"auto targetObj = {element.ReferenceExpression.CppWinRTName()}"; 
          var guards = new List<string>(); 
-         if (element.NeedsNullCheckBeforeSetValue) { guards.Add(element.ObjectCodeName); } 
+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add(usesTargetVariable ? targetDeclaration : element.ObjectCodeName); } 
          if (!includeDeferredSet && ba.HasDeferredValueProxy) { guards.Add(ba.ObjectDeferredAssignmentIsSetCodeName.CppWinRTName()); } 
+         if (usesTargetVariable && guards.Count > 1) { guards[0] = targetDeclaration + "; targetObj"; } 
          if (guards.Count > 0) {
 this.Write("            if (");
 
@@ -1710,7 +1668,22 @@ this.Write(")\r\n            {\r\n");
 
              PushIndent();
          }
-         if (ba.MemberType.IsNullable) { 
+         if (ba.NeedsTwoWayReentrancyGuard) { 
+this.Write("            ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(ba.SetTwoWayMethodName));
+
+this.Write("(");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(usesTargetVariable ? "targetObj" : element.ReferenceExpression.CppWinRTName()));
+
+this.Write(", ");
+
+this.Write(this.ToStringHelper.ToStringWithCulture(setterValue));
+
+this.Write(");\r\n");
+
+         } else if (ba.MemberType.IsNullable) { 
 this.Write("            Set_");
 
 this.Write(this.ToStringHelper.ToStringWithCulture(ba.MemberDeclaringType.MemberFriendlyName()));

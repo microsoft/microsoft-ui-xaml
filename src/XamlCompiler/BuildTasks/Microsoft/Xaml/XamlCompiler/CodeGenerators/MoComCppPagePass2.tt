@@ -1933,24 +1933,6 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
             this->DisconnectUnloadedObject(<#=element.ConnectionId#>);
 <#+         }#>
         }
-<#+     } else if (bindAssignment.NeedsTwoWayReentrancyGuard) { #>
-<#+         if (element.NeedsNullCheckBeforeSetValue) {#>
-        {
-            auto targetObj = <#=element.ReferenceExpression#>;
-            if (targetObj != nullptr)
-            {
-                this-><#=bindAssignment.SetTwoWayMethodName#>(targetObj, <#=value#>);
-            }
-<#+             if (includeDeferredSet && element.CanBeInstantiatedLater) { #>
-            else
-            {
-                this-><#=bindAssignment.ObjectDeferredAssignmentCodeName#> = <#=value#>;
-            }
-<#+             }#>
-        }
-<#+         } else { #>
-        this-><#=bindAssignment.SetTwoWayMethodName#>(<#=element.ReferenceExpression#>, <#=value#>);
-<#+         }#>
 <#+     } else { #>
 <#+     // Keep every value the bindings assign, and mark it as assigned, so that unloading only snapshots values that were assigned (and not inherited or default ones), #>
 <#+     // and the value that Connect() applies is never the default of the member type, which is not always valid. The setter is passed the stored value, so that it is only computed once. #>
@@ -1962,21 +1944,35 @@ bool <#=GetBindingFullClassName(bindUniverse, Model.CodeInfo)#>::<#=ba.DisableFl
 <#+         setterValue = "this->" + bindAssignment.ObjectDeferredAssignmentCodeName.CppCXName(); #>
 <#+     } #>
 <#+         // When applying the deferred values in Connect(), skip the ones that were never assigned (the default of the member type is not a valid value to apply) #>
+<#+         bool usesTargetVariable = bindAssignment.NeedsTwoWayReentrancyGuard && element.NeedsNullCheckBeforeSetValue; #>
 <#+         var guards = new List<string>(); #>
-<#+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add("this->" + element.ObjectCodeName + " != nullptr"); } #>
+<#+         if (element.NeedsNullCheckBeforeSetValue) { guards.Add((usesTargetVariable ? "targetObj" : "this->" + element.ObjectCodeName) + " != nullptr"); } #>
 <#+         if (!includeDeferredSet && bindAssignment.HasDeferredValueProxy) { guards.Add("this->" + bindAssignment.ObjectDeferredAssignmentIsSetCodeName.CppCXName()); } #>
+<#+         if (usesTargetVariable) {#>
+        {
+<#+             PushIndent();#>
+        auto targetObj = <#=element.ReferenceExpression#>;
+<#+         }#>
 <#+         if (guards.Count > 0) {#>
         if (<#=string.Join(" && ", guards)#>)
         {
 <#+             PushIndent();#>
 <#+         }#>
-<#+         if (bindAssignment.MemberType.IsNullable)#>
+<#+         if (bindAssignment.NeedsTwoWayReentrancyGuard)#>
+<#+         {#>
+        this-><#=bindAssignment.SetTwoWayMethodName#>(<#=usesTargetVariable ? "targetObj" : element.ReferenceExpression.CppCXName()#>, <#=setterValue#>);
+<#+         }#>
+<#+         else if (bindAssignment.MemberType.IsNullable)#>
 <#+         {#>
         Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=element.ReferenceExpression#>, <#=setterValue#>, <#=bindAssignment.TargetNullValueExpression#>);
 <#+         } else {#>
         Set_<#=bindAssignment.MemberDeclaringType.MemberFriendlyName()#>_<#=bindAssignment.MemberName#>(<#=element.ReferenceExpression#>, <#=setterValue#>);
 <#+         }#>
 <#+         if (guards.Count > 0) {#>
+<#+             PopIndent();#>
+        }
+<#+         }#>
+<#+         if (usesTargetVariable) {#>
 <#+             PopIndent();#>
         }
 <#+         }#>

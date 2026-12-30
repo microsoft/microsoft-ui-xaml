@@ -378,6 +378,49 @@ namespace UnitTests
                 @"if \(hasDeferredValue_obj(\d+)_Text\)\s*\{\s*obj\1TextDeferredValue = obj\1\.Text\(\);\s*\}");
         }
 
+        // Two-way bindings set the element through a method of their own, which must follow the same rules.
+        private void AssertTwoWayDeferredValueTracking(CodeGenLanguage language, string guard, string store)
+        {
+            string code = GenerateBindings(
+                "<StackPanel><TextBox x:Name='d' x:Load='False' Text='{x:Bind StringProperty, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}'/></StackPanel>",
+                language, isStringNullable: language != CodeGenLanguage.CppWinRT);
+
+            AssertGenerated(code, guard);
+            AssertGenerated(code, store);
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_TwoWay_CSharp()
+        {
+            AssertTwoWayDeferredValueTracking(CodeGenLanguage.CSharp,
+                @"if \(this\.obj(\d+) != null && this\.hasDeferredValue_obj\1_Text\)\s*\{\s*this\.SetTwoWay_\1_Text\(this\.obj\1, this\.obj\1TextDeferredValue\);\s*\}",
+                @"this\.obj(\d+)TextDeferredValue = obj;\s*this\.hasDeferredValue_obj\1_Text = true;\s*if \(this\.obj\1 != null\)\s*\{\s*this\.SetTwoWay_\1_Text\(this\.obj\1, this\.obj\1TextDeferredValue\);\s*\}");
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_TwoWay_VisualBasic()
+        {
+            AssertTwoWayDeferredValueTracking(CodeGenLanguage.VisualBasic,
+                @"If Me\.obj(\d+) IsNot Nothing AndAlso Me\.hasDeferredValue_obj\1_Text Then\s*Me\.SetTwoWay_\1_Text\(Me\.obj\1, Me\.obj\1TextDeferredValue\)\s*End If",
+                @"Me\.obj(\d+)TextDeferredValue = obj\s*Me\.hasDeferredValue_obj\1_Text = True\s*If Me\.obj\1 IsNot Nothing Then\s*Me\.SetTwoWay_\1_Text\(Me\.obj\1, Me\.obj\1TextDeferredValue\)\s*End If");
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_TwoWay_CppCX()
+        {
+            AssertTwoWayDeferredValueTracking(CodeGenLanguage.Cpp,
+                @"auto targetObj = this->obj(\d+);\s*if \(targetObj != nullptr && this->hasDeferredValue_obj\1_Text\)\s*\{\s*this->SetTwoWay_\1_Text\(targetObj, this->obj\1TextDeferredValue\);\s*\}",
+                @"this->obj(\d+)TextDeferredValue = obj;\s*this->hasDeferredValue_obj\1_Text = true;\s*\{\s*auto targetObj = this->obj\1;\s*if \(targetObj != nullptr\)\s*\{\s*this->SetTwoWay_\1_Text\(targetObj, this->obj\1TextDeferredValue\);\s*\}\s*\}");
+        }
+
+        [TestMethod]
+        public void DeferredValue_OnlyAppliesAssignedValues_TwoWay_CppWinRT()
+        {
+            AssertTwoWayDeferredValueTracking(CodeGenLanguage.CppWinRT,
+                @"if \(auto targetObj = obj(\d+); targetObj && hasDeferredValue_obj\1_Text\)\s*\{\s*SetTwoWay_\1_Text\(targetObj, obj\1TextDeferredValue\);\s*\}",
+                @"obj(\d+)TextDeferredValue = obj;\s*hasDeferredValue_obj\1_Text = true;\s*if \(auto targetObj = obj\1\)\s*\{\s*SetTwoWay_\1_Text\(targetObj, obj\1TextDeferredValue\);\s*\}");
+        }
+
         // The field of an event handler is named after the element and the event, so the field that
         // tracks the assigned values must not be named after the element and the property.
         private void AssertDeferredValueFlagDoesNotCollideWithEvent(CodeGenLanguage language, string declaration)
