@@ -457,7 +457,10 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
     [webhosthidden]
-    unsealed runtimeclass LoopingSelector
+    #ifdef MUX_PRERELEASE
+    unsealed
+    #endif
+    runtimeclass LoopingSelector
         : Microsoft.UI.Xaml.Controls.Control
     {
         Boolean ShouldLoop;
@@ -476,12 +479,14 @@ namespace Microsoft.UI.Xaml.Controls.Primitives
         static Microsoft.UI.Xaml.DependencyProperty ItemHeightProperty{ get; };
         static Microsoft.UI.Xaml.DependencyProperty ItemTemplateProperty{ get; };
     
+    #ifdef MUX_PRERELEASE
         [contract(Microsoft.UI.Xaml.WinUIContract, 12)]
         [feature(Feature_ExperimentalApi)]
         [constructor_name("Microsoft.UI.Xaml.Controls.Primitives.ILoopingSelectorFactoryFeature_ExperimentalApi")]
         {
             [method_name("CreateInstance")] LoopingSelector();
         }
+    #endif
     };
 
     [contract(Microsoft.UI.Xaml.WinUIContract, 1)]
