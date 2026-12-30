@@ -1505,26 +1505,46 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests
         // This takes a FrameworkElement parameter so you can pass in either a ColorPicker or a ColorSpectrum.
         private void SetAsRootAndWaitForColorSpectrumFill(FrameworkElement element)
         {
-            ManualResetEvent spectrumLoadedEvent = new ManualResetEvent(false);
-
-            RunOnUIThread.Execute(() =>
+            using (var loadedEvent = new ManualResetEvent(false))
+            using (var spectrumLoadedEvent = new ManualResetEvent(false))
             {
-                element.Loaded += (sender, args) =>
+                RoutedEventHandler onLoaded = (sender, args) => loadedEvent.Set();
+                Rectangle spectrumRectangle = null;
+                long? fillCallbackToken = null;
+
+                try
                 {
-                    var spectrumRectangle = VisualTreeUtils.FindVisualChildByName(element, "SpectrumRectangle") as Rectangle;
-                    Verify.IsNotNull(spectrumRectangle);
-
-                    spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) =>
+                    RunOnUIThread.Execute(() =>
                     {
-                        spectrumLoadedEvent.Set();
+                        element.Loaded += onLoaded;
+
+                        Content = element;
+                        Content.UpdateLayout();
+
+                        // The layout pass above starts building the bitmaps on a worker thread, which then queues the Fill
+                        // change to this thread. That can run before Loaded is raised, so watch Fill now, while the change
+                        // can't have run yet.
+                        spectrumRectangle = VisualTreeUtils.FindVisualChildByName(element, "SpectrumRectangle") as Rectangle;
+                        Verify.IsNotNull(spectrumRectangle);
+
+                        fillCallbackToken = spectrumRectangle.RegisterPropertyChangedCallback(Shape.FillProperty, (o, dp) => spectrumLoadedEvent.Set());
                     });
-                };
 
-                Content = element;
-                Content.UpdateLayout();
-            });
-
-            Verify.IsTrue(spectrumLoadedEvent.WaitOne(TimeSpan.FromSeconds(30)), "The color spectrum should get its Fill after loading.");
+                    Verify.IsTrue(loadedEvent.WaitOne(TimeSpan.FromSeconds(30)), "The element should be loaded.");
+                    Verify.IsTrue(spectrumLoadedEvent.WaitOne(TimeSpan.FromSeconds(30)), "The color spectrum should get its Fill after loading.");
+                }
+                finally
+                {
+                    RunOnUIThread.Execute(() =>
+                    {
+                        element.Loaded -= onLoaded;
+                        if (fillCallbackToken.HasValue)
+                        {
+                            spectrumRectangle.UnregisterPropertyChangedCallback(Shape.FillProperty, fillCallbackToken.Value);
+                        }
+                    });
+                }
+            }
         }
 
         // Renders the element with RenderTargetBitmap and returns its BGRA8 pixels.

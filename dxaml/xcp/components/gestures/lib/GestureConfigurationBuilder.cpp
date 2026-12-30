@@ -159,6 +159,9 @@ int GestureConfig::GestureConfigurationBuilder(
         case INTERACTION_ID_HOLD:
             configurationICM[uiConfigIndex].enable = GestureSettingsToInteractionConfigHold(settings);
             break;
+
+        default:
+            break;
         }
 
         if (configurationICM[uiConfigIndex].enable != INTERACTION_CONFIGURATION_FLAG_NONE)

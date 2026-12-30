@@ -49,6 +49,18 @@ namespace Microsoft { namespace UI { namespace Xaml { namespace Tests { namespac
             TEST_METHOD_PROPERTY(L"Description", L"A template with only a FlyoutButton shows the short time as the button content; replacing the template detaches the old parts.")
         END_TEST_METHOD()
 
+        BEGIN_TEST_METHOD(VerifyFlyoutButtonNameHasTimeAtMidnight)
+            TEST_METHOD_PROPERTY(L"Description", L"At midnight the FlyoutButton's automation name has the time that the button shows, on 12-hour and 24-hour clocks, set in markup and set later.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFlyoutButtonNameHasTimeAtMidnightWithLongLabel)
+            TEST_METHOD_PROPERTY(L"Description", L"The FlyoutButton's automation name has the current label and midnight, not the time before, when both together are longer than MAX_PATH.")
+        END_TEST_METHOD()
+
+        BEGIN_TEST_METHOD(VerifyFlyoutButtonNameHasNoTimeWithoutSelectedTime)
+            TEST_METHOD_PROPERTY(L"Description", L"Without a SelectedTime, also after it was cleared, the FlyoutButton's automation name has no time.")
+        END_TEST_METHOD()
+
         BEGIN_TEST_METHOD(VerifyAutomationNameFallsBackWithoutHeader)
             TEST_METHOD_PROPERTY(L"Description", L"The automation name is the Header, or a localized default name when there is no Header.")
         END_TEST_METHOD()

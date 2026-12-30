@@ -214,6 +214,14 @@ public:
         _In_ const bool isFocused,
         _In_ const bool isShiftDown);
 
+    // Returns the HWND of the HWND-based component (IHwndComponentHost, e.g. WebView2) hosted by the focused element,
+    // or nullptr if the focused element doesn't host one.
+    HWND GetFocusedElementComponentHwnd() const;
+
+    // Returns whether the focused element hosts an HWND-based component (IHwndComponentHost, e.g. WebView2) whose
+    // HWND is focusedHwnd, or, if includeDescendants is set, contains it.
+    bool FocusedElementHostsWin32Focus(_In_opt_ HWND focusedHwnd, bool includeDescendants = true) const;
+
 private:
     // ------------------------------------------------------------------------
     // CFocusManager Private Methods

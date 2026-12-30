@@ -25,21 +25,6 @@ namespace DirectUI
 {
     class DependencyObject;
 
-    enum EReferenceTrackerWalkType
-    {
-        RTW_Unpeg,
-        RTW_Find,
-        RTW_Peg,
-        RTW_Reachable,
-        RTW_GetElementCount,
-        RTW_TotalCompressedImageSize,
-        RTW_None,
-
-#if DBG
-        RTW_TrackerPtrTest
-#endif
-    };
-
     //------------------------------------------------------------------------
     //
     //  Synopsis:

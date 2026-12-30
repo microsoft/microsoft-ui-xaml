@@ -53,6 +53,13 @@ _Check_return_ HRESULT DeferredElementCustomWriter::WriteObject(
 
         switch (currentOperation)
         {
+            case Operation::None:
+            case Operation::WritingDeferredElement:
+            case Operation::WritingDeferredElementXName:
+            case Operation::WritingDeferLoadStrategyDirective:
+            case Operation::WritingRealizeDirective:
+                break;
+
             case Operation::WritingNonDeferredProperty:
             {
                 // Error: Currently, deferred elements only support properties being 
@@ -81,6 +88,13 @@ _Check_return_ HRESULT DeferredElementCustomWriter::WriteEndObject(_Out_ bool* p
 
     switch (currentOperation)
     {
+        case Operation::None:
+        case Operation::WritingDeferredElementXName:
+        case Operation::WritingNonDeferredProperty:
+        case Operation::WritingDeferLoadStrategyDirective:
+        case Operation::WritingRealizeDirective:
+            break;
+
         case Operation::WritingDeferredElement:
         {
             if (currentOperationDepth == m_stackDepth)
@@ -139,6 +153,9 @@ _Check_return_ HRESULT DeferredElementCustomWriter::WriteMember(
                     // x:Name directive
                     beginOperation = Operation::WritingDeferredElementXName;
                     break;
+
+                default:
+                    break;
             }
         }
         else if (spProperty->get_PropertyToken().Equals(
@@ -180,6 +197,10 @@ _Check_return_ HRESULT DeferredElementCustomWriter::WriteEndMember(_Out_ bool* p
 
     switch (currentOperation)
     {
+        case Operation::None:
+        case Operation::WritingDeferredElement:
+            break;
+
         case Operation::WritingDeferredElementXName:
         case Operation::WritingNonDeferredProperty:
         case Operation::WritingDeferLoadStrategyDirective:
@@ -208,6 +229,10 @@ _Check_return_ HRESULT DeferredElementCustomWriter::WriteValue(
 
     switch (currentOperation)
     {
+        case Operation::None:
+        case Operation::WritingDeferredElement:
+            break;
+
         case Operation::WritingDeferredElementXName:
             IFC_RETURN(spValue->GetCopyAsString(&m_runtimeData->m_strName));
             break;
@@ -417,6 +442,9 @@ _Check_return_ HRESULT DeferredElementCustomWriterActivator::ShouldActivateCusto
                         IFC_RETURN(ValidateAndGetRealizeValue(ssValue, pResult));
                         return S_OK;
                     }
+
+                default:
+                    break;
             }
         }
     }

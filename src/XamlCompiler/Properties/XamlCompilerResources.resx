@@ -198,6 +198,10 @@
     <value>CompileXaml Task invoked with no XAML to compile</value>
     <comment>CompileXaml and Task are names.</comment>
   </data>
+  <data name="XamlCompiler_OrphanedCodeFileNotDeleted" xml:space="preserve">
+    <value>Could not delete '{0}', code generated for a XAML file that was removed from the project: {1} The next build will try again. Until then the stale file can still be compiled.</value>
+    <comment>{0} is a file path. {1} is the system error message.</comment>
+  </data>
   <data name="XamlCompiler_LanguageUnsupported" xml:space="preserve">
     <value>The language '{0}' is not supported</value>
   </data>

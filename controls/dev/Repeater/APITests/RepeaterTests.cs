@@ -897,6 +897,100 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.ApiTests.RepeaterTests
                 "ItemsRepeater with RecyclingElementFactory should be collected after recycling and removal.");
         }
 
+        // Scenario: create an ItemsRepeater, or a class derived from it, never add it to the tree, then drop it.
+        // Expected: the native repeater is destroyed, not only its managed wrapper.
+        // A failure for the derived class only means: the ItemsRepeater constructor takes a reference to the repeater
+        //         that outlives the constructor. The outer object isn't set yet at that point, so the reference is added
+        //         to the inner object, but later released on the outer one.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that dropping an ItemsRepeater that was never shown destroys the native object, also for a derived class.")]
+        public void VerifyNativeRepeaterIsDestroyedWhenNeverShown()
+        {
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: false, show: false);
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: true, show: false);
+        }
+
+        // Scenario: show an ItemsRepeater, or a class derived from it, with items, let it build its cache, then remove
+        //           it from the tree and drop it.
+        // Expected: the native repeater is destroyed, not only its managed wrapper.
+        [TestMethod]
+        [TestProperty("Description", "Verifies that removing and dropping an ItemsRepeater with items destroys the native object, also for a derived class.")]
+        public void VerifyNativeRepeaterIsDestroyedAfterShowingItems()
+        {
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: false, show: true);
+            VerifyNativeRepeaterIsDestroyed(useDerivedRepeater: true, show: true);
+        }
+
+        private void VerifyNativeRepeaterIsDestroyed(bool useDerivedRepeater, bool show)
+        {
+            string description = $"{(useDerivedRepeater ? nameof(DerivedItemsRepeater) : nameof(ItemsRepeater))}, {(show ? "shown with items" : "never shown")}";
+            Log.Comment(description);
+
+            // A weak reference to the repeater isn't enough: the managed object is collected even when the native one
+            // leaks. The same goes for anything the native repeater holds through the reference tracker. But it holds
+            // its element factory with a plain COM reference until it is destroyed (m_itemTemplateWrapper), and that
+            // roots a managed factory. So the factory can only be collected once the native repeater is gone.
+            ItemsRepeater repeater = null;
+            WeakReference repeaterReference = null;
+            WeakReference factoryReference = null;
+
+            void CollectGarbage()
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                IdleSynchronizer.Wait();
+            }
+
+            RunOnUIThread.Execute(() =>
+            {
+                var factory = new ButtonElementFactory();
+                repeater = useDerivedRepeater ? new DerivedItemsRepeater() : new ItemsRepeater();
+                repeater.ItemTemplate = factory;
+                repeaterReference = new WeakReference(repeater);
+                factoryReference = new WeakReference(factory);
+
+                if (show)
+                {
+                    repeater.ItemsSource = Enumerable.Range(0, 100).ToList();
+                    Content = new ScrollViewer() { Height = 200, Content = repeater };
+                }
+            });
+            IdleSynchronizer.Wait();
+
+            CollectGarbage();
+            RunOnUIThread.Execute(() =>
+            {
+                Verify.IsTrue(factoryReference.IsAlive, $"{description}: the element factory must live as long as the repeater.");
+                if (show)
+                {
+                    Verify.IsNotNull(repeater.TryGetElement(0), $"{description}: element 0 should be realized.");
+                }
+
+                repeater = null;
+                Content = null;
+            });
+            IdleSynchronizer.Wait();
+
+            for (int i = 0; i < 10 && (repeaterReference.IsAlive || factoryReference.IsAlive); i++)
+            {
+                CollectGarbage();
+            }
+
+            Verify.IsFalse(repeaterReference.IsAlive, $"{description}: the managed repeater should be collected.");
+            Verify.IsFalse(factoryReference.IsAlive, $"{description}: the native repeater should be destroyed and release its element factory.");
+        }
+
+        // Implements IElementFactory directly and doesn't pool elements, so nothing but the repeater keeps it alive.
+        private sealed partial class ButtonElementFactory : IElementFactory
+        {
+            public UIElement GetElement(ElementFactoryGetArgs args) => new Button() { Content = args.Data };
+
+            public void RecycleElement(ElementFactoryRecycleArgs args)
+            {
+            }
+        }
+
         // Verifies a code-authored DataTemplate (constructed with an element-factory callback, not markup)
         // realized by ItemsRepeater, including recycling: the callback produces a distinct element per item,
         // ItemsRepeater sets DataContext on each (raising DataContextChanged) so a classic {Binding} resolves,

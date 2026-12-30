@@ -35,6 +35,7 @@ public:
 
     BEGIN_TEST_METHOD(DerivedApplicationReceivesEachTypedActivationThroughOverrides)
         TEST_METHOD_PROPERTY(L"Description", L"Verifies that a derived Application receives each FrameworkView activation in exactly the override that matches its kind, with the activation args, and that the activation succeeds and releases the args.")
+        TEST_METHOD_PROPERTY(L"BVT", L"True")
     END_TEST_METHOD()
 
     BEGIN_TEST_METHOD(DerivedApplicationResourceManagerRequestedAndPreCorePointerMode)

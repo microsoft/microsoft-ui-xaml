@@ -102,6 +102,14 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
                 source = waiter.Source;
             }
 
+            // If the window opened during the wait, the waiter returns the element that came with the window-opened event.
+            // That element stays incomplete: it never exposes the caption buttons, for example.
+            // Look the window up again to get a complete element.
+            if (UIObject.Root.Children.TryFind(topLevelWindowCondition, out UIObject currentWindow))
+            {
+                source = currentWindow;
+            }
+
             return source;
         }
 
@@ -381,7 +389,30 @@ namespace Microsoft.UI.Xaml.Tests.MUXControls.InteractionTests.Common
             objectFromClassNameCache.Clear();
         }
 
+        private const int MaxSnapshotAttempts = 5;
+        private const int UIA_E_ELEMENTNOTAVAILABLE = unchecked((int)0x80040201);
+
         public static void Refresh()
+        {
+            // The walk can fail because an element isn't available. That happens when the app changes its tree meanwhile (the
+            // home page, for example, goes on creating items after it has become idle), and when its UI thread is too busy to
+            // answer UI Automation. So wait for the UI thread, and read the tree from the start.
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    TakeSnapshot();
+                    return;
+                }
+                catch (Exception e) when (e.HResult == UIA_E_ELEMENTNOTAVAILABLE && attempt < MaxSnapshotAttempts)
+                {
+                    Log.Comment("An element wasn't available while the UI tree was read. Reading it again.");
+                    Wait.ForUIThread();
+                }
+            }
+        }
+
+        private static void TakeSnapshot()
         {
             Clear();
             Wait.ForIdle(findElementsIfNull: false); // false because otherwise Wait.ForIdle() might call Refresh(), and then we have an infinite loop.

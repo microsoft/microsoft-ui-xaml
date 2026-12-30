@@ -623,8 +623,9 @@ _Check_return_ HRESULT CTextRangeAdapter::GetBoundingRectangles(_Outptr_result_b
             // Flatten the Rect list to double Array as Variant do not support array of Rects.
             for (XUINT32 current = 0; current < cRectangles; current++)
             {
+                const XRECTF_RB localBounds = ToXRectFRB(pRectangles[current]);
                 XRECTF_RB pBounds = { };
-                IFC(static_cast<CUIElement*>(m_pTextOwner)->TransformToWorldSpace(&(ToXRectFRB(pRectangles[current])), &pBounds, false /* ignoreClipping */, false /* ignoreClippingOnScrollContentPresenters */, false /* useTargetInformation */));
+                IFC(static_cast<CUIElement*>(m_pTextOwner)->TransformToWorldSpace(&localBounds, &pBounds, false /* ignoreClipping */, false /* ignoreClippingOnScrollContentPresenters */, false /* useTargetInformation */));
                 pRectangles[current] = ToXRectF(pBounds);
                 if (XamlOneCoreTransforms::IsEnabled())
                 {
@@ -1605,7 +1606,7 @@ _Check_return_ HRESULT CTextRangeAdapter::MoveToLine(
             }
             // else the next line is after offset, so let the code below go ahead and use the current line
         }
-        if (offset >= startoffset - deltaOffset && offset <= endoffset || lineIndex == nLines - 1)   //within the range or last line
+        if ((offset >= startoffset - deltaOffset && offset <= endoffset) || lineIndex == nLines - 1)   //within the range or last line
         {
             if (isMovingToEnd)
             {
@@ -1918,7 +1919,6 @@ _Check_return_ HRESULT CTextRangeAdapter::TraverseTextElementTreeForFormat(_In_ 
 // it identifies that as a format breaker and returns TRUE.
 _Check_return_ HRESULT CTextRangeAdapter::IsFormatBreaker(_In_ CTextElement *pContainingElementNext, _Out_ bool* returnValue)
 {
-    ITextContainer *pTextContainer = nullptr;
     CParagraph* pParagraph = nullptr;
     CValue nextElementResult;
     bool comparer = true;
@@ -1927,7 +1927,6 @@ _Check_return_ HRESULT CTextRangeAdapter::IsFormatBreaker(_In_ CTextElement *pCo
     IFCPTR_RETURN(returnValue);
     ASSERT(pContainingElementNext != nullptr);
     *returnValue = FALSE;
-    pTextContainer = CTextAdapter::GetTextContainer(m_pTextOwner);
     pParagraph = CTextRangeAdapter::GetParagraphFromTextElement(pContainingElementNext);
 
     // Every InlineUIContainer is to be treated as format breaker.
@@ -2273,11 +2272,9 @@ _Check_return_ HRESULT CTextRangeAdapter::IsHiddenRunOrLineBreak(_In_ CTextEleme
 
 _Check_return_ HRESULT CTextRangeAdapter::EnsureAttributeIdInfoForStartElement(_In_ CTextElement* pElement)
 {
-    ITextContainer *pTextContainer = nullptr;
     CParagraph *pParagraph = nullptr;
     XINT32 size = ARRAY_SIZE(AttributeIdInfo);
 
-    pTextContainer = CTextAdapter::GetTextContainer(m_pTextOwner);
     pParagraph = CTextRangeAdapter::GetParagraphFromTextElement(pElement);
     for (XINT32 i = 0; i < size; i++)
     {

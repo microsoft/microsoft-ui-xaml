@@ -491,7 +491,9 @@ _Check_return_ HRESULT CJupiterControl::UpdateHdr() const
             if (device != nullptr)
             {
                 HRESULT hr = device->IsHdrOutput(monitor, &newHdr);
-                if (GraphicsUtility::IsDeviceLostError(hr))
+                // DXGI_ERROR_NOT_FOUND means DXGI has no adapter to enumerate, which can happen briefly while
+                // displays or drivers change.
+                if (GraphicsUtility::IsDeviceLostError(hr) || hr == DXGI_ERROR_NOT_FOUND)
                 {
                     // Keep cached values unchanged so we may check them next time
                     return S_OK;
