@@ -3664,7 +3664,7 @@ Cleanup:
         core->SetIsSwitchingTheme(false);
         if (SUCCEEDED(hr))
         {
-            IFC_RETURN(core->FlushActualThemeChanges());
+            hr = core->FlushActualThemeChanges();
         }
     }
 
