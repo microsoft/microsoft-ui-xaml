@@ -2497,10 +2497,16 @@ from the .NET runtime's events, without a symbol path:
 type and method. Overloads have the same name. A generic type has its
 arguments, `System.Collections.Generic.List<System.Int32>.Add`;
 `System.__Canon` stands for any class, since .NET compiles such code once for
-all of them. Lambdas, iterators and `async` methods have the names the C#
-compiler gave them. `record` says how many functions it named
-(`ManagedFunctions` in its JSON), and `symbolize` keeps these names, also with
-`--force`.
+all of them. `record` says how many functions it named (`ManagedFunctions` in
+its JSON), and `symbolize` keeps these names, also with `--force`.
+
+The functions that the C# compiler makes of parts of a method are named after
+the method. `MyApp.MainPage.LoadRows (lambda 2)` is a lambda in `LoadRows`, and
+`MyApp.MainPage.LoadRows.Parse` its local function `Parse`. The number counts
+the method's lambdas and local functions in the order of the code, those in
+inner blocks last. The code of an `async` method or an iterator has the method's
+own name, so in a call tree an `async` method calls itself, through .NET's
+`AsyncMethodBuilderCore.Start`.
 
 WPR's `CPU` and `GeneralProfile` record the methods that .NET compiles while the
 app runs. Another recorder needs these providers, at level 5: below it, .NET

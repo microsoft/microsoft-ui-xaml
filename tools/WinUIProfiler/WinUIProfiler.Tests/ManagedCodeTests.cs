@@ -26,6 +26,8 @@ internal static class ManagedCodeTests
     internal static void Run()
     {
         Names();
+        CompilerNames();
+        AsyncMethod();
         ReusedAddresses();
         MethodsLoadedBefore();
         IncompleteEvents();
@@ -44,18 +46,18 @@ internal static class ManagedCodeTests
             ("App.Page", ".ctor", "App.Page..ctor"),
             ("dynamicClass", "IL_STUB_PInvoke", "dynamicClass.IL_STUB_PInvoke"),
             ("", "Main", "Main"),
-            ("App.Page+<LoadAsync>d__3", "MoveNext", "App.Page.<LoadAsync>d__3.MoveNext"),
             ("System.Collections.Generic.List`1[System.__Canon]", "Add", "System.Collections.Generic.List<System.__Canon>.Add"),
             ("System.Collections.Generic.Dictionary`2+KeyCollection+Enumerator[System.Int32,App.Row+Cell]", "MoveNext",
                 "System.Collections.Generic.Dictionary<System.Int32, App.Row.Cell>.KeyCollection.Enumerator.MoveNext"),
             ("App.Outer`1+Inner`2[System.Int32[],App.Box`1[System.Byte*],System.Int32[,]]", "Run",
                 "App.Outer<System.Int32[]>.Inner<App.Box<System.Byte*>, System.Int32[,]>.Run"),
-            ("App.<Read<App-Row,App-Cell>>d__3`1[System.Int32]", "MoveNext", "App.<Read<App-Row,App-Cell>>d__3<System.Int32>.MoveNext"),
+            ("App.<Read<App-Row,App-Cell>>`1[System.Int32]", "Run", "App.<Read<App-Row,App-Cell>><System.Int32>.Run"),
             ("App.Box`1", "Fill", "App.Box`1.Fill"),
             (@"App.Odd\+Name\,Too`1[System.Int32]", "Run", "App.Odd+Name,Too<System.Int32>.Run"),
             // Forms that aren't known keep the runtime's name.
             ("App.Outer+Box`2[System.Int32]", "Run", "App.Outer.Box`2[System.Int32].Run"),
-            ("App.Outer+Box`1[System.Int32", "Run", "App.Outer.Box`1[System.Int32.Run")
+            ("App.Outer+Box`1[System.Int32", "Run", "App.Outer.Box`1[System.Int32.Run"),
+            ("App.Box`1[System.Int32], App", "Run", "App.Box`1[System.Int32], App.Run")
         })
         {
             Check(ManagedNames.Function(type, method) == expected,
@@ -70,6 +72,8 @@ internal static class ManagedCodeTests
                 "App.Table.Rows.First"),
             ("System.Int32 System.Int32::System.Numerics.INumber<System.Int32,System.Int32>.Max(System.Int32, System.Int32)",
                 "System.Int32.System.Numerics.INumber<System.Int32,System.Int32>.Max"),
+            ("System.Void App.Page+<<LoadAsync>g__Read|3_0>d`1[System.Int32]::MoveNext()", "App.Page.LoadAsync.Read"),
+            ("App.Row[] App.Page+<>c::<LoadAsync>b__3_1[System.Int32](System.Int32*)", "App.Page.LoadAsync (lambda 2)"),
             ("memcpy", "memcpy")
         })
         {
@@ -78,6 +82,120 @@ internal static class ManagedCodeTests
 
         Check(ManagedNames.WithoutArguments("App.Outer`1+Inner`2[System.Int32,System.Int32,System.Int32]") == "App.Outer`1+Inner`2" &&
             ManagedNames.WithoutArguments(@"App.Odd\+Name") == "App.Odd+Name", "A type's name in its assembly has no arguments and escapes.");
+    }
+
+    // The methods that the C# compiler makes of parts of a method, and of types it makes for them.
+    private static void CompilerNames()
+    {
+        foreach (var (type, method, expected) in new[]
+        {
+            // The code of async methods and iterators.
+            ("App.OrderStore+<ReadAllAsync>d__0", "MoveNext", "App.OrderStore.ReadAllAsync"),
+            ("App.Table`1+<Pairs>d__8`2[App.Row,System.Int32,System.String]", "MoveNext", "App.Table<App.Row>.Pairs"),
+            ("App.Table`1+<Pairs>d__8`2", "MoveNext", "App.Table`1.Pairs"),
+            (@"App.Table`1+<System-Collections-Generic-IEnumerable<System-Collections-Generic-KeyValuePair<TKey\,App-Row>>-GetEnumerator>d__3[App.Key]",
+                "MoveNext", "App.Table<App.Key>.System.Collections.Generic.IEnumerable<System.Collections.Generic.KeyValuePair<TKey,App.Row>>.GetEnumerator"),
+            ("System.Management.Automation.HelpSystem+<ExactMatchHelp>d__2b", "MoveNext", "System.Management.Automation.HelpSystem.ExactMatchHelp"),
+            // Lambdas.
+            ("App.Page", "<OnClick>b__3_0", "App.Page.OnClick (lambda 1)"),
+            ("App.Page+Sync", "<OnClick>b__3_0", "App.Page.Sync.OnClick (lambda 1)"),
+            ("App.Page+<>c", "<OnClick>b__3_1", "App.Page.OnClick (lambda 2)"),
+            ("App.Page+<>c__DisplayClass5_0", "<OnClick>b__0", "App.Page.OnClick (lambda 1)"),
+            ("App.Page+<>c+<<OnClick>b__3_0>d", "MoveNext", "App.Page.OnClick (lambda 1)"),
+            ("App.Page+<>c__DisplayClass5_0+<<OnClick>b__0>d", "MoveNext", "App.Page.OnClick (lambda 1)"),
+            ("App.Page+<>c__DisplayClass2_0", "<.ctor>b__0", "App.Page..ctor (lambda 1)"),
+            ("App.Page+<<-ctor>b__9_3>d", "MoveNext", "App.Page..ctor (lambda 4)"),
+            ("App.Table`1+<>c__7`1[App.Row,System.Int32]", "<Sort>b__7_11", "App.Table<App.Row>.Sort (lambda 12)"),
+            ("App.Table`1+<>c__DisplayClass14_1`1[App.Row,System.Int32]", "<Sort>b__2", "App.Table<App.Row>.Sort (lambda 3)"),
+            ("App.Table`1+<>c", "<Sort>b__7_0", "App.Table`1.Sort (lambda 1)"),
+            ("App.Table", "<System.Collections.Generic.IDictionary<System.String,App.Row>.get_Keys>b__27_0",
+                "App.Table.System.Collections.Generic.IDictionary<System.String,App.Row>.get_Keys (lambda 1)"),
+            // Local functions.
+            ("App.Page", "<OnClick>g__Load|3_0", "App.Page.OnClick.Load"),
+            ("App.Page+<<OnClick>g__Load|3_0>d", "MoveNext", "App.Page.OnClick.Load"),
+            ("App.Page+<>c", "<OnClick>g__Load|32_0", "App.Page.OnClick.Load"),
+            ("App.Page+<>c__DisplayClass14_0`1+<<OnClick>g__Load|1>d[App.Row]", "MoveNext", "App.Page.OnClick.Load"),
+            ("System.GC", "<_Collect>g____PInvoke|8_0", "System.GC._Collect.__PInvoke"),
+            // The code of a program without a Main, and what calls an async Main.
+            ("Program", "<Main>$", "Program.Main"),
+            ("Program+<<Main>$>d__0", "MoveNext", "Program.Main"),
+            ("Program+<>c__DisplayClass0_0", "<<Main>$>b__11", "Program.Main (lambda 12)"),
+            ("Program+<>c__DisplayClass0_0+<<<Main>$>g__RunAsync|0>d", "MoveNext", "Program.Main.RunAsync"),
+            ("App.Program", "<Main>", "App.Program.Main"),
+            // The state of an async method in the runtime's own types.
+            ("System.Runtime.CompilerServices.AsyncTaskMethodBuilder`1+AsyncStateMachineBox`1[System.Int32,App.Page+<>c+<<OnClick>b__3_0>d]", "MoveNext",
+                "System.Runtime.CompilerServices.AsyncTaskMethodBuilder<System.Int32>.AsyncStateMachineBox<App.Page.OnClick (lambda 1)>.MoveNext"),
+            ("App.Box`1[App.Page+<LoadAsync>d__3[]]", "MoveNext", "App.Box<App.Page.<LoadAsync>d__3[]>.MoveNext"),
+            // A type that is private to its file.
+            ("App.<Rows>F1A9__Reader+<Read>d__0", "MoveNext", "App.<Rows>F1A9__Reader.Read"),
+            // Other names stay.
+            ("App.<Rows>F1A9__Reader", "MoveNext", "App.<Rows>F1A9__Reader.MoveNext"),
+            ("<Read>d__0", "MoveNext", "<Read>d__0.MoveNext"),
+            ("<>c", "<Read>b__0_0", "<>c.Read (lambda 1)"),
+            ("App.Page+<LoadAsync>d__3", "SetStateMachine", "App.Page.<LoadAsync>d__3.SetStateMachine"),
+            ("App.Page+<LoadAsync>d__3", "<>m__Finally1", "App.Page.<LoadAsync>d__3.<>m__Finally1"),
+            ("App.Page+<LoadAsync>d__3", "System.IDisposable.Dispose", "App.Page.<LoadAsync>d__3.System.IDisposable.Dispose"),
+            ("App.Page+<>c", ".cctor", "App.Page.<>c..cctor"),
+            ("App.Page", "<>n__0", "App.Page.<>n__0"),
+            ("App.Row", "<Clone>$", "App.Row.<Clone>$"),
+            ("Submission#0+<>c", "<<Initialize>>b__0_0", "Submission#0.<>c.<<Initialize>>b__0_0"),
+            ("App.Page", "<OnClick>b__3_9999999999", "App.Page.<OnClick>b__3_9999999999"),
+            ("App.Page", "<OnClick>b__3_0#1", "App.Page.<OnClick>b__3_0#1"),
+            ("App.Page+<>c__DisplayClass5_0", "<OnClick>b__0#1", "App.Page.<>c__DisplayClass5_0.<OnClick>b__0#1"),
+            ("App.Page+<LoadAsync>d__3#1", "MoveNext", "App.Page.<LoadAsync>d__3#1.MoveNext"),
+            // An old compiler's numbers don't tell which of the method's lambdas it is.
+            ("App.Page", "<OnClick>b__3", "App.Page.<OnClick>b__3"),
+            ("App.Page+<>c__DisplayClass5", "<OnClick>b__4", "App.Page.<>c__DisplayClass5.<OnClick>b__4"),
+            ("App.Page+<>c__DisplayClass5+<<OnClick>b__4>d__7", "MoveNext", "App.Page.<>c__DisplayClass5.<<OnClick>b__4>d__7.MoveNext")
+        })
+        {
+            Check(ManagedNames.Function(type, method) == expected,
+                $"{type} and {method} must be {expected}, not {ManagedNames.Function(type, method)}.");
+        }
+    }
+
+    // An async method and the type with its code have one name, so a stack can have the method twice.
+    private static void AsyncMethod()
+    {
+        const ulong click = Heap, load = Heap + 0x100, start = Heap + 0x200, loadCode = Heap + 0x300, lambda = Heap + 0x400, resume = Heap + 0x500;
+        var code = new ManagedCode(1);
+        code.Read(Runtime, ModuleLoaded, ModulePayload(1, @"C:\WinUIProfilerTests\Missing\App.dll"), 0);
+        foreach (var (type, name, address) in new[]
+        {
+            ("Page", "OnClick", click), ("Page", "LoadAsync", load), ("Builder", "Start", start), ("Page+<LoadAsync>d__3", "MoveNext", loadCode),
+            ("Page+<>c", "<LoadAsync>b__3_0", lambda), ("Builder+Box`1[Page+<LoadAsync>d__3]", "MoveNext", resume)
+        })
+        {
+            code.Read(Runtime, Load, MethodPayload(type, name, address, 0x100, 1, 0), 0);
+        }
+
+        WithSession(1, writer =>
+        {
+            Sample(loadCode, start, load, click);
+            Sample(lambda, loadCode, start, load, click);
+            Sample(load, click);
+            Sample(loadCode, resume);
+            writer.SetCpuSampling(new(1.0, false, 4, [], Managed: code), null);
+            writer.Close("Test complete");
+
+            void Sample(params ulong[] stack) =>
+                writer.PostSample(new(1_000, 1, 5, [.. stack.Select(address => new CodeFrame(null, address + 1))]), wait: true);
+        }, path =>
+        {
+            var stacks = CpuProfileReader.ReadStacks(path)!;
+            var method = stacks.Find("Page.LoadAsync").Single();
+            Check((method.Frame, method.Self, method.Total) == ("App.dll!Page.LoadAsync", 3, 4) &&
+                CpuProfileReader.Read(path)!.Inclusive.Single(frame => frame.Frame == method.Frame).Samples == 4,
+                $"A sample with both counts once for the method: {method}");
+            var trees = $"{Outline(stacks.TopDown())} | {Outline(stacks.Callers(method.FrameIndex))} | {Outline(stacks.Callees(method.FrameIndex))}";
+            Check(trees == "Page.OnClick 3 (Page.LoadAsync 3 (Builder.Start 2 (Page.LoadAsync 2 (Page.LoadAsync (lambda 1) 1)))), " +
+                "Builder.Box<Page.LoadAsync>.MoveNext 1 (Page.LoadAsync 1) | Page.OnClick 3, Builder.Box<Page.LoadAsync>.MoveNext 1 | " +
+                "Builder.Start 2 (Page.LoadAsync 2 (Page.LoadAsync (lambda 1) 1))", $"Its callers and callees are those of the call: {trees}");
+            Check(stacks.Find("Page.LoadAsync (lambda 1)").Single() is { Function: "Page.LoadAsync (lambda 1)", Self: 1 }, "A name in a list finds the function.");
+        });
+
+        static string Outline(CpuCallTreeNode node) => string.Join(", ", node.Children.Select(child =>
+            $"{child.Function} {child.Samples}" + (child.HasChildren ? $" ({Outline(child)})" : "")));
     }
 
     // Code compiled again can be where other code was before.
