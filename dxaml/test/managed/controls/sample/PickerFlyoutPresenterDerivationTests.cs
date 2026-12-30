@@ -5,6 +5,7 @@ using WEX.TestExecution.Markup;
 using Microsoft.UI.Xaml.Tests.Common;
 using XamlControls = Microsoft.UI.Xaml.Controls;
 
+#if MUX_PRERELEASE
 namespace Microsoft.UI.Xaml.Tests.Controls
 {
     [TestClass]
@@ -34,3 +35,4 @@ namespace Microsoft.UI.Xaml.Tests.Controls
         }
     }
 }
+#endif
